@@ -33,9 +33,11 @@ are in [`docs/p0/OWNER-FIRST-AUDITION.md`](docs/p0/OWNER-FIRST-AUDITION.md) and
 
 ## Building
 
-Requirements: macOS on Apple Silicon (macOS 12 is the intended minimum; today a build requires the macOS of the
-machine that built it), Xcode command-line tools, CMake 3.22 or later. JUCE 9.0.5 is fetched by CMake at a pinned commit (add `-DFETCHCONTENT_SOURCE_DIR_JUCE=/path/to/JUCE` to use a local checkout of
-that commit). No other dependency: streams are decoded by macOS.
+Requirements: Apple Silicon, Xcode command-line tools, CMake 3.22 or later. Builds are compiled for **macOS 12 or later** (the minimum
+recorded in every binary, with no API used that is newer and unguarded); they have only been **run** on macOS 26, so nothing older is
+qualified. CMake fetches JUCE 9.0.5 and the Rings sources (MIT) at pinned commits and verifies them. Offline, give local checkouts of
+those commits: `-DFETCHCONTENT_SOURCE_DIR_JUCE=/path/to/JUCE` and `-DEURORACK_DIR=/path/to/eurorack`. No other dependency: streams are
+decoded by macOS.
 
 ```bash
 cmake -S . -B build
