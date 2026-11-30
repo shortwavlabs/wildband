@@ -123,7 +123,8 @@ under `receiverLock`:
    flag*, so a suspended, authorised receiver could connect for one timer pass at the start of an offline render. By
    inspection, not reproduced; fixed. It never affected authorisation.
 
-**Reported, not changed** (owner decisions, both confirmed by running them):
+**Reported, not changed** (both confirmed by running them; recorded as P5 MIDI qualification requirements in
+[ROADMAP.md](../ROADMAP.md), with the other conditions of the PR #19 approval):
 
 - LEARN suppresses only the **message** that taught the control, not the whole move. A fader taught below 64 and moved on
   through 64 in one gesture turns RECEIVE on.
