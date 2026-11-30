@@ -94,7 +94,7 @@ P1-E possible normalled path: RADIO/TUNER â†’ excitation/resonance/corruption â†
 | LOOP audio routes, signed CV and bounded slice/retrigger events | High |
 | General clock/trigger routing | Stretch |
 
-[TALORA-inspired/Field Kit research](FIELD-KIT-INSPIRED-UTILITIES.md). Independent depths multiply source before destination-specific mapping; smooth, clamp, unavailable source neutral. Extend one-input policy only with tested mixer/fan-in. Explicit delayed bounded feedback cycles, reliable PANIC, coherent nonblocking snapshots. Compact selected-cable DEPTH rather than bank of knobs. Owner (2026-11-30): patching is promising and worth developing further.
+[TALORA-inspired/Field Kit research](FIELD-KIT-INSPIRED-UTILITIES.md). Independent depths multiply source before destination-specific mapping; smooth, clamp, unavailable source neutral. Extend one-input policy only with tested mixer/fan-in. Explicit delayed bounded feedback cycles, reliable PANIC, coherent nonblocking snapshots. Compact selected-cable DEPTH rather than bank of knobs. Owner (2026-11-30): patching is promising and worth developing further. **Per-cable DEPTH is not accepted:** the owner could not use it ([investigation](p0/DEPTH-INTERACTION.md)); nothing so far auditions depth successfully.
 
 **Exit:** meaningful playable patches, visible cause/effect, recovery, safe live routing.
 
