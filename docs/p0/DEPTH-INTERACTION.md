@@ -1,20 +1,28 @@
 # Per-cable DEPTH: the owner could not use it
 
-**Date:** 2026-11-30. **Build:** integrated baseline ab4a681 (`main` 8adb3c1 and the build identity). **Status:** depth is
-**not** musically or ergonomically accepted; only the owner operating it successfully can change that.
+**Date:** 2026-11-30. **Build:** integrated baseline ab4a681 (`main` 8adb3c1 and the build identity). **Status:** the prototype
+interaction is **acceptable for demo purposes** (owner, later the same day). Depth is **not** musically auditioned or formally
+qualified.
 
 ## Owner's finding
 
 > When I tested the modulation attenuation, it didn't seem to work. At least, I did not understand how to use it. I clicked
 > the cable, the box displayed, but I could not interact with it in any way.
 
+## Owner's clarification (later, 2026-11-30; paraphrased)
+
+The owner then found that depth is adjusted with the separate slider, having expected to click and drag the numerical value
+itself. The existing interaction is acceptable for demo purposes. Which numerical display was involved, and the window size, are
+not confirmed. The finding above and the two reproduced defects stand. No direct manipulation of the badge and no further
+prototype redesign: the requirements go to production (P4, at the end).
+
 ## Verdict
 
 **Established:** two UI implementation defects, an interaction-design problem, no DSP defect, and not a stale build (the
 patch bay and the strip are the same code from the first depth build, 421e10b, to the integrated one). **Inferred:** that the
 interaction problem comes first, because "the box" is read here as the "+100 %" drawn on the cable. It could also be the DEPTH
-strip or its bordered value box; a 67 px or 7 px track fits "could not interact" as well. **To ask the owner:** which box, and
-roughly what window size? PR #25 helps under either reading; the proposal below only under the first.
+strip or its bordered value box; a 67 px or 7 px track fits "could not interact" as well. (The clarification
+leaves that open: the owner expected to drag a displayed number; the cable's badge and the strip's value box both show one.)
 
 | Part | Finding |
 |---|---|
@@ -81,20 +89,18 @@ COUPLE scales every cable.
 
 ## Disposition
 
-**Narrow defects corrected in PR #25** (draft): the strip has a full-width row directly above the cables (616 px at the
+**Narrow defects corrected in PR #25** (approved, on `main`): the strip has a full-width row directly above the cables (616 px at the
 default size, 496 px at the smallest), and a badge belongs to its own cable. 29 of 29 checks (5 failed before).
 
 ![With the correction](evidence/depth-after.png)
 
-**Proposal, not implemented (owner decision, and only if "the box" was the one on the cable).** Keep the compact selected-cable DEPTH, and make the box on the cable its
-control:
+**Not implemented in the prototype, by the owner's decision.** Recorded instead as P4 production UX requirements
+([ROADMAP.md](../ROADMAP.md)): direct manipulation of the displayed number, clear interaction affordances, a dedicated bipolar
+DEPTH control, identification of the selected route, and immediate feedback, including when a cable carries no signal or its
+destination is at its limit.
 
-1. Drag the box up or down to change depth, with the pointer as on a knob; double-click for 0. The strip stays as the precise
-   view, and both always agree.
-2. The box looks like a control: a centre mark and a bar that grows up (+) or down (−) from it, a hover highlight and a
-   vertical-drag cursor.
-3. It says when depth cannot be heard: "no signal" (ROOM off, radio not live), "at limit" (the destination knob).
-4. The first time a cable is selected: "drag the box, or the strip above".
-
-Estimated at about half a day with checks, in `PatchBay` only. It stays within P0/P2's existing scope: no new modulation
-features, no mixer, no bank of knobs.
+| | Status |
+|---|---|
+| Prototype usability | Acceptable for demo purposes (owner) |
+| Musical effect of depth | Not auditioned: no acceptance, positive or negative |
+| Technical qualification | Engine and interaction checks pass; no formal gate passed |

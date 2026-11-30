@@ -9,8 +9,9 @@ has been run in Logic or Live by anyone; auval and the headless checks are not h
 tools/installed_identity.sh
 ```
 
-(The script is on branch `w3/build-identity`, PR #24, where the checkout was left.) Both installed lines must say **MATCHES the
-build**, commit `ab4a6815d1…`. Without the script: `Contents/Resources/BUILD.txt` inside the installed bundle names the commit. In Logic, open the plugin (Software Instrument → AU
+It must end without a PROBLEM line, with **MATCHES the build** for AU and VST3. The commit is the integrated `main` commit named in
+the W3 closure report (this file is part of it, so it cannot contain its own number). Without the script:
+`Contents/Resources/BUILD.txt` inside the installed bundle names the commit. In Logic, open the plugin (Software Instrument → AU
 Instruments → Shortwav Labs → WILDBAND): the second line of its panel must show the same commit. If it does not, quit Logic,
 then Logic → Settings → Plug-in Manager → select WILDBAND → Reset & Rescan. **Version 0.0.1 identifies nothing.** Stop here
 if the commit is different.
@@ -38,4 +39,4 @@ Write down: Logic version, Mac, interface and buffer size, and anything that sur
 
 To go back to the AU that was installed before: quit Logic, remove `WILDBAND.component` and `WILDBAND.vst3` from
 `~/Library/Audio/Plug-Ins/Components` and `~/Library/Audio/Plug-Ins/VST3`, then copy
-`auditions/rollback-2026-11-30-pre-w3/WILDBAND.component` into `Components`. (No VST3 was installed before.)
+`auditions/rollback-2026-11-30-pre-w3/WILDBAND.component` into `Components`. (No VST3 was installed before W3.)

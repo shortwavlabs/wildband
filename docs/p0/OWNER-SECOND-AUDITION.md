@@ -21,7 +21,7 @@ answers are verbatim, in `OWNER-FIRST-AUDITION.md`.)
 - **Tuner static:** accepted; it should vary in a more organic, randomised way.
 - **ROOM:** accepted as an additional modulation source.
 - **Patching:** promising, worth developing further. This does not cover per-cable depth, below.
-- **Per-cable modulation attenuation (DEPTH):** not working for the owner, who said: "When I tested the modulation attenuation, it didn't seem to work. At least, I did not understand how to use it. I clicked the cable, the box displayed, but I could not interact with it in any way." (These are the owner's own words.) **Not accepted**, musically or ergonomically, until the owner has operated it successfully. Investigation: [DEPTH-INTERACTION.md](DEPTH-INTERACTION.md).
+- **Per-cable modulation attenuation (DEPTH):** at first not usable: "When I tested the modulation attenuation, it didn't seem to work. At least, I did not understand how to use it. I clicked the cable, the box displayed, but I could not interact with it in any way." (The owner's own words.) **Clarified later the same day** (paraphrased): depth is adjusted with the separate slider; the owner had expected to click and drag the number. The existing interaction is **acceptable for demo purposes**; which display and what window size are not confirmed. Its musical effect has not been auditioned. [DEPTH-INTERACTION.md](DEPTH-INTERACTION.md).
 - **Logic Pro:** testing incomplete, because an older plugin version was installed; to be repeated against the correctly
   identified integrated build.
 - **Missing:** additional effects, LOOP and the second radio receiver remain important to the owner's creative vision.
@@ -49,7 +49,7 @@ Roadmap, architecture, acceptance criteria and test plans are updated with that 
 | Tuner static | Accepted; wants more organic variation | 28 real-time tuner checks | Yes, without the added variation |
 | ROOM | Accepted as a modulation source | Permission flow and analyser checks; physical checks in `OWNER-CHECKLIST.md` §A not reported | Standalone only |
 | Patching | Promising | Engine and parity tests | Standalone only |
-| Per-cable DEPTH | **Not accepted**: could not be used | Engine tests pass; the control works when found; interaction problem and two UI defects | Standalone; correction in draft PR #25, interaction proposal for the owner |
+| Per-cable DEPTH | Prototype interaction acceptable for demo; **musical effect not auditioned** | Engine and interaction checks pass; two UI defects corrected (#25); not qualified | Standalone. Direct manipulation is a P4 requirement |
 | Logic Pro | Incomplete | auval and headless bundle checks; no DAW validation | — |
 | Second receiver, LOOP, further effects | Important | None | No |
 
@@ -58,7 +58,7 @@ No formal P0 gate (G0–G5) is passed by this record.
 ## Not asked again
 
 The questions above are answered and are not scheduled again unless a change to the implementation needs a regression
-check. Still open from `OWNER-AUDITION.md`: **per-cable DEPTH, including what it does to the sound** (it was never
-successfully operated); the default static level; which offline candidates (Korupt, Wyrd, Drift)
+check. Still open from `OWNER-AUDITION.md`: **what per-cable DEPTH does to the sound** (the control was found only
+afterwards); the default static level; which offline candidates (Korupt, Wyrd, Drift)
 deserve a port; Logic and Live with the integrated build; authorship of the five Tapestry LOOP files. Korupt stays a
 candidate under issue #2, waiting for the owner's hearing of its renders and of the original module.
