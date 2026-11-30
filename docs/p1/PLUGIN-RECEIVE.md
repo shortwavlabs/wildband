@@ -115,6 +115,22 @@ first version):
 | RX-24 | A press during an offline render, then 3 s in real time: 0 connections; a real-time press afterwards: 1 |
 | RX-25 | Restoring a pre-RECEIVE state (`tests/fixtures/pre-receive-state`, saved by the PR #17 build) into an instance mapped to CC 102: that CC does nothing over 3 s; restoring a current state brings the mapping back (1 connection) |
 
+**Added after the second review** (concurrency of the audio thread with the other threads; registered before the
+correction). `wildband_receive_check` drives the real processor in process, with `processBlock` on one thread and the
+host or editor call on another. Each interleaving is forced and then proved to have happened; one that cannot be forced
+fails as inconclusive.
+
+| ID | Passes when |
+|---|---|
+| RX-09 (unit) | Every order of a block (begin, match against the mapping, publish), a restore (mapping, revoke) and a timer pass: RECEIVE is never left on unless the block began after the revocation **and** the press matched the restored mapping. Negative control: the same enumeration with the restore's steps swapped must find a bad order |
+| RX-26 | A press already scanned by a block that has **not finished** when explicit RECEIVE off, PANIC, a state restore or explicit RECEIVE on arrives (from RECEIVE off and from on): the explicit result stands |
+| RX-27 | After each of those, a press in the next block still counts |
+| RX-28 | The control of the mapping being replaced, pressed in a whole block at ten moments inside a running restore: RECEIVE stays off; the restored control works afterwards |
+| RX-29 | "Rising through 64" belongs to a control: the first press of a newly mapped control counts even if the old one is held, and a fader already above 64 when it becomes mapped does not toggle RECEIVE when nudged |
+| RX-30 | A restore during a block: a LEARN move in that block, before or after it, leaves the restored mapping, and authorises nothing |
+| RX-31 | A press in a block that began offline does not count, even if the host returns to real time during it; a real-time press afterwards does |
+| RX-32 | CC 120 in a block still in progress when RECEIVE is explicitly turned on: PANIC wins; turning it on afterwards holds |
+
 Not established by any of this: what Logic and Live do; how the temporary editor feels.
 
 ## Results (2026-11-27, this branch, Apple Silicon, macOS 26)
