@@ -46,9 +46,10 @@ event queue a host thread could take. Both are gone.
 |---|---|---|---|
 | Sample rate | — | — | no longer shared: the timer does not need it (the PR #17 race is removed, not wrapped) |
 | Prepared / prepared offline / release time (`prepared`, `preparedOffline`, `releasedAtMs`) | `prepareToPlay`, `releaseResources` (host threads, unspecified) | timer | `std::atomic` stores only; the timer derives the host state from them (`ReceiverControl::updateHost`) |
-| Last callback time, offline now (`lastCallbackMs`, `offlineNow`) | audio thread | timer | relaxed atomics, written at the end of each block |
-| MIDI RECEIVE toggles and PANIC (`ReceiveRequests`) | audio thread, once per block | timer | **one** atomic word: PANIC flag + toggles counted after the latest PANIC. The audio thread never acts on it. The timer takes it, and restore / explicit on/off / PANIC discard pending toggles, only under `receiverLock` |
-| RECEIVE mapping and LEARN (`ReceiveMapping`) | LEARN capture (audio thread), restore and test aid (any non-audio thread), LEARN arm (editor) | audio thread, editor, `getStateInformation` | **one** atomic word: CC, note, LEARN flag. A restore stores a whole word, so it always wins; a capture uses compare-and-swap and lands only while LEARN is armed |
+| Last callback time, offline now (`lastCallbackMs`, `offlineNow`) | audio thread | timer | atomics written at the end of each block: the offline flag first, then the time (release). The timer reads the time first, so it never sees an offline block's time without its flag |
+| MIDI RECEIVE toggles and PANIC (`ReceiveRequests`) | audio thread (once per block), timer and revokers (under `receiverLock`) | audio thread (epoch), timer | **one** 64-bit atomic word: epoch, PANIC flag, toggles counted after the latest PANIC. The audio thread notes the epoch when a block begins and adds its toggles by compare-and-swap only while the epoch is unchanged. It never acts on them. The timer takes toggles and PANIC; restore / explicit on/off / PANIC begin a new epoch, which supersedes toggles published **and** still inside a block in progress |
+| Last value of each controller (`lastCc`) | audio thread | audio thread | plain array, audio thread only |
+| RECEIVE mapping and LEARN (`ReceiveMapping`) | LEARN capture (audio thread), restore and test aid (any non-audio thread), LEARN arm (editor) | audio thread, editor, `getStateInformation` | **one** atomic word: CC, note, LEARN flag, always read whole (`current()`). A restore stores a whole word, so it always wins; a capture uses compare-and-swap and lands only while LEARN is armed. A restore replaces the mapping **before** it begins the new epoch, both under `receiverLock`: a block that begins after the revocation can only match the restored mapping |
 | Authorisation and connection state (`ReceiverControl`, `connected`, `tuned`) | timer, editor (`setReceive`), restore, destructor, PANIC | timer, editor status | under `receiverLock`, a `CriticalSection` the audio thread never takes. The timer holds it while it applies MIDI requests, decides and issues station requests, so nothing authorised before a revocation can connect after it |
 | Station requests (`Radio::tune` / `resume`) | timer, revokers | receiver thread | always `receiverLock` first, then `Radio`'s own lock (one order everywhere); never called from `processBlock` |
 
@@ -69,9 +70,11 @@ RX-22..RX-25):
    whatever their order within it, and every toggle still pending from earlier blocks. Toggles in later blocks are
    new gestures and count. The precedence is deterministic because the audio thread publishes one word per block.
 2. **Restore and explicit RECEIVE off/on supersede pending toggles.** They discard them under `receiverLock`, the
-   lock under which the timer takes requests. A toggle made before a restore, PANIC or explicit setting can therefore
-   never re-grant RECEIVE after it. (Before the fix, the timer ran PANIC and then applied pending toggles, and toggles
-   survived a restore.)
+   lock under which the timer takes requests. (Before the fix, the timer ran PANIC and then applied pending toggles, and
+   toggles survived a restore.) **Corrected 2026-11-30:** this section went on to say that a toggle made before a
+   restore, PANIC or explicit setting "can therefore never re-grant RECEIVE after it". That was wrong. It held for
+   toggles already published, which is all RX-23 tested, but not for toggles a block had counted and not yet published.
+   See the next section.
 3. **Offline MIDI cannot authorise.** While the host renders offline, the mapped control is consumed but never
    counts, and LEARN does not capture. An offline bounce that plays the mapped control neither connects (RX-18) nor
    leaves an authorisation behind for the next real-time pass (RX-24). PANIC still counts offline; it can only take
@@ -79,6 +82,49 @@ RX-22..RX-25):
 4. **Restore replaces the mapping.** A state's `receiveCc` / `receiveNote` become the mapping. A state without these
    fields (saved before RECEIVE existed, or not a WILDBAND state) leaves **no** mapping. Either way a pending LEARN is
    cancelled, and a LEARN capture still in progress cannot land after the restore.
+
+### Concurrency with a block in progress (independent review of e3dc00b, corrected 2026-11-30)
+
+**Finding (confirmed, reproduced).** `processBlock` counts presses locally and publishes them when it ends. An explicit
+RECEIVE off, PANIC or restore arriving in between discarded only what was already published; the block then published
+its stale press and the next timer pass turned RECEIVE back on. `receiverLock` cannot help: the audio thread never takes
+it. The published word also could not tell a stale press from a new one, because nothing recorded when it was made.
+
+**Model.** Everything that can decide RECEIVE is one of three kinds of step, each a single atomic operation or a section
+under `receiverLock`:
+
+| Step | Thread | What it does |
+|---|---|---|
+| Block begins | audio | reads the epoch (acquire), before any MIDI and before the mapping |
+| Block publishes | audio | one compare-and-swap: toggles only if the epoch is unchanged; a PANIC always |
+| Supersede (RECEIVE off/on, PANIC, restore) | any other, under `receiverLock` | (restore only: replace the mapping,) begin a new epoch, set or clear the authorisation, cancel the stream |
+| Timer pass | message, under `receiverLock` | takes PANIC and toggles, applies PANIC then toggles, decides the connection; keeps the epoch |
+
+- A press counts if and only if its block **began** after the latest supersession. Dropping one is the safe direction:
+  the player presses again; turning RECEIVE on by itself is what must not happen.
+- A PANIC (CC 120) is never stale. One in a block still in progress when RECEIVE is explicitly turned on turns it off
+  again (RX-32): it only ever takes RECEIVE away.
+- The audio thread takes no lock, allocates nothing and touches no network. Its compare-and-swap repeats only if the
+  timer (30 Hz) or a user's revocation changed the word in between.
+- **Limit.** A block's events count as made when the block begins. A press a host had collected before a revocation and
+  delivers in a block that begins after it counts as new; the plugin cannot see that.
+
+**Found in the same review of the whole authorisation path:**
+
+1. *A restore revoked first and replaced the mapping later* (the state is parsed in between). A block beginning there
+   matched the **replaced** control in the new epoch and authorised RECEIVE. Reproduced (RX-28), fixed: mapping first,
+   then the new epoch, one section under `receiverLock`.
+2. *The edge detector kept one last value for whatever control was mapped.* After the mapping changed, a genuine first
+   press could be lost, or a fader resting above 64 authorised RECEIVE when nudged. Sequential, not a race. Reproduced
+   (RX-29), fixed: one last value per controller.
+3. *CC and note of the mapping were read in two loads* when a state was saved, so a LEARN capture in between could save
+   one control of each mapping. By inspection; fixed.
+4. *Offline flag and callback time were published in an order that let the timer see an offline block's time without its
+   flag*, so a suspended, authorised receiver could connect for one timer pass at the start of an offline render. By
+   inspection, not reproduced; fixed. It never affected authorisation.
+
+**Reported, not changed** (owner decision): LEARN suppresses only the **message** that taught the control, not the whole
+move. A fader taught below 64 and moved on through 64 in one gesture turns RECEIVE on.
 
 ## Acceptance criteria (registered before implementation)
 
@@ -148,6 +194,27 @@ Commands: `build/wildband_tests`, `tools/run_plugin_lifecycle_check.sh build`, `
 | RX-21 | auval: AU VALIDATION SUCCEEDED; 0 connections counted, 0 remote TCP seen. As in PR #17 this zero proves nothing: auval pumps no message loop, so the timer that makes requests never runs there |
 | General headless checks | 24 of 24 (frozen order in both formats). The 6 s real-time check now makes the RECEIVE gesture and then reaches the default (real) stations |
 | Tuner real-time checks | 28 of 28, including RL-23 (resume is not a retune) |
+
+### Results of the concurrency correction (2026-11-30)
+
+Reproduction e3aa543 (tests only), correction 15e9943, cf32e49, 16f61b9. Evidence:
+[`evidence/plugin-receive-concurrency-check.txt`](evidence/plugin-receive-concurrency-check.txt).
+
+| Check | Result |
+|---|---|
+| `wildband_receive_check` before the correction | **11 of 28 fail**, the same in three runs: RX-26 (8 of 8), RX-28 (the old control authorised at ten of ten moments inside a restore), RX-29 (2 of 2) |
+| `wildband_receive_check` after | 28 of 28, in eleven runs. RX-27, RX-30, RX-31 and RX-32 are guards: they passed before as well |
+| RX-01..RX-09 (unit) | pass, part of 990 engine checks, 0 failed (972 before). RX-09: 40 orders, none wrong; the swapped restore is caught |
+| RX-10..RX-25, VST3 and AU, and auval | 52 of 52 plus auval |
+| General headless / tuner real time | 24 of 24 / 28 of 28 |
+| Mutation tests | 7 of 7 mutants of `ReceiveRequests` caught by the unit checks, 2 of 2 of the plugin by RX-26 and RX-28. One mutant survived at first; a check was added |
+| ThreadSanitizer (`ReceiverControl.h`, four threads, 6 s) | 0 warnings (positive control 1). A block never saw a mapping older than its epoch; with the restore's steps swapped it did 294 135 times |
+
+`run_plugin_lifecycle_check.sh` used to end with grep's exit status, so a failing bundle check would have ended with 0.
+Corrected. The counts recorded above were read from the check's own "N checks, M failed" lines and stand.
+
+Not established by this: the same races inside a real host; ThreadSanitizer over the whole plugin; anything about the
+order in which a host collects MIDI before it calls the plugin.
 
 Not established: behaviour in Logic, Live or any other DAW; how the temporary editor and LEARN feel in use; VST3
 validator; signing and notarisation; whether a host under App Transport Security allows the plain-http stations.
