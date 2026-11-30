@@ -62,36 +62,54 @@ private:
 };
 
 /** RECEIVE requests from MIDI: the audio thread publishes, the message thread takes. One atomic word, so the order of
-    PANIC and toggles is never lost between two atomics:
+    PANIC, toggles and revocations is never lost between two atomics:
+      bits 32-63 epoch: how many times an explicit RECEIVE on/off, PANIC or state restore has superseded MIDI requests
       bit 31     a PANIC (CC 120) was seen
-      bits 0-30  toggles of the mapped control seen AFTER the latest PANIC
+      bits 0-30  toggles of the mapped control seen AFTER the latest PANIC, in this epoch
+    A block notes the epoch when it begins, before it looks at any MIDI, and publishes its toggles only if the epoch is
+    still the same: what it scanned before (or while) being superseded is stale and is dropped, however late it
+    publishes. A block that begins afterwards carries new gestures. A block's events count as made when it begins: a
+    plugin cannot know better.
     Precedence is deterministic. A PANIC anywhere in a block discards every toggle of that block, whatever their order
-    within it, and every toggle still pending from earlier blocks. Toggles in later blocks count again: they are new
-    gestures. An explicit RECEIVE on/off or a state restore (discardToggles) supersedes pending toggles. A pending
-    PANIC survives it, and still runs. The message thread calls take() and discardToggles() only under the lock that
-    also guards ReceiverControl, so a toggle taken before a restore can never be applied after it. */
+    within it, and every toggle still pending from earlier blocks. Toggles in later blocks count again. A PANIC is never
+    stale: it only ever takes RECEIVE away, so it lands whatever the epoch, and outlives discardToggles().
+    The message thread calls take() and discardToggles() only under the lock that also guards ReceiverControl, so what
+    was taken before a revocation is applied before it. */
 class ReceiveRequests
 {
 public:
     static constexpr uint32_t kPanic = 0x80000000u, kCount = 0x7fffffffu;
     struct Taken { bool panic = false; uint32_t toggles = 0; };
 
-    /** Audio thread, once per block, after scanning the block's MIDI. Wait-free in the common cases. */
-    void publishBlock (uint32_t toggles, bool panic) noexcept
+    /** Audio thread, first thing in a block (before the MIDI and the mapping are read): the epoch its toggles belong to. */
+    uint32_t beginBlock() const noexcept { return (uint32_t) (word.load (std::memory_order_acquire) >> 32); }
+    /** Audio thread, once per block, after scanning the block's MIDI, with what beginBlock() returned. Lock-free: it
+        repeats only if another thread changed the word in between (a timer pass at 30 Hz, or a user's revocation). */
+    void publishBlock (uint32_t epoch, uint32_t toggles, bool panic) noexcept
     {
-        if (panic) { word.store (kPanic, std::memory_order_release); return; }
-        if (toggles != 0) word.fetch_add (toggles & kCount, std::memory_order_acq_rel);
+        if (toggles == 0 && ! panic) return;
+        auto v = word.load (std::memory_order_acquire);
+        uint64_t next;
+        do
+        {
+            if (panic) next = (v & kEpoch) | kPanic;
+            else if ((uint32_t) (v >> 32) != epoch) return;             // superseded since the block began
+            else next = (v & (kEpoch | kPanic)) | (((uint32_t) v + toggles) & kCount);
+        }
+        while (! word.compare_exchange_weak (v, next, std::memory_order_acq_rel, std::memory_order_acquire));
     }
-    /** Message thread (or any non-audio thread), under the receiver lock. */
+    /** Message thread (or any non-audio thread), under the receiver lock: supersedes every toggle made so far, published
+        or still inside a block in progress. A new epoch begins. A pending PANIC stays. */
     void discardToggles() noexcept
     {
         auto v = word.load (std::memory_order_acquire);
-        while (! word.compare_exchange_weak (v, v & kPanic, std::memory_order_acq_rel)) {}
+        while (! word.compare_exchange_weak (v, ((v & kEpoch) + kOneEpoch) | (v & kPanic), std::memory_order_acq_rel, std::memory_order_acquire)) {}
     }
+    /** Message thread, under the receiver lock. Not a revocation: the epoch stays, so a block in progress still counts. */
     Taken take() noexcept
     {
-        const auto v = word.exchange (0, std::memory_order_acq_rel);
-        return { (v & kPanic) != 0, v & kCount };
+        const auto v = word.fetch_and (kEpoch, std::memory_order_acq_rel);
+        return { (v & kPanic) != 0, (uint32_t) v & kCount };
     }
     /** Applies what was taken to receiver 0: a PANIC revokes first, then an odd number of later toggles turns
         RECEIVE on (or off). Returns true if a PANIC was applied. */
@@ -103,7 +121,9 @@ public:
     }
 
 private:
-    std::atomic<uint32_t> word { 0 };
+    static constexpr uint64_t kOneEpoch = 1ull << 32, kEpoch = ~(kOneEpoch - 1);
+    std::atomic<uint64_t> word { 0 };
+    static_assert (std::atomic<uint64_t>::is_always_lock_free);         // the audio thread never waits for a lock
 };
 
 /** The MIDI control mapped to RECEIVE, and whether LEARN is waiting for one. One atomic word, written by LEARN (audio
@@ -129,8 +149,14 @@ public:
         return false;
     }
     bool learning() const noexcept { return (word.load (std::memory_order_acquire) & kLearn) != 0; }
-    int cc() const noexcept { return (int) (word.load (std::memory_order_acquire) & 0xffu) - 1; }
-    int note() const noexcept { return (int) ((word.load (std::memory_order_acquire) >> 8) & 0xffu) - 1; }
+    struct Mapped { int cc = -1, note = -1; };
+    Mapped current() const noexcept          // both from one load: never one control of two different mappings
+    {
+        const auto v = word.load (std::memory_order_acquire);
+        return { (int) (v & 0xffu) - 1, (int) ((v >> 8) & 0xffu) - 1 };
+    }
+    int cc() const noexcept { return current().cc; }
+    int note() const noexcept { return current().note; }
 
 private:
     static constexpr uint32_t kLearn = 0x10000u;

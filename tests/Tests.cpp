@@ -1792,12 +1792,13 @@ void all()
     currentTest = "RX-07 MIDI request ordering: PANIC, restore and explicit off outrank pending toggles";
     {
         using Q = ReceiveRequests;
+        const auto publish = [] (Q& q, uint32_t toggles, bool panic) { q.publishBlock (q.beginBlock(), toggles, panic); };   // a whole block
         // toggle then PANIC in one block, and PANIC then toggle in one block: PANIC wins either way (one publish per block)
         for (int order = 0; order < 2; ++order)
         {
             R r; Q q;
             r.setReceive (0, true);
-            q.publishBlock (1, true);
+            publish (q, 1, true);
             const auto t = q.take();
             CHECK (t.panic && t.toggles == 0);
             CHECK (Q::applyTo (r, t) && ! r.receiving (0));
@@ -1805,16 +1806,16 @@ void all()
         // a toggle pending from an earlier block, then a PANIC block: the old toggle is discarded
         {
             R r; Q q;
-            q.publishBlock (1, false);
-            q.publishBlock (0, true);
+            publish (q, 1, false);
+            publish (q, 0, true);
             Q::applyTo (r, q.take());
             CHECK (! r.receiving (0));
         }
         // PANIC block, then a later block's toggle: a new gesture, applied after the PANIC
         {
             R r; Q q;
-            q.publishBlock (0, true);
-            q.publishBlock (1, false);
+            publish (q, 0, true);
+            publish (q, 1, false);
             const auto t = q.take();
             CHECK (t.panic && t.toggles == 1);
             Q::applyTo (r, t);
@@ -1823,7 +1824,7 @@ void all()
         // restore / explicit off: pending toggles discarded, so nothing re-grants RECEIVE afterwards
         {
             R r; Q q;
-            q.publishBlock (1, false);
+            publish (q, 1, false);
             r.revokeAll(); q.discardToggles();                                       // what restore and RECEIVE off do, under one lock
             Q::applyTo (r, q.take());
             CHECK (! r.receiving (0));
@@ -1832,8 +1833,8 @@ void all()
         {
             R r; Q q;
             r.setReceive (0, true);
-            q.publishBlock (2, false);
-            q.publishBlock (0, true);
+            publish (q, 2, false);
+            publish (q, 0, true);
             q.discardToggles();
             const auto t = q.take();
             CHECK (t.panic && t.toggles == 0);
@@ -1845,8 +1846,72 @@ void all()
         // two toggles cancel; three toggle
         {
             R r; Q q;
-            q.publishBlock (2, false); Q::applyTo (r, q.take()); CHECK (! r.receiving (0));
-            q.publishBlock (3, false); Q::applyTo (r, q.take()); CHECK (r.receiving (0));
+            publish (q, 2, false); Q::applyTo (r, q.take()); CHECK (! r.receiving (0));
+            publish (q, 3, false); Q::applyTo (r, q.take()); CHECK (r.receiving (0));
+        }
+        // a block still in progress when something supersedes its toggles: they are stale whenever it publishes them
+        {
+            R r; Q q;
+            const auto e = q.beginBlock();                                           // the block has counted a press...
+            r.revokeAll(); q.discardToggles();                                       // ...then RECEIVE off / PANIC / restore...
+            q.publishBlock (e, 1, false);                                            // ...then the block ends
+            Q::applyTo (r, q.take());
+            CHECK (! r.receiving (0));
+            publish (q, 1, false);                                                   // the next block's press is genuine
+            Q::applyTo (r, q.take());
+            CHECK (r.receiving (0));
+        }
+        // ...and a timer pass anywhere in between changes nothing about that
+        for (int takeAt = 0; takeAt < 4; ++takeAt)
+        {
+            R r; Q q;
+            int step = 0;
+            const auto pass = [&] { if (step++ == takeAt) Q::applyTo (r, q.take()); };
+            pass(); const auto e = q.beginBlock();
+            pass(); q.discardToggles();
+            pass(); q.discardToggles();
+            pass(); q.publishBlock (e, 1, false);
+            Q::applyTo (r, q.take());
+            CHECK (! r.receiving (0));
+        }
+        // a timer pass alone is not a revocation: a block in progress across it still counts
+        {
+            R r; Q q;
+            publish (q, 2, false);
+            const auto e = q.beginBlock();
+            Q::applyTo (r, q.take());
+            q.publishBlock (e, 1, false);
+            Q::applyTo (r, q.take());
+            CHECK (r.receiving (0));
+        }
+        // a PANIC is never stale: it lands from a block in progress too, and takes that block's toggles with it
+        {
+            R r; Q q;
+            const auto e = q.beginBlock();
+            q.discardToggles(); r.setReceive (0, true);                              // explicit RECEIVE on, meanwhile
+            q.publishBlock (e, 1, true);
+            const auto t = q.take();
+            CHECK (t.panic && t.toggles == 0);
+            Q::applyTo (r, t);
+            CHECK (! r.receiving (0));
+        }
+        // after a PANIC the epoch is still the current one: a block begun before it ended is the same audio thread's, so only order matters
+        {
+            R r; Q q;
+            publish (q, 0, true);
+            const auto e = q.beginBlock();                                           // a later block, in progress when the timer applies the PANIC
+            Q::applyTo (r, q.take());
+            q.publishBlock (e, 1, false);
+            Q::applyTo (r, q.take());
+            CHECK (r.receiving (0));                                                 // its press came after the PANIC: a new gesture
+        }
+        // the toggle count never reaches the PANIC bit, and its parity survives wrapping
+        {
+            Q q;
+            publish (q, Q::kCount, false);
+            publish (q, 2, false);
+            const auto t = q.take();
+            CHECK (! t.panic && (t.toggles & 1u) == 1u);
         }
     }
     currentTest = "RX-08 RECEIVE mapping: a restore always wins, absent fields clear it, LEARN is cancelled";
@@ -1869,6 +1934,59 @@ void all()
         CHECK (m.cc() == 5 && m.note() == -1);
         m.restore (120, 200);                                                        // out of range (CC 120 is PANIC): no mapping
         CHECK (m.cc() == -1 && m.note() == -1);
+    }
+    currentTest = "RX-09 every order of a block, a restore and a timer pass";
+    {
+        // Block steps: B begin, M match the press of control 20 against the mapping, P publish. Restore steps, under the
+        // receiver lock, so a timer pass T cannot fall between them: m replace the mapping by control 21, v revoke.
+        // Each step is one atomic operation on the production objects, so these orders are all there are.
+        const auto leftOn = [] (const char* order, int pressed, int oldCc, int newCc)
+        {
+            R r; ReceiveRequests q; ReceiveMapping map;
+            map.restore (oldCc, -1);
+            uint32_t epoch = 0, toggles = 0;
+            for (const char* o = order; *o != 0; ++o) switch (*o)
+            {
+                case 'B': epoch = q.beginBlock(); break;
+                case 'M': toggles = map.current().cc == pressed ? 1u : 0u; break;
+                case 'P': q.publishBlock (epoch, toggles, false); break;
+                case 'm': map.restore (newCc, -1); break;
+                case 'v': q.discardToggles(); r.revokeAll(); break;
+                case 'T': ReceiveRequests::applyTo (r, q.take()); break;
+                default: break;
+            }
+            ReceiveRequests::applyTo (r, q.take());
+            return r.receiving (0);
+        };
+        int orders = 0, bad = 0, genuine = 0, badIfSwapped = 0;
+        for (int i = 0; i < 5; ++i)                                                  // where the restore's two steps fall among the block's three
+            for (int j = i + 1; j < 5; ++j)
+                for (int timer = 0; timer <= 5; ++timer)                             // and where the timer falls; not between the restore's steps
+                {
+                    char order[8] = {}, swapped[8] = {};
+                    int n = 0, block = 0, restore = 0;
+                    bool betweenRestoreSteps = false;
+                    for (int k = 0; k < 5; ++k)
+                    {
+                        if (k == timer) { betweenRestoreSteps = restore == 1; order[n] = swapped[n] = 'T'; ++n; }
+                        const bool isRestore = k == i || k == j;
+                        order[n] = isRestore ? "mv"[restore] : "BMP"[block];
+                        swapped[n] = isRestore ? "vm"[restore] : "BMP"[block];
+                        ++(isRestore ? restore : block);
+                        ++n;
+                    }
+                    if (betweenRestoreSteps) continue;
+                    ++orders;
+                    bad += leftOn (order, 20, 20, 21);                               // the old control: never
+                    badIfSwapped += leftOn (swapped, 20, 20, 21);                    // negative control: revoke first, mapping second
+                    const bool begunAfter = j == 1;                                  // both restore steps before B
+                    const bool on = leftOn (order, 21, 20, 21);                      // the restored control: exactly when the block began after the revocation
+                    genuine += on;
+                    bad += on != begunAfter;
+                }
+        CHECK (orders == 40 && bad == 0);
+        CHECK (genuine > 0);
+        CHECK (badIfSwapped > 0);
     }
 }
 } // namespace receiveTests

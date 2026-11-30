@@ -78,8 +78,9 @@ public:
     bool learningReceive() const noexcept { return mapping.learning(); }
     juce::String receiveMapping() const
     {
-        if (mapping.cc() >= 0) return "CC " + juce::String (mapping.cc());
-        if (mapping.note() >= 0) return "note " + juce::String (mapping.note());
+        const auto m = mapping.current();
+        if (m.cc >= 0) return "CC " + juce::String (m.cc);
+        if (m.note >= 0) return "note " + juce::String (m.note);
         return "no MIDI control";
     }
 
@@ -102,6 +103,7 @@ public:
     }
     void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) override
     {
+        const auto epoch = requests.beginBlock();   // first: whatever supersedes RECEIVE gestures from here on supersedes this block's
         for (int i = 0; i < kNumParams; ++i)        // host automation -> the instrument (MIDI learn writes the instrument too; see timerCallback)
         {
             const float v = hostParams[(size_t) i]->get();
@@ -120,7 +122,7 @@ public:
             if (receiveMidi (m, offline, toggles, panicSeen)) continue;   // RECEIVE learn / toggle and PANIC: requests only
             instrument.handleIncomingMidiMessage (nullptr, m);
         }
-        requests.publishBlock (toggles, panicSeen);     // once per block: PANIC in a block outranks every toggle in it
+        requests.publishBlock (epoch, toggles, panicSeen);     // once per block: PANIC in a block outranks every toggle in it
         instrument.renderForHost (buffer.getArrayOfWritePointers(), buffer.getNumChannels(), buffer.getNumSamples());
         lastCallbackMs.store (juce::Time::getMillisecondCounterHiRes(), std::memory_order_relaxed);
         offlineNow.store (offline, std::memory_order_relaxed);
@@ -148,19 +150,25 @@ public:
         juce::XmlElement xml ("WILDBAND");
         xml.setAttribute ("version", 1);
         for (int i = 0; i < kNumParams; ++i) xml.setAttribute (juce::String (paramNames[i]).toLowerCase(), (double) hostParams[(size_t) i]->get());
-        xml.setAttribute ("receiveCc", mapping.cc());
-        xml.setAttribute ("receiveNote", mapping.note());
+        const auto m = mapping.current();
+        xml.setAttribute ("receiveCc", m.cc);
+        xml.setAttribute ("receiveNote", m.note);
         copyXmlToBinary (xml, destination);
     }
     void setStateInformation (const void* data, int size) override
     {
-        // Restoring a state always turns RECEIVE off, discards MIDI toggles still pending, and cancels any request,
-        // including one in flight. The RECEIVE mapping is replaced by the state's; a state without mapping fields
-        // (saved before RECEIVE existed, or not a WILDBAND state) leaves no mapping. Either way LEARN is cancelled.
-        revoke();
+        // Restoring a state always turns RECEIVE off, supersedes every MIDI toggle made so far (pending, or inside an
+        // audio block in progress), and cancels any request, including one in flight. The RECEIVE mapping is replaced by
+        // the state's; a state without mapping fields (saved before RECEIVE existed, or not a WILDBAND state) leaves no
+        // mapping. Either way LEARN is cancelled. One step under receiverLock, and in this order: the mapping first, so
+        // that a block beginning after the revocation can only match the restored mapping, never the replaced one.
         const auto xml = getXmlFromBinary (data, size);
         const bool ours = xml != nullptr && xml->hasTagName ("WILDBAND");
-        mapping.restore (ours ? xml->getIntAttribute ("receiveCc", -1) : -1, ours ? xml->getIntAttribute ("receiveNote", -1) : -1);
+        {
+            const juce::ScopedLock sl (receiverLock);
+            mapping.restore (ours ? xml->getIntAttribute ("receiveCc", -1) : -1, ours ? xml->getIntAttribute ("receiveNote", -1) : -1);
+            revoke();
+        }
         if (! ours) return;
         for (int i = 0; i < kNumParams; ++i)
         {
