@@ -28,7 +28,7 @@ open auditions/p1-lab/WILDBAND.app --args --profile=scratch
 | Try | Listen for |
 |---|---|
 | Your usual patch and stations | Does anything feel different from the build you auditioned, other than what was added on purpose? |
-| Click a round cable, turn DEPTH through 0 to −100 | Zero = that cable does nothing; negative = it works backwards |
+| Click a round cable, turn DEPTH through 0 to −100 (**with the slider in the DEPTH strip, not the number on the cable; not yet auditioned for what it does to the sound, see [DEPTH-INTERACTION.md](DEPTH-INTERACTION.md)**) | Zero = that cable does nothing; negative = it works backwards |
 | `<` `>`, click station names, STATIC at 0, half, full | Static only while the station is really arriving; the tail rings through |
 | TUNE off-centre | The degradation you liked, unchanged |
 | AUDIO… → another output and back | Silence and back, **no static** (changing a device is no longer treated as retuning) |

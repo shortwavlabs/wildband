@@ -4,7 +4,7 @@
 
 Wildband is an exploratory Shortwav Labs project: a macOS-first electronic performance instrument driven by live internet radio, the performer's surroundings, and hands-on interaction.
 
-This repository is in **research / feasibility**. No implementation, platform qualification, or release commitment has been made.
+This repository holds a **development prototype**: a macOS standalone instrument and a first AU and VST3 plugin, built and tested from `main`. It is not a product. No platform, host or release is qualified, the musical design is still being chosen, and no release is committed.
 
 ## Design position
 
@@ -12,18 +12,29 @@ This repository is in **research / feasibility**. No implementation, platform qu
 - **The performer participates.** Gesture, listening, improvisation, and learned technique matter more than autonomous randomization.
 - **The world participates.** Live broadcasts and optional environmental sensors influence sound and modulation; live conditions can change from one performance to the next.
 - **Musical agency first.** Environmental inputs can be shaped, attenuated, and bypassed; uncertainty is not an excuse for uncontrollable sound.
-- **Mac first.** macOS standalone is the initial research target. AU/VST3 and Windows remain contingent decisions.
+- **Mac first.** macOS standalone, AU and VST3 are the targets. Windows remains a later decision.
 
-See the upcoming research documents for hypotheses, constraints, and explicit evidence gates. No code or DSP architecture is considered validated yet.
+## What exists today
 
-## P0 prototype (research build)
+| | Standalone | AU / VST3 |
+|---|---|---|
+| Live internet radio (MP3, AAC; http and https), six stations, tuner static while a station really arrives, off-centre tuning | Yes | Yes, **only after an explicit RECEIVE**; plain http inside a host is unverified |
+| Six tuned, coupled resonators excited by the broadcast | Yes (to be replaced by Rings) | Yes (to be replaced by Rings) |
+| Patch bay with a signed depth per cable | Yes | Not yet |
+| ROOM (microphone features, through a separate helper app) | Yes, off by default | Not yet |
+| MIDI: learn, notes, station navigation | Yes | Notes and a RECEIVE control; ten host parameters |
+| Comparison voices (Dissolve, Rings) | LAB menu, for listening tests | Not yet |
 
-A playable proof of concept lives on the `p0/prototype` branch. It answers a feasibility question; it is not a
-product, and none of its design is approved. Start with [`docs/p0/REPORT.md`](docs/p0/REPORT.md) and
-[`docs/p0/PLAYTEST-GUIDE.md`](docs/p0/PLAYTEST-GUIDE.md).
+Checked automatically: engine, receiver, tuner, concurrency, build identity, and both plugin bundles headless, with `auval`. **Not
+done:** Logic, Live or any other host; physical and reliability checks; signing and notarisation. The owner's listening results
+are in [`docs/p0/OWNER-FIRST-AUDITION.md`](docs/p0/OWNER-FIRST-AUDITION.md) and
+[`docs/p0/OWNER-SECOND-AUDITION.md`](docs/p0/OWNER-SECOND-AUDITION.md). What comes next, and every open gate:
+[`docs/ROADMAP.md`](docs/ROADMAP.md).
 
-Requirements: macOS 12 or later on Apple Silicon, Xcode command-line tools, CMake 3.22 or later. JUCE 9.0.5 is
-fetched by CMake at a pinned commit (add `-DFETCHCONTENT_SOURCE_DIR_JUCE=/path/to/JUCE` to use a local checkout of
+## Building
+
+Requirements: macOS on Apple Silicon (macOS 12 is the intended minimum; today a build requires the macOS of the
+machine that built it), Xcode command-line tools, CMake 3.22 or later. JUCE 9.0.5 is fetched by CMake at a pinned commit (add `-DFETCHCONTENT_SOURCE_DIR_JUCE=/path/to/JUCE` to use a local checkout of
 that commit). No other dependency: streams are decoded by macOS.
 
 ```bash
@@ -41,6 +52,9 @@ ctest --test-dir build
 ```bash
 open build/WILDBAND_artefacts/Release/WILDBAND.app
 ```
+
+Every build carries its source commit (window title, plugin panel, `Contents/Resources/BUILD.txt`); the version number does not
+identify a build. `tools/installed_identity.sh` tells whether the installed AU and VST3 are the ones just built.
 
 The build puts `WILDBAND.app` and `WILDBAND Room.app` side by side; keep them together. WILDBAND Room is the small
 helper that holds the microphone permission for the optional ROOM feature. The instrument itself never asks for the

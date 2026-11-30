@@ -28,7 +28,7 @@ Compelling normalled sound first; patching opens deeper possibilities. Real exte
 | 8 | Jan 15–21 | Release qualification, field guide and film |
 | Buffer | Jan 22–31 | Package and film by Jan 24; fixes and early submission |
 
-**Schedule implication of v1.3 (2026-11-30).** v1.3 makes the worldwide catalog, six-station sets and a second receiver essential at the unchanged P3 date, beside the Rings work (P1, Dec 17) and patching (P2, Dec 24), with the January 14 freeze unchanged. The catalog needs the shared plugin editor, which does not exist yet; the second receiver needs a rate-sized buffer, a two-session budget and, to feed both into one input, the P2 mixer ([review](WORLD-RADIO-ARCHITECTURE-REVIEW.md)). This is the main schedule risk. Nothing is cut here: what gives way if P1 or P2 run late is an owner decision, best taken at the P1 exit.
+**Schedule implication of v1.3 (2026-11-30).** v1.3 makes the worldwide catalog, six-station sets and a second receiver essential at the unchanged P3 date, beside the Rings work (P1, Dec 17) and patching (P2, Dec 24), with the January 14 freeze unchanged. The catalog needs the shared plugin editor, which does not exist yet; the second receiver needs a rate-sized buffer, a two-session budget and, to feed both into one input, the P2 mixer ([review](WORLD-RADIO-ARCHITECTURE-REVIEW.md)). This is the main schedule risk. Essential scope is not reduced here. If schedule pressure requires reductions (owner, 2026-11-30), AUv3, unselected experimental DSP engines, advanced discovery features and optional environmental integrations go before distinctive performance functionality: Rings, DISSOLVE, LOOP, the worldwide catalog, six-station sets and the two independent receivers.
 
 Ambitious planning targets, not guarantees. Design exploration and wrapper work run in parallel; production enclosure follows accepted control set. Cut features before sacrificing sonic quality, playability or safety.
 
@@ -36,7 +36,7 @@ Ambitious planning targets, not guarantees. Design exploration and wrapper work 
 
 [PR #3](https://github.com/shortwavlabs/wildband/pull/3) owner audition encouraging: fun, instrument-like, patching engaging, wants to continue; resonator lacks expressiveness, environmental influence somewhat convincing, off-centre degradation liked. Post-fix live-radio CoreAudio worst callback 4.0% ROOM off, 4.5% ROOM on (silent input); output switching/helper loss demonstrated. [PR #4](https://github.com/shortwavlabs/wildband/pull/4) depth: 670 checks, 3.8% worst callback; [PR #5](https://github.com/shortwavlabs/wildband/pull/5) STRIKE: 688 checks; [PR #6](https://github.com/shortwavlabs/wildband/pull/6) tuner: 747 engine and 24 receiver checks, 4.1% worst callback, one window not fully live. No formal owner gate promoted. See [first audition](p0/OWNER-FIRST-AUDITION.md) and [second audition and decisions](p0/OWNER-SECOND-AUDITION.md).
 
-**Status 2026-11-30.** The prototype and its follow-ups (PRs 3–11), the Rings LAB experiment (13), the AU/VST3 proof (15), the receiver lifecycle (17) and explicit RECEIVE (19) are integrated on `main`. Integration is not qualification: gates G0–G5 remain open, physical checks are not reported, and no build has been validated in Logic, Live or any other DAW.
+**Status 2026-11-30: consolidation complete, qualification open.** The prototype and its follow-ups (PRs 3–11), the Rings LAB experiment (13), the AU/VST3 proof (15), the receiver lifecycle (17) and explicit RECEIVE (19) are integrated on `main`. Integration is not qualification: gates G0–G5 remain open, physical checks are not reported, and no build has been validated in Logic, Live or any other DAW.
 
 - Consolidate PRs 3–6 on separate branch; preserve historical evidence and builds, isolate/backup settings. Compare STRIKE response times; preserve detune; distinguish intentional retune from device restart. Audition depth/static/navigation.
 - Complete MIDI, mouse, ROOM, device switch/unplug, permission revocation, sleep/wake, network loss and soak checks. ROOM helper packaging/signing/lifecycle, input selection and built-in microphone verification open.
@@ -67,9 +67,9 @@ The owner does not understand STRIKE's purpose and hears no meaningful differenc
 | Candidate | Musical intent | Constraints |
 | --- | --- | --- |
 | P1-A Korupt | CMOS/PLL tracking, subharmonics, nonlinear corruption | A candidate, not a commitment. Rack-free equivalents, rights review, aliasing/lock/cost checks; waits for the owner's hearing of its renders and of the original module; [issue #2](https://github.com/shortwavlabs/wildband/issues/2) open |
-| P1-B AFTERIMAGE | Rolling granular delay, TRACE-to-CLOUD DISSOLVE | WILDBAND's own Dissolve is **retained by the owner**, above all with the resonator; today it runs only as a LAB voice into the original resonator. No IMPRINT/freeze/capture; overwrite temporary DSP history; broadband/filter-first; previous realtime gates unresolved; [research](AFTERIMAGE-DSP-REUSE.md) |
+| P1-B AFTERIMAGE | Rolling granular delay, TRACE-to-CLOUD DISSOLVE | WILDBAND's own Dissolve is **musically accepted and retained by the owner**, particularly in combination with a resonator; today it runs only as a LAB voice into the original resonator. No IMPRINT/freeze/capture; overwrite temporary DSP history; broadband/filter-first; previous realtime gates unresolved; [research](AFTERIMAGE-DSP-REUSE.md) |
 | P1-C Wyrd | Feedback delay/filter, atmosphere, strength and TOUCH | Select complementary primitives, bound feedback/memory, review Vult; [research](WYRD-REUSE-RESEARCH.md) |
-| P1-L LOOP (Tapestry) | Short volatile radio fragments, chop, reverse and granular microsound | High priority; proposed 8 s cap, fixed capacity, no saved reels; [technical research](TAPESTRY-LOOPER-RESEARCH.md) |
+| P1-L LOOP (Tapestry) | Short volatile radio fragments, chop, reverse and granular microsound | **Protected** high priority; proposed 8 s cap, fixed capacity, no saved reels; [technical research](TAPESTRY-LOOPER-RESEARCH.md) |
 | P1-D Drift | Organic random CV motion | CV only, not external randomness; Vult audit; resolve DRIFT naming clash; [research](FIELD-KIT-INSPIRED-UTILITIES.md) |
 
 Common listening harness, lawful comparable speech/music/percussion/noise/silence/static, matched levels, actual WORLD route enabled/disabled. Separate numerical, realtime, safety and owner preference evidence. No audio-thread allocation, blocking or network. Test worst-case callbacks, sample rates/buffers, stereo/mono, feedback, aliasing, resets and PANIC. No unnecessary FFT path. Rights issues block affected ports, not independent experiments.
@@ -78,7 +78,7 @@ P1-L is a parallel playable source fed by radio; audition a small Tapestry-deriv
 
 P1-E possible normalled path: RADIO/TUNER → excitation/resonance/corruption → dissolution → space → stereo output. WORLD/DRIFT/TOUCH/MIDI modulate selected stages. Not a locked topology. Each algorithm earns its place; do not ship all four or expose branded modules just because they exist.
 
-**Status 2026-11-30:** the resonator is chosen; nothing else here is accepted.
+**Status 2026-11-30:** musically, the owner has chosen Rings as the resonator and accepted DISSOLVE, particularly in combination with a resonator. Neither is implemented in the production instrument or technically qualified; no other candidate is accepted, and STRIKE is unresolved.
 
 **Exit:** recognizable voice, intentional contrasting textures, meaningful environmental influence, owner preference over generic processing, realtime/safety qualification. Stabilize primary control contract.
 
@@ -94,7 +94,7 @@ P1-E possible normalled path: RADIO/TUNER → excitation/resonance/corruption �
 | LOOP audio routes, signed CV and bounded slice/retrigger events | High |
 | General clock/trigger routing | Stretch |
 
-[TALORA-inspired/Field Kit research](FIELD-KIT-INSPIRED-UTILITIES.md). Independent depths multiply source before destination-specific mapping; smooth, clamp, unavailable source neutral. Extend one-input policy only with tested mixer/fan-in. Explicit delayed bounded feedback cycles, reliable PANIC, coherent nonblocking snapshots. Compact selected-cable DEPTH rather than bank of knobs. Owner (2026-11-30): patching is promising and worth developing further.
+[TALORA-inspired/Field Kit research](FIELD-KIT-INSPIRED-UTILITIES.md). Independent depths multiply source before destination-specific mapping; smooth, clamp, unavailable source neutral. Extend one-input policy only with tested mixer/fan-in. Explicit delayed bounded feedback cycles, reliable PANIC, coherent nonblocking snapshots. Compact selected-cable DEPTH rather than bank of knobs. Owner (2026-11-30): patching is promising and worth developing further. Per-cable DEPTH: the prototype interaction is acceptable for demo purposes; its musical effect is not auditioned and nothing is qualified ([record](p0/DEPTH-INTERACTION.md)). Production interaction: P4.
 
 **Exit:** meaningful playable patches, visible cause/effect, recovery, safe live routing.
 
@@ -126,6 +126,10 @@ Ambient light/BLE RSSI/Wi-Fi research/post-contest; external induction/contact p
 
 One cohesive enclosure, vintage experimental radio meets playful modern electronics. Original Shortwav Labs #F59E0B accent, tactile tuning scale/buttons, readable labels. Explore receiver, field instrument and laboratory device directions. References vintage radio, EP-133 K.O. II, Strega and TALORA as principles, not copies.
 
+**Art direction (owner, 2026-11-30).** A vintage experimental radio and scientific field instrument, inspired by Soviet-era industrial electronics. Explore weathered olive-green enamel, recessed metal faceplates, cream engraved typography, brushed-metal tuning knobs, amber illuminated meters and displays, tactile switches, physical-looking patch sockets and restrained Shortwav Labs orange (#F59E0B) accents. The owner's selected generated concepts, when supplied, are aesthetic references, not functional specifications. Avoid fake RF measurements, fabricated telemetry, historical branding and unnecessary decorative controls. Blender exploration may run beside P1; final enclosure geometry waits for the stabilised control contract.
+
+**DEPTH, production UX requirements (owner, 2026-11-30; [why](p0/DEPTH-INTERACTION.md)):** direct manipulation of the displayed number; clear interaction affordances; a dedicated bipolar DEPTH control; identification of the selected route; immediate feedback.
+
 Candidate sections TUNER, WORLD, RESONANCE/CORRUPTION, DISSOLVE, SPACE, TOUCH, LOOP, PATCH FIELD. Final set follows sonic evidence. Immediate gratification, progressive discovery, visible signal flow, productive accidents, easy recovery. Signature original compact illuminated segmented/icon display: real tune/lock/connection, room/phone/weather activity, qualified DSP telemetry, MIDI, feedback. Optional responsive character only if meaningful; no fabricated telemetry or safety obstruction.
 
 Blender static enclosure, textures, filmstrips, glass, illumination/shadows; JUCE dynamic labels, controls, cables, hit testing, animation, MIDI, accessibility/scaling. Functional prototype first, no final geometry before stable control set. No realtime 3D. Test laptop sizing, Retina, keyboard, contrast/non-color cues, reduced motion and CPU.
@@ -152,7 +156,7 @@ Illustrated creative experiments rather than dry parameter reference: quick star
 
 ## P7 — Release qualification (Jan 21–24)
 
-Public README with screenshots/video, manifesto, roadmap, field guide, architecture and transparent evidence/reuse disclosures. Complete license/notices/provenance, reproducible builds, signed/notarized conventional AU, VST3 and standalone, each qualified separately; AUv3 if separately qualified. AUv3 containing app/extension packaging, entitlements, host discovery, multiple instances and IPC validation if included. Logic Pro, auval, a VST3-capable DAW and applicable pluginval/host validation, clean-machine install, explicit supported architectures. Host transport, bypass, rates/buffers, state, offline bounce, helper permissions and lifecycle. Live broadcast cannot reproduce identically offline; define behavior. No hidden recording. Verify Freqlab build/upload and signing early.
+Public README with screenshots/video, manifesto, roadmap, field guide, architecture and transparent evidence/reuse disclosures. Complete license/notices/provenance, reproducible builds, a correct deployment target (today `CMakeLists.txt` sets macOS 12.0 too late to take effect, so builds require the macOS of the machine that built them), signed/notarized conventional AU, VST3 and standalone, each qualified separately; AUv3 if separately qualified. AUv3 containing app/extension packaging, entitlements, host discovery, multiple instances and IPC validation if included. Logic Pro, auval, a VST3-capable DAW and applicable pluginval/host validation, clean-machine install, explicit supported architectures. Host transport, bypass, rates/buffers, state, offline bounce, helper permissions and lifecycle. Live broadcast cannot reproduce identically offline; define behavior. No hidden recording. Verify Freqlab build/upload and signing early.
 
 ## P8 — Three-minute performance film (Jan 24)
 
