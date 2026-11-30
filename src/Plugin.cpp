@@ -124,8 +124,8 @@ public:
         }
         requests.publishBlock (epoch, toggles, panicSeen);     // once per block: PANIC in a block outranks every toggle in it
         instrument.renderForHost (buffer.getArrayOfWritePointers(), buffer.getNumChannels(), buffer.getNumSamples());
-        lastCallbackMs.store (juce::Time::getMillisecondCounterHiRes(), std::memory_order_relaxed);
-        offlineNow.store (offline, std::memory_order_relaxed);
+        offlineNow.store (offline, std::memory_order_relaxed);      // before the time below: whoever sees this block's time sees its flag too
+        lastCallbackMs.store (juce::Time::getMillisecondCounterHiRes(), std::memory_order_release);
     }
 
     // ---- description
@@ -249,8 +249,8 @@ private:
 
         ReceiverControl::HostSnapshot h;
         h.prepared = prepared.load();
+        h.lastCallback = lastCallbackMs.load() / 1000.0;            // before the offline flag (processBlock writes them in the other order)
         h.offline = preparedOffline.load() || offlineNow.load();
-        h.lastCallback = lastCallbackMs.load() / 1000.0;
         h.releasedAt = releasedAtMs.load() / 1000.0;
         control.updateHost (juce::Time::getMillisecondCounterHiRes() / 1000.0, h);
 

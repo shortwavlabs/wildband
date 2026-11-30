@@ -1905,6 +1905,16 @@ void all()
             Q::applyTo (r, q.take());
             CHECK (r.receiving (0));                                                 // its press came after the PANIC: a new gesture
         }
+        // only a supersession changes the epoch: not a block's toggles, not a PANIC, not a timer pass
+        {
+            Q q;
+            q.discardToggles();
+            const auto e = q.beginBlock();
+            publish (q, 1, false); CHECK (q.beginBlock() == e);
+            publish (q, 0, true);  CHECK (q.beginBlock() == e);
+            q.take();              CHECK (q.beginBlock() == e);
+            q.discardToggles();    CHECK (q.beginBlock() != e);
+        }
         // the toggle count never reaches the PANIC bit, and its parity survives wrapping
         {
             Q q;
