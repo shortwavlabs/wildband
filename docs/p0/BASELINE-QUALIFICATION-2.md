@@ -59,7 +59,7 @@ dialog; any MIDI controller; sessions longer than a few minutes; anything involv
 
 | Gate | Status |
 |---|---|
-| G0 | Open: licence undecided; creative direction recorded in the manifesto |
+| G0 | Open: licence undecided; creative direction recorded in the manifesto (2026-11-30: the licence is decided and applied, AGPL-3.0-only; the gate itself is not passed) |
 | G1 | Open: technical evidence complete for six stations; owner reliability-by-ear outstanding |
 | G2 | Open: permission and capture verified; ROOM's musical usefulness "somewhat" per the first audition |
 | G3 | Open: first audition "fun, feels like an instrument", resonator "not particularly expressive"; no matched ENGINE/DRY/REFERENCE comparison recorded |

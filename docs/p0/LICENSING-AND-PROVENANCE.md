@@ -7,6 +7,12 @@
 > and its history; **`docs/LICENSING.md` is the current statement.** Mutable Instruments / Rings and Tapestry LOOP
 > provenance are in section 0a below.
 >
+> **Correction, 2026-11-30.** This is the inventory as it stood before the licence was applied; wherever it says the
+> licence is "not applied" or work is blocked until it is, that condition is met. AGPL-3.0-only is applied on `main`:
+> `LICENSE` (PR #16), SPDX headers, third-party notices and [`../LICENSING.md`](../LICENSING.md) (PR #11). What remains
+> for Korupt is the replacement of the Rack SDK types, a licence header on the upstream files, and the lawyer question
+> about Rack. The original text below is unchanged.
+
 > **Update, 2026-11-27 (second pass) — see section 0.** The owner has confirmed the JUCE route (AGPLv3 option) and
 > sole authorship of Korupt, Wyrd and Drift, and has authorized reuse of TALORA's architectural concepts. The
 > delegated inventory has been re-verified first-hand, and the Vult-generated code has been reproduced byte for
