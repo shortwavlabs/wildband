@@ -116,15 +116,20 @@ under `receiverLock`:
    then the new epoch, one section under `receiverLock`.
 2. *The edge detector kept one last value for whatever control was mapped.* After the mapping changed, a genuine first
    press could be lost, or a fader resting above 64 authorised RECEIVE when nudged. Sequential, not a race. Reproduced
-   (RX-29), fixed: one last value per controller.
+   (RX-29), fixed: one last value per controller. **This covers controllers the plugin has already received.**
 3. *CC and note of the mapping were read in two loads* when a state was saved, so a LEARN capture in between could save
    one control of each mapping. By inspection; fixed.
 4. *Offline flag and callback time were published in an order that let the timer see an offline block's time without its
    flag*, so a suspended, authorised receiver could connect for one timer pass at the start of an offline render. By
    inspection, not reproduced; fixed. It never affected authorisation.
 
-**Reported, not changed** (owner decision): LEARN suppresses only the **message** that taught the control, not the whole
-move. A fader taught below 64 and moved on through 64 in one gesture turns RECEIVE on.
+**Reported, not changed** (owner decisions, both confirmed by running them):
+
+- LEARN suppresses only the **message** that taught the control, not the whole move. A fader taught below 64 and moved on
+  through 64 in one gesture turns RECEIVE on.
+- A controller the plugin has **never received** counts as having been at 0. After a project load, the first nudge of a
+  mapped fader resting above 64 therefore turns RECEIVE on. The alternative (waiting for a value below 64 first) would
+  lose a button's first press.
 
 ## Acceptance criteria (registered before implementation)
 
@@ -172,7 +177,7 @@ fails as inconclusive.
 | RX-26 | A press already scanned by a block that has **not finished** when explicit RECEIVE off, PANIC, a state restore or explicit RECEIVE on arrives (from RECEIVE off and from on): the explicit result stands |
 | RX-27 | After each of those, a press in the next block still counts |
 | RX-28 | The control of the mapping being replaced, pressed in a whole block at ten moments inside a running restore: RECEIVE stays off; the restored control works afterwards |
-| RX-29 | "Rising through 64" belongs to a control: the first press of a newly mapped control counts even if the old one is held, and a fader already above 64 when it becomes mapped does not toggle RECEIVE when nudged |
+| RX-29 | "Rising through 64" belongs to a control: the first press of a newly mapped control counts even if the old one is held, and a fader the plugin has **already seen** above 64 when it becomes mapped does not toggle RECEIVE when nudged (a controller never seen before is outside this check; see below) |
 | RX-30 | A restore during a block: a LEARN move in that block, before or after it, leaves the restored mapping, and authorises nothing |
 | RX-31 | A press in a block that began offline does not count, even if the host returns to real time during it; a real-time press afterwards does |
 | RX-32 | CC 120 in a block still in progress when RECEIVE is explicitly turned on: PANIC wins; turning it on afterwards holds |
@@ -211,10 +216,14 @@ Reproduction e3aa543 (tests only), correction 15e9943, cf32e49, 16f61b9. Evidenc
 | ThreadSanitizer (`ReceiverControl.h`, four threads, 6 s) | 0 warnings (positive control 1). A block never saw a mapping older than its epoch; with the restore's steps swapped it did 294 135 times |
 
 `run_plugin_lifecycle_check.sh` used to end with grep's exit status, so a failing bundle check would have ended with 0.
-Corrected. The counts recorded above were read from the check's own "N checks, M failed" lines and stand.
+Corrected. Counts recorded above were read from the check's own "N checks, M failed" lines and stand.
 
-Not established by this: the same races inside a real host; ThreadSanitizer over the whole plugin; anything about the
-order in which a host collects MIDI before it calls the plugin.
+The stress source is `tests/ReceiveStress.cpp`; the mutants are listed, as edits, in the evidence file. Rings in this
+build is upstream at the pinned commits (f4cfa76, stmlib e3bd7c9).
+
+Not established by this: the same races inside a real host; ThreadSanitizer over the whole plugin (it ran on the header,
+whose shared state is atomic or locked by construction); anything about the order in which a host collects MIDI before it
+calls the plugin.
 
 Not established: behaviour in Logic, Live or any other DAW; how the temporary editor and LEARN feel in use; VST3
 validator; signing and notarisation; whether a host under App Transport Security allows the plain-http stations.

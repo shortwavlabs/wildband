@@ -148,3 +148,18 @@ P2 restore revokes before it replaces the mapping, 20 ms apart: RX-28 fails
 production order: blocks 14516913, restores 1289356, toggles published 7258457 taken 3015160, block saw a mapping OLDER than its epoch: 0
 ThreadSanitizer warnings: 0 (positive control, a plain data race: 1)
 swapped (negative control): blocks 13352182, restores 1320561, toggles published 6676091 taken 2904981, block saw a mapping OLDER than its epoch: 294135
+
+=== the mutants, as edits to src/ReceiverControl.h (M) and src/Plugin.cpp (P) at 16f61b9
+M1 take(): word.fetch_and (kEpoch, ...) -> word.exchange (0, ...)
+M2 publishBlock(): PANIC stores kPanic alone instead of (v & kEpoch) | kPanic
+M3 publishBlock(): the epoch comparison is always false
+M4 discardToggles(): (v & kEpoch) + kOneEpoch -> v & kEpoch
+M5 publishBlock(): the epoch comparison comes before the PANIC branch
+M6 discardToggles(): the | (v & kPanic) is dropped
+M7 publishBlock(): the toggle sum is not masked with kCount
+P1 processBlock: publishBlock (requests.beginBlock(), ...) instead of the epoch read at the top
+P2 setStateInformation: revoke(), then 20 ms, then mapping.restore()
+
+=== observed on 16f61b9, reported and not changed
+LEARN taught by a fader moved up from 30 in one gesture: RECEIVE on (from 100: off)
+restored mapping CC 20, first message 101: controller never seen before the restore: RECEIVE on; seen at 100: RECEIVE off
