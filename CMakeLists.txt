@@ -48,7 +48,8 @@ endif()
 # ---- build identity: the exact source commit, in the binaries and in each bundle's Contents/Resources/BUILD.txt
 set(WILDBAND_IDENTITY_DIR ${CMAKE_BINARY_DIR}/identity)
 add_custom_target(wildband_build_identity BYPRODUCTS ${WILDBAND_IDENTITY_DIR}/BuildIdentity.h ${WILDBAND_IDENTITY_DIR}/BUILD.txt VERBATIM
-    COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR} -DOUT_DIR=${WILDBAND_IDENTITY_DIR} "-DCONFIG=$<IF:$<BOOL:$<CONFIG>>,$<CONFIG>,${CMAKE_BUILD_TYPE}>" -DJUCE_DIR=${juce_SOURCE_DIR} -DRINGS_DIR=${EURORACK_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/BuildIdentity.cmake)
+    COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR} -DOUT_DIR=${WILDBAND_IDENTITY_DIR} "-DCONFIG=$<IF:$<BOOL:$<CONFIG>>,$<CONFIG>,${CMAKE_BUILD_TYPE}>" -DJUCE_DIR=${juce_SOURCE_DIR} -DRINGS_DIR=${EURORACK_DIR}
+            "-DTOOLCHAIN=${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}, macOS ${CMAKE_OSX_DEPLOYMENT_TARGET}, ${CMAKE_SYSTEM_PROCESSOR}${CMAKE_OSX_ARCHITECTURES}" -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/BuildIdentity.cmake)
 function(wildband_identify target)
     add_dependencies(${target} wildband_build_identity)
     target_include_directories(${target} PRIVATE ${WILDBAND_IDENTITY_DIR})
@@ -185,6 +186,7 @@ if(TARGET wildband_rings)
 endif()
 enable_testing()
 add_test(NAME wildband_tests COMMAND wildband_tests)
+add_test(NAME build_identity COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/build_identity_check.sh)
 
 # ---- optional: check Patch.h against TALORA's real Graph (private repository; not needed to build WILDBAND)
 if(TALORA_DIR)
