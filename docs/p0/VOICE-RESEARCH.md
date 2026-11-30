@@ -6,6 +6,11 @@ bottom. Background: `PLAN-D-COMPARATIVE-DSP.md`, the manifesto, and the reuse st
 
 **No musical conclusion is drawn anywhere in this document. Only the owner's listening can do that.**
 
+> **Correction, 2026-11-30.** "Once WILDBAND's licence is applied" and "licence not yet applied" below are out of date:
+> AGPL-3.0-only is applied on `main`. Korupt's remaining blocker is the Rack SDK types. The results below are unchanged;
+> the limits of the Korupt evidence are gathered at the end. Rings and Dissolve have since been auditioned
+> ([OWNER-SECOND-AUDITION.md](OWNER-SECOND-AUDITION.md)); Korupt, Wyrd and Drift have not.
+
 ## Why
 
 The owner's verdict on the current voice: it works and is fun, but "the resonator isn't particularly expressive".
@@ -229,3 +234,22 @@ TONE = damping). The status line says when a LAB voice is on. The selection is r
 
 Musical: everything. Technical: Korupt's behaviour; CoreAudio cost of the LAB voices; whether Dissolve needs pitch
 to belong to this instrument; whether one "space" (Dissolve's cloud, Wyrd's delay, Wyrd's reverb) is enough.
+
+## Korupt: limits of this evidence (recorded 2026-11-30, no new experiment)
+
+Korupt is a candidate, not a committed contest feature. [Issue #2](https://github.com/shortwavlabs/wildband/issues/2)
+stays open until its technical and musical criteria are met. No Rack-free port and no interface work starts before the
+owner has heard the existing renders and reported on the original VCV Rack module.
+
+| Limit | What is known |
+|---|---|
+| Lock is not acquired | Mean lock 0.00 to 0.04 on every fixture, and 0.000 when driven as Korupt's own tests drive it. Those tests do not require lock to rise. Default parameters, the loop or a defect: not established |
+| Sounds on silence | Silent input gives −2.5 dBFS RMS before matching. Its input stage rests at audio −0.277 and comparator +0.843. The crest factor (0.7 dB) does not tell a tone from a constant level |
+| Headroom | Level plus crest in the report put raw peaks at about +2.6 dBFS on five of six fixtures. All 12 renders are finite; no hot-level or hostile-input test exists |
+| Upstream not pinned | The Tapestry and Rack SDK revisions used for the renders were not recorded. `korupt-dsp.h` last changed upstream on 2026-07-16 (b8ee095) |
+| Sample rates | 48 kHz only; the issue asks for 44.1, 48 and 96 kHz |
+| Inputs | Synthesized fixtures only: no live radio, no stream dropouts, so nothing about lock loss and reacquisition on a broadcast |
+| Outputs and control | Only the mixed output was rendered. Room activity into RATE changed nothing; only the oscillator mix responded |
+| Edges | The harness re-creates the module's Schmitt trigger (±0.18); it is not checked against the module |
+| Cost | Offline, one thread: 40 to 50 ns per sample. No CoreAudio measurement |
+| Musical | Nobody has listened to it |

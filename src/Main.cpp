@@ -9,6 +9,7 @@
 #include <unistd.h>
 
 #include "AudioIO.h"
+#include "BuildIdentity.h"
 #include "Engine.h"
 #include "Instrument.h"
 #include "MicPermission.h"
@@ -31,6 +32,7 @@ juce::String statusLogPath; // --log=FILE (test aid): one status line every 5 s
 // the four earlier audition builds share, so playing with one can no longer change what another one starts with.
 // --profile=NAME picks another profile (e.g. one per comparison). A new profile starts as a copy of the shared file.
 juce::String settingsProfile = "integration";
+constexpr int kDefaultHeight = 672, kMinHeight = 632;     // of the window's content
 bool navTest = false;       // --nav-test (test aid): NEXT at 12 s, five quick NEXTs at 22 s, PREVIOUS at 32 s
 bool switchTest = false;    // --switch-test (test aid): move the output to the built-in speakers and back while playing
 
@@ -137,9 +139,19 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
         for (int i = 0; i < kNumPorts; ++i) if (socket (i).getDistanceFrom (p) < 22.0f) return i;
         return -1;
     }
-    /** The cable under `p` (as its input port), or -1. */
+    /** Where a cable's signed amount is drawn, if it is: on the selected control cable, and on any not at the default. */
+    juce::Rectangle<float> badge (int input) const
+    {
+        const int from = graph.cableInto (input);
+        if (from < 0 || ports[from].type == PortType::Audio || (input != selected && std::abs (graph.depthInto (input) - 1.0f) <= 0.005f)) return {};
+        const auto path = cable (socket (from), socket (input));
+        return juce::Rectangle<float> (46.0f, 16.0f).withCentre (path.getPointAlongPath (path.getLength() * 0.55f));
+    }
+    /** The cable under `p` (as its input port), or -1. A badge belongs to its own cable, whatever crosses under it. */
     int cableAt (juce::Point<float> p) const
     {
+        if (selected >= 0 && badge (selected).contains (p)) return selected;
+        for (int i = graph.size(); --i >= 0;) if (badge (graph[i].to).contains (p)) return graph[i].to;
         for (int i = graph.size(); --i >= 0;)
         {
             juce::Point<float> nearest;
@@ -210,16 +222,14 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
             }
             g.setColour (moduleColour (ports[c.from].module).withAlpha (0.3f + 0.25f * amount + 0.45f * v));
             g.fillPath (drawn);
-            if (! audio && (c.to == selected || std::abs (c.depth - 1.0f) > 0.005f))          // signed amount on any cable that is not at the default
+            if (const auto box = badge (c.to); ! box.isEmpty())                  // signed amount
             {
-                const auto mid = path.getPointAlongPath (path.getLength() * 0.55f);
                 const auto text = (c.depth > 0.0f ? "+" : "") + juce::String (juce::roundToInt (c.depth * 100.0f)) + " %";
-                const auto badge = juce::Rectangle<float> (46.0f, 16.0f).withCentre (mid);
                 g.setColour (kBack.withAlpha (0.85f));
-                g.fillRoundedRectangle (badge, 4.0f);
+                g.fillRoundedRectangle (box, 4.0f);
                 g.setColour (c.to == selected ? juce::Colours::white : kText.withAlpha (0.8f));
                 g.setFont (11.0f);
-                g.drawText (text, badge, juce::Justification::centred);
+                g.drawText (text, box, juce::Justification::centred);
             }
         }
         if (dragFrom >= 0)
@@ -377,7 +387,7 @@ public:
         for (auto* c : std::initializer_list<juce::Component*> { &roomButton, &learn, &audioButton, &panicButton, &setUrl, &urlEditor, &dialView, &status, &hint, &patch, &title })
             addAndMakeVisible (c);
         title.setText ("WILDBAND  P0", juce::dontSendNotification);
-        title.setTooltip ("Settings profile: " + settingsProfile + "  (WILDBAND-" + settingsProfile + ".settings)");
+        title.setTooltip ("Build " WILDBAND_BUILD_COMMIT "\nSettings profile: " + settingsProfile + "  (WILDBAND-" + settingsProfile + ".settings)");
         title.setFont (juce::FontOptions (20.0f, juce::Font::bold));
         title.setColour (juce::Label::textColourId, kOrange);
         status.setFont (juce::FontOptions (13.0f));
@@ -428,7 +438,7 @@ public:
         openMidiInputs();
         midiList = juce::MidiDeviceListConnection::make ([this] { openMidiInputs(); });
 
-        setSize (980, 640);
+        setSize (980, kDefaultHeight);
         startTimerHz (30);
     }
 
@@ -501,9 +511,12 @@ public:
         buttons.removeFromLeft (20);
         roomButton.setBounds (buttons.removeFromLeft (165));
         learn.setBounds (buttons.removeFromLeft (115));
-        hint.setBounds (buttons);
-        depthRoute.setBounds (buttons.removeFromLeft (juce::jmin (230, buttons.getWidth() / 2)));      // the DEPTH strip takes the hint's place while a cable is selected
-        depth.setBounds (buttons.reduced (4, 0));
+
+        area.removeFromTop (6);
+        auto line = area.removeFromTop (26);            // the hint, or the DEPTH strip in its place while a cable is selected: a row of its own, beside the cables
+        hint.setBounds (line);
+        depthRoute.setBounds (line.removeFromLeft (250));
+        depth.setBounds (line.reduced (4, 0));
 
         area.removeFromTop (8);
         patch.setBounds (area);
@@ -1101,12 +1114,12 @@ public:
 private:
     struct Window final : juce::DocumentWindow
     {
-        Window (const juce::String& measure, bool muted, int station, const juce::String& output) : DocumentWindow ("WILDBAND", kBack, DocumentWindow::closeButton | DocumentWindow::minimiseButton)
+        Window (const juce::String& measure, bool muted, int station, const juce::String& output) : DocumentWindow ("WILDBAND   build " WILDBAND_BUILD_SHORT, kBack, DocumentWindow::closeButton | DocumentWindow::minimiseButton)
         {
             setUsingNativeTitleBar (true);
             setContentOwned (new MainComponent (measure, muted, station, output), true);
             setResizable (true, false);
-            setResizeLimits (860, 600, 1600, 1000);
+            setResizeLimits (860, kMinHeight, 1600, 1000);
             centreWithSize (getWidth(), getHeight());
             setVisible (true);
         }

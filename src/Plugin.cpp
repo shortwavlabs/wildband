@@ -10,6 +10,7 @@
 // never saved or restored, revoked by RECEIVE off, state restore, destruction and PANIC. docs/p1/PLUGIN-RECEIVE.md
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include "BuildIdentity.h"
 #include "Instrument.h"
 #include "ReceiverControl.h"
 
@@ -317,7 +318,7 @@ public:
         panicButton.onClick = [this] { owner.panic(); };
         for (auto* c : std::initializer_list<juce::Component*> { &receive, &learn, &panicButton, &status, &mapping, &note })
             addAndMakeVisible (c);
-        note.setText ("Temporary panel. The ten sliders are in the host's parameter view.", juce::dontSendNotification);
+        note.setText ("Temporary panel. The ten sliders are in the host's parameter view.\nBuild " WILDBAND_BUILD_COMMIT, juce::dontSendNotification);
         note.setColour (juce::Label::textColourId, juce::Colours::grey);
         setSize (460, 150);
         startTimerHz (10);
@@ -338,7 +339,7 @@ private:
         panicButton.setBounds (row.removeFromRight (80));
         area.removeFromTop (10);
         status.setBounds (area.removeFromTop (24));
-        note.setBounds (area.removeFromTop (24));
+        note.setBounds (area.removeFromTop (40));
     }
     void timerCallback() override
     {
