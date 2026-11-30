@@ -4,7 +4,7 @@
 // `wildband_tests --metrics` also prints level/brightness figures for a few control states (proxies, not listening).
 #include "../src/Engine.h"
 #include "baseline/Engine.h"
-#include "../src/ReceiverGate.h"   // the auditioned engine, frozen: reference for depth +100 %
+#include "../src/ReceiverControl.h"   // the auditioned engine, frozen: reference for depth +100 %
 
 #include <cstdio>
 #include <cstring>
@@ -1672,142 +1672,334 @@ void all()
 
 
 // =====================================================================================================================
-// Plugin receiver gate: docs/p1/PLUGIN-RECEIVER-LIFECYCLE.md
-namespace gateTests
+// Plugin RECEIVE control: docs/p1/PLUGIN-RECEIVE.md
+namespace receiveTests
 {
-using G = ReceiverGate;
-/** Feeds the gate a scenario: `audioPerWall` seconds of audio per wall second (0 = no callbacks), sampled at 30 Hz. */
-G::State drive (G& g, double& now, double& rendered, double& lastCb, double seconds, double audioPerWall, bool offline = false)
+using R = ReceiverControl;
+struct Host
 {
-    G::State s = g.current();
-    for (double t = 0; t < seconds; t += 1.0 / 30.0)
+    R::HostSnapshot h;
+    double now = 100;
+    /** `seconds` of host behaviour: callbacks at 30 Hz if `calling`. */
+    void run (R& r, double seconds, bool calling)
     {
-        now += 1.0 / 30.0;
-        if (audioPerWall > 0) { rendered += audioPerWall / 30.0; lastCb = now; }
-        s = g.update (now, rendered, lastCb, offline);
+        for (double t = 0; t < seconds; t += 1.0 / 30.0) { now += 1.0 / 30.0; if (calling) h.lastCallback = now; r.updateHost (now, h); }
     }
-    return s;
-}
+};
 
 void all()
 {
-    currentTest = "RL-01 construction, prepare and restore never activate";
+    currentTest = "RX-01 nothing authorises a connection by itself";
     {
-        G g;
-        double now = 100, rendered = 0, last = -1;
-        CHECK (g.current() == G::State::Dormant);
-        CHECK (drive (g, now, rendered, last, 10, 0) == G::State::Dormant);
-        CHECK (drive (g, now, rendered, last, 10, 1.0) == G::State::Dormant);      // even rendering does nothing before prepare
-        g.prepared (false);
-        CHECK (g.current() == G::State::Armed);
-        last = -1;
-        CHECK (drive (g, now, rendered, last, 10, 0) == G::State::Armed);           // prepared, but nothing rendered
+        R r;
+        Host host;
+        CHECK (! r.shouldConnect (0) && ! r.shouldConnect (1));
+        host.h.prepared = true;
+        host.run (r, 30, true);                                                      // a monitored project, half a minute
+        CHECK (r.hostLive() && ! r.shouldConnect (0) && ! r.shouldConnect (1));
+        r.revokeAll();                                                               // (restore)
+        CHECK (! r.shouldConnect (0));
     }
-    currentTest = "RL-02 faster than real time never activates";
-    for (double speed : { 2.5, 10.0, 1000.0 })
+    currentTest = "RX-02 authorised while the host plays: connect at once";
     {
-        G g;
-        g.prepared (false);
-        double now = 100, rendered = 0, last = -1;
-        CHECK (drive (g, now, rendered, last, 20, speed) == G::State::Armed);
+        R r;
+        Host host;
+        host.h.prepared = true;
+        host.run (r, 0.1, true);
+        r.setReceive (0, true);
+        CHECK (r.shouldConnect (0));                                                 // no waiting window
+        R q;                                                                         // authorised first, host later
+        q.setReceive (0, true);
+        CHECK (! q.shouldConnect (0));
+        Host h2;
+        h2.h.prepared = true;
+        h2.run (q, 0.04, true);
+        CHECK (q.shouldConnect (0));
     }
-    currentTest = "RL-03 real time: 1.4 s is not enough, 1.6 s is";
+    currentTest = "RX-03 suspension keeps intent; resume reconnects";
     {
-        G g;
-        g.prepared (false);
-        double now = 100, rendered = 0, last = -1;
-        CHECK (drive (g, now, rendered, last, 1.4, 1.0) == G::State::Armed);
-        CHECK (drive (g, now, rendered, last, 0.25, 1.0) == G::State::Active);
-        G slow;                                                                    // a busy host running a little late still counts
-        slow.prepared (false);
-        double n2 = 100, r2 = 0, l2 = -1;
-        CHECK (drive (slow, n2, r2, l2, 1.7, 0.7) == G::State::Active);
+        R r;
+        Host host;
+        host.h.prepared = true;
+        host.run (r, 1, true);
+        r.setReceive (0, true);
+        host.run (r, 4.9, false);
+        CHECK (r.shouldConnect (0));                                                 // a short pause in callbacks: still live
+        host.run (r, 0.2, false);
+        CHECK (! r.shouldConnect (0) && r.receiving (0));                            // suspended, intent kept
+        host.run (r, 0.1, true);
+        CHECK (r.shouldConnect (0));                                                 // callbacks back: reconnect
+        host.h.prepared = false;                                                     // release...
+        host.h.releasedAt = host.now;
+        host.run (r, 0.3, false);
+        CHECK (r.shouldConnect (0));                                                 // ...within the grace period
+        host.run (r, 0.3, false);
+        CHECK (! r.shouldConnect (0) && r.receiving (0));
+        host.h.prepared = true;
+        host.run (r, 0.1, true);
+        CHECK (r.shouldConnect (0));
     }
-    currentTest = "RL-04 a gap restarts the window";
+    currentTest = "RX-04 revocation from every cause";
     {
-        G g;
-        g.prepared (false);
-        double now = 100, rendered = 0, last = -1;
-        drive (g, now, rendered, last, 1.0, 1.0);
-        drive (g, now, rendered, last, 0.6, 0.0);                                    // 0.6 s without callbacks
-        CHECK (drive (g, now, rendered, last, 1.0, 1.0) == G::State::Armed);        // only 1 s since the gap
-        CHECK (drive (g, now, rendered, last, 0.6, 1.0) == G::State::Active);
+        R r;
+        Host host;
+        host.h.prepared = true;
+        host.run (r, 1, true);
+        r.setReceive (0, true);
+        r.setReceive (0, false);
+        CHECK (! r.shouldConnect (0));
+        r.toggleReceive (0);
+        CHECK (r.shouldConnect (0));
+        r.toggleReceive (0);
+        CHECK (! r.shouldConnect (0));
+        r.setReceive (0, true);
+        r.setReceive (1, true);
+        r.revokeAll();                                                               // restore / destruction / PANIC
+        CHECK (! r.receiving (0) && ! r.receiving (1));
+        host.run (r, 10, true);
+        CHECK (! r.shouldConnect (0));                                               // and nothing brings it back
     }
-    currentTest = "RL-05 offline rendering never activates, and suspends";
+    currentTest = "RX-05 offline never connects";
     {
-        G g;
-        g.prepared (true);
-        double now = 100, rendered = 0, last = -1;
-        CHECK (drive (g, now, rendered, last, 10, 1.0, true) == G::State::Dormant);
-        G h;
-        h.prepared (false);
-        double n2 = 100, r2 = 0, l2 = -1;
-        CHECK (drive (h, n2, r2, l2, 2, 1.0) == G::State::Active);
-        CHECK (drive (h, n2, r2, l2, 0.1, 1.0, true) == G::State::Suspended);       // host switches to offline
-        CHECK (drive (h, n2, r2, l2, 10, 1.0, true) == G::State::Suspended);
+        R r;
+        Host host;
+        host.h.prepared = true;
+        host.h.offline = true;
+        r.setReceive (0, true);
+        host.run (r, 10, true);
+        CHECK (! r.shouldConnect (0));
+        host.h.offline = false;                                                      // back to real time
+        host.run (r, 0.1, true);
+        CHECK (r.shouldConnect (0));
+        host.h.offline = true;
+        host.run (r, 0.04, true);
+        CHECK (! r.shouldConnect (0) && r.receiving (0));
     }
-    currentTest = "RL-06 silence from the host suspends; only real-time audio resumes";
+    currentTest = "RX-06 receivers are independent";
     {
-        G g;
-        g.prepared (false);
-        double now = 100, rendered = 0, last = -1;
-        drive (g, now, rendered, last, 2, 1.0);
-        CHECK (drive (g, now, rendered, last, 4.9, 0.0) == G::State::Active);
-        CHECK (drive (g, now, rendered, last, 0.2, 0.0) == G::State::Suspended);
-        CHECK (drive (g, now, rendered, last, 5, 50.0) == G::State::Suspended);    // fast rendering does not resume it
-        // a window that began during the fast phase is discarded first, so resuming can take up to two windows
-        CHECK (drive (g, now, rendered, last, 1.4, 1.0) == G::State::Suspended);
-        CHECK (drive (g, now, rendered, last, 1.8, 1.0) == G::State::Active);
+        R r;
+        Host host;
+        host.h.prepared = true;
+        host.run (r, 1, true);
+        r.setReceive (1, true);
+        CHECK (! r.shouldConnect (0) && r.shouldConnect (1));
+        r.setReceive (0, true);
+        r.setReceive (1, false);
+        CHECK (r.shouldConnect (0) && ! r.shouldConnect (1));
+        r.setReceive (7, true);                                                      // out of range: ignored
+        CHECK (! r.receiving (7));
     }
-    currentTest = "RL-08 prepared for offline: stays dormant until a real-time prepare";
+    currentTest = "RX-07 MIDI request ordering: PANIC, restore and explicit off outrank pending toggles";
     {
-        G g;
-        g.prepared (true);
-        double now = 100, rendered = 0, last = -1;
-        CHECK (drive (g, now, rendered, last, 5, 1.0) == G::State::Dormant);       // even if it is then fed in real time
-        g.prepared (false);
-        CHECK (drive (g, now, rendered, last, 1.7, 1.0) == G::State::Active);
+        using Q = ReceiveRequests;
+        const auto publish = [] (Q& q, uint32_t toggles, bool panic) { q.publishBlock (q.beginBlock(), toggles, panic); };   // a whole block
+        // toggle then PANIC in one block, and PANIC then toggle in one block: PANIC wins either way (one publish per block)
+        for (int order = 0; order < 2; ++order)
+        {
+            R r; Q q;
+            r.setReceive (0, true);
+            publish (q, 1, true);
+            const auto t = q.take();
+            CHECK (t.panic && t.toggles == 0);
+            CHECK (Q::applyTo (r, t) && ! r.receiving (0));
+        }
+        // a toggle pending from an earlier block, then a PANIC block: the old toggle is discarded
+        {
+            R r; Q q;
+            publish (q, 1, false);
+            publish (q, 0, true);
+            Q::applyTo (r, q.take());
+            CHECK (! r.receiving (0));
+        }
+        // PANIC block, then a later block's toggle: a new gesture, applied after the PANIC
+        {
+            R r; Q q;
+            publish (q, 0, true);
+            publish (q, 1, false);
+            const auto t = q.take();
+            CHECK (t.panic && t.toggles == 1);
+            Q::applyTo (r, t);
+            CHECK (r.receiving (0));
+        }
+        // restore / explicit off: pending toggles discarded, so nothing re-grants RECEIVE afterwards
+        {
+            R r; Q q;
+            publish (q, 1, false);
+            r.revokeAll(); q.discardToggles();                                       // what restore and RECEIVE off do, under one lock
+            Q::applyTo (r, q.take());
+            CHECK (! r.receiving (0));
+        }
+        // a pending PANIC survives discardToggles (it still runs), and an empty take changes nothing
+        {
+            R r; Q q;
+            r.setReceive (0, true);
+            publish (q, 2, false);
+            publish (q, 0, true);
+            q.discardToggles();
+            const auto t = q.take();
+            CHECK (t.panic && t.toggles == 0);
+            Q::applyTo (r, t);
+            CHECK (! r.receiving (0));
+            r.setReceive (0, true);
+            CHECK (! Q::applyTo (r, q.take()) && r.receiving (0));
+        }
+        // two toggles cancel; three toggle
+        {
+            R r; Q q;
+            publish (q, 2, false); Q::applyTo (r, q.take()); CHECK (! r.receiving (0));
+            publish (q, 3, false); Q::applyTo (r, q.take()); CHECK (r.receiving (0));
+        }
+        // a block still in progress when something supersedes its toggles: they are stale whenever it publishes them
+        {
+            R r; Q q;
+            const auto e = q.beginBlock();                                           // the block has counted a press...
+            r.revokeAll(); q.discardToggles();                                       // ...then RECEIVE off / PANIC / restore...
+            q.publishBlock (e, 1, false);                                            // ...then the block ends
+            Q::applyTo (r, q.take());
+            CHECK (! r.receiving (0));
+            publish (q, 1, false);                                                   // the next block's press is genuine
+            Q::applyTo (r, q.take());
+            CHECK (r.receiving (0));
+        }
+        // ...and a timer pass anywhere in between changes nothing about that
+        for (int takeAt = 0; takeAt < 4; ++takeAt)
+        {
+            R r; Q q;
+            int step = 0;
+            const auto pass = [&] { if (step++ == takeAt) Q::applyTo (r, q.take()); };
+            pass(); const auto e = q.beginBlock();
+            pass(); q.discardToggles();
+            pass(); q.discardToggles();
+            pass(); q.publishBlock (e, 1, false);
+            Q::applyTo (r, q.take());
+            CHECK (! r.receiving (0));
+        }
+        // a timer pass alone is not a revocation: a block in progress across it still counts
+        {
+            R r; Q q;
+            publish (q, 2, false);
+            const auto e = q.beginBlock();
+            Q::applyTo (r, q.take());
+            q.publishBlock (e, 1, false);
+            Q::applyTo (r, q.take());
+            CHECK (r.receiving (0));
+        }
+        // a PANIC is never stale: it lands from a block in progress too, and takes that block's toggles with it
+        {
+            R r; Q q;
+            const auto e = q.beginBlock();
+            q.discardToggles(); r.setReceive (0, true);                              // explicit RECEIVE on, meanwhile
+            q.publishBlock (e, 1, true);
+            const auto t = q.take();
+            CHECK (t.panic && t.toggles == 0);
+            Q::applyTo (r, t);
+            CHECK (! r.receiving (0));
+        }
+        // after a PANIC the epoch is still the current one: a block begun before it ended is the same audio thread's, so only order matters
+        {
+            R r; Q q;
+            publish (q, 0, true);
+            const auto e = q.beginBlock();                                           // a later block, in progress when the timer applies the PANIC
+            Q::applyTo (r, q.take());
+            q.publishBlock (e, 1, false);
+            Q::applyTo (r, q.take());
+            CHECK (r.receiving (0));                                                 // its press came after the PANIC: a new gesture
+        }
+        // only a supersession changes the epoch: not a block's toggles, not a PANIC, not a timer pass
+        {
+            Q q;
+            q.discardToggles();
+            const auto e = q.beginBlock();
+            publish (q, 1, false); CHECK (q.beginBlock() == e);
+            publish (q, 0, true);  CHECK (q.beginBlock() == e);
+            q.take();              CHECK (q.beginBlock() == e);
+            q.discardToggles();    CHECK (q.beginBlock() != e);
+        }
+        // the toggle count never reaches the PANIC bit, and its parity survives wrapping
+        {
+            Q q;
+            publish (q, Q::kCount, false);
+            publish (q, 2, false);
+            const auto t = q.take();
+            CHECK (! t.panic && (t.toggles & 1u) == 1u);
+        }
     }
-    currentTest = "RL-09 a re-prepare while active stays active";
+    currentTest = "RX-08 RECEIVE mapping: a restore always wins, absent fields clear it, LEARN is cancelled";
     {
-        G g;
-        g.prepared (false);
-        double now = 100, rendered = 0, last = -1;
-        drive (g, now, rendered, last, 2, 1.0);
-        g.prepared (false);
-        CHECK (g.current() == G::State::Active);
-        CHECK (drive (g, now, rendered, last, 1, 1.0) == G::State::Active);
+        ReceiveMapping m;
+        CHECK (m.cc() == -1 && m.note() == -1 && ! m.learning());
+        m.restore (102, -1);
+        CHECK (m.cc() == 102 && m.note() == -1);
+        m.armLearn();
+        CHECK (m.learning() && m.cc() == 102);                                      // armed: the old mapping holds until a capture
+        m.restore (-1, -1);                                                          // an older state without mapping fields
+        CHECK (m.cc() == -1 && m.note() == -1 && ! m.learning());
+        CHECK (! m.captureLearn (20, -1) && m.cc() == -1);                         // a capture after the restore cannot land
+        m.armLearn();
+        CHECK (m.captureLearn (-1, 60) && m.note() == 60 && m.cc() == -1 && ! m.learning());
+        CHECK (! m.captureLearn (21, -1) && m.note() == 60);                       // one capture per LEARN
+        m.armLearn();
+        CHECK (m.captureLearn (21, -1));
+        m.restore (5, -1);                                                           // a restore after a capture replaces it
+        CHECK (m.cc() == 5 && m.note() == -1);
+        m.restore (120, 200);                                                        // out of range (CC 120 is PANIC): no mapping
+        CHECK (m.cc() == -1 && m.note() == -1);
     }
-    currentTest = "RL-07 release goes dormant within the 0.5 s grace period";
+    currentTest = "RX-09 every order of a block, a restore and a timer pass";
     {
-        G g;
-        g.prepared (false);
-        double now = 100, rendered = 0, last = -1;
-        drive (g, now, rendered, last, 2, 1.0);
-        g.released (now);
-        CHECK (drive (g, now, rendered, last, 0.4, 0.0) == G::State::Active);
-        CHECK (drive (g, now, rendered, last, 0.2, 0.0) == G::State::Dormant);
-        CHECK (drive (g, now, rendered, last, 5, 1.0) == G::State::Dormant);
-        G h;                                                                     // release when not active: at once
-        h.prepared (false);
-        h.released (now);
-        CHECK (h.current() == G::State::Dormant);
-    }
-    currentTest = "RL-07b release + prepare back to back (a host re-initialising) stays active";
-    {
-        G g;
-        g.prepared (false);
-        double now = 100, rendered = 0, last = -1;
-        drive (g, now, rendered, last, 2, 1.0);
-        g.released (now);
-        g.prepared (false);
-        CHECK (drive (g, now, rendered, last, 2, 1.0) == G::State::Active);
-        g.released (now);
-        g.prepared (true);                                                       // ...but not into offline rendering
-        CHECK (g.current() == G::State::Dormant);
+        // Block steps: B begin, M match the press of control 20 against the mapping, P publish. Restore steps, under the
+        // receiver lock, so a timer pass T cannot fall between them: m replace the mapping by control 21, v revoke.
+        // Each step is one atomic operation on the production objects, so these orders are all there are.
+        const auto leftOn = [] (const char* order, int pressed, int oldCc, int newCc)
+        {
+            R r; ReceiveRequests q; ReceiveMapping map;
+            map.restore (oldCc, -1);
+            uint32_t epoch = 0, toggles = 0;
+            for (const char* o = order; *o != 0; ++o) switch (*o)
+            {
+                case 'B': epoch = q.beginBlock(); break;
+                case 'M': toggles = map.current().cc == pressed ? 1u : 0u; break;
+                case 'P': q.publishBlock (epoch, toggles, false); break;
+                case 'm': map.restore (newCc, -1); break;
+                case 'v': q.discardToggles(); r.revokeAll(); break;
+                case 'T': ReceiveRequests::applyTo (r, q.take()); break;
+                default: break;
+            }
+            ReceiveRequests::applyTo (r, q.take());
+            return r.receiving (0);
+        };
+        int orders = 0, bad = 0, genuine = 0, badIfSwapped = 0;
+        for (int i = 0; i < 5; ++i)                                                  // where the restore's two steps fall among the block's three
+            for (int j = i + 1; j < 5; ++j)
+                for (int timer = 0; timer <= 5; ++timer)                             // and where the timer falls; not between the restore's steps
+                {
+                    char order[8] = {}, swapped[8] = {};
+                    int n = 0, block = 0, restore = 0;
+                    bool betweenRestoreSteps = false;
+                    for (int k = 0; k < 5; ++k)
+                    {
+                        if (k == timer) { betweenRestoreSteps = restore == 1; order[n] = swapped[n] = 'T'; ++n; }
+                        const bool isRestore = k == i || k == j;
+                        order[n] = isRestore ? "mv"[restore] : "BMP"[block];
+                        swapped[n] = isRestore ? "vm"[restore] : "BMP"[block];
+                        ++(isRestore ? restore : block);
+                        ++n;
+                    }
+                    if (betweenRestoreSteps) continue;
+                    ++orders;
+                    bad += leftOn (order, 20, 20, 21);                               // the old control: never
+                    badIfSwapped += leftOn (swapped, 20, 20, 21);                    // negative control: revoke first, mapping second
+                    const bool begunAfter = j == 1;                                  // both restore steps before B
+                    const bool on = leftOn (order, 21, 20, 21);                      // the restored control: exactly when the block began after the revocation
+                    genuine += on;
+                    bad += on != begunAfter;
+                }
+        CHECK (orders == 40 && bad == 0);
+        CHECK (genuine > 0);
+        CHECK (badIfSwapped > 0);
     }
 }
-} // namespace gateTests
+} // namespace receiveTests
 
 // ---- informational: what the control states do to level and brightness. Proxies only; nobody has listened to these.
 void metrics()
@@ -1882,7 +2074,7 @@ int main (int argc, char** argv)
     tuner::all();
     strike::all();
     voice::all();
-    gateTests::all();
+    receiveTests::all();
    #if WILDBAND_HAS_RINGS
     ringsTests::all();
    #endif

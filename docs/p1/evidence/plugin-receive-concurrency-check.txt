@@ -1,0 +1,165 @@
+RECEIVE concurrency correction (PR #19), 2026-11-30, Apple Silicon, macOS 26, Apple clang 21, JUCE 9.0.5 (d60b7a7), Release.
+AU and VST3 as built from 16f61b9; the AU was installed for its run only, then the previous one restored byte for byte.
+
+=== RED: wildband_receive_check on e3aa543 (plugin source unchanged from 2067425); 3 runs, identical
+RECEIVE authorisation under concurrency
+  pass  harness: a press turns RECEIVE on, the next turns it off
+  FAIL  RX-26 press in a block still in progress, then explicit RECEIVE off (RECEIVE was off): RECEIVE is on, wanted off
+  pass  RX-27 a press in the next block still counts after explicit RECEIVE off
+  FAIL  RX-26 press in a block still in progress, then explicit RECEIVE off (RECEIVE was on): RECEIVE is on, wanted off
+  pass  RX-27 a press in the next block still counts after explicit RECEIVE off
+  FAIL  RX-26 press in a block still in progress, then PANIC (RECEIVE was off): RECEIVE is on, wanted off
+  pass  RX-27 a press in the next block still counts after PANIC
+  FAIL  RX-26 press in a block still in progress, then PANIC (RECEIVE was on): RECEIVE is on, wanted off
+  pass  RX-27 a press in the next block still counts after PANIC
+  FAIL  RX-26 press in a block still in progress, then state restore (RECEIVE was off): RECEIVE is on, wanted off
+  pass  RX-27 a press in the next block still counts after state restore
+  FAIL  RX-26 press in a block still in progress, then state restore (RECEIVE was on): RECEIVE is on, wanted off
+  pass  RX-27 a press in the next block still counts after state restore
+  FAIL  RX-26 press in a block still in progress, then explicit RECEIVE on (RECEIVE was off): RECEIVE is off, wanted on
+  pass  RX-27 a press in the next block still counts after explicit RECEIVE on
+  FAIL  RX-26 press in a block still in progress, then explicit RECEIVE on (RECEIVE was on): RECEIVE is off, wanted on
+  pass  RX-27 a press in the next block still counts after explicit RECEIVE on
+  pass  RX-28 the restored control works after the restore
+  FAIL  RX-28 the old control pressed in a block during a restore, at ten moments of it: 10 inside the call, 10 left RECEIVE on
+  FAIL  RX-29 the first press of a newly restored control counts, though the old one was held
+  FAIL  RX-29 a fader already above 64 when it becomes mapped does not toggle RECEIVE when nudged
+  pass  RX-30 LEARN captures the moved control
+  pass  RX-30 restore during a block: a LEARN move later in that block cannot land (CC 21)
+  pass  RX-30 and it authorises nothing
+  pass  RX-31 press in an offline block; the host returns to real time during it: RECEIVE is off
+  pass  RX-31 a real-time press afterwards still counts
+  pass  RX-32 CC 120 in a block still in progress, then explicit RECEIVE on: PANIC wins
+  pass  RX-32 explicit RECEIVE on afterwards holds
+28 checks, 11 failed
+
+=== GREEN: tools/run_plugin_lifecycle_check.sh on 16f61b9 (exit status 0)
+RECEIVE authorisation under concurrency
+  pass  harness: a press turns RECEIVE on, the next turns it off
+  pass  RX-26 press in a block still in progress, then explicit RECEIVE off (RECEIVE was off): RECEIVE is off, wanted off
+  pass  RX-27 a press in the next block still counts after explicit RECEIVE off
+  pass  RX-26 press in a block still in progress, then explicit RECEIVE off (RECEIVE was on): RECEIVE is off, wanted off
+  pass  RX-27 a press in the next block still counts after explicit RECEIVE off
+  pass  RX-26 press in a block still in progress, then PANIC (RECEIVE was off): RECEIVE is off, wanted off
+  pass  RX-27 a press in the next block still counts after PANIC
+  pass  RX-26 press in a block still in progress, then PANIC (RECEIVE was on): RECEIVE is off, wanted off
+  pass  RX-27 a press in the next block still counts after PANIC
+  pass  RX-26 press in a block still in progress, then state restore (RECEIVE was off): RECEIVE is off, wanted off
+  pass  RX-27 a press in the next block still counts after state restore
+  pass  RX-26 press in a block still in progress, then state restore (RECEIVE was on): RECEIVE is off, wanted off
+  pass  RX-27 a press in the next block still counts after state restore
+  pass  RX-26 press in a block still in progress, then explicit RECEIVE on (RECEIVE was off): RECEIVE is on, wanted on
+  pass  RX-27 a press in the next block still counts after explicit RECEIVE on
+  pass  RX-26 press in a block still in progress, then explicit RECEIVE on (RECEIVE was on): RECEIVE is on, wanted on
+  pass  RX-27 a press in the next block still counts after explicit RECEIVE on
+  pass  RX-28 the restored control works after the restore
+  pass  RX-28 the old control pressed in a block during a restore, at ten moments of it: 10 inside the call, 0 left RECEIVE on
+  pass  RX-29 the first press of a newly restored control counts, though the old one was held
+  pass  RX-29 a fader already above 64 when it becomes mapped does not toggle RECEIVE when nudged
+  pass  RX-30 LEARN captures the moved control
+  pass  RX-30 restore during a block: a LEARN move later in that block cannot land (CC 21)
+  pass  RX-30 and it authorises nothing
+  pass  RX-31 press in an offline block; the host returns to real time during it: RECEIVE is off
+  pass  RX-31 a real-time press afterwards still counts
+  pass  RX-32 CC 120 in a block still in progress, then explicit RECEIVE on: PANIC wins
+  pass  RX-32 explicit RECEIVE on afterwards holds
+28 checks, 0 failed
+VST3 RECEIVE
+  pass  RX-10 scan-like x3, prepare/release, fast rendering, offline rendering, restore + real time: 0 opened, 0 closed
+  pass  RX-11 monitored project, 10 s in real time with notes played, no RECEIVE: 0 opened, 0 closed
+  pass  RX-12 RECEIVE (mapped CC) while rendering: 1 opened, 0 closed, first 0.04 s after the gesture (limit 0.6); sound (peak 0.010)
+  pass  RX-13 callbacks stop: closed 5.30 s later (1 opened, 1 closed)
+  pass  RX-13 callbacks resume: reconnected without a new gesture (1 opened, 0 closed)
+  pass  RX-14 RECEIVE off: closed, nothing new over 3 s of rendering (0 opened, 1 closed)
+  pass  RX-15 five on/off cycles: 5 opened, 5 closed
+  pass  RX-16 restore while receiving: closed, RECEIVE off, no reconnection over 3 s (0 opened, 1 closed; restore took 0.6 ms)
+  pass  RX-16 after restore, a new gesture connects again (1 opened, 0 closed)
+  pass  RX-20 PANIC (CC 120) while receiving: closed, RECEIVE off, nothing over 3 s (0 opened, 1 closed)
+  pass  RX-17 mid-connect to a silent server, then RECEIVE off: no later connection (1 opened)
+  pass  RX-17 mid-connect to a silent server, then restore: returned in 0.6 ms, no later connection (1 opened)
+  pass  RX-17 mid-connect to a silent server, then destroy: returned in 9.3 ms, no later connection (1 opened)
+  pass  RX-18 RECEIVE during an offline render (paced, 4 s): 0 opened, 0 closed
+  pass  RX-19 two instances, RECEIVE on one: 1 opened, 0 closed
+  pass  RX-19 RECEIVE on the second as well: one more (1 opened, 0 closed)
+  pass  RX-19 destroying the first closes only its own (0 opened, 1 closed)
+  pass  RX-22 toggle then PANIC in one block, from RECEIVE off: RECEIVE stays off (0 opened, 0 closed)
+  pass  RX-22 PANIC then toggle in one block, from RECEIVE off: RECEIVE stays off (0 opened, 0 closed)
+  pass  RX-23 toggle pending, then PANIC in the next block: no connection over 3 s (0 opened, 0 closed)
+  pass  RX-23 toggle pending, then state restore: no connection over 3 s (0 opened, 0 closed)
+  pass  RX-24 RECEIVE pressed during an offline render, then 3 s in real time: 0 opened, 0 closed
+  pass  RX-24 a real-time press afterwards still connects (1 opened, 0 closed)
+  pass  RX-25 after restoring a pre-RECEIVE state, the formerly mapped CC does nothing (0 opened, 0 closed)
+  pass  RX-25 restoring a current state brings the mapping back: one connection (1 opened, 0 closed)
+  pass  no stream connection left open overall (13 opened, 13 closed)
+AudioUnit RECEIVE
+  pass  RX-10 scan-like x3, prepare/release, fast rendering, offline rendering, restore + real time: 0 opened, 0 closed
+  pass  RX-11 monitored project, 10 s in real time with notes played, no RECEIVE: 0 opened, 0 closed
+  pass  RX-12 RECEIVE (mapped CC) while rendering: 1 opened, 0 closed, first 0.02 s after the gesture (limit 0.6); sound (peak 0.010)
+  pass  RX-13 callbacks stop: closed 5.27 s later (1 opened, 1 closed)
+  pass  RX-13 callbacks resume: reconnected without a new gesture (1 opened, 0 closed)
+  pass  RX-14 RECEIVE off: closed, nothing new over 3 s of rendering (0 opened, 1 closed)
+  pass  RX-15 five on/off cycles: 5 opened, 5 closed
+  pass  RX-16 restore while receiving: closed, RECEIVE off, no reconnection over 3 s (0 opened, 1 closed; restore took 0.2 ms)
+  pass  RX-16 after restore, a new gesture connects again (1 opened, 0 closed)
+  pass  RX-20 PANIC (CC 120) while receiving: closed, RECEIVE off, nothing over 3 s (0 opened, 1 closed)
+  pass  RX-17 mid-connect to a silent server, then RECEIVE off: no later connection (1 opened)
+  pass  RX-17 mid-connect to a silent server, then restore: returned in 0.2 ms, no later connection (1 opened)
+  pass  RX-17 mid-connect to a silent server, then destroy: returned in 5.2 ms, no later connection (1 opened)
+  pass  RX-18 RECEIVE during an offline render (paced, 4 s): 0 opened, 0 closed
+  pass  RX-19 two instances, RECEIVE on one: 1 opened, 0 closed
+  pass  RX-19 RECEIVE on the second as well: one more (1 opened, 0 closed)
+  pass  RX-19 destroying the first closes only its own (0 opened, 1 closed)
+  pass  RX-22 toggle then PANIC in one block, from RECEIVE off: RECEIVE stays off (0 opened, 0 closed)
+  pass  RX-22 PANIC then toggle in one block, from RECEIVE off: RECEIVE stays off (0 opened, 0 closed)
+  pass  RX-23 toggle pending, then PANIC in the next block: no connection over 3 s (0 opened, 0 closed)
+  pass  RX-23 toggle pending, then state restore: no connection over 3 s (0 opened, 0 closed)
+  pass  RX-24 RECEIVE pressed during an offline render, then 3 s in real time: 0 opened, 0 closed
+  pass  RX-24 a real-time press afterwards still connects (1 opened, 0 closed)
+  pass  RX-25 after restoring a pre-RECEIVE state, the formerly mapped CC does nothing (0 opened, 0 closed)
+  pass  RX-25 restoring a current state brings the mapping back: one connection (1 opened, 0 closed)
+  pass  no stream connection left open overall (26 opened, 26 closed)
+52 checks, 0 failed
+AudioUnit validation (auval), RX-21: it runs no message loop, so the plugin's timer never fires there; zero below proves nothing about the network (PR #17 positive control)
+  pass  RX-21 auval: AU VALIDATION SUCCEEDED
+  pass  RX-21 auval opened 0 connections to the counting server
+  pass  RX-21 no remote TCP connection seen from the auval process (netstat, sampled every 0.2 s)
+
+=== wildband_receive_check on 16f61b9, 10 further runs
+  10 28 checks, 0 failed
+
+=== other suites on 16f61b9
+wildband_tests (with Rings): 990 checks, 0 failed
+wildband_plugin_check, general: 24 checks, 0 failed
+run_tuner_check.sh: 28 checks, 0 failed
+
+=== mutation tests (unit, without Rings: 895 checks with the original)
+M1-take-clears-epoch: caught
+M2-panic-clears-epoch: caught
+M3-no-epoch-check: caught
+M4-discard-keeps-epoch: caught
+M5-stale-panic-dropped: caught
+M6-discard-drops-panic: caught
+M7-count-into-panic-bit: caught
+(M2 survived the first version of RX-07; a check that only a supersession changes the epoch was added, and it is caught now.)
+P1 epoch read at publish time instead of block start (wildband_receive_check): 8 of 8 RX-26 checks fail
+P2 restore revokes before it replaces the mapping, 20 ms apart: RX-28 fails
+
+=== ThreadSanitizer, ReceiverControl.h alone: audio, timer, restore and editor threads, 6 s
+production order: blocks 14516913, restores 1289356, toggles published 7258457 taken 3015160, block saw a mapping OLDER than its epoch: 0
+ThreadSanitizer warnings: 0 (positive control, a plain data race: 1)
+swapped (negative control): blocks 13352182, restores 1320561, toggles published 6676091 taken 2904981, block saw a mapping OLDER than its epoch: 294135
+
+=== the mutants, as edits to src/ReceiverControl.h (M) and src/Plugin.cpp (P) at 16f61b9
+M1 take(): word.fetch_and (kEpoch, ...) -> word.exchange (0, ...)
+M2 publishBlock(): PANIC stores kPanic alone instead of (v & kEpoch) | kPanic
+M3 publishBlock(): the epoch comparison is always false
+M4 discardToggles(): (v & kEpoch) + kOneEpoch -> v & kEpoch
+M5 publishBlock(): the epoch comparison comes before the PANIC branch
+M6 discardToggles(): the | (v & kPanic) is dropped
+M7 publishBlock(): the toggle sum is not masked with kCount
+P1 processBlock: publishBlock (requests.beginBlock(), ...) instead of the epoch read at the top
+P2 setStateInformation: revoke(), then 20 ms, then mapping.restore()
+
+=== observed on 16f61b9, reported and not changed
+LEARN taught by a fader moved up from 30 in one gesture: RECEIVE on (from 100: off)
+restored mapping CC 20, first message 101: controller never seen before the restore: RECEIVE on; seen at 100: RECEIVE off

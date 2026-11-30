@@ -123,6 +123,18 @@ if(WILDBAND_PLUGIN)
     target_link_libraries(wildband_plugin_check PRIVATE juce::juce_audio_utils "-framework AudioToolbox" juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
 endif()
 
+# ---- RECEIVE authorisation under concurrency: the real plugin processor, in process (docs/p1/PLUGIN-RECEIVE.md). No network.
+if(WILDBAND_PLUGIN)
+    juce_add_console_app(wildband_receive_check PRODUCT_NAME wildband_receive_check)
+    target_sources(wildband_receive_check PRIVATE tools/ReceiveCheck.cpp src/Radio.cpp)
+    target_compile_definitions(wildband_receive_check PRIVATE ${WILDBAND_DEFS} JUCE_MODAL_LOOPS_PERMITTED=1)
+    target_link_libraries(wildband_receive_check PRIVATE juce::juce_audio_utils "-framework AudioToolbox"
+        juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+    if(TARGET wildband_rings)
+        target_link_libraries(wildband_receive_check PRIVATE wildband_rings)
+    endif()
+endif()
+
 # ---- G1 evidence tool: the real receiver, no audio device
 juce_add_console_app(wildband_radio_probe PRODUCT_NAME wildband_radio_probe)
 target_sources(wildband_radio_probe PRIVATE tools/RadioProbe.cpp src/Radio.cpp)
