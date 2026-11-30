@@ -45,6 +45,16 @@ if(EURORACK_DIR)
     message(STATUS "WILDBAND: Rings experiment enabled from ${EURORACK_DIR}")
 endif()
 
+# ---- build identity: the exact source commit, in the binaries and in each bundle's Contents/Resources/BUILD.txt
+set(WILDBAND_IDENTITY_DIR ${CMAKE_BINARY_DIR}/identity)
+add_custom_target(wildband_build_identity BYPRODUCTS ${WILDBAND_IDENTITY_DIR}/BuildIdentity.h ${WILDBAND_IDENTITY_DIR}/BUILD.txt VERBATIM
+    COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR} -DOUT_DIR=${WILDBAND_IDENTITY_DIR} "-DCONFIG=$<IF:$<BOOL:$<CONFIG>>,$<CONFIG>,${CMAKE_BUILD_TYPE}>" -DJUCE_DIR=${juce_SOURCE_DIR} -DRINGS_DIR=${EURORACK_DIR}
+            "-DTOOLCHAIN=${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}, macOS ${CMAKE_OSX_DEPLOYMENT_TARGET}, ${CMAKE_SYSTEM_PROCESSOR}${CMAKE_OSX_ARCHITECTURES}" -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/BuildIdentity.cmake)
+function(wildband_identify target)
+    add_dependencies(${target} wildband_build_identity)
+    target_include_directories(${target} PRIVATE ${WILDBAND_IDENTITY_DIR})
+endfunction()
+
 # ---- the instrument
 juce_add_gui_app(WILDBAND
     PRODUCT_NAME "WILDBAND"
@@ -55,6 +65,7 @@ juce_add_gui_app(WILDBAND
     # many stations still serve plain http://
     PLIST_TO_MERGE "<plist><dict><key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoads</key><true/></dict></dict></plist>")
 target_sources(WILDBAND PRIVATE src/Main.cpp src/Radio.cpp src/MicPermission.mm src/AudioIO.cpp)
+wildband_identify(WILDBAND)
 target_compile_definitions(WILDBAND PRIVATE ${WILDBAND_DEFS} JUCE_APPLICATION_NAME_STRING="WILDBAND" JUCE_APPLICATION_VERSION_STRING="${PROJECT_VERSION}")
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/assets/knob/knob.png)
     juce_add_binary_data(wildband_assets SOURCES assets/knob/knob.png)
@@ -78,7 +89,7 @@ add_custom_command(TARGET WILDBAND POST_BUILD VERBATIM
     COMMAND ${CMAKE_COMMAND} -E rm -rf "$<TARGET_BUNDLE_DIR:WILDBAND>/../WILDBAND Room.app"
     COMMAND ${CMAKE_COMMAND} -E copy_directory "$<TARGET_BUNDLE_DIR:wildband_room>" "$<TARGET_BUNDLE_DIR:WILDBAND>/../WILDBAND Room.app"
     # AGPL: the licence and third-party notices travel inside the bundle (docs/LICENSING.md)
-    COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE" "${CMAKE_CURRENT_SOURCE_DIR}/THIRD-PARTY-NOTICES.md" "$<TARGET_BUNDLE_DIR:WILDBAND>/Contents/Resources/"
+    COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE" "${CMAKE_CURRENT_SOURCE_DIR}/THIRD-PARTY-NOTICES.md" "${WILDBAND_IDENTITY_DIR}/BUILD.txt" "$<TARGET_BUNDLE_DIR:WILDBAND>/Contents/Resources/"
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/licenses" "$<TARGET_BUNDLE_DIR:WILDBAND>/Contents/Resources/licenses"
     COMMAND codesign --force --sign - "$<TARGET_BUNDLE_DIR:WILDBAND>/../WILDBAND Room.app"
     COMMAND codesign --force --sign - "$<TARGET_BUNDLE_DIR:WILDBAND>")
@@ -101,6 +112,7 @@ if(WILDBAND_PLUGIN)
         VST3_CATEGORIES Instrument
         COPY_PLUGIN_AFTER_BUILD FALSE)
     target_sources(WILDBAND_Plugin PRIVATE src/Plugin.cpp src/Radio.cpp)
+    wildband_identify(WILDBAND_Plugin)
     target_compile_definitions(WILDBAND_Plugin PUBLIC ${WILDBAND_DEFS} JUCE_VST3_CAN_REPLACE_VST2=0)
     target_link_libraries(WILDBAND_Plugin PRIVATE juce::juce_audio_utils "-framework AudioToolbox"
         juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
@@ -110,7 +122,7 @@ if(WILDBAND_PLUGIN)
     foreach(format AU VST3)
         add_custom_command(TARGET WILDBAND_Plugin_${format} POST_BUILD VERBATIM
             COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_BUNDLE_DIR:WILDBAND_Plugin_${format}>/Contents/Resources"
-            COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE" "${CMAKE_CURRENT_SOURCE_DIR}/THIRD-PARTY-NOTICES.md" "$<TARGET_BUNDLE_DIR:WILDBAND_Plugin_${format}>/Contents/Resources/"
+            COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE" "${CMAKE_CURRENT_SOURCE_DIR}/THIRD-PARTY-NOTICES.md" "${WILDBAND_IDENTITY_DIR}/BUILD.txt" "$<TARGET_BUNDLE_DIR:WILDBAND_Plugin_${format}>/Contents/Resources/"
             COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/licenses" "$<TARGET_BUNDLE_DIR:WILDBAND_Plugin_${format}>/Contents/Resources/licenses"
             COMMAND codesign --force --deep --sign - "$<TARGET_BUNDLE_DIR:WILDBAND_Plugin_${format}>")
     endforeach()
@@ -127,6 +139,7 @@ endif()
 if(WILDBAND_PLUGIN)
     juce_add_console_app(wildband_receive_check PRODUCT_NAME wildband_receive_check)
     target_sources(wildband_receive_check PRIVATE tools/ReceiveCheck.cpp src/Radio.cpp)
+    wildband_identify(wildband_receive_check)
     target_compile_definitions(wildband_receive_check PRIVATE ${WILDBAND_DEFS} JUCE_MODAL_LOOPS_PERMITTED=1)
     target_link_libraries(wildband_receive_check PRIVATE juce::juce_audio_utils "-framework AudioToolbox"
         juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
@@ -181,6 +194,7 @@ if(TARGET wildband_rings)
 endif()
 enable_testing()
 add_test(NAME wildband_tests COMMAND wildband_tests)
+add_test(NAME build_identity COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/build_identity_check.sh)
 
 # ---- optional: check Patch.h against TALORA's real Graph (private repository; not needed to build WILDBAND)
 if(TALORA_DIR)

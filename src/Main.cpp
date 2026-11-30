@@ -9,6 +9,7 @@
 #include <unistd.h>
 
 #include "AudioIO.h"
+#include "BuildIdentity.h"
 #include "Engine.h"
 #include "Instrument.h"
 #include "MicPermission.h"
@@ -386,7 +387,7 @@ public:
         for (auto* c : std::initializer_list<juce::Component*> { &roomButton, &learn, &audioButton, &panicButton, &setUrl, &urlEditor, &dialView, &status, &hint, &patch, &title })
             addAndMakeVisible (c);
         title.setText ("WILDBAND  P0", juce::dontSendNotification);
-        title.setTooltip ("Settings profile: " + settingsProfile + "  (WILDBAND-" + settingsProfile + ".settings)");
+        title.setTooltip ("Build " WILDBAND_BUILD_COMMIT "\nSettings profile: " + settingsProfile + "  (WILDBAND-" + settingsProfile + ".settings)");
         title.setFont (juce::FontOptions (20.0f, juce::Font::bold));
         title.setColour (juce::Label::textColourId, kOrange);
         status.setFont (juce::FontOptions (13.0f));
@@ -1113,7 +1114,7 @@ public:
 private:
     struct Window final : juce::DocumentWindow
     {
-        Window (const juce::String& measure, bool muted, int station, const juce::String& output) : DocumentWindow ("WILDBAND", kBack, DocumentWindow::closeButton | DocumentWindow::minimiseButton)
+        Window (const juce::String& measure, bool muted, int station, const juce::String& output) : DocumentWindow ("WILDBAND   build " WILDBAND_BUILD_SHORT, kBack, DocumentWindow::closeButton | DocumentWindow::minimiseButton)
         {
             setUsingNativeTitleBar (true);
             setContentOwned (new MainComponent (measure, muted, station, output), true);
