@@ -44,10 +44,11 @@ wildband_require_pinned("${EURORACK_DIR}/stmlib" ${WILDBAND_STMLIB_COMMIT} "stml
 add_library(wildband_rings STATIC
     ${EURORACK_DIR}/rings/dsp/part.cc ${EURORACK_DIR}/rings/dsp/resonator.cc ${EURORACK_DIR}/rings/dsp/string.cc
     ${EURORACK_DIR}/rings/dsp/fm_voice.cc ${EURORACK_DIR}/rings/dsp/string_synth_part.cc ${EURORACK_DIR}/rings/resources.cc
-    ${EURORACK_DIR}/stmlib/dsp/units.cc ${EURORACK_DIR}/stmlib/utils/random.cc)
-target_include_directories(wildband_rings SYSTEM PUBLIC ${EURORACK_DIR})
+    ${EURORACK_DIR}/stmlib/dsp/units.cc
+    third_party/overrides/stmlib/utils/random.cc)      # the one recorded override: random state per engine (third_party/overrides/README.md)
+target_include_directories(wildband_rings SYSTEM PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/third_party/overrides ${EURORACK_DIR})
 target_compile_definitions(wildband_rings PUBLIC TEST WILDBAND_HAS_RINGS=1)   # TEST: upstream's own switch for host builds
-target_compile_options(wildband_rings PRIVATE -w -O2)                        # upstream is compiled unmodified, as it is
+target_compile_options(wildband_rings PRIVATE -w -O2)                        # upstream is compiled as it is, but for the override
 message(STATUS "WILDBAND: Rings experiment enabled from ${EURORACK_DIR}")
 
 # ---- build identity: the exact source commit, in the binaries and in each bundle's Contents/Resources/BUILD.txt
@@ -200,6 +201,11 @@ if(TARGET wildband_rings)
 endif()
 enable_testing()
 add_test(NAME wildband_tests COMMAND wildband_tests)
+# ---- P1-R gates without JUCE (docs/p1/RINGS-PRODUCTION-PLAN.md)
+add_executable(wildband_rings_tests tests/RingsTests.cpp)
+target_compile_options(wildband_rings_tests PRIVATE -Wall -Wextra)
+target_link_libraries(wildband_rings_tests PRIVATE wildband_rings)
+add_test(NAME wildband_rings_tests COMMAND wildband_rings_tests)
 add_test(NAME build_identity COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/build_identity_check.sh)
 add_test(NAME pinned_checkout COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/pinned_checkout_check.sh)
 add_test(NAME rings_manifest COMMAND python3 -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/rings_manifest.py ${CMAKE_BINARY_DIR} ${EURORACK_DIR} --check)

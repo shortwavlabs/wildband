@@ -8,20 +8,22 @@
 
 The list comes from the compiler's own dependency files for the wildband_rings target, so nothing compiled is missed.
 """
-import hashlib, os, re, sys
+import hashlib, os, re, shlex, sys
 build, rings = sys.argv[1], os.path.realpath(sys.argv[2])
+over = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "third_party", "overrides"))      # recorded modifications of upstream
 files = set()
-for top, _, names in os.walk(os.path.join(build, "CMakeFiles", "wildband_rings.dir")):
-    for n in names:
-        if n.endswith(".d"):
-            for word in re.split(r"\s+", open(os.path.join(top, n)).read().replace("\\\n", " ")):
-                p = os.path.realpath(word) if word.startswith("/") else ""
-                if p.startswith(rings + os.sep): files.add(p)
+target = os.path.join(build, "CMakeFiles", "wildband_rings.dir")
+objects = [w for line in open(os.path.join(target, "link.txt")) for w in shlex.split(line) if w.endswith(".o")]      # today's objects: a removed source leaves its old .d behind
+for o in objects:
+    for word in re.split(r"\s+", open(os.path.join(build, o + ".d")).read().replace("\\\n", " ")):
+        p = os.path.realpath(word) if word.startswith("/") else ""
+        if p.startswith((rings + os.sep, over + os.sep)): files.add(p)
 rows = ["path,sha256,notice"]
 for p in sorted(files):
     data = open(p, "rb").read()
     notice = "MIT" if b"Permission is hereby granted, free of charge" in data else "NONE"
-    rows.append(f"{os.path.relpath(p, rings)},{hashlib.sha256(data).hexdigest()},{notice}")
+    name = os.path.relpath(p, rings) if p.startswith(rings + os.sep) else "override/" + os.path.relpath(p, over)
+    rows.append(f"{name},{hashlib.sha256(data).hexdigest()},{notice}")
 text = "\n".join(rows) + "\n"
 if "--check" not in sys.argv:
     sys.stdout.write(text); sys.exit(0)

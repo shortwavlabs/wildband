@@ -47,7 +47,7 @@ The plugin bundles carry `LICENSE`, this file and `licenses/` in `Contents/Resou
 
 | Component | Version | Licence | Source | Licence text |
 |---|---|---|---|---|
-| Rings resonator DSP (`rings/dsp`, `rings/resources`) by Émilie Gillet, Mutable Instruments | `pichenettes/eurorack` at `f4cfa7697095a28d292bff758beb51deb49b5a86` | MIT | **not in this repository**; fetched by CMake at the pinned commit and compiled unmodified; the 36 files used, with SHA-256: [`licenses/rings-manifest.csv`](licenses/rings-manifest.csv) | [`licenses/Rings-stmlib-MIT.txt`](licenses/Rings-stmlib-MIT.txt) |
+| Rings resonator DSP (`rings/dsp`, `rings/resources`) by Émilie Gillet, Mutable Instruments | `pichenettes/eurorack` at `f4cfa7697095a28d292bff758beb51deb49b5a86` | MIT | **not in this repository**; fetched by CMake at the pinned commit and compiled unmodified but for one recorded override ([`third_party/overrides`](third_party/overrides/README.md), MIT); the files used, with SHA-256: [`licenses/rings-manifest.csv`](licenses/rings-manifest.csv) | [`licenses/Rings-stmlib-MIT.txt`](licenses/Rings-stmlib-MIT.txt) |
 | stmlib (DSP and utility files Rings includes) by Émilie Gillet | `pichenettes/stmlib` at `e3bd7c9cc00e4364166f9905c0509b6ffd0535ec` | MIT | as above | same file |
 
 "Mutable Instruments" and "Rings" are named here to credit the origin;
