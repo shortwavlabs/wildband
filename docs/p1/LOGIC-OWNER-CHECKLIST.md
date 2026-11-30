@@ -9,7 +9,8 @@ has been run in Logic or Live by anyone; auval and the headless checks are not h
 tools/installed_identity.sh
 ```
 
-Both lines must say **MATCHES the build**, commit `ab4a6815d1…`. In Logic, open the plugin (Software Instrument → AU
+(The script is on branch `w3/build-identity`, PR #24, where the checkout was left.) Both installed lines must say **MATCHES the
+build**, commit `ab4a6815d1…`. Without the script: `Contents/Resources/BUILD.txt` inside the installed bundle names the commit. In Logic, open the plugin (Software Instrument → AU
 Instruments → Shortwav Labs → WILDBAND): the second line of its panel must show the same commit. If it does not, quit Logic,
 then Logic → Settings → Plug-in Manager → select WILDBAND → Reset & Rescan. **Version 0.0.1 identifies nothing.** Stop here
 if the commit is different.

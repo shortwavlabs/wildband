@@ -10,8 +10,11 @@
 
 ## Verdict
 
-A combination: **an interaction-design problem first, two UI implementation defects, no DSP defect.** Not explained by a
-stale build: the patch bay and the strip are the same code from the first depth build (421e10b) to the integrated one.
+**Established:** two UI implementation defects, an interaction-design problem, no DSP defect, and not a stale build (the
+patch bay and the strip are the same code from the first depth build, 421e10b, to the integrated one). **Inferred:** that the
+interaction problem comes first, because "the box" is read here as the "+100 %" drawn on the cable. It could also be the DEPTH
+strip or its bordered value box; a 67 px or 7 px track fits "could not interact" as well. **To ask the owner:** which box, and
+roughly what window size? PR #25 helps under either reading; the proposal below only under the first.
 
 | Part | Finding |
 |---|---|
@@ -23,7 +26,9 @@ stale build: the patch bay and the strip are the same code from the first depth 
 
 The settings saved that day hold every cable at exactly +100 %: no changed depth had been kept.
 
-![Selecting a cable, integrated build](evidence/depth-before.png)
+![Selecting a cable](evidence/depth-before.png)
+
+(Rendered by the check from the integrated code with the default patch; the running app looks the same.)
 
 ![The smallest window: the track is 7 px](evidence/depth-before-smallest-window.png)
 
@@ -50,7 +55,8 @@ counted.
 
 ## How much depth changes the sound (measured, nobody listened)
 
-Level of the difference from depth 0, relative to the output at depth 0. It shows that something changes, not that it is
+A one-off offline measurement with a synthetic source; it is not part of any PR and its source is kept with the local evidence,
+so these figures cannot be re-run from the repository. Level of the difference from depth 0, relative to the output at depth 0. It shows that something changes, not that it is
 heard: for resonators it can be large with no change in level or character.
 
 | Case | Result |
@@ -80,7 +86,7 @@ default size, 496 px at the smallest), and a badge belongs to its own cable. 29 
 
 ![With the correction](evidence/depth-after.png)
 
-**Proposal, not implemented (owner decision).** Keep the compact selected-cable DEPTH, and make the box on the cable its
+**Proposal, not implemented (owner decision, and only if "the box" was the one on the cable).** Keep the compact selected-cable DEPTH, and make the box on the cable its
 control:
 
 1. Drag the box up or down to change depth, with the pointer as on a knob; double-click for 0. The strip stays as the precise
