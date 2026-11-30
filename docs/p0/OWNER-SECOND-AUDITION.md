@@ -5,24 +5,26 @@ build prepared for this audition was built from 212bca2, whose source is identic
 (`OWNER-AUDITION.md`). **Supersedes** earlier statements
 that these questions are unanswered.
 
-Three things are kept apart here: what the owner said about the music, what has been technically validated, and what is
+Three things are kept apart here: the owner's musical judgement, what has been technically validated, and what is
 implemented. A musical "yes" is not a technical pass, and a passing test is not a musical one.
 
-## Owner's results (as given)
+## Owner's results
 
-- **Rings:** "All three models sound excellent. Retain all three and provide a model selector."
-- **DISSOLVE:** "Musically interesting, particularly in combination with a resonator. Retain this functionality and
-  prioritize its interaction with the voice architecture."
-- **STRIKE:** "The owner does not understand its musical purpose and cannot perceive a meaningful difference between the
-  candidate responses. No candidate is accepted." Further research is required into its function, audible behaviour and
-  usefulness.
-- **Tuner static:** "Accepted, but should exhibit more organic randomized variation."
-- **ROOM:** "Accepted as an additional modulation source."
-- **Patching:** "Promising and worth developing further."
-- **Logic Pro:** incomplete, "because an older plugin version was installed"; to be repeated against the correctly
+Summarised from the owner's update of 2026-11-30. These are paraphrases, not the owner's own words. (The first audition's
+answers are verbatim, in `OWNER-FIRST-AUDITION.md`.)
+
+- **Rings:** all three models sound excellent; keep all three, with a model selector.
+- **DISSOLVE:** musically interesting, above all together with a resonator; keep it, and give its interaction with the
+  voice architecture priority.
+- **STRIKE:** its musical purpose is not understood, and no meaningful difference between the candidate responses is
+  heard. No candidate is accepted; its function, audible behaviour and usefulness need further research.
+- **Tuner static:** accepted; it should vary in a more organic, randomised way.
+- **ROOM:** accepted as an additional modulation source.
+- **Patching:** promising, worth developing further.
+- **Logic Pro:** testing incomplete, because an older plugin version was installed; to be repeated against the correctly
   identified integrated build.
-- **Missing:** additional effects, LOOP and the second radio receiver "remain important to the owner's creative vision".
-- **Overall:** "WILDBAND is fun to play, and the owner believes the instrument has substantial potential."
+- **Missing:** additional effects, LOOP and the second radio receiver remain important to the owner's creative vision.
+- **Overall:** WILDBAND is fun to play, and the owner believes it has substantial potential.
 
 ## Owner decision: Rings replaces the original resonator
 
