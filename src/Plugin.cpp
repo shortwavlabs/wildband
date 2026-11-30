@@ -190,18 +190,17 @@ private:
     // authorisation behind for a later real-time pass. PANIC counts offline too: it only ever takes RECEIVE away.
     bool receiveMidi (const juce::MidiMessage& m, bool offline, uint32_t& toggles, bool& panicSeen) noexcept
     {
-        if (m.isController() && m.getControllerNumber() == 120) { panicSeen = true; return true; }
-        if (! offline && (m.isController() || m.isNoteOn())
-            && mapping.captureLearn (m.isController() ? m.getControllerNumber() : -1, m.isNoteOn() ? m.getNoteNumber() : -1))
+        const int cc = m.isController() ? m.getControllerNumber() : -1, value = cc >= 0 ? m.getControllerValue() : 0;
+        const int previous = cc >= 0 ? std::exchange (lastCc[(size_t) cc], (juce::uint8) value) : 0;   // every controller, mapped or not
+        if (cc == 120) { panicSeen = true; return true; }
+        if (! offline && (cc >= 0 || m.isNoteOn()) && mapping.captureLearn (cc, m.isNoteOn() ? m.getNoteNumber() : -1))
         {
-            lastReceiveCcValue = 127;               // the move that taught it does not also toggle it
+            if (cc >= 0) lastCc[(size_t) cc] = 127;     // the message that taught it does not also toggle it
             return true;
         }
-        if (m.isController() && m.getControllerNumber() == mapping.cc())
+        if (cc >= 0 && cc == mapping.cc())
         {
-            const int v = m.getControllerValue();
-            if (! offline && v >= 64 && lastReceiveCcValue < 64) ++toggles;
-            lastReceiveCcValue = v;
+            if (! offline && value >= 64 && previous < 64) ++toggles;
             return true;
         }
         if (m.isNoteOn() && m.getNoteNumber() == mapping.note()) { if (! offline) ++toggles; return true; }
@@ -283,7 +282,7 @@ private:
     std::atomic<double> lastCallbackMs { -1.0 }, releasedAtMs { -1.0 };
     ReceiveRequests requests;                           // MIDI toggles and PANIC, published once per block (ReceiverControl.h)
     ReceiveMapping mapping;                             // the control mapped to RECEIVE, and LEARN (ReceiverControl.h)
-    int lastReceiveCcValue = 0;                         // audio thread only
+    std::array<juce::uint8, 128> lastCc {};             // audio thread only: each controller's last value, so a new mapping never inherits another control's
 
     // receiver decision state: under receiverLock (never taken by the audio thread)
     juce::CriticalSection receiverLock;
