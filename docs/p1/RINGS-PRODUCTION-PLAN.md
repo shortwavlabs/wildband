@@ -1,0 +1,176 @@
+# P1-R — Rings as the production resonator: implementation plan (for review)
+
+**Date:** 2026-11-30. **Status:** plan only. No production code is written before this is approved. Musical decision: Rings replaces
+the original resonator entirely, all three models selectable, DISSOLVE retained ([owner](../p0/OWNER-SECOND-AUDITION.md)). Milestone:
+P1 (Dec 17); no date moves. Numbers marked *measured* are from this repository's adapter at `main` 7cb9a55, offline, one thread.
+
+## What is known before starting
+
+| Fact | Evidence | Consequence |
+|---|---|---|
+| Upstream works at 48 kHz only. In the same adapter an impulse dies (−60 dB) in 2.98 s at 48 kHz and **1.34 s at 96 kHz** (modal); sympathetic 11.5 / 5.9 s, string 4.0 / 2.0 s | measured; `kSampleRate`, `a3`, filter and rt60 formulas in `rings/dsp` | §3 |
+| `stmlib::Random` is one static word per process, used by the string model's dispersion and the plucker | `string.cc:146`, `plucker.h:72`, `random.cc:34` | §4 |
+| `set_model` marks the part dirty and the next block calls `Init()` on every string or resonator: **a model switch erases the tail**, also between the two string models | `Part::ConfigureResonators` | §8 |
+| The **reverb runs only in upstream's "string and reverb" model**, none of the three chosen. `RINGS-EXPERIMENT.md` says reverb and limiter are part of what is heard; only the limiter is | `Part::Process` | Corrected there in this PR |
+| With `internal_exciter` off, the excitation filter does not follow pitch, and all eight sympathetic strings get the same input; with it on, both change | `Part::Process`, `RenderStringVoice` | §7: toggling it while playing is audible |
+| The wet path is 24 samples late and the dry path is not, so MIX between its ends combs today | `Engine::process`, `RingsVoice` | §3 |
+| The broadcast is summed to mono for Rings; its two outputs are odd and even partials (or two pickups), close in level at ordinary settings (0 to 2 dB, measured) | `RingsVoice`, measured | §11: stereo is no longer the broadcast's |
+| The original resonators keep running under a Rings voice | `Engine::process` | Removing them lowers the cost measured so far |
+| AU/VST3: ten parameters in a frozen hosted order; no `reset()` override; no latency reported | `Plugin.cpp`, `PluginCheck.cpp` | §6, §11 |
+
+TALORA's written reports on its earlier Rings integration were read; its adapter was not opened, and nothing of it is reproduced
+here. Where a choice below could have been taken from it, it is justified from upstream or must be shown by WILDBAND's own gates.
+
+## 1. Provenance and pinned dependencies
+
+Upstream `pichenettes/eurorack` f4cfa7697095a28d292bff758beb51deb49b5a86, `stmlib` e3bd7c9cc00e4364166f9905c0509b6ffd0535ec, MIT, as now. Rings stops being optional:
+
+- Default: fetched by CMake at the pinned commit, like JUCE. `-DEURORACK_DIR` stays for offline builds, and configuring **fails** unless
+  that checkout and its `stmlib` are at the pins and clean. No build depends on another project's folder.
+- A manifest of the files actually compiled (from the compiler's dependency output) with SHA-256 and licence header, checked by
+  `ctest`; notices and the corresponding-source checklist updated in the commit that makes Rings part of a distributed target.
+- Upstream stays unmodified except one recorded override (§4), kept in its own folder with its MIT notice and the exact diff.
+
+## 2. Removing the original resonator
+
+Leaves `Engine`: the six delay lines, ratios, drift phases, coupling, loop gain and wet compensation, the `WILDBAND_HAS_RINGS` switches
+and the LAB voice "Resonator". Stays: detune, static, patch input, MIX, LEVEL, the ceiling, DRY and REFERENCE (comparison), the port
+IDs `resonator.*` and the panel word RESONATOR. ENGINE means Rings. `tests/baseline/` keeps the frozen original as evidence, compiled by
+no product target.
+
+Every existing test is listed in the PR as **kept**, **restated for Rings** or **retired with its reason**, none silently:
+
+| Tests | Proposed |
+|---|---|
+| bounded, block-invariance, no-allocation, no-clicks, graph, patching, AT-03, -05, -06, -07, -09, -11, -12, -13, -15, ST-01, -03, CT-*, RG-*, RX-* | Kept, on the new engine |
+| tuning, decay, AT-04 (sign and direction), ST-02, SR-02…06 | Restated per model, criteria registered before the numbers |
+| AT-01, AT-02 (bit parity with the auditioned engine), ST-04, DV-05 "nothing changes with the resonator selected" | Retired: they protect the engine being replaced. AT-02's loading of an old patch is kept without the sound claim |
+| DV-01…04, 06, 07 | Kept; topology tests added (§9) |
+
+## 3. Sample-rate adaptation
+
+| Option | For | Against |
+|---|---|---|
+| **A. Rings at 48 kHz behind resamplers, in and out (proposed)** | Upstream untouched, one reference to compare with at every rate | Latency; the input is resampled too, because the broadcast is the exciter |
+| B. Rescale coefficients per rate | No resampler, lower latency | Modifies most of `rings/dsp`, tables included; every rate needs its own qualification |
+
+A: at 48 kHz the resamplers are bypassed and the output equals direct `rings::Part` calls bit for bit. Elsewhere two windowed-sinc
+polyphase converters, preallocated, scheduled by sample position only, so any host block size gives the same output. **Dry is delayed by
+the same amount**, so MIX does not comb, and the plugin reports the total with `setLatencySamples`. Budget to accept: 0.5 ms at 48 kHz
+(as today), **at most 2.5 ms elsewhere**. 24-sample blocks always.
+
+## 4. Per-instance random state, thread safety
+
+A replacement for `stmlib/utils/random.{h,cc}`, first on the include path: same generator and seed, state reached through a pointer bound
+around each call into Rings and owned by the instance. Candidates for the binding, decided by test: C++ `thread_local` (macOS may allocate
+on a thread's first use, not acceptable on an audio thread), a pthread key created at load time, an explicit generator parameter (largest
+change to upstream). An atomic shared word removes the race but not the sharing, so it does not meet the requirement.
+
+## 5. The three models
+
+Modal, sympathetic strings, inharmonic string, in upstream's order. Production names are the owner's (no Mutable Instruments names on the
+panel). Selector: one stepped control in the standalone, one host parameter in the plugin, both writing one atomic.
+
+## 6. Parameters, IDs, automation, state
+
+The ten IDs, their order, ranges and defaults do not change. `model` is the eleventh: `AudioParameterChoice`, version hint 2, three
+choices with fixed indices, never reordered; AU order re-frozen with it last. Meaning is **not** assumed:
+
+| Control (ID fixed) | Original meaning | LAB mapping (as auditioned) | What changes | To settle |
+|---|---|---|---|---|
+| PITCH | Root C2–C6 | note | Same | Kept |
+| SHAPE | Ratio sets, strings to bell | structure | Different timbre axis; in the string model, dispersion with a dead zone near 0.25 | Kept as structure; curve per model |
+| TONE | Damping filter cutoff | brightness | Also the excitation filter | Kept |
+| **FEEDBACK** | Loop gain to 1.25: drone, self-oscillation, PANIC | damping (decay) | No self-oscillation; at 1.0 its cable has no room (measured: +100 % changes nothing) | Decay with headroom above the knob, or a drone range made by a bounded external loop. Listening |
+| **DRIFT** | Movement: wander rate, depth and coupling | position (a place) | Motion becomes a static colour; its cable moves the place instead of the rate | Position alone; position **moved** by a slow wander (keeps DRIFT's meaning); or both. Listening |
+| COUPLE | Master of every control cable | same | Same | Kept |
+| STRIKE (input) | Excitation trade | input gain | §7 | Unresolved by decision |
+| TUNE, MIX, LEVEL, STATIC | — | — | Same | Kept |
+
+The mapping the owner heard is the default until the two open rows are compared by ear (R7).
+
+**State.** Plugin: version 2 adds `model`; version 1 (no `model`) loads with the owner's default model and unchanged knobs; version 2 read
+by the old build ignores it. Standalone: `labVoice` 3, 4, 5 become models 0, 1, 2; 0 becomes the default; 1 and 2 become the Dissolve
+choice with the default model; cables, depths and MIDI maps load unchanged. Old projects **sound different by decision**; the release
+notes say so. Fixtures saved from today's build are committed before anything changes.
+
+## 7. Excitation and native strum
+
+External excitation only, as auditioned. Native strum (`internal_exciter` with `strum`) is studied, not adopted: the flag also changes the
+excitation filter and the sympathetic routing, so it cannot be switched per hit without a jump. Compare by ear, in LAB: none; upstream's
+pluck with the flag always on; a WILDBAND burst added to the external input. STRIKE stays unresolved until its purpose is established; the
+port and its saved cables stay.
+
+## 8. Click-free model switching, tails
+
+Two preallocated parts. A switch starts the new model on the idle one, crossfades the **excitation** in 10 ms, and lets the old part ring
+out with silent input until −60 dB or 8 s, then rests. A switch during a ring-out fades the older tail in 20 ms first. Cost up to twice
+during a tail; memory about 0.35 MB. Simpler fallback if the cost gate fails: 10 ms fade, switch, fade (tails lost), only with the
+owner's agreement. PANIC clears both at once. `reset()` from a host is a flag the audio thread consumes: tails cleared, receiver untouched.
+
+## 9. DISSOLVE
+
+What the owner accepted ran into the **original** resonator, so it disappears with it unless a combination with Rings exists in the same
+phase. Not settled here: compared in LAB at matched levels, then chosen by the owner: before Rings (grains excite it), after Rings (the
+resonance dissolves), a blend of both ends, and Dissolve alone. Grain normalisation revisited. At most one new control, and only after.
+
+## 10. Patching and modulation
+
+Ports, cables, depths and COUPLE unchanged. Each destination is re-tested for sign, zero, depth and headroom per model, and any range that
+leaves a cable without effect at ordinary settings is listed for the owner.
+
+## 11. Standalone, AU, VST3
+
+One `Engine` path, no LAB in the plugin. Same input, parameters and seed give the same samples in the three shells. Stereo: the broadcast's
+width is gone in the wet path; mono compatibility and left/right balance are measured per model and reported, not corrected by guess.
+
+## 12. Order of work
+
+| PR | Content | Stop |
+|---|---|---|
+| R1 | State and settings fixtures from today's build; dependency default, pin check, manifest, notices | |
+| R2 | Per-instance random state | |
+| R3 | 48 kHz path, resamplers, dry alignment, latency | **Technical review** |
+| R4 | Engine swap, original removed, test dispositions | |
+| R5 | Model parameter, state 2, selector, switching and tails, host reset | |
+| R6 | DISSOLVE topologies and strum options, in LAB | **Owner listening** |
+| R7 | FEEDBACK and DRIFT decided; ranges; re-baselined modulation | **Owner listening** |
+| R8 | Qualification run and evidence; Logic checklist updated | **Review** |
+
+Roughly 7 to 9 working days, most of it R3 to R5. If it runs past Dec 17, R7's second option and R6's extra topologies give way first, not
+the models, not DISSOLVE.
+
+## Acceptance gates (registered now)
+
+| ID | Gate |
+|---|---|
+| RP-01 | Configuring fails on a Rings or `stmlib` checkout that is not at the pin, not clean, or not its own repository; the compiled-file manifest matches |
+| RP-02 | At 48 kHz, output equals direct `rings::Part` calls bit for bit, three models, 60 s of broadcast-like input |
+| RP-03 | At 44.1, 88.2 and 96 kHz (and 192 if it runs): pitch within 5 cents, decay to −60 dB within 5 %, third-octave spectrum within 1 dB (100 Hz–10 kHz) of the 48 kHz reference; resampler images and aliases below −80 dB |
+| RP-04 | Same output for host blocks of 1, 16, 24, 64, 511, 1024 at every rate |
+| RP-05 | Dry and wet aligned within one sample; `getLatencySamples` equals the measured latency; within the budget of §3 |
+| RP-06 | Two instances on two threads: ThreadSanitizer 0 reports (with a positive control); each deterministic from its own reset, whatever the other does |
+| RP-07 | No allocation, lock or system call on the audio thread, including first use on a new thread, model switches and PANIC |
+| RP-08 | Model switch while playing, all six pairs, also every 50 ms: no step above 0.03; the old tail is audible and decays as it would have, within 1 dB, unless a third switch intervenes |
+| RP-09 | Silence in: below −90 dBFS after the model's decay; PANIC and host reset: exact silence, receiver untouched by reset |
+| RP-10 | Bounded under the ceiling with hostile input and all controls at extremes, 10 minutes per model and rate; no NaN; no denormal slowdown |
+| RP-11 | Ten parameter IDs, ranges, defaults and hosted order unchanged in AU and VST3; `model` last; automation of it recorded and replayed in the headless check |
+| RP-12 | Fixtures from today's build (plugin states, settings, patches, depths, MIDI maps) load as §6 says, each field checked |
+| RP-13 | Every modulation destination, per model: zero neutral, sign, depth, COUPLE 0, unavailable source neutral, click-free |
+| RP-14 | Each Dissolve topology: silent in, silent out; bounded; nothing kept after deselection; no step on switching |
+| RP-15 | Same samples from the standalone engine, AU and VST3 for the same input, parameters and reset |
+| RP-16 | CoreAudio, radio live: worst callback at most 12 % of the period at 96 kHz / 32 with the costliest model, 20 % during a tail; 0 late callbacks; positive control detected |
+| RP-17 | Every existing test accounted for (kept, restated, retired); RECEIVE, tuner, identity and depth suites unchanged and passing |
+| RP-18 | No code path or menu offers the original resonator; `tests/baseline` is in no product target |
+
+Musical acceptance (which mapping, which Dissolve topology, strum, default model, names) is the owner's, by ear, and is not one of these.
+Passing them qualifies neither a host nor a release.
+
+## Decisions asked at this review
+
+1. Dependency: fetched at the pin by default (proposed), or the compiled files copied into the repository with their notices?
+2. Latency: is up to 2.5 ms away from 48 kHz acceptable, for correct decay and timbre?
+3. Default model for old projects and a new instrument.
+4. FEEDBACK and DRIFT: compare the two readings of each by ear in R7 (proposed), or fix one now?
+5. Tails: is ringing out through a model switch worth up to twice the cost for a few seconds (proposed), or is a short fade enough?
+6. The deployment target (macOS 12.0) is set too late in `CMakeLists.txt` and has no effect. Correct it in R1?
