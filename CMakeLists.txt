@@ -135,6 +135,14 @@ if(WILDBAND_PLUGIN)
     endif()
 endif()
 
+# ---- per-cable DEPTH, operated with real mouse events (docs/p0/DEPTH-INTERACTION.md). Opens a window; not built by default.
+juce_add_gui_app(wildband_depth_check PRODUCT_NAME wildband_depth_check)
+set_target_properties(wildband_depth_check PROPERTIES EXCLUDE_FROM_ALL TRUE)
+target_sources(wildband_depth_check PRIVATE tools/DepthCheck.cpp src/Radio.cpp src/MicPermission.mm src/AudioIO.cpp)
+target_compile_definitions(wildband_depth_check PRIVATE ${WILDBAND_DEFS} JUCE_MODAL_LOOPS_PERMITTED=1 JUCE_APPLICATION_NAME_STRING="WILDBAND" JUCE_APPLICATION_VERSION_STRING="${PROJECT_VERSION}")
+target_compile_options(wildband_depth_check PRIVATE -fno-access-control -w)
+target_link_libraries(wildband_depth_check PRIVATE juce::juce_audio_utils "-framework AudioToolbox" "-framework AVFoundation" "-framework CoreAudio" juce::juce_recommended_config_flags)
+
 # ---- G1 evidence tool: the real receiver, no audio device
 juce_add_console_app(wildband_radio_probe PRODUCT_NAME wildband_radio_probe)
 target_sources(wildband_radio_probe PRIVATE tools/RadioProbe.cpp src/Radio.cpp)

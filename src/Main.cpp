@@ -31,6 +31,7 @@ juce::String statusLogPath; // --log=FILE (test aid): one status line every 5 s
 // the four earlier audition builds share, so playing with one can no longer change what another one starts with.
 // --profile=NAME picks another profile (e.g. one per comparison). A new profile starts as a copy of the shared file.
 juce::String settingsProfile = "integration";
+constexpr int kDefaultHeight = 640, kMinHeight = 600;     // of the window's content
 bool navTest = false;       // --nav-test (test aid): NEXT at 12 s, five quick NEXTs at 22 s, PREVIOUS at 32 s
 bool switchTest = false;    // --switch-test (test aid): move the output to the built-in speakers and back while playing
 
@@ -428,7 +429,7 @@ public:
         openMidiInputs();
         midiList = juce::MidiDeviceListConnection::make ([this] { openMidiInputs(); });
 
-        setSize (980, 640);
+        setSize (980, kDefaultHeight);
         startTimerHz (30);
     }
 
@@ -1106,7 +1107,7 @@ private:
             setUsingNativeTitleBar (true);
             setContentOwned (new MainComponent (measure, muted, station, output), true);
             setResizable (true, false);
-            setResizeLimits (860, 600, 1600, 1000);
+            setResizeLimits (860, kMinHeight, 1600, 1000);
             centreWithSize (getWidth(), getHeight());
             setVisible (true);
         }
