@@ -1,7 +1,8 @@
 # Owner audition results and resonator decision
 
 **Date:** 2026-11-30. **Follows:** `OWNER-FIRST-AUDITION.md` (2026-11-27). **Build:** not stated by the owner; the LAB
-build prepared for this audition is `p1/plugin-proof` @ b387b6c (`OWNER-AUDITION.md`). **Supersedes** earlier statements
+build prepared for this audition was built from 212bca2, whose source is identical to `p1/plugin-proof` @ b387b6c
+(`OWNER-AUDITION.md`). **Supersedes** earlier statements
 that these questions are unanswered.
 
 Three things are kept apart here: what the owner said about the music, what has been technically validated, and what is
