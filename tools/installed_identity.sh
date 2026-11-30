@@ -10,7 +10,7 @@ STATUS=0
 show() {   # label, bundle
     if [ ! -d "$2" ]; then echo "$1: not present"; return 1; fi
     echo "$1: commit $(sed -n 's/^commit //p' "$2/Contents/Resources/BUILD.txt" 2>/dev/null | grep . || echo 'not recorded (older than the identity mechanism)')"
-    echo "    $(sed -n 's/^configuration /configuration /p' "$2/Contents/Resources/BUILD.txt" 2>/dev/null), $(sed -n 's/^rings /rings /p' "$2/Contents/Resources/BUILD.txt" 2>/dev/null)"
+    sed -n '2,$s/^/    /p' "$2/Contents/Resources/BUILD.txt" 2>/dev/null
     echo "    sha256 $(shasum -a 256 "$2/Contents/MacOS/WILDBAND" | cut -d' ' -f1)"
 }
 ART="$BUILD/WILDBAND_Plugin_artefacts/Release"

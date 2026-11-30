@@ -47,13 +47,8 @@ endif()
 
 # ---- build identity: the exact source commit, in the binaries and in each bundle's Contents/Resources/BUILD.txt
 set(WILDBAND_IDENTITY_DIR ${CMAKE_BINARY_DIR}/identity)
-if(TARGET wildband_rings)
-    set(identity_notes "rings yes (pinned ${WILDBAND_EURORACK_COMMIT})")
-else()
-    set(identity_notes "rings no")
-endif()
 add_custom_target(wildband_build_identity BYPRODUCTS ${WILDBAND_IDENTITY_DIR}/BuildIdentity.h ${WILDBAND_IDENTITY_DIR}/BUILD.txt VERBATIM
-    COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR} -DOUT_DIR=${WILDBAND_IDENTITY_DIR} "-DCONFIG=$<IF:$<BOOL:$<CONFIG>>,$<CONFIG>,${CMAKE_BUILD_TYPE}>" "-DNOTES=${identity_notes}" -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/BuildIdentity.cmake)
+    COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR} -DOUT_DIR=${WILDBAND_IDENTITY_DIR} "-DCONFIG=$<IF:$<BOOL:$<CONFIG>>,$<CONFIG>,${CMAKE_BUILD_TYPE}>" -DJUCE_DIR=${juce_SOURCE_DIR} -DRINGS_DIR=${EURORACK_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/BuildIdentity.cmake)
 function(wildband_identify target)
     add_dependencies(${target} wildband_build_identity)
     target_include_directories(${target} PRIVATE ${WILDBAND_IDENTITY_DIR})
