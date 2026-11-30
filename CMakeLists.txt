@@ -152,6 +152,7 @@ endif()
 juce_add_gui_app(wildband_depth_check PRODUCT_NAME wildband_depth_check)
 set_target_properties(wildband_depth_check PROPERTIES EXCLUDE_FROM_ALL TRUE)
 target_sources(wildband_depth_check PRIVATE tools/DepthCheck.cpp src/Radio.cpp src/MicPermission.mm src/AudioIO.cpp)
+wildband_identify(wildband_depth_check)
 target_compile_definitions(wildband_depth_check PRIVATE ${WILDBAND_DEFS} JUCE_MODAL_LOOPS_PERMITTED=1 JUCE_APPLICATION_NAME_STRING="WILDBAND" JUCE_APPLICATION_VERSION_STRING="${PROJECT_VERSION}")
 set_source_files_properties(tools/DepthCheck.cpp PROPERTIES COMPILE_OPTIONS "-fno-access-control;-w")    # this file only: on JUCE it changes what the text cache compares
 target_link_libraries(wildband_depth_check PRIVATE juce::juce_audio_utils "-framework AudioToolbox" "-framework AVFoundation" "-framework CoreAudio" juce::juce_recommended_config_flags)
