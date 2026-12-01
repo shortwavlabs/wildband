@@ -57,6 +57,9 @@ public:
             float l, r;
             voice.process (in.next()[0], l, r, then);
             if (empty > 0) { --empty; continue; }            // the 24 samples before its first block: `late` already contains them
+           #ifdef WILDBAND_TEST_TAP
+            WILDBAND_TEST_TAP::native (l, r);
+           #endif
             out.push ({ l, r });
         }
         left = right = 0.0f;
@@ -65,6 +68,9 @@ public:
         const auto y = out.next();
         left = y[0];
         right = y[1];
+       #ifdef WILDBAND_TEST_TAP
+        WILDBAND_TEST_TAP::device (left, right);      // RP-21 gates only (tests/RingsTests.cpp): records, or replaces, what leaves the converters
+       #endif
     }
 
 private:

@@ -8,7 +8,7 @@ run it. It changes neither the selector, nor the voices, nor any saved setting.
 ## What changed
 
 - **`src/Resampler.h`** — a windowed-sinc polyphase converter. Positions are exact integers, so it neither drifts nor depends on how
-  samples are grouped. 80 taps at the lower of the two rates, Kaiser (88 dB), −6 dB at 0.485 of that rate. No allocation after
+  samples are grouped. 80 taps at the lower of the two rates, Kaiser (88 dB), −6 dB at 0.485 of that rate (since R7: 0.475 at 44.1 kHz, 0.4652 at 88.2 kHz and up, [RP-21](RP-21-INVESTIGATION.md)). No allocation after
   `prepare`.
 - **`src/RingsPath.h`** — Rings at 48 kHz at any device rate: input converter, Rings in its 24-sample blocks, output converter. At
   48 kHz there are no converters and the output is upstream's. `RingsVoice` no longer knows any other rate (its pitch correction is gone).
