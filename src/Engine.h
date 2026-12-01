@@ -209,6 +209,13 @@ private:
 /** The resonator's models, in their fixed order: their indices are saved and automated. Names provisional (the owner's). */
 constexpr int kNumModels = 3;
 inline constexpr const char* modelNames[kNumModels] = { "modal", "sympathetic strings", "inharmonic string" };
+/** What every shell offers besides the parameters, and saves: Controls::dissolve, decay and drift. Their indices are saved: never reorder. Names provisional. */
+constexpr int kNumDissolves = 5, kNumModes = 2;
+inline constexpr const char* dissolveNames[kNumDissolves] = { "off", "instead of the resonator", "before the resonator", "after the resonator", "half before, half after" };
+inline constexpr const char* feedbackModeNames[kNumModes] = { "strings as upstream", "damps the strings" };
+inline constexpr const char* driftModeNames[kNumModes] = { "a position", "a movement" };
+/** A saved choice, or this one where none was saved or it makes no sense. */
+inline int choiceOr (int fallback, int saved, int count) noexcept { return saved >= 0 && saved < count ? saved : fallback; }
 
 struct Controls
 {
@@ -297,7 +304,7 @@ public:
         svfA = {}; svfB = {}; refLp = {};
         refW = 0; tick = 0; ringPhase = refLfo = 0.0f; rFast = rSlow = 0.0f;
         mod = {};
-        strikeSeen = strikeEase = 0.0f;
+        strikeSeen = strikeEase = strikePlugged = 0.0f;
         first = true;
     }
 
@@ -608,9 +615,9 @@ private:
 
     void snapControls (const Controls& c) noexcept
     {
+        for (int i = 0; i < kNumParams; ++i) pc[i] = clamp01 (c.p[i]);      // first: what follows must not see the values of before
         updateTargets (c);
         srcW[0] = srcT[0]; srcW[1] = srcT[1];
-        for (int i = 0; i < kNumParams; ++i) pc[i] = pt[i];
         for (int m = 0; m < 3; ++m) modeW[m] = modeT[m];
         for (int m = 1; m < 5; ++m) voiceW[m] = voiceT[m];
         detune = detuneT; damp = dampT; excite = exciteT;

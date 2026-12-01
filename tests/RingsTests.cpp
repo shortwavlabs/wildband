@@ -1202,6 +1202,33 @@ static void production()
     check (Controls::kPlayedStrum == 2 && Controls::kPlayedStereo == 1 && Controls::kPlayedDissolve == 4, "the pluck beside the broadcast, STEP OVER, DISSOLVE half before and half after");
 }
 
+// R8, RP-09: after a reset, a PANIC or another prepare() the engine is a new one: nothing of what it heard, nor of what that did to its controls
+static void likeNew()
+{
+    std::printf ("RP-09 as played, after reset, PANIC and prepare: a new engine's samples\n");
+    const Buf x = broadcastLike (48000 * 2, 91), y = broadcastLike (48000 * 2, 92);
+    static const char* const ways[] = { "reset", "PANIC", "prepare" };
+    for (double fs : { 48000.0, 44100.0 })
+        for (int way = 0; way < 3; ++way)
+        {
+            std::string off;
+            for (int model = 0; model < 3; ++model) for (int place = 0; place < 5; ++place) for (int alternatives = 0; alternatives < 2; ++alternatives)
+            {
+                auto c = ringsControls (model, place);
+                c.p[kCouple] = 0.8f; c.strum = Controls::kPlayedStrum; c.stereo = Controls::kPlayedStereo; c.decay = c.drift = alternatives; c.p[kFeedback] = 0.9f; c.room = { 0.5f, 0.3f, 0.4f };
+                Engine used, fresh;
+                used.prepare (fs); fresh.prepare (fs);
+                Buf l (x.size()), r (x.size()), l2 (x.size()), r2 (x.size());
+                for (size_t a = 0; a + 64 <= x.size(); a += 64) { if (a == 48000) c.model = (model + 1) % 3; used.process (&x[a], &x[a], &x[a], &l[a], &r[a], 64, c); }      // (a tail rings too)
+                c.model = model;
+                if (way == 0) used.reset(); else if (way == 1) used.panic(); else used.prepare (fs);
+                for (size_t a = 0; a + 64 <= y.size(); a += 64) { used.process (&y[a], &y[a], &y[a], &l[a], &r[a], 64, c); fresh.process (&y[a], &y[a], &y[a], &l2[a], &r2[a], 64, c); }
+                if (l != l2 || r != r2) off += std::string (" ") + kModels[model] + "/" + std::to_string (place) + "/" + std::to_string (alternatives);
+            }
+            check (off.empty(), std::string (ways[way]) + ", " + num (fs / 1000.0, 1) + " kHz, live input afterwards, 30 configurations:" + (off.empty() ? " 0 differ" : off));
+        }
+}
+
 // R7: the modal centre, stepped over only while position rests there (stereo 3)
 static void centre()
 {
@@ -2085,6 +2112,7 @@ int main (int argc, char** argv)
 {
     if (argc > 1 && std::string (argv[1]) == "--rp21-gate") { rp21gate::all(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--rp21") { filterFigures(); clipLevels(); const auto h = hardestClip(); rp21 (h.first, h.second); return 0; }
+    if (argc > 1 && std::string (argv[1]) == "--like-new") { likeNew(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--upstream") { upstreamParity(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--levels") { dissolveLevels(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--production") { production(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
@@ -2104,6 +2132,7 @@ int main (int argc, char** argv)
     modelSwitching (0, 0);
     modelSwitching (Controls::kPlayedStrum, Controls::kPlayedStereo);
     production();
+    likeNew();
     strum();
     strike();
     feedbackDrift (false);
