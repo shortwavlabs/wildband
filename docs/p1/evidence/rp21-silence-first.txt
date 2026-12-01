@@ -1,0 +1,111 @@
+RP-21: why the failing lines fail (scratch programs on the final configuration, 44.1 kHz; half and half, hits, COUPLE 1.0, every radio control, LEVEL 1.0).
+
+1. Perturbations of the same spectrum and level as what conversion changes at Rings' output, against that difference itself; and that difference scaled.
+the registered case of R8 (note 78, sweep): modal note 78 0.22/0.77/0.41/0.96, COUPLE 1.0
+   what conversion changes at Rings' output: -139 / -139 dB (20 Hz to 19.5 kHz, left / right), -102 dB over everything
+   at the engine's output, worse channel: the conversion difference itself -78.7 dB; 12 signals of the same spectrum and level, phases at random: -104.6 to -88.5, median -93.7
+   the conversion difference times 0.03, 0.1, 0.3, 1, 3, 10: -107.5 -98.2 -89.3 -78.7 -69.2 -58.8
+exploratory, note 79 (-68.3 in R8): modal note 79 0.22/0.77/0.41/0.96, COUPLE 1.0
+   what conversion changes at Rings' output: -139 / -138 dB (20 Hz to 19.5 kHz, left / right), -100 dB over everything
+   at the engine's output, worse channel: the conversion difference itself -73.1 dB; 12 signals of the same spectrum and level, phases at random: -114.7 to -82.7, median -85.5
+   the conversion difference times 0.03, 0.1, 0.3, 1, 3, 10: -103.8 -92.3 -83.5 -73.1 -63.5 -53.1
+exploratory, another setting: modal note 79 0.59/0.71/0.10/0.79, COUPLE 1.0
+   what conversion changes at Rings' output: -139 / -138 dB (20 Hz to 19.5 kHz, left / right), -115 dB over everything
+   at the engine's output, worse channel: the conversion difference itself -70.1 dB; 12 signals of the same spectrum and level, phases at random: -103.4 to -73.3, median -83.1
+   the conversion difference times 0.03, 0.1, 0.3, 1, 3, 10: -96.1 -88.2 -80.3 -70.1 -60.8 -50.4
+same setting, pink (passed): modal note 78 0.22/0.77/0.41/0.96, COUPLE 1.0
+   what conversion changes at Rings' output: -136 / -138 dB (20 Hz to 19.5 kHz, left / right), -93 dB over everything
+   at the engine's output, worse channel: the conversion difference itself -91.4 dB; 12 signals of the same spectrum and level, phases at random: -104.1 to -97.3, median -100.4
+   the conversion difference times 0.03, 0.1, 0.3, 1, 3, 10: -121.3 -111.6 -101.7 -91.4 -81.8 -71.4
+same setting, note 60 (passed): modal note 60 0.22/0.77/0.41/0.96, COUPLE 1.0
+   what conversion changes at Rings' output: -139 / -139 dB (20 Hz to 19.5 kHz, left / right), -108 dB over everything
+   at the engine's output, worse channel: the conversion difference itself -132.2 dB; 12 signals of the same spectrum and level, phases at random: -121.1 to -121.0, median -121.0
+   the conversion difference times 0.03, 0.1, 0.3, 1, 3, 10: -141.4 -139.8 -138.1 -132.2 -123.4 -113.0
+another setting (passed): modal note 78 0.30/0.63/0.40/0.68, COUPLE 1.0
+   what conversion changes at Rings' output: -140 / -139 dB (20 Hz to 19.5 kHz, left / right), -108 dB over everything
+   at the engine's output, worse channel: the conversion difference itself -109.5 dB; 12 signals of the same spectrum and level, phases at random: -126.6 to -112.8, median -118.6
+   the conversion difference times 0.03, 0.1, 0.3, 1, 3, 10: -120.1 -122.8 -114.1 -109.5 -99.5 -89.8
+string (passed): string note 72 0.69/0.30/0.92/0.08, COUPLE 1.0
+   what conversion changes at Rings' output: -115 / -115 dB (20 Hz to 19.5 kHz, left / right), -117 dB over everything
+   at the engine's output, worse channel: the conversion difference itself -101.0 dB; 12 signals of the same spectrum and level, phases at random: -101.1 to -100.8, median -100.9
+   the conversion difference times 0.03, 0.1, 0.3, 1, 3, 10: -109.6 -105.4 -102.9 -101.0 -99.1 -94.1
+
+2. Which piece of the difference makes the product: as the gate runs it, then with half a second of silence before the signal.
+the registered case of R8 (note 78, sweep), as the gate runs it
+  where the difference is, dB of the sound, per 0.25 s: -88 -102 -103 -102 -106 -99 -103 -106 -114 -130 -131 -134 -131 -126 -116 -111
+  first 20 ms of the difference: rms 2.42e-05; of the sound 2.11e-01; last 20 ms of the sound 2.11e-01
+  product of the whole difference -78.7; of only its piece at [0.00-0.02 s] -78.4 [0.02-0.10 s] -111.1 [0.10-0.25 s] -109.3 [0.25-0.50 s] -123.6 [0.50-1.00 s] -112.9 [1.00-1.50 s] -131.8 [1.50-2.00 s] -131.6 [2.00-3.00 s] -136.7 [3.00-4.00 s] -149.5
+  only what is above 19.5 kHz: -87.8; only what is below: -82.4
+the registered case of R8 (note 78, sweep), half a second of silence first
+  where the difference is, dB of the sound, per 0.25 s: 206 -37 -96 -102 -103 -102 -105 -97 -102 -104 -113 -133 -133 -132 -130 -125
+  first 20 ms of the difference: rms 2.80e-07; of the sound 0.00e+00; last 20 ms of the sound 2.18e-01
+  product of the whole difference -121.4; of only its piece at [0.00-0.02 s] -138.7 [0.02-0.10 s] -143.4 [0.10-0.25 s] -136.5 [0.25-0.50 s] -129.5 [0.50-1.00 s] -120.5 [1.00-1.50 s] -129.1 [1.50-2.00 s] -124.1 [2.00-3.00 s] -127.2 [3.00-4.00 s] -139.5
+  only what is above 19.5 kHz: -122.5; only what is below: -131.7
+exploratory, note 79 (-68.3 in R8), as the gate runs it
+  where the difference is, dB of the sound, per 0.25 s: -93 -104 -97 -93 -94 -96 -97 -98 -107 -135 -132 -119 -122 -124 -109 -95
+  first 20 ms of the difference: rms 1.38e-05; of the sound 2.16e-01; last 20 ms of the sound 2.03e-01
+  product of the whole difference -73.1; of only its piece at [0.00-0.02 s] -72.9 [0.02-0.10 s] -110.2 [0.10-0.25 s] -108.2 [0.25-0.50 s] -119.7 [0.50-1.00 s] -123.7 [1.00-1.50 s] -134.8 [1.50-2.00 s] -126.3 [2.00-3.00 s] -128.5 [3.00-4.00 s] -151.1
+  only what is above 19.5 kHz: -83.0; only what is below: -76.3
+exploratory, note 79 (-68.3 in R8), half a second of silence first
+  where the difference is, dB of the sound, per 0.25 s: 205 -50 -95 -103 -97 -95 -94 -97 -97 -101 -112 -135 -134 -117 -120 -125
+  first 20 ms of the difference: rms 3.27e-07; of the sound 0.00e+00; last 20 ms of the sound 1.83e-01
+  product of the whole difference -112.9; of only its piece at [0.00-0.02 s] -133.5 [0.02-0.10 s] -143.8 [0.10-0.25 s] -138.3 [0.25-0.50 s] -132.2 [0.50-1.00 s] -114.0 [1.00-1.50 s] -134.5 [1.50-2.00 s] -126.9 [2.00-3.00 s] -121.8 [3.00-4.00 s] -140.2
+  only what is above 19.5 kHz: -114.0; only what is below: -128.1
+exploratory, another setting, as the gate runs it
+  where the difference is, dB of the sound, per 0.25 s: -99 -115 -113 -115 -117 -109 -112 -128 -134 -138 -139 -138 -138 -121 -118 -110
+  first 20 ms of the difference: rms 3.33e-06; of the sound 1.75e-01; last 20 ms of the sound 1.50e-01
+  product of the whole difference -70.1; of only its piece at [0.00-0.02 s] -69.0 [0.02-0.10 s] -91.2 [0.10-0.25 s] -99.4 [0.25-0.50 s] -114.1 [0.50-1.00 s] -127.9 [1.00-1.50 s] -129.2 [1.50-2.00 s] -123.0 [2.00-3.00 s] -125.3 [3.00-4.00 s] -137.5
+  only what is above 19.5 kHz: -82.7; only what is below: -72.0
+exploratory, another setting, half a second of silence first
+  where the difference is, dB of the sound, per 0.25 s: 195 -55 -101 -111 -111 -112 -110 -103 -109 -129 -134 -139 -139 -139 -138 -117
+  first 20 ms of the difference: rms 1.25e-07; of the sound 0.00e+00; last 20 ms of the sound 1.86e-01
+  product of the whole difference -112.5; of only its piece at [0.00-0.02 s] -117.2 [0.02-0.10 s] -130.0 [0.10-0.25 s] -127.3 [0.25-0.50 s] -121.2 [0.50-1.00 s] -111.1 [1.00-1.50 s] -128.5 [1.50-2.00 s] -128.0 [2.00-3.00 s] -121.1 [3.00-4.00 s] -132.8
+  only what is above 19.5 kHz: -110.7; only what is below: -123.5
+same setting, pink (passed), as the gate runs it
+  where the difference is, dB of the sound, per 0.25 s: -88 -95 -94 -103 -95 -92 -94 -96 -93 -92 -96 -96 -94 -93 -102 -96
+  first 20 ms of the difference: rms 3.33e-05; of the sound 3.24e-01; last 20 ms of the sound 2.29e-01
+  product of the whole difference -91.4; of only its piece at [0.00-0.02 s] -91.7 [0.02-0.10 s] -116.4 [0.10-0.25 s] -125.2 [0.25-0.50 s] -129.3 [0.50-1.00 s] -127.4 [1.00-1.50 s] -122.2 [1.50-2.00 s] -114.8 [2.00-3.00 s] -109.0 [3.00-4.00 s] -126.1
+  only what is above 19.5 kHz: -97.2; only what is below: -95.4
+same setting, pink (passed), half a second of silence first
+  where the difference is, dB of the sound, per 0.25 s: 211 -61 -89 -95 -95 -93 -96 -94 -103 -99 -100 -99 -103 -103 -99 -100
+  first 20 ms of the difference: rms 6.56e-07; of the sound 0.00e+00; last 20 ms of the sound 2.07e-01
+  product of the whole difference -97.9; of only its piece at [0.00-0.02 s] -131.7 [0.02-0.10 s] -142.0 [0.10-0.25 s] -136.7 [0.25-0.50 s] -120.8 [0.50-1.00 s] -97.4 [1.00-1.50 s] -119.7 [1.50-2.00 s] -122.0 [2.00-3.00 s] -117.1 [3.00-4.00 s] -122.5
+  only what is above 19.5 kHz: -97.5; only what is below: -120.7
+same setting, note 60 (passed), as the gate runs it
+  where the difference is, dB of the sound, per 0.25 s: -97 -107 -103 -99 -105 -106 -118 -120 -128 -129 -125 -132 -135 -127 -109 -108
+  first 20 ms of the difference: rms 6.21e-06; of the sound 1.80e-01; last 20 ms of the sound 1.93e-01
+  product of the whole difference -132.2; of only its piece at [0.00-0.02 s] -135.3 [0.02-0.10 s] -144.4 [0.10-0.25 s] -143.0 [0.25-0.50 s] -143.3 [0.50-1.00 s] -139.2 [1.00-1.50 s] -136.0 [1.50-2.00 s] -138.1 [2.00-3.00 s] -139.1 [3.00-4.00 s] -155.1
+  only what is above 19.5 kHz: -134.9; only what is below: -135.0
+same setting, note 60 (passed), half a second of silence first
+  where the difference is, dB of the sound, per 0.25 s: 197 -49 -98 -107 -103 -101 -104 -107 -118 -127 -130 -134 -131 -132 -134 -130
+  first 20 ms of the difference: rms 1.03e-07; of the sound 0.00e+00; last 20 ms of the sound 2.23e-01
+  product of the whole difference -132.2; of only its piece at [0.00-0.02 s] -146.6 [0.02-0.10 s] -146.5 [0.10-0.25 s] -145.0 [0.25-0.50 s] -142.2 [0.50-1.00 s] -141.2 [1.00-1.50 s] -137.2 [1.50-2.00 s] -133.5 [2.00-3.00 s] -136.4 [3.00-4.00 s] -146.8
+  only what is above 19.5 kHz: -133.1; only what is below: -137.1
+another setting (passed), as the gate runs it
+  where the difference is, dB of the sound, per 0.25 s: -97 -97 -108 -132 -119 -118 -119 -114 -123 -139 -139 -139 -138 -138 -137 -114
+  first 20 ms of the difference: rms 7.74e-07; of the sound 1.60e-01; last 20 ms of the sound 2.15e-01
+  product of the whole difference -109.5; of only its piece at [0.00-0.02 s] -121.4 [0.02-0.10 s] -109.9 [0.10-0.25 s] -130.6 [0.25-0.50 s] -124.5 [0.50-1.00 s] -134.1 [1.00-1.50 s] -139.4 [1.50-2.00 s] -135.2 [2.00-3.00 s] -130.9 [3.00-4.00 s] -147.2
+  only what is above 19.5 kHz: -111.3; only what is below: -116.7
+another setting (passed), half a second of silence first
+  where the difference is, dB of the sound, per 0.25 s: 197 -52 -98 -97 -108 -132 -120 -119 -119 -119 -131 -139 -139 -138 -136 -135
+  first 20 ms of the difference: rms 1.39e-07; of the sound 0.00e+00; last 20 ms of the sound 1.83e-01
+  product of the whole difference -106.4; of only its piece at [0.00-0.02 s] -122.7 [0.02-0.10 s] -379.9 [0.10-0.25 s] -133.9 [0.25-0.50 s] -112.5 [0.50-1.00 s] -109.3 [1.00-1.50 s] -132.2 [1.50-2.00 s] -137.9 [2.00-3.00 s] -131.6 [3.00-4.00 s] -136.4
+  only what is above 19.5 kHz: -108.9; only what is below: -101.2
+string (passed), as the gate runs it
+  where the difference is, dB of the sound, per 0.25 s: -133 -134 -137 -136 -137 -137 -136 -129 -117 -115 -113 -113 -115 -116 -113 -112
+  first 20 ms of the difference: rms 6.19e-08; of the sound 5.52e-01; last 20 ms of the sound 6.13e-01
+  product of the whole difference -101.0; of only its piece at [0.00-0.02 s] -349.7 [0.02-0.10 s] -349.7 [0.10-0.25 s] -349.7 [0.25-0.50 s] -349.7 [0.50-1.00 s] -150.6 [1.00-1.50 s] -120.5 [1.50-2.00 s] -108.8 [2.00-3.00 s] -101.6 [3.00-4.00 s] -117.9
+  only what is above 19.5 kHz: -101.1; only what is below: -105.3
+string (passed), half a second of silence first
+  where the difference is, dB of the sound, per 0.25 s: 191 -80 -134 -128 -136 -137 -137 -137 -136 -129 -118 -118 -114 -112 -112 -114
+  first 20 ms of the difference: rms 7.80e-08; of the sound 0.00e+00; last 20 ms of the sound 6.26e-01
+  product of the whole difference -99.4; of only its piece at [0.00-0.02 s] -347.0 [0.02-0.10 s] -347.0 [0.10-0.25 s] -347.0 [0.25-0.50 s] -347.0 [0.50-1.00 s] -148.8 [1.00-1.50 s] -121.9 [1.50-2.00 s] -110.5 [2.00-3.00 s] -100.6 [3.00-4.00 s] -106.4
+  only what is above 19.5 kHz: -99.6; only what is below: -102.8
+
+3. The two cases of the registered set at DISSOLVE alone, default drive, with silence first (the sound's first half second left out either way):
+note 60, 0.0 s of silence first, the first half second of the sound left out: reference -50.2 dBFS, product -137.4 dBFS: -87.1 dB (-90)
+note 60, 0.5 s of silence first, the first half second of the sound left out: reference -50.1 dBFS, product -188.5 dBFS: -138.4 dB (-90)
+note 60, 1.0 s of silence first, the first half second of the sound left out: reference -50.4 dBFS, product -188.5 dBFS: -138.1 dB (-90)
+note 72, 0.0 s of silence first, the first half second of the sound left out: reference -61.2 dBFS, product -146.6 dBFS: -146.6 dBFS (-150, near-silent)
+note 72, 0.5 s of silence first, the first half second of the sound left out: reference -61.0 dBFS, product -198.7 dBFS: -198.7 dBFS (-150, near-silent)
+note 72, 1.0 s of silence first, the first half second of the sound left out: reference -61.6 dBFS, product -198.7 dBFS: -198.7 dBFS (-150, near-silent)

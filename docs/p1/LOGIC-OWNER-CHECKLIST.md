@@ -1,12 +1,12 @@
 # Host qualification — procedure
 
-Nothing below has been run in Logic, Live or any other host by anyone; `auval` and the headless checks are not host validation. **Not before the owner's R8 listening, and installing needs the owner's explicit authorization.** Part 0 installs nothing. Part A then, by the agent or by hand; parts B to D by the owner. About 40 minutes. Musical questions are not asked here ([R8-LISTENING.md](R8-LISTENING.md)).
+Nothing below has been run in Logic, Live or any other host by anyone; `auval` and the headless checks are not host validation. **Installing needs the owner's explicit authorization** (the R8 listening is done: accepted, 2026-12-01). Part 0 installs nothing. Part A then, by the agent or by hand; parts B to D by the owner. About 40 minutes. Musical questions are not asked here ([R8-LISTENING.md](R8-LISTENING.md)).
 
 **Everything comes from one folder.** The plug-ins, the test programs, their fixtures and scripts are copied together from one clean commit, with their digests. Every command of parts 0 to C is run **from inside that folder**, so nothing of a later build can slip in. Only what is in it is qualified; a rebuilt byte is another candidate. (`auditions/p1r-r8/plugin` was for the listening build; it is not the candidate.)
 
 ## 0. The candidate (agent; installs nothing)
 
-1. On the final commit, clean. It refuses a dirty tree, a bundle whose build record or executable does not carry the commit, or an invalid signature:
+1. On the final commit, clean. Everything is built anew. It refuses a dirty tree, a bundle whose build record or executable does not carry the commit, or an invalid signature:
 
 ```bash
 tools/make_candidate.sh auditions/p1r-candidate
@@ -116,6 +116,7 @@ Software Instrument → AU Instruments → Shortwav Labs → WILDBAND: the last 
 | 12 | RECEIVE on, bounce offline | No crash; tails, then silence; afterwards it plays again | |
 | 13 | Let FEEDBACK hold at 100 %, stop the transport; PANIC | Logic's stop may silence it (that is the host's reset: say whether it does); PANIC: silence, RECEIVE off | |
 | 14 | CPU meter, one instance, DISSOLVE half and half | Figure and buffer size | |
+| 15 | A rhythmic station: the same sound as the standalone with the same ten values, model and choices, hits in STRIKE included (the plug-in's patch is the default one) | The same, by ear; the response to hits swells in and eases out (Organic) | |
 
 ## C. Latency compensation: what the host really does (RP-05 in a host)
 

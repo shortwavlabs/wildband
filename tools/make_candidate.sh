@@ -11,7 +11,7 @@ DEST="$1"
 [ -n "$DEST" ] && [ ! -e "$DEST" ] || { echo "give a folder that does not exist yet"; exit 2; }
 [ -z "$(git status --porcelain)" ] || { echo "the working tree is not clean"; exit 1; }
 COMMIT="$(git rev-parse HEAD)"
-cmake --build build > /dev/null
+cmake --build build --clean-first > /dev/null      # everything anew: make compares times by the second, and an object a second too old would not be rebuilt
 cmake --build build --target wildband_settings_check wildband_depth_check > /dev/null
 R=Release
 for b in build/WILDBAND_artefacts/$R/WILDBAND.app build/WILDBAND_Plugin_artefacts/$R/AU/WILDBAND.component build/WILDBAND_Plugin_artefacts/$R/VST3/WILDBAND.vst3; do
