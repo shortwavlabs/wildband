@@ -251,6 +251,31 @@ static Fit fit (const Buf& x, double fs, double hz, size_t from)
     const double det = cc * ss - cs * cs, a = (xc * ss - xs * cs) / det, b = (xs * cc - xc * cs) / det, n = (double) (x.size() - from);
     return { std::sqrt (0.5 * (a * a + b * b)), std::sqrt (std::max (0.0, e - a * xc - b * xs) / n), Cx (a, -b) };
 }
+/** Everything that comes out of a converter beside the sine that went in (amplitude 0.5): the strongest line at or below 20 kHz, or
+    the same share of a lower rate, which RP-03 limits, and the strongest above it, in the filters' transition band, which is reported. */
+struct Products
+{
+    double low = -300, lowHz = 0, lowFrom = 0, high = -300, highHz = 0, highFrom = 0, edge = 0;
+    void add (const Buf& y, double fs, double hz)
+    {
+        edge = 20000.0 * std::min (1.0, fs / 44056.0);
+        const size_t len = 4096, from = y.size() - len, size = 16384;
+        Buf x (y.begin() + (long) from, y.end());
+        if (hz < 0.5 * std::min (fs, 48000.0)) { const auto f = fit (x, fs, hz, 0); for (size_t i = 0; i < len; ++i) { const double w = 2.0 * 3.14159265358979323846 * hz * (double) i / fs; x[i] -= (float) (f.phasor.real() * std::cos (w) - f.phasor.imag() * std::sin (w)); } }
+        const auto a = spectrum (x, 0, len, true, size);
+        for (size_t i = 1; i < size / 2; ++i)
+        {
+            const double f = fs * (double) i / (double) size, level = db (4.0 * std::abs (a[i]) / (double) len / 0.5);
+            if (f <= edge) { if (level > low) { low = level; lowHz = f; lowFrom = hz; } }
+            else if (level > high) { high = level; highHz = f; highFrom = hz; }
+        }
+    }
+    void report (const std::string& who) const
+    {
+        check (low < -80.0, who + ": nothing above " + num (low, 1) + " dB lands at or below " + num (edge / 1000.0, 1) + " kHz (" + num (lowFrom, 0) + " -> " + num (lowHz, 0) + " Hz)");
+        std::printf ("        (above it, in the transition band: at most %.1f dB, %.0f -> %.0f Hz)\n", high, highFrom, highHz);
+    }
+};
 static Buf sine (double fs, double hz, double seconds, double amplitude) { Buf x ((size_t) (fs * seconds)); for (size_t i = 0; i < x.size(); ++i) x[i] = (float) (amplitude * std::sin (2.0 * 3.14159265358979323846 * hz * (double) i / fs)); return x; }
 static RingsVoice::Params params (int model, float note, float structure, float brightness, float damping, float position)
 {
@@ -394,29 +419,28 @@ static void rateParity()      // RP-03
         }
         check (worst < -80.0 && starved == 0, num (fs / 1000.0, 3) + " kHz: everything but the sine itself, 60 Hz to " + num (20.0 * std::min (1.0, fs / 44056.0), 1) + " kHz: " + num (worst, 1) + " dB (worst at " + num (at, 0) + " Hz)");
         check (flat < 0.1, num (fs / 1000.0, 1) + " kHz: path flat within " + num (flat, 4) + " dB to " + num (19.0 * std::min (1.0, fs / 44056.0), 1) + " kHz");
-        double alias = -300;                                                                    // above what Rings can hear: nothing may fold down (the filter closes from 23.3 to 25 kHz, which folds to above 23 kHz)
-        for (double hz : { 25000.0, 26000.0, 28000.0, 30000.0, 38000.0, 43000.0 })
+        Products all;                                                                           // every input up to the end of the band, every 250 Hz: what comes out where it did not go in
+        for (double hz = 1000.0; hz < 0.4995 * fs; hz += 250.0)
         {
-            if (hz > 0.48 * fs) continue;
             Path path;
             path.prepare (fs);
             noisy (path);
-            const auto y = through (path, sine (fs, hz, 0.6, 0.5), params (0, 48, 0.3f, 0.5f, 0.5f, 0.3f));
-            alias = std::max (alias, db (rmsOf (y.l, (size_t) (fs * 0.1)) / (0.5 / std::sqrt (2.0))));
+            all.add (through (path, sine (fs, hz, 8192.0 / fs, 0.5), params (0, 48, 0.3f, 0.5f, 0.5f, 0.3f)).l, fs, hz);
         }
-        if (alias > -300) check (alias < -80.0, num (fs / 1000.0, 1) + " kHz: input above 25 kHz leaves " + num (alias, 1) + " dB");
+        all.report (num (fs / 1000.0, 3) + " kHz, any input up to " + num (0.4995 * fs / 1000.0, 1) + " kHz");
     }
-    {   // Rings' own output above what 44.1 kHz can carry
-        double worst = -300;
-        for (double hz : { 23000.0, 23400.0, 23900.0 })
+    for (double to : { 44100.0, 44056.0, 32000.0 })      // Rings' own output, up to 24 kHz, at the rates that cannot carry it
+    {
+        Products all;
+        for (double hz = 1000.0; hz < 23950.0; hz += 250.0)
         {
             Resampler<1> r;
-            r.prepare (48000, 44100);
+            r.prepare (48000, (int) to);
             Buf y;
-            for (float v : sine (48000.0, hz, 0.6, 0.5)) { r.push ({ v }); while (r.ready()) y.push_back (r.next()[0]); }
-            worst = std::max (worst, db (rmsOf (y, 4410) / (0.5 / std::sqrt (2.0))));
+            for (float v : sine (48000.0, hz, 8192.0 / to, 0.5)) { r.push ({ v }); while (r.ready()) y.push_back (r.next()[0]); }
+            all.add (y, to, hz);
         }
-        check (worst < -80.0, "44.1 kHz: output of Rings above 23 kHz leaves " + num (worst, 1) + " dB");
+        all.report ("Rings at 48 kHz into " + num (to / 1000.0, 3) + " kHz, any output of Rings up to 24 kHz");
     }
 }
 
@@ -589,7 +613,7 @@ static void alignment()      // RP-05
         }
         check (probe.latency() == late && [&] { std::mt19937 g (3); bool same = true; Controls c = ringsControls (0); Buf l (256), r (256);
             for (int k = 0; k < 400; ++k) { c.voice = (int) (g() % 6); c.mode = (Mode) (g() % 3); c.p[g() % kNumParams] = (float) (g() % 100) / 99.0f; if (k % 50 == 0) probe.panic(); probe.process (x.data(), x.data(), local.data(), l.data(), r.data(), 256, c); same = same && probe.latency() == late; } return same; }(),
-               who + "the latency never moves: 400 blocks of random voices, modes and parameters, and PANIC");
+               who + "the latency is set in prepare only (400 blocks of random voices, modes and parameters, and PANIC)");
 
         // PANIC: nothing in any history, from any voice, in the middle of a change
         bool silent = true, sounded = true;

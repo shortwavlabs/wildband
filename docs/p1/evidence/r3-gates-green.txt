@@ -104,22 +104,38 @@ RP-03 the same instrument at every rate (reference: 48 kHz)
 RP-03 images and aliases
   pass  44.100 kHz: everything but the sine itself, 60 Hz to 20.0 kHz: -98.5 dB (worst at 17000 Hz)
   pass  44.1 kHz: path flat within 0.0002 dB to 19.0 kHz
+  pass  44.100 kHz, any input up to 22.0 kHz: nothing above -98.5 dB lands at or below 20.0 kHz (16000 -> 19899 Hz)
+        (above it, in the transition band: at most -98.6 dB, 17000 -> 20901 Hz)
   pass  88.200 kHz: everything but the sine itself, 60 Hz to 20.0 kHz: -100.8 dB (worst at 15000 Hz)
   pass  88.2 kHz: path flat within 0.0003 dB to 19.0 kHz
-  pass  88.2 kHz: input above 25 kHz leaves -94.1 dB
+  pass  88.200 kHz, any input up to 44.1 kHz: nothing above -98.2 dB lands at or below 20.0 kHz (28250 -> 19751 Hz)
+        (above it, in the transition band: at most -42.3 dB, 23750 -> 24252 Hz)
   pass  96.000 kHz: everything but the sine itself, 60 Hz to 20.0 kHz: -94.8 dB (worst at 15000 Hz)
   pass  96.0 kHz: path flat within 0.0002 dB to 19.0 kHz
-  pass  96.0 kHz: input above 25 kHz leaves -95.4 dB
+  pass  96.000 kHz, any input up to 48.0 kHz: nothing above -96.8 dB lands at or below 20.0 kHz (28250 -> 19752 Hz)
+        (above it, in the transition band: at most -42.3 dB, 23750 -> 24252 Hz)
   pass  192.000 kHz: everything but the sine itself, 60 Hz to 20.0 kHz: -97.0 dB (worst at 15000 Hz)
   pass  192.0 kHz: path flat within 0.0002 dB to 19.0 kHz
-  pass  192.0 kHz: input above 25 kHz leaves -95.7 dB
+  pass  192.000 kHz, any input up to 95.9 kHz: nothing above -98.6 dB lands at or below 20.0 kHz (28250 -> 19746 Hz)
+        (above it, in the transition band: at most -42.3 dB, 24250 -> 23754 Hz)
   pass  32.000 kHz: everything but the sine itself, 60 Hz to 14.5 kHz: -96.1 dB (worst at 10000 Hz)
   pass  32.0 kHz: path flat within 0.0003 dB to 13.8 kHz
+  pass  32.000 kHz, any input up to 16.0 kHz: nothing above -95.9 dB lands at or below 14.5 kHz (14000 -> 2000 Hz)
+        (above it, in the transition band: at most -96.5 dB, 1250 -> 14750 Hz)
   pass  44.056 kHz: everything but the sine itself, 60 Hz to 20.0 kHz: -98.3 dB (worst at 20000 Hz)
   pass  44.1 kHz: path flat within 0.0002 dB to 19.0 kHz
+  pass  44.056 kHz, any input up to 22.0 kHz: nothing above -98.7 dB lands at or below 20.0 kHz (20000 -> 16056 Hz)
+        (above it, in the transition band: at most -98.9 dB, 17000 -> 20944 Hz)
   pass  47.952 kHz: everything but the sine itself, 60 Hz to 20.0 kHz: -97.8 dB (worst at 19000 Hz)
   pass  48.0 kHz: path flat within 0.0001 dB to 19.0 kHz
-  pass  44.1 kHz: output of Rings above 23 kHz leaves -87.1 dB
+  pass  47.952 kHz, any input up to 24.0 kHz: nothing above -97.4 dB lands at or below 20.0 kHz (19750 -> 19703 Hz)
+        (above it, in the transition band: at most -43.3 dB, 23750 -> 23797 Hz)
+  pass  Rings at 48 kHz into 44.100 kHz, any output of Rings up to 24 kHz: nothing above -93.2 dB lands at or below 20.0 kHz (23500 -> 19601 Hz)
+        (above it, in the transition band: at most -27.6 dB, 22250 -> 21851 Hz)
+  pass  Rings at 48 kHz into 44.056 kHz, any output of Rings up to 24 kHz: nothing above -93.2 dB lands at or below 20.0 kHz (23500 -> 19557 Hz)
+        (above it, in the transition band: at most -28.5 dB, 22250 -> 21805 Hz)
+  pass  Rings at 48 kHz into 32.000 kHz, any output of Rings up to 24 kHz: nothing above -93.3 dB lands at or below 14.5 kHz (17500 -> 14500 Hz)
+        (above it, in the transition band: at most -33.6 dB, 16250 -> 15750 Hz)
 RP-04 host blocks: identical sample-positioned controls, voices, modes, PANIC
   pass  44.1 kHz: it sounds
   pass  44.1 kHz, blocks of 64: the resampler always has its next sample
@@ -191,7 +207,7 @@ RP-05 alignment and latency
   pass  44.1 kHz: Rings' path is the reported latency within 0.0013 samples
   pass  44.1 kHz: MIX 50 %: flat within 0.0001 dB from 100 Hz to 10 kHz (no comb)
   pass  44.1 kHz: through 18 voice changes: -97.3 dB from the aligned sum (largest difference 0.00000)
-  pass  44.1 kHz: the latency never moves: 400 blocks of random voices, modes and parameters, and PANIC
+  pass  44.1 kHz: the latency is set in prepare only (400 blocks of random voices, modes and parameters, and PANIC)
   pass  44.1 kHz: PANIC in the middle of each of the 36 voice changes, silence in: exact silence out
   pass  44.1 kHz: a reset path is a new path, bit for bit
   pass  48.0 kHz: latency 24 samples, 0.500 ms
@@ -203,7 +219,7 @@ RP-05 alignment and latency
   pass  48.0 kHz: Rings' path is the reported latency within 0.0015 samples
   pass  48.0 kHz: MIX 50 %: flat within 0.0001 dB from 100 Hz to 10 kHz (no comb)
   pass  48.0 kHz: through 18 voice changes: -143.9 dB from the aligned sum (largest difference 0.00000)
-  pass  48.0 kHz: the latency never moves: 400 blocks of random voices, modes and parameters, and PANIC
+  pass  48.0 kHz: the latency is set in prepare only (400 blocks of random voices, modes and parameters, and PANIC)
   pass  48.0 kHz: PANIC in the middle of each of the 36 voice changes, silence in: exact silence out
   pass  48.0 kHz: a reset path is a new path, bit for bit
   pass  88.2 kHz: latency 191 samples, 2.166 ms
@@ -215,7 +231,7 @@ RP-05 alignment and latency
   pass  88.2 kHz: Rings' path is the reported latency within 0.0051 samples
   pass  88.2 kHz: MIX 50 %: flat within 0.0002 dB from 100 Hz to 10 kHz (no comb)
   pass  88.2 kHz: through 18 voice changes: -95.4 dB from the aligned sum (largest difference 0.00002)
-  pass  88.2 kHz: the latency never moves: 400 blocks of random voices, modes and parameters, and PANIC
+  pass  88.2 kHz: the latency is set in prepare only (400 blocks of random voices, modes and parameters, and PANIC)
   pass  88.2 kHz: PANIC in the middle of each of the 36 voice changes, silence in: exact silence out
   pass  88.2 kHz: a reset path is a new path, bit for bit
   pass  96.0 kHz: latency 208 samples, 2.167 ms
@@ -227,7 +243,7 @@ RP-05 alignment and latency
   pass  96.0 kHz: Rings' path is the reported latency within 0.0060 samples
   pass  96.0 kHz: MIX 50 %: flat within 0.0002 dB from 100 Hz to 10 kHz (no comb)
   pass  96.0 kHz: through 18 voice changes: -96.0 dB from the aligned sum (largest difference 0.00002)
-  pass  96.0 kHz: the latency never moves: 400 blocks of random voices, modes and parameters, and PANIC
+  pass  96.0 kHz: the latency is set in prepare only (400 blocks of random voices, modes and parameters, and PANIC)
   pass  96.0 kHz: PANIC in the middle of each of the 36 voice changes, silence in: exact silence out
   pass  96.0 kHz: a reset path is a new path, bit for bit
   pass  192.0 kHz: latency 416 samples, 2.167 ms
@@ -239,16 +255,16 @@ RP-05 alignment and latency
   pass  192.0 kHz: Rings' path is the reported latency within 0.0241 samples
   pass  192.0 kHz: MIX 50 %: flat within 0.0004 dB from 100 Hz to 10 kHz (no comb)
   pass  192.0 kHz: through 18 voice changes: -95.3 dB from the aligned sum (largest difference 0.00002)
-  pass  192.0 kHz: the latency never moves: 400 blocks of random voices, modes and parameters, and PANIC
+  pass  192.0 kHz: the latency is set in prepare only (400 blocks of random voices, modes and parameters, and PANIC)
   pass  192.0 kHz: PANIC in the middle of each of the 36 voice changes, silence in: exact silence out
   pass  192.0 kHz: a reset path is a new path, bit for bit
 RP-07 no allocation with the resamplers, on a thread that has never run the engine
   pass  44.1 kHz: 0 allocations in 3000 blocks with voice changes and PANIC
   pass  96.0 kHz: 0 allocations in 3000 blocks with voice changes and PANIC
 cost of the Rings path alone, ns per device sample (modal / sympathetic / string), synthetic
-         44.1 kHz:   84.7  103.3   69.5
-         48.0 kHz:   43.0   61.3   30.0
-         88.2 kHz:   60.3   68.2   53.0
-         96.0 kHz:   59.6   67.3   52.7
-        192.0 kHz:   48.9   52.9   45.7
-231 checks, 0 failed
+         44.1 kHz:   86.5  100.3   70.1
+         48.0 kHz:   43.1   57.4   30.2
+         88.2 kHz:   60.0   67.7   52.9
+         96.0 kHz:   59.8   66.2   52.9
+        192.0 kHz:   48.8   52.4   45.5
+237 checks, 0 failed

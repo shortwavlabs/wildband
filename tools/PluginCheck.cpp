@@ -45,6 +45,7 @@ bool latencyOk (juce::AudioProcessor& p, double fs)
 }
 void check (bool ok, const juce::String& what) { ++checks; failures += ! ok; std::printf ("  %s  %s\n", ok ? "pass" : "FAIL", what.toRawUTF8()); }
 
+bool builtAu = false;
 /** Makes a BUILT audio unit available to this process only, under the subtype Wldt, so the installed one is neither needed nor touched. */
 bool registerBuiltAu (const juce::String& bundlePath)
 {
@@ -52,6 +53,7 @@ bool registerBuiltAu (const juce::String& bundlePath)
     const auto bundle = CFBundleCreate (nullptr, url);
     const auto factory = bundle != nullptr ? (AudioComponentFactoryFunction) CFBundleGetFunctionPointerForName (bundle, CFSTR ("WILDBANDAUFactory")) : nullptr;
     const AudioComponentDescription d { kAudioUnitType_MusicDevice, 'Wldt', 'SwLb', 0, 0 };
+    builtAu = true;
     return factory != nullptr && AudioComponentRegister (&d, CFSTR ("Shortwav Labs: WILDBAND (as built)"), 1, factory) != nullptr;
 }
 
@@ -230,6 +232,15 @@ juce::MemoryBlock fixture (const juce::String& format)
 {
     juce::MemoryBlock mb;
     fixtures.getChildFile (format == "VST3" ? "vst3.state" : "au.state").loadFileAsData (mb);
+    if (builtAu && format != "VST3")       // a saved AU state names its subtype, and an audio unit refuses another's: give it the one this process uses
+    {
+        const auto data = CFDataCreate (nullptr, static_cast<const UInt8*> (mb.getData()), (CFIndex) mb.getSize());
+        const auto dict = (CFMutableDictionaryRef) CFPropertyListCreateWithData (nullptr, data, kCFPropertyListMutableContainers, nullptr, nullptr);
+        const SInt32 subtype = 'Wldt';
+        CFDictionarySetValue (dict, CFSTR (kAUPresetSubtypeKey), CFNumberCreate (nullptr, kCFNumberSInt32Type, &subtype));
+        const auto out = CFPropertyListCreateData (nullptr, dict, kCFPropertyListBinaryFormat_v1_0, 0, nullptr);
+        mb.replaceAll (CFDataGetBytePtr (out), (size_t) CFDataGetLength (out));
+    }
     return mb;
 }
 void tuneTo (juce::AudioPluginInstance& p, int slot) { for (auto* prm : p.getParameters()) if (prm->getName (16) == "TUNE") prm->setValue (((float) slot + 0.5f) / 6.0f); }

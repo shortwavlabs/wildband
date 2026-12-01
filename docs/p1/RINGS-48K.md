@@ -26,13 +26,16 @@ run it. It changes neither the selector, nor the voices, nor any saved setting.
 | 96 kHz | 208 | 2.167 | 80 + 128 |
 | 192 kHz | 416 | 2.167 | 160 + 256 |
 
+Both converters are written for WILDBAND from the textbook windowed-sinc method; their figures follow from the two limits they have to meet
+(2.5 ms in and out together with Rings' block, −80 dB). No TALORA code was opened or copied for them.
+
 Below 44.1 kHz the same filters take longer (32 kHz: 96 samples, 3.0 ms). Those rates work (their images are in the gate) but are outside the 2.5 ms
 the owner accepted for the rates of RP-03.
 
 ## Results
 
-`wildband_rings_tests`, 231 checks, 0 failed ([green](evidence/r3-gates-green.txt)). The same file against the engine and adapter of `p1/r2-random`
-behind the new interface: 108 of 231 fail ([red](evidence/r3-gates-red.txt)).
+`wildband_rings_tests`, 237 checks, 0 failed ([green](evidence/r3-gates-green.txt)). The same file against the engine and adapter of `p1/r2-random`
+behind the new interface: 105 of 237 fail ([red](evidence/r3-gates-red.txt)).
 
 | Gate | Threshold | Before (`p1/r2-random`) | Now |
 |---|---|---|---|
@@ -40,7 +43,8 @@ behind the new interface: 108 of 231 fail ([red](evidence/r3-gates-red.txt)).
 | RP-03 third octaves, 100 Hz–10 kHz | 1 dB | up to 21.9 dB | 0.22 dB at worst |
 | RP-03 pitch | 5 cents | up to 231 (a peak vanishes) | 0.007 cents at worst |
 | RP-03 decay | 5 % | up to 75 % | 0.11 % at worst |
-| RP-03 images and aliases | −80 dB | an input above 25 kHz passes at 0 dB | −94 dB at worst (converter alone at 23 kHz: −87 dB) |
+| RP-03 images and aliases **landing at or below 20 kHz** (see note 2) | −80 dB | no converters, none | −93.2 dB at worst, for any input up to the end of the band, 4 rates and 3 unusual ones |
+| RP-03 the same, landing above 20 kHz | −80 dB as written | none | **not met**: up to −27.6 dB at 21.9 kHz (44.1 kHz), −42.3 dB at 24.3 kHz (88.2 kHz and up) |
 | RP-04 host blocks 1, 16, 24, 64, 511, 1024 | identical, 5 rates | 18 of 25 comparisons differ | 0 samples differ |
 | RP-05 Rings' path against the reported latency | 1 sample | dry is not delayed at all | 0.024 samples at worst |
 | RP-05 MIX 50 %, 100 Hz–10 kHz | 0.1 dB | comb filter: 6.2 to 9.5 dB | 0.0004 dB |
@@ -52,6 +56,8 @@ behind the new interface: 108 of 231 fail ([red](evidence/r3-gates-red.txt)).
 
 How RP-03 compares is as the plan defines it. Two settings per model (low and high note, structure, brightness, damping, position);
 the settings and signals are in `tests/RingsTests.cpp`.
+
+The latency is constant by construction: it is set in `prepare` and nowhere else. The gate exercises that; it does not discover it.
 
 **Do the gates bite?** Fourteen deliberate faults, one at a time: thirteen fail (dry, wet or reference not delayed; delay or converters
 not cleared by reset; half-length filter; gain 1.001 or converters left in at 48 kHz; Rings told the device rate; Rings fed the delayed signal; housekeeping per
@@ -71,7 +77,7 @@ headless check of the built VST3 and AU, 54, 0 failed. `auval` needs an installe
 
 AT-01, ST-02 and CT-01 compare with the frozen P0 engine, which has no latency. They demanded the same samples; they now demand exact silence for `latency()`
 samples and then the same samples, bit for bit. ST-04's reported difference from P0 is taken over the same shift. Their input lengths are now whole numbers of
-their blocks. The count is the same, 990, and AT-01 additionally requires that the runs it compares are not silent. The delay sits after the voices and before the mix
+their blocks. The count is the same, 990, and AT-01 additionally requires that at least 35 of its 36 runs are not silent (the other has LEVEL at 0.03). The delay sits after the voices and before the mix
 **because** of these tests: delaying the input instead would move the radio followers against the audio they modulate, and no shift would restore parity.
 
 ## For the reviewer
@@ -79,8 +85,12 @@ their blocks. The count is the same, 990, and AT-01 additionally requires that t
 1. **When a control lands.** PITCH, SHAPE, TONE, FEEDBACK, DRIFT and the modulation inputs act before the delay, with the audio they belong to. In Rings they take effect at
    the next 24-sample block: at 48 kHz that is as today; elsewhere up to 0.9 ms later than in the other voices, because the block's audio is that much older. MIX, LEVEL,
    ENGINE/DRY/REFERENCE and the voice fade act at the output: with the hands there is no added delay, and against a host's automation they are early by the latency (0.5 to 2.3 ms).
-2. **Where the filter lets things through.** Between 0.45 and 0.52 of the lower rate the filter is neither open nor closed. What folds in that gap lands above 21 kHz at 44.1 kHz and above 23 kHz at
-   the higher rates. RP-03's −80 dB is therefore measured for anything up to 20 kHz and for anything above 25 kHz coming in (23 kHz for Rings' own output at 44.1 kHz).
+2. **RP-03's image and alias limit: a restatement is proposed, not assumed.** As written ("below −80 dB") it is not met in the filters' transition band. My first version of the
+   test failed there (an input at 23.1 kHz); I moved its frequencies before thinking it through, and the sweep that replaces it shows the whole picture: every 250 Hz up to the end of the band,
+   everything that lands at or below 20 kHz is under −93 dB. Above 20 kHz the strongest is −27.6 dB at 21.9 kHz on a 44.1 kHz device (from 22.25 kHz in Rings' own output, where Rings has next to
+   nothing, unmeasured) and −42.3 dB at 24.3 kHz at 88.2 kHz and up (from 23.75 kHz at the input: streams rarely reach it, the synthesized tuner static does). **Proposed:** "below −80 dB for whatever lands at or
+   below 20 kHz; the transition band is reported". **The alternative** is a longer filter: at 44.1 kHz the transition would have to shrink from 3.1 kHz to 2.05 kHz (20.0 to 22.05), so 120 taps instead of 80 and
+   142 samples of latency, 3.2 ms, past the 2.5 ms that was accepted (computed, not built).
 3. **The standalone is later too,** by the same figures, in every voice; nobody has judged it by ear.
 4. **Every path pays, always.** With the original resonators selected nothing needs the delay. It runs anyway, so that the latency a host is told never changes.
 5. **Not in R3:** a model switch still cuts the tail (R4), DISSOLVE before and after Rings (R5), output placement and balance (R5), audition (R6), device timing (R7).

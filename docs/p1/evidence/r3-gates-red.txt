@@ -1,6 +1,7 @@
 P1-R R3, red: the gates of this branch against the engine and the adapter of p1/r2-random (bb4e21d), behind the new interface:
 Rings at the device rate with its pitch corrected, nothing else delayed, latency 24. 2026-11-30, Apple clang, arm64.
-Only failures and control lines are kept; what passes there is RP-06/RP-07, RP-02 and the figures that happen not to move.
+Only failures and headings are kept. What passes there is RP-02, RP-06, RP-07, the figures that happen not to move, and the image
+and alias lines, because that adapter has no converters to make any.
 
 RP-06 random state
 RP-07 first use on a fresh thread
@@ -59,9 +60,6 @@ RP-03 the same instrument at every rate (reference: 48 kHz)
   FAIL  string B, 192.0 kHz: 3 of 3 peaks, pitch within 11.572 cents
   FAIL  string B, 192.0 kHz: decay within 66.446 % (3.28 / 3.28 / 1.32 s)
 RP-03 images and aliases
-  FAIL  88.2 kHz: input above 25 kHz leaves 0.0 dB
-  FAIL  96.0 kHz: input above 25 kHz leaves -0.0 dB
-  FAIL  192.0 kHz: input above 25 kHz leaves -0.0 dB
 RP-04 host blocks: identical sample-positioned controls, voices, modes, PANIC
   FAIL  44.1 kHz, blocks of 1: 4 samples differ from blocks of 64
   FAIL  44.1 kHz, blocks of 16: 5 samples differ from blocks of 64
@@ -118,4 +116,4 @@ RP-05 alignment and latency
   FAIL  192.0 kHz: MIX 50 %: flat within 6.1674 dB from 100 Hz to 10 kHz (no comb)
   FAIL  192.0 kHz: through 18 voice changes: -7.7 dB from the aligned sum (largest difference 0.01185)
 RP-07 no allocation with the resamplers, on a thread that has never run the engine
-231 checks, 108 failed
+237 checks, 105 failed
