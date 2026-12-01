@@ -6,7 +6,7 @@ candidate: 98 of 98 digests (SHA256SUMS itself sha256 b347dc8d033798cc81ea0d16bf
 rollback (auditions/w3-final): 82 of 82 digests, signatures valid, identical to what was installed (AU 7168dce850c633be..., VST3 a5ffbce49bf9c82f..., commit 7cb9a55)
 
 == Installed
-the two older bundles to the Trash; ditto of the candidate's two; diff -rq against the candidate: no difference; codesign --verify --deep --strict: valid
+the two older bundles moved with the trash command (not looked up there); ditto of the candidate's two; diff -rq against the candidate: no difference; codesign --verify --deep --strict: valid
 AU (installed, ~/Library/Audio/Plug-Ins):
     commit 9a1bb1389d9c7bb1a4322e7e0a6ecc8e4b78ca21
     configuration Release

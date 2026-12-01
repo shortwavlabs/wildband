@@ -63,7 +63,7 @@ The lines at 48 kHz measure nothing: nothing is converted there.
 
 ## 4. Gates, on the final configuration
 
-Candidate: commit `9a1bb13`, built from nothing, 98 files with their digests; every bundle's seal and build record checked when it was made. The product's code has not changed since `5fc13f2`; what came after are test tools, documents and the build's last signing step. [Digests and every result below](evidence/p1r-final-candidate.txt), run from inside the folder (the suites with other defaults and ThreadSanitizer are scratch builds of the same commit); the folder was whole before and after. **The branch's head is the candidate plus documents only** (`git diff --stat 9a1bb13..` lists `docs/` and `README.md`), so `COMMIT` in the folder is `9a1bb13` and not the head.
+Candidate: commit `9a1bb13`, built from nothing, 98 files with their digests; every bundle's seal and build record checked when it was made. The product's code has not changed since `5fc13f2`; what came after are test tools, documents and the build's last signing step. [Digests and every result below](evidence/p1r-final-candidate.txt), run from inside the folder (the suites with other defaults and ThreadSanitizer are scratch builds of the same commit); the folder was whole before and after. The branch's head was the candidate plus documents when this was written. **It is not any more:** the RP-21 gate (`tests/RingsTests.cpp`) changed after it, with the method the review adopted. `src`, `third_party`, `tools`, `cmake` and `CMakeLists.txt` are the candidate's (`git diff --stat 9a1bb13.. -- src third_party tools cmake CMakeLists.txt` is empty), and the candidate's folder is untouched.
 
 | Gate | Status | Result |
 |---|---|---|
@@ -80,6 +80,7 @@ Candidate: commit `9a1bb13`, built from nothing, 98 files with their digests; ev
 | Latency | Headless PASS; in a host OUTSTANDING | Reported and real latency agree in every headless check; what a host's bounces show is measured by the owner with `tools/latency_onsets.py` (its self-test passes) |
 | DEPTH interaction, real window | **PASS on the final window, 2026-12-01 (section 7): 33 of 33.** Before that: | Tried: the screen was locked, its own control saw that no event arrived, and it counted nothing. It last passed at R8 (37 checks), **before the LAB left the window**; it has not run since. From the candidate's folder: `build/wildband_depth_check_artefacts/Release/wildband_depth_check.app/Contents/MacOS/wildband_depth_check` (a minute, the mouse is its own) |
 | **ST-02 with the played response** | **NOT MET as it was run. Review, 2026-12-01: ST-02 is Held's own criterion; Organic answers to SR-04 and the shared requirements** | ST-02 wants the back-off above 0.99 a second after a source comes on (P0's law, which Held keeps: met with the registered defaults). Organic swells in, which SR-04 requires of it: 0.8391 at 0.5 s, **0.9893 at 1 s**, 0.9994 at 1.5, 1.0000 at 2. The check is not changed; the result stays on record |
+| What Organic answers for | PASS | SR-02 (a silent source changes nothing, every response), SR-04 (gradual), SR-05 (rhythm) and SR-06 (switching, hostile input, allocation) with Organic in the registered suite; the whole of `wildband_tests` with the played defaults, 1047 of 1048 (ST-01, ST-03, reset, PANIC, boundedness and modulation in them; the one is ST-02); `wildband_rings_tests` 568 with Organic in the production runs, destinations and the like-new checks |
 | The suites with the engine's defaults set to what is played | That one check apart, PASS | `wildband_rings_tests` 568, 0 failed; `wildband_tests` 1048, 1 failed (ST-02, above) |
 | Rollback | Verified, read-only | 82 of 82 digests; signatures valid; identical to the installed AU (`7168dce8…`) and VST3 (`a5ffbce4…`). `p1r-r6`, `p1r-r7`, `p1r-r8` whole |
 
@@ -97,7 +98,7 @@ Candidate: commit `9a1bb13`, built from nothing, 98 files with their digests; ev
 | Logic: automation, state, migration of a W3 project, reset on stop, CPU; latency compensation as measured by the host's own bounces; a VST3 host | The owner: [sheet](HOST-OWNER-TEST.md) |
 | The DEPTH check in the real window | **Done, section 7** |
 | RP-21 measured with silence first from now on (section 3); ST-02 as Held's check (section 4) | **Decided** ([review](OWNER-P1R-REVIEW.md)) |
-| RP-21's failures under the amended method: sustained feedback in the *after* place (5 cases) and half and half (1 case), onset (14 cases), M4 | Review |
+| RP-21's failures under the amended method: sustained feedback in the *after* place (5 cases) and half and half (1 case), which pass when the loop has settled (30 s); onset (14 cases, 13 of them where the instrument is silent and the reference alone sounds); M4 (1 case), M6 as written | Review |
 | Merging the stack | Authorization, after the above |
 
 ## 7. Installed for development (part A), 2026-12-01
@@ -107,7 +108,7 @@ Authorized by the owner's review of the same day; done with the candidate's own 
 | | |
 |---|---|
 | Before | No host running, neither installed bundle in use; candidate whole (98 of 98 digests), commit, identity and strict signatures as expected; rollback whole (82 of 82), valid, identical to what was installed |
-| Replaced | Only the AU and the VST3 (the older two, `7cb9a55`, are in the Trash, and in `auditions/w3-final`) |
+| Replaced | Only the AU and the VST3 (the older two, `7cb9a55`, were moved with the trash command, not looked up there; they are in `auditions/w3-final`) |
 | Installed identity | **Both match the candidate byte for byte**: AU `cd137ffb…`, VST3 `45bf8c83…`, commit `9a1bb13`; the running `auval` had the installed file mapped |
 | `auval -strict` | **Succeeded**; 10 passes, no warning, no failure |
 | RECEIVE, installed AU | 38 + 52 checks, 0 failed. RX-21: 0 connections from `auval`, which runs no message loop, so that zero by itself proves nothing |
