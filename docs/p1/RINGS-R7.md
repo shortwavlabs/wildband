@@ -1,6 +1,7 @@
 # WILDBAND — P1-R R7: levels, STRIKE, FEEDBACK, DRIFT, the modal centre, the output stage: for the owner's ears
 
 Branch `p1/r7-ranges`, on `p1/r7a-resampler` (RP-21, its own PR). [Plan](RINGS-PRODUCTION-PLAN.md) section 12; assignment: [R6's results](OWNER-R6-AUDITION.md). The listening sheet is [R7-LISTENING.md](R7-LISTENING.md).
+**Listened to by the owner, 2026-12-01: accepted selectively** ([results](OWNER-R7-AUDITION.md)); what became of it: [R8](RINGS-R8.md). One statement below was wrong: RP-21's two failing cases are not both near-silent ([correction](RP-21-INVESTIGATION.md)).
 **Not decided here:** what FEEDBACK and DRIFT mean, which pluck STRIKE keeps, the modal centre (RP-19), DISSOLVE's routing. R7 stops at the owner's listening.
 
 What a new instrument opens with: the modal model, DISSOLVE off, Rings' own pluck and the stepped-over centre (R6's preferences), R7's DISSOLVE levels. Everything else is a LAB choice, standalone only, no parameter and no state.

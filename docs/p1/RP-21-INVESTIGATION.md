@@ -114,3 +114,8 @@ Two things the gate does differently from a first reading of its registration, b
 
 **After R7's changes** (`a8aab7f`, [evidence](evidence/rp21-gate-r7.txt), [R7](RINGS-R7.md)): the registered configuration again, 35 of 36 lines, the same 2 near-silent cases; DISSOLVE alone with R7's levels, 7 of 8 (the same two, −88.6 dB); connected as played, 20 of 20. The stepped-over centre does not close the failure:
 the registered set has the centre as upstream, and that is what it judges.
+
+## R8: a correction, and the played configuration (2026-12-01)
+
+**Correction:** this document and R7's record call the failing cases "2 near-silent cases". There are two cases, the same setting at two notes; only note 72 is near-silent (−61.2 dBFS, product −146.6 dBFS). Note 60 is not (−50.2 dBFS, product −137.4 dBFS, −87.1 dB against −90). [By name](evidence/r8-rp21-cases.txt).
+In the played configuration (centre stepped over) neither exists: all lines −107.3 dB or better. With hits, COUPLE and every radio control, one connected case at 44.1 kHz fails by 1.9 dB; a change of one float step, with no conversion, does as much. Both go to review: [R8, section 4](RINGS-R8.md). Thresholds and definitions stand.

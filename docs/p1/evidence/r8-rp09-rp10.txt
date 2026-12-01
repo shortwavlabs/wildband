@@ -1,0 +1,26 @@
+wildband_rings_tests --quiet and --hostile on R8's engine (RP-09, RP-10)
+RP-09 as played: 2 s of noise, then silence
+  pass  RP-09 off: below -90 dBFS and staying there, every FEEDBACK up to 0.9, TONE 0.1, 0.6, 1.0, three models, both FEEDBACK modes; at most after 17 / 19 / 20 / 108 / 272 s at FEEDBACK 0.1 / 0.4 / 0.55 / 0.8 / 0.9 (longest: modal, TONE 1.0)
+  pass  RP-09 instead: below -90 dBFS and staying there, every FEEDBACK up to 0.9, TONE 0.1, 0.6, 1.0, three models, both FEEDBACK modes; at most after 2 / 4 / 5 / 12 / 25 s at FEEDBACK 0.1 / 0.4 / 0.55 / 0.8 / 0.9 (longest: modal, TONE 0.1)
+  pass  RP-09 before: below -90 dBFS and staying there, every FEEDBACK up to 0.9, TONE 0.1, 0.6, 1.0, three models, both FEEDBACK modes; at most after 18 / 20 / 21 / 114 / 288 s at FEEDBACK 0.1 / 0.4 / 0.55 / 0.8 / 0.9 (longest: modal, TONE 1.0)
+  pass  RP-09 after: below -90 dBFS and staying there, every FEEDBACK up to 0.9, TONE 0.1, 0.6, 1.0, three models, both FEEDBACK modes; at most after 17 / 20 / 20 / 109 / 275 s at FEEDBACK 0.1 / 0.4 / 0.55 / 0.8 / 0.9 (longest: modal, TONE 1.0)
+  pass  RP-09 half and half: below -90 dBFS and staying there, every FEEDBACK up to 0.9, TONE 0.1, 0.6, 1.0, three models, both FEEDBACK modes; at most after 16 / 20 / 20 / 105 / 262 s at FEEDBACK 0.1 / 0.4 / 0.55 / 0.8 / 0.9 (longest: modal, TONE 1.0)
+  pass  RP-09 at the stop, where it holds: after a host's reset, and after PANIC, exact silence in all of them (0.000000000)
+6 checks, 0 failed
+RP-10 ten minutes per model and rate, as played and every choice, hostile input, every control at its ends
+  pass  RP-10 modal, 44.1 kHz: 600 s, peak 0.8900, 0 not finite, 0 faults; the end of a decay costs 0.98 of noise (1.5)
+  pass  RP-10 modal, 48.0 kHz: 600 s, peak 0.8900, 0 not finite, 0 faults; the end of a decay costs 1.02 of noise (1.5)
+  pass  RP-10 modal, 88.2 kHz: 600 s, peak 0.8900, 0 not finite, 0 faults; the end of a decay costs 1.00 of noise (1.5)
+  pass  RP-10 modal, 96.0 kHz: 600 s, peak 0.8900, 0 not finite, 0 faults; the end of a decay costs 0.96 of noise (1.5)
+  pass  RP-10 modal, 192.0 kHz: 600 s, peak 0.8900, 0 not finite, 0 faults; the end of a decay costs 1.00 of noise (1.5)
+  pass  RP-10 sympathetic, 44.1 kHz: 600 s, peak 0.8900, 0 not finite, 0 faults; the end of a decay costs 1.02 of noise (1.5)
+  pass  RP-10 sympathetic, 48.0 kHz: 600 s, peak 0.8900, 0 not finite, 0 faults; the end of a decay costs 1.04 of noise (1.5)
+  pass  RP-10 sympathetic, 88.2 kHz: 600 s, peak 0.8900, 0 not finite, 0 faults; the end of a decay costs 0.96 of noise (1.5)
+  pass  RP-10 sympathetic, 96.0 kHz: 600 s, peak 0.8900, 0 not finite, 0 faults; the end of a decay costs 0.94 of noise (1.5)
+  pass  RP-10 sympathetic, 192.0 kHz: 600 s, peak 0.8900, 0 not finite, 0 faults; the end of a decay costs 0.99 of noise (1.5)
+  pass  RP-10 string, 44.1 kHz: 600 s, peak 0.8900, 0 not finite, 0 faults; the end of a decay costs 1.02 of noise (1.5)
+  pass  RP-10 string, 48.0 kHz: 600 s, peak 0.8900, 0 not finite, 0 faults; the end of a decay costs 1.03 of noise (1.5)
+  pass  RP-10 string, 88.2 kHz: 600 s, peak 0.8900, 0 not finite, 0 faults; the end of a decay costs 1.02 of noise (1.5)
+  pass  RP-10 string, 96.0 kHz: 600 s, peak 0.8900, 0 not finite, 0 faults; the end of a decay costs 0.98 of noise (1.5)
+  pass  RP-10 string, 192.0 kHz: 600 s, peak 0.8900, 0 not finite, 0 faults; the end of a decay costs 1.00 of noise (1.5)
+15 checks, 0 failed
