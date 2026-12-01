@@ -8,7 +8,23 @@ WILDBAND uses live radio and local/remote environment signals to drive performan
 
 ## Prioritized candidates
 
-### 1. Auxiliary mixer and controlled feedback routing — first musical follow-up
+### 1. Auxiliary mixer and controlled feedback routing — **essential for P2** (owner, 2026-11-30)
+
+**Four-channel patchable audio mixer, required:**
+
+| Requirement | Meaning |
+| --- | --- |
+| Four channels | Independently controllable levels, each MIDI-mappable |
+| Patchable inputs | Every channel's input is a socket; a cable replaces the normalled source |
+| Provisional normalled sources | RADIO A, RADIO B, LOOP, FIELD NOISE. A source that does not exist yet or is unavailable is silent, never substituted |
+| Any processor output into any channel | Rings, DISSOLVE, ROOM, later Korupt |
+| Auxiliary send and return | Per-channel sends to one auxiliary path, with a return; where it goes is patched |
+| Bounded feedback | A loop through the mixer is delayed and finite-gain; RP-21 applies to it with the loop settled |
+| Internal headroom | Four full channels do not clip inside the mixer; the output's safety clip is a last protection, not the mixer's gain structure |
+| Anti-click routing | Plugging, pulling and level jumps make no step |
+| PANIC | Clears every path, sends and returns included |
+
+To settle at its own design review: port and parameter IDs, level law, one or two auxiliary paths, mono or stereo channels, what the mixer's output is normalled to (Rings' input, DISSOLVE, ROOM). Nothing of it starts before P1-R's qualification.
 
 **Reference concept:** Field Kit mixer and auxiliary sends.
 
