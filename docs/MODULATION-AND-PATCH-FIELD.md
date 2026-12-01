@@ -45,6 +45,10 @@ Part of its implementation contract, reviewed before its code, and entered in th
 
 **Never a destination** (decided in substance by the owner; the list *proposed*): RECEIVE and any authorization to connect; station addresses, catalog and provider settings; microphone, location and phone permissions and pairing; PANIC; the output ceiling and other protections; MIDI LEARN; audio device settings; saving and loading; LOOP's capture arming, unless the contract says otherwise. Tuning among stations already authorized, and hopping within a rate limit, are musical and may be destinations.
 
+## DRIFT's two generators in the field (*proposed*; essential, 2026-12-01)
+
+Two instances of one implementation, `drift_a` and `drift_b` ([planned ports](PORTS-AND-PARAMETERS.md)): each gives CV outputs that fan out to any destination, and each of its continuous controls (SPEED, RANGE, OFFSET, MIX) is a destination, the other generator's included; both have an input the MIX control blends in. Grouped as a module of their own, outputs and inputs plainly told apart. Two questions for the control-contract review: **the CV type must carry sign** (today's is 0 to 1), and how a trajectory is seeded, saved and reset. Their excluded destinations are the general ones.
+
 ## What this changes in what exists (*proposed*, for P2)
 
 P1-R's interfaces stay as they are and are not reopened: six CV inputs on the resonator, one cable each, unipolar sources. P2 adds, without renaming anything: several connections per input; destinations for MIX, LEVEL, STATIC, TUNE (bounded) and DISSOLVE's own time, density, spray, regeneration, damping and place blend; a trigger input beside STRIKE's CV; a trigger for the model; the mixer's channels and sends. DISSOLVE borrows the resonator's knobs today; whether it gets its own is for the control-contract review.
