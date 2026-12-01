@@ -38,7 +38,7 @@ public:
         float drive = 1.0f;          // input gain
         int model = kModal;
         // 0: upstream's own sound, which the gates were registered with
-        int stereo = 0;              // modal near position 0.5: 1 = step over the place where its even partials vanish, 3 = only while position rests there; anything else = as upstream
+        int stereo = 0;              // modal near position 0.5: 1 = step over the place where its even partials vanish; anything else = as upstream
         int strum = 0;               // a hit plucks: 2 = upstream's pluck added to the input, which keeps its own character (what is played); 0 = nothing, and 1 = upstream's internal exciter, are what the gates compare it with
         int hits = 0;                // counts; a new value plucks once
         float velocity = 1.0f;       // of that pluck (strum 2), 0..1
@@ -59,7 +59,7 @@ public:
         plucker.Init();
         pulseFilter.Init();
         strength = 0.0f;
-        lastPosition = -1.0f; rested = 0; stepped = 0.0f;
+        edge = 0.0f;
         heard = wanted60 = natural60 = 0.0f; damped = 1.0f;
         random = stmlib::Random::kSeed;
         std::fill (std::begin (in), std::end (in), 0.0f);
@@ -89,14 +89,10 @@ public:
         patch.damping = clamp01 (p.damping);
         patch.position = clamp01 (p.position);
         const float off = patch.position - 0.5f, distance = std::abs (off);
-        if (model == kModal && p.stereo == 1 && distance < kHole) patch.position = 0.5f + (off < 0.0f ? -kHole : kHole);
-        {   // 3: where it rests for 150 ms inside the hole, position glides to the nearer edge in about 100 ms, and back as soon as it moves
-            const bool moving = std::abs (patch.position - lastPosition) > 1.0e-5f;      // 0.02 a second
-            lastPosition = patch.position;
-            rested = moving ? 0 : std::min (rested + 1, kRest);
-            stepped += 0.005f * ((model == kModal && p.stereo == 3 && distance < kRestHole && rested >= kRest ? 1.0f : 0.0f) - stepped);
-            if (distance < kRestHole && stepped > 1.0e-4f) patch.position += stepped * (0.5f + (off < 0.0f ? -kRestHole : kRestHole) - patch.position);
-        }
+        if (distance >= kHole || edge == 0.0f) edge = off < 0.0f ? -1.0f : 1.0f;
+        else edge += std::min (2.0f / kCrossing, std::max (-2.0f / kCrossing, (off < 0.0f ? -1.0f : 1.0f) - edge));      // from one edge to the other in 5 ms, not in half a millisecond
+        if (edge == 0.0f) edge = 1.0e-6f;                           // (0 is: nothing yet)
+        if (model == kModal && p.stereo == 1 && distance < kHole) patch.position = 0.5f + kHole * edge;
         rings::PerformanceState state;
         const bool struck = p.strum != 0 && hits >= 0 && p.hits != hits;
         state.strum = p.strum == 1 && struck;                      // the broadcast is the exciter: nothing is strummed internally, but for upstream's own pluck
@@ -171,10 +167,8 @@ private:
     stmlib::Svf pulseFilter;
     float strength = 0.0f;
     static constexpr float kHole = 0.04f;      // half the width of position's dead centre in the modal model, as auditioned
-    static constexpr float kRestHole = 0.06f;  // and where it is stepped over at rest: there the outputs are within 24 dB wherever brightness is 0.25 or more (docs/p1/RINGS-R7.md)
-    static constexpr int kRest = 300;          // blocks: 150 ms
-    float lastPosition = -1.0f, stepped = 0.0f;
-    int rested = 0;
+    static constexpr float kCrossing = 10.0f;  // blocks of 0.5 ms: how long it takes to cross it. Shorter ticks; longer dips (docs/p1/RINGS-R8.md)
+    float edge = 0.0f;                         // which side of it position stands on while it is inside: -1, 1, between them while it crosses
     int fill = 0, model = -1, hits = -1;      // hits: -1 until the first block has seen the count
 };
 

@@ -1252,41 +1252,57 @@ static void likeNew()
         }
 }
 
-// R7: the modal centre, stepped over only while position rests there (stereo 3)
+// The modal centre as played: STEP OVER. At rest, and while it moves, the place it stands on is the nearer edge of the hole, sample for sample; only the crossing
+// itself takes 5 ms (as auditioned it jumped, in half a millisecond: docs/p1/RINGS-R8.md)
 static void centre()
 {
-    std::printf ("R7 modal centre: as upstream in motion, stepped over at rest\n");
+    std::printf ("STEP OVER: the nearer edge, and the crossing between the two\n");
     const Buf x = broadcastLike (48000 * 6, 51);
-    auto render = [&] (int stereo, const std::function<float (size_t)>& position, int model = 0)
+    auto render = [&] (int stereo, const std::function<float (size_t)>& position, int model = 0, float drive = 1.0f)
     {
-        Path p;
-        p.prepare (48000.0);
+        RingsVoice v;
         auto q = params (model, 48.0f, 0.4f, 0.6f, 0.7f, 0.0f);
-        q.stereo = stereo;
+        q.stereo = stereo; q.drive = drive;
         Stereo y { Buf (x.size()), Buf (x.size()) };
-        for (size_t i = 0; i < x.size(); ++i) { q.position = position (i); p.process (x[i], y.l[i], y.r[i], q); }
+        for (size_t i = 0; i < x.size(); ++i) { q.position = position (i); v.process (x[i], y.l[i], y.r[i], q); }
         return y;
     };
-    auto difference = [] (const Stereo& a, const Stereo& b, size_t from, size_t to) { float m = 0; for (size_t i = from; i < to; ++i) m = std::max ({ m, std::abs (a.l[i] - b.l[i]), std::abs (a.r[i] - b.r[i]) }); return m; };
-    auto through = [] (size_t i) { return 0.3f + 0.4f * (float) i / (48000.0f * 6.0f); };                                     // 0.3 to 0.7 in 6 s
-    check (difference (render (2, through), render (0, through), 0, x.size()) == 0.0f, "anything else (FILL, as it was) is upstream's, sample for sample");
-    check (difference (render (3, through), render (0, through), 0, x.size()) == 0.0f, "moving through the centre (0.07 a second): upstream's, sample for sample");
-    auto elsewhere = [] (size_t) { return 0.3f; };
-    check (difference (render (3, elsewhere), render (0, elsewhere), 0, x.size()) == 0.0f, "at rest elsewhere: upstream's, sample for sample");
-    for (int model : { 1, 2 }) check (difference (render (3, [] (size_t) { return 0.5f; }, model), render (0, [] (size_t) { return 0.5f; }, model), 0, x.size()) == 0.0f, std::string (kModels[model]) + ": not touched");
-    for (float rest : { 0.5f, 0.47f, 0.53f })
-    {
-        auto stays = [=] (size_t) { return rest; };
-        const auto up = render (0, stays), at = render (3, stays);
-        auto balanceOf = [] (const Stereo& y) { return db (rmsOf (y.l, 96000)) - db (rmsOf (y.r, 96000)); };
-        const auto edge = render (0, [=] (size_t) { return rest < 0.5f ? 0.44f : 0.56f; });
-        check (std::abs (balanceOf (at)) < 24.0 && std::abs (balanceOf (at) - balanceOf (edge)) < 0.5, "at rest at " + num (rest) + ": the nearer edge's balance (" + num (balanceOf (at), 1) + " dB; upstream there " + num (balanceOf (up), 1) + ")");
-    }
-    // arriving, resting, leaving: no step that upstream's own movement does not have
-    auto visit = [] (size_t i) { const float t = (float) i / 48000.0f; return t < 1.0f ? 0.3f + 0.2f * t : t < 4.0f ? 0.5f : 0.5f + 0.1f * (t - 4.0f); };
-    const auto up = render (0, visit), at = render (3, visit);
-    check (steepest (at.l, 100, x.size()) < steepest (up.l, 100, x.size()) + 0.01f && steepest (at.r, 100, x.size()) < steepest (render (0, [] (size_t) { return 0.56f; }).r, 100, x.size()) + 0.01f, "arriving, resting 3 s and leaving: no step");
-    check (difference (at, up, 48000 * 5 + 24000, x.size()) < 0.05f, "half a second after it moves again it is where upstream is, but for what still rings (" + num (difference (at, up, 48000 * 5 + 24000, x.size()), 4) + ")");
+    auto jumped = [] (float p) { return std::abs (p - 0.5f) >= 0.04f ? p : p < 0.5f ? 0.46f : 0.54f; };      // where the jump stood
+    struct Move { const char* name; std::function<float (size_t)> at; };
+    const Move moves[] = { { "at rest at 0.50", [] (size_t) { return 0.5f; } }, { "at rest at 0.47", [] (size_t) { return 0.47f; } }, { "at rest at 0.53", [] (size_t) { return 0.53f; } }, { "at rest elsewhere", [] (size_t) { return 0.3f; } },
+                           { "through it in 6 s", [] (size_t i) { return 0.3f + 0.4f * (float) i / (48000.0f * 6.0f); } }, { "through it and back, in 0.25 s", [] (size_t i) { const float t = std::fmod ((float) i / 48000.0f, 1.0f); return t < 0.25f ? 0.3f + 1.6f * t : t < 0.5f ? 0.7f : t < 0.75f ? 0.7f - 1.6f * (t - 0.5f) : 0.3f; } },
+                           { "a knob that jumps over it", [] (size_t i) { return (i / 24000) % 2 ? 0.7f : 0.3f; } },
+                           { "one that jumps over it and then goes in from there", [] (size_t i) { return i < 48000 ? 0.3f : i < 96000 ? 0.7f : 0.53f; } } };
+    for (const auto& m : moves)
+        for (float drive : { 0.1f, 1.0f })          // below Rings' limiter; and with it at work: it hears the 5 ms too and lets go of it over half a second
+        {
+            const auto y = render (1, m.at, 0, drive), z = render (0, [&] (size_t i) { return jumped (m.at (i)); }, 0, drive);
+            std::vector<bool> crossing (x.size(), false);
+            float side = 0;
+            int window = 0;
+            size_t outside = 0;
+            for (size_t i = 0; i < x.size(); ++i)
+            {
+                const float p = m.at (i), now = p < 0.5f ? -1.0f : 1.0f;
+                if (std::abs (p - 0.5f) < 0.04f && side != 0 && now != side) window = 240 + 72;               // 5 ms, and the blocks around it
+                side = now;
+                crossing[i] = window > 0;
+                if (window > 0) --window;
+                outside += ! crossing[i] && (y.l[i] != z.l[i] || y.r[i] != z.r[i]);
+            }
+            double apart = -400, louder = 0;
+            for (size_t a = 0; a + 2400 <= x.size(); a += 2400)
+            {
+                double d = 0, e = 0, f = 0;
+                for (size_t i = a; i < a + 2400; ++i) if (! crossing[i]) { d += std::pow ((double) y.l[i] - z.l[i], 2) + std::pow ((double) y.r[i] - z.r[i], 2); e += std::pow ((double) z.l[i], 2) + std::pow ((double) z.r[i], 2); f += std::pow ((double) y.l[i], 2) + std::pow ((double) y.r[i], 2); }
+                if (e > 1e-6) { apart = std::max (apart, 10.0 * std::log10 ((d + 1e-30) / e)); louder = std::max (louder, std::abs (10.0 * std::log10 (f / e))); }
+            }
+            const std::string who = std::string (m.name) + (drive < 0.5f ? "" : ", Rings' limiter at work") + ": ";
+            if (drive < 0.5f) check (outside == 0, who + "where the jump stood, sample for sample, outside 5 ms at each crossing (" + std::to_string (outside) + " differ)");
+            else check (louder < 0.5, who + "outside 5 ms at each crossing the same within " + num (louder, 2) + " dB in any 50 ms (0.5), the difference " + num (std::max (apart, -200.0), 0) + " dB of the sound at most");
+        }
+    for (int model : { 1, 2 }) { auto through = [] (size_t i) { return 0.3f + 0.4f * (float) i / (48000.0f * 6.0f); }; const auto a = render (1, through, model), b = render (0, through, model); check (a.l == b.l && a.r == b.r, std::string (kModels[model]) + ": not touched"); }
+    { auto through = [] (size_t i) { return 0.3f + 0.4f * (float) i / (48000.0f * 6.0f); }; const auto a = render (2, through), b = render (3, through), c = render (0, through); check (a.l == c.l && a.r == c.r && b.l == c.l && b.r == c.r, "anything else (FILL, stepped over at rest, as they were) is upstream's, sample for sample"); }
 }
 static void denseCentre()      // RP-19 between its grid's positions; a measurement, not a gate
 {
@@ -1294,7 +1310,7 @@ static void denseCentre()      // RP-19 between its grid's positions; a measurem
     { std::mt19937 g (5); std::uniform_real_distribution<float> u (-0.4f, 0.4f); for (size_t i = 0; i < x.size(); ++i) x[i] = (i % 48000) < 24000 ? u (g) : 0.0f; }
     std::printf ("modal at rest, positions 0.40 to 0.60 by 0.0025, 5 structures, damping 0.6: positions and settings beyond 24 dB, worst balance, largest change of either channel per 0.0025\n");
     struct Job { RingsVoice::Params p; double l = 0, r = 0; };
-    for (int option : { 0, 1, 3 })
+    for (int option : { 0, 1 })
         for (float brightness : { 0.0f, 0.25f, 0.5f, 0.75f, 1.0f })
         {
             std::vector<Job> jobs;
@@ -1372,10 +1388,7 @@ static void centreInMotion()      // R8, RP-19: what moving position through the
             std::printf ("\n");
             double step = 0;
             for (const auto& j : jobs) if (j.move == move && j.stereo == stereo) step = std::max (step, j.step - j.elsewhere);
-            if (stereo != 1) continue;
-            const std::string line = std::string ("RP-19 ") + moves[move] + ", stepped over: what crossing the middle adds to the steepest sample step of Rings' own output with a tone: " + num (step, 4) + " (0.03)";
-            if (step >= 0.03) std::printf ("        (NOT MET, listed for the owner) %s\n", line.c_str());      // a short transition would meet it (docs/p1/RINGS-R8.md, section 7); not applied before the owner's listening
-            else check (true, line);
+            if (stereo == 1) check (step < 0.03, std::string ("RP-19 ") + moves[move] + ", stepped over: what crossing the middle adds to the steepest sample step of Rings' own output with a tone: " + num (step, 4) + " (0.03)");
         }
 }
 static void destinations()      // RP-13
@@ -1439,7 +1452,7 @@ static void destinations()      // RP-13
 }
 static void balance()
 {
-    std::printf ("RP-19 balance, mono and character, registered fixture (5 s): as auditioned (0), stepped over, as played (1), stepped over at rest (3)\n");
+    std::printf ("RP-19 balance, mono and character, registered fixture (5 s): as auditioned (0), stepped over, as played (1)\n");
     Buf x (48000 * 5);
     { std::mt19937 g (5); std::uniform_real_distribution<float> u (-0.4f, 0.4f); for (size_t i = 0; i < x.size(); ++i) x[i] = (i % 48000) < 24000 ? u (g) : 0.0f; }
     struct Energy { double l = 0, r = 0, m = 0, s = 0; };
@@ -1451,7 +1464,7 @@ static void balance()
     {
         std::vector<bool> dropout (625, false);
         double widthBefore = 0;
-        for (int option : { 0, 1, 3 })                                                 // the alternatives touch the modal model only; 2 was FILL (docs/p1/RINGS-R6.md)
+        for (int option : { 0, 1 })                                                    // it touches the modal model only (2 was FILL, 3 stepped over at rest: docs/p1/RINGS-R6.md, RINGS-R7.md)
         {
             if (model > 0 && option > 0) continue;
             std::vector<RingsVoice::Params> ps;
@@ -1463,7 +1476,7 @@ static void balance()
             {
                 const auto& e = es[k];
                 const double bal = std::abs (dbOf (e.l) - dbOf (e.r));
-                if (bal > 24.0) { ++beyond; if (ps[k].position == 0.5f) ++centre; if (option == 0) dropout[k] = true; if (option == 1 || option == 3 || (option == 0 && ps[k].position != 0.5f)) std::printf ("        (listed for the owner) %s, option %d: structure %.2f brightness %.2f damping %.2f position %.2f: %.1f dB, loudest channel %.1f dBFS\n", kModels[model], option, (double) ps[k].structure, (double) ps[k].brightness, (double) ps[k].damping, (double) ps[k].position, bal, dbOf (std::max (e.l, e.r) / (double) x.size())); }
+                if (bal > 24.0) { ++beyond; if (ps[k].position == 0.5f) ++centre; if (option == 0) dropout[k] = true; if (option == 1 || (option == 0 && ps[k].position != 0.5f)) std::printf ("        (listed for the owner) %s, option %d: structure %.2f brightness %.2f damping %.2f position %.2f: %.1f dB, loudest channel %.1f dBFS\n", kModels[model], option, (double) ps[k].structure, (double) ps[k].brightness, (double) ps[k].damping, (double) ps[k].position, bal, dbOf (std::max (e.l, e.r) / (double) x.size())); }
                 worst = std::max (worst, bal);
                 mono = std::min (mono, dbOf (e.m) - dbOf (e.l + e.r));
             }
@@ -1482,7 +1495,7 @@ static void balance()
             check (mono > -6.0, who + "mono sum not more than 6 dB below the power sum");
             check (std::abs (width - widthBefore) < 3.0, who + "character within 3 dB of as auditioned");
             // Balance and step decide nothing until the owner has chosen by ear (R4 to R6 review: the criterion stays open); what is outside is printed, not asserted.
-            std::printf ("        RP-19 balance (24 dB) %s; step (6 dB) %s: %sopen until the listening\n", beyond == 0 ? "met" : "NOT MET", step < 6.0 ? "met" : "NOT MET", who.c_str());
+            std::printf ("        RP-19 balance (24 dB) %s; step (6 dB) %s: %srecorded (docs/p1/RINGS-R8.md)\n", beyond == 0 ? "met" : "NOT MET", step < 6.0 ? "met" : "NOT MET", who.c_str());
         }
     }
 }
