@@ -48,6 +48,8 @@ auditioned by itself.** Nobody has listened to it.
 They were registered or inherited, and the tests failed. The tests now ask for less (the order instead of the doubling; what Rings is told instead of what is heard), so **"0 failed" does not mean these criteria passed: they did not.** Whether the
 lesser criteria stand is for the review; until then they are open.
 
+**Review, 2026-11-30: both stay open.** Monotonicity alone does not establish a sufficiently useful range for FEEDBACK (R7), and a correct drive does not establish that STRIKE is musically useful. The tests' lesser checks stay as regression checks and decide neither.
+
 1. **FEEDBACK's range in the sympathetic strings** (registered for R4: each step 0.1 → 0.55 → 1.0 at least doubles the tail). Tail RMS from 1 s after a noise burst: modal 2e-44, 3.5e-4, 7.4e-2; string 4e-8, 1.2e-2, 0.18;
    **sympathetic 0.058, 0.087, 0.19: ×1.5 and ×2.2. Not met.** Those strings ring long whatever the knob says. It belongs to R7 (FEEDBACK's reading and ranges).
 2. **STRIKE's audible difference** (ST-03, inherited from P0: during hits the output is more than twice as loud as without the cable, and 3 s after the last hit less than half). With white noise at COUPLE 1:

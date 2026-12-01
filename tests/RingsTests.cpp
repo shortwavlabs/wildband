@@ -897,7 +897,7 @@ static void modelSwitching()
 
 // =====================================================================================================================
 // R6: what the LAB offers
-static void strumAndStereo()
+static void strum()
 {
     std::printf ("R6 strum: one pluck per hit, none from a model switch, none in a tail\n");
     auto path = [] (int model, bool pluck, const std::function<int (size_t)>& hits, const std::function<int (size_t)>& plan) {
@@ -922,54 +922,58 @@ static void strumAndStereo()
         for (size_t i = 96100; i < 120000; ++i) off = std::max (off, (double) std::abs (tail.l[i] - (fresh.l[i - 48000] + kept.l[i])));
         check (off < 0.02, std::string (kModels[model]) + ": a hit after a switch plucks the new model only (" + num (off, 4) + " from the new one plucked plus the old one ringing on)");
     }
-    std::printf ("RP-19 balance, mono and character, as upstream (0) and with the two alternatives (1 step over, 2 fill): 625 settings each, 2 s\n");
-    Buf x (96000);
-    { std::mt19937 g (5); std::uniform_real_distribution<float> u (-0.4f, 0.4f); for (size_t i = 0; i < x.size(); ++i) x[i] = (i % 24000) < 12000 ? u (g) : 0.0f; }
+}
+
+/** RP-19, on its registered fixture: 5 s of noise bursts (half a second on, half off), 5 values each of structure, brightness, damping and position; no setting left
+    out of balance and mono. Character: mean side to mid energy over the settings that are not dropouts as auditioned (a channel more than 24 dB down there).
+    Position through 0.5 in steps of 0.01, at five structures and two brightnesses. Option 0 is as auditioned, 1 steps over the silent place, 2 fills it. */
+static void balance()
+{
+    std::printf ("RP-19 balance, mono and character, registered fixture (5 s): as auditioned (0), stepped over (1), filled (2)\n");
+    Buf x (48000 * 5);
+    { std::mt19937 g (5); std::uniform_real_distribution<float> u (-0.4f, 0.4f); for (size_t i = 0; i < x.size(); ++i) x[i] = (i % 48000) < 24000 ? u (g) : 0.0f; }
+    struct Energy { double l = 0, r = 0, m = 0, s = 0; };
+    auto measure = [&] (const RingsVoice::Params& p) { RingsVoice v; Energy e; for (float in : x) { float l, r; v.process (in, l, r, p); e.l += (double) l * l; e.r += (double) r * r; e.m += (double) (l + r) * (l + r); e.s += (double) (l - r) * (l - r); } return e; };
+    auto all = [&] (const std::vector<RingsVoice::Params>& ps) { std::vector<Energy> out (ps.size()); std::atomic<size_t> next { 0 }; std::vector<std::thread> pool; for (unsigned t = 0; t < std::max (2u, std::thread::hardware_concurrency()); ++t) pool.emplace_back ([&] { for (size_t k; (k = next++) < ps.size();) out[k] = measure (ps[k]); }); for (auto& t : pool) t.join(); return out; };
+    auto dbOf = [] (double e) { return 10.0 * std::log10 (e + 1e-30); };
     static const float grid[] = { 0.0f, 0.25f, 0.5f, 0.75f, 1.0f };
-    double widthBefore[3] = {};
-    for (int option = 0; option < 3; ++option)
-        for (int model = 0; model < 3; ++model)
+    for (int model = 0; model < 3; ++model)
+    {
+        std::vector<bool> dropout (625, false);
+        double widthBefore = 0;
+        for (int option = 0; option < (model == 0 ? 3 : 1); ++option)                  // the alternatives touch the modal model only
         {
-            if (option > 0 && model > 0) continue;                        // the alternatives touch the modal model only
-            double balance = 0, mono = 0, width = 0;
-            int counted = 0, beyond = 0;
-            for (float a : grid) for (float b : grid) for (float c : grid) for (float d : grid)
+            std::vector<RingsVoice::Params> ps;
+            for (float a : grid) for (float b : grid) for (float c : grid) for (float d : grid) { ps.push_back (params (model, 48.0f, a, b, c, d)); ps.back().stereo = option; }
+            const auto es = all (ps);
+            double worst = 0, mono = 0, width = 0;
+            int counted = 0, beyond = 0, centre = 0;
+            for (size_t k = 0; k < es.size(); ++k)
             {
-                RingsVoice v;
-                auto p = params (model, 48.0f, a, b, c, d);
-                p.stereo = option;
-                double l2 = 0, r2 = 0, m = 0, sd = 0;
-                for (float in : x) { float l, r; v.process (in, l, r, p); l2 += (double) l * l; r2 += (double) r * r; m += (double) (l + r) * (l + r); sd += (double) (l - r) * (l - r); }
-                if (l2 + r2 < 1.0e-5) continue;
-                const double bal = std::abs (10.0 * std::log10 ((l2 + 1e-30) / (r2 + 1e-30)));
-                if (bal > 24.0) { ++beyond; if (option == 2 || (option == 0 && d != 0.5f)) std::printf ("        (listed for the owner) %s, option %d: structure %.2f brightness %.2f damping %.2f position %.2f: %.1f dB, loudest channel %.1f dBFS\n", kModels[model], option, (double) a, (double) b, (double) c, (double) d, bal, 10.0 * std::log10 (std::max (l2, r2) / (double) x.size() + 1e-30)); }
-                if (d != 0.5f) { width += 10.0 * std::log10 ((sd + 1e-30) / (m + 1e-30)); ++counted; }
-                balance = std::max (balance, bal);
-                mono = std::min (mono, 10.0 * std::log10 ((m + 1e-30) / (l2 + r2)));
+                const auto& e = es[k];
+                const double bal = std::abs (dbOf (e.l) - dbOf (e.r));
+                if (bal > 24.0) { ++beyond; if (ps[k].position == 0.5f) ++centre; if (option == 0) dropout[k] = true; if (option == 2 || (option == 0 && ps[k].position != 0.5f)) std::printf ("        (listed for the owner) %s, option %d: structure %.2f brightness %.2f damping %.2f position %.2f: %.1f dB, loudest channel %.1f dBFS\n", kModels[model], option, (double) ps[k].structure, (double) ps[k].brightness, (double) ps[k].damping, (double) ps[k].position, bal, dbOf (std::max (e.l, e.r) / (double) x.size())); }
+                worst = std::max (worst, bal);
+                mono = std::min (mono, dbOf (e.m) - dbOf (e.l + e.r));
             }
+            for (size_t k = 0; k < es.size(); ++k) if (! dropout[k]) { width += dbOf (es[k].s) - dbOf (es[k].m); ++counted; }
             width /= std::max (1, counted);
-            if (option == 0) widthBefore[model] = width;
-            double step = 0, lastL = 0, lastR = 0;
-            for (int k = -10; k <= 10; ++k)
-            {
-                RingsVoice v;
-                auto p = params (model, 48.0f, 0.4f, 0.6f, 0.6f, 0.5f + 0.01f * (float) k);
-                p.stereo = option;
-                double l2 = 0, r2 = 0;
-                for (float in : x) { float l, r; v.process (in, l, r, p); l2 += (double) l * l; r2 += (double) r * r; }
-                const double dl = 10.0 * std::log10 (l2 + 1e-30), dr = 10.0 * std::log10 (r2 + 1e-30);
-                if (k > -10) step = std::max (step, std::max (std::abs (dl - lastL), std::abs (dr - lastR)));
-                lastL = dl; lastR = dr;
-            }
-            const std::string who = std::string (kModels[model]) + ", option " + std::to_string (option) + ": worst balance " + num (balance, 1) + " dB (" + std::to_string (beyond) + " settings beyond 24), step per 0.01 of position " + num (step, 1)
-                                  + " dB, mono sum " + num (mono, 1) + " dB, width " + num (width, 1) + " dB (" + num (width - widthBefore[model], 2) + " from as auditioned)";
-            if (model == 0 && option == 0) std::printf ("        (as auditioned, not a gate until the owner has chosen) %s\n", who.c_str());
-            else
-            {
-                check (step < 6.0 && mono > -6.0 && std::abs (width - widthBefore[model]) < 3.0, who);
-                if (beyond > 0) std::printf ("        RP-19 balance NOT MET at %d of 625 settings (docs/p1/RINGS-R6.md, for review)\n", beyond);
-            }
+            if (option == 0) widthBefore = width;
+            std::vector<RingsVoice::Params> walk;
+            for (float a : grid) for (float b : { 0.25f, 0.75f }) for (int k = -10; k <= 10; ++k) { walk.push_back (params (model, 48.0f, a, b, 0.6f, 0.5f + 0.01f * (float) k)); walk.back().stereo = option; }
+            const auto ws = all (walk);
+            double step = 0;
+            size_t where = 0;
+            for (size_t k = 1; k < ws.size(); ++k) if (k % 21 != 0) { const double v = std::max (std::abs (dbOf (ws[k].l) - dbOf (ws[k - 1].l)), std::abs (dbOf (ws[k].r) - dbOf (ws[k - 1].r))); if (v > step) { step = v; where = k; } }
+            const std::string who = std::string (kModels[model]) + ", option " + std::to_string (option) + ": ";
+            std::printf ("        %sworst balance %.1f dB, %d of 625 settings beyond 24 (%d of them at position 0.5); mono sum %.2f dB at worst; width %.2f dB over %d settings (%+.2f from as auditioned); largest level step %.2f dB (structure %.2f brightness %.2f, to position %.2f)\n",
+                         who.c_str(), worst, beyond, centre, mono, width, counted, width - widthBefore, step, (double) walk[where].structure, (double) walk[where].brightness, (double) walk[where].position);
+            check (mono > -6.0, who + "mono sum not more than 6 dB below the power sum");
+            check (std::abs (width - widthBefore) < 3.0, who + "character within 3 dB of as auditioned");
+            // Balance and step decide nothing until the owner has chosen by ear (R4 to R6 review: the criterion stays open); what is outside is printed, not asserted.
+            std::printf ("        RP-19 balance (24 dB) %s; step (6 dB) %s: %sopen until the listening\n", beyond == 0 ? "met" : "NOT MET", step < 6.0 ? "met" : "NOT MET", who.c_str());
         }
+    }
 }
 
 /** RP-22: when a control moved at one sample is first heard. At 48 kHz, to the sample; elsewhere, by when 1 % of the change of the next 40 ms has
@@ -1056,8 +1060,127 @@ static void originalCriterion()
     }
 }
 
+/** RP-21, the investigation asked for by the R4 to R6 review (docs/p1/RP-21-INVESTIGATION.md): what the output clip makes, below 19.5 kHz, of the
+    converters' alias (44.1 kHz) and images (96 kHz), over all 180 settings, against the same sound without them; and, for scale, what the clip's own
+    aliasing is (against the same clip 8 times oversampled). dB relative to the sound below 19.5 kHz. */
+static Buf clippedOversampled (const Buf& x, float gain)      // brick-wall up 8, clip, brick-wall down 8; length a power of two
+{
+    const size_t n = x.size(), big = 8 * n;
+    auto a = spectrum (x, 0, n, false, n);
+    std::vector<Cx> b (big);
+    for (size_t i = 0; i < n / 2; ++i) { b[i] = a[i]; if (i > 0) b[big - i] = a[n - i]; }
+    fft (b, true);
+    for (auto& z : b) z = Engine::kCeiling * std::tanh (gain * z.real() / (double) n / Engine::kCeiling);
+    fft (b);
+    std::vector<Cx> c (n);
+    for (size_t i = 0; i < n / 2; ++i) { c[i] = b[i]; if (i > 0) c[n - i] = b[big - i]; }
+    fft (c, true);
+    Buf y (n);
+    for (size_t i = 0; i < n; ++i) y[i] = (float) (c[i].real() / (double) big);
+    return y;
+}
+static void rp21()
+{
+    const size_t n = 1 << 16;
+    std::vector<RingsVoice::Params> ps;
+    for (int model = 0; model < 3; ++model)
+        for (float note : { 48.0f, 84.0f })
+            for (float a : { 0.05f, 0.25f, 0.5f, 0.75f, 0.95f }) for (float b : { 0.3f, 0.6f, 1.0f }) for (float c : { 0.3f, 0.6f, 0.95f }) for (float d : { 0.1f, 0.3f, 0.6f, 0.9f })
+                ps.push_back (params (model, note, a, b, c, d));
+    const Buf white = noiseBuf (n, 0.4f, 21);
+    Buf hiss (n);
+    { StaticSource st; st.prepare (48000.0); for (auto& v : hiss) v = st.next(); }
+    static const double levels[] = { -20.0, -12.0, -3.0 };         // RMS into the clip, dBFS
+    struct Result { double product[2][3], own[2][3]; double level; };
+    for (int source = 0; source < 2; ++source)
+    {
+        std::vector<Result> out (ps.size());
+        std::atomic<size_t> next { 0 };
+        std::vector<std::thread> pool;
+        for (unsigned t = 0; t < std::max (2u, std::thread::hardware_concurrency()); ++t) pool.emplace_back ([&] { for (size_t k; (k = next++) < ps.size();)
+        {
+            RingsVoice v;
+            Buf left (n), right (n);
+            for (size_t i = 0; i < n; ++i) v.process ((source == 0 ? white : hiss)[i], left[i], right[i], ps[k]);
+            auto& r = out[k];
+            r.level = 10.0 * std::log10 (std::max (bandPower (left, 48000.0, 20.0, 20000.0), bandPower (right, 48000.0, 20.0, 20000.0)) + 1e-30);
+            for (auto& a : r.product) for (auto& q : a) q = -300.0;
+            for (auto& a : r.own) for (auto& q : a) q = -300.0;
+            for (const Buf* y : { &left, &right })          // both outputs, the whole second (the ends trimmed by bandPower); the worse counts
+            {
+                const double low = bandPower (*y, 48000.0, 20.0, 20000.0);
+                if (10.0 * std::log10 (low + 1e-30) < -70.0) continue;
+                for (int at = 0; at < 2; ++at)
+                {
+                    const int to = at == 0 ? 44100 : 96000;
+                    const Buf real = convert (*y, 48000, to), clean = at == 0 ? convert (onlyBand (*y, 48000.0, 0.0, 22050.0), 48000, to) : onlyBand (real, to, 0.0, 24000.0);
+                    const size_t len = at == 0 ? 1 << 15 : 1 << 16;
+                    const Buf piece (clean.end() - (long) (len + 4096), clean.end() - 4096);
+                    for (int l = 0; l < 3; ++l)
+                    {
+                        const float gain = (float) (std::pow (10.0, levels[l] / 20.0) / std::sqrt (low));
+                        const Buf hot = clipped (real, gain), ref = clipped (clean, gain);
+                        Buf d1 (hot.size());
+                        for (size_t i = 0; i < d1.size(); ++i) d1[i] = hot[i] - ref[i];
+                        r.product[at][l] = std::max (r.product[at][l], 10.0 * std::log10 (bandPower (d1, to, 20.0, 19500.0) / bandPower (ref, to, 20.0, 19500.0) + 1e-30));
+                        if (k % 6 != 0) continue;
+                        const Buf plain = clipped (piece, gain), ideal = clippedOversampled (piece, gain);
+                        Buf d2 (len);
+                        for (size_t i = 0; i < len; ++i) d2[i] = plain[i] - ideal[i];
+                        r.own[at][l] = std::max (r.own[at][l], 10.0 * std::log10 (bandPower (d2, to, 20.0, 19500.0) / bandPower (plain, to, 20.0, 19500.0) + 1e-30));
+                    }
+                }
+            }
+        } });
+        for (auto& t : pool) t.join();
+        for (int model = 0; model < 3; ++model)
+            for (int at = 0; at < 2; ++at)
+            {
+                double worst[3] = { -300, -300, -300 }, own[3] = { -300, -300, -300 }, ownMean = 0;
+                size_t who = 0;
+                int above = 0, counted = 0, ownCount = 0;
+                for (size_t k = 0; k < ps.size(); ++k)
+                {
+                    if (ps[k].model != model || out[k].level < -70.0) continue;
+                    ++counted;
+                    above += out[k].product[at][2] > -80.0;
+                    for (int l = 0; l < 3; ++l) { if (out[k].product[at][l] > worst[l]) { worst[l] = out[k].product[at][l]; if (l == 2) who = k; } own[l] = std::max (own[l], out[k].own[at][l]); }
+                    if (out[k].own[at][2] > -299.0) { ownMean += out[k].own[at][2]; ++ownCount; }
+                }
+                std::printf ("%-12s %-6s %5.1f kHz: conversion products at -20/-12/-3 dBFS RMS: %6.1f %6.1f %6.1f dB (%d of %d settings above -80 at -3); the clip's own aliasing, worst: %6.1f %6.1f %6.1f, mean at -3: %6.1f; worst setting: note %.0f structure %.2f brightness %.1f damping %.2f position %.1f\n",
+                             kModels[model], source == 0 ? "white" : "static", at == 0 ? 44.1 : 96.0, worst[0], worst[1], worst[2], above, counted, own[0], own[1], own[2], ownMean / std::max (1, ownCount),
+                             (double) ps[who].note, (double) ps[who].structure, (double) ps[who].brightness, (double) ps[who].damping, (double) ps[who].position);
+            }
+    }
+}
+
+/** Where the converters' filters stand, for RP-21's options. */
+static void filterFigures()
+{
+    for (double fs : { 44100.0, 88200.0, 96000.0, 192000.0 })
+    {
+        std::printf ("%5.1f kHz, in and out:", fs / 1000.0);
+        Products all;
+        for (double hz : { 10000.0, 15000.0, 18000.0, 18500.0, 19000.0, 19500.0, 20000.0, 20500.0, 21000.0 })
+        {
+            Path path;
+            path.prepare (fs);
+            noisy (path);
+            const auto y = through (path, sine (fs, hz, 0.3, 0.5), params (0, 48, 0.3f, 0.5f, 0.5f, 0.3f));
+            std::printf (" %.1fk %.2f", hz / 1000.0, db (fit (y.l, fs, hz, (size_t) (fs * 0.1)).rms / (0.5 / std::sqrt (2.0))));
+        }
+        for (double hz = 1000.0; hz < 0.4995 * fs; hz += 250.0) { Path path; path.prepare (fs); noisy (path); all.add (through (path, sine (fs, hz, 8192.0 / fs, 0.5), params (0, 48, 0.3f, 0.5f, 0.5f, 0.3f)).l, fs, hz); }
+        Products out;
+        if (fs == 44100.0) for (double hz = 1000.0; hz < 23950.0; hz += 125.0) out.add (convert (sine (48000.0, hz, 8192.0 / 44100.0, 0.5), 48000, 44100), 44100.0, hz);
+        Path path; path.prepare (fs);
+        std::printf (" dB | strongest product at or below 20 kHz %.1f, above %.1f dB", std::max (all.low, out.low), std::max (all.high, out.high));
+        std::printf (" | latency %d\n", path.latency());
+    }
+}
+
 int main (int argc, char** argv)
 {
+    if (argc > 1 && std::string (argv[1]) == "--rp21") { filterFigures(); rp21(); return 0; }
     if (argc > 1 && std::string (argv[1]) == "--original-criterion") { originalCriterion(); return 0; }
     randomState();
     upstreamParity();
@@ -1067,7 +1190,8 @@ int main (int argc, char** argv)
     alignment();
     controlTiming();
     modelSwitching();
-    strumAndStereo();
+    strum();
+    balance();
     cost();
     std::printf ("%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;

@@ -40,7 +40,7 @@ R3's record promised the output balance for R5. It is **not** in R5: the dropout
 
 1. **One measurement was wrong and was replaced after it failed.** The first version of RP-08 measured the steepest sample-to-sample step on a broadcast, against the steepest without a switch plus 0.03; it gave 0.709 and 0.820 against 0.641.
    Two loud, noisy sounds at once are steeper than one, so it measured loudness, not a step. The criterion (no step above 0.03) is unchanged; it is now measured with a tone through the whole engine, as RG-07 always did, and the broadcast case is
-   checked by sample identity with the two engines alone, which is stricter. The old figures are kept here and in [the red evidence](evidence/r5-switching-red.txt).
+   checked by sample identity with the two engines alone, which is stricter. The old figures are kept here and in [the red evidence](evidence/r5-switching-red.txt). **Review, 2026-11-30: the revised measurement is accepted;** the failed measurements and this explanation stay.
 2. **Going back to a model whose tail still rings** fades that tail over 20 ms and starts afresh, as the plan says. Reviving it instead would be possible and is not done.
 3. **Two sounds at once can be louder** than either, for the length of a tail, until the output's safety clip. By ear at R6 or R7.
 4. MODEL is taken once per host block, like every host parameter here.
