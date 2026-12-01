@@ -240,9 +240,12 @@ int main()
         {
             r.p.instrument.plans.publish (wildband::RoutingPlan::fromGraph (local));
             play (150);
-            if (round == 1) { r.p.instrument.model = 1; play (3); }
             r.p.instrument.plans.publish (wildband::RoutingPlan::fromGraph (wildband::Graph()));      // the cable is pulled: only tails remain
             play (30);
+            const int before = r.p.instrument.engine.resonator().model;
+            if (round == 1) { r.p.modelParameter().setValueNotifyingHost (1.0f); play (1); }          // as a host does; 11 ms into it, the old engine still rings
+            const int during = r.p.instrument.engine.resonator().model;
+            check (round != 1 || (before == 0 && during == 2), "RP-09 the model did change (" + juce::String (before) + " to " + juce::String (during) + ")");
             const float ringing = play (1);
             r.p.setReceive (true);
             if (round == 2) { std::thread host ([&] { r.p.reset(); }); host.join(); } else r.p.reset();

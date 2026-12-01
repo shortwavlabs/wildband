@@ -45,7 +45,8 @@ auditioned by itself.** Nobody has listened to it.
 
 ## For review: two criteria that Rings does not meet
 
-They were registered or inherited, the tests failed, and they are not adjusted to pass: the tests keep the part that is a law, the rest is recorded here.
+They were registered or inherited, and the tests failed. The tests now ask for less (the order instead of the doubling; what Rings is told instead of what is heard), so **"0 failed" does not mean these criteria passed: they did not.** Whether the
+lesser criteria stand is for the review; until then they are open.
 
 1. **FEEDBACK's range in the sympathetic strings** (registered for R4: each step 0.1 → 0.55 → 1.0 at least doubles the tail). Tail RMS from 1 s after a noise burst: modal 2e-44, 3.5e-4, 7.4e-2; string 4e-8, 1.2e-2, 0.18;
    **sympathetic 0.058, 0.087, 0.19: ×1.5 and ×2.2. Not met.** Those strings ring long whatever the knob says. It belongs to R7 (FEEDBACK's reading and ranges).

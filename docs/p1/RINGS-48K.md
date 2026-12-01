@@ -108,6 +108,12 @@ Accepted for R3's scope: native 48 kHz parity, sample-rate adaptation, alignment
 | Listening | R6, R7 |
 | Device callback timing | RP-16, R7 |
 
+## Two failures of method, kept on record
+
+**A failing check was reported as passing.** On 2026-11-30 a background run of the RECEIVE lifecycle suite ended in `grep`, whose status hid the suite's: RX-25 had failed for the AU. It was found by an advisor's review before the PR was opened, and its cause
+was in the check, not the product: a saved AU state names its subtype, and the built AU is loaded under another, so the restore was refused (`PluginCheck` now gives the fixture that subtype). Every suite was run again on the clean commit, each with its own
+exit status. **The spectral test was narrowed after it failed** (note 2). Since the review, no acceptance criterion changes after a failure without explicit review.
+
 ## Tests restated, and why that is not a weakening
 
 AT-01, ST-02 and CT-01 compare with the frozen P0 engine, which has no latency. They demanded the same samples; they now demand exact silence for `latency()`
