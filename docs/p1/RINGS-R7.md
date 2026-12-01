@@ -8,7 +8,7 @@ What a new instrument opens with: the modal model, DISSOLVE off, Rings' own pluc
 Every R6 sound is still there to compare: with the LAB at R6's settings the engine is identical, sample for sample, to `0f2633a` (R6 plus the approved resampler change): 120 of 120 cases (five places, three models with switches, three centres, nothing or Rings' own pluck, 44.1, 48, 96 kHz). That is a scratch comparison of the two source trees at `a8aab7f`, not a test in the suite ([output](evidence/r7-parity.txt)).
 A saved LAB choice of the old noise burst (`labStrum` 2) now means the pluck beside the broadcast; only R6's audition profile could hold one.
 
-**Two configurations.** Gates are run as registered: nothing plucks, the centre as upstream. "As played" is what the instrument opens with. Rings' own pluck keeps upstream's internal exciter on, which changes how the broadcast excites (section 3), so what matters to the ear is measured in both.
+**Two configurations.** Gates are run as registered: nothing plucks, the centre as upstream. "As played" is what the instrument opens with. Rings' own pluck keeps upstream's internal exciter on, which changes how the broadcast excites (section 3), so what matters to the ear is measured in both. **"As played" has the exciter on but, but for the programme lines, COUPLE at 0: no hit plucks in it.** DISSOLVE's gates (RP-05, RP-09, RP-14 and the rest) now run with R7's levels, the engine's default; only RP-21 also pins R6's, which otherwise the comparison above covers.
 
 ## 1. Gain staging and DISSOLVE's regeneration
 
@@ -60,7 +60,7 @@ A station at −10 dBFS RMS, MIX fully wet, 288 settings per rate; the clip's ow
 | 0.75 | 15 % | −116 / −67 / −45 | −131 / −72 / −52 | −149 / −145 / −109 |
 | 1.0 | 77 % | −106 / −57 / −37 | −124 / −62 / −43 | −149 / −137 / −90 |
 
-(the worst of each is the modal model, TONE 1.0, high notes, with or without a switch). That is in the gates' configuration; as played the worst figures are the same within 2 dB (−37 / −43 / −86 at LEVEL 1.0) and the medians lower still. Twice oversampling brings every one of them to −85 dB or better.
+(the worst of each is the modal model, TONE 1.0, high notes, with or without a switch). That is in the gates' configuration; as played the worst figures at LEVEL 1.0 are −36 / −41 / −86 dB (at 0.75: −45 / −50 / −105, at 0.5: −58 / −64 / −124), and the medians lower still. Twice oversampling brings every one of them to −85 dB or better.
 
 **Recommendation: not now.** At the default LEVEL nothing reaches the clip's curve after section 1, and at 96 kHz nothing aliases. What is left is a modal sound with TONE open, at 44.1 or 48 kHz, on a loud station, above LEVEL 0.75, where the clip is also plainly audible as saturation.
 Oversampling by two is enough if it is wanted: two channels, up and down, about 20 to 30 samples more latency for everything, and every sample-identity gate re-run. P2's mixer will move the output stage, so the place to add it is there, once. If the owner hears it now (listening 6), it can be done in R7's remainder.
@@ -70,7 +70,7 @@ Oversampling by two is enough if it is wanted: two channels, up and down, about 
 **Rings' own pluck stays**, as preferred, exactly upstream's (RP-02 extended: 60 s with a hit every 0.37 s, three models, 0 samples differ from `rings::Part`). What was found while refining it:
 
 - **It has one strength.** Upstream's pluck is fixed; COUPLE and DEPTH only switched it on and off (a depth of 0.3 never plucked at all). Darkening it for half a millisecond, the one handle upstream offers, changes its level by less than 1 dB in half the cases and not in order: rejected.
-- **Its flag changes the broadcast.** Already said in R6's sheet ("it changes the sound even without hits"), now measured: at TONE 0.6 the broadcast is as loud (within about 1 dB; −5.3 at low notes in the modal model) but 1 to 16 dB darker; at TONE 0.2 it is 1 to 22 dB quieter; at TONE 1.0 equal in level, 0 to 11 dB darker. In the sympathetic model the broadcast then drives the first string and the others answer.
+- **Its flag changes the broadcast.** Already said in R6's sheet ("it changes the sound even without hits"), now measured ([figures](evidence/r7-pluck-and-broadcast.txt), three notes, a scratch program): at TONE 0.6 the broadcast is as loud (within about 1 dB; −5.3 at low notes in the modal model) but 1 to 16 dB darker; at TONE 0.2 it is 1 to 22 dB quieter; at TONE 1.0 equal in level, 0 to 11 dB darker. In the sympathetic model the broadcast then drives the first string and the others answer.
 
 **The alternative (LAB "the same pluck beside the broadcast"):** upstream's own `Plucker`, or in the modal model its filtered pulse, into the external input, so that the broadcast sounds as it does without hits, sample for sample. As strong as the hit's peak in its first 4 ms, times DEPTH, times COUPLE: each step of 0.1, 0.25, 0.5, 1.0 is at least 3.1 dB louder in the modal model, 5.2 in the string, 3.6 in the sympathetic one.
 At full strength within 0.2 dB (modal, 18 settings; 4.2 over the wider set) and 2.8 dB (string; 4.7) of upstream's own. **In the sympathetic model it is another sound:** all strings are struck, upstream's own strikes the first; 0 to 16 dB softer, kept below Rings' limiter (at upstream's level all of it hit the limiter, and a harder hit was no louder). Listed, not tuned away.
@@ -93,7 +93,7 @@ Seconds to −60 dB of what a burst leaves ringing (three times the time to −2
 | *as played:* sympathetic | 13 | 10 | 12 | 14 | 18 | 25 | hold |
 | *as played:* sympathetic, damped (LAB) | 0.24 | 0.60 | 1.6 | 4.6 | 16.4 | 25 | hold |
 
-In the modal model FEEDBACK is a decay from a click to a minute, in the string from 0.7 to 7 s, and both hold at the stop, musical and left alone. **In the sympathetic strings it does almost nothing until hold:** upstream pulls seven of eight strings' damping to 0.95.
+In the modal model FEEDBACK is a decay from a click to a minute, in the string from 0.7 to 7 s, and both hold at the stop, musical and left alone. (At notes 36 and 48 the modal model's stop is 40 to 135 s, not endless; at 72, and the two others at every note, it holds.) **In the sympathetic strings it does almost nothing until hold:** upstream pulls seven of eight strings' damping to 0.95.
 The LAB alternative ("it damps them") follows the energy of what excites the strings twice, as it dies away by itself and as the modal model would, and takes the difference off the output: nothing inside Rings changes. As played the strings ring up to 25 s by themselves, not the 10 the follower supposes, so at FEEDBACK 0.7 they are damped to 16 s instead of 9 (a factor of 1.8; the target was 1.6: NOT MET there, listed). A steady broadcast keeps its level (−0.1 dB); after a passage 10 dB louder the next one is 5 dB lower for a second and back within three (its ring is damped, and it with it: the price of doing this at the output). Hits are heard as ever.
 FEEDBACK also is DISSOLVE's regeneration, with the levels of section 1. A cable into FEEDBACK at the stop has no room upwards: unchanged, as in the contract (DEPTH −100 % pulls it out of hold).
 
@@ -127,6 +127,9 @@ The registered grid's positions never fall inside a hole but at 0.5; between the
 
 Above TONE 0 the hole is gone at rest with the wider step; at TONE 0 only the lowest partial sounds and the model is one-sided over most of that range whatever is done. Making it symmetrical there would be imposing symmetry.
 
+**A live cable counts as movement.** Position is DRIFT plus its cable, and the default patch (and the owner's) has the radio's level in DRIFT at +100 %. [Through the engine](evidence/r7-centre-through-the-engine.txt), DRIFT at 0.5: at COUPLE 0.24 and above the cable holds position at 0.58 and more, outside the hole altogether; at 0.1 it may rest inside and be stepped over, or keep moving and not; at 0 it rests. At most one change in 19 s: it does not flicker.
+With "a position that moves" (section 5) it is inside the hole about 35 % of the time and always moving, so as upstream, right output missing there. So the new choice can be heard only with the cable out of DRIFT, or COUPLE at 0.
+
 ## 7. Gates
 
 All on `a8aab7f`, the commit of the audition build, clean, unless said otherwise. `b1a9bbd` after it changes tests only.
@@ -150,6 +153,7 @@ All on `a8aab7f`, the commit of the audition build, clean, unless said otherwise
 - The gain-staging targets (section 1), the 6 dB kinship of the pluck and the factor of 1.6 of the damped strings are mine, set before the change they judge. The first pluck criterion was set for all three models; in the sympathetic one it cannot hold (section 3), so there it is listed instead of judged. Nothing registered was changed.
 - **Targets missed as played:** the rise of *before* and *half and half* with TONE at 0.1 (section 1), and the damped strings at FEEDBACK 0.7 (section 4). They were found when the Advisor asked for the as-played configuration; the first results here were all in the gates' own.
 - RP-15's check failed after the instrument's defaults changed: its reference played the engine's defaults, not the instrument's. The reference was corrected (one source for those values); it still compares every sample.
+- The LAB's menu as rewritten has not been operated by hand; what it stores and loads is checked.
 - The LAB's menu and settings and the CoreAudio sweep's new columns were written without a failing test first (the settings check covers the choices now).
 - RP-21's maximum reachable drive was measured with COUPLE at 0 and without plucks; what hits add to it is not measured.
 - The first version of all of this was written before its tests. It was set aside as a patch at the Advisor's review and redone one feature at a time, each test seen failing first; three parts did not survive that (the pluck's velocity as brightness, a common decay law, a hole width that followed SHAPE).
