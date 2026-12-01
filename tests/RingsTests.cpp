@@ -2126,7 +2126,12 @@ namespace rp21gate
 {
 constexpr double kDefault = -90.0, kMaximum = -80.0, kQuiet = -60.0, kFloor = -170.0;
 struct Verdict { double worst = -400; int failed = 0, relative = 0, absolute = 0, floor = 0; std::string where; };
-static double power (const Buf& x, double fs) { const size_t skip = std::min (x.size() / 2, (size_t) (0.5 * fs)); return bandPower (Buf (x.begin() + (long) skip, x.end()), fs, 20.0, 19500.0); }
+/** Seconds of silence before every signal. 0: as registered. The registered records begin with the sound at full level at their first sample, where the reference's
+    linear-phase filter has no samples to ring into: an error of the reference in the first milliseconds, which a regenerating processor carries on past the half second
+    that is left out (docs/p1/RINGS-R8.md, section 8). With silence first that error is not made; the half second left out is still the sound's first. */
+static double lead = 0.0;
+static Buf led (Buf x, double fs) { x.insert (x.begin(), (size_t) (lead * fs) / 64 * 64, 0.0f); return x; }
+static double power (const Buf& x, double fs) { const size_t skip = std::min (x.size() / 2, (size_t) ((0.5 + lead) * fs)); return bandPower (Buf (x.begin() + (long) skip, x.end()), fs, 20.0, 19500.0); }
 /** One case: `with` and `without` the converters' products, the same processor's output. */
 struct Case { double reference, product; };
 static Case measured (const Buf& with, const Buf& without, double fs)
@@ -2173,8 +2178,8 @@ static void isolated (const char* what, bool dissolve, double defaultGain, doubl
     {
         const auto& p = ps[k / 4];
         const int which = (int) (k % 4);
-        const size_t n = which == 1 ? 48000 * 4 : 48000 * 2;
-        const Buf x = signal (which, n, 48000.0);
+        const Buf x = led (signal (which, which == 1 ? 48000 * 4 : 48000 * 2, 48000.0), 48000.0);
+        const size_t n = x.size();
         RingsVoice voice;
         Buf y[2] = { Buf (n), Buf (n) };
         for (size_t i = 0; i < n; ++i) voice.process (x[i], y[0][i], y[1][i], p);
@@ -2183,7 +2188,7 @@ static void isolated (const char* what, bool dissolve, double defaultGain, doubl
             {
                 const int to = rates[at];
                 const Buf real = convert (y[ch], 48000, to), clean = cleanOf (y[ch], real, to);
-                const double rmsNow = rmsOf (clean, (size_t) (0.5 * to));
+                const double rmsNow = rmsOf (clean, (size_t) ((0.5 + lead) * to));
                 for (int drive = 0; drive < 2; ++drive)
                 {
                     const float gain = (float) (drive == 0 ? defaultGain : rmsNow > 1.0e-5 ? std::pow (10.0, maximum / 20.0) / rmsNow : defaultGain);
@@ -2212,7 +2217,7 @@ static void isolated (const char* what, bool dissolve, double defaultGain, doubl
         {
             const auto& q = v[at][drive];
             char line[500];
-            std::snprintf (line, sizeof line, "RP-21 %s alone, %.1f kHz, %s drive (limit %.0f): worst %.1f dB; %d of %d cases fail (%d relative, %d near-silent, %d at the floor); worst: %s", what, rates[at] / 1000.0, drive == 0 ? "default" : "maximum reachable", drive == 0 ? kDefault : kMaximum,
+            std::snprintf (line, sizeof line, "RP-21%s %s alone, %.1f kHz, %s drive (limit %.0f): worst %.1f dB; %d of %d cases fail (%d relative, %d near-silent, %d at the floor); worst: %s", lead > 0.0 ? ", silence first," : "", what, rates[at] / 1000.0, drive == 0 ? "default" : "maximum reachable", drive == 0 ? kDefault : kMaximum,
                            q.worst, q.failed, q.relative + q.absolute + q.floor, q.relative, q.absolute, q.floor, q.where.c_str());
             check (q.failed == 0, line);
         }
@@ -2235,8 +2240,10 @@ static void connected (int place, int played)      // 1: as played. 2: and with 
             for (int drive = 0; drive < 2; ++drive)
             {
                 const double fs = rates[at];
-                const size_t n = (size_t) (fs * (j.which == 1 ? 4.0 : 2.0)) / 64 * 64;
-                const Buf x = j.which == 4 ? Buf (n, 0.0f) : signal (j.which, n, fs), zero (n, 0.0f);      // 4: tuner static, made by the engine at the device's rate
+                const size_t sounding = (size_t) (fs * (j.which == 1 ? 4.0 : 2.0)) / 64 * 64;
+                const Buf x = led (j.which == 4 ? Buf (sounding, 0.0f) : signal (j.which, sounding, fs), fs);      // 4: tuner static, made by the engine at the device's rate
+                const size_t n = x.size(), first = n - sounding;
+                const Buf zero (n, 0.0f);
                 auto controls = [&]
                 {
                     auto c = ringsControls (j.p.model, place);
@@ -2252,7 +2259,7 @@ static void connected (int place, int played)      // 1: as played. 2: and with 
                     Engine e;
                     e.prepare (fs);
                     auto c = controls();
-                    for (size_t i = 0; i < n; i += 64) { if (played == 2) c.room.activity = (i / 64) % 188 < 6 ? 1.0f : 0.0f; e.process (x.data() + i, x.data() + i, zero.data() + i, l.data() + i, r.data() + i, 64, c); }
+                    for (size_t i = 0; i < n; i += 64) { c.gap = j.which == 4 && i >= first ? 1.0f : 0.0f; if (played == 2) c.room.activity = (i / 64) % 188 < 6 ? 1.0f : 0.0f; e.process (x.data() + i, x.data() + i, zero.data() + i, l.data() + i, r.data() + i, 64, c); }
                     Tap::now() = nullptr;
                 };
                 Tap record, replay;
@@ -2278,7 +2285,7 @@ static void connected (int place, int played)      // 1: as played. 2: and with 
         {
             const auto& q = v[at][drive];
             char line[500];
-            std::snprintf (line, sizeof line, "RP-21 connected%s, DISSOLVE %d, %.1f kHz, %s drive (limit %.0f): worst %.1f dB; %d of %d cases fail (%d relative, %d near-silent, %d at the floor); worst: %s", played == 2 ? " as played, hits and cables" : played ? " as played" : "", place, rates[at] / 1000.0, drive == 0 ? "default" : "LEVEL 1.0, long", drive == 0 ? kDefault : kMaximum,
+            std::snprintf (line, sizeof line, "RP-21%s connected%s, DISSOLVE %d, %.1f kHz, %s drive (limit %.0f): worst %.1f dB; %d of %d cases fail (%d relative, %d near-silent, %d at the floor); worst: %s", lead > 0.0 ? ", silence first," : "", played == 2 ? " as played, hits and cables" : played ? " as played" : "", place, rates[at] / 1000.0, drive == 0 ? "default" : "LEVEL 1.0, long", drive == 0 ? kDefault : kMaximum,
                            q.worst, q.failed, q.relative + q.absolute + q.floor, q.relative, q.absolute, q.floor, q.where.c_str());
             check (q.failed == 0, line);
         }
@@ -2347,11 +2354,23 @@ static void all()
     isolated ("DISSOLVE as it is after the resonator, centre stepped over", true, 0.5, -6.0, Engine::kKneeAfter, Controls::kPlayedStereo);
     for (int kind : { 0, 1, 2 }) { connected (0, kind); connected (4, kind); }
 }
+/** The same set with half a second of silence first: every processor the played configuration has, at the drives written down above. */
+static void silenceFirst()
+{
+    lead = 0.5;
+    const auto played = hardestPlayed();
+    isolated ("output clip", false, 0.25, std::max (6.2, played.first));
+    isolated ("output clip at DISSOLVE alone's level", false, 0.25, played.second);
+    isolated ("DISSOLVE", true, 0.5, -6.0);
+    isolated ("DISSOLVE as it is after the resonator, centre stepped over", true, 0.5, -6.0, Engine::kKneeAfter, Controls::kPlayedStereo);
+    for (int kind : { 0, 1, 2 }) { connected (0, kind); connected (4, kind); }
+}
 } // namespace rp21gate
 
 int main (int argc, char** argv)
 {
     if (argc > 1 && std::string (argv[1]) == "--rp21-gate") { rp21gate::all(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
+    if (argc > 1 && std::string (argv[1]) == "--rp21-silence-first") { rp21gate::silenceFirst(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--rp21") { filterFigures(); clipLevels(); const auto h = hardestClip(); rp21 (h.first, h.second); return 0; }
     if (argc > 1 && std::string (argv[1]) == "--like-new") { likeNew(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--quiet") { quiet(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
