@@ -1,6 +1,6 @@
 # WILDBAND — The ROOM section: direction, terminology, investigation
 
-**Status:** owner's direction, 2026-11-30, with proposals marked as such. Nothing here is implemented, ported, heard or qualified, and it
+**Status:** owner's direction, 2026-11-30, reviewed and approved the same day, with proposals marked as such. Nothing here is implemented, ported, heard or qualified, and it
 starts after P1-R: the P1-R sequence R1–R8 ([PR #28](https://github.com/shortwavlabs/wildband/pull/28)) is unchanged. No milestone or date moves.
 
 ## Direction (owner)
@@ -13,20 +13,21 @@ performance features, subject to schedule and musical usefulness.
 This replaces two earlier statements: that only one "space" should survive, and that reverb merely overlaps Dissolve
 ([voice research](p0/VOICE-RESEARCH.md)). DISSOLVE stays its own section: it fragments the voice; ROOM places it.
 
-## Terminology (proposed, for the owner's choice)
+## Terminology (decided by the owner, 2026-11-30)
 
 Today ROOM is the name of the microphone-derived modulation source. Two things cannot share it.
 
 | Name | Meaning | Where |
 |---|---|---|
 | **ROOM** | The audio section: filter, delay, reverb | After the voice, before the output |
-| **EARSHOT** (recommended) | The microphone-derived environmental modulation source: LEVEL, HITS, BRIGHTNESS. Control signals only, never audio | WORLD |
+| **EARSHOT** | The microphone-derived environmental modulation source: LEVEL, HITS, BRIGHTNESS. Control signals only, never audio | WORLD |
+| **FIELD**, **MOTION** | The iPhone's magnetometer (modulation, and the synthesized FIELD NOISE) and its movement | WORLD |
 | **ATMOSPHERE** | Weather, as modulation. Unchanged | WORLD |
+| **DRIFT** | Internally generated random modulation, beside the genuine inputs | Internal |
 | SPACE | Retired: the section it stood for is ROOM | — |
 
-EARSHOT says where the signal comes from and that something is listening, which a permission-bearing source should say. Plainer alternatives: **MIC**, or
-**SURROUNDINGS**. HERE and ELSEWHERE are taken by ATMOSPHERE. Until the owner chooses, the documents write EARSHOT for whichever name it becomes. In P0 documents,
-in the status and evidence records and in the running build, ROOM still means the microphone source; those records are not rewritten.
+EARSHOT names the microphone in use and shows the permission status explicitly. In P0 documents, in the status and evidence records and in the
+running build, ROOM still means the microphone source; those records are not rewritten.
 
 **What does not change with the label.** The port IDs `room.level_out`, `room.activity_out` and `room.brightness_out`, the saved patches and depths that name
 them, the settings keys, and the "WILDBAND Room" helper with its bundle ID, on which macOS's microphone permission rests. So the ROOM section's own ports and
@@ -38,7 +39,7 @@ in which the ROOM section can be heard, as one of the few interface changes eval
 | Step | Question | Evidence before the next |
 |---|---|---|
 | M1 | Can Wyrd's `TimeFilterExperiment` and `WyrdAmbientReverb` be used, separately from the rest of Wyrd? | Source and rights read: GPL-3.0-or-later, authorship confirmed, plain C++ (the time/filter was compiled in place; the reverb has only been read). Whether either needs the Vult runtime is checked, not assumed |
-| M2 | Does each qualify alone? | Exact silence after silence and after PANIC (the time/filter idles at −105 dBFS); memory sized for the actual rate (4.4 MB as written); its loop-gain term (up to 1.13) bounded; 44.1 to 192 kHz; host-block independence; no allocation, lock or denormal slowdown; finite under hostile input; cost |
+| M2 | Does each qualify alone? | Exact silence after silence and after PANIC (the time/filter idles at −105 dBFS); memory sized for the actual rate (4.4 MB as written); its loop-gain term (up to 1.13) bounded; 44.1 to 192 kHz; host-block independence; no allocation, lock or denormal slowdown; finite under hostile input; cost. And RP-21 of P1-R: what Rings' sound above 20 kHz becomes below it through filter, delay and reverb, against a band-limited reference |
 | M3 | Does it sound like WILDBAND? | Owner listening, live, with Rings and DISSOLVE, at matched levels: which filter, delay and reverb, in which order, on how few controls, and what WORLD, MIDI and cables may move |
 | M4 | Integration | Contract first (parameters, ports, ranges, defaults, saved state, latency 0, PANIC and reset of every tail), then the code, behind the usual gates |
 

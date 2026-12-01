@@ -58,7 +58,7 @@ WILDBAND should have a small, charming **live signal display** that makes the in
 | Display mode | Signal-driven content |
 | --- | --- |
 | RADIO | Station/source indicator, buffering/connected/error status, activity animation derived from real input energy |
-| EARSHOT (the microphone source, earlier ROOM) | Microphone permission/status and an expressive activity glyph responding to valid local audio features |
+| EARSHOT (the microphone source, earlier ROOM) | Which microphone, permission/status and an expressive activity glyph responding to valid local audio features |
 | PATCH | Compact view of active typed routes; actual audio/CV activity, not fabricated cable flow |
 | KORUPT (future) | PLL lock/tracking confidence and glitch activity when Korupt is implemented; no fake lock telemetry |
 | ENVIRONMENT (future) | Available/stale status for weather and other optional sensors; no implication that Wi-Fi/BLE are raw EM measurements |

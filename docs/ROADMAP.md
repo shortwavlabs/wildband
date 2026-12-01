@@ -1,6 +1,6 @@
 # WILDBAND — Product Roadmap
 
-**Version 1.4 | 2026-11-27, reconciled 2026-11-30; same day: ROOM is the filter, delay and reverb section and essential ([direction](ROOM-SECTION.md)), production UI waits for feature completeness (P4) | Owner-agreed planning direction.** Candidate implementations, DSP choices, design and release gates still require evidence. Rings is the owner's chosen resonator (implementation pending); includes ATMOSPHERE and macOS AUv3 feasibility. The reconciliation records decisions and status; milestones P0–P8 and their dates are unchanged, and no gate is passed by it.
+**Version 1.4 | 2026-11-27, reconciled 2026-11-30; same day: ROOM is the filter, delay and reverb section and essential ([direction](ROOM-SECTION.md)), production UI waits for feature completeness (P4). Owner's review of v1.4, same day: EARSHOT, FIELD, MOTION, DRIFT, TOUCH and the P4 schedule decided | Owner-agreed planning direction.** Candidate implementations, DSP choices, design and release gates still require evidence. Rings is the owner's chosen resonator (implementation pending); includes ATMOSPHERE and macOS AUv3 feasibility. The reconciliation records decisions and status; milestones P0–P8 and their dates are unchanged, and no gate is passed by it.
 
 **Play the world. The world is your oscillator.**
 
@@ -22,11 +22,14 @@ Compelling normalled sound first; patching opens deeper possibilities. Real exte
 | 2 | Dec 4–10 | Comparative DSP including Rings |
 | 3 | Dec 11–17 | Select voice architecture |
 | 4 | Dec 18–24 | Patching and WORLD |
-| 5 | Dec 25–31 | Phone sensor spike, ATMOSPHERE, UI |
-| 6 | Jan 1–7 | Integration and production visual design |
-| 7 | Jan 8–14 | Musical refinement, reliability, feature freeze |
-| 8 | Jan 15–21 | Release qualification, field guide and film |
-| Buffer | Jan 22–31 | Package and film by Jan 24; fixes and early submission |
+| 5 | Dec 25–31 | Phone sensor spike, ATMOSPHERE, temporary UI |
+| 6 | Jan 1–7 | Selected functionality feature complete (Jan 1–5); control-contract review (Jan 5–7) |
+| 7 | Jan 7–14 | Production UI and Blender integration (Jan 7–13); hard feature and control-contract freeze (Jan 14) |
+| 8 | Jan 14–21 | Qualification, usability corrections, UI completion and polish where necessary; field guide |
+| 9 | Jan 22–24 | Release candidate, packaging, performance film |
+| Buffer | Jan 25–31 | Contingency and submission |
+
+Planning targets, not claims of delivery (owner, 2026-11-30). Under schedule pressure a documented prioritization proposal comes for review; essential functionality is not cut silently.
 
 **Schedule implication of v1.3 (2026-11-30).** v1.3 makes the worldwide catalog, six-station sets and a second receiver essential at the unchanged P3 date, beside the Rings work (P1, Dec 17) and patching (P2, Dec 24), with the January 14 freeze unchanged. The catalog needs the shared plugin editor, which does not exist yet; the second receiver needs a rate-sized buffer, a two-session budget and, to feed both into one input, the P2 mixer ([review](WORLD-RADIO-ARCHITECTURE-REVIEW.md)). This is the main schedule risk. Essential scope is not reduced here. If schedule pressure requires reductions (owner, 2026-11-30), AUv3, unselected experimental DSP engines, advanced discovery features and optional environmental integrations go before distinctive performance functionality: Rings, DISSOLVE, LOOP, the worldwide catalog, six-station sets and the two independent receivers. The ROOM section (filter, delay, reverb) is essential too (owner, same day): "unselected experimental DSP engines" does not mean it.
 
@@ -62,11 +65,11 @@ Original MIT-licensed upstream DSP with required notices and pinned dependencies
 
 ### STRIKE (open musical question)
 
-The owner does not understand STRIKE's purpose and hears no meaningful difference between the candidate responses. None is accepted. Before any further candidate: establish what it is for, whether it is audible, and whether it is useful. Until then the existing response (Held) stays only because it is the default.
+The owner does not understand STRIKE's purpose and hears no meaningful difference between the candidate responses. None is accepted. Wyrd's activation/excitation interaction is considered in this same research; no additional sound engine without evidence and approval. Before any further candidate: establish what it is for, whether it is audible, and whether it is useful. Until then the existing response (Held) stays only because it is the default.
 
 | Candidate | Musical intent | Constraints |
 | --- | --- | --- |
-| P1-A Korupt | CMOS/PLL tracking, subharmonics, nonlinear corruption | A candidate, not a commitment. Rack-free equivalents, rights review, aliasing/lock/cost checks; waits for the owner's hearing of its renders and of the original module; [issue #2](https://github.com/shortwavlabs/wildband/issues/2) open |
+| P1-A Korupt | CMOS/PLL tracking, subharmonics, nonlinear corruption | A candidate, not a commitment. Rack-free equivalents, rights review, aliasing/lock/cost checks; waits for the owner's hearing of its renders and of the original module; [issue #2](https://github.com/shortwavlabs/wildband/issues/2) open; no production integration during P1-R; before any, RP-21: audible-band consequences of Rings' ultrasonic output against band-limited references |
 | P1-B AFTERIMAGE | Rolling granular delay, TRACE-to-CLOUD DISSOLVE | WILDBAND's own Dissolve is **musically accepted and retained by the owner**, particularly in combination with a resonator; today it runs only as a LAB voice into the original resonator. No IMPRINT/freeze/capture; overwrite temporary DSP history; broadband/filter-first; previous realtime gates unresolved; [research](AFTERIMAGE-DSP-REUSE.md) |
 | P1-C ROOM (**essential**) | Filter, delay and reverb: the atmospheric audio section. Wyrd's time/filter and ambient reverb are investigated first | After P1-R; qualification, then audition; if they fail, ROOM is built from simpler parts; [direction and steps](ROOM-SECTION.md), [research](WYRD-REUSE-RESEARCH.md) |
 | P1-C2 Wyrd activation/excitation, TOUCH | Additional performance features | Desirable; schedule and musical usefulness permitting |
@@ -104,17 +107,26 @@ P1-E possible normalled path: RADIO/TUNER → excitation/resonance/corruption �
 ### RADIO
 Essential worldwide searchable station catalog (Radio Browser first), per-patch/set up to six ordered user-selected stations including manual URLs, two independently tunable receivers A/B (B off by default), preset buttons/NEXT/PREV, MIDI navigation, off-centre degradation, adjustable synthesized static during actual deliberate buffering, broadcast envelope/transients. Strict maximum two simultaneous stream sessions per instrument including previews/retunes; no six-stream prebuffer. Separate A/B audio and modulation, mixer/cross-routing; saved sets work independently of catalog availability. See [Worldwide radio catalog and sets](WORLD-RADIO-CATALOG.md). **Each receiver connects only after its own explicit RECEIVE (A, B)**, off by default and never restored. Static excites patch, preserves tails, no artificial delay or endless hiss, truthful failure status. Owner (2026-11-30): the static is accepted and should vary in a more organic, randomised way. Distinguish broadcast-only features from combined tuner activity. High: manual random HOP, rate-limited patchable station-hop trigger (ROOM hit, etc.), prevent synthetic-static trigger loops. Stretch: clock hopping; globe/map discovery and additional providers are optional/future. Prebuffering must never exceed two live sessions. [Tuner research](RADIO-TUNER-PERFORMANCE.md).
 
-### EARSHOT (proposed name; today labelled ROOM): the microphone-derived source
-Renamed so that ROOM can be the audio section ([terminology](ROOM-SECTION.md), the owner chooses); port IDs, patches and the helper keep theirs. Owner (2026-11-30): accepted as an additional modulation source; the physical checks below are not reported. Essential opt-in LEVEL/HITS/BRIGHTNESS, no raw monitoring by default, sensitivity and useful response. Audition clap/speech/taps on headphones; stale/denied/off neutral, playback uninterrupted. Helper lifecycle/signing and plugin permissions release concerns.
+### EARSHOT: the microphone-derived source (today labelled ROOM)
+Named by the owner, 2026-11-30, so that ROOM can be the audio section ([terminology](ROOM-SECTION.md)); port IDs, saved patches, settings and the helper's bundle identity keep theirs. It names the microphone in use and shows the permission status explicitly. Owner (2026-11-30): accepted as an additional modulation source; the physical checks below are not reported. Essential opt-in LEVEL/HITS/BRIGHTNESS, no raw monitoring by default, sensitivity and useful response. Audition clap/speech/taps on headphones; stale/denied/off neutral, playback uninterrupted. Helper lifecycle/signing and plugin permissions release concerns.
 
 ### SENSE
 High: calibration, gain, offset/baseline, polarity, smoothing, threshold/event extraction; complements per-route depth, avoid duplicate controls. Source freshness and safe neutral.
 
+### FIELD: the iPhone magnetometer
+Two independent functions (owner, 2026-11-30; [detail](PHONE-WORLD-BRIDGE.md)): patchable **modulation** (strength, axes, changes), and **FIELD NOISE**, a patchable synthesized audio/noise output driven by the measurements, as an atmospheric layer into ROOM and optionally an excitation for Rings or other modules. Calibration, sensitivity, audio level, stale behaviour, bounded output. It is magnetic field sonification, not electromagnetic audio capture, and is never presented as that.
+
+### MOTION
+iPhone acceleration, rotation and tilt stay patchable modulation sources.
+
+### DRIFT
+Organic, internally generated random modulation, as a complement to genuine environmental inputs and labelled as internal. (The DRIFT knob's own name clash stays open, P1-D.)
+
 ### iPhone WORLD bridge
-High priority. PROBE observes conditions; GESTURE makes phone a physical controller. Magnetometer field change (not RF), acceleration, rotation and relative tilt. Pressure stretch. Validate existing sensor-to-OSC sender on trusted LAN, then narrow receiver, musical mappings, latency/jitter/loss and stale behavior. Production explicit authenticated pairing, consent, bounded validation, background/lock handling, no cloud or tracking. Dedicated Swift companion stretch, App Store not contest dependency. [Phone research](PHONE-WORLD-BRIDGE.md).
+High priority; carries FIELD and MOTION. PROBE observes conditions; GESTURE makes phone a physical controller. Magnetometer field change (not RF), acceleration, rotation and relative tilt. Pressure stretch. Validate existing sensor-to-OSC sender on trusted LAN, then narrow receiver, musical mappings, latency/jitter/loss and stale behavior. Production explicit authenticated pairing, consent, bounded validation, background/lock handling, no cloud or tracking. Dedicated Swift companion stretch, App Store not contest dependency. [Phone research](PHONE-WORLD-BRIDGE.md).
 
 ### ATMOSPHERE
-High priority. ELSEWHERE manual city entry first, with geocoding and city/region/country disambiguation. HERE optional approximate location via Core Location only with explicit consent and host-safe behavior. Weather location need not match radio or performer's surroundings. No IP tracking requirement. Save selected location configuration, not history.
+High priority. Live weather as patchable modulation, with independently selectable worldwide locations. ELSEWHERE manual city entry first, with geocoding and city/region/country disambiguation. HERE optional approximate location via Core Location only with explicit consent and host-safe behavior. Weather location need not match radio or performer's surroundings. No IP tracking requirement. Save selected location configuration, not history.
 
 Candidate [Open-Meteo](https://open-meteo.com/), [geocoding](https://open-meteo.com/en/docs/geocoding-api), [terms](https://open-meteo.com/en/terms), [pricing](https://open-meteo.com/en/pricing). Verify hosted service eligibility (free non-commercial tier), quotas, data/geocoding attribution and terms separately. Provider adapter; lawful alternate/provider configuration if needed; no embedded secrets. Candidate patchable outputs temperature, wind/gusts, humidity, pressure, cloud cover, precipitation and day/night. Example mappings wind→grains, pressure→pitch, humidity→space, temperature→tone; no hardcoded mappings. Poll off callback roughly 10–15 min subject to actual update cadence and quota; deduplicate/cache, timestamp, smooth between valid samples, stale neutral ramp, backoff, display source/location/units/freshness/attribution. Forecast/model values not direct local measurements. No fake live data. Offline and malformed data tests; no core playback dependence.
 
@@ -123,7 +135,7 @@ Ambient light/BLE RSSI/Wi-Fi research/post-contest; external induction/contact p
 
 **Exit:** aim for EARSHOT (the microphone source) and iPhone as two physical-world influences beyond radio, ATMOSPHERE slow modulation; prove audible enabled/disabled effects. If phone blocked, consider EARSHOT and weather and record gap. Cut optional scope if needed.
 
-## P4 — Industrial design and UX (after feature completeness; production Jan 7)
+## P4 — Industrial design and UX (Jan 7–13, after feature completeness and the control-contract review)
 
 **Order (owner, 2026-11-30).** All production UI design, Blender asset creation and visual refinement wait until the DSP, the modulation sources, the routing architecture and the selected functionality are feature complete. No Blender exploration runs beside DSP development. Until then:
 
@@ -131,8 +143,17 @@ Ambient light/BLE RSSI/Wi-Fi research/post-contest; external induction/contact p
 - A functional temporary UI is maintained for development, testing and owner auditions. New functionality gets only the controls needed to operate and evaluate it.
 - **Control-contract review, before any production UI work:** module boundaries, parameters, ranges, patch sockets, performance controls, displays and interaction requirements, finalized in one document. Entry: feature complete, and the parameter and port lists of the running build. Exit: the owner's agreement. Production geometry, assets and layout follow it.
 
-**Open for the owner: the date.** "Production Jan 7" and week 6 ("production visual design") were set when design could run in parallel. With production after feature completeness, Jan 7 holds only if the selected functionality is complete and reviewed by then, a week before the Jan 14 freeze; and what the freeze allows afterwards (fixes, musical tuning, usability, release) does not name production UI. No date is moved here. Either feature completeness is targeted for about Jan 5 with the review on Jan 5–7, or production UI is allowed between Jan 14 and the Jan 24 package as an agreed exception. Weeks 5 ("UI") and 6 in the table mean the temporary UI until this is decided.
+**Schedule (owner, 2026-11-30; replaces "production Jan 7"; planning targets, not guarantees):**
 
+| Dates | Step |
+| --- | --- |
+| Jan 1–5 | Selected functionality feature complete |
+| Jan 5–7 | Control-contract review |
+| Jan 7–13 | Production UI and Blender integration |
+| Jan 14 | Hard feature and control-contract freeze |
+| Jan 14–21 | Qualification, usability corrections, UI completion and polish where necessary |
+| Jan 22–24 | Release candidate, packaging, performance film |
+| Jan 25–31 | Contingency and submission |
 
 One cohesive enclosure, vintage experimental radio meets playful modern electronics. Original Shortwav Labs #F59E0B accent, tactile tuning scale/buttons, readable labels. Receiver, field instrument and laboratory device directions were the starting points. References vintage radio, EP-133 K.O. II, Strega and TALORA as principles, not copies.
 
@@ -140,7 +161,7 @@ One cohesive enclosure, vintage experimental radio meets playful modern electron
 
 **DEPTH, production UX requirements (owner, 2026-11-30; [why](p0/DEPTH-INTERACTION.md)):** direct manipulation of the displayed number; clear interaction affordances; a dedicated bipolar DEPTH control; identification of the selected route; immediate feedback.
 
-Candidate sections TUNER, WORLD, RESONANCE/CORRUPTION, DISSOLVE, ROOM, TOUCH, LOOP, PATCH FIELD. Final set follows sonic evidence; ROOM (filter, delay, reverb) is in it. **ROOM requirements:** one recognisable section after the voice, with its filter, delay and reverb distinguishable by touch and by label; its feedback visible and its recovery (PANIC) within reach; sockets for what the review makes patchable. **WORLD requirements:** RADIO, EARSHOT (the microphone source), phone and ATMOSPHERE read as sources, never as processing. The microphone's permission and activity appear only there: nothing in ROOM may suggest that it processes the microphone. Immediate gratification, progressive discovery, visible signal flow, productive accidents, easy recovery. Signature original compact illuminated segmented/icon display: real tune/lock/connection, microphone/phone/weather activity, qualified DSP telemetry, MIDI, feedback. Optional responsive character only if meaningful; no fabricated telemetry or safety obstruction.
+Candidate sections TUNER, WORLD, RESONANCE/CORRUPTION, DISSOLVE, ROOM, TOUCH, LOOP, PATCH FIELD. Final set follows sonic evidence; ROOM (filter, delay, reverb) is in it. **ROOM requirements:** one recognisable section after the voice, with its filter, delay and reverb distinguishable by touch and by label; its feedback visible and its recovery (PANIC) within reach; sockets for what the review makes patchable. **WORLD requirements:** RADIO, EARSHOT (the microphone source), FIELD, MOTION and ATMOSPHERE read as sources, never as processing; DRIFT reads as internal. FIELD NOISE is labelled a sonification. The microphone's permission and activity appear only there: nothing in ROOM may suggest that it processes the microphone. Immediate gratification, progressive discovery, visible signal flow, productive accidents, easy recovery. Signature original compact illuminated segmented/icon display: real tune/lock/connection, microphone identity and permission, microphone/phone/weather activity, qualified DSP telemetry, MIDI, feedback. Optional responsive character only if meaningful; no fabricated telemetry or safety obstruction.
 
 Blender static enclosure, textures, filmstrips, glass, illumination/shadows; JUCE dynamic labels, controls, cables, hit testing, animation, MIDI, accessibility/scaling. Functional prototype first, no final geometry before stable control set. No realtime 3D. Test laptop sizing, Retina, keyboard, contrast/non-color cues, reduced motion and CPU.
 
@@ -158,7 +179,7 @@ Essential MIDI learn, navigation, saved maps, actual hardware testing (Launch Co
 
 Two owner 15-minute sessions, matched ENGINE/DRY/REFERENCE, MIDI and EARSHOT evidence, unfamiliar musicians if feasible. First minute compelling sound, understandable tuner/patch, meaningful WORLD causality, contrasting states, recovery, voluntary return. Separate subjective and technical verdicts.
 
-**Hard feature freeze January 14.** Fixes, musical tuning, usability and release only afterward.
+**Hard feature and control-contract freeze January 14.** Fixes, musical tuning, usability and release only afterward. Limited completion of the production UI after it is permitted if needed (owner, 2026-11-30); that authorizes no new DSP, no new feature and no change to the frozen control contract.
 
 ## P6 — Field Guide (Jan 21)
 
@@ -185,7 +206,7 @@ Fennesz-inspired intimate performance, not feature checklist. Show qualifying pl
 
 Essential: distinctive voice (Rings as the resonator, three selectable models, with DISSOLVE), explicit RECEIVE, worldwide station catalog, six-slot sets, two independent live receivers maximum, live tuner/static/detune, semi-modular audio/CV, independent depth, the ROOM section (filter, delay, reverb), EARSHOT (the microphone source), MIDI, polished original UI/display, safe feedback/recovery, configuration persistence, signed/notarized contest-eligible plugin, planned macOS AUv2 and VST3 release formats, source and demo.
 
-High: tiny Tapestry-derived LOOP with volatile capture/chop/mangle, selected Korupt/AFTERIMAGE/Drift candidates and Wyrd's activation/excitation and TOUCH (not guaranteed inclusions), auxiliary mixer/feedback, follower/gate, SENSE, environmental hop, iPhone bridge, ATMOSPHERE, AUv3 feasibility and additional qualified macOS format.
+High: tiny Tapestry-derived LOOP with volatile capture/chop/mangle, selected Korupt/AFTERIMAGE/Drift candidates and Wyrd's activation/excitation and TOUCH (desirable, not guaranteed inclusions), FIELD with FIELD NOISE, MOTION, auxiliary mixer/feedback, follower/gate, SENSE, environmental hop, iPhone bridge, ATMOSPHERE, AUv3 feasibility and additional qualified macOS format.
 
 Stretch: globe/map catalog exploration, custom phone companion, advanced spectral processing, general clock/trigger. Post-contest: Windows, iPadOS/mobile AUv3, broader sensing, external SDR/pickups and hardware.
 

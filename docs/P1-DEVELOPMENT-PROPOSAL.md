@@ -12,7 +12,7 @@ reviewed PR with its checks first.
 | 0 | Logic checklist on the identified build; physical checks | P0 (Dec 3) | Owner |
 | 1 | **P1-R Rings**: plan for review, then implementation | P1 (Dec 17) | Plan approved |
 | 2 | DISSOLVE with Rings: which topology is musically useful | P1 | 1; owner listening |
-| 3 | STRIKE: decide its purpose | P1 | Owner listening, after 1 |
+| 3 | STRIKE: decide its purpose (with Wyrd's activation/excitation in view) | P1 | Owner listening, after 1 |
 | 4 | Organic tuner static | P3 in the roadmap; small, can run beside 1 | — |
 | 5 | DEPTH production interaction (direct manipulation) | P4 | Feature completeness, control-contract review |
 | 6 | Receiver groundwork: rate-sized buffer, two-session budget | P3 (Dec 31) | — |
