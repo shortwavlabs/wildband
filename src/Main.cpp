@@ -703,8 +703,8 @@ private:
     std::vector<Lab> labs()
     {
         return { { "DISSOLVE levels", "labStaging", "DISSOLVE's levels", { "As at R6", "R7 (its loop saturates where its input is)" }, &instrument.staging, 1 },
-                 { "hits", "labStrum", "A hit in STRIKE also plucks", { "Nothing (the broadcast alone excites)", "Rings' own pluck (as preferred at R6; the broadcast excites more darkly, hits or not)", "The same pluck beside the broadcast (as strong as the hit, DEPTH and COUPLE)" }, &instrument.strum, 1 },
-                 { "modal centre", "labStereo", "Modal model with DRIFT centred (its right output vanishes there)", { "As upstream", "Step over the silent place (as preferred at R6)", "Fill it from the left output", "As upstream while it moves, stepped over where it rests" }, &instrument.stereo, 1 },
+                 { "hits", "labStrum", "A hit in STRIKE also plucks", { "Nothing (the broadcast alone excites)", "Rings' own pluck (as preferred at R6; the broadcast excites more darkly, hits or not)", "The same pluck beside the broadcast (as strong as the hit, DEPTH and COUPLE)" }, &instrument.strum, Controls::kPlayedStrum },
+                 { "modal centre", "labStereo", "Modal model with DRIFT centred (its right output vanishes there)", { "As upstream", "Step over the silent place (as preferred at R6)", "Fill it from the left output", "As upstream while it moves, stepped over where it rests" }, &instrument.stereo, Controls::kPlayedStereo },
                  { "FEEDBACK", "labDecay", "FEEDBACK in the sympathetic strings", { "As upstream (about 10 s wherever it is, hold at the stop)", "It damps them, as in the modal model" }, &instrument.decay, 0 },
                  { "DRIFT", "labDrift", "DRIFT in the resonator", { "A position (as at R6)", "A movement around a fixed position (the knob: how wide and how fast)", "A position that moves a little" }, &instrument.drift, 0 } };
     }

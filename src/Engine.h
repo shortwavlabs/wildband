@@ -225,6 +225,7 @@ struct Controls
     int decay = 0;         // FEEDBACK in the sympathetic strings, whose decay upstream keeps near 10 s: 0 = as auditioned, 1 = it damps them
     int drift = 0;         // what DRIFT is in the resonator: 0 = its position, as auditioned, 1 = movement around a fixed position, 2 = a position that moves
     int staging = 1;       // DISSOLVE's levels: 0 = as auditioned at R6, 1 = R7's (docs/p1/RINGS-R7.md)
+    static constexpr int kPlayedStereo = 1, kPlayedStrum = 1;      // what the instrument opens with (R6's preferences); the values above are what the gates were registered with
     int strikeResponse = 0;   // LAB comparison (docs/p0/STRIKE-RESPONSE.md): 0 = Held (the existing behaviour), 1 = Fast, 2 = Organic
     EnvFrame room;         // EnvBus::read
     RoutingPlan plan = RoutingPlan::fromGraph (Graph::defaultPatch());
@@ -588,7 +589,7 @@ private:
         ringsP.brightness = clamp01 (pc[kTone] + 0.5f * pc[kCouple] * cvIn (kResDampIn));
         ringsP.damping = clamp01 (pc[kFeedback] + 0.3f * pc[kCouple] * cvIn (kResFeedbackIn));
         // (the decay FEEDBACK gives the modal model, about; at the stop none, and upstream holds)
-        ringsP.damp = c.decay == 1 && c.model == RingsVoice::kSympathetic ? std::min (1.0f, 10.0f - 10.0f * ringsP.damping) * 8.33f * std::exp (-6.17f * ringsP.damping) : 0.0f;
+        ringsP.damp = c.decay == 1 ? std::min (1.0f, 10.0f - 10.0f * ringsP.damping) * 8.33f * std::exp (-6.17f * ringsP.damping) : 0.0f;
         // DRIFT: a place, a movement, or a place that moves. Its cable moves the place, or makes the movement up to 4 times faster, or slower.
         const float driftIn = pc[kCouple] * cvIn (kResDriftIn), knob = pc[kDrift];
         const float pace = (0.3f + 2.2f * knob) * (driftIn >= 0.0f ? 1.0f + 3.0f * driftIn : 1.0f / (1.0f - 3.0f * driftIn)) * 2.0f * kPi * (float) kControlInterval / (float) fs;

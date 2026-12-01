@@ -102,6 +102,7 @@ void sameSamples (juce::AudioPluginFormatManager& fm, const juce::String& format
             wildband::TestSource source;
             source.prepare (fs);
             wildband::Controls c;
+            c.stereo = wildband::Controls::kPlayedStereo; c.strum = wildband::Controls::kPlayedStrum;      // the plugin has no LAB: it plays what the instrument opens with
             for (int i = 0; i < wildband::kNumParams; ++i) c.p[i] = knob[i]->getValue();
             std::mt19937 rng (55);
             juce::AudioBuffer<float> buffer (2, block);

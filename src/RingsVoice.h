@@ -42,7 +42,7 @@ public:
         int strum = 0;               // a hit plucks: 0 = nothing, 1 = upstream's internal exciter, whose excitation filter and routing then stay on for the input too, 2 = the same pluck into the input, which keeps its own
         int hits = 0;                // counts; a new value plucks once
         float velocity = 1.0f;       // of that pluck (strum 2), 0..1
-        float damp = 0.0f;           // sympathetic strings: how fast what they ring with dies away after the input, in units of 60 dB per second (0: as upstream's, about 10 s)
+        float damp = 0.0f;           // (sympathetic model only) the strings: how fast what they ring with dies away after the input, in units of 60 dB per second (0: as upstream's, about 10 s)
     };
 
     RingsVoice() : part (std::make_unique<rings::Part>()), reverb (std::make_unique<uint16_t[]> (kReverbSize)) { reset(); }
@@ -121,7 +121,7 @@ public:
             const bool on = model == kSympathetic && p.damp > 0.0f;
             natural60 = std::max (heard, natural60 * fall (kNatural));
             wanted60 = on ? std::max (heard, wanted60 * fall (std::max (kNatural, p.damp))) : natural60;
-            const float target = natural60 > 1.0e-14f ? std::sqrt (std::min (1.0f, wanted60 / natural60)) : 1.0f;
+            const float target = ! on ? std::min (1.0f, damped + 0.0025f) : natural60 > 1.0e-14f ? std::sqrt (std::min (1.0f, wanted60 / natural60)) : 1.0f;      // (off: back over 0.2 s)
             if (target < 1.0f || damped < 1.0f)
                 for (int i = 0; i < kBlock; ++i) { damped += (target - damped) / (float) (kBlock - i); outL[i] *= damped; outR[i] *= damped; }
         }

@@ -831,11 +831,12 @@ static Stereo switched (const Buf& x, RingsVoice::Params p, const std::function<
     for (size_t i = 0; i < x.size(); ++i) { p.model = plan (i); path.process (x[i], y.l[i], y.r[i], p); }
     return y;
 }
-static void modelSwitching()
+static void modelSwitching (int strum, int stereo)
 {
-    std::printf ("RP-08 switching the model\n");
+    std::printf ("RP-08 switching the model, strum %d, centre %d\n", strum, stereo);
     const size_t s = 48000;
-    const auto ringing = params (0, 48.0f, 0.4f, 0.7f, 0.7f, 0.3f);
+    auto ringing = params (0, 48.0f, 0.4f, 0.7f, 0.7f, 0.3f);
+    ringing.strum = strum; ringing.stereo = stereo;
     {   // while ringing with nothing coming in: no step, and the tail goes on, until it rests 60 dB down
         auto brief = ringing;
         brief.damping = 0.45f;
@@ -914,6 +915,7 @@ static void modelSwitching()
         Buf x = noiseBuf (s * 2, 0.3f, 39);
         std::fill (x.begin() + (long) s / 2, x.end(), 0.0f);
         auto p = params (0, 60.0f, 0.3f, 0.6f, 0.05f, 0.3f);          // a short tail
+        p.strum = strum; p.stereo = stereo;
         Buf again = x;
         again.insert (again.end(), x.begin(), x.end());
         const auto y = switched (again, p, [=] (size_t i) { return i < x.size() ? 2 : 0; }), fresh = switched (x, p, [] (size_t) { return 0; });
@@ -1108,6 +1110,25 @@ static void feedbackDrift()
         check (damped.first < plain.first - 60.0 && damped.second > plain.second - 4.0, "sympathetic, damped, strum " + std::to_string (strum) + ": what rang before is gone (" + num (damped.first - plain.first, 1) + " dB), a hit is heard (" + num (damped.second - plain.second, 1) + " dB)");
     }
 
+    {   // what has been damped stays so when the model is left, and comes back gently when the choice is
+        auto leave = [] (int kind)      // 0: stays; 1: the model is left after 1 s of silence; 2: the LAB choice is
+        {
+            auto e = std::make_unique<Engine>();
+            e->prepare (48000.0);
+            auto c = ringsControls (1);
+            c.p[kFeedback] = 0.4f; c.p[kLevel] = 0.3f; c.decay = 1;
+            const Buf x = noiseBuf (48000, 0.3f, 9);
+            Stereo y { Buf (48000 * 3), Buf (48000 * 3) };
+            Buf in (y.l.size(), 0.0f);
+            std::copy (x.begin(), x.end(), in.begin());
+            for (size_t a = 0; a < in.size(); a += 480) { if (a >= 96000) { if (kind == 1) c.model = 0; if (kind == 2) c.decay = 0; } e->process (&in[a], &in[a], &in[a], &y.l[a], &y.r[a], 480, c); }
+            return y;
+        };
+        const auto stays = leave (0), left = leave (1), off = leave (2);
+        check (std::abs (levelDb (left, 98400, 108000) - levelDb (stays, 98400, 108000)) < 1.0, "sympathetic, damped: its tail stays damped when the model is left (" + num (levelDb (left, 98400, 108000) - levelDb (stays, 98400, 108000), 1) + " dB from staying)");
+        check (levelDb (off, 96000, 98400) < levelDb (off, 110000, 120000) - 6.0, "the choice undone comes back over a fifth of a second, not at once (" + num (levelDb (off, 96000, 98400), 1) + " dB in the first 50 ms, " + num (levelDb (off, 110000, 120000), 1) + " after 0.3 s)");
+    }
+
     std::printf ("R7 DRIFT: position over 60 s\n");
     struct Walk { double lo = 9, hi = -9, path = 0, step = 0, mean = 0; };
     auto walk = [] (int kind, float knob, float depth, float source)
@@ -1184,6 +1205,33 @@ static void centre()
     const auto up = render (0, visit), at = render (3, visit);
     check (steepest (at.l, 100, x.size()) < steepest (up.l, 100, x.size()) + 0.01f && steepest (at.r, 100, x.size()) < steepest (render (0, [] (size_t) { return 0.56f; }).r, 100, x.size()) + 0.01f, "arriving, resting 3 s and leaving: no step");
     check (difference (at, up, 48000 * 5 + 24000, x.size()) < 0.05f, "half a second after it moves again it is where upstream is, but for what still rings (" + num (difference (at, up, 48000 * 5 + 24000, x.size()), 4) + ")");
+}
+static void denseCentre()      // RP-19 between its grid's positions; a measurement, not a gate
+{
+    Buf x (48000 * 5);
+    { std::mt19937 g (5); std::uniform_real_distribution<float> u (-0.4f, 0.4f); for (size_t i = 0; i < x.size(); ++i) x[i] = (i % 48000) < 24000 ? u (g) : 0.0f; }
+    std::printf ("modal at rest, positions 0.40 to 0.60 by 0.0025, 5 structures, damping 0.6: positions and settings beyond 24 dB, worst balance, largest change of either channel per 0.0025\n");
+    struct Job { RingsVoice::Params p; double l = 0, r = 0; };
+    for (int option = 0; option < 4; ++option)
+        for (float brightness : { 0.0f, 0.25f, 0.5f, 0.75f, 1.0f })
+        {
+            std::vector<Job> jobs;
+            for (float structure : { 0.0f, 0.25f, 0.5f, 0.75f, 1.0f }) for (int k = 0; k <= 80; ++k) { jobs.push_back ({ params (0, 48.0f, structure, brightness, 0.6f, 0.4f + 0.0025f * (float) k) }); jobs.back().p.stereo = option; }
+            std::atomic<size_t> next { 0 };
+            std::vector<std::thread> pool;
+            for (unsigned t = 0; t < std::max (2u, std::thread::hardware_concurrency()); ++t) pool.emplace_back ([&] { for (size_t k; (k = next++) < jobs.size();) { RingsVoice v; for (float in : x) { float l, r; v.process (in, l, r, jobs[k].p); jobs[k].l += (double) l * l; jobs[k].r += (double) r * r; } } });
+            for (auto& t : pool) t.join();
+            auto level = [] (double e) { return 10.0 * std::log10 (e + 1e-30); };
+            int beyond = 0;
+            double worst = 0, step = 0;
+            for (size_t k = 0; k < jobs.size(); ++k)
+            {
+                const double b = std::abs (level (jobs[k].l) - level (jobs[k].r));
+                beyond += b > 24.0; worst = std::max (worst, b);
+                if (k % 81 != 0) step = std::max ({ step, std::abs (level (jobs[k].l) - level (jobs[k - 1].l)), std::abs (level (jobs[k].r) - level (jobs[k - 1].r)) });
+            }
+            std::printf ("        option %d, brightness %.2f: %3d of %zu beyond 24 dB, worst %6.1f dB, largest change %5.1f dB\n", option, (double) brightness, beyond, jobs.size(), worst, step);
+        }
 }
 static void destinations()      // RP-13
 {
@@ -1841,7 +1889,7 @@ static void connected (int place, bool played)      // played: what the instrume
                 auto controls = [&]
                 {
                     auto c = ringsControls (j.p.model, place);
-                    c.staging = c.strum = c.stereo = played ? 1 : 0;
+                    c.staging = played ? 1 : 0; c.strum = played ? Controls::kPlayedStrum : 0; c.stereo = played ? Controls::kPlayedStereo : 0;
                     c.p[kPitch] = (j.p.note - 36.0f) / 48.0f; c.p[kShape] = j.p.structure; c.p[kTone] = j.p.brightness; c.p[kFeedback] = drive == 0 ? std::min (j.p.damping, 0.55f) : std::max (j.p.damping, 0.8f); c.p[kDrift] = j.p.position;
                     c.p[kLevel] = drive == 0 ? 0.5f : 1.0f; c.p[kStatic] = 1.0f; c.gap = j.which == 4 ? 1.0f : 0.0f;
                     return c;
@@ -1921,7 +1969,7 @@ int main (int argc, char** argv)
     if (argc > 1 && std::string (argv[1]) == "--rp21") { filterFigures(); clipLevels(); const auto h = hardestClip(); rp21 (h.first, h.second); return 0; }
     if (argc > 1 && std::string (argv[1]) == "--strike") { strum(); strike(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--feedback-drift") { feedbackDrift(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
-    if (argc > 1 && std::string (argv[1]) == "--centre") { centre(); balance(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
+    if (argc > 1 && std::string (argv[1]) == "--centre") { centre(); balance(); denseCentre(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--destinations") { destinations(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--output-stage") { outputStage(); return 0; }
     if (argc > 1 && std::string (argv[1]) == "--levels") { gainStaging(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
@@ -1933,7 +1981,8 @@ int main (int argc, char** argv)
     blockInvariance();
     alignment();
     controlTiming();
-    modelSwitching();
+    modelSwitching (0, 0);
+    modelSwitching (Controls::kPlayedStrum, Controls::kPlayedStereo);
     strum();
     strike();
     feedbackDrift();
