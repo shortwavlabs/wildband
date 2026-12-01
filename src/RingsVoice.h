@@ -38,7 +38,7 @@ public:
         float drive = 1.0f;          // input gain
         int model = kModal;
         // LAB (docs/p1/RINGS-R6.md); 0, false: upstream's own sound, as auditioned
-        int stereo = 0;              // modal near position 0.5: 0 = as upstream (its even partials vanish there), 1 = step over it, 2 = fill it from the other output
+        int stereo = 0;              // modal near position 0.5: 0 = as upstream (its even partials vanish there), 1 = step over it, 2 = fill it from the other output, 3 = step over it only while position rests there
         int strum = 0;               // a hit plucks: 0 = nothing, 1 = upstream's internal exciter, whose excitation filter and routing then stay on for the input too, 2 = the same pluck into the input, which keeps its own
         int hits = 0;                // counts; a new value plucks once
         float velocity = 1.0f;       // of that pluck (strum 2), 0..1
@@ -60,6 +60,7 @@ public:
         plucker.Init();
         pulseFilter.Init();
         strength = 0.0f;
+        lastPosition = -1.0f; rested = 0; stepped = 0.0f;
         heard = wanted60 = natural60 = 0.0f; damped = 1.0f;
         random = stmlib::Random::kSeed;
         std::fill (std::begin (in), std::end (in), 0.0f);
@@ -90,6 +91,13 @@ public:
         patch.position = clamp01 (p.position);
         const float off = patch.position - 0.5f, distance = std::abs (off);
         if (model == kModal && p.stereo == 1 && distance < kHole) patch.position = 0.5f + (off < 0.0f ? -kHole : kHole);
+        {   // 3: where it rests for 150 ms inside the hole, position glides to the nearer edge in about 100 ms, and back as soon as it moves
+            const bool moving = std::abs (patch.position - lastPosition) > 1.0e-5f;      // 0.02 a second
+            lastPosition = patch.position;
+            rested = moving ? 0 : std::min (rested + 1, kRest);
+            stepped += 0.005f * ((model == kModal && p.stereo == 3 && distance < kRestHole && rested >= kRest ? 1.0f : 0.0f) - stepped);
+            if (distance < kRestHole && stepped > 1.0e-4f) patch.position += stepped * (0.5f + (off < 0.0f ? -kRestHole : kRestHole) - patch.position);
+        }
         const float fillT = model == kModal && p.stereo == 2 && distance < kHole ? 0.5f * (1.0f + std::cos (3.14159265f * distance / kHole)) : 0.0f;
         rings::PerformanceState state;
         const bool struck = p.strum != 0 && hits >= 0 && p.hits != hits;
@@ -166,7 +174,11 @@ private:
     rings::Plucker plucker;
     stmlib::Svf pulseFilter;
     float strength = 0.0f;
-    static constexpr float kHole = 0.04f;      // half the width of position's dead centre in the modal model
+    static constexpr float kHole = 0.04f;      // half the width of position's dead centre in the modal model, as auditioned
+    static constexpr float kRestHole = 0.06f;  // and where it is stepped over at rest: there the outputs are within 24 dB wherever brightness is 0.25 or more (docs/p1/RINGS-R7.md)
+    static constexpr int kRest = 300;          // blocks: 150 ms
+    float lastPosition = -1.0f, stepped = 0.0f;
+    int rested = 0;
     float filled = 0.0f;
     int fill = 0, model = -1, hits = -1;      // hits: -1 until the first block has seen the count
 };

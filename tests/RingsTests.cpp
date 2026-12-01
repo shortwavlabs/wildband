@@ -615,7 +615,7 @@ static void blockInvariance()      // RP-04
                 if (at == *pending)
                 {
                     const unsigned what = (*rng)() % 8;
-                    if (what < 3) { c.model = (int) ((*rng)() % 3); c.dissolve = (int) ((*rng)() % 5); c.stereo = (int) ((*rng)() % 3); c.strum = (int) ((*rng)() % 3); c.staging = (int) ((*rng)() % 2); c.decay = (int) ((*rng)() % 2); c.drift = (int) ((*rng)() % 3); }
+                    if (what < 3) { c.model = (int) ((*rng)() % 3); c.dissolve = (int) ((*rng)() % 5); c.stereo = (int) ((*rng)() % 4); c.strum = (int) ((*rng)() % 3); c.staging = (int) ((*rng)() % 2); c.decay = (int) ((*rng)() % 2); c.drift = (int) ((*rng)() % 3); }
                     else if (what < 6) c.p[(*rng)() % kNumParams] = u();
                     else if (what == 6) c.room = { u(), u(), u() };
                     else { c.mode = (Mode) ((*rng)() % 3); if ((*rng)() % 4 == 0) e.panic(); }
@@ -1027,6 +1027,21 @@ static void strike()
     auto rises = [&] (const std::function<double (float)>& f) { const double a = f (0.25f), b = f (0.5f), c = f (1.0f); return std::min (b - a, c - b); };
     check (rises ([&] (float v) { return engine (2, v, 0.8f, 1.0f); }) > 2.0, "strum 2: DEPTH 0.25, 0.5, 1.0: each louder (smallest rise " + num (rises ([&] (float v) { return engine (2, v, 0.8f, 1.0f); }), 1) + " dB)");
     check (rises ([&] (float v) { return engine (2, 1.0f, v, 1.0f); }) > 2.0, "strum 2: COUPLE 0.25, 0.5, 1.0: each louder (smallest rise " + num (rises ([&] (float v) { return engine (2, 1.0f, v, 1.0f); }), 1) + " dB)");
+    auto rising = [] (float peak)      // 0.4 for 1 ms, then the peak: what the hit is worth is its peak, not where it crossed the threshold
+    {
+        auto c = ringsControls();
+        Graph g;
+        g.connect (kRoomActivityOut, kResExciteIn);
+        c.plan = RoutingPlan::fromGraph (g);
+        c.strum = 2; c.p[kCouple] = 0.8f;
+        auto e = std::make_unique<Engine>();
+        e->prepare (48000.0);
+        const Buf zero (48, 0.0f);
+        Buf l (48), r (48);
+        for (int b = 0; b < 200; ++b) { c.room = { 0.0f, b == 100 ? 0.4f : b > 100 && b < 120 ? peak : 0.0f, 0.0f }; e->process (zero.data(), zero.data(), zero.data(), l.data(), r.data(), 48, c); }
+        return (double) e->resonator().velocity;
+    };
+    check (std::abs (rising (1.0f) - 0.8) < 0.01 && std::abs (rising (0.5f) - 0.4) < 0.01, "strum 2: a hit's strength is its peak in its first 4 ms, times COUPLE (" + num (rising (1.0f)) + ", " + num (rising (0.5f)) + ")");
     check (engine (2, 1.0f, 0.8f, 1.0f) - engine (2, 1.0f, 0.8f, 0.5f) > 2.0, "strum 2: a hit of 1.0 is louder than one of 0.5 (" + num (engine (2, 1.0f, 0.8f, 1.0f) - engine (2, 1.0f, 0.8f, 0.5f), 1) + " dB)");
 }
 
@@ -1135,9 +1150,104 @@ static void feedbackDrift()
     }
 }
 
+// R7: the modal centre, stepped over only while position rests there (stereo 3)
+static void centre()
+{
+    std::printf ("R7 modal centre: as upstream in motion, stepped over at rest\n");
+    const Buf x = broadcastLike (48000 * 6, 51);
+    auto render = [&] (int stereo, const std::function<float (size_t)>& position, int model = 0)
+    {
+        Path p;
+        p.prepare (48000.0);
+        auto q = params (model, 48.0f, 0.4f, 0.6f, 0.7f, 0.0f);
+        q.stereo = stereo;
+        Stereo y { Buf (x.size()), Buf (x.size()) };
+        for (size_t i = 0; i < x.size(); ++i) { q.position = position (i); p.process (x[i], y.l[i], y.r[i], q); }
+        return y;
+    };
+    auto difference = [] (const Stereo& a, const Stereo& b, size_t from, size_t to) { float m = 0; for (size_t i = from; i < to; ++i) m = std::max ({ m, std::abs (a.l[i] - b.l[i]), std::abs (a.r[i] - b.r[i]) }); return m; };
+    auto through = [] (size_t i) { return 0.3f + 0.4f * (float) i / (48000.0f * 6.0f); };                                     // 0.3 to 0.7 in 6 s
+    check (difference (render (3, through), render (0, through), 0, x.size()) == 0.0f, "moving through the centre (0.07 a second): upstream's, sample for sample");
+    auto elsewhere = [] (size_t) { return 0.3f; };
+    check (difference (render (3, elsewhere), render (0, elsewhere), 0, x.size()) == 0.0f, "at rest elsewhere: upstream's, sample for sample");
+    for (int model : { 1, 2 }) check (difference (render (3, [] (size_t) { return 0.5f; }, model), render (0, [] (size_t) { return 0.5f; }, model), 0, x.size()) == 0.0f, std::string (kModels[model]) + ": not touched");
+    for (float rest : { 0.5f, 0.47f, 0.53f })
+    {
+        auto stays = [=] (size_t) { return rest; };
+        const auto up = render (0, stays), at = render (3, stays);
+        auto balanceOf = [] (const Stereo& y) { return db (rmsOf (y.l, 96000)) - db (rmsOf (y.r, 96000)); };
+        const auto edge = render (0, [=] (size_t) { return rest < 0.5f ? 0.44f : 0.56f; });
+        check (std::abs (balanceOf (at)) < 24.0 && std::abs (balanceOf (at) - balanceOf (edge)) < 0.5, "at rest at " + num (rest) + ": the nearer edge's balance (" + num (balanceOf (at), 1) + " dB; upstream there " + num (balanceOf (up), 1) + ")");
+    }
+    // arriving, resting, leaving: no step that upstream's own movement does not have
+    auto visit = [] (size_t i) { const float t = (float) i / 48000.0f; return t < 1.0f ? 0.3f + 0.2f * t : t < 4.0f ? 0.5f : 0.5f + 0.1f * (t - 4.0f); };
+    const auto up = render (0, visit), at = render (3, visit);
+    check (steepest (at.l, 100, x.size()) < steepest (up.l, 100, x.size()) + 0.01f && steepest (at.r, 100, x.size()) < steepest (render (0, [] (size_t) { return 0.56f; }).r, 100, x.size()) + 0.01f, "arriving, resting 3 s and leaving: no step");
+    check (difference (at, up, 48000 * 5 + 24000, x.size()) < 0.05f, "half a second after it moves again it is where upstream is, but for what still rings (" + num (difference (at, up, 48000 * 5 + 24000, x.size()), 4) + ")");
+}
+static void destinations()      // RP-13
+{
+    std::printf ("RP-13 every destination, per model\n");
+    static const char* const names[] = { "PITCH", "SHAPE", "TONE", "STRIKE", "DRIFT", "FEEDBACK" };
+    static const int inputs[] = { kResPitchIn, kResShapeIn, kResDampIn, kResExciteIn, kResDriftIn, kResFeedbackIn };
+    const Buf x = broadcastLike (48000 * 2, 61), steady = sine (48000.0, 220.0, 2.0, 0.2);
+    struct Result { Stereo y; RingsPath::Params told; };
+    auto run = [&] (const Buf& in, int model, const std::function<void (Controls&, Graph&)>& set, const std::function<void (size_t, Controls&)>& as = {})
+    {
+        auto c = ringsControls (model);
+        c.p[kCouple] = 0.8f; c.p[kFeedback] = 0.5f; c.p[kDrift] = 0.4f; c.p[kShape] = 0.5f; c.p[kTone] = 0.5f;
+        Graph g;
+        g.connect (kRadioAudioOut, kResAudioIn);
+        c.room = { 0.6f, 0.0f, 0.0f };
+        set (c, g);
+        c.plan = RoutingPlan::fromGraph (g);
+        auto e = std::make_unique<Engine>();
+        e->prepare (48000.0);
+        Result r { { Buf (in.size()), Buf (in.size()) }, {} };
+        for (size_t a = 0; a + 48 <= in.size(); a += 48) { if (as) as (a, c); e->process (&in[a], &in[a], &in[a], &r.y.l[a], &r.y.r[a], 48, c); }
+        r.told = e->resonator();
+        return r;
+    };
+    auto same = [] (const Result& a, const Result& b) { return a.y.l == b.y.l && a.y.r == b.y.r; };
+    struct Setting { const char* name; int strum, stereo, decay, drift; };
+    static const Setting settings[] = { { "gates' configuration", 0, 0, 0, 0 }, { "what is played", 1, 1, 0, 0 }, { "R7's alternatives", 2, 3, 1, 2 }, { "R7's alternatives, DRIFT as movement", 2, 3, 1, 1 } };
+    for (const auto& s : settings)
+        for (int model = 0; model < 3; ++model)
+        {
+            auto with = [&] (Controls& c) { c.strum = s.strum; c.stereo = s.stereo; c.decay = s.decay; c.drift = s.drift; };
+            const auto none = run (x, model, [&] (Controls& c, Graph&) { with (c); });
+            std::string zero, couple, silent, sign, click;
+            for (int d = 0; d < 6; ++d)
+            {
+                auto cable = [&] (float depth, float coupleAt, float source) { return run (x, model, [&] (Controls& c, Graph& g) { with (c); g.connect (d == 3 ? kRoomActivityOut : kRoomLevelOut, inputs[d], depth); c.p[kCouple] = coupleAt; c.room = { source, source, source }; }); };
+                if (! same (cable (0.0f, 0.8f, 0.6f), none)) zero += std::string (" ") + names[d];
+                if (! same (cable (1.0f, 0.0f, 0.6f), run (x, model, [&] (Controls& c, Graph&) { with (c); c.p[kCouple] = 0.0f; }))) couple += std::string (" ") + names[d];
+                for (float depth : { -1.0f, 0.5f, 1.0f }) if (! same (cable (depth, 0.8f, 0.0f), none)) { silent += std::string (" ") + names[d]; break; }
+                auto seen = [&] (const Result& r) { return (double) (d == 0 ? r.told.note : d == 1 ? r.told.structure : d == 2 ? r.told.brightness : d == 3 ? r.told.drive : d == 4 ? r.told.position : r.told.damping); };
+                if (! (d == 4 && s.drift == 1))      // (movement has no place of its own: its speed is checked with DRIFT)
+                {
+                    const auto down = cable (-1.0f, 0.8f, 0.6f), half = cable (0.5f, 0.8f, 0.6f), up = cable (1.0f, 0.8f, 0.6f);
+                    const bool moves = d == 4 && s.drift == 2;
+                    if (! moves && ! (seen (down) < seen (none) - 1e-4 && seen (none) < seen (half) - 1e-4 && seen (half) < seen (up) - 1e-4)) sign += std::string (" ") + names[d];
+                    if (same (up, none) || same (down, none)) sign += std::string (" ") + names[d] + "(inaudible)";
+                }
+                // the depth jumps between -1 and +1 every 25 ms, on a steady tone
+                auto flips = [&] (bool flip) { return run (steady, model, [&] (Controls& c, Graph& g) { with (c); c.strum = 0; g.connect (kRoomLevelOut, inputs[d], 0.3f); }, [&] (size_t at, Controls& c) { if (flip) { Graph g; g.connect (kRadioAudioOut, kResAudioIn); g.connect (kRoomLevelOut, inputs[d], (at / 1200) % 2 ? 1.0f : -1.0f); c.plan = RoutingPlan::fromGraph (g); } }); };
+                const auto still = flips (false), moved = flips (true);
+                const float step = std::max (steepest (moved.y.l, 4800, x.size()), steepest (moved.y.r, 4800, x.size())), base = std::max (steepest (still.y.l, 4800, x.size()), steepest (still.y.r, 4800, x.size()));
+                if (step > base + 0.03f) click += std::string (" ") + names[d] + " " + num (step, 3);
+            }
+            const std::string who = std::string (kModels[model]) + ", " + s.name + ": ";
+            check (zero.empty(), who + "depth 0 is neutral" + zero);
+            check (couple.empty(), who + "COUPLE 0 is neutral" + couple);
+            check (silent.empty(), who + "a source that reads zero is neutral at any depth" + silent);
+            check (sign.empty(), who + "depths -1, 0, 0.5, 1 act in order" + sign);
+            check (click.empty(), who + "depth flipped every 25 ms: no click" + click);
+        }
+}
 static void balance()
 {
-    std::printf ("RP-19 balance, mono and character, registered fixture (5 s): as auditioned (0), stepped over (1), filled (2)\n");
+    std::printf ("RP-19 balance, mono and character, registered fixture (5 s): as auditioned (0), stepped over (1), filled (2), stepped over at rest (3)\n");
     Buf x (48000 * 5);
     { std::mt19937 g (5); std::uniform_real_distribution<float> u (-0.4f, 0.4f); for (size_t i = 0; i < x.size(); ++i) x[i] = (i % 48000) < 24000 ? u (g) : 0.0f; }
     struct Energy { double l = 0, r = 0, m = 0, s = 0; };
@@ -1149,7 +1259,7 @@ static void balance()
     {
         std::vector<bool> dropout (625, false);
         double widthBefore = 0;
-        for (int option = 0; option < (model == 0 ? 3 : 1); ++option)                  // the alternatives touch the modal model only
+        for (int option = 0; option < (model == 0 ? 4 : 1); ++option)                  // the alternatives touch the modal model only
         {
             std::vector<RingsVoice::Params> ps;
             for (float a : grid) for (float b : grid) for (float c : grid) for (float d : grid) { ps.push_back (params (model, 48.0f, a, b, c, d)); ps.back().stereo = option; }
@@ -1160,7 +1270,7 @@ static void balance()
             {
                 const auto& e = es[k];
                 const double bal = std::abs (dbOf (e.l) - dbOf (e.r));
-                if (bal > 24.0) { ++beyond; if (ps[k].position == 0.5f) ++centre; if (option == 0) dropout[k] = true; if (option == 2 || (option == 0 && ps[k].position != 0.5f)) std::printf ("        (listed for the owner) %s, option %d: structure %.2f brightness %.2f damping %.2f position %.2f: %.1f dB, loudest channel %.1f dBFS\n", kModels[model], option, (double) ps[k].structure, (double) ps[k].brightness, (double) ps[k].damping, (double) ps[k].position, bal, dbOf (std::max (e.l, e.r) / (double) x.size())); }
+                if (bal > 24.0) { ++beyond; if (ps[k].position == 0.5f) ++centre; if (option == 0) dropout[k] = true; if (option >= 2 || (option == 0 && ps[k].position != 0.5f)) std::printf ("        (listed for the owner) %s, option %d: structure %.2f brightness %.2f damping %.2f position %.2f: %.1f dB, loudest channel %.1f dBFS\n", kModels[model], option, (double) ps[k].structure, (double) ps[k].brightness, (double) ps[k].damping, (double) ps[k].position, bal, dbOf (std::max (e.l, e.r) / (double) x.size())); }
                 worst = std::max (worst, bal);
                 mono = std::min (mono, dbOf (e.m) - dbOf (e.l + e.r));
             }
@@ -1739,6 +1849,8 @@ int main (int argc, char** argv)
     if (argc > 1 && std::string (argv[1]) == "--rp21") { filterFigures(); clipLevels(); const auto h = hardestClip(); rp21 (h.first, h.second); return 0; }
     if (argc > 1 && std::string (argv[1]) == "--strike") { strum(); strike(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--feedback-drift") { feedbackDrift(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
+    if (argc > 1 && std::string (argv[1]) == "--centre") { centre(); balance(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
+    if (argc > 1 && std::string (argv[1]) == "--destinations") { destinations(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--levels") { gainStaging(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--original-criterion") { originalCriterion(); return 0; }
     randomState();
@@ -1752,6 +1864,8 @@ int main (int argc, char** argv)
     strum();
     strike();
     feedbackDrift();
+    centre();
+    destinations();
     balance();
     gainStaging();
     cost();

@@ -220,7 +220,7 @@ struct Controls
     int model = 0;         // the resonator: 0 = modal, 1 = sympathetic strings, 2 = inharmonic string (RingsVoice::Model)
     // LAB, until the owner has chosen by ear (docs/p1/RINGS-R6.md):
     int dissolve = 0;      // where DISSOLVE is: 0 = nowhere, 1 = instead of the resonator, 2 = before it, 3 = after it, 4 = half of 2 and half of 3. Anything else counts as nowhere
-    int stereo = 0;        // the modal model near DRIFT's centre, where upstream's right output is silent: 0 = as upstream, 1 = step over it, 2 = fill it
+    int stereo = 0;        // the modal model near DRIFT's centre, where upstream's right output is silent: 0 = as upstream, 1 = step over it, 2 = fill it, 3 = step over it only while it rests there
     int strum = 0;         // what a hit in STRIKE adds: 0 = nothing, 1 = upstream's pluck, 2 = the same pluck beside the broadcast, which then sounds as without it, as strong as the hit, its DEPTH and COUPLE
     int decay = 0;         // FEEDBACK in the sympathetic strings, whose decay upstream keeps near 10 s: 0 = as auditioned, 1 = it damps them
     int drift = 0;         // what DRIFT is in the resonator: 0 = its position, as auditioned, 1 = movement around a fixed position, 2 = a position that moves
