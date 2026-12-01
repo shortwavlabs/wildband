@@ -30,6 +30,7 @@ static std::atomic<int> allocs { 0 };
 static pthread_t watched;
 static void countAllocs (uint32_t type, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uint32_t) { if ((type & 2) != 0 && pthread_equal (pthread_self(), watched)) ++allocs; }
 
+static Buf noiseBuf (size_t n, float a, unsigned seed) { Buf x (n); std::mt19937 g (seed); std::uniform_real_distribution<float> u (-a, a); for (auto& v : x) v = u (g); return x; }
 static Buf broadcastLike (size_t n, unsigned seed)       // bursts and gaps; what the string model's noise then colours
 {
     Buf x (n);
@@ -270,9 +271,10 @@ struct Products
             else if (level > high) { high = level; highHz = f; highFrom = hz; }
         }
     }
-    void report (const std::string& who) const
+    void report (const std::string& who, bool agreed) const
     {
-        check (low < -80.0, who + ": nothing above " + num (low, 1) + " dB lands at or below " + num (edge / 1000.0, 1) + " kHz (" + num (lowFrom, 0) + " -> " + num (lowHz, 0) + " Hz)");
+        if (! agreed) std::printf ("        (not an agreed rate, reported) %s: at most %.1f dB at or below %.1f kHz\n", who.c_str(), low, edge / 1000.0);
+        else check (low < -80.0, who + ": nothing above " + num (low, 1) + " dB lands at or below " + num (edge / 1000.0, 1) + " kHz (" + num (lowFrom, 0) + " -> " + num (lowHz, 0) + " Hz)");
         std::printf ("        (above it, in the transition band: at most %.1f dB, %.0f -> %.0f Hz)\n", high, highFrom, highHz);
     }
 };
@@ -427,7 +429,7 @@ static void rateParity()      // RP-03
             noisy (path);
             all.add (through (path, sine (fs, hz, 8192.0 / fs, 0.5), params (0, 48, 0.3f, 0.5f, 0.5f, 0.3f)).l, fs, hz);
         }
-        all.report (num (fs / 1000.0, 3) + " kHz, any input up to " + num (0.4995 * fs / 1000.0, 1) + " kHz");
+        all.report (num (fs / 1000.0, 3) + " kHz, any input up to " + num (0.4995 * fs / 1000.0, 1) + " kHz", fs != 32000.0 && fs != 44056.0 && fs != 47952.0);
     }
     for (double to : { 44100.0, 44056.0, 32000.0 })      // Rings' own output, up to 24 kHz, at the rates that cannot carry it
     {
@@ -440,7 +442,97 @@ static void rateParity()      // RP-03
             for (float v : sine (48000.0, hz, 8192.0 / to, 0.5)) { r.push ({ v }); while (r.ready()) y.push_back (r.next()[0]); }
             all.add (y, to, hz);
         }
-        all.report ("Rings at 48 kHz into " + num (to / 1000.0, 3) + " kHz, any output of Rings up to 24 kHz");
+        all.report ("Rings at 48 kHz into " + num (to / 1000.0, 3) + " kHz, any output of Rings up to 24 kHz", to == 44100.0);
+    }
+}
+
+// ---- what Rings really puts above 20 kHz, and what becomes of it (R3 review: the ultrasonic side of RP-03 is measured, not assumed harmless)
+static double bandPower (const Buf& x, double fs, double lo, double hi)      // mean square between lo and hi Hz, Hann, without the ends (a cut there is not a product)
+{
+    const size_t skip = x.size() / 8, len = x.size() - 2 * skip, size = pow2 (len);
+    const auto a = spectrum (x, skip, len, true, size);
+    double e = 0;
+    for (size_t i = (size_t) (lo * (double) size / fs); i < size / 2 && (double) i < hi * (double) size / fs; ++i) e += 2.0 * std::norm (a[i]);
+    return e * (8.0 / 3.0) / ((double) size * (double) len);
+}
+static Buf onlyBand (const Buf& x, double fs, double lo, double hi)          // brick wall, linear phase (FFT)
+{
+    auto a = spectrum (x, 0, x.size(), false, pow2 (2 * x.size()));
+    const double step = fs / (double) a.size();
+    for (size_t i = 0; i < a.size(); ++i) { const double f = step * (double) std::min (i, a.size() - i); if (f < lo || f > hi) a[i] = 0.0; }
+    fft (a, true);
+    Buf y (x.size());
+    for (size_t i = 0; i < x.size(); ++i) y[i] = (float) (a[i].real() / (double) a.size());
+    return y;
+}
+static Buf convert (const Buf& x, int from, int to) { Resampler<1> r; r.prepare (from, to); Buf y; for (float v : x) { r.push ({ v }); while (r.ready()) y.push_back (r.next()[0]); } return y; }
+static Buf clipped (const Buf& x, float gain) { Buf y (x.size()); for (size_t i = 0; i < x.size(); ++i) y[i] = Engine::kCeiling * std::tanh (gain * x[i] / Engine::kCeiling); return y; }      // the one nonlinear stage after Rings today
+
+static void ultrasonic()
+{
+    std::printf ("RP-03 (review) what the three models put above 20 kHz, at 48 kHz: the loudest of 180 settings each, dB below that setting's own output up to 20 kHz\n");
+    const size_t n = 1 << 16;
+    Buf white = noiseBuf (n, 0.4f, 21), hiss (n);
+    { StaticSource st; st.prepare (48000.0); for (auto& v : hiss) v = st.next(); }
+    static const float st[] = { 0.05f, 0.25f, 0.5f, 0.75f, 0.95f }, br[] = { 0.3f, 0.6f, 1.0f }, da[] = { 0.3f, 0.6f, 0.95f }, po[] = { 0.1f, 0.3f, 0.6f, 0.9f };
+    for (int model = 0; model < 3; ++model)
+        for (int source = 0; source < 2; ++source)
+        {
+            struct Worst { double high = -300, top = -300, level = 0; RingsVoice::Params p; } worst;
+            double mean = 0, landed = -300, image = -300, inter = -300, whole = -300;
+            int count = 0;
+            for (float a : st) for (float b : br) for (float c : da) for (float d : po)
+            {
+                RingsVoice v;
+                const auto p = params (model, 84.0f, a, b, c, d);          // C6, the top of PITCH
+                Buf l (n), r (n);
+                for (size_t i = 0; i < n; ++i) v.process ((source == 0 ? white : hiss)[i], l[i], r[i], p);
+                for (const Buf* y : { &l, &r })
+                {
+                    const double low = bandPower (*y, 48000.0, 20.0, 20000.0);
+                    if (low < 1.0e-9) continue;
+                    const double high = 10.0 * std::log10 (bandPower (*y, 48000.0, 20000.0, 24000.0) / low + 1e-30), top = 10.0 * std::log10 (bandPower (*y, 48000.0, 22050.0, 24000.0) / low + 1e-30);
+                    mean += top; ++count;
+                    if (top > worst.top) { worst.top = top; worst.p = p; worst.level = 10.0 * std::log10 (low); }
+                    worst.high = std::max (worst.high, high);
+                }
+            }
+            // the worst setting, through the converters
+            RingsVoice v;
+            Buf l (n), r (n);
+            for (size_t i = 0; i < n; ++i) v.process ((source == 0 ? white : hiss)[i], l[i], r[i], worst.p);
+            const Buf& y = bandPower (l, 48000.0, 22050.0, 24000.0) > bandPower (r, 48000.0, 22050.0, 24000.0) ? l : r;
+            const double low = bandPower (y, 48000.0, 20.0, 20000.0);
+            const Buf above = convert (onlyBand (y, 48000.0, 22050.0, 24000.0), 48000, 44100);      // all of this is alias
+            landed = 10.0 * std::log10 (bandPower (above, 44100.0, 20000.0, 22050.0) / low + 1e-30);
+            const double audible = 10.0 * std::log10 (bandPower (above, 44100.0, 20.0, 20000.0) / low + 1e-30);
+            image = 10.0 * std::log10 (bandPower (convert (y, 48000, 96000), 96000.0, 24000.0, 48000.0) / low + 1e-30);
+            // the safety clip, driven to an RMS of 0.7 (full scale 0.89): how much of what is heard below 19.5 kHz comes from alias and image (against the same
+            // signal converted without them), and how much from everything above 20 kHz, most of which is Rings' own sound
+            for (int to : { 44100, 96000 })
+            {
+                const float gain = (float) (0.7 / std::sqrt (low));
+                const Buf real = convert (y, 48000, to), clean = to == 44100 ? convert (onlyBand (y, 48000.0, 0.0, 22050.0), 48000, to) : onlyBand (real, to, 0.0, 24000.0);
+                const Buf hot = clipped (real, gain), ref = clipped (clean, gain), dark = clipped (convert (onlyBand (y, 48000.0, 0.0, 20000.0), 48000, to), gain);
+                Buf d1 (hot.size()), d2 (hot.size());
+                for (size_t i = 0; i < d1.size(); ++i) { d1[i] = hot[i] - ref[i]; d2[i] = hot[i] - dark[i]; }
+                const double heard = bandPower (ref, to, 20.0, 19500.0);
+                inter = std::max (inter, 10.0 * std::log10 (bandPower (d1, to, 20.0, 19500.0) / heard + 1e-30));
+                whole = std::max (whole, 10.0 * std::log10 (bandPower (d2, to, 20.0, 19500.0) / heard + 1e-30));
+            }
+            std::printf ("        %-12s %-12s 20-24 kHz %6.1f dB, 22.05-24 kHz %6.1f dB (mean %6.1f; at level %5.1f dB; structure %.2f brightness %.1f damping %.2f position %.1f)\n", kModels[model], source == 0 ? "white noise" : "tuner static",
+                         worst.high, worst.top, mean / std::max (1, count), worst.level, (double) worst.p.structure, (double) worst.p.brightness, (double) worst.p.damping, (double) worst.p.position);
+            std::printf ("          at 44.1 kHz its alias: %.1f dB at 20-22.05 kHz, %.1f dB up to 20 kHz; at 96 kHz its image above 24 kHz: %.1f dB; through the safety clip at full scale, below 19.5 kHz: %.1f dB from alias and image, %.1f dB from everything above 20 kHz\n", landed, audible, image, inter, whole);
+            check (audible < -80.0, std::string (kModels[model]) + ", " + (source == 0 ? "white noise" : "tuner static") + ": the alias of Rings' real output at or below 20 kHz is " + num (audible, 1) + " dB of its output");
+        }
+    for (double fs : { 88200.0, 96000.0, 192000.0 })      // the other way: what static (noise up to the top of the device's band) folds into Rings
+    {
+        StaticSource st2; st2.prepare (fs);
+        Buf x (n);
+        for (auto& q : x) q = st2.next();
+        const Buf folded = convert (onlyBand (x, fs, 24000.0, fs), (int) fs, 48000);
+        const double low = bandPower (x, fs, 20.0, 20000.0), audible = 10.0 * std::log10 (bandPower (folded, 48000.0, 20.0, 20000.0) / low + 1e-30);
+        check (audible < -80.0, num (fs / 1000.0, 1) + " kHz: tuner static above 24 kHz folds into Rings' input at " + num (10.0 * std::log10 (bandPower (folded, 48000.0, 20000.0, 24000.0) / low + 1e-30), 1) + " dB above 20 kHz and " + num (audible, 1) + " dB at or below it");
     }
 }
 
@@ -462,7 +554,6 @@ static Stereo runEngine (Engine& e, const Buf& x, const Buf& local, int block, c
     }
     return y;
 }
-static Buf noiseOf (size_t n, float a, unsigned seed) { Buf x (n); std::mt19937 g (seed); std::uniform_real_distribution<float> u (-a, a); for (auto& v : x) v = u (g); return x; }
 
 static void blockInvariance()      // RP-04
 {
@@ -470,7 +561,7 @@ static void blockInvariance()      // RP-04
     for (double fs : kRates)
     {
         const size_t n = (size_t) (fs * 2.5);
-        const auto x = noiseOf (n, 0.3f, 9), local = noiseOf (n, 0.2f, 10);
+        const auto x = noiseBuf (n, 0.3f, 9), local = noiseBuf (n, 0.2f, 10);
         auto script = [&]
         {
             auto rng = std::make_shared<std::mt19937> (77);
@@ -515,7 +606,7 @@ static void alignment()      // RP-05
         const size_t n = (size_t) (fs * 1.2) / 64 * 64;
         auto x = Partials (60, 100.0, 9000.0, 0.02, 11).render (fs, 1.2, [] (double) { return 1.0; });
         x.resize (n);
-        const Buf local = noiseOf (n, 0.02f, 12);
+        const Buf local = noiseBuf (n, 0.02f, 12);
         Engine probe;
         probe.prepare (fs);
         const int late = probe.latency();
@@ -623,7 +714,7 @@ static void alignment()      // RP-05
                 Engine e;
                 e.prepare (fs);
                 Buf l (2048), r (2048);
-                const auto loud = noiseOf (2048, 0.4f, 5);
+                const auto loud = noiseBuf (2048, 0.4f, 5);
                 const Buf quiet (2048, 0.0f);
                 for (int k = 0; k < (int) (fs * 0.8 / 2048); ++k) e.process (loud.data(), loud.data(), loud.data(), l.data(), r.data(), 2048, ringsControls (from));
                 sounded = sounded && rmsOf (l) > 1.0e-4;
@@ -636,7 +727,7 @@ static void alignment()      // RP-05
             Path used, fresh;
             used.prepare (fs); fresh.prepare (fs);
             const auto p = stringParams();
-            through (used, noiseOf (7001, 0.4f, 8), p);
+            through (used, noiseBuf (7001, 0.4f, 8), p);
             used.reset();
             const auto a = through (used, x, p), b = through (fresh, x, p);
             check (a.l == b.l && a.r == b.r, who + "a reset path is a new path, bit for bit");
@@ -647,7 +738,7 @@ static void alignment()      // RP-05
     {
         auto e = std::make_unique<Engine>();
         e->prepare (fs);
-        const auto x = noiseOf (64, 0.4f, 5);
+        const auto x = noiseBuf (64, 0.4f, 5);
         int during = -1;
         std::thread t ([&] { Buf l (64), r (64); Controls c = ringsControls (3); watched = pthread_self(); allocs = 0; malloc_logger = countAllocs;
             for (int b = 0; b < 3000; ++b) { c.voice = (b / 40) % 6; c.p[b % kNumParams] = (float) (b % 17) / 16.0f; e->process (x.data(), x.data(), x.data(), l.data(), r.data(), 64, c); if (b % 700 == 699) e->panic(); }
@@ -667,7 +758,7 @@ static void cost()      // not a gate (RP-16 is, on the device): where the time 
         {
             Path path;
             path.prepare (fs);
-            const auto x = noiseOf ((size_t) (fs * 2), 0.3f, 4);
+            const auto x = noiseBuf ((size_t) (fs * 2), 0.3f, 4);
             timespec a, b;
             clock_gettime (CLOCK_MONOTONIC, &a);
             const auto y = through (path, x, params (model, 48, 0.6f, 0.7f, 0.7f, 0.3f));
@@ -678,11 +769,37 @@ static void cost()      // not a gate (RP-16 is, on the device): where the time 
     }
 }
 
-int main()
+/** RP-03 as first registered: "images and aliases below -80 dB", with no band. The whole transition band, for the record. */
+static void originalCriterion()
 {
+    std::printf ("rate kHz | sine in, Hz | strongest other line, dB | at Hz | where\n");
+    for (double fs : { 44100.0, 88200.0, 96000.0, 192000.0 })
+        for (double hz = 19000.0; hz <= 28000.0 && hz < 0.4995 * fs; hz += 250.0)
+        {
+            Path path;
+            path.prepare (fs);
+            noisy (path);
+            Products one;
+            one.add (through (path, sine (fs, hz, 8192.0 / fs, 0.5), params (0, 48, 0.3f, 0.5f, 0.5f, 0.3f)).l, fs, hz);
+            const bool up = one.high > one.low;
+            std::printf ("%8.1f | %11.0f | %24.1f | %5.0f | %s%s\n", fs / 1000.0, hz, std::max (one.low, one.high), up ? one.highHz : one.lowHz, up ? "above 20 kHz" : "at or below 20 kHz", std::max (one.low, one.high) < -80.0 ? "" : "  NOT MET");
+        }
+    for (double hz = 19000.0; hz < 24000.0; hz += 250.0)
+    {
+        Products one;
+        one.add (convert (sine (48000.0, hz, 8192.0 / 44100.0, 0.5), 48000, 44100), 44100.0, hz);
+        const bool up = one.high > one.low;
+        std::printf ("%s | %11.0f | %24.1f | %5.0f | %s%s\n", "out 44.1", hz, std::max (one.low, one.high), up ? one.highHz : one.lowHz, up ? "above 20 kHz" : "at or below 20 kHz", std::max (one.low, one.high) < -80.0 ? "" : "  NOT MET");
+    }
+}
+
+int main (int argc, char** argv)
+{
+    if (argc > 1 && std::string (argv[1]) == "--original-criterion") { originalCriterion(); return 0; }
     randomState();
     upstreamParity();
     rateParity();
+    ultrasonic();
     blockInvariance();
     alignment();
     cost();

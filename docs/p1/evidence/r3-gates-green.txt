@@ -120,22 +120,44 @@ RP-03 images and aliases
         (above it, in the transition band: at most -42.3 dB, 24250 -> 23754 Hz)
   pass  32.000 kHz: everything but the sine itself, 60 Hz to 14.5 kHz: -96.1 dB (worst at 10000 Hz)
   pass  32.0 kHz: path flat within 0.0003 dB to 13.8 kHz
-  pass  32.000 kHz, any input up to 16.0 kHz: nothing above -95.9 dB lands at or below 14.5 kHz (14000 -> 2000 Hz)
+        (not an agreed rate, reported) 32.000 kHz, any input up to 16.0 kHz: at most -95.9 dB at or below 14.5 kHz
         (above it, in the transition band: at most -96.5 dB, 1250 -> 14750 Hz)
   pass  44.056 kHz: everything but the sine itself, 60 Hz to 20.0 kHz: -98.3 dB (worst at 20000 Hz)
   pass  44.1 kHz: path flat within 0.0002 dB to 19.0 kHz
-  pass  44.056 kHz, any input up to 22.0 kHz: nothing above -98.7 dB lands at or below 20.0 kHz (20000 -> 16056 Hz)
+        (not an agreed rate, reported) 44.056 kHz, any input up to 22.0 kHz: at most -98.7 dB at or below 20.0 kHz
         (above it, in the transition band: at most -98.9 dB, 17000 -> 20944 Hz)
   pass  47.952 kHz: everything but the sine itself, 60 Hz to 20.0 kHz: -97.8 dB (worst at 19000 Hz)
   pass  48.0 kHz: path flat within 0.0001 dB to 19.0 kHz
-  pass  47.952 kHz, any input up to 24.0 kHz: nothing above -97.4 dB lands at or below 20.0 kHz (19750 -> 19703 Hz)
+        (not an agreed rate, reported) 47.952 kHz, any input up to 24.0 kHz: at most -97.4 dB at or below 20.0 kHz
         (above it, in the transition band: at most -43.3 dB, 23750 -> 23797 Hz)
   pass  Rings at 48 kHz into 44.100 kHz, any output of Rings up to 24 kHz: nothing above -93.2 dB lands at or below 20.0 kHz (23500 -> 19601 Hz)
         (above it, in the transition band: at most -27.6 dB, 22250 -> 21851 Hz)
-  pass  Rings at 48 kHz into 44.056 kHz, any output of Rings up to 24 kHz: nothing above -93.2 dB lands at or below 20.0 kHz (23500 -> 19557 Hz)
+        (not an agreed rate, reported) Rings at 48 kHz into 44.056 kHz, any output of Rings up to 24 kHz: at most -93.2 dB at or below 20.0 kHz
         (above it, in the transition band: at most -28.5 dB, 22250 -> 21805 Hz)
-  pass  Rings at 48 kHz into 32.000 kHz, any output of Rings up to 24 kHz: nothing above -93.3 dB lands at or below 14.5 kHz (17500 -> 14500 Hz)
+        (not an agreed rate, reported) Rings at 48 kHz into 32.000 kHz, any output of Rings up to 24 kHz: at most -93.3 dB at or below 14.5 kHz
         (above it, in the transition band: at most -33.6 dB, 16250 -> 15750 Hz)
+RP-03 (review) what the three models put above 20 kHz, at 48 kHz: the loudest of 180 settings each, dB below that setting's own output up to 20 kHz
+        modal        white noise  20-24 kHz  -13.6 dB, 22.05-24 kHz  -34.1 dB (mean  -72.6; at level -10.4 dB; structure 0.50 brightness 0.6 damping 0.95 position 0.6)
+          at 44.1 kHz its alias: -66.7 dB at 20-22.05 kHz, -131.8 dB up to 20 kHz; at 96 kHz its image above 24 kHz: -100.5 dB; through the safety clip at full scale, below 19.5 kHz: -75.4 dB from alias and image, -47.9 dB from everything above 20 kHz
+  pass  modal, white noise: the alias of Rings' real output at or below 20 kHz is -131.8 dB of its output
+        modal        tuner static 20-24 kHz  -26.7 dB, 22.05-24 kHz  -37.8 dB (mean  -81.3; at level -13.2 dB; structure 0.75 brightness 1.0 damping 0.30 position 0.3)
+          at 44.1 kHz its alias: -92.7 dB at 20-22.05 kHz, -144.6 dB up to 20 kHz; at 96 kHz its image above 24 kHz: -59.6 dB; through the safety clip at full scale, below 19.5 kHz: -70.3 dB from alias and image, -42.0 dB from everything above 20 kHz
+  pass  modal, tuner static: the alias of Rings' real output at or below 20 kHz is -144.6 dB of its output
+        sympathetic  white noise  20-24 kHz  -34.8 dB, 22.05-24 kHz  -45.7 dB (mean  -79.6; at level -13.0 dB; structure 0.95 brightness 1.0 damping 0.60 position 0.9)
+          at 44.1 kHz its alias: -79.9 dB at 20-22.05 kHz, -143.0 dB up to 20 kHz; at 96 kHz its image above 24 kHz: -77.9 dB; through the safety clip at full scale, below 19.5 kHz: -87.4 dB from alias and image, -45.2 dB from everything above 20 kHz
+  pass  sympathetic, white noise: the alias of Rings' real output at or below 20 kHz is -143.0 dB of its output
+        sympathetic  tuner static 20-24 kHz  -50.0 dB, 22.05-24 kHz  -59.9 dB (mean  -95.2; at level -12.4 dB; structure 0.95 brightness 1.0 damping 0.30 position 0.9)
+          at 44.1 kHz its alias: -92.5 dB at 20-22.05 kHz, -157.5 dB up to 20 kHz; at 96 kHz its image above 24 kHz: -91.3 dB; through the safety clip at full scale, below 19.5 kHz: -101.7 dB from alias and image, -61.2 dB from everything above 20 kHz
+  pass  sympathetic, tuner static: the alias of Rings' real output at or below 20 kHz is -157.5 dB of its output
+        string       white noise  20-24 kHz  -28.2 dB, 22.05-24 kHz  -37.6 dB (mean  -84.0; at level -13.0 dB; structure 0.95 brightness 1.0 damping 0.60 position 0.9)
+          at 44.1 kHz its alias: -64.5 dB at 20-22.05 kHz, -136.2 dB up to 20 kHz; at 96 kHz its image above 24 kHz: -80.3 dB; through the safety clip at full scale, below 19.5 kHz: -74.8 dB from alias and image, -40.3 dB from everything above 20 kHz
+  pass  string, white noise: the alias of Rings' real output at or below 20 kHz is -136.2 dB of its output
+        string       tuner static 20-24 kHz  -30.7 dB, 22.05-24 kHz  -40.3 dB (mean  -92.3; at level -16.4 dB; structure 0.95 brightness 1.0 damping 0.60 position 0.1)
+          at 44.1 kHz its alias: -67.7 dB at 20-22.05 kHz, -139.3 dB up to 20 kHz; at 96 kHz its image above 24 kHz: -87.1 dB; through the safety clip at full scale, below 19.5 kHz: -76.6 dB from alias and image, -41.0 dB from everything above 20 kHz
+  pass  string, tuner static: the alias of Rings' real output at or below 20 kHz is -139.3 dB of its output
+  pass  88.2 kHz: tuner static above 24 kHz folds into Rings' input at -58.4 dB above 20 kHz and -123.7 dB at or below it
+  pass  96.0 kHz: tuner static above 24 kHz folds into Rings' input at -57.2 dB above 20 kHz and -120.0 dB at or below it
+  pass  192.0 kHz: tuner static above 24 kHz folds into Rings' input at -56.9 dB above 20 kHz and -122.0 dB at or below it
 RP-04 host blocks: identical sample-positioned controls, voices, modes, PANIC
   pass  44.1 kHz: it sounds
   pass  44.1 kHz, blocks of 64: the resampler always has its next sample
@@ -262,9 +284,9 @@ RP-07 no allocation with the resamplers, on a thread that has never run the engi
   pass  44.1 kHz: 0 allocations in 3000 blocks with voice changes and PANIC
   pass  96.0 kHz: 0 allocations in 3000 blocks with voice changes and PANIC
 cost of the Rings path alone, ns per device sample (modal / sympathetic / string), synthetic
-         44.1 kHz:   86.5  100.3   70.1
-         48.0 kHz:   43.1   57.4   30.2
-         88.2 kHz:   60.0   67.7   52.9
-         96.0 kHz:   59.8   66.2   52.9
-        192.0 kHz:   48.8   52.4   45.5
-237 checks, 0 failed
+         44.1 kHz:   84.5  103.2   70.8
+         48.0 kHz:   42.8   57.5   30.7
+         88.2 kHz:   60.4   68.9   53.8
+         96.0 kHz:   59.6   67.9   54.1
+        192.0 kHz:   48.8   53.0   45.6
+241 checks, 0 failed
