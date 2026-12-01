@@ -218,14 +218,15 @@ struct Controls
     float gap = 0.0f;      // Radio::tuneGap: 0 = the station is playing, 1 = the receiver is fetching the one just asked for
     int request = 0;       // Radio::request: changes with every station request, so each one gets its own static
     int model = 0;         // the resonator: 0 = modal, 1 = sympathetic strings, 2 = inharmonic string (RingsVoice::Model)
-    // LAB, until the owner has chosen by ear (docs/p1/RINGS-R6.md):
-    int dissolve = 0;      // where DISSOLVE is: 0 = nowhere, 1 = instead of the resonator, 2 = before it, 3 = after it, 4 = half of 2 and half of 3. Anything else counts as nowhere
-    int stereo = 0;        // the modal model near DRIFT's centre, where upstream's right output is silent: 0 = as upstream, 1 = step over it, 2 = fill it, 3 = step over it only while it rests there
-    int strum = 0;         // what a hit in STRIKE adds: 0 = nothing, 1 = upstream's pluck, 2 = the same pluck beside the broadcast, which then sounds as without it, as strong as the hit, its DEPTH and COUPLE
-    int decay = 0;         // FEEDBACK in the sympathetic strings, whose decay upstream keeps near 10 s: 0 = as auditioned, 1 = it damps them
-    int drift = 0;         // what DRIFT is in the resonator: 0 = its position, as auditioned, 1 = movement around a fixed position, 2 = a position that moves
+    // Selectable in every shell and saved (docs/p1/RINGS-R8.md):
+    int dissolve = 0;      // where DISSOLVE is (kNumDissolves): 0 = nowhere, 1 = instead of the resonator, 2 = before it, 3 = after it, 4 = half of 2 and half of 3. Anything else counts as nowhere
+    int decay = 0;         // FEEDBACK in the sympathetic strings, whose own decay upstream keeps near 10 s: 0 = as upstream, 1 = their output is damped with it
+    int drift = 0;         // DRIFT in the resonator: 1 = movement around a fixed position, anything else = its position, which stays
+    // What the instrument plays, not offered as a choice. The values here are what the gates were registered with:
+    int stereo = 0;        // the modal model near DRIFT's centre, where upstream's right output is silent: 1 = step over it, 3 = only while it rests there (LAB), anything else = as upstream
+    int strum = 0;         // what a hit in STRIKE adds: 2 = a pluck beside the broadcast, which sounds as without it, as strong as the hit, its DEPTH and COUPLE; 0 = nothing; 1 = upstream's own pluck
     int staging = 1;       // LAB, for comparison: DISSOLVE's loop after the resonator 0 = as auditioned at R6, 1 = saturating lower (kKneeAfter)
-    static constexpr int kPlayedStereo = 1, kPlayedStrum = 2, kPlayedDissolve = 4;      // what the instrument plays and opens with (docs/p1/OWNER-R7-AUDITION.md); the values above are what the gates were registered with
+    static constexpr int kPlayedStereo = 1, kPlayedStrum = 2, kPlayedDissolve = 4;      // what the instrument plays, and where DISSOLVE is in a new one (docs/p1/OWNER-R7-AUDITION.md)
     int strikeResponse = 0;   // LAB comparison (docs/p0/STRIKE-RESPONSE.md): 0 = Held (the existing behaviour), 1 = Fast, 2 = Organic
     EnvFrame room;         // EnvBus::read
     RoutingPlan plan = RoutingPlan::fromGraph (Graph::defaultPatch());
@@ -583,13 +584,13 @@ private:
         ringsP.damping = clamp01 (pc[kFeedback] + 0.3f * pc[kCouple] * cvIn (kResFeedbackIn));
         // (the decay FEEDBACK gives the modal model, about; at the stop none, and upstream holds)
         ringsP.damp = c.decay == 1 ? std::min (1.0f, 10.0f - 10.0f * ringsP.damping) * 8.33f * std::exp (-6.17f * ringsP.damping) : 0.0f;
-        // DRIFT: a place, a movement, or a place that moves. Its cable moves the place, or makes the movement up to 4 times faster, or slower.
+        // DRIFT: a place, or a movement. Its cable moves the place, or makes the movement up to 4 times faster, or slower.
         const float driftIn = pc[kCouple] * cvIn (kResDriftIn), knob = pc[kDrift];
         const float pace = (0.3f + 2.2f * knob) * (driftIn >= 0.0f ? 1.0f + 3.0f * driftIn : 1.0f / (1.0f - 3.0f * driftIn)) * 2.0f * kPi * (float) kControlInterval / (float) fs;
         wander[0] += 0.13f * pace; if (wander[0] > 2.0f * kPi) wander[0] -= 2.0f * kPi;
         wander[1] += 0.083f * pace; if (wander[1] > 2.0f * kPi) wander[1] -= 2.0f * kPi;
         const float move = std::sin (wander[0] + 0.8f * std::sin (wander[1]));
-        ringsP.position = clamp01 (c.drift == 1 ? 0.3f + 0.28f * knob * move : c.drift == 2 ? knob + 0.12f * std::min (1.0f, 4.0f * knob) * move : knob + 0.5f * pc[kCouple] * cvIn (kResDriftIn));
+        ringsP.position = clamp01 (c.drift == 1 ? 0.3f + 0.28f * knob * move : knob + 0.5f * pc[kCouple] * cvIn (kResDriftIn));
         ringsP.drive = std::min (3.0f, 2.0f * excite);
     }
 

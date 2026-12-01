@@ -1167,14 +1167,11 @@ static void feedbackDrift (bool played)
     check (still.path == 0.0 && std::abs (still.mean - 0.4) < 1e-5, "as auditioned: the knob is the position, which stays");
     const auto none = walk (1, 0.0f, 1.0f, 0.0f), some = walk (1, 0.4f, 1.0f, 0.0f), more = walk (1, 0.9f, 1.0f, 0.0f);
     check (none.path < 1e-6 && some.hi - some.lo > 0.1 && more.hi - more.lo > some.hi - some.lo && more.path > 2.0 * some.path && more.lo >= 0.0 && more.hi <= 1.0, "movement: none at 0, wider and faster with the knob (" + num (some.hi - some.lo) + " wide at 0.4, " + num (more.hi - more.lo) + " at 0.9)");
-    const auto at = walk (2, 0.4f, 1.0f, 0.0f), at0 = walk (2, 0.0f, 1.0f, 0.0f), at1 = walk (2, 1.0f, 1.0f, 0.0f);
-    check (std::abs (at.mean - 0.4) < 0.05 && at.hi - at.lo > 0.1 && at.hi - at.lo < 0.3 && at0.path < 1e-6 && at1.hi <= 1.0, "a position that moves: around the knob (mean " + num (at.mean) + ", " + num (at.hi - at.lo) + " wide), still at 0");
-    for (int kind : { 1, 2 })
-    {
-        const auto fast = walk (kind, 0.4f, 1.0f, 1.0f), slow = walk (kind, 0.4f, -1.0f, 1.0f), neutral = walk (kind, 0.4f, 0.0f, 1.0f), bare = walk (kind, 0.4f, 1.0f, 0.0f);
-        check (fast.path > 2.5 * bare.path && slow.path < bare.path / 2.5 && neutral.path == bare.path, "kind " + std::to_string (kind) + ": its cable moves it faster (" + num (fast.path / bare.path) + " times at full depth), slower when negative (" + num (slow.path / bare.path) + "), not at all at depth 0");
-        check (fast.step < 1.0e-3 && std::max (more.step, at1.step) < 1.0e-3, "kind " + std::to_string (kind) + ": no steps (" + num (fast.step, 6) + " per 16 samples)");
-    }
+    const auto other = walk (2, 0.4f, 1.0f, 0.0f);
+    check (other.path == 0.0 && std::abs (other.mean - 0.4) < 1e-5, "anything else is a position");
+    const auto fast = walk (1, 0.4f, 1.0f, 1.0f), slow = walk (1, 0.4f, -1.0f, 1.0f), neutral = walk (1, 0.4f, 0.0f, 1.0f);
+    check (fast.path > 2.5 * some.path && slow.path < some.path / 2.5 && neutral.path == some.path, "movement: its cable moves it faster (" + num (fast.path / some.path) + " times at full depth), slower when negative (" + num (slow.path / some.path) + "), not at all at depth 0");
+    check (fast.step < 1.0e-3 && more.step < 1.0e-3, "movement: no steps (" + num (fast.step, 6) + " per 16 samples)");
 }
 
 // R8: what the instrument opens with (docs/p1/OWNER-R7-AUDITION.md)
@@ -1222,6 +1219,7 @@ static void centre()
     };
     auto difference = [] (const Stereo& a, const Stereo& b, size_t from, size_t to) { float m = 0; for (size_t i = from; i < to; ++i) m = std::max ({ m, std::abs (a.l[i] - b.l[i]), std::abs (a.r[i] - b.r[i]) }); return m; };
     auto through = [] (size_t i) { return 0.3f + 0.4f * (float) i / (48000.0f * 6.0f); };                                     // 0.3 to 0.7 in 6 s
+    check (difference (render (2, through), render (0, through), 0, x.size()) == 0.0f, "anything else (FILL, as it was) is upstream's, sample for sample");
     check (difference (render (3, through), render (0, through), 0, x.size()) == 0.0f, "moving through the centre (0.07 a second): upstream's, sample for sample");
     auto elsewhere = [] (size_t) { return 0.3f; };
     check (difference (render (3, elsewhere), render (0, elsewhere), 0, x.size()) == 0.0f, "at rest elsewhere: upstream's, sample for sample");
@@ -1246,7 +1244,7 @@ static void denseCentre()      // RP-19 between its grid's positions; a measurem
     { std::mt19937 g (5); std::uniform_real_distribution<float> u (-0.4f, 0.4f); for (size_t i = 0; i < x.size(); ++i) x[i] = (i % 48000) < 24000 ? u (g) : 0.0f; }
     std::printf ("modal at rest, positions 0.40 to 0.60 by 0.0025, 5 structures, damping 0.6: positions and settings beyond 24 dB, worst balance, largest change of either channel per 0.0025\n");
     struct Job { RingsVoice::Params p; double l = 0, r = 0; };
-    for (int option = 0; option < 4; ++option)
+    for (int option : { 0, 1, 3 })
         for (float brightness : { 0.0f, 0.25f, 0.5f, 0.75f, 1.0f })
         {
             std::vector<Job> jobs;
@@ -1292,7 +1290,7 @@ static void destinations()      // RP-13
     };
     auto same = [] (const Result& a, const Result& b) { return a.y.l == b.y.l && a.y.r == b.y.r; };
     struct Setting { const char* name; int strum, stereo, decay, drift; };
-    static const Setting settings[] = { { "gates' configuration", 0, 0, 0, 0 }, { "what is played", 1, 1, 0, 0 }, { "R7's alternatives", 2, 3, 1, 2 }, { "R7's alternatives, DRIFT as movement", 2, 3, 1, 1 } };
+    static const Setting settings[] = { { "gates' configuration", 0, 0, 0, 0 }, { "what is played", Controls::kPlayedStrum, Controls::kPlayedStereo, 0, 0 }, { "what is played, FEEDBACK damping, DRIFT a movement", Controls::kPlayedStrum, Controls::kPlayedStereo, 1, 1 }, { "the LAB's centre", Controls::kPlayedStrum, 3, 0, 0 } };
     for (const auto& s : settings)
         for (int model = 0; model < 3; ++model)
         {
@@ -1309,8 +1307,7 @@ static void destinations()      // RP-13
                 if (! (d == 4 && s.drift == 1))      // (movement has no place of its own: its speed is checked with DRIFT)
                 {
                     const auto down = cable (-1.0f, 0.8f, 0.6f), half = cable (0.5f, 0.8f, 0.6f), up = cable (1.0f, 0.8f, 0.6f);
-                    const bool moves = d == 4 && s.drift == 2;
-                    if (! moves && ! (seen (down) < seen (none) - 1e-4 && seen (none) < seen (half) - 1e-4 && seen (half) < seen (up) - 1e-4)) sign += std::string (" ") + names[d];
+                    if (! (seen (down) < seen (none) - 1e-4 && seen (none) < seen (half) - 1e-4 && seen (half) < seen (up) - 1e-4)) sign += std::string (" ") + names[d];
                     if (same (up, none) || same (down, none)) sign += std::string (" ") + names[d] + "(inaudible)";
                 }
                 // the depth jumps between -1 and +1 every 25 ms, on a steady tone
@@ -1329,7 +1326,7 @@ static void destinations()      // RP-13
 }
 static void balance()
 {
-    std::printf ("RP-19 balance, mono and character, registered fixture (5 s): as auditioned (0), stepped over (1), filled (2), stepped over at rest (3)\n");
+    std::printf ("RP-19 balance, mono and character, registered fixture (5 s): as auditioned (0), stepped over, as played (1), stepped over at rest (3)\n");
     Buf x (48000 * 5);
     { std::mt19937 g (5); std::uniform_real_distribution<float> u (-0.4f, 0.4f); for (size_t i = 0; i < x.size(); ++i) x[i] = (i % 48000) < 24000 ? u (g) : 0.0f; }
     struct Energy { double l = 0, r = 0, m = 0, s = 0; };
@@ -1341,8 +1338,9 @@ static void balance()
     {
         std::vector<bool> dropout (625, false);
         double widthBefore = 0;
-        for (int option = 0; option < (model == 0 ? 4 : 1); ++option)                  // the alternatives touch the modal model only
+        for (int option : { 0, 1, 3 })                                                 // the alternatives touch the modal model only; 2 was FILL (docs/p1/RINGS-R6.md)
         {
+            if (model > 0 && option > 0) continue;
             std::vector<RingsVoice::Params> ps;
             for (float a : grid) for (float b : grid) for (float c : grid) for (float d : grid) { ps.push_back (params (model, 48.0f, a, b, c, d)); ps.back().stereo = option; }
             const auto es = all (ps);
@@ -1352,7 +1350,7 @@ static void balance()
             {
                 const auto& e = es[k];
                 const double bal = std::abs (dbOf (e.l) - dbOf (e.r));
-                if (bal > 24.0) { ++beyond; if (ps[k].position == 0.5f) ++centre; if (option == 0) dropout[k] = true; if (option >= 2 || (option == 0 && ps[k].position != 0.5f)) std::printf ("        (listed for the owner) %s, option %d: structure %.2f brightness %.2f damping %.2f position %.2f: %.1f dB, loudest channel %.1f dBFS\n", kModels[model], option, (double) ps[k].structure, (double) ps[k].brightness, (double) ps[k].damping, (double) ps[k].position, bal, dbOf (std::max (e.l, e.r) / (double) x.size())); }
+                if (bal > 24.0) { ++beyond; if (ps[k].position == 0.5f) ++centre; if (option == 0) dropout[k] = true; if (option == 1 || option == 3 || (option == 0 && ps[k].position != 0.5f)) std::printf ("        (listed for the owner) %s, option %d: structure %.2f brightness %.2f damping %.2f position %.2f: %.1f dB, loudest channel %.1f dBFS\n", kModels[model], option, (double) ps[k].structure, (double) ps[k].brightness, (double) ps[k].damping, (double) ps[k].position, bal, dbOf (std::max (e.l, e.r) / (double) x.size())); }
                 worst = std::max (worst, bal);
                 mono = std::min (mono, dbOf (e.m) - dbOf (e.l + e.r));
             }
