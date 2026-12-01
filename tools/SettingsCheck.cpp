@@ -54,6 +54,27 @@ int main (int argc, char** argv)
         }
         path.deleteFile();
     }
+    // R7's LAB: what is usual where nothing was saved, the saved choice where one was, and nothing out of range
+    struct Lab { const char* name; const char* extra; int staging, strum, stereo, decay, drift; };
+    for (const auto& k : { Lab { "LAB, nothing saved", "", 1, 1, 1, 0, 0 }, Lab { "LAB, saved", "saved", 0, 1, 2, 1, 0 }, Lab { "LAB, nonsense", "nonsense", 0, 2, 3, 1, 2 } })
+    {
+        auto text = fixture.loadFileAsString();
+        const juce::String e (k.extra);
+        static const char* const keys[] = { "labStaging", "labStrum", "labStereo", "labDecay", "labDrift" };
+        static const int saved[] = { 0, 1, 2, 1, 0 };
+        for (int i = 0; i < 5 && e.isNotEmpty(); ++i)
+            text = text.replace ("</PROPERTIES>", juce::String ("  <VALUE name=\"") + keys[i] + "\" val=\"" + (e == "saved" ? juce::String (saved[i]) : juce::String (i == 0 ? "-9" : "99")) + "\"/>\n</PROPERTIES>");
+        path.replaceWithText (text);
+        {
+            MainComponent m ({}, true, -1, {});
+            m.stopTimer();
+            m.instrument.radio.resume ({});
+            const auto& i = m.instrument;
+            check (i.staging.load() == k.staging && i.strum.load() == k.strum && i.stereo.load() == k.stereo && i.decay.load() == k.decay && i.drift.load() == k.drift,
+                   juce::String (k.name) + ": levels " + juce::String (i.staging.load()) + ", hits " + juce::String (i.strum.load()) + ", centre " + juce::String (i.stereo.load()) + ", FEEDBACK " + juce::String (i.decay.load()) + ", DRIFT " + juce::String (i.drift.load()));
+        }
+        path.deleteFile();
+    }
     std::printf ("%d checks, %d failed\n", n, fails);
     return fails;
 }

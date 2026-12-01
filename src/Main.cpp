@@ -612,8 +612,7 @@ private:
         juce::String text = juce::String (wanted != tuned ? "TUNING" : Radio::name (state)) + "  " + stations[(size_t) (wanted != tuned ? wanted : tuned)].name;
         if (instrument.engine.meterStatic.load() > 0.01f) text << "  |  static (synthesized)";
         if (instrument.dissolve.load() != 0) text << "  |  LAB: DISSOLVE " << dissolveName (instrument.dissolve.load());
-        if (instrument.strum.load() != 0) text << "  |  LAB strum " << instrument.strum.load();
-        if (instrument.stereo.load() != 0) text << "  |  LAB modal centre " << (instrument.stereo.load() == 1 ? "stepped" : "filled");
+        for (const auto& l : labs()) if (l.value->load() != l.usual) text << "  |  LAB " << l.name << ": " << l.options[juce::jlimit (0, l.options.size() - 1, l.value->load())].upToFirstOccurrenceOf (" (", false, false);
         if (instrument.strikeResponse.load() != 0) text << "  |  LAB strike: " << (instrument.strikeResponse.load() == 1 ? "B Fast" : "C Organic");
         if (state == Radio::State::Playing || state == Radio::State::Buffering) text << "  |  " << instrument.radio.detail().upToFirstOccurrenceOf (" - ", false, false) << "  |  buffer " << juce::String (instrument.radio.bufferedSeconds(), 1) << " s";
         else if (instrument.radio.detail().isNotEmpty()) text << "  |  " << instrument.radio.detail();
@@ -699,6 +698,17 @@ private:
     static constexpr int kDissolves = 5;
     static juce::String dissolveName (int d) { static const char* names[] = { "off", "instead of the resonator", "before the resonator", "after the resonator", "half before, half after" }; return names[juce::jlimit (0, kDissolves - 1, d)]; }
 
+    /** What R7's listening compares (docs/p1/R7-LISTENING.md): `usual` is what the instrument opens with. */
+    struct Lab { juce::String name, key, title; juce::StringArray options; std::atomic<int>* value; int usual; };
+    std::vector<Lab> labs()
+    {
+        return { { "DISSOLVE levels", "labStaging", "DISSOLVE's levels", { "As at R6", "R7 (its loop saturates where its input is)" }, &instrument.staging, 1 },
+                 { "hits", "labStrum", "A hit in STRIKE also plucks", { "Nothing (the broadcast alone excites)", "Rings' own pluck (as preferred at R6; the broadcast excites more darkly, hits or not)", "The same pluck beside the broadcast (as strong as the hit, DEPTH and COUPLE)" }, &instrument.strum, 1 },
+                 { "modal centre", "labStereo", "Modal model with DRIFT centred (its right output vanishes there)", { "As upstream", "Step over the silent place (as preferred at R6)", "Fill it from the left output", "As upstream while it moves, stepped over where it rests" }, &instrument.stereo, 1 },
+                 { "FEEDBACK", "labDecay", "FEEDBACK in the sympathetic strings", { "As upstream (about 10 s wherever it is, hold at the stop)", "It damps them, as in the modal model" }, &instrument.decay, 0 },
+                 { "DRIFT", "labDrift", "DRIFT in the resonator", { "A position (as at R6)", "A movement around a fixed position (the knob: how wide and how fast)", "A position that moves a little" }, &instrument.drift, 0 } };
+    }
+
     /** LAB: alternatives the owner is comparing by ear. A menu, on purpose: nothing here has earned a place on the panel. */
     void showLab()
     {
@@ -709,18 +719,16 @@ private:
         menu.addSeparator();
         menu.addSectionHeader ("DISSOLVE (PITCH = time, SHAPE = echo..cloud, DRIFT = spray, FEEDBACK = regeneration)");
         for (int i = 0; i < kDissolves; ++i) menu.addItem (200 + i, dissolveName (i), true, instrument.dissolve.load() == i);
-        menu.addSeparator();
-        menu.addSectionHeader ("A hit in STRIKE also plucks");
-        static const char* strums[] = { "Nothing (the broadcast alone excites)", "Rings' own pluck", "A short burst of noise into the resonator" };
-        for (int i = 0; i < 3; ++i) menu.addItem (400 + i, strums[i], true, instrument.strum.load() == i);
-        menu.addSeparator();
-        menu.addSectionHeader ("Modal model with DRIFT centred (its right output vanishes there)");
-        static const char* stereos[] = { "As upstream", "Step over the silent place", "Fill it from the left output" };
-        for (int i = 0; i < 3; ++i) menu.addItem (500 + i, stereos[i], true, instrument.stereo.load() == i);
+        const auto all = labs();
+        for (int k = 0; k < (int) all.size(); ++k)
+        {
+            menu.addSeparator();
+            menu.addSectionHeader (all[(size_t) k].title);
+            for (int i = 0; i < all[(size_t) k].options.size(); ++i) menu.addItem (1000 + 100 * k + i, all[(size_t) k].options[i], true, all[(size_t) k].value->load() == i);
+        }
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (labButton), [this] (int result)
         {
-            if (result >= 400 && result < 403) { instrument.strum = result - 400; settingsDirty = true; flash ("LAB: hits " + juce::String (result == 400 ? "pluck nothing" : result == 401 ? "pluck with Rings' own exciter" : "add a burst")); }
-            if (result >= 500 && result < 503) { instrument.stereo = result - 500; settingsDirty = true; flash ("LAB: modal centre " + juce::String (result == 500 ? "as upstream" : result == 501 ? "stepped over" : "filled")); }
+            if (result >= 1000) { const auto l = labs()[(size_t) (result - 1000) / 100]; *l.value = (result - 1000) % 100; settingsDirty = true; flash ("LAB: " + l.name + ": " + l.options[(result - 1000) % 100]); }
             if (result >= 200 && result < 200 + kDissolves) { instrument.dissolve = result - 200; settingsDirty = true; flash ("LAB: DISSOLVE " + dissolveName (result - 200)); }
             if (result >= 100 && result < 103) { instrument.strikeResponse = result - 100; settingsDirty = true; flash (juce::String ("LAB: STRIKE response ") + "ABC"[result - 100]); }
         });
@@ -938,8 +946,7 @@ private:
         instrument.model = model >= 0 && model < kNumModels ? model : 0;
         models.setSelectedId (instrument.model.load() + 1, juce::dontSendNotification);
         instrument.dissolve = dissolve >= 0 && dissolve < kDissolves ? dissolve : 0;
-        instrument.strum = juce::jlimit (0, 2, p.getIntValue ("labStrum", 0));
-        instrument.stereo = juce::jlimit (0, 2, p.getIntValue ("labStereo", 0));
+        for (const auto& l : labs()) *l.value = juce::jlimit (0, l.options.size() - 1, p.getIntValue (l.key, l.usual));
         instrument.params[kLevel] = juce::jmin (instrument.params[kLevel].load(), paramDefaults[kLevel]);   // never start loud
         // "cables" stays in P0's format so both builds can share one settings file; depths live under their own key
         if (p.containsKey ("cables")) patch.graph = loadPatch (p.getValue ("cables").toStdString(), p.getValue ("cableDepths").toStdString());
@@ -970,8 +977,7 @@ private:
         p.setValue ("labStrikeResponse", instrument.strikeResponse.load());
         p.setValue ("model", instrument.model.load());
         p.setValue ("dissolve", instrument.dissolve.load());
-        p.setValue ("labStrum", instrument.strum.load());
-        p.setValue ("labStereo", instrument.stereo.load());
+        for (const auto& l : labs()) p.setValue (l.key, l.value->load());
         p.setValue ("cables", juce::String (savePatch (patch.graph)));
         p.setValue ("cableDepths", juce::String (savePatch (patch.graph, true)));
         if (auto xml = devices.createStateXml()) p.setValue ("audio", xml.get());
@@ -981,15 +987,20 @@ private:
     }
 
     // ---- --measure: real CoreAudio callback timing at several rates and buffer sizes, engine working hard
-    struct MeasureStep { double rate; int buffer; };
+    struct MeasureStep { double rate; int buffer, model, dissolve; bool switching; };      // switching: to the next model every second, so that a tail rings all the time (two engines)
     void beginMeasure()
     {
         instrument.params[kFeedback] = 0.85f; instrument.params[kDrift] = 0.7f; instrument.params[kCouple] = 0.8f;
-        for (double rate : { 44100.0, 48000.0, 96000.0 }) for (int buffer : { 32, 64, 128, 512 }) measureSteps.add ({ rate, buffer });
+        for (double rate : { 44100.0, 48000.0, 96000.0 }) for (int buffer : { 32, 64, 128, 512 }) measureSteps.add ({ rate, buffer, 1, 0, false });
+        for (double rate : { 48000.0, 96000.0 })      // RP-16
+        {
+            for (int model = 0; model < kNumModels; ++model) for (int dissolve : { 0, 4 }) measureSteps.add ({ rate, 32, model, dissolve, false });
+            for (int dissolve : { 0, 4 }) measureSteps.add ({ rate, 32, 0, dissolve, true });
+        }
         auto* device = devices.getCurrentAudioDevice();
         measureLog << "Device: " << (device != nullptr ? device->getName() : "none") << ", " << juce::SystemStats::getOperatingSystemName() << ", " << juce::SystemStats::getDeviceDescription()
                    << ", " << juce::Time::getCurrentTime().toISO8601 (true) << "\n\n"
-                   << "| rate | buffer (asked/got) | period ms | callbacks | mean us | p99.9 us | max us | max % of period | late callbacks | max host-time gap ms | radio underruns | reconnects | engine faults | radio LIVE % of window | mean radio level 0..1 | ROOM on % of window | mean room level 0..1 |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n";
+                   << "| model | DISSOLVE | rate | buffer (asked/got) | period ms | callbacks | mean us | p99.9 us | max us | max % of period | late callbacks | max host-time gap ms | radio underruns | reconnects | engine faults | radio LIVE % of window | mean radio level 0..1 | ROOM on % of window | mean room level 0..1 |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n";
         measureOriginal = devices.getAudioDeviceSetup();
         measureIndex = -1;
         measureNext = juce::Time::getMillisecondCounter() + 6000;      // let the stream start first
@@ -997,6 +1008,7 @@ private:
     void stepMeasure()
     {
         const auto now = juce::Time::getMillisecondCounter();
+        if (measureIndex >= 0 && measureIndex < measureSteps.size() && measureSteps.getReference (measureIndex).switching) instrument.model = (int) (now / 1000) % kNumModels;
         if (! measureSettling)      // what the engine was actually fed during the window, sampled 30 times a second
         {
             ++measureTicks;
@@ -1023,7 +1035,7 @@ private:
             const auto& step = measureSteps.getReference (measureIndex);
             const auto& perf = instrument.perf;
             const double fs = instrument.sampleRate.load(), period = fs > 0 ? 1000.0 * instrument.blockSize.load() / fs : 0, n = (double) juce::jmax<uint64_t> (1, perf.callbacks.load());
-            measureLog << "| " << step.rate << " (" << fs << ") | " << step.buffer << " / " << instrument.blockSize.load() << " | " << juce::String (period, 3) << " | " << (juce::int64) perf.callbacks.load()
+            measureLog << "| " << (step.switching ? "switched every second" : modelNames[step.model]) << " | " << dissolveName (step.dissolve) << " | " << step.rate << " (" << fs << ") | " << step.buffer << " / " << instrument.blockSize.load() << " | " << juce::String (period, 3) << " | " << (juce::int64) perf.callbacks.load()
                        << " | " << juce::String (perf.sumUs.load() / n, 1) << " | " << juce::roundToInt (perf.percentileUs (0.999)) << " | " << juce::roundToInt (perf.maxUs.load())
                        << " | " << juce::String (period > 0 ? perf.maxUs.load() / (period * 10.0) : 0.0, 1) << " | " << (juce::int64) perf.lateCallbacks.load() << " | " << juce::String (perf.maxGapMs.load(), 2)
                        << " | " << instrument.radio.underruns.load() - underruns0 << " | " << instrument.radio.reconnects.load() - reconnects0 << " | " << instrument.engine.faults.load()
@@ -1041,6 +1053,8 @@ private:
         auto setup = devices.getAudioDeviceSetup();
         setup.sampleRate = measureSteps.getReference (measureIndex).rate;
         setup.bufferSize = measureSteps.getReference (measureIndex).buffer;
+        instrument.model = measureSteps.getReference (measureIndex).model;
+        instrument.dissolve = measureSteps.getReference (measureIndex).dissolve;
         devices.setAudioDeviceSetup (setup, true);
         measureSettling = true;
         measureNext = now + 5000;                                       // the stream restarts at the new rate; let it settle

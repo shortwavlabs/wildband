@@ -1594,7 +1594,74 @@ static void clipLevels()
 }
 
 /** ...and the most that does, over models, places of DISSOLVE, bright and dark, long and short, three sources: LEVEL 1.0. */
-static std::pair<double, double> hardestClip()      // { with DISSOLVE nowhere, with it anywhere }
+static void outputStage()      // R7: how hard the output clip works, and what it aliases by itself (docs/p1/RINGS-R7.md). A measurement, not a gate
+{
+    auto oversampled = [] (const Buf& x, float gain, int factor)      // brick wall up, clip, brick wall down; length a power of two
+    {
+        const size_t n = x.size(), big = (size_t) factor * n;
+        auto a = spectrum (x, 0, n, false, n);
+        std::vector<Cx> b (big), c (n);
+        for (size_t i = 0; i < n / 2; ++i) { b[i] = a[i]; if (i > 0) b[big - i] = a[n - i]; }
+        fft (b, true);
+        for (auto& z : b) z = Engine::kCeiling * std::tanh (gain * z.real() / (double) n / Engine::kCeiling);
+        fft (b);
+        for (size_t i = 0; i < n / 2; ++i) { c[i] = b[i]; if (i > 0) c[n - i] = b[big - i]; }
+        fft (c, true);
+        Buf y (n);
+        for (size_t i = 0; i < n; ++i) y[i] = (float) (c[i].real() / (double) big);
+        return y;
+    };
+    struct Job { int rate, model, place, source; float tone, pitch, feedback; bool switching; double rms = 0, hot[3] = {}, alias[3] = {}, twice[3] = {}; };
+    static const float at[3] = { 0.5f, 0.75f, 1.0f };
+    std::vector<Job> jobs;
+    for (int rate : { 44100, 48000, 96000 }) for (int model = 0; model < 3; ++model) for (int place : { 0, 3, 4 }) for (int source = 0; source < 3; ++source) for (float tone : { 0.6f, 1.0f }) for (float pitch : { 0.33f, 1.0f }) for (float feedback : { 0.55f, 1.0f })
+        for (bool switching : { false, true }) if (! switching || model == 0) jobs.push_back ({ rate, model, place, source, tone, pitch, feedback, switching });
+    std::atomic<size_t> next { 0 };
+    std::vector<std::thread> pool;
+    for (unsigned t = 0; t < std::max (2u, std::thread::hardware_concurrency()); ++t) pool.emplace_back ([&] { for (size_t k; (k = next++) < jobs.size();)
+    {
+        auto& j = jobs[k];
+        const double fs = j.rate;
+        const size_t n = (size_t) (fs * 6.0) / 64 * 64;
+        Buf x = j.source == 0 ? broadcastLike (n, 22) : j.source == 1 ? broadcast (fs) : chord (n);
+        x.resize (n);
+        x = atLevel (x, -10.0);                                                                    // a loud station
+        auto e = std::make_unique<Engine>();
+        e->prepare (fs);
+        auto c = ringsControls (j.model, j.place);
+        c.p[kTone] = j.tone; c.p[kPitch] = j.pitch; c.p[kFeedback] = j.feedback; c.p[kLevel] = 0.1f;
+        Buf l (n), r (n);
+        for (size_t a = 0; a + 64 <= n; a += 64) { if (j.switching) c.model = (int) (a / (size_t) fs) % 3; e->process (&x[a], &x[a], &x[a], &l[a], &r[a], 64, c); }
+        const size_t size = 1u << 17;
+        Buf y (l.end() - (long) size, l.end());
+        for (size_t i = 0; i < 2048; ++i) { const float w = 0.5f - 0.5f * std::cos (3.14159265f * (float) i / 2048.0f); y[i] *= w; y[size - 1 - i] *= w; }
+        j.rms = db (rmsOf (y) * 25.0);
+        for (int q = 0; q < 3; ++q)
+        {
+            const float gain = 2.0f * at[q] * at[q] / 0.02f;
+            const Buf reference = oversampled (y, gain, 16), plain = clipped (y, gain), two = oversampled (y, gain, 2);
+            int hot = 0;
+            Buf d1 (size), d2 (size);
+            for (size_t i = 0; i < size; ++i) { hot += std::abs (gain * y[i]) > 0.5f * Engine::kCeiling; d1[i] = plain[i] - reference[i]; d2[i] = two[i] - reference[i]; }
+            const double hi = std::min (19500.0, 0.45 * fs), own = bandPower (reference, fs, 20.0, hi) + 1e-24;
+            j.hot[q] = 100.0 * hot / (double) size;
+            j.alias[q] = 10.0 * std::log10 ((bandPower (d1, fs, 20.0, hi) + 1e-24) / own);
+            j.twice[q] = 10.0 * std::log10 ((bandPower (d2, fs, 20.0, hi) + 1e-24) / own);
+        }
+    } });
+    for (auto& t : pool) t.join();
+    std::printf ("a station at -10 dBFS RMS, MIX fully wet: RMS into the clip, samples beyond half the ceiling, and what the clip aliases into 20 Hz to 19.5 kHz, relative to its output\n");
+    for (int rate : { 44100, 48000, 96000 }) for (bool switching : { false, true }) for (int q = 0; q < 3; ++q)
+    {
+        std::vector<double> rms, hot, alias, twice;
+        const Job* worst = nullptr;
+        for (const auto& j : jobs) if (j.rate == rate && j.switching == switching) { rms.push_back (j.rms + 40.0 * std::log10 (at[q] / 0.5)); hot.push_back (j.hot[q]); alias.push_back (j.alias[q]); twice.push_back (j.twice[q]); if (worst == nullptr || j.alias[q] > worst->alias[q]) worst = &j; }
+        auto part = [] (std::vector<double> v, double f) { std::sort (v.begin(), v.end()); return v[(size_t) (f * (double) (v.size() - 1))]; };
+        std::printf ("%6d Hz, %-28s LEVEL %.2f: %6.1f dBFS median, %5.1f loudest; beyond half the ceiling %5.2f %% median, %5.1f worst; aliasing %4.0f dB median, %4.0f in 1 of 10, %4.0f worst (%s, DISSOLVE %d, TONE %.1f PITCH %.2f FEEDBACK %.2f); twice oversampled %4.0f worst\n",
+                     rate, switching ? "the model switched each second" : "steady", (double) at[q], part (rms, 0.5), part (rms, 1), part (hot, 0.5), part (hot, 1), part (alias, 0.5), part (alias, 0.9), part (alias, 1), kModels[worst->model], worst->place, (double) worst->tone, (double) worst->pitch, (double) worst->feedback, part (twice, 1));
+    }
+}
+static std::pair<double, double> hardestClip (int staging = 0)      // { with DISSOLVE nowhere, with it anywhere }; staging 0: as when RP-21's drives were registered
 {
     struct Job { int model, dissolve, source; float tone, feedback, pitch; };
     std::vector<Job> jobs;
@@ -1608,6 +1675,7 @@ static std::pair<double, double> hardestClip()      // { with DISSOLVE nowhere, 
         Engine e;
         e.prepare (48000.0);
         auto c = ringsControls (j.model, j.dissolve);
+        c.staging = staging;
         c.p[kPitch] = j.pitch; c.p[kTone] = j.tone; c.p[kFeedback] = j.feedback; c.p[kLevel] = 0.1f; c.p[kStatic] = 1.0f;
         c.gap = j.source == 1 ? 1.0f : 0.0f;
         const Buf x = j.source == 0 ? noiseBuf (48000 * 4, 0.4f, 21) : j.source == 1 ? Buf (48000 * 4, 0.0f) : broadcastLike (48000 * 4, 21);
@@ -1694,7 +1762,7 @@ template <typename F> static void parallel (size_t n, F f) { std::atomic<size_t>
 static Buf cleanOf (const Buf& y48, const Buf& real, int to) { return to < 48000 ? convert (onlyBand (y48, 48000.0, 0.0, 0.5 * to), 48000, to) : onlyBand (real, to, 0.0, 24000.0); }
 
 /** Rings, the converter, and one processor alone: the output clip, or DISSOLVE. `maximum`: the RMS into it at the most the engine reaches. */
-static void isolated (const char* what, bool dissolve, double defaultGain, double maximum)
+static void isolated (const char* what, bool dissolve, double defaultGain, double maximum, float knee = 1.0f)      // knee: DISSOLVE's (Engine::kKneeAfter in R7's staging, where less comes back too)
 {
     const auto base = settings (64);
     std::vector<RingsVoice::Params> ps;
@@ -1726,7 +1794,7 @@ static void isolated (const char* what, bool dissolve, double defaultGain, doubl
                         Dissolve d;
                         d.prepare (to);
                         Dissolve::Params q;
-                        q.time = drive == 0 ? 0.43f : 0.1f; q.dissolve = drive == 0 ? 0.4f : 0.8f; q.spray = drive == 0 ? 0.2f : 0.7f; q.regen = drive == 0 ? 0.52f : 0.95f; q.damp = drive == 0 ? 0.6f : 1.0f; q.drive = 1.0f;
+                        q.time = drive == 0 ? 0.43f : 0.1f; q.dissolve = drive == 0 ? 0.4f : 0.8f; q.spray = drive == 0 ? 0.2f : 0.7f; q.regen = drive == 0 ? 0.52f : 0.95f; q.damp = drive == 0 ? 0.6f : 1.0f; q.drive = 1.0f; q.knee = knee; if (knee != 1.0f) q.regen *= Engine::kRegenAfter;
                         Buf z (in.size());
                         for (size_t i = 0; i < in.size(); ++i) { float a, b; d.process (gain * in[i], gain * in[i], a, b, q); z[i] = a; }
                         return z;
@@ -1752,7 +1820,7 @@ static void isolated (const char* what, bool dissolve, double defaultGain, doubl
 }
 
 /** The engine as it is connected: Rings, DISSOLVE's place, MIX, LEVEL and the clip in one go; the reference is the same engine given Rings' output without alias and image. */
-static void connected (int place)
+static void connected (int place, bool played)      // played: what the instrument opens with since R7; otherwise the configuration the gate was registered with
 {
     const auto base = settings (16);
     struct Job { RingsVoice::Params p; int which; };
@@ -1773,6 +1841,7 @@ static void connected (int place)
                 auto controls = [&]
                 {
                     auto c = ringsControls (j.p.model, place);
+                    c.staging = c.strum = c.stereo = played ? 1 : 0;
                     c.p[kPitch] = (j.p.note - 36.0f) / 48.0f; c.p[kShape] = j.p.structure; c.p[kTone] = j.p.brightness; c.p[kFeedback] = drive == 0 ? std::min (j.p.damping, 0.55f) : std::max (j.p.damping, 0.8f); c.p[kDrift] = j.p.position;
                     c.p[kLevel] = drive == 0 ? 0.5f : 1.0f; c.p[kStatic] = 1.0f; c.gap = j.which == 4 ? 1.0f : 0.0f;
                     return c;
@@ -1809,14 +1878,14 @@ static void connected (int place)
         {
             const auto& q = v[at][drive];
             char line[500];
-            std::snprintf (line, sizeof line, "RP-21 connected, DISSOLVE %d, %.1f kHz, %s drive (limit %.0f): worst %.1f dB; %d of %d cases fail (%d relative, %d near-silent, %d at the floor); worst: %s", place, rates[at] / 1000.0, drive == 0 ? "default" : "LEVEL 1.0, long", drive == 0 ? kDefault : kMaximum,
+            std::snprintf (line, sizeof line, "RP-21 connected%s, DISSOLVE %d, %.1f kHz, %s drive (limit %.0f): worst %.1f dB; %d of %d cases fail (%d relative, %d near-silent, %d at the floor); worst: %s", played ? " as played" : "", place, rates[at] / 1000.0, drive == 0 ? "default" : "LEVEL 1.0, long", drive == 0 ? kDefault : kMaximum,
                            q.worst, q.failed, q.relative + q.absolute + q.floor, q.relative, q.absolute, q.floor, q.where.c_str());
             check (q.failed == 0, line);
         }
 }
 
 /** A model switch while ringing: two engines at once, which is the most the converters carry. */
-static double hardestWithTails()
+static double hardestWithTails (int staging)
 {
     double worst = -300;
     for (int place : { 0, 4 })
@@ -1826,7 +1895,7 @@ static double hardestWithTails()
             e.prepare (48000.0);
             const Buf x = noiseBuf (48000 * 4, 0.4f, 21);
             Buf l (x.size()), r (x.size());
-            for (size_t i = 0; i + 64 <= x.size(); i += 64) { auto c = ringsControls ((from + (int) (i / 96000)) % 3, place); c.p[kFeedback] = 1.0f; c.p[kTone] = 0.3f; c.p[kPitch] = 1.0f; c.p[kLevel] = 0.1f; e.process (x.data() + i, x.data() + i, x.data() + i, l.data() + i, r.data() + i, 64, c); }
+            for (size_t i = 0; i + 64 <= x.size(); i += 64) { auto c = ringsControls ((from + (int) (i / 96000)) % 3, place); c.staging = staging; c.p[kFeedback] = 1.0f; c.p[kTone] = 0.3f; c.p[kPitch] = 1.0f; c.p[kLevel] = 0.1f; e.process (x.data() + i, x.data() + i, x.data() + i, l.data() + i, r.data() + i, 64, c); }
             worst = std::max (worst, db (std::max (rmsOf (l, 96000), rmsOf (r, 96000)) * 100.0));
         }
     return worst;
@@ -1834,12 +1903,15 @@ static double hardestWithTails()
 static void all()
 {
     const auto h = hardestClip();
-    const double tails = hardestWithTails(), most = std::max (h.second, tails);
+    const double tails = hardestWithTails (0), most = std::max (h.second, tails);
+    std::printf ("with R7's staging:\n");
+    const auto now = hardestClip (1);
+    std::printf ("maximum reachable drive with R7's staging (lower, so the registered one stands): output clip %.1f dBFS RMS (a switch while ringing: %.1f)\n", now.second, hardestWithTails (1));
     std::printf ("maximum reachable drive, registered before the products: output clip %.1f dBFS RMS (a switch while ringing: %.1f); DISSOLVE after the resonator: Rings' own output at half, normalised to -6 dBFS RMS (its limiter keeps it at or below that)\n", most, tails);
     isolated ("output clip", false, 0.25, most);
     isolated ("DISSOLVE", true, 0.5, -6.0);
-    connected (0);
-    connected (4);
+    isolated ("DISSOLVE with R7's staging", true, 0.5, -6.0, Engine::kKneeAfter);
+    for (bool played : { false, true }) { connected (0, played); connected (4, played); }
 }
 } // namespace rp21gate
 
@@ -1851,6 +1923,7 @@ int main (int argc, char** argv)
     if (argc > 1 && std::string (argv[1]) == "--feedback-drift") { feedbackDrift(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--centre") { centre(); balance(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--destinations") { destinations(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
+    if (argc > 1 && std::string (argv[1]) == "--output-stage") { outputStage(); return 0; }
     if (argc > 1 && std::string (argv[1]) == "--levels") { gainStaging(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--original-criterion") { originalCriterion(); return 0; }
     randomState();

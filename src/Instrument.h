@@ -46,7 +46,7 @@ public:
     PlanMailbox plans;                                      // written by the patch bay (message thread), read by the callback
     std::atomic<int> strikeResponse { 0 };                  // LAB: 0 Held (existing), 1 Fast, 2 Organic
     std::atomic<int> model { 0 };                           // the resonator's model, Controls::model
-    std::atomic<int> dissolve { 0 }, stereo { 0 }, strum { 0 }, staging { 1 }, decay { 0 }, drift { 0 };      // LAB until chosen: see Controls
+    std::atomic<int> dissolve { 0 }, stereo { 1 }, strum { 1 }, staging { 1 }, decay { 0 }, drift { 0 };      // LAB until chosen: see Controls. These are R6's preferences
     std::atomic<bool> roomEnabled { false }, panic { false }, clear { false }, stallOnce { false };   // stallOnce: --measure positive control only
     // Station navigation can be mapped too. Targets from kNumParams up are actions, not knobs: PREVIOUS, NEXT, then one
     // per station slot. A controller fires an action when it rises through half way; a mapped note fires it on note-on
