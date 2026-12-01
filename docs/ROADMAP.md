@@ -1,6 +1,6 @@
 # WILDBAND — Product Roadmap
 
-**Version 1.3 | 2026-11-27, reconciled 2026-11-30 | Owner-agreed planning direction.** Candidate implementations, DSP choices, design and release gates still require evidence. Rings is the owner's chosen resonator (implementation pending); includes ATMOSPHERE and macOS AUv3 feasibility. The reconciliation records decisions and status; milestones P0–P8 and their dates are unchanged, and no gate is passed by it.
+**Version 1.4 | 2026-11-27, reconciled 2026-11-30; same day: ROOM is the filter, delay and reverb section and essential ([direction](ROOM-SECTION.md)), production UI waits for feature completeness (P4) | Owner-agreed planning direction.** Candidate implementations, DSP choices, design and release gates still require evidence. Rings is the owner's chosen resonator (implementation pending); includes ATMOSPHERE and macOS AUv3 feasibility. The reconciliation records decisions and status; milestones P0–P8 and their dates are unchanged, and no gate is passed by it.
 
 **Play the world. The world is your oscillator.**
 
@@ -28,9 +28,9 @@ Compelling normalled sound first; patching opens deeper possibilities. Real exte
 | 8 | Jan 15–21 | Release qualification, field guide and film |
 | Buffer | Jan 22–31 | Package and film by Jan 24; fixes and early submission |
 
-**Schedule implication of v1.3 (2026-11-30).** v1.3 makes the worldwide catalog, six-station sets and a second receiver essential at the unchanged P3 date, beside the Rings work (P1, Dec 17) and patching (P2, Dec 24), with the January 14 freeze unchanged. The catalog needs the shared plugin editor, which does not exist yet; the second receiver needs a rate-sized buffer, a two-session budget and, to feed both into one input, the P2 mixer ([review](WORLD-RADIO-ARCHITECTURE-REVIEW.md)). This is the main schedule risk. Essential scope is not reduced here. If schedule pressure requires reductions (owner, 2026-11-30), AUv3, unselected experimental DSP engines, advanced discovery features and optional environmental integrations go before distinctive performance functionality: Rings, DISSOLVE, LOOP, the worldwide catalog, six-station sets and the two independent receivers.
+**Schedule implication of v1.3 (2026-11-30).** v1.3 makes the worldwide catalog, six-station sets and a second receiver essential at the unchanged P3 date, beside the Rings work (P1, Dec 17) and patching (P2, Dec 24), with the January 14 freeze unchanged. The catalog needs the shared plugin editor, which does not exist yet; the second receiver needs a rate-sized buffer, a two-session budget and, to feed both into one input, the P2 mixer ([review](WORLD-RADIO-ARCHITECTURE-REVIEW.md)). This is the main schedule risk. Essential scope is not reduced here. If schedule pressure requires reductions (owner, 2026-11-30), AUv3, unselected experimental DSP engines, advanced discovery features and optional environmental integrations go before distinctive performance functionality: Rings, DISSOLVE, LOOP, the worldwide catalog, six-station sets and the two independent receivers. The ROOM section (filter, delay, reverb) is essential too (owner, same day): "unselected experimental DSP engines" does not mean it.
 
-Ambitious planning targets, not guarantees. Design exploration and wrapper work run in parallel; production enclosure follows accepted control set. Cut features before sacrificing sonic quality, playability or safety.
+Ambitious planning targets, not guarantees. Wrapper work runs in parallel. Production UI, Blender work and visual refinement do not: they wait for feature completeness and the control-contract review (P4). Cut features before sacrificing sonic quality, playability or safety.
 
 ## P0 — Consolidated foundation (Dec 3)
 
@@ -68,7 +68,8 @@ The owner does not understand STRIKE's purpose and hears no meaningful differenc
 | --- | --- | --- |
 | P1-A Korupt | CMOS/PLL tracking, subharmonics, nonlinear corruption | A candidate, not a commitment. Rack-free equivalents, rights review, aliasing/lock/cost checks; waits for the owner's hearing of its renders and of the original module; [issue #2](https://github.com/shortwavlabs/wildband/issues/2) open |
 | P1-B AFTERIMAGE | Rolling granular delay, TRACE-to-CLOUD DISSOLVE | WILDBAND's own Dissolve is **musically accepted and retained by the owner**, particularly in combination with a resonator; today it runs only as a LAB voice into the original resonator. No IMPRINT/freeze/capture; overwrite temporary DSP history; broadband/filter-first; previous realtime gates unresolved; [research](AFTERIMAGE-DSP-REUSE.md) |
-| P1-C Wyrd | Feedback delay/filter, atmosphere, strength and TOUCH | Select complementary primitives, bound feedback/memory, review Vult; [research](WYRD-REUSE-RESEARCH.md) |
+| P1-C ROOM (**essential**) | Filter, delay and reverb: the atmospheric audio section. Wyrd's time/filter and ambient reverb are investigated first | After P1-R; qualification, then audition; if they fail, ROOM is built from simpler parts; [direction and steps](ROOM-SECTION.md), [research](WYRD-REUSE-RESEARCH.md) |
+| P1-C2 Wyrd activation/excitation, TOUCH | Additional performance features | Desirable; schedule and musical usefulness permitting |
 | P1-L LOOP (Tapestry) | Short volatile radio fragments, chop, reverse and granular microsound | **Protected** high priority; proposed 8 s cap, fixed capacity, no saved reels; [technical research](TAPESTRY-LOOPER-RESEARCH.md) |
 | P1-D Drift | Organic random CV motion | CV only, not external randomness; Vult audit; resolve DRIFT naming clash; [research](FIELD-KIT-INSPIRED-UTILITIES.md) |
 
@@ -76,7 +77,7 @@ Common listening harness, lawful comparable speech/music/percussion/noise/silenc
 
 P1-L is a parallel playable source fed by radio; audition a small Tapestry-derived loop before committing to separate granular engines. Compare with continuous AFTERIMAGE DISSOLVE and share qualified primitives if useful. Preserve live radio and completed loop across retunes; choose final controls before Blender geometry.
 
-P1-E possible normalled path: RADIO/TUNER → excitation/resonance/corruption → dissolution → space → stereo output. WORLD/DRIFT/TOUCH/MIDI modulate selected stages. Not a locked topology. Each algorithm earns its place; do not ship all four or expose branded modules just because they exist.
+P1-E possible normalled path: RADIO/TUNER → excitation/resonance/corruption → dissolution → ROOM → stereo output. WORLD/DRIFT/TOUCH/MIDI modulate selected stages. Not a locked topology. Each algorithm earns its place; do not ship every candidate or expose branded modules just because they exist. ROOM's functions are settled, its implementation is not.
 
 **Status 2026-11-30:** musically, the owner has chosen Rings as the resonator and accepted DISSOLVE, particularly in combination with a resonator. Neither is implemented in the production instrument or technically qualified; no other candidate is accepted, and STRIKE is unresolved.
 
@@ -103,8 +104,8 @@ P1-E possible normalled path: RADIO/TUNER → excitation/resonance/corruption �
 ### RADIO
 Essential worldwide searchable station catalog (Radio Browser first), per-patch/set up to six ordered user-selected stations including manual URLs, two independently tunable receivers A/B (B off by default), preset buttons/NEXT/PREV, MIDI navigation, off-centre degradation, adjustable synthesized static during actual deliberate buffering, broadcast envelope/transients. Strict maximum two simultaneous stream sessions per instrument including previews/retunes; no six-stream prebuffer. Separate A/B audio and modulation, mixer/cross-routing; saved sets work independently of catalog availability. See [Worldwide radio catalog and sets](WORLD-RADIO-CATALOG.md). **Each receiver connects only after its own explicit RECEIVE (A, B)**, off by default and never restored. Static excites patch, preserves tails, no artificial delay or endless hiss, truthful failure status. Owner (2026-11-30): the static is accepted and should vary in a more organic, randomised way. Distinguish broadcast-only features from combined tuner activity. High: manual random HOP, rate-limited patchable station-hop trigger (ROOM hit, etc.), prevent synthetic-static trigger loops. Stretch: clock hopping; globe/map discovery and additional providers are optional/future. Prebuffering must never exceed two live sessions. [Tuner research](RADIO-TUNER-PERFORMANCE.md).
 
-### ROOM
-Owner (2026-11-30): accepted as an additional modulation source; the physical checks below are not reported. Essential opt-in LEVEL/HITS/BRIGHTNESS, no raw monitoring by default, sensitivity and useful response. Audition clap/speech/taps on headphones; stale/denied/off neutral, playback uninterrupted. Helper lifecycle/signing and plugin permissions release concerns.
+### EARSHOT (proposed name; today labelled ROOM): the microphone-derived source
+Renamed so that ROOM can be the audio section ([terminology](ROOM-SECTION.md), the owner chooses); port IDs, patches and the helper keep theirs. Owner (2026-11-30): accepted as an additional modulation source; the physical checks below are not reported. Essential opt-in LEVEL/HITS/BRIGHTNESS, no raw monitoring by default, sensitivity and useful response. Audition clap/speech/taps on headphones; stale/denied/off neutral, playback uninterrupted. Helper lifecycle/signing and plugin permissions release concerns.
 
 ### SENSE
 High: calibration, gain, offset/baseline, polarity, smoothing, threshold/event extraction; complements per-route depth, avoid duplicate controls. Source freshness and safe neutral.
@@ -120,17 +121,26 @@ Candidate [Open-Meteo](https://open-meteo.com/), [geocoding](https://open-meteo.
 ### Other WORLD
 Ambient light/BLE RSSI/Wi-Fi research/post-contest; external induction/contact pickup and SDR future. Never equate wireless metadata/magnetometer with raw RF.
 
-**Exit:** aim for ROOM and iPhone as two physical-world influences beyond radio, ATMOSPHERE slow modulation; prove audible enabled/disabled effects. If phone blocked, consider ROOM+weather and record gap. Cut optional scope if needed.
+**Exit:** aim for EARSHOT (the microphone source) and iPhone as two physical-world influences beyond radio, ATMOSPHERE slow modulation; prove audible enabled/disabled effects. If phone blocked, consider EARSHOT and weather and record gap. Cut optional scope if needed.
 
-## P4 — Industrial design and UX (parallel; production Jan 7)
+## P4 — Industrial design and UX (after feature completeness; production Jan 7)
 
-One cohesive enclosure, vintage experimental radio meets playful modern electronics. Original Shortwav Labs #F59E0B accent, tactile tuning scale/buttons, readable labels. Explore receiver, field instrument and laboratory device directions. References vintage radio, EP-133 K.O. II, Strega and TALORA as principles, not copies.
+**Order (owner, 2026-11-30).** All production UI design, Blender asset creation and visual refinement wait until the DSP, the modulation sources, the routing architecture and the selected functionality are feature complete. No Blender exploration runs beside DSP development. Until then:
 
-**Art direction (owner, 2026-11-30).** A vintage experimental radio and scientific field instrument, inspired by Soviet-era industrial electronics. Explore weathered olive-green enamel, recessed metal faceplates, cream engraved typography, brushed-metal tuning knobs, amber illuminated meters and displays, tactile switches, physical-looking patch sockets and restrained Shortwav Labs orange (#F59E0B) accents. The owner's selected generated concepts, when supplied, are aesthetic references, not functional specifications. Avoid fake RF measurements, fabricated telemetry, historical branding and unnecessary decorative controls. Blender exploration may run beside P1; final enclosure geometry waits for the stabilised control contract.
+- The Soviet-inspired direction below is established. The selected concept references are preserved (they are not in this repository); no further visual exploration and no production rendering starts.
+- A functional temporary UI is maintained for development, testing and owner auditions. New functionality gets only the controls needed to operate and evaluate it.
+- **Control-contract review, before any production UI work:** module boundaries, parameters, ranges, patch sockets, performance controls, displays and interaction requirements, finalized in one document. Entry: feature complete, and the parameter and port lists of the running build. Exit: the owner's agreement. Production geometry, assets and layout follow it.
+
+**Open for the owner: the date.** "Production Jan 7" and week 6 ("production visual design") were set when design could run in parallel. With production after feature completeness, Jan 7 holds only if the selected functionality is complete and reviewed by then, a week before the Jan 14 freeze; and what the freeze allows afterwards (fixes, musical tuning, usability, release) does not name production UI. No date is moved here. Either feature completeness is targeted for about Jan 5 with the review on Jan 5–7, or production UI is allowed between Jan 14 and the Jan 24 package as an agreed exception. Weeks 5 ("UI") and 6 in the table mean the temporary UI until this is decided.
+
+
+One cohesive enclosure, vintage experimental radio meets playful modern electronics. Original Shortwav Labs #F59E0B accent, tactile tuning scale/buttons, readable labels. Receiver, field instrument and laboratory device directions were the starting points. References vintage radio, EP-133 K.O. II, Strega and TALORA as principles, not copies.
+
+**Art direction (owner, 2026-11-30).** A vintage experimental radio and scientific field instrument, inspired by Soviet-era industrial electronics. Its elements: weathered olive-green enamel, recessed metal faceplates, cream engraved typography, brushed-metal tuning knobs, amber illuminated meters and displays, tactile switches, physical-looking patch sockets and restrained Shortwav Labs orange (#F59E0B) accents. The owner's selected generated concepts, when supplied, are aesthetic references, not functional specifications. Avoid fake RF measurements, fabricated telemetry, historical branding and unnecessary decorative controls. Blender work and final enclosure geometry wait for the control-contract review (above).
 
 **DEPTH, production UX requirements (owner, 2026-11-30; [why](p0/DEPTH-INTERACTION.md)):** direct manipulation of the displayed number; clear interaction affordances; a dedicated bipolar DEPTH control; identification of the selected route; immediate feedback.
 
-Candidate sections TUNER, WORLD, RESONANCE/CORRUPTION, DISSOLVE, SPACE, TOUCH, LOOP, PATCH FIELD. Final set follows sonic evidence. Immediate gratification, progressive discovery, visible signal flow, productive accidents, easy recovery. Signature original compact illuminated segmented/icon display: real tune/lock/connection, room/phone/weather activity, qualified DSP telemetry, MIDI, feedback. Optional responsive character only if meaningful; no fabricated telemetry or safety obstruction.
+Candidate sections TUNER, WORLD, RESONANCE/CORRUPTION, DISSOLVE, ROOM, TOUCH, LOOP, PATCH FIELD. Final set follows sonic evidence; ROOM (filter, delay, reverb) is in it. **ROOM requirements:** one recognisable section after the voice, with its filter, delay and reverb distinguishable by touch and by label; its feedback visible and its recovery (PANIC) within reach; sockets for what the review makes patchable. **WORLD requirements:** RADIO, EARSHOT (the microphone source), phone and ATMOSPHERE read as sources, never as processing. The microphone's permission and activity appear only there: nothing in ROOM may suggest that it processes the microphone. Immediate gratification, progressive discovery, visible signal flow, productive accidents, easy recovery. Signature original compact illuminated segmented/icon display: real tune/lock/connection, microphone/phone/weather activity, qualified DSP telemetry, MIDI, feedback. Optional responsive character only if meaningful; no fabricated telemetry or safety obstruction.
 
 Blender static enclosure, textures, filmstrips, glass, illumination/shadows; JUCE dynamic labels, controls, cables, hit testing, animation, MIDI, accessibility/scaling. Functional prototype first, no final geometry before stable control set. No realtime 3D. Test laptop sizing, Retina, keyboard, contrast/non-color cues, reduced motion and CPU.
 
@@ -146,7 +156,7 @@ Essential MIDI learn, navigation, saved maps, actual hardware testing (Launch Co
 - An explicit policy for mapped MIDI delivered through recorded DAW playback.
 - Offline transitions and authorisation behaviour qualified in actual hosts.
 
-Two owner 15-minute sessions, matched ENGINE/DRY/REFERENCE, MIDI and ROOM evidence, unfamiliar musicians if feasible. First minute compelling sound, understandable tuner/patch, meaningful WORLD causality, contrasting states, recovery, voluntary return. Separate subjective and technical verdicts.
+Two owner 15-minute sessions, matched ENGINE/DRY/REFERENCE, MIDI and EARSHOT evidence, unfamiliar musicians if feasible. First minute compelling sound, understandable tuner/patch, meaningful WORLD causality, contrasting states, recovery, voluntary return. Separate subjective and technical verdicts.
 
 **Hard feature freeze January 14.** Fixes, musical tuning, usability and release only afterward.
 
@@ -167,15 +177,15 @@ Fennesz-inspired intimate performance, not feature checklist. Show qualifying pl
 | 0:00–0:20 | The world is already playing: broadcast becomes musical |
 | 0:20–0:50 | Tune and transform: detune, hop, static |
 | 0:50–1:20 | Discover: patch and shape sound |
-| 1:20–1:50 | Connect the physical world: ROOM and phone if qualified |
+| 1:20–1:50 | Connect the physical world: EARSHOT and phone if qualified |
 | 1:50–2:45 | Play: compelling music |
 | 2:45–3:00 | Let go: decay, logo |
 
 ## Scope and decision gates
 
-Essential: distinctive voice (Rings as the resonator, three selectable models, with DISSOLVE), explicit RECEIVE, worldwide station catalog, six-slot sets, two independent live receivers maximum, live tuner/static/detune, semi-modular audio/CV, independent depth, ROOM, MIDI, polished original UI/display, safe feedback/recovery, configuration persistence, signed/notarized contest-eligible plugin, planned macOS AUv2 and VST3 release formats, source and demo.
+Essential: distinctive voice (Rings as the resonator, three selectable models, with DISSOLVE), explicit RECEIVE, worldwide station catalog, six-slot sets, two independent live receivers maximum, live tuner/static/detune, semi-modular audio/CV, independent depth, the ROOM section (filter, delay, reverb), EARSHOT (the microphone source), MIDI, polished original UI/display, safe feedback/recovery, configuration persistence, signed/notarized contest-eligible plugin, planned macOS AUv2 and VST3 release formats, source and demo.
 
-High: tiny Tapestry-derived LOOP with volatile capture/chop/mangle, selected Korupt/AFTERIMAGE/Wyrd/Drift candidates (not guaranteed inclusions), auxiliary mixer/feedback, follower/gate, SENSE, environmental hop, iPhone bridge, ATMOSPHERE, AUv3 feasibility and additional qualified macOS format.
+High: tiny Tapestry-derived LOOP with volatile capture/chop/mangle, selected Korupt/AFTERIMAGE/Drift candidates and Wyrd's activation/excitation and TOUCH (not guaranteed inclusions), auxiliary mixer/feedback, follower/gate, SENSE, environmental hop, iPhone bridge, ATMOSPHERE, AUv3 feasibility and additional qualified macOS format.
 
 Stretch: globe/map catalog exploration, custom phone companion, advanced spectral processing, general clock/trigger. Post-contest: Windows, iPadOS/mobile AUv3, broader sensing, external SDR/pickups and hardware.
 

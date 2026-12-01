@@ -1,0 +1,55 @@
+# WILDBAND — The ROOM section: direction, terminology, investigation
+
+**Status:** owner's direction, 2026-11-30, with proposals marked as such. Nothing here is implemented, ported, heard or qualified, and it
+starts after P1-R: the P1-R sequence R1–R8 ([PR #28](https://github.com/shortwavlabs/wildband/pull/28)) is unchanged. No milestone or date moves.
+
+## Direction (owner)
+
+Filter, delay and reverb are **essential** WILDBAND functionality, not optional conventional effects. Together they are **ROOM**, the
+atmospheric audio-processing section. Wyrd's **time/filter** processor and **ambient reverb** are investigated first as its implementation,
+subject to DSP qualification and musical audition. Wyrd-inspired **activation/excitation** and **TOUCH** remain additional, desirable
+performance features, subject to schedule and musical usefulness.
+
+This replaces two earlier statements: that only one "space" should survive, and that reverb merely overlaps Dissolve
+([voice research](p0/VOICE-RESEARCH.md)). DISSOLVE stays its own section: it fragments the voice; ROOM places it.
+
+## Terminology (proposed, for the owner's choice)
+
+Today ROOM is the name of the microphone-derived modulation source. Two things cannot share it.
+
+| Name | Meaning | Where |
+|---|---|---|
+| **ROOM** | The audio section: filter, delay, reverb | After the voice, before the output |
+| **EARSHOT** (recommended) | The microphone-derived environmental modulation source: LEVEL, HITS, BRIGHTNESS. Control signals only, never audio | WORLD |
+| **ATMOSPHERE** | Weather, as modulation. Unchanged | WORLD |
+| SPACE | Retired: the section it stood for is ROOM | — |
+
+EARSHOT says where the signal comes from and that something is listening, which a permission-bearing source should say. Plainer alternatives: **MIC**, or
+**SURROUNDINGS**. HERE and ELSEWHERE are taken by ATMOSPHERE. Until the owner chooses, the documents write EARSHOT for whichever name it becomes. In P0 documents,
+in the status and evidence records and in the running build, ROOM still means the microphone source; those records are not rewritten.
+
+**What does not change with the label.** The port IDs `room.level_out`, `room.activity_out` and `room.brightness_out`, the saved patches and depths that name
+them, the settings keys, and the "WILDBAND Room" helper with its bundle ID, on which macOS's microphone permission rests. So the ROOM section's own ports and
+parameters take another prefix (proposed: `space.`), and no ID beginning with `room.` is ever given to it. The visible label changes no later than the first build
+in which the ROOM section can be heard, as one of the few interface changes evaluation needs. The README keeps describing the build as it is until then.
+
+## Investigation (proposed, after P1-R's R8)
+
+| Step | Question | Evidence before the next |
+|---|---|---|
+| M1 | Can Wyrd's `TimeFilterExperiment` and `WyrdAmbientReverb` be used, separately from the rest of Wyrd? | Source and rights read: GPL-3.0-or-later, authorship confirmed, plain C++ (the time/filter was compiled in place; the reverb has only been read). Whether either needs the Vult runtime is checked, not assumed |
+| M2 | Does each qualify alone? | Exact silence after silence and after PANIC (the time/filter idles at −105 dBFS); memory sized for the actual rate (4.4 MB as written); its loop-gain term (up to 1.13) bounded; 44.1 to 192 kHz; host-block independence; no allocation, lock or denormal slowdown; finite under hostile input; cost |
+| M3 | Does it sound like WILDBAND? | Owner listening, live, with Rings and DISSOLVE, at matched levels: which filter, delay and reverb, in which order, on how few controls, and what WORLD, MIDI and cables may move |
+| M4 | Integration | Contract first (parameters, ports, ranges, defaults, saved state, latency 0, PANIC and reset of every tail), then the code, behind the usual gates |
+
+**If Wyrd's processors do not qualify**, ROOM is still essential. The engine already contains an ordinary resonant filter and a feedback delay (the REFERENCE chain); a small original
+reverb would be the only new part.
+
+Open for M3, not assumed: whether the filter is the delay's own or a separate one before it; whether ROOM is one serial path; where a cable may enter; whether activation/excitation
+(Wyrd's Strength and Agitation) belongs to ROOM's input, to Rings' exciter, or nowhere.
+
+## Schedule, stated rather than solved
+
+Rough estimate: M1 half a day, M2 two to three days, M3 a listening session, M4 two to three days. ROOM becomes essential inside P1 (Dec 17), where P1-R's remaining steps and DISSOLVE already are; no date moves,
+and nothing else essential is reduced. If P1-R ends by about Dec 10, M1–M3 fit before Dec 17 and M4 runs into P2's week. If not, M4 competes with patching. Protected and unchanged: LOOP, the second receiver, the worldwide
+catalog, semi-modular routing.

@@ -1,6 +1,6 @@
 # WILDBAND — Interactive Object & Blender Direction
 
-**Status:** early art/interaction brief, not an approved mockup.
+**Status:** early art/interaction brief, not an approved mockup. **On hold (owner, 2026-11-30):** no production UI design, Blender asset creation, rendering or visual exploration until the instrument is feature complete and the control-contract review has been held ([roadmap P4](ROADMAP.md)). What follows is kept as reference.
 
 See the [Instrument Design & Experience Manifesto](INSTRUMENT-DESIGN-MANIFESTO.md) for the overarching owner direction: one integrated, self-standing instrument with a compelling normalled path, progressive discovery, vintage radio character and an original playful display. Candidate panel sections are exploratory, not fixed geometry or a commitment to a rack of independent modules.
 
@@ -58,14 +58,14 @@ WILDBAND should have a small, charming **live signal display** that makes the in
 | Display mode | Signal-driven content |
 | --- | --- |
 | RADIO | Station/source indicator, buffering/connected/error status, activity animation derived from real input energy |
-| ROOM | Microphone permission/status and an expressive activity glyph responding to valid local audio features |
+| EARSHOT (the microphone source, earlier ROOM) | Microphone permission/status and an expressive activity glyph responding to valid local audio features |
 | PATCH | Compact view of active typed routes; actual audio/CV activity, not fabricated cable flow |
 | KORUPT (future) | PLL lock/tracking confidence and glitch activity when Korupt is implemented; no fake lock telemetry |
 | ENVIRONMENT (future) | Available/stale status for weather and other optional sensors; no implication that Wi-Fi/BLE are raw EM measurements |
 | FEEDBACK | Readable feedback intensity and safety intervention state; do not glamorize or obscure unsafe levels |
 | MIDI | Brief learn/assignment feedback and controller event indication when events are actually received |
 
-A tiny playful **responsive character / creature** is an optional explorative treatment for ROOM or overall signal activity, provided it has a clear mapping to real inputs and never interferes with critical status visibility. Avoid a mandatory mascot or distracting screen-wide animations.
+A tiny playful **responsive character / creature** is an optional explorative treatment for EARSHOT or overall signal activity, provided it has a clear mapping to real inputs and never interferes with critical status visibility. Avoid a mandatory mascot or distracting screen-wide animations.
 
 ### Interaction requirements and implementation gates
 
