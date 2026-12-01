@@ -17,7 +17,7 @@
 #include "Dissolve.h"
 #include "Patch.h"
 #if WILDBAND_HAS_RINGS
- #include "RingsVoice.h"      // optional experiment; upstream Rings is compiled from outside this repository
+ #include "RingsPath.h"
 #endif
 
 namespace wildband
@@ -244,7 +244,9 @@ public:
         dissolve.prepare (fs);
        #if WILDBAND_HAS_RINGS
         rings.prepare (fs);
+        late = rings.latency();
        #endif
+        waiting.assign ((size_t) late, {});
         gapSeconds = 0.0f;
         staticMuted = false;
         strikeRelease = (float) std::exp (-1.0 / (2.0 * fs / kControlInterval));
@@ -275,6 +277,8 @@ public:
         if (ringsHeard || ringsRunning) rings.reset();
         ringsHeard = false;
        #endif
+        std::fill (waiting.begin(), waiting.end(), Waiting {});
+        waitAt = 0;
         for (auto& l : lines) std::fill (l.begin(), l.end(), 0.0f);
         for (auto& d : refDelay) std::fill (d.begin(), d.end(), 0.0f);
         lp = {}; dc = {}; svfA = {}; svfB = {}; refLp = {};
@@ -290,25 +294,12 @@ public:
     {
         if (first) { snapControls (c); first = false; }
 
-        // LAB voice housekeeping. Dissolve's history is temporary: once the voice is deselected and has faded out, what
-        // it heard is erased (in pieces, so no single callback pays for it), and it can never be replayed later.
-        const bool labOn = c.voice == 1 || c.voice == 2;
-        if (! labOn && voiceW[1] <= 1.0e-4f && voiceW[2] <= 1.0e-4f) { if (dissolveHeard) dissolveHeard = ! dissolve.forgetSome (16384); }
-        else if (labOn && dissolveHeard && voiceW[1] <= 1.0e-4f && voiceW[2] <= 1.0e-4f && ! dissolveRunning) { dissolve.reset(); }   // re-selected mid-erase: finish at once
-        dissolveRunning = labOn || voiceW[1] > 1.0e-4f || voiceW[2] > 1.0e-4f;
-       #if WILDBAND_HAS_RINGS
-        const bool ringsOn = c.voice >= 3 && c.voice <= 5;
-        if (! ringsOn && ringsW <= 1.0e-4f && ringsHeard) { rings.reset(); ringsHeard = false; }      // deselected and faded: forget
-        ringsRunning = ringsOn || ringsW > 1.0e-4f;
-        ringsT = ringsOn ? 1.0f : 0.0f;
-        if (ringsOn) ringsP.model = c.voice - 3;
-       #endif
         bool bad = false;
         float peak = 0.0f;
 
         for (int s = 0; s < n; ++s)
         {
-            if (tick-- <= 0) { tick = kControlInterval - 1; updateTargets (c); }
+            if (tick-- <= 0) { tick = kControlInterval - 1; updateTargets (c); keepVoices (c); }
             smooth();
 
             // ---- radio, with the TUNE "detune" ring modulator. While the receiver is fetching a station, synthesized
@@ -382,18 +373,6 @@ public:
                 wetL = (1.0f - voiceW[1]) * wetL + voiceW[1] * dl;
                 wetR = (1.0f - voiceW[1]) * wetR + voiceW[1] * dr;
             }
-           #if WILDBAND_HAS_RINGS
-            if (ringsRunning)                                                // voices 3-5: Rings takes the resonators' place (24 samples late)
-            {
-                ringsHeard = true;
-                ringsW += aMode * (ringsT - ringsW);
-                float rl, rr;
-                rings.process (0.5f * (xl + xr), rl, rr, ringsP);
-                wetL = (1.0f - ringsW) * wetL + ringsW * 0.5f * rl;
-                wetR = (1.0f - ringsW) * wetR + ringsW * 0.5f * rr;
-            }
-           #endif
-
             // ---- reference chain: an ordinary resonant filter into a feedback delay, for A/B listening
             float refL = 0.0f, refR = 0.0f;
             {
@@ -419,6 +398,29 @@ public:
                 refW = (refW + 1) % refSize;
             }
 
+            // ---- Rings hears the signal now and answers `late` samples later; everything else waits for it here, so dry,
+            // wet and every voice stay together whatever is selected
+           #if WILDBAND_HAS_RINGS
+            float rl = 0.0f, rr = 0.0f;
+            if (ringsRunning) { ringsHeard = true; rings.process (0.5f * (xl + xr), rl, rr, ringsP); }
+           #endif
+            if (late > 0)
+            {
+                Waiting& slot = waiting[(size_t) waitAt];
+                const Waiting now { xl, xr, wetL, wetR, refL, refR };
+                xl = slot[0]; xr = slot[1]; wetL = slot[2]; wetR = slot[3]; refL = slot[4]; refR = slot[5];
+                slot = now;
+                if (++waitAt == late) waitAt = 0;
+            }
+           #if WILDBAND_HAS_RINGS
+            if (ringsRunning)                                                // voices 3-5: Rings takes the resonators' place
+            {
+                ringsW += aMode * (ringsT - ringsW);
+                wetL = (1.0f - ringsW) * wetL + ringsW * 0.5f * rl;
+                wetR = (1.0f - ringsW) * wetR + ringsW * 0.5f * rr;
+            }
+           #endif
+
             // ---- mix, level, safety clip
             const float mix = pc[kMix], level = 2.0f * pc[kLevel] * pc[kLevel];
             const float l = level * (modeW[1] * xl + (1.0f - modeW[1]) * (1.0f - mix) * xl + mix * (modeW[0] * wetL + modeW[2] * refL));
@@ -440,6 +442,8 @@ public:
         meterRadioLevel = radioLevel(); meterRadioActivity = radioActivity(); meterOut = peak; meterStatic = staticGain;
     }
 
+    /** Samples between input and output, in every voice and mode. Depends on the sample rate only. */
+    int latency() const noexcept { return late; }
     float lineFrequency (int i) const noexcept { return freq[(size_t) i]; }
     float strikeBackoff() const noexcept { return strikePlugged; }
     size_t dissolveMemoryBytes() const noexcept { return dissolve.memoryBytes(); }     // 0..1: how far the steady excitation is backed off (tests, LAB)
@@ -471,6 +475,24 @@ private:
         const float y1 = line[(size_t) ((i0 + 1) & mask)], y2 = line[(size_t) ((i0 + 2) & mask)];
         const float c1 = 0.5f * (y1 - ym), c2 = ym - 2.5f * y0 + 2.0f * y1 - 0.5f * y2, c3 = 0.5f * (y2 - ym) + 1.5f * (y0 - y1);
         return ((c3 * t + c2) * t + c1) * t + y0;
+    }
+
+    /** Control rate (so it does not depend on the host's blocks): what runs, and what is forgotten. Dissolve's history is
+        temporary: once the voice is deselected and has faded out, what it heard is erased (in pieces, so no single callback
+        pays for it), and it can never be replayed later. */
+    void keepVoices (const Controls& c) noexcept
+    {
+        const bool labOn = c.voice == 1 || c.voice == 2, faded = voiceW[1] <= 1.0e-4f && voiceW[2] <= 1.0e-4f;
+        if (! labOn && faded) { if (dissolveHeard) dissolveHeard = ! dissolve.forgetSome (1024); }
+        else if (labOn && dissolveHeard && faded && ! dissolveRunning) dissolve.reset();      // re-selected mid-erase: finish at once
+        dissolveRunning = labOn || ! faded;
+       #if WILDBAND_HAS_RINGS
+        const bool ringsOn = c.voice >= 3 && c.voice <= 5;
+        if (! ringsOn && ringsW <= 1.0e-4f && ringsHeard) { rings.reset(); ringsHeard = false; }      // deselected and faded: forget
+        ringsRunning = ringsOn || ringsW > 1.0e-4f;
+        ringsT = ringsOn ? 1.0f : 0.0f;
+        if (ringsOn) ringsP.model = c.voice - 3;
+       #endif
     }
 
     /** Control rate: every modulation is computed here from the knobs, the radio followers and the room. */
@@ -640,11 +662,14 @@ private:
     Dissolve::Params dissolveP, dissolveNow;
     bool dissolveHeard = false, dissolveRunning = false;
    #if WILDBAND_HAS_RINGS
-    RingsVoice rings;
-    RingsVoice::Params ringsP;
+    RingsPath rings;
+    RingsPath::Params ringsP;
     float ringsW = 0, ringsT = 0;
     bool ringsHeard = false, ringsRunning = false;
    #endif
+    using Waiting = std::array<float, 6>;      // dry, wet and reference, left and right, on their way to the mix
+    std::vector<Waiting> waiting;
+    int late = 0, waitAt = 0;
     float voiceW[3] = {}, voiceT[3] = {};
     float staticGain = 0, staticT = 0, gapSeconds = 0;
     int lastRequest = 0;

@@ -485,6 +485,15 @@ Run render (const RoutingPlan& plan, Controls c, double fs = 48000.0, double sec
     return r;
 }
 bool same (const Buf& a, const Buf& b) { return a.size() == b.size() && std::memcmp (a.data(), b.data(), a.size() * sizeof (float)) == 0; }
+/** Since P1-R the engine answers Engine::latency() samples later in every voice (docs/p1/RINGS-PRODUCTION-PLAN.md, section 3). Against a
+    frozen engine that has none, "identical" means: exact silence for that long, then the same samples, bit for bit. */
+bool sameLater (const Buf& now, const Buf& then, int late)
+{
+    const auto n = (size_t) late;
+    if (now.size() != then.size() || now.size() <= n) return false;
+    for (size_t i = 0; i < n; ++i) if (now[i] != 0.0f) return false;
+    return std::memcmp (now.data() + n, then.data(), (now.size() - n) * sizeof (float)) == 0;
+}
 RoutingPlan plan (Graph g) { return RoutingPlan::fromGraph (g); }
 Graph with (Graph g, int from, int to, float depth) { g.connect (from, to, depth); return g; }
 
@@ -510,7 +519,7 @@ void legacyParity()   // AT-01
         { { kRadioAudioOut, kResAudioIn } } };
     std::mt19937 rng (21);
     std::uniform_real_distribution<float> u (0.0f, 1.0f);
-    int compared = 0;
+    int compared = 0, sounding = 0;
     for (double fs : { 44100.0, 48000.0, 96000.0 })
         for (const auto& cables : patches)
             for (int state = 0; state < 4; ++state)
@@ -526,7 +535,7 @@ void legacyParity()   // AT-01
                 c.plan = RoutingPlan::fromGraph (wire<Graph> (cables));                                // every depth +1
                 b.plan = base::RoutingPlan::fromGraph (wire<base::Graph> (cables));
 
-                const size_t n = (size_t) fs;
+                const size_t n = (size_t) fs / 128 * 128;
                 const auto radio = testSource (fs, n), local = noise (n, 0.2f, 5);
                 Engine now;
                 base::Engine then;
@@ -538,10 +547,11 @@ void legacyParity()   // AT-01
                     now.process (radio.data() + at, radio.data() + at, local.data() + at, l1.data() + at, r1.data() + at, 128, c);
                     then.process (radio.data() + at, radio.data() + at, local.data() + at, l2.data() + at, r2.data() + at, 128, b);
                 }
-                CHECK (same (l1, l2) && same (r1, r2));
+                CHECK (sameLater (l1, l2, now.latency()) && sameLater (r1, r2, now.latency()));
+                sounding += peak (l2) > 1.0e-3f;
                 ++compared;
             }
-    CHECK (compared == 36);
+    CHECK (compared == 36 && sounding >= 35);            // (one random state has LEVEL near 0)
 }
 
 void persistence()   // AT-02, AT-12
@@ -720,7 +730,7 @@ void strikeNeutral()
         Buf l1 (n), r1 (n), l2 (n), r2 (n);
         now.process (radio.data(), radio.data(), local.data(), l1.data(), r1.data(), (int) n, c);
         then.process (radio.data(), radio.data(), local.data(), l2.data(), r2.data(), (int) n, b);
-        CHECK (same (l1, l2) && same (r1, r2));
+        CHECK (sameLater (l1, l2, now.latency()) && sameLater (r1, r2, now.latency()));
     }
 
     currentTest = "ST-03 the influence ends when the source stops, and returns when it resumes";
@@ -766,11 +776,12 @@ void strikeNeutral()
         Buf l1 (n), r1 (n), l2 (n), r2 (n);
         now.process (radio.data(), radio.data(), local.data(), l1.data(), r1.data(), (int) n, c);
         then.process (radio.data(), radio.data(), local.data(), l2.data(), r2.data(), (int) n, b);
-        Buf d (n);
-        for (size_t i = 0; i < n; ++i) d[i] = l1[i] - l2[i];
+        Buf d (n, 0.0f);
+        const auto late = (size_t) now.latency();
+        for (size_t i = late; i < n; ++i) d[i] = l1[i] - l2[i - late];
         strikeDefaultDifferenceDb = 20.0f * std::log10 (rms (d) / rms (l2) + 1.0e-9f);
         strikeDefaultLevelDb = 20.0f * std::log10 (rms (l1) / rms (l2));
-        CHECK (! same (l1, l2));                                          // the intended deviation exists...
+        CHECK (! sameLater (l1, l2, now.latency()));                      // the intended deviation exists...
         CHECK (std::abs (strikeDefaultLevelDb) < 3.0f);                   // ...and the overall level moves by less than 3 dB on this source
     }
 }
@@ -984,7 +995,7 @@ void offCentreRegression()
                 for (auto cable : { std::pair<int, int> { kRadioAudioOut, kResAudioIn }, { kRadioLevelOut, kResDampIn }, { kRadioLevelOut, kResDriftIn } }) { g.connect (cable.first, cable.second); bg.connect (cable.first, cable.second); }
                 c.plan = RoutingPlan::fromGraph (g);
                 b.plan = base::RoutingPlan::fromGraph (bg);
-                const size_t n = (size_t) fs * 2;
+                const size_t n = (size_t) fs * 2 / 256 * 256;
                 const auto radio = testSource (fs, n), hiss = noise (n, 0.05f), local = noise (n, 0.2f, 5);
                 Buf in (n);
                 for (size_t i = 0; i < n; ++i) in[i] = radio[i] + hiss[i];
@@ -998,7 +1009,7 @@ void offCentreRegression()
                     now.process (in.data() + at, in.data() + at, local.data() + at, l1.data() + at, r1.data() + at, 256, c);
                     then.process (in.data() + at, in.data() + at, local.data() + at, l2.data() + at, r2.data() + at, 256, b);
                 }
-                CHECK (depth::same (l1, l2) && depth::same (r1, r2));
+                CHECK (depth::sameLater (l1, l2, now.latency()) && depth::sameLater (r1, r2, now.latency()));
                 if (offCentre > 0.0f && mode == 1) CHECK (rms (l1) > 1.0e-3f);   // and it is doing something
                 ++compared;
             }

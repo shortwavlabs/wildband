@@ -2,11 +2,14 @@
 // Copyright (C) 2026 Stephane P. Pericat
 //
 // P1-R acceptance gates that need no JUCE (docs/p1/RINGS-PRODUCTION-PLAN.md): RP-02 ... RP-07. ctest: wildband_rings_tests.
-#include "../src/RingsVoice.h"
+// Compiled with -fno-access-control: the gates look inside (Rings' own bypass, the delay), the product has no test hooks.
+#include "../src/Engine.h"
 
 #include <atomic>
+#include <complex>
 #include <cstdio>
 #include <cstdlib>
+#include <ctime>
 #include <functional>
 #include <pthread.h>
 #include <random>
@@ -51,7 +54,7 @@ struct Run
     RingsVoice::Params p = stringParams();
     Buf x = broadcastLike (48000 * 2, 1), y;
     size_t at = 0;
-    Run (float note = 48.0f, unsigned seed = 1) { p.note = note; x = broadcastLike (48000 * 2, seed); voice.prepare (48000.0); y.reserve (2 * x.size()); }
+    Run (float note = 48.0f, unsigned seed = 1) { p.note = note; x = broadcastLike (48000 * 2, seed); y.reserve (2 * x.size()); }
     void step (size_t n) { for (size_t i = 0; i < n && at < x.size(); ++i, ++at) { float l, r; voice.process (x[at], l, r, p); y.push_back (l); y.push_back (r); } }
     bool done() const { return at >= x.size(); }
 };
@@ -114,9 +117,551 @@ static void randomState()      // RP-06, RP-07
     }
 }
 
+// =====================================================================================================================
+// R3: Rings at 48 kHz behind resamplers
+static const double kRates[] = { 44100.0, 48000.0, 88200.0, 96000.0, 192000.0 };
+static const char* const kModels[] = { "modal", "sympathetic", "string" };
+static std::string num (double v, int places = 2) { char b[40]; std::snprintf (b, sizeof b, "%.*f", places, v); return b; }
+static double rmsOf (const Buf& x, size_t from = 0) { double s = 0; for (size_t i = from; i < x.size(); ++i) s += (double) x[i] * x[i]; return std::sqrt (s / (double) std::max<size_t> (1, x.size() - from)); }
+static double db (double r) { return 20.0 * std::log10 (r + 1.0e-15); }
+using Path = RingsPath;
+static void noisy (Path& p) { p.voice.part->set_bypass (true); }      // Rings hands its input to its outputs (upstream's own bypass): the path alone
+struct Stereo { Buf l, r; };
+static Stereo through (Path& path, const Buf& x, const RingsVoice::Params& p)
+{
+    Stereo y { Buf (x.size()), Buf (x.size()) };
+    for (size_t i = 0; i < x.size(); ++i) path.process (x[i], y.l[i], y.r[i], p);
+    return y;
+}
+
+// ---- the same continuous-time signals at any rate: sums of sinusoids below 10 kHz
+struct Partials
+{
+    std::vector<double> f, a, ph;
+    Partials (int n, double lo, double hi, double rms, unsigned seed)
+    {
+        std::mt19937 g (seed);
+        std::uniform_real_distribution<double> u (0.0, 1.0);
+        double e = 0;
+        for (int i = 0; i < n; ++i) { f.push_back (lo * std::pow (hi / lo, (i + u (g)) / n)); a.push_back (1.0); ph.push_back (6.283185307 * u (g)); e += 0.5; }
+        for (auto& x : a) x *= rms / std::sqrt (e);
+    }
+    /** `window` (t) multiplies the sum; it is smooth, so nothing leaves the band by more than a few hundred hertz. */
+    Buf render (double fs, double seconds, const std::function<double (double)>& window) const
+    {
+        const size_t n = (size_t) (fs * seconds);
+        std::vector<double> y (n, 0.0);
+        for (size_t k = 0; k < f.size(); ++k)
+        {
+            const std::complex<double> step = std::polar (1.0, 2.0 * 3.14159265358979323846 * f[k] / fs);
+            std::complex<double> z = std::polar (a[k], ph[k]);
+            for (size_t i = 0; i < n; ++i) { y[i] += z.imag(); z *= step; }
+        }
+        Buf out (n);
+        for (size_t i = 0; i < n; ++i) out[i] = (float) (y[i] * window ((double) i / fs));
+        return out;
+    }
+};
+static Buf broadcast (double fs) { return Partials (150, 70.0, 9500.0, 0.15, 3).render (fs, 10.0, [] (double t) { return 0.55 + 0.45 * std::sin (2.0 * 3.14159265 * 0.7 * t) * std::sin (2.0 * 3.14159265 * 2.3 * t); }); }
+static Buf burst (double fs) { return Partials (90, 80.0, 9000.0, 1.0, 5).render (fs, 9.0, [] (double t) { const double x = (t - 0.03) / 0.006; return std::exp (-x * x); }); }
+
+using Cx = std::complex<double>;
+static void fft (std::vector<Cx>& a, bool inverse = false)
+{
+    const size_t n = a.size();
+    for (size_t i = 1, j = 0; i < n; ++i) { size_t bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit; if (i < j) std::swap (a[i], a[j]); }
+    std::vector<Cx> w (n / 2);
+    for (size_t i = 0; i < n / 2; ++i) w[i] = std::polar (1.0, (inverse ? 2.0 : -2.0) * 3.14159265358979323846 * (double) i / (double) n);
+    for (size_t len = 2; len <= n; len <<= 1)
+        for (size_t i = 0; i < n; i += len)
+            for (size_t k = 0; k < len / 2; ++k) { const Cx u = a[i + k], v = a[i + k + len / 2] * w[k * (n / len)]; a[i + k] = u + v; a[i + k + len / 2] = u - v; }
+}
+static size_t pow2 (size_t n) { size_t p = 1; while (p < n) p <<= 1; return p; }
+static std::vector<Cx> spectrum (const Buf& x, size_t from, size_t len, bool hann, size_t size)
+{
+    std::vector<Cx> a (size);
+    for (size_t i = 0; i < len && from + i < x.size(); ++i) a[i] = x[from + i] * (hann ? 0.5 - 0.5 * std::cos (2.0 * 3.14159265358979 * (double) i / (double) len) : 1.0);
+    fft (a);
+    return a;
+}
+/** Energy in the third octaves 100 Hz .. 10 kHz, in dB (per second of signal, so rates compare). */
+static std::vector<double> thirdOctaves (const Buf& x, double fs)
+{
+    const size_t size = pow2 (x.size());
+    const auto a = spectrum (x, 0, x.size(), false, size);
+    std::vector<double> bands;
+    for (int b = 0; b <= 20; ++b)
+    {
+        const double centre = 1000.0 * std::pow (2.0, (b - 10) / 3.0), lo = centre * std::pow (2.0, -1.0 / 6.0), hi = centre * std::pow (2.0, 1.0 / 6.0);
+        double e = 0;
+        for (size_t i = (size_t) std::ceil (lo * (double) size / fs); (double) i < hi * (double) size / fs; ++i) e += std::norm (a[i]);
+        bands.push_back (10.0 * std::log10 (e / ((double) size * fs) + 1e-30));
+    }
+    return bands;
+}
+/** Spectral peaks of the ring-out, strongest first: frequency (zero-padded Hann, parabolic) and level. */
+struct Peak { double hz, db; };
+static std::vector<Peak> peaks (const Buf& x, double fs, double below)
+{
+    const size_t from = (size_t) (fs * 0.12), len = (size_t) (fs * 1.6), size = pow2 ((size_t) (fs * 10.0));
+    const auto a = spectrum (x, from, len, true, size);
+    std::vector<double> m;
+    for (size_t i = 0; (double) i < 10000.0 * (double) size / fs; ++i) m.push_back (10.0 * std::log10 (std::norm (a[i]) + 1e-30));
+    const double top = *std::max_element (m.begin(), m.end());
+    std::vector<Peak> found;
+    const size_t reach = (size_t) (2.5 * (double) size / (double) len);                 // a Hann main lobe: side lobes are not peaks
+    for (size_t i = reach; i + reach < m.size(); ++i)
+    {
+        if (m[i] < top - below) continue;
+        bool highest = true;
+        for (size_t k = i - reach; k <= i + reach && highest; ++k) highest = m[k] <= m[i];
+        if (! highest) continue;
+        const double p = 0.5 * (m[i - 1] - m[i + 1]) / (m[i - 1] - 2.0 * m[i] + m[i + 1]);
+        found.push_back ({ ((double) i + p) * fs / (double) size, m[i] });
+        i += reach;
+    }
+    std::sort (found.begin(), found.end(), [] (const Peak& p, const Peak& q) { return p.db > q.db; });
+    return found;
+}
+/** Decay to -60 dB by backward integration (-10 to -40 dB, doubled), of the part of x between lo and hi Hz. */
+static double decay (const Buf& x, double fs, double lo, double hi)
+{
+    std::vector<double> e (x.size());
+    if (lo > 0.0)
+    {
+        auto a = spectrum (x, 0, x.size(), false, pow2 (2 * x.size()));
+        const double step = fs / (double) a.size();
+        for (size_t i = 0; i < a.size(); ++i) { const double f = step * (double) std::min (i, a.size() - i); if (f < lo || f > hi) a[i] = 0.0; }
+        fft (a, true);
+        for (size_t i = 0; i < x.size(); ++i) e[i] = std::norm (a[i]);
+    }
+    else for (size_t i = 0; i < x.size(); ++i) e[i] = (double) x[i] * x[i];
+    for (size_t i = e.size() - 1; i-- > 0;) e[i] += e[i + 1];
+    const double all = e[0];
+    double t10 = -1, t40 = -1;
+    for (size_t i = 0; i < e.size() && t40 < 0; ++i) { const double level = 10.0 * std::log10 (e[i] / all + 1e-30); if (t10 < 0 && level < -10.0) t10 = (double) i / fs; if (level < -40.0) t40 = (double) i / fs; }
+    return t40 < 0 ? -1.0 : 2.0 * (t40 - t10);
+}
+/** Amplitude of a sinusoid of `hz` in x[from..], and what is left when it is taken out, both as RMS. */
+struct Fit { double rms, residual; Cx phasor; };
+static Fit fit (const Buf& x, double fs, double hz, size_t from)
+{
+    double cc = 0, ss = 0, cs = 0, xc = 0, xs = 0, e = 0;
+    for (size_t i = from; i < x.size(); ++i) { const double w = 2.0 * 3.14159265358979323846 * hz * (double) i / fs, c = std::cos (w), s = std::sin (w); cc += c * c; ss += s * s; cs += c * s; xc += x[i] * c; xs += x[i] * s; e += (double) x[i] * x[i]; }
+    const double det = cc * ss - cs * cs, a = (xc * ss - xs * cs) / det, b = (xs * cc - xc * cs) / det, n = (double) (x.size() - from);
+    return { std::sqrt (0.5 * (a * a + b * b)), std::sqrt (std::max (0.0, e - a * xc - b * xs) / n), Cx (a, -b) };
+}
+static Buf sine (double fs, double hz, double seconds, double amplitude) { Buf x ((size_t) (fs * seconds)); for (size_t i = 0; i < x.size(); ++i) x[i] = (float) (amplitude * std::sin (2.0 * 3.14159265358979323846 * hz * (double) i / fs)); return x; }
+static RingsVoice::Params params (int model, float note, float structure, float brightness, float damping, float position)
+{
+    RingsVoice::Params p; p.model = model; p.note = note; p.structure = structure; p.brightness = brightness; p.damping = damping; p.position = position; return p;
+}
+
+static void upstreamParity()      // RP-02
+{
+    std::printf ("RP-02 at 48 kHz the output is upstream's\n");
+    for (int model = 0; model < 3; ++model)
+    {
+        const auto x = broadcastLike (48000 * 60, 40 + (unsigned) model);
+        Path path;
+        path.prepare (48000.0);
+        // upstream alone, with nothing of WILDBAND's: same seed, initialisation, parameters per 24-sample block, gain
+        auto part = std::make_unique<rings::Part>();
+        std::vector<uint16_t> reverb (32768, 0);
+        std::memset (static_cast<void*> (part.get()), 0, sizeof (rings::Part));
+        part->Init (reverb.data());
+        part->set_polyphony (1);
+        part->set_model (model == 0 ? rings::RESONATOR_MODEL_MODAL : model == 1 ? rings::RESONATOR_MODEL_SYMPATHETIC_STRING : rings::RESONATOR_MODEL_STRING);
+        uint32_t seed = 0x21;
+        size_t wrong = 0, offByOne = 0, compared = 0;
+        float expectL[24] = {}, expectR[24] = {};
+        double energy = 0;
+        for (size_t b = 0; (b + 1) * 24 <= x.size(); ++b)
+        {
+            const double t = (double) b * 24.0 / 48000.0;
+            auto wave = [&] (double period) { return (float) (0.5 + 0.5 * std::sin (6.283185307 * t / period)); };
+            RingsVoice::Params p = params (model, 36.0f + 48.0f * wave (7.1), wave (5.3), wave (3.7), wave (11.0), wave (4.1));
+            if (std::fmod (t, 2.0) < 1.0) p.note = 45.0f;                                        // steps as well as glides
+            p.drive = 3.0f * wave (9.0);
+            float got[24][2], in[24];
+            for (size_t i = 0; i < 24; ++i)
+            {
+                path.process (x[b * 24 + i], got[i][0], got[i][1], p);
+                in[i] = std::min (4.0f, std::max (-4.0f, x[b * 24 + i] * p.drive));
+            }
+            for (int i = 0; i < 24; ++i)                                                         // what comes out is the block before
+            {
+                wrong += std::memcmp (&got[i][0], &expectL[i], 4) != 0 || std::memcmp (&got[i][1], &expectR[i], 4) != 0;
+                offByOne += got[i][0] != expectL[(i + 1) % 24];
+                energy += (double) got[i][0] * got[i][0];
+                ++compared;
+            }
+            rings::Patch patch { p.structure * 0.9995f, p.brightness, p.damping, p.position };
+            rings::PerformanceState state {};
+            state.strum = state.internal_exciter = state.internal_strum = state.internal_note = false;
+            state.tonic = 0.0f; state.fm = 0.0f; state.chord = 0;
+            state.note = p.note;
+            stmlib::Random::Binding bind (&seed);
+            part->Process (state, patch, in, expectL, expectR, 24);
+        }
+        check (wrong == 0 && compared == x.size() && offByOne > compared / 2 && energy > 1.0, std::string (kModels[model]) + ": 60 s with moving controls, " + std::to_string (wrong) + " of " + std::to_string (compared) + " samples differ from rings::Part (control: shifted by one, " + std::to_string (offByOne) + ")");
+    }
+}
+
+static void rateParity()      // RP-03
+{
+    std::printf ("RP-03 the same instrument at every rate (reference: 48 kHz)\n");
+    struct Setting { const char* name; float note, structure, brightness, damping, position; };
+    static const Setting settings[] = { { "A", 48.0f, 0.25f, 0.55f, 0.55f, 0.3f }, { "B", 62.0f, 0.75f, 0.8f, 0.65f, 0.62f } };
+    struct Figures { std::vector<double> bands[2]; std::vector<Peak> peaks; double decays[3]; };
+    std::vector<Buf> casts, bursts;
+    for (double fs : kRates) { casts.push_back (broadcast (fs)); bursts.push_back (burst (fs)); }
+    for (int model = 0; model < 3; ++model)
+        for (const auto& s : settings)
+        {
+            const auto p = params (model, s.note, s.structure, s.brightness, s.damping, s.position);
+            double centre[2] = {};
+            Figures ref;
+            for (size_t pass = 0; pass < 5; ++pass)
+            {
+                const size_t at = pass == 0 ? 1 : pass == 1 ? 0 : pass;                        // 48 kHz first
+                const double fs = kRates[at];
+                Path a, b;
+                a.prepare (fs); b.prepare (fs);
+                const auto y = through (a, casts[at], p), ring = through (b, bursts[at], p);
+                Figures now;
+                now.bands[0] = thirdOctaves (y.l, fs); now.bands[1] = thirdOctaves (y.r, fs);
+                now.peaks = peaks (ring.l, fs, 30.0);
+                if (pass == 0)
+                {
+                    centre[0] = 440.0 * std::exp2 ((s.note - 69.0) / 12.0);
+                    for (const auto& q : now.peaks) if (std::abs (std::log2 (q.hz / centre[0])) > 1.0) { centre[1] = q.hz; break; }
+                    if (centre[1] == 0.0) centre[1] = 4.0 * centre[0];
+                }
+                now.decays[0] = decay (ring.l, fs, 0.0, 0.0);
+                for (int k = 0; k < 2; ++k) now.decays[k + 1] = model == 0 && k == 1 ? now.decays[0] : decay (ring.l, fs, centre[k] / std::sqrt (2.0), centre[k] * std::sqrt (2.0));
+                const std::string who = std::string (kModels[model]) + " " + s.name + ", " + num (fs / 1000.0, 1) + " kHz: ";
+                if (pass == 0)
+                {
+                    ref = now;
+                    std::printf ("        %s%zu peaks within 30 dB (%.1f Hz strongest), decay %.2f / %.2f / %.2f s\n", who.c_str(), ref.peaks.size(), ref.peaks.empty() ? 0.0 : ref.peaks[0].hz, ref.decays[0], ref.decays[1], ref.decays[2]);
+                    check (ref.peaks.size() >= 1 && ref.decays[0] > 0.1 && ref.decays[1] > 0.0 && ref.decays[2] > 0.0, who + "the reference can be measured");
+                    continue;
+                }
+                double band = 0;
+                int used = 0;
+                for (int ch = 0; ch < 2; ++ch)
+                {
+                    const double top = *std::max_element (ref.bands[ch].begin(), ref.bands[ch].end());
+                    for (size_t k = 0; k < ref.bands[ch].size(); ++k) if (ref.bands[ch][k] > top - 40.0) { band = std::max (band, std::abs (now.bands[ch][k] - ref.bands[ch][k])); ++used; }
+                }
+                check (band < 1.0 && used >= 20, who + "third octaves within " + num (band, 3) + " dB (" + std::to_string (used) + " bands)");
+                double cents = 0;
+                size_t matched = 0, wanted = model == 0 ? 1 : model == 2 ? std::min<size_t> (3, ref.peaks.size()) : ref.peaks.size();
+                for (size_t k = 0, taken = 0; k < ref.peaks.size() && taken < wanted; ++k)
+                {
+                    if (model == 0 && std::abs (1200.0 * std::log2 (ref.peaks[k].hz / centre[0])) > 50.0) continue;      // modal: its fundamental
+                    ++taken;
+                    double best = 1e9;
+                    for (const auto& q : now.peaks) best = std::min (best, std::abs (1200.0 * std::log2 (q.hz / ref.peaks[k].hz)));
+                    if (best < 50.0) ++matched;
+                    cents = std::max (cents, best);
+                }
+                check (matched == wanted && cents < 5.0, who + std::to_string (matched) + " of " + std::to_string (wanted) + " peaks, pitch within " + num (cents, 3) + " cents");
+                double off = 0;
+                for (int k = 0; k < 3; ++k) off = std::max (off, std::abs (now.decays[k] / ref.decays[k] - 1.0));
+                check (off < 0.05, who + "decay within " + num (100.0 * off, 3) + " % (" + num (now.decays[0]) + " / " + num (now.decays[1]) + " / " + num (now.decays[2]) + " s)");
+            }
+        }
+    std::printf ("RP-03 images and aliases\n");
+    for (double fs : { 44100.0, 88200.0, 96000.0, 192000.0, 32000.0, 44056.0, 47952.0 })      // (and three nobody promised: a low one, and two whose phases are interpolated)
+    {
+        double worst = -300, flat = 0, at = 0;
+        int starved = 0;
+        for (double hz : { 60.0, 440.0, 1000.0, 3000.0, 7000.0, 10000.0, 12500.0, 15000.0, 17000.0, 19000.0, 20000.0 })
+        {
+            if (hz > 20000.0 * std::min (1.0, fs / 44056.0)) continue;
+            Path path;
+            path.prepare (fs);
+            noisy (path);
+            const auto x = sine (fs, hz, 0.6, 0.5);
+            const auto y = through (path, x, params (0, 48, 0.3f, 0.5f, 0.5f, 0.3f));
+            starved += path.starved;
+            const auto f = fit (y.l, fs, hz, (size_t) (fs * 0.1));
+            const double gain = db (f.rms / (0.5 / std::sqrt (2.0)));
+            if (hz <= 19000.0 * std::min (1.0, fs / 44056.0)) flat = std::max (flat, std::abs (gain));
+            if (db (f.residual / (0.5 / std::sqrt (2.0))) > worst) { worst = db (f.residual / (0.5 / std::sqrt (2.0))); at = hz; }
+        }
+        check (worst < -80.0 && starved == 0, num (fs / 1000.0, 3) + " kHz: everything but the sine itself, 60 Hz to " + num (20.0 * std::min (1.0, fs / 44056.0), 1) + " kHz: " + num (worst, 1) + " dB (worst at " + num (at, 0) + " Hz)");
+        check (flat < 0.1, num (fs / 1000.0, 1) + " kHz: path flat within " + num (flat, 4) + " dB to " + num (19.0 * std::min (1.0, fs / 44056.0), 1) + " kHz");
+        double alias = -300;                                                                    // above what Rings can hear: nothing may fold down (the filter closes from 23.3 to 25 kHz, which folds to above 23 kHz)
+        for (double hz : { 25000.0, 26000.0, 28000.0, 30000.0, 38000.0, 43000.0 })
+        {
+            if (hz > 0.48 * fs) continue;
+            Path path;
+            path.prepare (fs);
+            noisy (path);
+            const auto y = through (path, sine (fs, hz, 0.6, 0.5), params (0, 48, 0.3f, 0.5f, 0.5f, 0.3f));
+            alias = std::max (alias, db (rmsOf (y.l, (size_t) (fs * 0.1)) / (0.5 / std::sqrt (2.0))));
+        }
+        if (alias > -300) check (alias < -80.0, num (fs / 1000.0, 1) + " kHz: input above 25 kHz leaves " + num (alias, 1) + " dB");
+    }
+    {   // Rings' own output above what 44.1 kHz can carry
+        double worst = -300;
+        for (double hz : { 23000.0, 23400.0, 23900.0 })
+        {
+            Resampler<1> r;
+            r.prepare (48000, 44100);
+            Buf y;
+            for (float v : sine (48000.0, hz, 0.6, 0.5)) { r.push ({ v }); while (r.ready()) y.push_back (r.next()[0]); }
+            worst = std::max (worst, db (rmsOf (y, 4410) / (0.5 / std::sqrt (2.0))));
+        }
+        check (worst < -80.0, "44.1 kHz: output of Rings above 23 kHz leaves " + num (worst, 1) + " dB");
+    }
+}
+
+// ---- the whole engine
+static Controls ringsControls (int voice) { Controls c; for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i]; c.p[kMix] = 1.0f; c.p[kCouple] = 0.0f; c.voice = voice; return c; }
+static Stereo runEngine (Engine& e, const Buf& x, const Buf& local, int block, const std::function<size_t (size_t, Controls&, Engine&)>& next)
+{   // next (at, c, e): applies what is due at sample `at`, returns the next sample where something is due
+    Stereo y { Buf (x.size()), Buf (x.size()) };
+    Controls c = ringsControls (3);
+    for (size_t at = 0; at < x.size();)
+    {
+        const size_t due = std::min (x.size(), next (at, c, e));
+        while (at < due)
+        {
+            const int n = (int) std::min<size_t> ((size_t) block, due - at);
+            e.process (x.data() + at, x.data() + at, local.data() + at, y.l.data() + at, y.r.data() + at, n, c);
+            at += (size_t) n;
+        }
+    }
+    return y;
+}
+static Buf noiseOf (size_t n, float a, unsigned seed) { Buf x (n); std::mt19937 g (seed); std::uniform_real_distribution<float> u (-a, a); for (auto& v : x) v = u (g); return x; }
+
+static void blockInvariance()      // RP-04
+{
+    std::printf ("RP-04 host blocks: identical sample-positioned controls, voices, modes, PANIC\n");
+    for (double fs : kRates)
+    {
+        const size_t n = (size_t) (fs * 2.5);
+        const auto x = noiseOf (n, 0.3f, 9), local = noiseOf (n, 0.2f, 10);
+        auto script = [&]
+        {
+            auto rng = std::make_shared<std::mt19937> (77);
+            auto pending = std::make_shared<size_t> (0);
+            return [rng, pending] (size_t at, Controls& c, Engine& e) -> size_t
+            {
+                auto u = [&] { return (float) ((*rng)() % 1000) / 999.0f; };
+                if (at == *pending)
+                {
+                    const unsigned what = (*rng)() % 8;
+                    if (what < 3) c.voice = (int) ((*rng)() % 6);
+                    else if (what < 6) c.p[(*rng)() % kNumParams] = u();
+                    else if (what == 6) c.room = { u(), u(), u() };
+                    else { c.mode = (Mode) ((*rng)() % 3); if ((*rng)() % 4 == 0) e.panic(); }
+                    c.p[kMix] = std::max (0.5f, c.p[kMix]); c.p[kLevel] = std::max (0.3f, c.p[kLevel]);
+                    *pending += 101 + (*rng)() % 4000;
+                }
+                return *pending;
+            };
+        };
+        Stereo ref;
+        for (int block : { 64, 1, 16, 24, 511, 1024 })
+        {
+            Engine e;
+            e.prepare (fs);
+            const auto y = runEngine (e, x, local, block, script());
+            size_t differ = 0;
+            if (block == 64) ref = y; else for (size_t i = 0; i < n; ++i) differ += y.l[i] != ref.l[i] || y.r[i] != ref.r[i];
+            if (block == 64) check (rmsOf (y.l) > 1.0e-3 && e.faults.load() == 0, num (fs / 1000.0, 1) + " kHz: it sounds");
+            else check (differ == 0, num (fs / 1000.0, 1) + " kHz, blocks of " + std::to_string (block) + ": " + std::to_string (differ) + " samples differ from blocks of 64");
+            check (e.rings.starved == 0, num (fs / 1000.0, 1) + " kHz, blocks of " + std::to_string (block) + ": the resampler always has its next sample");
+        }
+    }
+}
+
+static void alignment()      // RP-05
+{
+    std::printf ("RP-05 alignment and latency\n");
+    for (double fs : kRates)
+    {
+        const std::string who = num (fs / 1000.0, 1) + " kHz: ";
+        const size_t n = (size_t) (fs * 1.2) / 64 * 64;
+        auto x = Partials (60, 100.0, 9000.0, 0.02, 11).render (fs, 1.2, [] (double) { return 1.0; });
+        x.resize (n);
+        const Buf local = noiseOf (n, 0.02f, 12);
+        Engine probe;
+        probe.prepare (fs);
+        const int late = probe.latency();
+        check ((double) late / fs <= (fs == 48000.0 ? 0.0005 : 0.0025) + 1.0e-12, who + "latency " + std::to_string (late) + " samples, " + num (1000.0 * late / fs, 3) + " ms");
+
+        // dry, REFERENCE, the resonators and DISSOLVE in both its places, and every switch between them: the engine without its delay, exactly `late` samples later
+        for (int which = 0; which < 5; ++which)                    // voices 0, 1, 2; moving between them; MIX at 0 under Rings
+        {
+            size_t differ = 0;
+            for (int mode = 0; mode < 3; ++mode)
+            {
+                Engine now, ref;
+                now.prepare (fs); ref.prepare (fs);
+                ref.late = 0;
+                auto controls = [&] (size_t at) { auto c = ringsControls (which < 3 ? which : which == 4 ? 3 : (int) (at / 3000) % 3); c.mode = (Mode) mode; c.p[kMix] = which == 4 ? 0.0f : 0.7f; c.p[kCouple] = 0.6f; c.room = { 0.5f, 0.4f, 0.3f }; return c; };
+                Stereo a { Buf (n), Buf (n) }, b = a;
+                for (size_t at = 0; at + 64 <= n; at += 64)
+                {
+                    const auto c = controls (at);
+                    now.process (x.data() + at, x.data() + at, local.data() + at, a.l.data() + at, a.r.data() + at, 64, c);
+                    ref.process (x.data() + at, x.data() + at, local.data() + at, b.l.data() + at, b.r.data() + at, 64, c);
+                }
+                for (size_t i = 0; i < n; ++i) { const float l = i < (size_t) late ? 0.0f : b.l[i - (size_t) late], r = i < (size_t) late ? 0.0f : b.r[i - (size_t) late]; differ += (a.l[i] != l || a.r[i] != r); }
+                differ += rmsOf (b.l) < 1.0e-5 ? n : 0;             // and it must sound, or it proves nothing
+            }
+            static const char* const names[] = { "resonators", "DISSOLVE", "DISSOLVE into the resonators", "moving between those", "dry under Rings" };
+            check (differ == 0, who + names[which] + ", in ENGINE, DRY and REFERENCE: delayed by exactly the latency (" + std::to_string (differ) + " samples differ)");
+        }
+
+        // Rings' own path, with Rings handing its input through: delay measured from the phase of sines, at mix 1
+        double worst = 0;
+        for (double hz : { 110.0, 997.0, 5003.0, 9001.0 })
+        {
+            Engine e;
+            e.prepare (fs);
+            noisy (e.rings);
+            const auto in = sine (fs, hz, 0.5, 0.01);
+            const auto y = runEngine (e, in, Buf (in.size(), 0.0f), 64, [] (size_t, Controls& c, Engine&) { c = ringsControls (3); return (size_t) 1 << 40; });
+            const size_t from = (size_t) (fs * 0.4);                    // past the 30 ms fade into the voice
+            Buf inCut (in.begin(), in.end());
+            const double lag = std::arg (fit (inCut, fs, hz, from).phasor * std::conj (fit (y.l, fs, hz, from).phasor)) / (2.0 * 3.14159265358979323846 * hz) * fs;   // modulo a period
+            const double period = fs / hz;
+            double off = std::fmod (lag - late, period);
+            if (off > 0.5 * period) off -= period;
+            if (off < -0.5 * period) off += period;
+            worst = std::max (worst, std::abs (off));
+        }
+        check (worst < 1.0, who + "Rings' path is the reported latency within " + num (worst, 4) + " samples");
+
+        // half dry, half wet: two copies of the same signal. Any misalignment is a comb filter
+        double lo = 1e9, hi = -1e9;
+        for (double hz : { 100.0, 250.0, 500.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 5000.0, 7000.0, 10000.0 })
+        {
+            Engine e;
+            e.prepare (fs);
+            noisy (e.rings);
+            const auto in = sine (fs, hz, 0.4, 0.01);
+            const auto y = runEngine (e, in, Buf (in.size(), 0.0f), 64, [] (size_t, Controls& c, Engine&) { c = ringsControls (3); c.p[kMix] = 0.5f; return (size_t) 1 << 40; });
+            const double g = db (fit (y.l, fs, hz, (size_t) (fs * 0.35)).rms);
+            lo = std::min (lo, g); hi = std::max (hi, g);
+        }
+        check (hi - lo < 0.1, who + "MIX 50 %: flat within " + num (hi - lo, 4) + " dB from 100 Hz to 10 kHz (no comb)");
+
+        // transitions: every voice to every other, with Rings handing its input through, sample by sample against what alignment demands
+        {
+            Engine now, ref;
+            now.prepare (fs); ref.prepare (fs);
+            ref.late = 0;
+            static const int order[] = { 3, 0, 4, 1, 5, 2, 3, 1, 3, 2, 0, 5, 4, 3, 0, 1, 2, 5 };
+            Buf plain (n);
+            double errorE = 0, signalE = 0, held = 0;
+            size_t pushedFrom = 0;
+            bool wasRunning = false;
+            for (size_t i = 0; i < n; ++i)
+            {
+                auto c = ringsControls (order[(i / (size_t) (fs * 0.06)) % 18]);
+                float l, r, l2, r2;
+                noisy (now.rings);
+                now.process (&x[i], &x[i], &local[i], &l, &r, 1, c);
+                if (now.ringsRunning && ! wasRunning) pushedFrom = i;
+                wasRunning = now.ringsRunning;
+                if (c.voice >= 3) c.voice = 0;
+                ref.process (&x[i], &x[i], &local[i], &l2, &r2, 1, c);
+                plain[i] = l2;
+                if (i < (size_t) late) continue;
+                const double level = 2.0 * now.pc[kLevel] * now.pc[kLevel], wet = std::atanh ((double) plain[i - (size_t) late] / Engine::kCeiling) * Engine::kCeiling / level;
+                const double w = now.ringsRunning ? now.ringsW : 0.0;
+                const double through = i - (size_t) late >= pushedFrom ? 0.5 * (double) now.ringsP.drive * x[i - (size_t) late] : 0.0;      // Rings starts empty when it is selected
+                const double expect = Engine::kCeiling * std::tanh (level * ((1.0 - w) * wet + w * through) / Engine::kCeiling);
+                errorE += (l - expect) * (l - expect);
+                signalE += expect * expect;
+                held = std::max (held, std::abs (l - expect));
+            }
+            check (db (std::sqrt (errorE / signalE)) < -60.0, who + "through 18 voice changes: " + num (db (std::sqrt (errorE / signalE)), 1) + " dB from the aligned sum (largest difference " + num (held, 5) + ")");
+        }
+        check (probe.latency() == late && [&] { std::mt19937 g (3); bool same = true; Controls c = ringsControls (0); Buf l (256), r (256);
+            for (int k = 0; k < 400; ++k) { c.voice = (int) (g() % 6); c.mode = (Mode) (g() % 3); c.p[g() % kNumParams] = (float) (g() % 100) / 99.0f; if (k % 50 == 0) probe.panic(); probe.process (x.data(), x.data(), local.data(), l.data(), r.data(), 256, c); same = same && probe.latency() == late; } return same; }(),
+               who + "the latency never moves: 400 blocks of random voices, modes and parameters, and PANIC");
+
+        // PANIC: nothing in any history, from any voice, in the middle of a change
+        bool silent = true, sounded = true;
+        for (int from = 0; from < 6; ++from)
+            for (int to = 0; to < 6; ++to)
+            {
+                Engine e;
+                e.prepare (fs);
+                Buf l (2048), r (2048);
+                const auto loud = noiseOf (2048, 0.4f, 5);
+                const Buf quiet (2048, 0.0f);
+                for (int k = 0; k < (int) (fs * 0.8 / 2048); ++k) e.process (loud.data(), loud.data(), loud.data(), l.data(), r.data(), 2048, ringsControls (from));
+                sounded = sounded && rmsOf (l) > 1.0e-4;
+                e.process (loud.data(), loud.data(), loud.data(), l.data(), r.data(), 300, ringsControls (to));      // mid-change
+                e.panic();
+                for (int k = 0; k < 8; ++k) { e.process (quiet.data(), quiet.data(), quiet.data(), l.data(), r.data(), 2048, ringsControls (to)); for (float v : l) silent = silent && v == 0.0f; for (float v : r) silent = silent && v == 0.0f; }
+            }
+        check (silent && sounded, who + "PANIC in the middle of each of the 36 voice changes, silence in: exact silence out");
+        {   // and reset gives the path of a new one: nothing of what came before
+            Path used, fresh;
+            used.prepare (fs); fresh.prepare (fs);
+            const auto p = stringParams();
+            through (used, noiseOf (7001, 0.4f, 8), p);
+            used.reset();
+            const auto a = through (used, x, p), b = through (fresh, x, p);
+            check (a.l == b.l && a.r == b.r, who + "a reset path is a new path, bit for bit");
+        }
+    }
+    std::printf ("RP-07 no allocation with the resamplers, on a thread that has never run the engine\n");
+    for (double fs : { 44100.0, 96000.0 })
+    {
+        auto e = std::make_unique<Engine>();
+        e->prepare (fs);
+        const auto x = noiseOf (64, 0.4f, 5);
+        int during = -1;
+        std::thread t ([&] { Buf l (64), r (64); Controls c = ringsControls (3); watched = pthread_self(); allocs = 0; malloc_logger = countAllocs;
+            for (int b = 0; b < 3000; ++b) { c.voice = (b / 40) % 6; c.p[b % kNumParams] = (float) (b % 17) / 16.0f; e->process (x.data(), x.data(), x.data(), l.data(), r.data(), 64, c); if (b % 700 == 699) e->panic(); }
+            malloc_logger = nullptr; during = allocs.load(); });
+        t.join();
+        check (during == 0, num (fs / 1000.0, 1) + " kHz: " + std::to_string (during) + " allocations in 3000 blocks with voice changes and PANIC");
+    }
+}
+
+static void cost()      // not a gate (RP-16 is, on the device): where the time goes
+{
+    std::printf ("cost of the Rings path alone, ns per device sample (modal / sympathetic / string), synthetic\n");
+    for (double fs : kRates)
+    {
+        std::printf ("        %5.1f kHz:", fs / 1000.0);
+        for (int model = 0; model < 3; ++model)
+        {
+            Path path;
+            path.prepare (fs);
+            const auto x = noiseOf ((size_t) (fs * 2), 0.3f, 4);
+            timespec a, b;
+            clock_gettime (CLOCK_MONOTONIC, &a);
+            const auto y = through (path, x, params (model, 48, 0.6f, 0.7f, 0.7f, 0.3f));
+            clock_gettime (CLOCK_MONOTONIC, &b);
+            std::printf (" %6.1f", ((double) (b.tv_sec - a.tv_sec) * 1e9 + (double) (b.tv_nsec - a.tv_nsec)) / (double) x.size() + (y.l[0] > 9.0f ? 1.0 : 0.0));
+        }
+        std::printf ("\n");
+    }
+}
+
 int main()
 {
     randomState();
+    upstreamParity();
+    rateParity();
+    blockInvariance();
+    alignment();
+    cost();
     std::printf ("%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;
 }

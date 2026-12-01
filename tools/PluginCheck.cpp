@@ -5,7 +5,8 @@
 // real AU and VST3 binaries through JUCE's plugin-hosting code and drives them directly. It says nothing about how
 // Logic, Live or any other host behaves.
 //
-//   wildband_plugin_check vst3=/path/WILDBAND.vst3        (the AU is looked up as aumu/Wldb/SwLb in the system)
+//   wildband_plugin_check vst3=/path/WILDBAND.vst3        (the AU is looked up as aumu/Wldb/SwLb in the system,
+//                                                         or with au=/full/path/WILDBAND.component loaded as built)
 //   wildband_plugin_check vst3=... lifecycle=/path/server.log fixtures=<dir> [control=1]
 //        RECEIVE checks RX-10..RX-25 (docs/p1/PLUGIN-RECEIVE.md) against tools/stream_test_server.py started with
 //        --log, with WILDBAND_TEST_STATIONS pointing at it. control=1 runs only the RX-11 scenario and expects
@@ -36,7 +37,23 @@ juce::MidiBuffer press()
     m.addEvent (juce::MidiMessage::controllerEvent (1, receiveCc, 0), 1);
     return m;
 }
+/** What Engine::latency() is at this rate, and at most 0.5 ms at 48 kHz, 2.5 ms elsewhere. */
+bool latencyOk (juce::AudioProcessor& p, double fs)
+{
+    const int got = p.getLatencySamples(), want = fs == 44100.0 ? 102 : fs == 48000.0 ? 24 : fs == 88200.0 ? 191 : fs == 96000.0 ? 208 : 416;
+    return got == want && got / fs <= (fs == 48000.0 ? 0.0005 : 0.0025);
+}
 void check (bool ok, const juce::String& what) { ++checks; failures += ! ok; std::printf ("  %s  %s\n", ok ? "pass" : "FAIL", what.toRawUTF8()); }
+
+/** Makes a BUILT audio unit available to this process only, under the subtype Wldt, so the installed one is neither needed nor touched. */
+bool registerBuiltAu (const juce::String& bundlePath)
+{
+    const auto url = CFURLCreateWithFileSystemPath (nullptr, bundlePath.toCFString(), kCFURLPOSIXPathStyle, true);
+    const auto bundle = CFBundleCreate (nullptr, url);
+    const auto factory = bundle != nullptr ? (AudioComponentFactoryFunction) CFBundleGetFunctionPointerForName (bundle, CFSTR ("WILDBANDAUFactory")) : nullptr;
+    const AudioComponentDescription d { kAudioUnitType_MusicDevice, 'Wldt', 'SwLb', 0, 0 };
+    return factory != nullptr && AudioComponentRegister (&d, CFSTR ("Shortwav Labs: WILDBAND (as built)"), 1, factory) != nullptr;
+}
 
 std::unique_ptr<juce::AudioPluginInstance> load (juce::AudioPluginFormatManager& fm, const juce::String& format, const juce::String& id, double fs, int block)
 {
@@ -94,6 +111,17 @@ void exercise (juce::AudioPluginFormatManager& fm, const juce::String& format, c
         check (finite && early > 0.0f && late > 0.0f && std::max (early, late) <= 0.891f, "6 s in real time at 48 kHz: sound in the first half (static and/or broadcast, peak " + juce::String (early, 3) + ") and in the second (peak " + juce::String (late, 3) + "), under the ceiling");
     }
 
+    // RP-05: the latency the host is told: the engine's (wildband_rings_tests measures it), by sample rate and by nothing else
+    for (double fs : { 48000.0, 44100.0, 88200.0, 96000.0, 192000.0, 48000.0 })
+        for (int block : { 32, 1024 })
+        {
+            p->releaseResources();
+            p->setRateAndBufferSizeDetails (fs, block);
+            p->prepareToPlay (fs, block);
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (20);
+            check (latencyOk (*p, fs), "RP-05 at " + juce::String (fs / 1000.0, 1) + " kHz, blocks of " + juce::String (block) + ", the host is told " + juce::String (p->getLatencySamples()) + " samples");
+        }
+
     // PA-06 (b): faster than real time at three rates, with automation and MIDI (no new audio arrives this fast)
     for (double fs : { 44100.0, 48000.0, 96000.0 })
     {
@@ -115,6 +143,7 @@ void exercise (juce::AudioPluginFormatManager& fm, const juce::String& format, c
             for (int c = 0; c < 2; ++c) for (int i = 0; i < 256; ++i) { const float v = buffer.getSample (c, i); finite = finite && std::isfinite (v); peak = std::max (peak, std::abs (v)); }
             if (b % 64 == 0) juce::MessageManager::getInstance()->runDispatchLoopUntil (1);      // the station follows TUNE on the message thread
         }
+        check (latencyOk (*p, fs), "RP-05 after 3 s of automation of every parameter at " + juce::String (fs / 1000.0, 1) + " kHz the reported latency has not moved (" + juce::String (p->getLatencySamples()) + " samples)");
         check (finite && peak <= 0.891f, "rendered 3 s faster than real time at " + juce::String (fs / 1000.0, 1) + " kHz with automation and MIDI: finite, peak " + juce::String (peak, 3) + " (ceiling 0.89)");
     }
 
@@ -442,7 +471,7 @@ void lifecycle (juce::AudioPluginFormatManager& fm, const juce::String& format, 
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
-    juce::String vst3, log;
+    juce::String vst3, log, au = "AudioUnit:Synths/aumu,Wldb,SwLb";      // the installed one, unless au= names a built bundle
     bool control = false, dumpOnly = false, distinct = false, show = false;
     static const char* const kKnobs[10] = { "TUNE", "PITCH", "SHAPE", "TONE", "COUPLE", "DRIFT", "FEEDBACK", "MIX", "LEVEL", "STATIC" };
     if (const char* cc = std::getenv ("WILDBAND_TEST_RECEIVE_CC")) receiveCc = juce::String (cc).getIntValue();
@@ -451,6 +480,7 @@ int main (int argc, char** argv)
     {
         const juce::String a (argv[i]);
         if (a.startsWith ("vst3=")) vst3 = a.fromFirstOccurrenceOf ("=", false, false);
+        if (a.startsWith ("au=")) { if (! registerBuiltAu (a.substring (3))) { std::printf ("could not register %s\n", a.toRawUTF8()); return 1; } au = "AudioUnit:Synths/aumu,Wldt,SwLb"; }
         if (a.startsWith ("lifecycle=")) log = a.fromFirstOccurrenceOf ("=", false, false);
         if (a == "control=1") control = true;
         if (a == "distinct=1") distinct = true;
@@ -462,7 +492,7 @@ int main (int argc, char** argv)
     juce::addDefaultFormatsToManager (fm);
     if (show)       // loads the two states in a folder into the given build and prints every knob
     {
-        for (const auto& [format, fid] : { std::pair<juce::String, juce::String> { "VST3", vst3 }, { "AudioUnit", "AudioUnit:Synths/aumu,Wldb,SwLb" } })
+        for (const auto& [format, fid] : { std::pair<juce::String, juce::String> { "VST3", vst3 }, { "AudioUnit", au } })
         {
             auto p = load (fm, format, fid, 48000.0, 512);
             const auto mb = fixture (format);
@@ -476,7 +506,7 @@ int main (int argc, char** argv)
     }
     if (dumpOnly)   // writes the states of whatever build is given (vst3=) and installed (AU): used once, with the PR #17 build
     {
-        for (const auto& [format, fid] : { std::pair<juce::String, juce::String> { "VST3", vst3 }, { "AudioUnit", "AudioUnit:Synths/aumu,Wldb,SwLb" } })
+        for (const auto& [format, fid] : { std::pair<juce::String, juce::String> { "VST3", vst3 }, { "AudioUnit", au } })
         {
             auto p = load (fm, format, fid, 48000.0, 512);
             if (p == nullptr) { std::printf ("could not load %s\n", format.toRawUTF8()); return 1; }
@@ -500,7 +530,7 @@ int main (int argc, char** argv)
         serverLog = juce::File (log);
         if (control)        // positive control: a build that connects without RECEIVE must show it here
         {
-            for (const auto& [format, fid] : { std::pair<juce::String, juce::String> { "VST3", vst3 }, { "AudioUnit", "AudioUnit:Synths/aumu,Wldb,SwLb" } })
+            for (const auto& [format, fid] : { std::pair<juce::String, juce::String> { "VST3", vst3 }, { "AudioUnit", au } })
             {
                 if (fid.isEmpty()) continue;
                 const auto c = monitoredWithoutReceive (fm, format, fid);
@@ -510,12 +540,12 @@ int main (int argc, char** argv)
             return failures;
         }
         if (vst3.isNotEmpty()) lifecycle (fm, "VST3", vst3);
-        lifecycle (fm, "AudioUnit", "AudioUnit:Synths/aumu,Wldb,SwLb");
+        lifecycle (fm, "AudioUnit", au);
         std::printf ("%d checks, %d failed\n", checks, failures);
         return failures;
     }
     if (vst3.isNotEmpty()) exercise (fm, "VST3", vst3);
-    exercise (fm, "AudioUnit", "AudioUnit:Synths/aumu,Wldb,SwLb");
+    exercise (fm, "AudioUnit", au);
     std::printf ("%d checks, %d failed\n", checks, failures);
     return failures;
 }
