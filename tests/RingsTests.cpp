@@ -312,6 +312,7 @@ static RingsVoice::Params params (int model, float note, float structure, float 
 static void upstreamParity()      // RP-02
 {
     std::printf ("RP-02 at 48 kHz the output is upstream's\n");
+    for (int plucked = 0; plucked < 2; ++plucked)                          // 1: with upstream's own pluck (strum 1), a hit every 0.37 s
     for (int model = 0; model < 3; ++model)
     {
         const auto x = broadcastLike (48000 * 60, 40 + (unsigned) model);
@@ -335,6 +336,7 @@ static void upstreamParity()      // RP-02
             RingsVoice::Params p = params (model, 36.0f + 48.0f * wave (7.1), wave (5.3), wave (3.7), wave (11.0), wave (4.1));
             if (std::fmod (t, 2.0) < 1.0) p.note = 45.0f;                                        // steps as well as glides
             p.drive = 3.0f * wave (9.0);
+            p.strum = plucked; p.hits = (int) (b / 740);
             float got[24][2], in[24];
             for (size_t i = 0; i < 24; ++i)
             {
@@ -350,13 +352,13 @@ static void upstreamParity()      // RP-02
             }
             rings::Patch patch { p.structure * 0.9995f, p.brightness, p.damping, p.position };
             rings::PerformanceState state {};
-            state.strum = state.internal_exciter = state.internal_strum = state.internal_note = false;
+            state.strum = plucked && b > 0 && b % 740 == 0; state.internal_exciter = plucked; state.internal_strum = state.internal_note = false;
             state.tonic = 0.0f; state.fm = 0.0f; state.chord = 0;
             state.note = p.note;
             stmlib::Random::Binding bind (&seed);
             part->Process (state, patch, in, expectL, expectR, 24);
         }
-        check (wrong == 0 && compared == x.size() && offByOne > compared / 2 && energy > 1.0, std::string (kModels[model]) + ": 60 s with moving controls, " + std::to_string (wrong) + " of " + std::to_string (compared) + " samples differ from rings::Part (control: shifted by one, " + std::to_string (offByOne) + ")");
+        check (wrong == 0 && compared == x.size() && offByOne > compared / 2 && energy > 1.0, std::string (kModels[model]) + (plucked ? ", upstream's own pluck" : "") + ": 60 s with moving controls, " + std::to_string (wrong) + " of " + std::to_string (compared) + " samples differ from rings::Part (control: shifted by one, " + std::to_string (offByOne) + ")");
     }
 }
 
@@ -926,9 +928,10 @@ static void modelSwitching()
 static void strum()
 {
     std::printf ("R6 strum: one pluck per hit, none from a model switch, none in a tail\n");
-    auto path = [] (int model, bool pluck, const std::function<int (size_t)>& hits, const std::function<int (size_t)>& plan) {
+    for (int kind : { 1, 2 }) {
+    auto path = [kind] (int model, bool pluck, const std::function<int (size_t)>& hits, const std::function<int (size_t)>& plan) {
         Path p; p.prepare (48000.0);
-        auto q = params (model, 48.0f, 0.3f, 0.6f, 0.5f, 0.3f); q.pluck = pluck;
+        auto q = params (model, 48.0f, 0.3f, 0.6f, 0.5f, 0.3f); q.strum = pluck ? kind : 0;
         Stereo y { Buf (48000 * 3), Buf (48000 * 3) };
         for (size_t i = 0; i < y.l.size(); ++i) { q.hits = hits (i); q.model = plan (i); p.process (0.0f, y.l[i], y.r[i], q); }
         return y; };
@@ -948,6 +951,83 @@ static void strum()
         for (size_t i = 96100; i < 120000; ++i) off = std::max (off, (double) std::abs (tail.l[i] - (fresh.l[i - 48000] + kept.l[i])));
         check (off < 0.02, std::string (kModels[model]) + ": a hit after a switch plucks the new model only (" + num (off, 4) + " from the new one plucked plus the old one ringing on)");
     }
+    }
+}
+// R7: the pluck into the external input (strum 2): strength, kinship with upstream's, and the broadcast left alone
+static void strike()
+{
+    std::printf ("R7 strike: the pluck beside the broadcast\n");
+    auto voice = [] (RingsVoice::Params p, const std::function<float (size_t)>& in, size_t n, size_t hit) { RingsVoice v; Stereo y { Buf (n), Buf (n) }; for (size_t i = 0; i < n; ++i) { p.hits = i >= hit ? 1 : 0; v.process (in (i), y.l[i], y.r[i], p); } return y; };
+    auto silence = [] (size_t) { return 0.0f; };
+    auto levelOf = [] (const Stereo& y, size_t a, size_t b) { return levelDb (y, a, b); };
+    for (int model = 0; model < 3; ++model)
+    {
+        double least = 400, worst = 0, closest = 400, farthest = 0;
+        for (float note : { 36.0f, 48.0f, 72.0f }) for (float brightness : { 0.2f, 0.6f, 1.0f }) for (float position : { 0.2f, 0.7f })
+        {
+            auto p = params (model, note, 0.4f, brightness, 0.55f, position);
+            p.strum = 2;
+            double last = -400;
+            for (float velocity : { 0.1f, 0.25f, 0.5f, 1.0f }) { p.velocity = velocity; const double d = levelOf (voice (p, silence, 48000, 12000), 12000, 36000); if (velocity > 0.1f) least = std::min (least, d - last); last = d; }
+            p.strum = 1;
+            const double own = levelOf (voice (p, silence, 48000, 12000), 12000, 36000);
+            worst = std::max (worst, std::abs (last - own)); closest = std::min (closest, last - own); farthest = std::max (farthest, last - own);
+        }
+        check (least >= 2.0, std::string (kModels[model]) + ": a harder hit is louder, 0.1, 0.25, 0.5, 1.0, at 3 notes, 3 brightnesses, 2 positions (smallest rise " + num (least, 1) + " dB, at least 2)");
+        if (model == RingsVoice::kSympathetic) std::printf ("        (listed for the owner) sympathetic: all strings are struck, upstream's own strikes one: %.1f to %.1f dB from its level\n", closest, farthest);
+        else check (worst <= 6.0, std::string (kModels[model]) + ": at full strength within 6 dB of upstream's own pluck (" + num (closest, 1) + " to " + num (farthest, 1) + ")");
+
+        auto p = params (model, 48.0f, 0.3f, 0.6f, 0.5f, 0.3f);
+        const Buf x = broadcastLike (96000, 31);
+        auto broadcastIn = [&] (size_t i) { return x[i]; };
+        const auto without = voice (p, broadcastIn, x.size(), x.size());
+        p.strum = 2;
+        const auto with = voice (p, broadcastIn, x.size(), x.size());
+        check (with.l == without.l && with.r == without.r, std::string (kModels[model]) + ": between hits the broadcast sounds as without it, sample for sample");
+        // a pluck into a ringing tail: no step the same pluck into silence does not have
+        p.strum = 1; p.strum = 2;
+        auto ping = [&] (size_t i) { return i < 4800 ? x[i + 9600] : 0.0f; };
+        const auto tail = voice (p, ping, 48000, 48000), plucked = voice (p, ping, 48000, 24000), fresh = voice (p, silence, 48000, 24000);
+        float beyond = 0;
+        for (size_t i = 23900; i < 26400; ++i) beyond = std::max (beyond, std::abs ((plucked.l[i] - plucked.l[i - 1])) - std::abs (tail.l[i] - tail.l[i - 1]) - std::abs (fresh.l[i] - fresh.l[i - 1]));
+        check (beyond < 0.03f, std::string (kModels[model]) + ": a pluck into a ringing tail adds no step of its own (" + num (beyond, 4) + ")");
+        // reset in the middle of it
+        RingsVoice v;
+        p.hits = 0; float l, r, most = 0;
+        for (int i = 0; i < 4800; ++i) v.process (0.0f, l, r, p);
+        ++p.hits;
+        for (int i = 0; i < 30; ++i) v.process (0.0f, l, r, p);
+        v.reset();
+        for (int i = 0; i < 48000; ++i) { v.process (0.0f, l, r, p); most = std::max ({ most, std::abs (l), std::abs (r) }); }
+        check (most == 0.0f, std::string (kModels[model]) + ": reset in the middle of a pluck leaves silence");
+    }
+    // the engine: what the hit is worth
+    auto engine = [] (int strum, float depth, float couple, float hit)
+    {
+        auto c = ringsControls();
+        Graph g;
+        g.connect (kLocalAudioOut, kResAudioIn);
+        g.connect (kRoomActivityOut, kResExciteIn, depth);
+        c.plan = RoutingPlan::fromGraph (g);
+        c.strum = strum; c.p[kCouple] = couple; c.p[kLevel] = 0.3f;
+        auto e = std::make_unique<Engine>();
+        e->prepare (48000.0);
+        const Buf zero (480, 0.0f);
+        Buf l (480), r (480);
+        double sum = 0;
+        for (int b = 0; b < 150; ++b) { c.room = { 0.0f, b % 50 == 25 || b % 50 == 26 ? hit : 0.0f, 0.0f }; e->process (zero.data(), zero.data(), zero.data(), l.data(), r.data(), 480, c); for (float v : l) sum += (double) v * v; }
+        return 10.0 * std::log10 (sum / 72000.0 + 1e-30);
+    };
+    for (int strum : { 1, 2 })
+    {
+        const std::string who = "strum " + std::to_string (strum) + ": ";
+        check (engine (strum, 1.0f, 0.8f, 1.0f) > -60.0, who + "a hit plucks (" + num (engine (strum, 1.0f, 0.8f, 1.0f), 1) + " dBFS)");
+        check (engine (strum, 1.0f, 0.0f, 1.0f) < -200.0 && engine (strum, 0.0f, 0.8f, 1.0f) < -200.0 && engine (strum, -1.0f, 0.8f, 1.0f) < -200.0 && engine (strum, 1.0f, 0.8f, 0.1f) < -200.0, who + "nothing with COUPLE 0, DEPTH 0, a negative DEPTH (it ducks) or too small a hit");
+    }
+    auto rises = [&] (const std::function<double (float)>& f) { const double a = f (0.25f), b = f (0.5f), c = f (1.0f); return std::min (b - a, c - b); };
+    check (rises ([&] (float v) { return engine (2, v, 0.8f, 1.0f); }) > 2.0, "strum 2: DEPTH 0.25, 0.5, 1.0: each louder (smallest rise " + num (rises ([&] (float v) { return engine (2, v, 0.8f, 1.0f); }), 1) + " dB)");
+    check (rises ([&] (float v) { return engine (2, 1.0f, v, 1.0f); }) > 2.0, "strum 2: COUPLE 0.25, 0.5, 1.0: each louder (smallest rise " + num (rises ([&] (float v) { return engine (2, 1.0f, v, 1.0f); }), 1) + " dB)");
+    check (engine (2, 1.0f, 0.8f, 1.0f) - engine (2, 1.0f, 0.8f, 0.5f) > 2.0, "strum 2: a hit of 1.0 is louder than one of 0.5 (" + num (engine (2, 1.0f, 0.8f, 1.0f) - engine (2, 1.0f, 0.8f, 0.5f), 1) + " dB)");
 }
 
 /** RP-19, on its registered fixture: 5 s of noise bursts (half a second on, half off), 5 values each of structure, brightness, damping and position; no setting left
@@ -1555,6 +1635,7 @@ int main (int argc, char** argv)
 {
     if (argc > 1 && std::string (argv[1]) == "--rp21-gate") { rp21gate::all(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--rp21") { filterFigures(); clipLevels(); const auto h = hardestClip(); rp21 (h.first, h.second); return 0; }
+    if (argc > 1 && std::string (argv[1]) == "--strike") { strum(); strike(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--levels") { gainStaging(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--original-criterion") { originalCriterion(); return 0; }
     randomState();
@@ -1566,6 +1647,7 @@ int main (int argc, char** argv)
     controlTiming();
     modelSwitching();
     strum();
+    strike();
     balance();
     gainStaging();
     cost();

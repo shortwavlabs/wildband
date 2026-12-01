@@ -221,7 +221,7 @@ struct Controls
     // LAB, until the owner has chosen by ear (docs/p1/RINGS-R6.md):
     int dissolve = 0;      // where DISSOLVE is: 0 = nowhere, 1 = instead of the resonator, 2 = before it, 3 = after it, 4 = half of 2 and half of 3. Anything else counts as nowhere
     int stereo = 0;        // the modal model near DRIFT's centre, where upstream's right output is silent: 0 = as upstream, 1 = step over it, 2 = fill it
-    int strum = 0;         // what a hit in STRIKE adds: 0 = nothing, 1 = upstream's pluck, 2 = a burst of noise at the resonator's input
+    int strum = 0;         // what a hit in STRIKE adds: 0 = nothing, 1 = upstream's pluck, 2 = the same pluck beside the broadcast, which then sounds as without it, as strong as the hit, its DEPTH and COUPLE
     int staging = 1;       // DISSOLVE's levels: 0 = as auditioned at R6, 1 = R7's (docs/p1/RINGS-R7.md)
     int strikeResponse = 0;   // LAB comparison (docs/p0/STRIKE-RESPONSE.md): 0 = Held (the existing behaviour), 1 = Fast, 2 = Organic
     EnvFrame room;         // EnvBus::read
@@ -264,7 +264,6 @@ public:
         strikeRelease = (float) std::exp (-1.0 / (2.0 * fs / kControlInterval));
         strikeReleaseFast = (float) std::exp (-1.0 / (0.25 * fs / kControlInterval));
         strikeReleaseOrganic = (float) std::exp (-1.0 / (1.5 * fs / kControlInterval));
-        burstDecay = (float) std::exp (-1.0 / (0.003 * fs));
         aEaseUp = onePoleCoeff (0.35, fs / kControlInterval);
         aEaseDown = onePoleCoeff (1.2, fs / kControlInterval);
         aFast = onePoleCoeff (0.002, fs); aFastRel = onePoleCoeff (0.06, fs); aSlow = onePoleCoeff (0.3, fs);
@@ -289,7 +288,7 @@ public:
         rings.reset();
         ringsRunning = true;
         restIn = afterIn = late;
-        hitSince = 1.0f; hitArmed = true; burst = 0.0f; burstSeed = 0x2545F491u;
+        hitSince = 1.0f; hitArmed = true; hitScan = hitPeak = 0.0f;
         std::fill (waiting.begin(), waiting.end(), Waiting {});
         waitAt = 0;
         for (auto& d : refDelay) std::fill (d.begin(), d.end(), 0.0f);
@@ -359,14 +358,6 @@ public:
                 exL = xl + before * (dl - xl);                             // before the resonator: the grains, not the radio, excite it
                 exR = xr + before * (dr - xr);
             }
-            if (burst > 1.0e-4f)                                           // strum 2: a short burst into the resonator
-            {
-                burstSeed = burstSeed * 1664525u + 1013904223u;
-                const float b = burst * (float) (int32_t) burstSeed * (1.0f / 2147483648.0f);
-                exL += b; exR += b;
-                burst *= burstDecay;
-            }
-
             // ---- reference chain: an ordinary resonant filter into a feedback delay, for A/B listening
             float refL = 0.0f, refR = 0.0f;
             {
@@ -476,20 +467,27 @@ private:
         else if (ringsRunning && (restIn -= kControlInterval) <= 0) { rings.reset(); ringsRunning = false; }
         ringsP.model = c.model;
         ringsP.stereo = c.stereo;
-        ringsP.pluck = c.strum == 1;
+        ringsP.strum = c.strum == 1 || c.strum == 2 ? c.strum : 0;
     }
 
-    /** LAB: a hit in STRIKE is a rise of its signal through 0.35 after it has been below 0.2, at least 80 ms after the one before. COUPLE is the
-        master of this cable too: at 0 a hit does nothing (upstream's pluck has one strength, so for it COUPLE is on or off). */
-    void strum (float signal, int kind) noexcept
+    /** A hit in STRIKE is a rise of its source through 0.35 after it has been below 0.2, at least 80 ms after the one before. Upstream's pluck has one
+        strength, so for it (kind 1, as auditioned) the signal after DEPTH must rise so and COUPLE is on or off. The other is as strong as the peak of
+        the hit's first 4 ms, times DEPTH, times COUPLE. A negative DEPTH ducks and never plucks. */
+    void hit (float depth, float source, int kind) noexcept
     {
-        hitSince += (float) kControlInterval / (float) fs;
+        const float signal = kind == 2 ? source : depth * source, step = (float) kControlInterval / (float) fs;
+        hitSince += step;
+        if (hitScan > 0.0f)
+        {
+            hitPeak = std::max (hitPeak, signal);
+            if ((hitScan -= step) <= 0.0f && kind == 2 && depth > 0.0f && pt[kCouple] >= 0.01f) { ringsP.velocity = std::min (1.0f, pt[kCouple] * depth * hitPeak); ++ringsP.hits; }
+        }
         if (signal < 0.2f) hitArmed = true;
-        if (! hitArmed || signal < 0.35f || hitSince < 0.08f || pt[kCouple] < 0.01f) return;
+        if (! hitArmed || signal < 0.35f || hitSince < 0.08f || (kind != 2 && pt[kCouple] < 0.01f)) return;
         hitArmed = false;
         hitSince = 0.0f;
         if (kind == 1) ++ringsP.hits;
-        if (kind == 2) burst = 0.5f * pt[kCouple] * std::min (1.0f, signal);
+        if (kind == 2) { hitScan = 0.004f; hitPeak = signal; }
     }
 
     /** Control rate: every modulation is computed here from the knobs, the radio followers and the room. */
@@ -523,7 +521,7 @@ private:
             m += aMod * (depth * (plugged ? cv[from - kFirstCvOut] : 0.0f) - m);     // signed; glides when a cable or its depth moves
             if (in == kResExciteIn)
             {
-                strum (depth * (plugged ? cv[from - kFirstCvOut] : 0.0f), c.strum);
+                hit (depth, plugged ? cv[from - kFirstCvOut] : 0.0f, c.strum);
                 // How much the steady excitation backs off. P0 backed off whenever a cable was in STRIKE, even from a
                 // source producing nothing, so a dead source dimmed the instrument. Now the back-off needs a source
                 // that has actually been active lately: `strikeSeen` follows the source's recent peak (instant up,
@@ -630,9 +628,8 @@ private:
     Dissolve dissolve, after;
     Dissolve::Params dissolveP, dissolveNow;
     bool dissolveHeard = false, dissolveRunning = false, afterHeard = false, afterRunning = false;
-    float hitSince = 1.0f, burst = 0.0f, burstDecay = 0.99f;
+    float hitSince = 1.0f, hitScan = 0.0f, hitPeak = 0.0f;
     bool hitArmed = true;
-    uint32_t burstSeed = 0x2545F491u;
     RingsPath rings;
     RingsPath::Params ringsP;
     bool ringsRunning = true;
