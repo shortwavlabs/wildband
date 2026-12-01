@@ -1,6 +1,6 @@
 # WILDBAND — P1-R R8: convergence and qualification
 
-Branch `p1/r8-convergence`, on `p1/r7-ranges`. Assignment: [the owner's R7 results](OWNER-R7-AUDITION.md); [plan](RINGS-PRODUCTION-PLAN.md) section 12. **R8 stops here, at its final review.** Not merged, not installed. Audition build: `auditions/p1r-r8` (`6f7fef9`), [focused comparison](R8-LISTENING.md). `auditions/p1r-r6` and `p1r-r7` unchanged.
+Branch `p1/r8-convergence`, on `p1/r7-ranges`. Assignment: [the owner's R7 results](OWNER-R7-AUDITION.md); [plan](RINGS-PRODUCTION-PLAN.md) section 12. **R8 stops here, at its final review.** [Preliminary technical review](#7-preliminary-technical-review-2026-12-01) received; stopped pending the owner's listening. Not merged, not installed. Audition build: `auditions/p1r-r8` (`6f7fef9`), [focused comparison](R8-LISTENING.md). `auditions/p1r-r6` and `p1r-r7` unchanged.
 
 **Status in four words, kept apart:** PASS (a registered gate met), EXCEPTION PROPOSED (a registered gate not met to the letter; a narrow disposition is proposed and *not* taken), OWNER (a musical decision), OUTSTANDING (not done, with its procedure).
 
@@ -99,8 +99,8 @@ On `6f7fef9` (source) and `cf55dac` (tests); evidence in `evidence/`. **Both sui
 | RP-14 | PASS | Unit suite, also as played |
 | RP-16 | PASS | CoreAudio, MiniFuse 1, radio live and muted, the audition build ([evidence](evidence/coreaudio-rings-r8.md)). 96 kHz / 32: worst callback 5.7 % of the period with DISSOLVE off, **6.4 % half and half** (limit 12); **7.3 % with the model switched every second, two Rings engines and two DISSOLVEs** (limit 20). 48 kHz / 32: 6.6 % at most. 28 configurations, 0 late callbacks, 0 underruns, 0 faults, positive control detected. (Test programs of mine ran during its first minute, so at 44.1 kHz; its figures there are not higher for it) |
 | RP-17 | See below | Every changed test accounted for |
-| RP-19 | **EXCEPTION PROPOSED** | Below |
-| RP-21 | **EXCEPTION PROPOSED** | Below |
+| RP-19 | **EXCEPTION** (20 named settings, accepted in principle); **the crossing NOT MET** | Below; section 7 |
+| RP-21 | **EXCEPTION** (two named historical cases, accepted on conditions); **one connected case at hold, open** | Below |
 | Suites | PASS | `wildband_tests` 1048, `wildband_rings_tests` 575, state 14, settings 46, general (built AU and VST3, and again the very bundles in `auditions/p1r-r8/plugin`) 104, tuner 28, RECEIVE 38 + 52 (AU as built), ctest 6 of 6; 0 failed |
 | DEPTH interaction | PASS (automatic) | [37 checks](evidence/r8-depth-and-selectors.txt) with real mouse events in the real window: cables, badge, strip, value box, three window sizes; and every entry of the new selectors and the LAB menu |
 
@@ -117,9 +117,21 @@ Selected configuration, STEP OVER, registered fixture and beyond ([figures](evid
 | Level step per 0.01, at rest | 4.7 dB (6): met |
 | Mono; character | −0.62 dB (−6); unchanged: met |
 | **Moving through the middle** (by hand 0.25 to 8 s, DRIFT as movement, a cable) | One side 24 dB down: TONE 0.5 and up at most 1.5 % of the time (upstream's centre: up to 9); TONE 0.25 up to 25 %; TONE 0 most of the time, as anywhere in that model. Largest change per 50 ms 5 to 16 dB (upstream's 7 to 23) |
-| **Crossing the middle makes a tick** | The position jumps 0.08 within half a millisecond. On a 220 Hz tone, SHAPE low, TONE open, DISSOLVE off, LEVEL 0.5: the steepest sample step rises by 0.013 to 0.020, about ten times the tone's own; **0.050 to 0.079 at LEVEL 1.0** (RP-08 and RP-13 allow 0.03; they do not judge this movement at that level, and no gate does). Half and half: 0.0025 and 0.010. Upstream's movement adds under 0.001. Not seen before; it was in the R6 build too |
+| **Crossing the middle makes a tick** | The position jumps 0.08 within half a millisecond. Rings' own output, a 220 Hz tone: the steepest sample step rises by 0.061 to 0.079 (RP-08's limit is 0.03 there: **not met**). At the engine's output, as played, tones of 110 to 440 Hz ([figures](evidence/r8-crossing.txt)): **LEVEL 0.5: 0.022 (DISSOLVE off), 0.035 (before), 0.034 (after), 0.017 (half and half); LEVEL 1.0 four times that.** Upstream's movement: 0.003 to 0.008. It was in the R6 build too. **Correction:** this record first said "met at LEVEL 0.5"; that came from one tone with DISSOLVE off, and the check had been restated to that after failing on Rings' own output. It is back on Rings' own output and listed as not met. LEVEL is no remedy |
 
-**Proposed, not taken:** accept the 20 named settings and the positions between as a stated property of the modal model with TONE at 0.25 and below, where only its lowest partials sound and it is one-sided over much of DRIFT's range whatever the centre does; keep RP-19 for every other model, setting and later change; let listening row 4 decide the tick. If it is heard: the LAB's alternative has none (and is upstream's silence while moving), or the step could take 10 ms, which is a small change to STEP OVER, not a new treatment. Nothing was changed here.
+**Disposition, as narrowed by the preliminary review** (accepted in principle, for these settings only; the measurements above stand, the criterion is unchanged for every other model, setting, configuration and later change):
+
+| Modal, STEP OVER, registered fixture: structure / brightness / damping / position | Balance, dB | Louder channel, dBFS |
+|---|---|---|
+| 0.25 / 0.00 / 0.75 and 1.00 / 0.50 | 26.1, 26.6 | −47.9, −46.8 |
+| 0.50 / 0.00 / 0.75 and 1.00 / 0.50 | 29.5, 29.1 | −47.9, −46.6 |
+| 0.75 / 0.00 / 0.25, 0.50, 0.75 and 1.00 / 0.50 | 25.7, 34.4, 39.4, 36.5 | −62.8, −53.9, −48.0, −47.0 |
+| 1.00 / 0.00 / 0.00, 0.25, 0.50, 0.75 and 1.00 / 0.50 | 38.9, 44.3, 52.3, 52.2, 45.3 | −68.7, −63.2, −53.9, −48.0, −47.0 |
+| 1.00 / 0.25 / 0.25, 0.50 and 0.75 / 0.50 | 28.1, 30.1, 26.7 | −41.5, −31.7, −24.9 |
+| 1.00 / 0.00 / 0.25 / 0.25 and 0.75 (upstream's own) | 24.5, 24.5 | −63.3, −63.3 |
+| 1.00 / 0.00 / 0.50 / 0.25 and 0.75 (upstream's own) | 26.8, 26.8 | −54.0, −54.0 |
+
+Twenty, by name. The denser positions and the moving position are measurements, not gates; nothing is claimed for them beyond the figures. (The first version of this disposition spoke of "TONE at 0.25 and below" as a property: too wide, withdrawn.) The tick is not part of this exception: section 7.
 
 ### RP-21: a correction, what remains, and the proposed disposition
 
@@ -135,11 +147,13 @@ Selected configuration, STEP OVER, registered fixture and beyond ([figures](evid
 | The isolated clip at +5.8 and even at +11.7 | All pass: −86.9 and −83.5 at worst |
 | Connected as played with hits, COUPLE and every radio control (20 lines) | 19 pass. **One fails: half and half, 44.1 kHz, LEVEL 1.0, FEEDBACK at the stop with a cable in it: −78.1 against −80, 1 of 1920 cases** (modal, note 78, sweep) |
 
-**Why that one.** Taken apart ([figures](evidence/r8-rp21-cases.txt)): it needs the pluck, the PITCH cable (which moves DISSOLVE's time), and FEEDBACK at the stop; the difference at Rings' output is −107 dB, and the loop makes −78 of it. The two other converters of the investigation give the same (−78.4, −78.3). **One float step on Rings' output (−141 dB, no conversion at all) gives −77 to −82.** So what is measured there is the loop's own sensitivity, not the converter: a regenerating loop at the stop whose delay is being moved amplifies any difference. Over 2688 further settings at 44.1 kHz it is above −80 in 4 of 5376 cases, −68 at worst. With R6's loop and Rings' own pluck it was 57 of 7296 and −54: R8's is the milder one.
+**What is known about that one** ([figures](evidence/r8-rp21-cases.txt)). It needs the pluck, the PITCH cable (which moves DISSOLVE's time) and FEEDBACK at the stop. The difference the converter makes at Rings' output is −107 dB; the loop turns it into −78. The two other converters of the investigation give −78.4 and −78.3. A change of one float step on Rings' output (−141 dB), which is no conversion, gives −77 to −82 there: **the loop is sensitive to any perturbation.**
+**What that does not show:** that conversion contributes nothing. The perturbation is of another kind and the loop's response is not linear in it; the figures say that the loop amplifies, not how much of −78 is the converter's. (An earlier version of this record concluded "not attributable to conversion": more than the evidence says, withdrawn.)
+Exploratory, 2688 further settings at 44.1 kHz (7 other notes, 32 settings, 4 signals; not the registered set): 4 of 5376 cases above −80, all modal with the sweep, **−68.3 at worst** (note 79). With R6's loop and Rings' own pluck, as auditioned at R6: 57 of 7296 and −54.
 
-**Proposed, not taken** (thresholds unchanged; every other failing case stays a failure):
-1. The two named cases of the registered set: accepted for that historical configuration (DISSOLVE alone, centre as upstream, 44.1 kHz), because the played configuration has neither and passes there.
-2. The connected line at the stop: accepted as not attributable to conversion, *on the evidence of the one-float-step control only*; where a connected case fails with regeneration at the stop, that control must show a difference at least as large, or it stays a failure. ROOM and Korupt carry the same.
+**Dispositions** (thresholds unchanged; everywhere else a failing case is a failure):
+1. *The two named cases of the registered set* (DISSOLVE fed by Rings with the centre as upstream, 44.1 kHz, default drive): accepted by the preliminary review as exceptions of that historical configuration, **provided it is not exposed in production and the played configuration passes there.** It passes: all lines with the centre stepped over, −107.3 dB or better. Exposure: the AU and VST3 have no way to it. The standalone's LAB has two comparisons that come near it (the centre as upstream *while moving*; the loop as at R6), never saved: **they leave the product with the final candidate**, and the gate's centre-as-upstream lines stay as the historical record.
+2. *The connected configuration at hold* (FEEDBACK at the stop with a cable in it, half and half, 44.1 kHz, LEVEL 1.0): **potentially acceptable as a narrow exception for intentional regeneration; not accepted yet.** What it would cover: that one registered case, and the exploratory ones are on record beside it (−68.3). What it would not: FEEDBACK below the stop, the default patch, any other rate, or DISSOLVE elsewhere, where all pass.
 
 ### Output stage: saturation and aliasing, apart from conversion
 
@@ -163,10 +177,40 @@ Nothing here was done, and none of it is implied by what was:
 
 1. DISSOLVE's one unmet case (L2) and the level of DISSOLVE alone (rows 2 and 3 of the sheet).
 2. Whether a new instrument opens half and half (as here, from "preferred provisional normalled configuration") or with DISSOLVE off; older sessions are off either way.
-3. RP-19's disposition and the tick (row 4). 4. RP-21's two dispositions. 5. Authorization for part A.
+3. The tick (row 4; section 7). 4. RP-21's connected case at hold. 5. Authorization for part A.
 
 6. **Which STRIKE response.** No response was ever accepted (P0); A (Held) is the default, and it is what the plug-ins play and every gate here measured. The owner's own standalone profile is set to **C (Organic)**, so the auditions were heard with C. It is still a LAB choice of the standalone, not offered in the plug-ins. If C is meant, the plug-ins do not play what was heard; nothing was changed.
 
-Also: **the check of the crossing was restated after it failed.** Written at 0.03 on Rings' own output, it failed (0.065 to 0.079); it now judges the engine's output at LEVEL 0.5, a quarter of that, and passes. The figures of both are above; whether the tick is acceptable is for the ear, not for that check. The level criteria are mine, chosen after the pilot and before the code. The RP-21 gate's own description of "near-silent" stands; only R7's sentence about it was wrong. The first attempt to commit was made from a script and refused by the coordination check (rightly). `wildband_depth_check` took the screen for a minute; the app in the background cannot open menus, so the selectors were operated by that check's mouse, not by a person.
+Also: the check of the crossing was restated after it failed, and has been put back (section 4, RP-19). The level criteria are mine, chosen after the pilot and before the code. The RP-21 gate's own description of "near-silent" stands; only R7's sentence about it was wrong. The first attempt to commit was made from a script and refused by the coordination check (rightly). `wildband_depth_check` took the screen for a minute; the app in the background cannot open menus, so the selectors were operated by that check's mouse, not by a person.
 
 **P2 stays as recorded:** the four-channel Field Kit-inspired patchable mixer is **essential P2 functionality** (roadmap v1.4 and [FIELD-KIT](../FIELD-KIT-INSPIRED-UTILITIES.md), on draft PR #32, checked there on 2026-12-01); ROOM, Korupt, LOOP, EARSHOT, FIELD NOISE, MOTION, ATMOSPHERE, DRIFT (the Tapestry generator) and TOUCH as decided there. Nothing of them is changed here, issue #2 is untouched. The roadmap there does not yet carry the R7 decisions (oversampling with P2's mixer and output stage, the selected behaviours): they are in [the owner's results](OWNER-R7-AUDITION.md). After P1-R's acceptance, ROOM.
+
+## 7. Preliminary technical review (2026-12-01)
+
+Of PR #38 at `6f0af96`; paraphrased. **The convergence is accepted in principle; stopped pending the owner's listening.**
+
+| Subject | Review |
+|---|---|
+| RP-16 for the tested configuration, hostile input, state migration, the reset and PANIC correction, the automatic DEPTH interaction | Accepted as reported |
+| New instrument: modal, half and half; older plug-in sessions with DISSOLVE off | Recommended default, pending the owner |
+| STRIKE response A, B, C | Open until the listening. **The one selected must then be available, saved and qualified the same in all three formats** (today B and C are the standalone's LAB only) |
+| RP-19 | Balance: narrow, named exceptions accepted in principle, as section 4 now has them. The tick: a short, smooth transition to be investigated if needed; lowering LEVEL resolves nothing |
+| RP-21 | Section 4: the two named cases accepted on their conditions; the connected case at hold open |
+| L2's case, the level of DISSOLVE alone | The owner's listening |
+| Saturation; oversampling | As it is; P2 |
+| Host procedure | To be tied to the exact final candidate, with rollback verified first, and to measure what a host really does |
+
+**Done since, without touching the product:**
+
+- **The host procedure** ([LOGIC-OWNER-CHECKLIST.md](LOGIC-OWNER-CHECKLIST.md)): plug-ins, test programs, fixtures and scripts now come from one folder, made from one clean commit with its digests (`tools/make_candidate.sh`, which refuses anything else), and every command runs inside it. Rollback: checked read-only (82 of 82 digests, signatures valid, identical to what is installed), and first again on the day. Latency: both tracks measured against where they were written, three compensation settings and a repeat, only differences read (`tools/latency_onsets.py`, self-tested on bounces where the click moved, the plug-in moved, both, and neither).
+- **A smooth crossing for STEP OVER, measured in a scratch copy** ([figures and the variant](evidence/r8-crossing.txt)): gliding from one edge of the hole to the other in **5 ms** instead of jumping.
+
+| | Jump (as built) | 2 ms | **5 ms** | 10 ms | 20 ms | As upstream |
+|---|---|---|---|---|---|---|
+| Step over elsewhere, LEVEL 1.0, worst place | 0.141 | 0.040 | **0.024** | 0.024 | 0.024 | 0.032 |
+| The same at LEVEL 0.5 | 0.035 | 0.011 | **0.006** | 0.006 | 0.006 | 0.008 |
+| Deepest dip of a side while crossing, over its surroundings | 10.6 dB | 10.6 | **10.6** | 12.3 | 24.9 | 77 |
+
+  At 5 ms it is at or below upstream's own movement at every place and LEVEL, under 0.03 also at LEVEL 1.0, and no side dips deeper than with the jump. At rest, and everywhere outside the hole, it is sample-identical. All of `wildband_rings_tests` passes on the variant (575), and the crossing meets 0.03 on Rings' own output (0.0013 at most). **Recommended if the tick is to go, and it should: the jump is over the limit at LEVEL 0.5 too. Not applied:** it waits for the listening, like everything else.
+
+**After the listening**, in this order: only the concrete blockers it leaves (the crossing, STRIKE's response in all formats, the levels of rows 2 and 3, the LAB's removal from the candidate); the suites and RP-16 and RP-21 again for what changed; `tools/make_candidate.sh`; then authorization for part A.

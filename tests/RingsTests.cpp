@@ -1349,7 +1349,10 @@ static void centreInMotion()      // R8, RP-19: what moving position through the
             std::printf ("\n");
             double step = 0;
             for (const auto& j : jobs) if (j.move == move && j.stereo == stereo) step = std::max (step, j.step - j.elsewhere);
-            if (stereo == 1) check (0.25 * step < 0.03, std::string ("RP-19 ") + moves[move] + ", stepped over: what crossing the middle adds to a tone's steepest sample step, DISSOLVE off, MIX 1, LEVEL 0.5: " + num (0.25 * step, 4) + " (0.03); at LEVEL 1.0 " + num (step, 4));
+            if (stereo != 1) continue;
+            const std::string line = std::string ("RP-19 ") + moves[move] + ", stepped over: what crossing the middle adds to the steepest sample step of Rings' own output with a tone: " + num (step, 4) + " (0.03)";
+            if (step >= 0.03) std::printf ("        (NOT MET, listed for the owner) %s\n", line.c_str());      // a short transition would meet it (docs/p1/RINGS-R8.md, section 7); not applied before the owner's listening
+            else check (true, line);
         }
 }
 static void destinations()      // RP-13

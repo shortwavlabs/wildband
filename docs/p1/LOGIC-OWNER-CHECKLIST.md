@@ -1,44 +1,89 @@
-# Host qualification — procedure for the R8 build
+# Host qualification — procedure
 
-Nothing below has been run in Logic, Live or any other host by anyone; auval and the headless checks are not host validation. **Installing needs the owner's explicit authorization**; part A is then run by the agent or by hand, parts B to D by the owner. About 30 minutes. Musical questions are not asked here ([R8-LISTENING.md](R8-LISTENING.md)).
-The exact bytes are in `auditions/p1r-r8/plugin/`, with `auditions/p1r-r8/SHA256.txt`.
+Nothing below has been run in Logic, Live or any other host by anyone; `auval` and the headless checks are not host validation. **Not before the owner's R8 listening, and installing needs the owner's explicit authorization.** Part 0 installs nothing. Part A then, by the agent or by hand; parts B to D by the owner. About 40 minutes. Musical questions are not asked here ([R8-LISTENING.md](R8-LISTENING.md)).
+
+**Everything comes from one folder.** The plug-ins, the test programs, their fixtures and scripts are copied together from one clean commit, with their digests. Every command of parts 0 to C is run **from inside that folder**, so nothing of a later build can slip in. Only what is in it is qualified; a rebuilt byte is another candidate. (`auditions/p1r-r8/plugin` was for the listening build; it is not the candidate.)
+
+## 0. The candidate (agent; installs nothing)
+
+1. On the final commit, clean. It refuses a dirty tree, a bundle whose build record or executable does not carry the commit, or an invalid signature:
+
+```bash
+tools/make_candidate.sh auditions/p1r-candidate
+```
+
+```bash
+cd auditions/p1r-candidate
+```
+
+2. The folder is whole (prints nothing), and the commit is the one under review:
+
+```bash
+shasum -a 256 -c --quiet SHA256SUMS && cat COMMIT
+```
+
+3. The headless checks on these very bundles, the AU loaded in process. Each must end without FAIL:
+
+```bash
+build/wildband_plugin_check_artefacts/Release/wildband_plugin_check vst3=$PWD/build/WILDBAND_Plugin_artefacts/Release/VST3/WILDBAND.vst3 au=$PWD/build/WILDBAND_Plugin_artefacts/Release/AU/WILDBAND.component fixtures=$PWD/tests/fixtures/pre-rings-state
+```
+
+```bash
+build/wildband_state_check_artefacts/Release/wildband_state_check
+```
+
+```bash
+tools/run_plugin_lifecycle_check.sh --built build
+```
+
+4. The latency tool tells what moved, on synthetic bounces:
+
+```bash
+python3 -I tools/latency_onsets.py --self-test
+```
 
 ## A. Installation and `auval` (needs authorization; hosts quit)
 
-1. Check what is installed now is what can be put back: both must print `identical`.
+1. **What can be put back, before anything is replaced.** The kept bundles are whole, signed, and identical to what is installed now. Stop if any of these prints a difference or a failure.
 
 ```bash
-diff -rq auditions/w3-final/plugin/WILDBAND.component ~/Library/Audio/Plug-Ins/Components/WILDBAND.component && echo identical
+(cd ../w3-final && shasum -a 256 -c --quiet ../w3-final.sha256 && echo "kept bundles whole")
 ```
 
 ```bash
-diff -rq auditions/w3-final/plugin/WILDBAND.vst3 ~/Library/Audio/Plug-Ins/VST3/WILDBAND.vst3 && echo identical
-```
-
-2. Move the two installed bundles to the Trash, then copy the candidate (`ditto` keeps the bundle whole):
-
-```bash
-ditto auditions/p1r-r8/plugin/WILDBAND.component ~/Library/Audio/Plug-Ins/Components/WILDBAND.component
+codesign --verify --deep ../w3-final/plugin/WILDBAND.component ../w3-final/plugin/WILDBAND.vst3 && echo "kept signatures valid"
 ```
 
 ```bash
-ditto auditions/p1r-r8/plugin/WILDBAND.vst3 ~/Library/Audio/Plug-Ins/VST3/WILDBAND.vst3
-```
-
-3. What is installed is the candidate, byte for byte (both must print `identical`):
-
-```bash
-diff -rq auditions/p1r-r8/plugin/WILDBAND.component ~/Library/Audio/Plug-Ins/Components/WILDBAND.component && echo identical
+diff -rq ../w3-final/plugin/WILDBAND.component ~/Library/Audio/Plug-Ins/Components/WILDBAND.component && echo identical
 ```
 
 ```bash
-diff -rq auditions/p1r-r8/plugin/WILDBAND.vst3 ~/Library/Audio/Plug-Ins/VST3/WILDBAND.vst3 && echo identical
+diff -rq ../w3-final/plugin/WILDBAND.vst3 ~/Library/Audio/Plug-Ins/VST3/WILDBAND.vst3 && echo identical
 ```
 
-4. `auval` and the RECEIVE suite against the **installed** AU (RX-10 to RX-32; its VST3 is the one in `build/`, built from the same sources), then `auval` strictly, then the headless check of the installed AU and the candidate VST3. Each must end without FAIL. (`tools/installed_identity.sh` compares with `build/`, which holds a later commit: not used here.)
+(Checked read-only on 2026-12-01: 82 of 82 digests, both signatures, both identical; AU `7168dce8…`, VST3 `a5ffbce4…`. Check again on the day.)
+
+2. Move the two installed bundles to the Trash (Finder), then copy the candidate:
 
 ```bash
-tools/run_plugin_lifecycle_check.sh
+ditto build/WILDBAND_Plugin_artefacts/Release/AU/WILDBAND.component ~/Library/Audio/Plug-Ins/Components/WILDBAND.component
+```
+
+```bash
+ditto build/WILDBAND_Plugin_artefacts/Release/VST3/WILDBAND.vst3 ~/Library/Audio/Plug-Ins/VST3/WILDBAND.vst3
+```
+
+3. What is installed is the candidate (ends without a PROBLEM line, **MATCHES the build** for both):
+
+```bash
+tools/installed_identity.sh
+```
+
+4. The RECEIVE suite and `auval` against the **installed** AU, `auval` strictly, and the headless check of both installed plug-ins. Each must end without FAIL:
+
+```bash
+tools/run_plugin_lifecycle_check.sh build
 ```
 
 ```bash
@@ -46,14 +91,14 @@ auval -strict -v aumu Wldb SwLb
 ```
 
 ```bash
-build/wildband_plugin_check_artefacts/Release/wildband_plugin_check vst3=$PWD/auditions/p1r-r8/plugin/WILDBAND.vst3 fixtures=$PWD/tests/fixtures/pre-rings-state
+build/wildband_plugin_check_artefacts/Release/wildband_plugin_check vst3=$HOME/Library/Audio/Plug-Ins/VST3/WILDBAND.vst3 fixtures=$PWD/tests/fixtures/pre-rings-state
 ```
 
-**Rollback**, at any time: quit hosts, move the two bundles to the Trash, `ditto` them back from `auditions/w3-final/plugin/`, and repeat step 1.
+**Rollback**, at any time: quit hosts, move the two bundles to the Trash, `ditto` them back from `../w3-final/plugin/`, and repeat the last two commands of step 1.
 
 ## B. Logic Pro: is it the right build, and is it whole?
 
-Software Instrument → AU Instruments → Shortwav Labs → WILDBAND: the last line of its panel must show the commit named in `SHA256.txt`. If not: Logic → Settings → Plug-in Manager → WILDBAND → Reset & Rescan. Stop if it differs.
+Software Instrument → AU Instruments → Shortwav Labs → WILDBAND: the last line of its panel must show the commit in the candidate's `COMMIT`. If not: Logic → Settings → Plug-in Manager → WILDBAND → Reset & Rescan. Stop if it differs.
 
 | # | Do this | Expect | Result / notes |
 |---|---|---|---|
@@ -72,14 +117,36 @@ Software Instrument → AU Instruments → Shortwav Labs → WILDBAND: the last 
 | 13 | Let FEEDBACK hold at 100 %, stop the transport; PANIC | Logic's stop may silence it (that is the host's reset: say whether it does); PANIC: silence, RECEIVE off | |
 | 14 | CPU meter, one instance, DISSOLVE half and half | Figure and buffer size | |
 
-## C. Latency compensation (RP-05 in a host)
+## C. Latency compensation: what the host really does (RP-05 in a host)
 
-The plug-in reports 24 samples at 48 kHz (0.5 ms), 102 at 44.1 kHz (2.3 ms), 191 / 208 / 416 at 88.2 / 96 / 192 kHz.
+The plug-in reports 24 samples at 48 kHz, **102 at 44.1 kHz**, 191 / 208 / 416 at 88.2 / 96 / 192 kHz, whatever the voice, the place of DISSOLVE or any parameter. What a host does with it is *its* choice: it may delay the other tracks, start the instrument earlier, or nothing. So both tracks are measured against the place they were written to, and only the difference between two bounces is read.
 
-1. Project at 44.1 kHz. Track 1: WILDBAND, RECEIVE on, a station, MIX 0, LEVEL automated as a step from 0 to 100 % at bar 3. Track 2: an audio region with one click exactly at bar 3.
-2. Logic → Settings → Audio → General → Plug-in Latency Compensation **All**. Bounce both tracks in real time, each to its own file.
-3. Compare: WILDBAND's onset against the click. Expect it within one I/O buffer plus 16 samples (hosts apply automation per buffer; the plug-in one control tick after it), and **not** 102 samples further away than with compensation **Off**: switch it off, bounce again, and the click (not WILDBAND) must have moved by 102 samples, ±1.
-4. Change MODEL and DISSOLVE while it plays: the reported latency (Logic's latency display in the mixer, where shown) must not change.
+1. Project at 44.1 kHz, 60 bpm, smallest I/O buffer (write it down), Logic's *Sample Accurate Automation* for plug-in parameters on (write down what is there). RECEIVE on, a station with steady sound.
+   Track 1: WILDBAND, panned **hard right**, MIX 0 %, the panel else at its defaults. LEVEL automated: 0 % until bar 2; then, 32 times, a step up to 50 % exactly on the beat and down to 0 % half a beat later.
+   Track 2: an audio region, panned **hard left**: one single-sample click exactly on each of those 32 beats.
+2. Bounce **in real time** to a 24-bit stereo WAV three times, changing nothing but Settings → Audio → General → *Plug-in Latency Compensation*: `off.wav`, `instruments.wav` (Audio and Software Instrument Tracks), `all.wav`. Then `off2.wav` again, to see how repeatable it is.
+3. `--first` is the time of the first of the 32 beats in the file, in seconds:
+
+```bash
+python3 -I tools/latency_onsets.py --first 4 --every 1 --count 32 off.wav instruments.wav all.wav off2.wav
+```
+
+It prints where the click is (to the sample) and where the plug-in is (with its standard error, from the mean power over the 32 gates), and, against the first file, **how much each of the two moved and the plug-in relative to the click**.
+
+4. Read it like this, whichever track moved:
+
+| Seen | Means |
+|---|---|
+| `off2` against `off`: both within the stated error | The measurement repeats. Otherwise it is inconclusive, whatever else it says |
+| `instruments` or `all` against `off`: the plug-in stands **−102** samples relative to the click, within the stated error | That setting compensates the reported latency, by delaying the click (+102), by advancing the plug-in (−102), or some of each: write down which |
+| 0 within the error | That setting does not compensate this plug-in: a finding about that host and setting, not a pass |
+| Anything else | A finding: write down the numbers |
+| INCONCLUSIVE | More gates, or a steadier station; nothing is concluded |
+
+The plug-in's own figure is not its latency (LEVEL is smoothed over 15 ms, and a host may place automation per buffer): only differences count.
+
+5. Repeat at 96 kHz (208 samples) if 44.1 kHz was conclusive. Change MODEL and DISSOLVE while it plays: the latency the host shows for the plug-in must not change.
+6. The same in the VST3 host of part D.
 
 ## D. A VST3 host (Live, Reaper or Cubase)
 

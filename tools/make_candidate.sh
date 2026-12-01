@@ -1,0 +1,35 @@
+#!/bin/sh
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 Stephane P. Pericat
+# One folder that holds everything an installed or host qualification uses, from one clean commit: the app, the AU, the VST3, the
+# test programs, their fixtures and scripts, with their digests. The procedure (docs/p1/LOGIC-OWNER-CHECKLIST.md) runs from inside
+# it only, so that nothing from a later build can slip in. It builds in build/; it installs nothing.
+#   tools/make_candidate.sh <new folder>          (outside Git, e.g. auditions/<name>)
+set -e
+cd "$(dirname "$0")/.."
+DEST="$1"
+[ -n "$DEST" ] && [ ! -e "$DEST" ] || { echo "give a folder that does not exist yet"; exit 2; }
+[ -z "$(git status --porcelain)" ] || { echo "the working tree is not clean"; exit 1; }
+COMMIT="$(git rev-parse HEAD)"
+cmake --build build > /dev/null
+cmake --build build --target wildband_settings_check wildband_depth_check > /dev/null
+R=Release
+for b in build/WILDBAND_artefacts/$R/WILDBAND.app build/WILDBAND_Plugin_artefacts/$R/AU/WILDBAND.component build/WILDBAND_Plugin_artefacts/$R/VST3/WILDBAND.vst3; do
+    [ "$(sed -n 's/^commit //p' "$b/Contents/Resources/BUILD.txt")" = "$COMMIT" ] && grep -aqF "$COMMIT" "$b/Contents/MacOS/WILDBAND" || { echo "$b is not from $COMMIT"; exit 1; }
+    codesign --verify --deep "$b"
+done
+[ -z "$(git status --porcelain)" ] && [ "$(git rev-parse HEAD)" = "$COMMIT" ] || { echo "the tree changed while building"; exit 1; }
+mkdir -p "$DEST/build" "$DEST/tools" "$DEST/tests"
+for d in WILDBAND_artefacts/$R/WILDBAND.app "WILDBAND_artefacts/$R/WILDBAND Room.app" WILDBAND_Plugin_artefacts/$R/AU/WILDBAND.component WILDBAND_Plugin_artefacts/$R/VST3/WILDBAND.vst3 \
+         wildband_plugin_check_artefacts/$R/wildband_plugin_check wildband_receive_check_artefacts/$R/wildband_receive_check wildband_state_check_artefacts/$R/wildband_state_check \
+         wildband_tuner_check_artefacts/$R/wildband_tuner_check wildband_settings_check_artefacts/$R/wildband_settings_check.app wildband_depth_check_artefacts/$R/wildband_depth_check.app \
+         wildband_tests wildband_rings_tests; do
+    mkdir -p "$DEST/build/$(dirname "$d")"
+    ditto "build/$d" "$DEST/build/$d"
+done
+ditto tests/fixtures "$DEST/tests/fixtures"
+cp tools/run_plugin_lifecycle_check.sh tools/run_tuner_check.sh tools/stream_test_server.py tools/installed_identity.sh tools/latency_onsets.py "$DEST/tools/"
+cp docs/p1/LOGIC-OWNER-CHECKLIST.md "$DEST/"
+echo "$COMMIT" > "$DEST/COMMIT"
+(cd "$DEST" && find . -type f ! -name SHA256SUMS ! -name .DS_Store | LC_ALL=C sort | tr '\n' '\0' | xargs -0 shasum -a 256 > SHA256SUMS && shasum -a 256 -c --quiet SHA256SUMS)
+echo "candidate $COMMIT in $DEST, $(wc -l < "$DEST/SHA256SUMS" | tr -d ' ') files"
