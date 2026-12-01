@@ -36,7 +36,7 @@ static size_t differ (WildbandProcessor& p, int model, int place, int decay, int
     source.prepare (48000.0);
     Controls c;
     for (int i = 0; i < kNumParams; ++i) c.p[i] = i == kTune ? dialCentre (0, kNumStations) : paramDefaults[i];
-    c.model = model; c.dissolve = place; c.decay = decay; c.drift = drift; c.stereo = Controls::kPlayedStereo; c.strum = Controls::kPlayedStrum;
+    c.model = model; c.dissolve = place; c.decay = decay; c.drift = drift; c.stereo = Controls::kPlayedStereo; c.strum = Controls::kPlayedStrum; c.strikeResponse = Controls::kPlayedStrikeResponse;
     c.detune = dial (c.p[kTune], kNumStations).offCentre;
     juce::AudioBuffer<float> buffer (2, 256);
     juce::MidiBuffer midi;
@@ -45,7 +45,7 @@ static size_t differ (WildbandProcessor& p, int model, int place, int decay, int
     for (int b = 0; b < 375; ++b)
     {
         for (auto& v : x) v = source.next();
-        engine.process (x.data(), x.data(), none.data(), l.data(), r.data(), 256, c);
+        { const juce::ScopedNoDenormals mode; engine.process (x.data(), x.data(), none.data(), l.data(), r.data(), 256, c); }      // as the shells do (Instrument): flush-to-zero, or the reference differs by rounding where something has decayed
         p.processBlock (buffer, midi);
         for (int i = 0; i < 256; ++i) wrong += ! juce::exactlyEqual (buffer.getSample (0, i), l[(size_t) i]) || ! juce::exactlyEqual (buffer.getSample (1, i), r[(size_t) i]);
     }

@@ -102,7 +102,7 @@ void sameSamples (juce::AudioPluginFormatManager& fm, const juce::String& format
             wildband::TestSource source;
             source.prepare (fs);
             wildband::Controls c;
-            c.stereo = wildband::Controls::kPlayedStereo; c.strum = wildband::Controls::kPlayedStrum; c.dissolve = wildband::Controls::kPlayedDissolve;      // what a new instrument opens with
+            c.stereo = wildband::Controls::kPlayedStereo; c.strum = wildband::Controls::kPlayedStrum; c.strikeResponse = wildband::Controls::kPlayedStrikeResponse; c.dissolve = wildband::Controls::kPlayedDissolve;      // what a new instrument opens with
             for (int i = 0; i < wildband::kNumParams; ++i) c.p[i] = knob[i]->getValue();
             std::mt19937 rng (55);
             juce::AudioBuffer<float> buffer (2, block);
@@ -120,7 +120,7 @@ void sameSamples (juce::AudioPluginFormatManager& fm, const juce::String& format
                 }
                 c.detune = wildband::dial (c.p[wildband::kTune], 6).offCentre;
                 for (auto& v : x) v = source.next();
-                engine.process (x.data(), x.data(), local.data(), l.data(), r.data(), block, c);
+                { const juce::ScopedNoDenormals mode; engine.process (x.data(), x.data(), local.data(), l.data(), r.data(), block, c); }      // as the shells do (Instrument): flush-to-zero, or the reference differs by rounding where something has decayed
                 buffer.clear();
                 p->processBlock (buffer, midi);
                 for (int i = 0; i < block; ++i) { differ += ! juce::exactlyEqual (buffer.getSample (0, i), l[(size_t) i]) || ! juce::exactlyEqual (buffer.getSample (1, i), r[(size_t) i]); peak = std::max (peak, std::abs (l[(size_t) i])); out.push_back (buffer.getSample (0, i)); }
@@ -145,7 +145,7 @@ size_t differFrom (juce::AudioPluginInstance& p, int model, int place)
     source.prepare (48000.0);
     wildband::Controls c;
     for (auto* q : p.getParameters()) for (int i = 0; i < wildband::kNumParams; ++i) if (q->getName (16) == wildband::paramNames[i]) c.p[i] = q->getValue();
-    c.model = model; c.dissolve = place; c.stereo = wildband::Controls::kPlayedStereo; c.strum = wildband::Controls::kPlayedStrum;
+    c.model = model; c.dissolve = place; c.stereo = wildband::Controls::kPlayedStereo; c.strum = wildband::Controls::kPlayedStrum; c.strikeResponse = wildband::Controls::kPlayedStrikeResponse;
     c.detune = wildband::dial (c.p[wildband::kTune], 6).offCentre;
     juce::AudioBuffer<float> buffer (2, 256);
     juce::MidiBuffer midi;
@@ -154,7 +154,7 @@ size_t differFrom (juce::AudioPluginInstance& p, int model, int place)
     for (int b = 0; b < 281; ++b)
     {
         for (auto& v : x) v = source.next();
-        engine.process (x.data(), x.data(), none.data(), l.data(), r.data(), 256, c);
+        { const juce::ScopedNoDenormals mode; engine.process (x.data(), x.data(), none.data(), l.data(), r.data(), 256, c); }
         buffer.clear();
         p.processBlock (buffer, midi);
         for (int i = 0; i < 256; ++i) differ += ! juce::exactlyEqual (buffer.getSample (0, i), l[(size_t) i]) || ! juce::exactlyEqual (buffer.getSample (1, i), r[(size_t) i]);

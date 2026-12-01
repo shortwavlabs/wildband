@@ -20,6 +20,7 @@ int main (int argc, char** argv)
     juce::ScopedJuceInitialiser_GUI init;
     const juce::File fixture (argc > 1 ? juce::String (argv[1]) : juce::String());
     if (! fixture.existsAsFile()) { std::printf ("usage: wildband_settings_check /path/standalone.settings\n"); return 2; }
+    setenv ("WILDBAND_TEST_INPUT", "1", 1);      // an injected signal in the radio's place
     settingsProfile = "rp12-check";
     juce::PropertiesFile::Options o;          // as MainComponent's
     o.applicationName = "WILDBAND-" + settingsProfile; o.filenameSuffix = "settings"; o.osxLibrarySubFolder = "Application Support";
@@ -44,7 +45,6 @@ int main (int argc, char** argv)
                     if (i != kLevel) check (std::abs (m.instrument.params[(size_t) i].load() - (float) (i + 1) / 11.0f) < 1.0e-4f, who + paramNames[i] + " " + juce::String (m.instrument.params[(size_t) i].load(), 4));
                 check (m.instrument.ccMap[21].load() == kFeedback && m.instrument.ccMap[22].load() == kDrift && m.instrument.ccMap[23].load() == kShape, who + "CC 21, 22, 23 on FEEDBACK, DRIFT, SHAPE");
                 check (m.instrument.ccMap[30].load() == Instrument::kActionNext && m.instrument.noteMap[40].load() == Instrument::kActionPreset + 2, who + "CC 30 is NEXT, note 40 is preset 3");
-                check (m.instrument.strikeResponse.load() == 1, who + "STRIKE response B");
                 check (m.patch.graph.size() == 7, who + juce::String (m.patch.graph.size()) + " cables");
                 juce::String depths;
                 for (int in = kFirstInput; in < kNumPorts; ++in) if (ports[in].type == PortType::CV) depths << juce::roundToInt (100.0f * m.patch.graph.depthInto (in)) << " ";
@@ -87,7 +87,37 @@ int main (int argc, char** argv)
             const juce::String who = juce::String (k.name) + ": ";
             check (i.model.load() == k.model && i.dissolve.load() == k.dissolve && i.decay.load() == k.decay && i.drift.load() == k.drift, who + "model " + juce::String (i.model.load()) + ", DISSOLVE " + juce::String (i.dissolve.load()) + ", FEEDBACK " + juce::String (i.decay.load()) + ", DRIFT " + juce::String (i.drift.load()));
             check (m.places.getSelectedId() == k.dissolve + 1 && m.feedbackModes.getSelectedId() == k.decay + 1 && m.driftModes.getSelectedId() == k.drift + 1, who + "the selectors show it");
-            check (i.stereo.load() == Controls::kPlayedStereo && i.staging.load() == 1, who + "the centre and DISSOLVE's levels are what is played, whatever a LAB said");
+            {   // cross-format: the standalone plays the engine's own samples, with the centre, the loop and STRIKE's response that are played, whatever a LAB had saved
+                auto& instrument = m.instrument;
+                instrument.prepareForHost (48000.0, 256);
+                instrument.params[kLevel] = 0.5f; instrument.params[kCouple] = 0.8f;
+                instrument.plans.publish (RoutingPlan::fromGraph (Graph::defaultPatch()));
+                Engine engine, held;
+                engine.prepare (48000.0); held.prepare (48000.0);
+                TestSource source, local;
+                source.prepare (48000.0); local.prepare (48000.0);
+                Controls c;
+                for (int q = 0; q < kNumParams; ++q) c.p[q] = instrument.params[(size_t) q].load();
+                c.detune = dial (c.p[kTune], kNumStations).offCentre;
+                c.model = k.model; c.dissolve = k.dissolve; c.decay = k.decay; c.drift = k.drift;
+                c.stereo = Controls::kPlayedStereo; c.strum = Controls::kPlayedStrum; c.strikeResponse = Controls::kPlayedStrikeResponse;
+                auto other = c;
+                other.strikeResponse = 0;
+                std::vector<float> x (256), y (256), l (256), r (256), hl (256), hr (256), ol (256), orr (256);
+                size_t differ = 0, control = 0;
+                for (int b = 0; b < 750; ++b)
+                {
+                    for (auto& v : x) v = source.next();
+                    for (auto& v : y) v = local.next();
+                    const juce::ScopedNoDenormals mode;      // as the shells do
+                    engine.process (x.data(), x.data(), y.data(), l.data(), r.data(), 256, c);
+                    held.process (x.data(), x.data(), y.data(), hl.data(), hr.data(), 256, other);
+                    float* out[2] = { ol.data(), orr.data() };
+                    instrument.renderForHost (out, 2, 256);
+                    for (size_t q = 0; q < 256; ++q) { differ += ol[q] != l[q] || orr[q] != r[q]; control += hl[q] != l[q]; }
+                }
+                check (differ == 0 && control > 10000, who + "it plays the engine's own samples, STRIKE's response Organic, the centre and DISSOLVE's loop as played (" + juce::String ((int) differ) + " differ in 4 s; Held would in " + juce::String ((int) control) + ")");
+            }
         }
         path.deleteFile();
     }

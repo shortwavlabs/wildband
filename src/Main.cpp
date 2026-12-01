@@ -371,10 +371,6 @@ public:
         learn.onClick = [this] { if (! learn.getToggleState()) instrument.learnTarget = -1; };
         audioButton.setButtonText ("AUDIO...");
         audioButton.onClick = [this] { showAudioSettings(); };
-        labButton.setButtonText ("LAB");
-        labButton.setTooltip ("Temporary comparisons for listening tests. Not part of the instrument's panel.");
-        labButton.onClick = [this] { showLab(); };
-        addAndMakeVisible (labButton);
         for (int i = 0; i < kNumModels; ++i) models.addItem (juce::String (modelNames[i]).toUpperCase(), i + 1);      // (names provisional)
         models.setTooltip ("The resonator's model: PITCH = note, SHAPE = structure, TONE = brightness, FEEDBACK = decay, DRIFT = position");
         models.setSelectedId (instrument.model.load() + 1, juce::dontSendNotification);
@@ -497,8 +493,6 @@ public:
         panicButton.setBounds (top.removeFromRight (70));
         top.removeFromRight (6);
         audioButton.setBounds (top.removeFromRight (80));
-        top.removeFromRight (6);
-        labButton.setBounds (top.removeFromRight (56));
         top.removeFromRight (6);
         models.setBounds (top.removeFromRight (190));
         status.setBounds (top.reduced (8, 0));
@@ -629,8 +623,6 @@ private:
 
         juce::String text = juce::String (wanted != tuned ? "TUNING" : Radio::name (state)) + "  " + stations[(size_t) (wanted != tuned ? wanted : tuned)].name;
         if (instrument.engine.meterStatic.load() > 0.01f) text << "  |  static (synthesized)";
-        for (const auto& l : labs()) if (l.value->load() != l.values[0]) text << "  |  LAB " << l.name << ": " << l.options[l.values.indexOf (l.value->load())].upToFirstOccurrenceOf (" (", false, false);
-        if (instrument.strikeResponse.load() != 0) text << "  |  LAB strike: " << (instrument.strikeResponse.load() == 1 ? "B Fast" : "C Organic");
         if (state == Radio::State::Playing || state == Radio::State::Buffering) text << "  |  " << instrument.radio.detail().upToFirstOccurrenceOf (" - ", false, false) << "  |  buffer " << juce::String (instrument.radio.bufferedSeconds(), 1) << " s";
         else if (instrument.radio.detail().isNotEmpty()) text << "  |  " << instrument.radio.detail();
         if (d.offCentre > 0.0f) text << "  |  off-centre " << juce::roundToInt (d.offCentre * 100.0f) << " %";
@@ -710,35 +702,6 @@ private:
     {
         if (learn.getToggleState()) { instrument.learnTarget = target; return flash ("Now press the button or pad on your controller for this."); }
         selectStation (slot);
-    }
-
-    /** Comparisons for R8's review (docs/p1/R8-LISTENING.md): the first option is what is played. Never saved. */
-    struct Lab { juce::String name, title; juce::StringArray options; juce::Array<int> values; std::atomic<int>* value; };
-    std::vector<Lab> labs()
-    {
-        return { { "DISSOLVE levels", "DISSOLVE's loop after the resonator", { "R8 (saturates lower; stations as at R6)", "As at R6" }, { 1, 0 }, &instrument.staging },
-                 { "modal centre", "Modal model with DRIFT centred (its right output vanishes there)", { "Step over the silent place", "As upstream while it moves, stepped over where it rests" }, { Controls::kPlayedStereo, 3 }, &instrument.stereo } };
-    }
-
-    /** LAB: alternatives the owner is comparing by ear. A menu, on purpose: nothing here has earned a place on the panel. */
-    void showLab()
-    {
-        juce::PopupMenu menu;
-        menu.addSectionHeader ("STRIKE response (how long the steady excitation stays backed off)");
-        static const char* responses[] = { "A  Held - existing: full for ~4.6 s, gone by ~14 s", "B  Fast - breathes between hits, gone in ~1.5 s", "C  Organic - swells in over ~0.6 s, eases out over ~8 s" };
-        for (int i = 0; i < 3; ++i) menu.addItem (100 + i, responses[i], true, instrument.strikeResponse.load() == i);
-        const auto all = labs();
-        for (int k = 0; k < (int) all.size(); ++k)
-        {
-            menu.addSeparator();
-            menu.addSectionHeader (all[(size_t) k].title);
-            for (int i = 0; i < all[(size_t) k].options.size(); ++i) menu.addItem (1000 + 100 * k + i, all[(size_t) k].options[i], true, all[(size_t) k].value->load() == all[(size_t) k].values[i]);
-        }
-        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (labButton), [this] (int result)
-        {
-            if (result >= 1000) { const auto l = labs()[(size_t) (result - 1000) / 100]; *l.value = l.values[(result - 1000) % 100]; flash ("LAB: " + l.name + ": " + l.options[(result - 1000) % 100]); }
-            if (result >= 100 && result < 103) { instrument.strikeResponse = result - 100; settingsDirty = true; flash (juce::String ("LAB: STRIKE response ") + "ABC"[result - 100]); }
-        });
     }
 
     void flash (const juce::String& m) { hint.setText (m, juce::dontSendNotification); flashUntil = juce::Time::getMillisecondCounter() + 3000; }
@@ -947,9 +910,8 @@ private:
             if (const int cc = p.getIntValue ("ccAction" + juce::String (target - kNumParams), -1); cc >= 0 && cc < 128) instrument.ccMap[(size_t) cc] = (int8_t) target;
             if (const int note = p.getIntValue ("noteAction" + juce::String (target - kNumParams), -1); note >= 0 && note < 128) instrument.noteMap[(size_t) note] = (int8_t) target;
         }
-        instrument.strikeResponse = juce::jlimit (0, 2, p.getIntValue ("labStrikeResponse", 0));
         // Settings from before P1-R name the model and DISSOLVE's place in labVoice, which is left as it is, so that an older build still reads it. A file with
-        // nothing in it is a new instrument. FEEDBACK's and DRIFT's modes absent: as they always were. R7's LAB keys were comparisons: not read (docs/p1/RINGS-R8.md)
+        // nothing in it is a new instrument. FEEDBACK's and DRIFT's modes absent: as they always were. the LAB's keys (STRIKE's response among them) were comparisons: not read, and left as they are (docs/p1/RINGS-R8.md)
         const auto before = fromLabVoice (p.getIntValue ("labVoice", 0));
         const bool fresh = p.getAllProperties().size() == 0;
         instrument.model = choiceOr (0, p.getIntValue ("model", before.model), kNumModels);
@@ -983,7 +945,6 @@ private:
             p.setValue ("ccAction" + juce::String (target - kNumParams), cc);
             p.setValue ("noteAction" + juce::String (target - kNumParams), note);
         }
-        p.setValue ("labStrikeResponse", instrument.strikeResponse.load());
         p.setValue ("model", instrument.model.load());
         p.setValue ("dissolve", instrument.dissolve.load());
         p.setValue ("feedbackMode", instrument.decay.load());
@@ -1081,7 +1042,7 @@ private:
     std::array<juce::Label, kNumParams> names;
     std::array<juce::TextButton, 3> modes;
     juce::ToggleButton roomButton, learn;
-    juce::TextButton audioButton, panicButton, setUrl, labButton;
+    juce::TextButton audioButton, panicButton, setUrl;
     juce::ComboBox models, places, feedbackModes, driftModes;
     std::array<juce::TextButton, 2> nav;
     juce::TextEditor urlEditor;

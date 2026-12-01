@@ -585,6 +585,7 @@ static void ultrasonic()
 
 // ---- the whole engine
 static Controls ringsControls (int model = 0, int dissolve = 0) { Controls c; for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i]; c.p[kMix] = 1.0f; c.p[kCouple] = 0.0f; c.model = model; c.dissolve = dissolve; return c; }
+static Controls as (Controls c, bool played) { c.strum = played ? Controls::kPlayedStrum : 0; c.stereo = played ? Controls::kPlayedStereo : 0; c.strikeResponse = played ? Controls::kPlayedStrikeResponse : 0; return c; }
 static Stereo runEngine (Engine& e, const Buf& x, const Buf& local, int block, const std::function<size_t (size_t, Controls&, Engine&)>& next)
 {   // next (at, c, e): applies what is due at sample `at`, returns the next sample where something is due
     Stereo y { Buf (x.size()), Buf (x.size()) };
@@ -1061,7 +1062,7 @@ static double ringTime (int model, int decayLaw, float feedback, float note, boo
     e->prepare (48000.0);
     auto c = ringsControls (model);
     c.p[kPitch] = (note - 36.0f) / 48.0f; c.p[kFeedback] = feedback; c.p[kLevel] = 0.3f; c.decay = decayLaw;
-    c.strum = played ? Controls::kPlayedStrum : 0; c.stereo = played ? Controls::kPlayedStereo : 0;
+    c.strum = played ? Controls::kPlayedStrum : 0; c.stereo = played ? Controls::kPlayedStereo : 0; c.strikeResponse = played ? Controls::kPlayedStrikeResponse : 0;
     const size_t n = 48000 * 13 / 480 * 480;
     const Buf x = noiseBuf (48000, 0.3f, 9);
     Buf l (n), r (n), in (n, 0.0f);
@@ -1186,7 +1187,7 @@ static void production()
         g.connect (kRadioAudioOut, kResAudioIn);
         if (cable) g.connect (kRoomActivityOut, kResExciteIn);
         c.plan = RoutingPlan::fromGraph (g);
-        c.p[kCouple] = 0.8f; c.stereo = Controls::kPlayedStereo; c.strum = strum;
+        c.p[kCouple] = 0.8f; c.stereo = Controls::kPlayedStereo; c.strum = strum; c.strikeResponse = Controls::kPlayedStrikeResponse;
         auto e = std::make_unique<Engine>();
         e->prepare (48000.0);
         Stereo y { Buf (x.size()), Buf (x.size()) };
@@ -1199,7 +1200,29 @@ static void production()
         check (opens.l == plain.l && opens.r == plain.r, std::string (kModels[model]) + ": without hits the broadcast sounds as the resonator alone makes it sound, sample for sample");
         check (hit.l != unhit.l, std::string (kModels[model]) + ": a hit plucks");
     }
-    check (Controls::kPlayedStrum == 2 && Controls::kPlayedStereo == 1 && Controls::kPlayedDissolve == 4, "the pluck beside the broadcast, STEP OVER, DISSOLVE half before and half after");
+    check (Controls::kPlayedStrum == 2 && Controls::kPlayedStereo == 1 && Controls::kPlayedDissolve == 4 && Controls::kPlayedStrikeResponse == 2, "the pluck beside the broadcast, STEP OVER, DISSOLVE half before and half after, STRIKE's response Organic");
+    {   // Organic, by what it does: the steady excitation backs off in over 0.3 s and comes back in seconds (docs/p0/STRIKE-RESPONSE.md, SR-04); Held would be at once, and 14 s
+        auto c = ringsControls();
+        c.strikeResponse = Controls::kPlayedStrikeResponse; c.p[kCouple] = 1.0f;
+        Graph g;
+        g.connect (kRoomActivityOut, kResExciteIn);
+        c.plan = RoutingPlan::fromGraph (g);
+        auto e = std::make_unique<Engine>();
+        e->prepare (48000.0);
+        Buf zero (480, 0.0f), l (480), r (480);
+        double to90 = -1, below50 = -1, below1 = -1;
+        for (int b = 0; b < 1600; ++b)
+        {
+            const double t = b * 0.01;
+            c.room.activity = t < 2.0 ? 1.0f : 0.0f;
+            e->process (zero.data(), zero.data(), zero.data(), l.data(), r.data(), 480, c);
+            const float now = e->strikeBackoff();
+            if (to90 < 0 && now >= 0.9f) to90 = t;
+            if (t > 2.0 && below50 < 0 && now < 0.5f) below50 = t - 2.0;
+            if (t > 2.0 && below1 < 0 && now < 0.01f) below1 = t - 2.0;
+        }
+        check (to90 > 0.3 && to90 < 1.0 && below50 > 2.0 && below50 < 6.0 && below1 > 4.0 && below1 < 12.0, "STRIKE backs off as Organic does: 90 % after " + num (to90) + " s, under half " + num (below50) + " s after the hits end, under 1 % after " + num (below1) + " s");
+    }
 }
 
 // R8, RP-09: after a reset, a PANIC or another prepare() the engine is a new one: nothing of what it heard, nor of what that did to its controls
@@ -1215,7 +1238,7 @@ static void likeNew()
             for (int model = 0; model < 3; ++model) for (int place = 0; place < 5; ++place) for (int alternatives = 0; alternatives < 2; ++alternatives)
             {
                 auto c = ringsControls (model, place);
-                c.p[kCouple] = 0.8f; c.strum = Controls::kPlayedStrum; c.stereo = Controls::kPlayedStereo; c.decay = c.drift = alternatives; c.p[kFeedback] = 0.9f; c.room = { 0.5f, 0.3f, 0.4f };
+                c = as (c, true); c.p[kCouple] = 0.8f; c.decay = c.drift = alternatives; c.p[kFeedback] = 0.9f; c.room = { 0.5f, 0.3f, 0.4f };
                 Engine used, fresh;
                 used.prepare (fs); fresh.prepare (fs);
                 Buf l (x.size()), r (x.size()), l2 (x.size()), r2 (x.size());
@@ -1379,12 +1402,12 @@ static void destinations()      // RP-13
         return r;
     };
     auto same = [] (const Result& a, const Result& b) { return a.y.l == b.y.l && a.y.r == b.y.r; };
-    struct Setting { const char* name; int strum, stereo, decay, drift; };
-    static const Setting settings[] = { { "gates' configuration", 0, 0, 0, 0 }, { "what is played", Controls::kPlayedStrum, Controls::kPlayedStereo, 0, 0 }, { "what is played, FEEDBACK damping, DRIFT a movement", Controls::kPlayedStrum, Controls::kPlayedStereo, 1, 1 }, { "the LAB's centre", Controls::kPlayedStrum, 3, 0, 0 } };
+    struct Setting { const char* name; int strum, stereo, decay, drift, response; };
+    static const Setting settings[] = { { "gates' configuration", 0, 0, 0, 0, 0 }, { "what is played", Controls::kPlayedStrum, Controls::kPlayedStereo, 0, 0, Controls::kPlayedStrikeResponse }, { "what is played, FEEDBACK damping, DRIFT a movement", Controls::kPlayedStrum, Controls::kPlayedStereo, 1, 1, Controls::kPlayedStrikeResponse } };
     for (const auto& s : settings)
         for (int model = 0; model < 3; ++model)
         {
-            auto with = [&] (Controls& c) { c.strum = s.strum; c.stereo = s.stereo; c.decay = s.decay; c.drift = s.drift; };
+            auto with = [&] (Controls& c) { c.strum = s.strum; c.stereo = s.stereo; c.decay = s.decay; c.drift = s.drift; c.strikeResponse = s.response; };
             const auto none = run (x, model, [&] (Controls& c, Graph&) { with (c); });
             std::string zero, couple, silent, sign, click;
             for (int d = 0; d < 6; ++d)
@@ -1510,7 +1533,6 @@ static Buf chord (size_t n)      // six triangle waves that swell and fade: sust
     }
     return x;
 }
-static Controls as (Controls c, bool played) { c.strum = played ? Controls::kPlayedStrum : 0; c.stereo = played ? Controls::kPlayedStereo : 0; return c; }
 // R8: DISSOLVE's levels in what the instrument plays (docs/p1/RINGS-R8.md, section 1: L1 to L4, registered before the change). staging 0: R6's
 static Buf hitsLike (size_t n)      // four hits a second over a quiet hiss
 {
@@ -1647,7 +1669,7 @@ static void dissolveLevels()
 }
 
 template <typename F> static void everywhere (size_t n, F f) { std::atomic<size_t> next { 0 }; std::vector<std::thread> pool; for (unsigned t = 0; t < std::max (2u, std::thread::hardware_concurrency()); ++t) pool.emplace_back ([&] { for (size_t k; (k = next++) < n;) f (k); }); for (auto& t : pool) t.join(); }
-static Controls asPlayed (int model, int place) { auto c = ringsControls (model, place); c.strum = Controls::kPlayedStrum; c.stereo = Controls::kPlayedStereo; return c; }
+static Controls asPlayed (int model, int place) { return as (ringsControls (model, place), true); }
 // R8, RP-09: silence in, and below -90 dBFS once what rang has decayed, as played. At the stop FEEDBACK holds on purpose: there, a host's reset and PANIC end it, exactly
 static void quiet()
 {
@@ -1991,7 +2013,7 @@ static void outputStage (bool played)      // R7: how hard the output clip works
         auto e = std::make_unique<Engine>();
         e->prepare (fs);
         auto c = ringsControls (j.model, j.place);
-        c.strum = played ? Controls::kPlayedStrum : 0; c.stereo = played ? Controls::kPlayedStereo : 0;
+        c = as (c, played);
         c.p[kTone] = j.tone; c.p[kPitch] = j.pitch; c.p[kFeedback] = j.feedback; c.p[kLevel] = 0.1f;
         Buf l (n), r (n);
         for (size_t a = 0; a + 64 <= n; a += 64) { if (j.switching) c.model = (int) (a / (size_t) fs) % 3; e->process (&x[a], &x[a], &x[a], &l[a], &r[a], 64, c); }
@@ -2205,7 +2227,7 @@ static void connected (int place, int played)      // 1: as played. 2: and with 
                 auto controls = [&]
                 {
                     auto c = ringsControls (j.p.model, place);
-                    c.staging = played ? 1 : 0; c.strum = played ? Controls::kPlayedStrum : 0; c.stereo = played ? Controls::kPlayedStereo : 0;
+                    c.staging = played ? 1 : 0; c = as (c, played != 0);
                     c.p[kPitch] = (j.p.note - 36.0f) / 48.0f; c.p[kShape] = j.p.structure; c.p[kTone] = j.p.brightness; c.p[kFeedback] = drive == 0 ? std::min (j.p.damping, 0.55f) : std::max (j.p.damping, 0.8f); c.p[kDrift] = j.p.position;
                     c.p[kLevel] = drive == 0 ? 0.5f : 1.0f; c.p[kStatic] = 1.0f; c.gap = j.which == 4 ? 1.0f : 0.0f;
                     if (played == 2) { c.p[kCouple] = drive == 0 ? paramDefaults[kCouple] : 1.0f; c.plan = RoutingPlan::fromGraph (cables (drive)); c.room = { 0.5f, 0.0f, 0.5f }; }

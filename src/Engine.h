@@ -230,11 +230,11 @@ struct Controls
     int decay = 0;         // FEEDBACK in the sympathetic strings, whose own decay upstream keeps near 10 s: 0 = as upstream, 1 = their output is damped with it
     int drift = 0;         // DRIFT in the resonator: 1 = movement around a fixed position, anything else = its position, which stays
     // What the instrument plays, not offered as a choice. The values here are what the gates were registered with:
-    int stereo = 0;        // the modal model near DRIFT's centre, where upstream's right output is silent: 1 = step over it, 3 = only while it rests there (LAB), anything else = as upstream
+    int stereo = 0;        // the modal model near DRIFT's centre, where upstream's right output is silent: 1 = step over it, anything else = as upstream
     int strum = 0;         // what a hit in STRIKE adds: 2 = a pluck beside the broadcast, which sounds as without it, as strong as the hit, its DEPTH and COUPLE; 0 = nothing; 1 = upstream's own pluck
-    int staging = 1;       // LAB, for comparison: DISSOLVE's loop after the resonator 0 = as auditioned at R6, 1 = saturating lower (kKneeAfter)
-    static constexpr int kPlayedStereo = 1, kPlayedStrum = 2, kPlayedDissolve = 4;      // what the instrument plays, and where DISSOLVE is in a new one (docs/p1/OWNER-R7-AUDITION.md)
-    int strikeResponse = 0;   // LAB comparison (docs/p0/STRIKE-RESPONSE.md): 0 = Held (the existing behaviour), 1 = Fast, 2 = Organic
+    int staging = 1;       // DISSOLVE's loop after the resonator: 1 = saturating lower (kKneeAfter); 0 = as auditioned at R6, which the gates compare with
+    static constexpr int kPlayedStereo = 1, kPlayedStrum = 2, kPlayedDissolve = 4, kPlayedStrikeResponse = 2;      // what the instrument plays, and where DISSOLVE is in a new one (docs/p1/OWNER-R7-AUDITION.md)
+    int strikeResponse = 0;   // how the steady excitation backs off for hits (docs/p0/STRIKE-RESPONSE.md): 0 = Held, as the gates were registered, 1 = Fast, 2 = Organic, which is what is played
     EnvFrame room;         // EnvBus::read
     RoutingPlan plan = RoutingPlan::fromGraph (Graph::defaultPatch());
 };
