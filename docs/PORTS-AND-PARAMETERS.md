@@ -65,11 +65,28 @@ Fixed, not choices: STRIKE plucks beside the broadcast, response Organic; the mo
 
 RECEIVE, LEARN, PANIC, ROOM's enable and permission, the station addresses, the audio device, ENGINE / DRY / REFERENCE (a listening comparison).
 
+## Planned: DRIFT A and DRIFT B (essential; not implemented; *proposed names and contract*, for the control-contract review)
+
+Two instances of one implementation, derived from Tapestry's Drift; nothing shared between them. `X` is `a` or `b`. Final IDs are given when the module is built, and never renamed after. The existing DRIFT knob (`drift`, `resonator.drift_cv_in`) is another thing; the name clash is for that review.
+
+| Port | Direction, type | Meaning |
+|---|---|---|
+| `drift_X.random_out` | out, CV | The generated signal before the mix |
+| `drift_X.mixed_out` | out, CV | With the external input mixed in |
+| `drift_X.out` | out, CV | After range and offset: the one to patch |
+| `drift_X.activity_out` | out, CV | How much it is moving |
+| `drift_X.in` | in, CV | The external signal the mix takes |
+| `drift_X.speed_in`, `range_in`, `offset_in`, `mix_in` | in, CV | One destination per control, bipolar depth per connection |
+| `drift_X.reseed_in` | in, trigger | A new trajectory, rate limited *(proposed; the source has none)* |
+
+Open: bipolar outputs need the CV type to carry sign (today's is unipolar, 0 to 1); which rate it is evaluated at; one generator modulating the other, and itself only through a delayed, bounded path; how a seed is saved so that a session comes back as it was; what reset, PANIC and an offline bounce do to the trajectory. Parameters (SPEED, RANGE, OFFSET, MIX, per instance): ranges and laws after the Vult audit. Excluded: nothing of it reaches RECEIVE, permissions or the output protections.
+
 ## Against the requirements, today
 
 | Requirement | Today | Gap |
 |---|---|---|
 | A destination for every musically meaningful continuous control | PITCH, SHAPE, TONE, STRIKE, DRIFT, FEEDBACK | TUNE, MIX, LEVEL, STATIC; DISSOLVE's own controls (it borrows six knobs); the place's blend |
+| Two DRIFT generators | None | Both instances, their ports above, the signed CV type |
 | Gate/trigger ports | STRIKE takes a CV and finds hits in it | The type; triggers for the model, station hop and what is to come |
 | Several sources per destination | One cable per input | Fan-in with a combination law |
 | Bipolar depth per connection | Yes | MIDI control of a cable's depth |
