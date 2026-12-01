@@ -222,6 +222,7 @@ struct Controls
     int dissolve = 0;      // where DISSOLVE is: 0 = nowhere, 1 = instead of the resonator, 2 = before it, 3 = after it, 4 = half of 2 and half of 3. Anything else counts as nowhere
     int stereo = 0;        // the modal model near DRIFT's centre, where upstream's right output is silent: 0 = as upstream, 1 = step over it, 2 = fill it
     int strum = 0;         // what a hit in STRIKE adds: 0 = nothing, 1 = upstream's pluck, 2 = a burst of noise at the resonator's input
+    int staging = 1;       // DISSOLVE's levels: 0 = as auditioned at R6, 1 = R7's (docs/p1/RINGS-R7.md)
     int strikeResponse = 0;   // LAB comparison (docs/p0/STRIKE-RESPONSE.md): 0 = Held (the existing behaviour), 1 = Fast, 2 = Organic
     EnvFrame room;         // EnvBus::read
     RoutingPlan plan = RoutingPlan::fromGraph (Graph::defaultPatch());
@@ -237,9 +238,13 @@ class Engine
 public:
     static constexpr float kCeiling = 0.89f;   // about -1 dBFS; the output never exceeds it
     static constexpr int kControlInterval = 16;
-    /** The wet level with DISSOLVE nowhere, instead of, before, after the resonator, and half and half: the same on average over the lab's fixtures
-        and the three models (docs/p1/RINGS-R6.md), so that places are compared, not levels. */
-    static constexpr float kTrim[5] = { 1.0f, 1.39f, 1.16f, 1.43f, 1.58f };
+    /** The wet level with DISSOLVE nowhere, instead of, before, after the resonator, and half and half, so that places are compared, not levels:
+        as auditioned at R6 (docs/p1/RINGS-R6.md), and R7's, which hold for loud stations too (docs/p1/RINGS-R7.md). */
+    static constexpr float kTrim[2][5] = { { 1.0f, 1.39f, 1.16f, 1.43f, 1.58f }, { 1.0f, 0.33f, 1.16f, 1.43f, 1.5f } };
+    /** R7's staging. DISSOLVE's loop saturated at 1 wherever it was; now it does from about the level of what it is given (a broadcast, or Rings'
+        output, which is lower), not far above it. After Rings, which rings by itself, a little less comes back. And what a loop adds to anything
+        sustained is taken off the wet level, in part: FEEDBACK lengthens more than it loudens. */
+    static constexpr float kKneeIn = 2.0f, kKneeAfter = 4.0f, kRegenAfter = 0.85f, kRegenLevel = 0.2f;
 
     void prepare (double sampleRate)
     {
@@ -340,12 +345,15 @@ public:
                 dissolveNow.spray += aParam * (dissolveP.spray - dissolveNow.spray);
                 dissolveNow.regen += aParam * (dissolveP.regen - dissolveNow.regen);
                 dissolveNow.drive += aParam * (dissolveP.drive - dissolveNow.drive);
+                stagingW += aMode * (stagingT - stagingW);
+                regenLevel += aParam * (regenLevelT - regenLevel);
                 dissolveNow.time = dissolveP.time;                                                 // (glides inside Dissolve)
                 dissolveNow.damp = damp;
             }
             if (dissolveRunning)
             {
                 dissolveHeard = true;
+                dissolveNow.knee = 1.0f + stagingW * (kKneeIn - 1.0f);
                 dissolve.process (xl, xr, dl, dr, dissolveNow);
                 const float before = voiceW[2] + 0.5f * voiceW[4];
                 exL = xl + before * (dl - xl);                             // before the resonator: the grains, not the radio, excite it
@@ -388,8 +396,9 @@ public:
             // controls of the mix included, so that dry, wet and what the hands and the host do to them stay together
             float rl = 0.0f, rr = 0.0f;
             if (ringsRunning) rings.process (0.5f * (exL + exR), rl, rr, ringsP);
-            const float trim = kTrim[0] + voiceW[1] * (kTrim[1] - kTrim[0]) + voiceW[2] * (kTrim[2] - kTrim[0]) + voiceW[3] * (kTrim[3] - kTrim[0]) + voiceW[4] * (kTrim[4] - kTrim[0]);
-            Waiting now { xl, xr, dl, dr, refL, refR, pc[kMix], pc[kLevel], modeW[0], modeW[1], modeW[2], voiceW[1], voiceW[3] + 0.5f * voiceW[4], trim, dissolveNow };
+            float trim = 1.0f;
+            for (int m = 1; m < 5; ++m) trim += voiceW[m] * (trimOf (m) * (m == 1 ? 1.0f : regenLevel) - 1.0f);      // (alone, its own saturation holds it)
+            Waiting now { xl, xr, dl, dr, refL, refR, pc[kMix], pc[kLevel], modeW[0], modeW[1], modeW[2], voiceW[1], voiceW[3] + 0.5f * voiceW[4], trim, stagingW, dissolveNow };
             if (late > 0)
             {
                 std::swap (now, waiting[(size_t) waitAt]);
@@ -403,6 +412,8 @@ public:
                 afterHeard = true;
                 float al, ar;
                 now.dissolve.drive = 1.0f;                                 // (STRIKE has acted on the resonator already)
+                now.dissolve.knee = 1.0f + now.staging * (kKneeAfter - 1.0f);
+                now.dissolve.regen *= 1.0f + now.staging * (kRegenAfter - 1.0f);
                 after.process (rl, rr, al, ar, now.dissolve);
                 rl += now.after * (al - rl);
                 rr += now.after * (ar - rr);
@@ -565,6 +576,9 @@ private:
         dissolveP.spray = clamp01 (drift + 0.5f * cpl * cvIn (kResDriftIn));
         dissolveP.regen = 0.95f * pt[kFeedback] + 0.3f * cpl * cvIn (kResFeedbackIn);
         dissolveP.damp = dampT;
+        stagingT = c.staging == 0 ? 0.0f : 1.0f;
+        const float regen = std::min (0.95f, std::max (0.0f, dissolveP.regen));
+        regenLevelT = 1.0f + stagingT * (std::pow (1.0f - regen * regen, kRegenLevel) - 1.0f);      // (a loop raises noise by 1 / sqrt (1 - regen^2))
         dissolveP.drive = std::min (3.0f, 2.0f * exciteT);
         // ---- the resonator, as auditioned: PITCH = note, SHAPE = STRUCTURE, TONE = BRIGHTNESS, FEEDBACK = DAMPING (decay),
         // DRIFT = POSITION, under the same control inputs. Upstream interpolates these across each 24-sample block.
@@ -598,7 +612,8 @@ private:
         for (int m = 1; m < 5; ++m) voiceW[m] = voiceT[m];
         detune = detuneT; damp = dampT; excite = exciteT;
         dissolveNow = dissolveP;
-        for (auto& f : waiting) f.dissolve = dissolveNow;      // DISSOLVE after the resonator starts where its controls are, not where they were built
+        stagingW = stagingT; regenLevel = regenLevelT;
+        for (auto& f : waiting) { f.dissolve = dissolveNow; f.staging = stagingW; }      // DISSOLVE after the resonator starts where its controls are, not where they were built
     }
 
     double fs = 48000;
@@ -621,10 +636,11 @@ private:
     RingsPath rings;
     RingsPath::Params ringsP;
     bool ringsRunning = true;
-    struct Waiting { float xl, xr, dl, dr, refL, refR, mix, level, engine, dry, reference, alone, after, trim; Dissolve::Params dissolve; };      // on its way to the mix
+    struct Waiting { float xl, xr, dl, dr, refL, refR, mix, level, engine, dry, reference, alone, after, trim, staging; Dissolve::Params dissolve; };      // on its way to the mix
     std::vector<Waiting> waiting;
     int late = 0, waitAt = 0, restIn = 0, afterIn = 0;
-    float voiceW[5] = {}, voiceT[5] = {};
+    float voiceW[5] = {}, voiceT[5] = {}, stagingW = 1.0f, stagingT = 1.0f, regenLevel = 1.0f, regenLevelT = 1.0f;
+    float trimOf (int m) const noexcept { return kTrim[0][m] + stagingW * (kTrim[1][m] - kTrim[0][m]); }
     float staticGain = 0, staticT = 0, gapSeconds = 0;
     int lastRequest = 0;
     bool staticMuted = false;

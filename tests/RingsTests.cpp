@@ -613,7 +613,7 @@ static void blockInvariance()      // RP-04
                 if (at == *pending)
                 {
                     const unsigned what = (*rng)() % 8;
-                    if (what < 3) { c.model = (int) ((*rng)() % 3); c.dissolve = (int) ((*rng)() % 5); c.stereo = (int) ((*rng)() % 3); c.strum = (int) ((*rng)() % 3); }
+                    if (what < 3) { c.model = (int) ((*rng)() % 3); c.dissolve = (int) ((*rng)() % 5); c.stereo = (int) ((*rng)() % 3); c.strum = (int) ((*rng)() % 3); c.staging = (int) ((*rng)() % 2); }
                     else if (what < 6) c.p[(*rng)() % kNumParams] = u();
                     else if (what == 6) c.room = { u(), u(), u() };
                     else { c.mode = (Mode) ((*rng)() % 3); if ((*rng)() % 4 == 0) e.panic(); }
@@ -1004,6 +1004,102 @@ static void balance()
 
 /** RP-22: when a control moved at one sample is first heard. At 48 kHz, to the sample; elsewhere, by when 1 % of the change of the next 40 ms has
     been heard, against 48 kHz. The moment (0.64 s) is a control tick and a Rings block boundary at every rate, so only the engine can differ. */
+// R7: levels into the output clip (docs/p1/RINGS-R7.md). Targets set after the pilot measurements there and before the change they are for.
+struct Level { double rms = 0, peak = 0, hot = 0; };      // into the clip at LEVEL 0.5: dBFS, dBFS, percent of samples beyond half the ceiling
+static std::vector<Level> levels (const std::vector<std::pair<const Buf*, Controls>>& jobs)
+{
+    std::vector<Level> out (jobs.size());
+    std::atomic<size_t> next { 0 };
+    std::vector<std::thread> pool;
+    for (unsigned t = 0; t < std::max (2u, std::thread::hardware_concurrency()); ++t)
+        pool.emplace_back ([&] {
+            for (size_t k; (k = next++) < jobs.size();)
+            {
+                const Buf& x = *jobs[k].first;
+                auto e = std::make_unique<Engine>();
+                e->prepare (48000.0);
+                Controls c = jobs[k].second;
+                c.p[kLevel] = 0.1f;                                                   // 28 dB below LEVEL 0.5: the clip is linear, and is read as if it were not there
+                Buf l (x.size()), r (x.size());
+                for (size_t a = 0; a + 64 <= x.size(); a += 64) e->process (&x[a], &x[a], &x[a], &l[a], &r[a], 64, c);
+                double sum = 0, peak = 0;
+                int hot = 0;
+                const size_t from = x.size() / 2;
+                for (size_t i = from; i < x.size(); ++i)
+                    for (const double v : { 25.0 * (double) l[i], 25.0 * (double) r[i] }) { sum += v * v; peak = std::max (peak, std::abs (v)); hot += std::abs (v) > 0.5 * (double) Engine::kCeiling; }
+                const double n = 2.0 * (double) (x.size() - from);
+                out[k] = { db (std::sqrt (sum / n)), db (peak), 100.0 * hot / n };
+            }
+        });
+    for (auto& t : pool) t.join();
+    return out;
+}
+static Buf atLevel (Buf x, double dbfs) { const double k = std::pow (10.0, dbfs / 20.0) / rmsOf (x); for (auto& v : x) v = std::min (1.0f, std::max (-1.0f, (float) (k * (double) v))); return x; }
+static Buf chord (size_t n)      // six triangle waves that swell and fade: sustained, tonal
+{
+    static const double hz[6] = { 110.0, 164.8, 220.0, 277.2, 329.6, 440.0 };
+    Buf x (n);
+    for (size_t i = 0; i < n; ++i)
+    {
+        const double t = (double) i / 48000.0;
+        double v = 0;
+        for (int k = 0; k < 6; ++k) { const double ph = hz[k] * t; v += (2.0 * std::abs (2.0 * (ph - std::floor (ph + 0.5))) - 1.0) * (0.5 + 0.5 * std::sin (2.0 * 3.14159265 * t * (0.1 + 0.07 * k) + k)); }
+        x[i] = (float) v;
+    }
+    return x;
+}
+static void gainStaging()
+{
+    std::printf ("R7 gain staging: what DISSOLVE's places add to the level into the clip\n");
+    const size_t n = 48000 * 10;
+    static const char* const places[] = { "off", "instead", "before", "after", "half and half" };
+    const std::vector<Buf> sustained { noiseBuf (n, 0.4f, 21), sine (48000.0, 220.0, 10.0, 0.28) };
+    const std::vector<Buf> programme { atLevel (broadcastLike (n, 21), -20.0), atLevel (broadcastLike (n, 22), -14.0), atLevel (chord (n), -14.0), atLevel (chord (n), -10.0) };
+
+    // ---- sustained input over the corners of TONE, PITCH and SHAPE (48 of them per place and FEEDBACK, over the models and the two inputs)
+    for (const float feedback : { 0.55f, 1.0f })
+    {
+        std::vector<std::pair<const Buf*, Controls>> jobs;
+        for (const auto& x : sustained) for (int model = 0; model < 3; ++model) for (float tone : { 0.1f, 0.4f, 1.0f }) for (float pitch : { 0.2f, 0.6f, 1.0f }) for (float shape : { 0.0f, 0.4f })
+            for (int place : { 0, 2, 3, 4 })
+            {
+                auto c = ringsControls (model, place);
+                c.p[kFeedback] = feedback; c.p[kTone] = tone; c.p[kPitch] = pitch; c.p[kShape] = shape;
+                jobs.push_back ({ &x, c });
+            }
+        const auto got = levels (jobs);
+        double loudest[5] = { -400, -400, -400, -400, -400 }, above[5] = {};
+        for (size_t k = 0; k < got.size(); ++k)
+        {
+            const int place = jobs[k].second.dissolve;
+            loudest[place] = std::max (loudest[place], got[k].rms);
+            above[place] = std::max (above[place], got[k].rms - got[k - k % 4].rms);
+        }
+        std::printf ("        FEEDBACK %.2f, sustained: loudest off %.1f dBFS RMS\n", (double) feedback, loudest[0]);
+        const bool top = feedback == 1.0f;
+        for (int place : { 2, 3, 4 })
+            check (above[place] <= (! top ? 7.0 : place == 4 ? 12.0 : 9.0) && loudest[place] <= loudest[0] + (! top ? 7.0 : 8.0),
+                   std::string ("sustained input, FEEDBACK ") + num (feedback) + ", " + places[place] + ": at most " + num (above[place], 1) + " dB above off (" + (! top ? "7" : place == 4 ? "12" : "9")
+                   + "), loudest " + num (loudest[place], 1) + " dBFS RMS (" + (! top ? "7" : "8") + " dB above the loudest off)");
+    }
+
+    // ---- programme, panel at its defaults
+    std::vector<std::pair<const Buf*, Controls>> jobs;
+    for (const auto& x : programme) for (int model = 0; model < 3; ++model) for (float feedback : { 0.3f, 0.55f, 0.8f, 1.0f })
+        for (int place = 0; place < 5; ++place) { auto c = ringsControls (model, place); c.p[kCouple] = paramDefaults[kCouple]; c.p[kFeedback] = feedback; jobs.push_back ({ &x, c }); }
+    const auto got = levels (jobs);
+    for (int place = 1; place < 5; ++place)
+        for (const float feedback : { 0.3f, 0.55f, 0.8f, 1.0f })
+        {
+            double lo = 400, hi = -400, hot = 0, peak = -400;
+            for (size_t k = 0; k < got.size(); ++k)
+                if (jobs[k].second.dissolve == place && jobs[k].second.p[kFeedback] == feedback)
+                { const double d = got[k].rms - got[k - k % 5].rms; lo = std::min (lo, d); hi = std::max (hi, d); hot = std::max (hot, got[k].hot); peak = std::max (peak, got[k].peak); }
+            check (lo >= -6.0 && hi <= 4.0 && hot <= 0.1, std::string ("programme, FEEDBACK ") + num (feedback) + ", " + places[place] + ": " + num (lo, 1) + " to " + num (hi, 1)
+                   + " dB from off (-6 to +4); " + num (hot, 2) + " % of samples beyond half the ceiling (0.1), highest peak " + num (peak, 1) + " dBFS");
+        }
+}
+
 static void controlTiming()
 {
     std::printf ("RP-22 control timing\n");
@@ -1459,6 +1555,7 @@ int main (int argc, char** argv)
 {
     if (argc > 1 && std::string (argv[1]) == "--rp21-gate") { rp21gate::all(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--rp21") { filterFigures(); clipLevels(); const auto h = hardestClip(); rp21 (h.first, h.second); return 0; }
+    if (argc > 1 && std::string (argv[1]) == "--levels") { gainStaging(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--original-criterion") { originalCriterion(); return 0; }
     randomState();
     upstreamParity();
@@ -1470,6 +1567,7 @@ int main (int argc, char** argv)
     modelSwitching();
     strum();
     balance();
+    gainStaging();
     cost();
     std::printf ("%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;

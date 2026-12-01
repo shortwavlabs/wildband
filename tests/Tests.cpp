@@ -130,7 +130,7 @@ void testBounded()
             c.strikeResponse = trial % 5 == 4 ? 99 : trial % 3;                      // SR-06: every response (and a nonsense value)
             c.model = trial % 11 == 10 ? -7 : trial % 3;                             // every model and place of DISSOLVE (and nonsense values)
             c.dissolve = trial % 7 == 6 ? 42 : (trial / 2) % 5;
-            c.stereo = trial % 4 - 1; c.strum = trial % 5 - 1;                       // LAB alternatives, nonsense values included
+            c.stereo = trial % 4 - 1; c.strum = trial % 5 - 1; c.staging = trial % 4 - 1;                       // LAB alternatives, nonsense values included
             c.room = { u (rng) * 3.0f, u (rng) * 3.0f, u (rng) * 3.0f };             // out-of-range room values too
             if (trial % 4 == 3) c.plan = garbagePlan (rng);                          // garbage plans too
             else if (trial % 4 == 1)                                                // AT-08: every destination at -1 or +1
@@ -444,7 +444,7 @@ void testNoAllocation()
         c.p[b % kNumParams] = (float) (b % 17) / 16.0f;
         c.gap = (b / 400) % 2 ? 1.0f : 0.0f;                                         // CT-11: static starting and stopping
         c.strikeResponse = (b / 250) % 3;                                            // SR-06
-        c.model = (b / 350) % 3; c.dissolve = (b / 700) % 5; c.stereo = (b / 500) % 3; c.strum = (b / 90) % 3;                         // DV-03
+        c.model = (b / 350) % 3; c.dissolve = (b / 700) % 5; c.stereo = (b / 500) % 3; c.strum = (b / 90) % 3; c.staging = (b / 130) % 2;                         // DV-03
         c.mode = (Mode) ((b / 500) % 3);
         bus.publish (kEnvMicrophone, room.process (x.data(), 64), b);
         c.room = bus.read (b);
