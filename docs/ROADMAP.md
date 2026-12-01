@@ -69,7 +69,7 @@ The owner does not understand STRIKE's purpose and hears no meaningful differenc
 
 | Candidate | Musical intent | Constraints |
 | --- | --- | --- |
-| P1-A Korupt | CMOS/PLL tracking, subharmonics, nonlinear corruption | A candidate, not a commitment. Rack-free equivalents, rights review, aliasing/lock/cost checks; waits for the owner's hearing of its renders and of the original module; [issue #2](https://github.com/shortwavlabs/wildband/issues/2) open; no production integration during P1-R; before any, RP-21: audible-band consequences of Rings' ultrasonic output against band-limited references |
+| P1-A Korupt | CMOS/PLL tracking, subharmonics, nonlinear corruption | A candidate, not a commitment. Rack-free equivalents, rights review, aliasing/lock/cost checks; waits for the owner's hearing of its renders and of the original module; [issue #2](https://github.com/shortwavlabs/wildband/issues/2) open; no production integration during P1-R; before any, RP-21, accepted and frozen 2026-11-30: unwanted audible-band conversion products at most −90 dB at default drive and −80 dB at maximum reachable drive, against band-limited references, in the connected path as well as alone |
 | P1-B AFTERIMAGE | Rolling granular delay, TRACE-to-CLOUD DISSOLVE | WILDBAND's own Dissolve is **musically accepted and retained by the owner**, particularly in combination with a resonator; today it runs only as a LAB voice into the original resonator. No IMPRINT/freeze/capture; overwrite temporary DSP history; broadband/filter-first; previous realtime gates unresolved; [research](AFTERIMAGE-DSP-REUSE.md) |
 | P1-C ROOM (**essential**) | Filter, delay and reverb: the atmospheric audio section. Wyrd's time/filter and ambient reverb are investigated first | After P1-R; qualification, then audition; if they fail, ROOM is built from simpler parts; [direction and steps](ROOM-SECTION.md), [research](WYRD-REUSE-RESEARCH.md) |
 | P1-C2 Wyrd activation/excitation, TOUCH | Additional performance features | Desirable; schedule and musical usefulness permitting |
@@ -92,7 +92,7 @@ P1-E possible normalled path: RADIO/TUNER → excitation/resonance/corruption �
 | --- | --- |
 | Normalled path, typed audio/CV, output fan-out, independent signed depth, COUPLE | Essential |
 | Curated audio routing between processors | Essential |
-| CV mixing, auxiliary mixer, bounded feedback routing | High |
+| CV mixing, auxiliary mixer, bounded feedback routing (qualified under RP-21 too, with the loop settled and at its longest registered decay) | High |
 | Adjustable envelope follower/gate | High |
 | Undo/recovery and clear valid socket affordances | High |
 | LOOP audio routes, signed CV and bounded slice/retrigger events | High |
