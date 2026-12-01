@@ -103,6 +103,10 @@ add_custom_command(TARGET WILDBAND POST_BUILD VERBATIM
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/licenses" "$<TARGET_BUNDLE_DIR:WILDBAND>/Contents/Resources/licenses"
     COMMAND codesign --force --sign - "$<TARGET_BUNDLE_DIR:WILDBAND>/../WILDBAND Room.app"
     COMMAND codesign --force --sign - "$<TARGET_BUNDLE_DIR:WILDBAND>")
+# ...and the app once more when the target is complete: JUCE's menu resource is a source of the target with no order against the link,
+# and in a build from nothing make copies it into the bundle after the steps above, which breaks their seal.
+add_custom_target(wildband_app_sealed ALL VERBATIM COMMAND codesign --force --sign - "$<TARGET_BUNDLE_DIR:WILDBAND>")
+add_dependencies(wildband_app_sealed WILDBAND)
 
 # ---- the plugin (AU, VST3): first proof of the shared architecture, docs/p1/PLUGIN-ARCHITECTURE.md.
 # An instrument (no audio input). It declares no microphone use. Not signed for distribution, not installed by the build.
