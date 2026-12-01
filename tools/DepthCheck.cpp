@@ -135,6 +135,32 @@ int main (int argc, char** argv)
         mouse.stroke ({ m->depth.getX() + m->depth.getPositionOfValue (100), (float) m->depth.getBounds().getCentreY() }, { m->depth.getX() + m->depth.getPositionOfValue (-100), (float) m->depth.getBounds().getCentreY() });
         check (std::abs (m->patch.graph.depthInto (to) + 1.0f) < 0.12f, "   drag end to end reaches " + juce::String (m->patch.graph.depthInto (to) * 100, 0) + " %");
     }
+    std::printf ("6. the selectors and the LAB menu (docs/p1/RINGS-R8.md), with the mouse\n");
+    w.setContentComponentSize (980, kDefaultHeight); pump (200);
+    auto pick = [&] (juce::Component& opener, int row)      // opens a menu by clicking what opens it, then clicks its row-th entry (headers and separators count)
+    {
+        mouse.down (opener.getBounds().toFloat().getCentre()); mouse.up (opener.getBounds().toFloat().getCentre());
+        pump (400);
+        juce::Component* menu = nullptr;
+        for (int i = 0; i < juce::Desktop::getInstance().getNumComponents(); ++i) if (auto* c = juce::Desktop::getInstance().getComponent (i); c != &w && c->isVisible() && c->getPeer() != nullptr) menu = c;
+        if (menu == nullptr || row >= menu->getNumChildComponents()) return false;
+        Mouse inMenu { *menu, menu->getPeer() };
+        const auto at = menu->getChildComponent (row)->getBounds().toFloat().getCentre();
+        inMenu.move (at - juce::Point<float> (6, 0)); pump (120); inMenu.move (at); pump (120); inMenu.down (at); pump (60); inMenu.up (at);
+        pump (400);
+        return true;
+    };
+    snap ("8-selectors.png");
+    int wrongPlaces = 0;
+    for (int k = 0; k < kNumDissolves; ++k) wrongPlaces += ! pick (m->places, k) || m->instrument.dissolve.load() != k || m->places.getText() != juce::String ("DISSOLVE: ") + dissolveNames[k];
+    check (wrongPlaces == 0, "each of DISSOLVE's five places, chosen from its menu (" + juce::String (wrongPlaces) + " wrong)");
+    check (pick (m->feedbackModes, 1) && m->instrument.decay.load() == 1 && pick (m->feedbackModes, 0) && m->instrument.decay.load() == 0, "FEEDBACK: damps the strings, and back");
+    check (pick (m->driftModes, 1) && m->instrument.drift.load() == 1 && pick (m->driftModes, 0) && m->instrument.drift.load() == 0, "DRIFT: a movement, and back");
+    check (pick (m->models, 2) && m->instrument.model.load() == 2 && pick (m->models, 0) && m->instrument.model.load() == 0, "the model: the third, and back to the first");
+    check (pick (m->labButton, 7) && m->instrument.staging.load() == 0 && m->hint.getText().contains ("As at R6"), "LAB: DISSOLVE's loop as at R6 (\"" + m->hint.getText() + "\")");
+    check (pick (m->labButton, 11) && m->instrument.stereo.load() == 3, "LAB: the centre as upstream while it moves");
+    check (pick (m->labButton, 6) && pick (m->labButton, 10) && m->instrument.staging.load() == 1 && m->instrument.stereo.load() == Controls::kPlayedStereo, "LAB: and both back");
+    check (pick (m->labButton, 2) && m->instrument.strikeResponse.load() == 1, "LAB: STRIKE response B");
     std::printf ("%d checks, %d failed\n", n, fails);
     return fails;
 }
