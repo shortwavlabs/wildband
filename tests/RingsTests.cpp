@@ -523,6 +523,22 @@ static void ultrasonic()
             std::printf ("        %-12s %-12s 20-24 kHz %6.1f dB, 22.05-24 kHz %6.1f dB (mean %6.1f; at level %5.1f dB; structure %.2f brightness %.1f damping %.2f position %.1f)\n", kModels[model], source == 0 ? "white noise" : "tuner static",
                          worst.high, worst.top, mean / std::max (1, count), worst.level, (double) worst.p.structure, (double) worst.p.brightness, (double) worst.p.damping, (double) worst.p.position);
             std::printf ("          at 44.1 kHz its alias: %.1f dB at 20-22.05 kHz, %.1f dB up to 20 kHz; at 96 kHz its image above 24 kHz: %.1f dB; through the safety clip at full scale, below 19.5 kHz: %.1f dB from alias and image, %.1f dB from everything above 20 kHz\n", landed, audible, image, inter, whole);
+            {   // RP-21, through DISSOLVE after the resonator (grains, saturated regeneration): against the same sound without alias and image
+                Dissolve::Params d;
+                d.time = 0.2f; d.dissolve = 0.6f; d.spray = 0.5f; d.regen = 0.8f; d.damp = 0.9f;
+                double cloud = -300;
+                for (int to : { 44100, 96000 })
+                {
+                    const float gain = (float) (0.35 / std::sqrt (low));
+                    const Buf real = convert (y, 48000, to), clean = to == 44100 ? convert (onlyBand (y, 48000.0, 0.0, 22050.0), 48000, to) : onlyBand (real, to, 0.0, 24000.0);
+                    Dissolve d1, d2;
+                    d1.prepare (to); d2.prepare (to);
+                    Buf diff (real.size()), heard (real.size());
+                    for (size_t i = 0; i < real.size(); ++i) { float a, b, q, w; d1.process (gain * real[i], gain * real[i], a, q, d); d2.process (gain * clean[i], gain * clean[i], b, w, d); diff[i] = a - b; heard[i] = b; }
+                    cloud = std::max (cloud, 10.0 * std::log10 (bandPower (diff, to, 20.0, 19500.0) / bandPower (heard, to, 20.0, 19500.0) + 1e-30));
+                }
+                std::printf ("          RP-21 through DISSOLVE (cloud, regeneration 0.8), below 19.5 kHz: %.1f dB from alias and image\n", cloud);
+            }
             check (audible < -80.0, std::string (kModels[model]) + ", " + (source == 0 ? "white noise" : "tuner static") + ": the alias of Rings' real output at or below 20 kHz is " + num (audible, 1) + " dB of its output");
         }
     for (double fs : { 88200.0, 96000.0, 192000.0 })      // the other way: what static (noise up to the top of the device's band) folds into Rings
@@ -572,7 +588,7 @@ static void blockInvariance()      // RP-04
                 if (at == *pending)
                 {
                     const unsigned what = (*rng)() % 8;
-                    if (what < 3) { c.model = (int) ((*rng)() % 3); c.dissolve = (int) ((*rng)() % 3); }
+                    if (what < 3) { c.model = (int) ((*rng)() % 3); c.dissolve = (int) ((*rng)() % 5); c.stereo = (int) ((*rng)() % 3); c.strum = (int) ((*rng)() % 3); }
                     else if (what < 6) c.p[(*rng)() % kNumParams] = u();
                     else if (what == 6) c.room = { u(), u(), u() };
                     else { c.mode = (Mode) ((*rng)() % 3); if ((*rng)() % 4 == 0) e.panic(); }
@@ -699,22 +715,43 @@ static void alignment()      // RP-05
                 const size_t j = i - (size_t) late;
                 const auto& f = sent[j];
                 const double rings = now.ringsRunning && j >= from ? heard[j] : 0.0, level = 2.0 * f.level * f.level;
-                const double expect = Engine::kCeiling * std::tanh (level * f.mix * ((1.0 - f.alone) * 0.5 * rings + f.alone * f.dl) / Engine::kCeiling);
+                const double expect = Engine::kCeiling * std::tanh (level * f.mix * f.trim * ((1.0 - f.alone) * 0.5 * rings + f.alone * f.dl) / Engine::kCeiling);
                 errorE += (l - expect) * (l - expect);
                 signalE += expect * expect;
                 held = std::max (held, std::abs (l - expect));
             }
             check (signalE > 0 && db (std::sqrt (errorE / signalE)) < -60.0, who + "through 18 changes of model and DISSOLVE: " + num (db (std::sqrt (errorE / signalE)), 1) + " dB from the aligned sum (largest difference " + num (held, 5) + ")");
         }
+        {   // DISSOLVE after the resonator, and half and half: its echo stands as far behind the dry sound as it does alone
+            double gap[5] = {};
+            for (int place : { 1, 3, 4 })
+            {
+                Engine e;
+                e.prepare (fs);
+                Buf click ((size_t) (fs * 1.0), 0.0f);
+                for (size_t i = 0; i < click.size(); ++i) { const double t = ((double) i / fs - 0.3) / 0.0004; click[i] = (float) (0.2 * std::exp (-t * t)); }
+                Buf l (click.size()), r (click.size());
+                auto c = ringsControls (0, place);
+                c.p[kMix] = 0.5f; c.p[kShape] = 0.0f; c.p[kFeedback] = 0.0f; c.p[kPitch] = 0.6f; c.p[kDrift] = 0.0f; c.p[kTone] = 1.0f;
+                for (size_t i = 0; i < click.size(); ++i) { noisy (e.rings); e.process (&click[i], &click[i], &click[i], &l[i], &r[i], 1, c); }
+                auto peakAt = [&] (size_t a, size_t b) { size_t best = a; for (size_t i = a; i < b; ++i) if (std::abs (l[i]) > std::abs (l[best])) best = i; const double p = std::abs (l[best - 1]), q = std::abs (l[best]), s = std::abs (l[best + 1]); return (double) best + 0.5 * (p - s) / (p - 2.0 * q + s); };
+                const size_t dry = (size_t) (fs * 0.3) + (size_t) late;
+                gap[place] = peakAt (dry + (size_t) (fs * 0.02), l.size() - 2) - peakAt (dry - (size_t) (fs * 0.005), dry + (size_t) (fs * 0.005));
+            }
+            check (gap[1] > 0.02 * fs && std::abs (gap[3] - gap[1]) < 1.0, who + "DISSOLVE after the resonator: its echo is " + num (gap[3] - gap[1], 3) + " samples from where it is alone (" + num (1000.0 * gap[1] / fs, 2) + " ms behind the dry)");
+        }
         check (probe.latency() == late && [&] { std::mt19937 g (3); bool same = true; Controls c = ringsControls(); Buf l (256), r (256);
-            for (int k = 0; k < 400; ++k) { c.model = (int) (g() % 3); c.dissolve = (int) (g() % 3); c.mode = (Mode) (g() % 3); c.p[g() % kNumParams] = (float) (g() % 100) / 99.0f; if (k % 50 == 0) probe.panic(); probe.process (x.data(), x.data(), local.data(), l.data(), r.data(), 256, c); same = same && probe.latency() == late; } return same; }(),
+            for (int k = 0; k < 400; ++k) { c.model = (int) (g() % 3); c.dissolve = (int) (g() % 5); c.mode = (Mode) (g() % 3); c.p[g() % kNumParams] = (float) (g() % 100) / 99.0f; if (k % 50 == 0) probe.panic(); probe.process (x.data(), x.data(), local.data(), l.data(), r.data(), 256, c); same = same && probe.latency() == late; } return same; }(),
                who + "the latency is set in prepare only (400 blocks of random models, DISSOLVE, modes and parameters, and PANIC)");
 
         // PANIC: nothing in any history, from any voice, in the middle of a change
         bool silent = true, sounded = true;
-        for (int from = 0; from < 9; ++from)
-            for (int to = 0; to < 9; ++to)
+        int changes = 0;
+        for (int from = 0; from < 15; ++from)
+            for (int to = 0; to < 15; ++to)
             {
+                if (fs != 48000.0 && (from * 15 + to) % 7 != 0) continue;      // all 225 at 48 kHz, every seventh elsewhere
+                ++changes;
                 Engine e;
                 e.prepare (fs);
                 Buf l (2048), r (2048);
@@ -726,7 +763,7 @@ static void alignment()      // RP-05
                 e.panic();
                 for (int k = 0; k < 8; ++k) { e.process (quiet.data(), quiet.data(), quiet.data(), l.data(), r.data(), 2048, ringsControls ((to + k / 3) % 3, to / 3)); for (float v : l) silent = silent && v == 0.0f; for (float v : r) silent = silent && v == 0.0f; }
             }
-        check (silent && sounded, who + "PANIC in the middle of each of the 81 changes of model and DISSOLVE, silence in: exact silence out");
+        check (silent && sounded, who + "PANIC in the middle of " + std::to_string (changes) + " changes of model and place of DISSOLVE, silence in: exact silence out");
         {   // and reset gives the path of a new one: nothing of what came before
             Path used, fresh;
             used.prepare (fs); fresh.prepare (fs);
@@ -745,7 +782,7 @@ static void alignment()      // RP-05
         const auto x = noiseBuf (64, 0.4f, 5);
         int during = -1;
         std::thread t ([&] { Buf l (64), r (64); Controls c = ringsControls(); watched = pthread_self(); allocs = 0; malloc_logger = countAllocs;
-            for (int b = 0; b < 3000; ++b) { c.model = (b / 40) % 3; c.dissolve = (b / 90) % 3; c.p[b % kNumParams] = (float) (b % 17) / 16.0f; e->process (x.data(), x.data(), x.data(), l.data(), r.data(), 64, c); if (b % 700 == 699) e->panic(); }
+            for (int b = 0; b < 3000; ++b) { c.model = (b / 40) % 3; c.dissolve = (b / 90) % 5; c.strum = (b / 70) % 3; c.p[b % kNumParams] = (float) (b % 17) / 16.0f; e->process (x.data(), x.data(), x.data(), l.data(), r.data(), 64, c); if (b % 700 == 699) e->panic(); }
             malloc_logger = nullptr; during = allocs.load(); });
         t.join();
         check (during == 0, num (fs / 1000.0, 1) + " kHz: " + std::to_string (during) + " allocations in 3000 blocks with model and DISSOLVE changes and PANIC");
@@ -858,6 +895,83 @@ static void modelSwitching()
     }
 }
 
+// =====================================================================================================================
+// R6: what the LAB offers
+static void strumAndStereo()
+{
+    std::printf ("R6 strum: one pluck per hit, none from a model switch, none in a tail\n");
+    auto path = [] (int model, bool pluck, const std::function<int (size_t)>& hits, const std::function<int (size_t)>& plan) {
+        Path p; p.prepare (48000.0);
+        auto q = params (model, 48.0f, 0.3f, 0.6f, 0.5f, 0.3f); q.pluck = pluck;
+        Stereo y { Buf (48000 * 3), Buf (48000 * 3) };
+        for (size_t i = 0; i < y.l.size(); ++i) { q.hits = hits (i); q.model = plan (i); p.process (0.0f, y.l[i], y.r[i], q); }
+        return y; };
+    auto level = [] (const Buf& x, size_t a, size_t b) { float m = 0; for (size_t i = a; i < b; ++i) m = std::max (m, std::abs (x[i])); return m; };
+    for (int model = 0; model < 3; ++model)
+    {
+        auto one = path (model, true, [] (size_t i) { return i >= 48000 ? 1 : 0; }, [=] (size_t) { return model; });
+        check (level (one.l, 0, 48000) == 0.0f && level (one.l, 48000, 96000) > 1.0e-3f, std::string (kModels[model]) + ": silent before the hit, plucked by it (peak " + num (level (one.l, 48000, 96000), 4) + ")");
+        auto none = path (model, false, [] (size_t i) { return i >= 48000 ? 1 : 0; }, [=] (size_t) { return model; });
+        check (level (none.l, 0, none.l.size()) == 0.0f, std::string (kModels[model]) + ": without the option a hit plucks nothing");
+        auto later = path (model, true, [] (size_t) { return 7; }, [=] (size_t i) { return i < 48000 ? model : (model + 1) % 3; });
+        check (level (later.l, 0, later.l.size()) == 0.0f, std::string (kModels[model]) + ": neither a start nor a switch plucks, whatever the count of hits");
+        auto tail = path (model, true, [] (size_t i) { return i >= 96000 ? 2 : i >= 24000 ? 1 : 0; }, [=] (size_t i) { return i < 48000 ? model : (model + 1) % 3; });
+        auto fresh = path ((model + 1) % 3, true, [] (size_t i) { return i >= 48000 ? 1 : 0; }, [=] (size_t) { return (model + 1) % 3; });      // begun when the switch began it: the strings' noise is the same
+        auto kept = path (model, true, [] (size_t i) { return i >= 24000 ? 1 : 0; }, [=] (size_t) { return model; });
+        double off = 0;
+        for (size_t i = 96100; i < 120000; ++i) off = std::max (off, (double) std::abs (tail.l[i] - (fresh.l[i - 48000] + kept.l[i])));
+        check (off < 0.02, std::string (kModels[model]) + ": a hit after a switch plucks the new model only (" + num (off, 4) + " from the new one plucked plus the old one ringing on)");
+    }
+    std::printf ("RP-19 balance, mono and character, as upstream (0) and with the two alternatives (1 step over, 2 fill): 625 settings each, 2 s\n");
+    Buf x (96000);
+    { std::mt19937 g (5); std::uniform_real_distribution<float> u (-0.4f, 0.4f); for (size_t i = 0; i < x.size(); ++i) x[i] = (i % 24000) < 12000 ? u (g) : 0.0f; }
+    static const float grid[] = { 0.0f, 0.25f, 0.5f, 0.75f, 1.0f };
+    double widthBefore[3] = {};
+    for (int option = 0; option < 3; ++option)
+        for (int model = 0; model < 3; ++model)
+        {
+            if (option > 0 && model > 0) continue;                        // the alternatives touch the modal model only
+            double balance = 0, mono = 0, width = 0;
+            int counted = 0, beyond = 0;
+            for (float a : grid) for (float b : grid) for (float c : grid) for (float d : grid)
+            {
+                RingsVoice v;
+                auto p = params (model, 48.0f, a, b, c, d);
+                p.stereo = option;
+                double l2 = 0, r2 = 0, m = 0, sd = 0;
+                for (float in : x) { float l, r; v.process (in, l, r, p); l2 += (double) l * l; r2 += (double) r * r; m += (double) (l + r) * (l + r); sd += (double) (l - r) * (l - r); }
+                if (l2 + r2 < 1.0e-5) continue;
+                const double bal = std::abs (10.0 * std::log10 ((l2 + 1e-30) / (r2 + 1e-30)));
+                if (bal > 24.0) { ++beyond; if (option == 2 || (option == 0 && d != 0.5f)) std::printf ("        (listed for the owner) %s, option %d: structure %.2f brightness %.2f damping %.2f position %.2f: %.1f dB, loudest channel %.1f dBFS\n", kModels[model], option, (double) a, (double) b, (double) c, (double) d, bal, 10.0 * std::log10 (std::max (l2, r2) / (double) x.size() + 1e-30)); }
+                if (d != 0.5f) { width += 10.0 * std::log10 ((sd + 1e-30) / (m + 1e-30)); ++counted; }
+                balance = std::max (balance, bal);
+                mono = std::min (mono, 10.0 * std::log10 ((m + 1e-30) / (l2 + r2)));
+            }
+            width /= std::max (1, counted);
+            if (option == 0) widthBefore[model] = width;
+            double step = 0, lastL = 0, lastR = 0;
+            for (int k = -10; k <= 10; ++k)
+            {
+                RingsVoice v;
+                auto p = params (model, 48.0f, 0.4f, 0.6f, 0.6f, 0.5f + 0.01f * (float) k);
+                p.stereo = option;
+                double l2 = 0, r2 = 0;
+                for (float in : x) { float l, r; v.process (in, l, r, p); l2 += (double) l * l; r2 += (double) r * r; }
+                const double dl = 10.0 * std::log10 (l2 + 1e-30), dr = 10.0 * std::log10 (r2 + 1e-30);
+                if (k > -10) step = std::max (step, std::max (std::abs (dl - lastL), std::abs (dr - lastR)));
+                lastL = dl; lastR = dr;
+            }
+            const std::string who = std::string (kModels[model]) + ", option " + std::to_string (option) + ": worst balance " + num (balance, 1) + " dB (" + std::to_string (beyond) + " settings beyond 24), step per 0.01 of position " + num (step, 1)
+                                  + " dB, mono sum " + num (mono, 1) + " dB, width " + num (width, 1) + " dB (" + num (width - widthBefore[model], 2) + " from as auditioned)";
+            if (model == 0 && option == 0) std::printf ("        (as auditioned, not a gate until the owner has chosen) %s\n", who.c_str());
+            else
+            {
+                check (step < 6.0 && mono > -6.0 && std::abs (width - widthBefore[model]) < 3.0, who);
+                if (beyond > 0) std::printf ("        RP-19 balance NOT MET at %d of 625 settings (docs/p1/RINGS-R6.md, for review)\n", beyond);
+            }
+        }
+}
+
 /** RP-22: when a control moved at one sample is first heard. At 48 kHz, to the sample; elsewhere, by when 1 % of the change of the next 40 ms has
     been heard, against 48 kHz. The moment (0.64 s) is a control tick and a Rings block boundary at every rate, so only the engine can differ. */
 static void controlTiming()
@@ -953,6 +1067,7 @@ int main (int argc, char** argv)
     alignment();
     controlTiming();
     modelSwitching();
+    strumAndStereo();
     cost();
     std::printf ("%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;

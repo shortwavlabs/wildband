@@ -31,7 +31,11 @@ juce::String statusLogPath; // --log=FILE (test aid): one status line every 5 s
 // Settings profile. This build keeps its settings in "WILDBAND-<profile>.settings", NOT in the "WILDBAND.settings" file
 // the four earlier audition builds share, so playing with one can no longer change what another one starts with.
 // --profile=NAME picks another profile (e.g. one per comparison). A new profile starts as a copy of the shared file.
-juce::String settingsProfile = "integration";
+// An audition build that must not touch the owner's working profile is built with its own name (-DWILDBAND_PROFILE=...).
+#ifndef WILDBAND_PROFILE
+ #define WILDBAND_PROFILE "integration"
+#endif
+juce::String settingsProfile = WILDBAND_PROFILE;
 constexpr int kDefaultHeight = 672, kMinHeight = 632;     // of the window's content
 bool navTest = false;       // --nav-test (test aid): NEXT at 12 s, five quick NEXTs at 22 s, PREVIOUS at 32 s
 bool switchTest = false;    // --switch-test (test aid): move the output to the built-in speakers and back while playing
@@ -309,8 +313,9 @@ public:
         options.filenameSuffix = "settings";
         options.osxLibrarySubFolder = "Application Support";
         {
-            const auto mine = options.getDefaultFile(), shared = mine.getSiblingFile ("WILDBAND.settings");
-            if (! mine.existsAsFile() && shared.existsAsFile()) shared.copyFileTo (mine);    // first run: start from the owner's existing setup; the shared file itself is never written
+            const auto mine = options.getDefaultFile(), working = mine.getSiblingFile ("WILDBAND-integration.settings"), shared = mine.getSiblingFile ("WILDBAND.settings");
+            if (! mine.existsAsFile() && working.existsAsFile()) working.copyFileTo (mine);       // first run: start from the owner's existing setup; those files themselves are never written
+            else if (! mine.existsAsFile() && shared.existsAsFile()) shared.copyFileTo (mine);
         }
         settings.setStorageParameters (options);
         setLookAndFeel (&look);
@@ -607,6 +612,8 @@ private:
         juce::String text = juce::String (wanted != tuned ? "TUNING" : Radio::name (state)) + "  " + stations[(size_t) (wanted != tuned ? wanted : tuned)].name;
         if (instrument.engine.meterStatic.load() > 0.01f) text << "  |  static (synthesized)";
         if (instrument.dissolve.load() != 0) text << "  |  LAB: DISSOLVE " << dissolveName (instrument.dissolve.load());
+        if (instrument.strum.load() != 0) text << "  |  LAB strum " << instrument.strum.load();
+        if (instrument.stereo.load() != 0) text << "  |  LAB modal centre " << (instrument.stereo.load() == 1 ? "stepped" : "filled");
         if (instrument.strikeResponse.load() != 0) text << "  |  LAB strike: " << (instrument.strikeResponse.load() == 1 ? "B Fast" : "C Organic");
         if (state == Radio::State::Playing || state == Radio::State::Buffering) text << "  |  " << instrument.radio.detail().upToFirstOccurrenceOf (" - ", false, false) << "  |  buffer " << juce::String (instrument.radio.bufferedSeconds(), 1) << " s";
         else if (instrument.radio.detail().isNotEmpty()) text << "  |  " << instrument.radio.detail();
@@ -689,8 +696,8 @@ private:
         selectStation (slot);
     }
 
-    static constexpr int kDissolves = 3;
-    static juce::String dissolveName (int d) { static const char* names[] = { "off", "instead of the resonator", "before the resonator" }; return names[juce::jlimit (0, kDissolves - 1, d)]; }
+    static constexpr int kDissolves = 5;
+    static juce::String dissolveName (int d) { static const char* names[] = { "off", "instead of the resonator", "before the resonator", "after the resonator", "half before, half after" }; return names[juce::jlimit (0, kDissolves - 1, d)]; }
 
     /** LAB: alternatives the owner is comparing by ear. A menu, on purpose: nothing here has earned a place on the panel. */
     void showLab()
@@ -702,8 +709,18 @@ private:
         menu.addSeparator();
         menu.addSectionHeader ("DISSOLVE (PITCH = time, SHAPE = echo..cloud, DRIFT = spray, FEEDBACK = regeneration)");
         for (int i = 0; i < kDissolves; ++i) menu.addItem (200 + i, dissolveName (i), true, instrument.dissolve.load() == i);
+        menu.addSeparator();
+        menu.addSectionHeader ("A hit in STRIKE also plucks");
+        static const char* strums[] = { "Nothing (the broadcast alone excites)", "Rings' own pluck", "A short burst of noise into the resonator" };
+        for (int i = 0; i < 3; ++i) menu.addItem (400 + i, strums[i], true, instrument.strum.load() == i);
+        menu.addSeparator();
+        menu.addSectionHeader ("Modal model with DRIFT centred (its right output vanishes there)");
+        static const char* stereos[] = { "As upstream", "Step over the silent place", "Fill it from the left output" };
+        for (int i = 0; i < 3; ++i) menu.addItem (500 + i, stereos[i], true, instrument.stereo.load() == i);
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (labButton), [this] (int result)
         {
+            if (result >= 400 && result < 403) { instrument.strum = result - 400; settingsDirty = true; flash ("LAB: hits " + juce::String (result == 400 ? "pluck nothing" : result == 401 ? "pluck with Rings' own exciter" : "add a burst")); }
+            if (result >= 500 && result < 503) { instrument.stereo = result - 500; settingsDirty = true; flash ("LAB: modal centre " + juce::String (result == 500 ? "as upstream" : result == 501 ? "stepped over" : "filled")); }
             if (result >= 200 && result < 200 + kDissolves) { instrument.dissolve = result - 200; settingsDirty = true; flash ("LAB: DISSOLVE " + dissolveName (result - 200)); }
             if (result >= 100 && result < 103) { instrument.strikeResponse = result - 100; settingsDirty = true; flash (juce::String ("LAB: STRIKE response ") + "ABC"[result - 100]); }
         });
@@ -921,6 +938,8 @@ private:
         instrument.model = model >= 0 && model < kNumModels ? model : 0;
         models.setSelectedId (instrument.model.load() + 1, juce::dontSendNotification);
         instrument.dissolve = dissolve >= 0 && dissolve < kDissolves ? dissolve : 0;
+        instrument.strum = juce::jlimit (0, 2, p.getIntValue ("labStrum", 0));
+        instrument.stereo = juce::jlimit (0, 2, p.getIntValue ("labStereo", 0));
         instrument.params[kLevel] = juce::jmin (instrument.params[kLevel].load(), paramDefaults[kLevel]);   // never start loud
         // "cables" stays in P0's format so both builds can share one settings file; depths live under their own key
         if (p.containsKey ("cables")) patch.graph = loadPatch (p.getValue ("cables").toStdString(), p.getValue ("cableDepths").toStdString());
@@ -951,6 +970,8 @@ private:
         p.setValue ("labStrikeResponse", instrument.strikeResponse.load());
         p.setValue ("model", instrument.model.load());
         p.setValue ("dissolve", instrument.dissolve.load());
+        p.setValue ("labStrum", instrument.strum.load());
+        p.setValue ("labStereo", instrument.stereo.load());
         p.setValue ("cables", juce::String (savePatch (patch.graph)));
         p.setValue ("cableDepths", juce::String (savePatch (patch.graph, true)));
         if (auto xml = devices.createStateXml()) p.setValue ("audio", xml.get());

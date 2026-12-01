@@ -1,0 +1,42 @@
+P1-R R6: strum, RP-19, DISSOLVE after the resonator, RP-21 through DISSOLVE. wildband_rings_tests as built on p1/r6-dissolve. 2026-11-30.
+
+R6 strum: one pluck per hit, none from a model switch, none in a tail
+  pass  modal: silent before the hit, plucked by it (peak 0.5672)
+  pass  modal: without the option a hit plucks nothing
+  pass  modal: neither a start nor a switch plucks, whatever the count of hits
+  pass  modal: a hit after a switch plucks the new model only (0.0000 from the new one plucked plus the old one ringing on)
+  pass  sympathetic: silent before the hit, plucked by it (peak 0.3422)
+  pass  sympathetic: without the option a hit plucks nothing
+  pass  sympathetic: neither a start nor a switch plucks, whatever the count of hits
+  pass  sympathetic: a hit after a switch plucks the new model only (0.0000 from the new one plucked plus the old one ringing on)
+  pass  string: silent before the hit, plucked by it (peak 0.3140)
+  pass  string: without the option a hit plucks nothing
+  pass  string: neither a start nor a switch plucks, whatever the count of hits
+  pass  string: a hit after a switch plucks the new model only (0.0000 from the new one plucked plus the old one ringing on)
+RP-19 balance, mono and character, as upstream (0) and with the two alternatives (1 step over, 2 fill): 625 settings each, 2 s
+        (listed for the owner) modal, option 0: structure 1.00 brightness 0.00 damping 0.25 position 0.25: 24.7 dB, loudest channel -63.0 dBFS
+        (listed for the owner) modal, option 0: structure 1.00 brightness 0.00 damping 0.25 position 0.75: 24.7 dB, loudest channel -63.0 dBFS
+        (listed for the owner) modal, option 0: structure 1.00 brightness 0.00 damping 0.50 position 0.25: 26.5 dB, loudest channel -53.5 dBFS
+        (listed for the owner) modal, option 0: structure 1.00 brightness 0.00 damping 0.50 position 0.75: 26.5 dB, loudest channel -53.5 dBFS
+        (as auditioned, not a gate until the owner has chosen) modal, option 0: worst balance 107.0 dB (129 settings beyond 24), step per 0.01 of position 36.1 dB, mono sum -0.6 dB, width -4.4 dB (0.00 from as auditioned)
+  pass  sympathetic, option 0: worst balance 2.5 dB (0 settings beyond 24), step per 0.01 of position 0.3 dB, mono sum -1.9 dB, width -14.1 dB (0.00 from as auditioned)
+  pass  string, option 0: worst balance 0.7 dB (0 settings beyond 24), step per 0.01 of position 0.0 dB, mono sum -3.5 dB, width -12.9 dB (0.00 from as auditioned)
+  pass  modal, option 1: worst balance 53.9 dB (22 settings beyond 24), step per 0.01 of position 0.3 dB, mono sum -0.6 dB, width -4.4 dB (0.00 from as auditioned)
+        RP-19 balance NOT MET at 22 of 625 settings (docs/p1/RINGS-R6.md, for review)
+        (listed for the owner) modal, option 2: structure 1.00 brightness 0.00 damping 0.25 position 0.25: 24.7 dB, loudest channel -63.0 dBFS
+        (listed for the owner) modal, option 2: structure 1.00 brightness 0.00 damping 0.25 position 0.75: 24.7 dB, loudest channel -63.0 dBFS
+        (listed for the owner) modal, option 2: structure 1.00 brightness 0.00 damping 0.50 position 0.25: 26.5 dB, loudest channel -53.5 dBFS
+        (listed for the owner) modal, option 2: structure 1.00 brightness 0.00 damping 0.50 position 0.75: 26.5 dB, loudest channel -53.5 dBFS
+  pass  modal, option 2: worst balance 26.5 dB (4 settings beyond 24), step per 0.01 of position 2.8 dB, mono sum -0.6 dB, width -4.4 dB (0.00 from as auditioned)
+        RP-19 balance NOT MET at 4 of 625 settings (docs/p1/RINGS-R6.md, for review)
+  pass  44.1 kHz: DISSOLVE after the resonator: its echo is -0.000 samples from where it is alone (149.48 ms behind the dry)
+  pass  48.0 kHz: DISSOLVE after the resonator: its echo is -0.000 samples from where it is alone (149.49 ms behind the dry)
+  pass  88.2 kHz: DISSOLVE after the resonator: its echo is 0.001 samples from where it is alone (149.48 ms behind the dry)
+  pass  96.0 kHz: DISSOLVE after the resonator: its echo is 0.001 samples from where it is alone (149.49 ms behind the dry)
+  pass  192.0 kHz: DISSOLVE after the resonator: its echo is -0.004 samples from where it is alone (149.49 ms behind the dry)
+          RP-21 through DISSOLVE (cloud, regeneration 0.8), below 19.5 kHz: -103.5 dB from alias and image
+          RP-21 through DISSOLVE (cloud, regeneration 0.8), below 19.5 kHz: -100.0 dB from alias and image
+          RP-21 through DISSOLVE (cloud, regeneration 0.8), below 19.5 kHz: -105.5 dB from alias and image
+          RP-21 through DISSOLVE (cloud, regeneration 0.8), below 19.5 kHz: -116.6 dB from alias and image
+          RP-21 through DISSOLVE (cloud, regeneration 0.8), below 19.5 kHz: -97.7 dB from alias and image
+          RP-21 through DISSOLVE (cloud, regeneration 0.8), below 19.5 kHz: -98.0 dB from alias and image

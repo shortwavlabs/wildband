@@ -129,7 +129,8 @@ void testBounded()
             c.gap = trial % 3 == 0 ? 0.0f : u (rng) * 2.0f;                          // CT-11: tuner static in the hostile runs
             c.strikeResponse = trial % 5 == 4 ? 99 : trial % 3;                      // SR-06: every response (and a nonsense value)
             c.model = trial % 11 == 10 ? -7 : trial % 3;                             // every model and place of DISSOLVE (and nonsense values)
-            c.dissolve = trial % 7 == 6 ? 42 : (trial / 2) % 3;
+            c.dissolve = trial % 7 == 6 ? 42 : (trial / 2) % 5;
+            c.stereo = trial % 4 - 1; c.strum = trial % 5 - 1;                       // LAB alternatives, nonsense values included
             c.room = { u (rng) * 3.0f, u (rng) * 3.0f, u (rng) * 3.0f };             // out-of-range room values too
             if (trial % 4 == 3) c.plan = garbagePlan (rng);                          // garbage plans too
             else if (trial % 4 == 1)                                                // AT-08: every destination at -1 or +1
@@ -443,7 +444,7 @@ void testNoAllocation()
         c.p[b % kNumParams] = (float) (b % 17) / 16.0f;
         c.gap = (b / 400) % 2 ? 1.0f : 0.0f;                                         // CT-11: static starting and stopping
         c.strikeResponse = (b / 250) % 3;                                            // SR-06
-        c.model = (b / 350) % 3; c.dissolve = (b / 700) % 3;                         // DV-03
+        c.model = (b / 350) % 3; c.dissolve = (b / 700) % 5; c.stereo = (b / 500) % 3; c.strum = (b / 90) % 3;                         // DV-03
         c.mode = (Mode) ((b / 500) % 3);
         bus.publish (kEnvMicrophone, room.process (x.data(), 64), b);
         c.room = bus.read (b);
@@ -1332,7 +1333,7 @@ void all()
         Buf y;
         for (int seg = 0; seg < 60; ++seg)
         {
-            c.dissolve = seg % 3;
+            c.dissolve = seg % 5;
             Buf l (2400), r (2400);
             e.process (tone.data() + seg * 2400, tone.data() + seg * 2400, tone.data() + seg * 2400, l.data(), r.data(), 2400, c);
             y.insert (y.end(), l.begin(), l.end());
@@ -1344,7 +1345,7 @@ void all()
         // knob jumps with a LAB voice selected: no step (Dissolve's parameters are smoothed like the resonator's)
         Buf x (48000);
         for (size_t i = 0; i < x.size(); ++i) x[i] = 0.3f * std::sin (2.0f * kPi * 100.0f * (float) i / 48000.0f);
-        for (int v = 1; v < 3; ++v)
+        for (int v = 1; v < 5; ++v)
         {
             auto maxStep = [&] (Controls a, Controls b)
             {
@@ -1398,7 +1399,8 @@ void all()
             CHECK (rms (Buf (kept.begin() + 76800, kept.begin() + 96000)) > 1.0e-3f);      // (left in place, it does sound: the check can tell)
         }
 
-        for (int v = 1; v < 3; ++v)                                                   // each LAB voice makes sound, and PANIC silences it
+        currentTest = "RP-14 every place of DISSOLVE: sounds, silent in and silent out, bounded, nothing kept";
+        for (int v = 1; v < 5; ++v)                                                   // each place makes sound, and PANIC silences it
         {
             Engine e2;
             e2.prepare (fs);
@@ -1413,6 +1415,40 @@ void all()
             Buf l2 (silence.size()), r2 (silence.size());
             e2.process (silence.data(), silence.data(), silence.data(), l2.data(), r2.data(), (int) silence.size(), c2);
             CHECK (peak (l2) == 0.0f);
+        }
+        for (int v = 1; v < 5; ++v)
+        {
+            auto c5 = defaults();                                                     // silence in, from the start: exact silence out
+            c5.dissolve = v; c5.p[kMix] = 1.0f; c5.p[kFeedback] = 0.9f; c5.p[kLevel] = 1.0f;
+            Engine e5;
+            e5.prepare (fs);
+            CHECK (peak (run (e5, Buf (48000, 0.0f), c5, 64)) == 0.0f);
+            for (auto& p : c5.p) p = 1.0f;                                            // everything at the stop, hostile input: bounded
+            const auto y = run (e5, noise (48000 * 2, 1.0f), c5, 64);
+            CHECK (allFinite (y) && peak (y) <= Engine::kCeiling && e5.faults.load() == 0);
+            // put away over silence for long enough to be erased, brought back: nothing of the first second (the resonator rests, too: DISSOLVE alone in between)
+            Engine e6;
+            e6.prepare (fs);
+            auto c6 = defaults();
+            c6.p[kMix] = 1.0f; c6.p[kPitch] = 0.0f; c6.p[kFeedback] = 0.0f; c6.p[kShape] = 0.2f; c6.model = 2;
+            const auto loud2 = noise (48000, 0.4f);
+            const Buf zeros (48000 * 6, 0.0f);
+            c6.dissolve = v;
+            run (e6, loud2, c6, 64);
+            c6.dissolve = 0;
+            run (e6, zeros, c6, 64);
+            c6.dissolve = v;
+            const auto back = run (e6, zeros, c6, 64);
+            CHECK (peak (back) < 2.0e-5f);                                            // (the resonator's own last breath is below that after 6 s)
+            Engine e7;                                                                // selected for the first time after a second of sound: that second was never listened to
+            e7.prepare (fs);
+            c6.dissolve = 0;
+            const auto before = run (e7, loud2, c6, 64);
+            run (e7, Buf (48000, 0.0f), c6, 64);                                     // (a second for the resonator's tail to die)
+            c6.dissolve = v;
+            const auto since = run (e7, Buf (zeros.begin(), zeros.begin() + 48000 * 2), c6, 64);
+            CHECK (rms (before) > 1.0e-3f);
+            CHECK (peak (Buf (since.begin(), since.begin() + 2 * 24000)) < 0.002f * peak (before));      // TIME is 1.6 s: it would be reading that second now
         }
     }
 }
@@ -1565,7 +1601,7 @@ void all()
         Buf tone (48000 * 3);
         for (size_t i = 0; i < tone.size(); ++i) tone[i] = 0.3f * std::sin (2.0f * kPi * 100.0f * (float) i / 48000.0f);
         Buf y;
-        static const int order[] = { 0, 1, 0, 2, 1, 2, 0, 2, 1, 0 };
+        static const int order[] = { 0, 1, 0, 2, 3, 4, 1, 3, 0, 4 };
         for (int seg = 0; seg < 60; ++seg)
         {
             c.model = model; c.dissolve = order[seg % 10];

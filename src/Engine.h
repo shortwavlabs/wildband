@@ -218,7 +218,10 @@ struct Controls
     float gap = 0.0f;      // Radio::tuneGap: 0 = the station is playing, 1 = the receiver is fetching the one just asked for
     int request = 0;       // Radio::request: changes with every station request, so each one gets its own static
     int model = 0;         // the resonator: 0 = modal, 1 = sympathetic strings, 2 = inharmonic string (RingsVoice::Model)
-    int dissolve = 0;      // where DISSOLVE is: 0 = nowhere, 1 = instead of the resonator, 2 = before it. Anything else counts as nowhere
+    // LAB, until the owner has chosen by ear (docs/p1/RINGS-R6.md):
+    int dissolve = 0;      // where DISSOLVE is: 0 = nowhere, 1 = instead of the resonator, 2 = before it, 3 = after it, 4 = half of 2 and half of 3. Anything else counts as nowhere
+    int stereo = 0;        // the modal model near DRIFT's centre, where upstream's right output is silent: 0 = as upstream, 1 = step over it, 2 = fill it
+    int strum = 0;         // what a hit in STRIKE adds: 0 = nothing, 1 = upstream's pluck, 2 = a burst of noise at the resonator's input
     int strikeResponse = 0;   // LAB comparison (docs/p0/STRIKE-RESPONSE.md): 0 = Held (the existing behaviour), 1 = Fast, 2 = Organic
     EnvFrame room;         // EnvBus::read
     RoutingPlan plan = RoutingPlan::fromGraph (Graph::defaultPatch());
@@ -234,6 +237,9 @@ class Engine
 public:
     static constexpr float kCeiling = 0.89f;   // about -1 dBFS; the output never exceeds it
     static constexpr int kControlInterval = 16;
+    /** The wet level with DISSOLVE nowhere, instead of, before, after the resonator, and half and half: the same on average over the lab's fixtures
+        and the three models (docs/p1/RINGS-R6.md), so that places are compared, not levels. */
+    static constexpr float kTrim[5] = { 1.0f, 1.39f, 1.16f, 1.43f, 1.58f };
 
     void prepare (double sampleRate)
     {
@@ -244,6 +250,7 @@ public:
         aMod = onePoleCoeff (0.02, fs / kControlInterval);
         tunerStatic.prepare (fs);
         dissolve.prepare (fs);
+        after.prepare (fs);
         rings.prepare (fs);
         late = rings.latency();
         waiting.assign ((size_t) late, {});
@@ -252,6 +259,7 @@ public:
         strikeRelease = (float) std::exp (-1.0 / (2.0 * fs / kControlInterval));
         strikeReleaseFast = (float) std::exp (-1.0 / (0.25 * fs / kControlInterval));
         strikeReleaseOrganic = (float) std::exp (-1.0 / (1.5 * fs / kControlInterval));
+        burstDecay = (float) std::exp (-1.0 / (0.003 * fs));
         aEaseUp = onePoleCoeff (0.35, fs / kControlInterval);
         aEaseDown = onePoleCoeff (1.2, fs / kControlInterval);
         aFast = onePoleCoeff (0.002, fs); aFastRel = onePoleCoeff (0.06, fs); aSlow = onePoleCoeff (0.3, fs);
@@ -271,10 +279,12 @@ public:
     {
         staticGain = 0.0f;
         if (dissolveHeard || dissolveRunning) dissolve.reset();      // (1-2 MB: only if it has been used since it was last cleared)
-        dissolveHeard = false;
+        if (afterHeard || afterRunning) after.reset();
+        dissolveHeard = afterHeard = false;
         rings.reset();
         ringsRunning = true;
-        restIn = late;
+        restIn = afterIn = late;
+        hitSince = 1.0f; hitArmed = true; burst = 0.0f; burstSeed = 0x2545F491u;
         std::fill (waiting.begin(), waiting.end(), Waiting {});
         waitAt = 0;
         for (auto& d : refDelay) std::fill (d.begin(), d.end(), 0.0f);
@@ -324,18 +334,29 @@ public:
 
             // ---- DISSOLVE, a rolling granular delay on the same excitation. Where it is nowhere, none of this runs.
             float dl = 0.0f, dr = 0.0f, exL = xl, exR = xr;
-            if (dissolveRunning)
+            if (dissolveRunning || afterRunning)
             {
-                dissolveHeard = true;
                 dissolveNow.dissolve += aParam * (dissolveP.dissolve - dissolveNow.dissolve);      // smoothed like every other control
                 dissolveNow.spray += aParam * (dissolveP.spray - dissolveNow.spray);
                 dissolveNow.regen += aParam * (dissolveP.regen - dissolveNow.regen);
                 dissolveNow.drive += aParam * (dissolveP.drive - dissolveNow.drive);
                 dissolveNow.time = dissolveP.time;                                                 // (glides inside Dissolve)
                 dissolveNow.damp = damp;
+            }
+            if (dissolveRunning)
+            {
+                dissolveHeard = true;
                 dissolve.process (xl, xr, dl, dr, dissolveNow);
-                exL = xl + voiceW[2] * (dl - xl);                          // before the resonator: the grains, not the radio, excite it
-                exR = xr + voiceW[2] * (dr - xr);
+                const float before = voiceW[2] + 0.5f * voiceW[4];
+                exL = xl + before * (dl - xl);                             // before the resonator: the grains, not the radio, excite it
+                exR = xr + before * (dr - xr);
+            }
+            if (burst > 1.0e-4f)                                           // strum 2: a short burst into the resonator
+            {
+                burstSeed = burstSeed * 1664525u + 1013904223u;
+                const float b = burst * (float) (int32_t) burstSeed * (1.0f / 2147483648.0f);
+                exL += b; exR += b;
+                burst *= burstDecay;
             }
 
             // ---- reference chain: an ordinary resonant filter into a feedback delay, for A/B listening
@@ -367,7 +388,8 @@ public:
             // controls of the mix included, so that dry, wet and what the hands and the host do to them stay together
             float rl = 0.0f, rr = 0.0f;
             if (ringsRunning) rings.process (0.5f * (exL + exR), rl, rr, ringsP);
-            Waiting now { xl, xr, dl, dr, refL, refR, pc[kMix], pc[kLevel], modeW[0], modeW[1], modeW[2], voiceW[1] };
+            const float trim = kTrim[0] + voiceW[1] * (kTrim[1] - kTrim[0]) + voiceW[2] * (kTrim[2] - kTrim[0]) + voiceW[3] * (kTrim[3] - kTrim[0]) + voiceW[4] * (kTrim[4] - kTrim[0]);
+            Waiting now { xl, xr, dl, dr, refL, refR, pc[kMix], pc[kLevel], modeW[0], modeW[1], modeW[2], voiceW[1], voiceW[3] + 0.5f * voiceW[4], trim, dissolveNow };
             if (late > 0)
             {
                 std::swap (now, waiting[(size_t) waitAt]);
@@ -375,7 +397,17 @@ public:
             }
 
             // ---- mix, level, safety clip
-            const float wetL = (1.0f - now.alone) * 0.5f * rl + now.alone * now.dl, wetR = (1.0f - now.alone) * 0.5f * rr + now.alone * now.dr;
+            rl *= 0.5f; rr *= 0.5f;
+            if (afterRunning)                                              // after the resonator: what rings dissolves
+            {
+                afterHeard = true;
+                float al, ar;
+                now.dissolve.drive = 1.0f;                                 // (STRIKE has acted on the resonator already)
+                after.process (rl, rr, al, ar, now.dissolve);
+                rl += now.after * (al - rl);
+                rr += now.after * (ar - rr);
+            }
+            const float wetL = now.trim * ((1.0f - now.alone) * rl + now.alone * now.dl), wetR = now.trim * ((1.0f - now.alone) * rr + now.alone * now.dr);
             const float level = 2.0f * now.level * now.level;
             const float l = level * (now.dry * now.xl + (1.0f - now.dry) * (1.0f - now.mix) * now.xl + now.mix * (now.engine * wetL + now.reference * now.refL));
             const float r = level * (now.dry * now.xr + (1.0f - now.dry) * (1.0f - now.mix) * now.xr + now.mix * (now.engine * wetR + now.reference * now.refR));
@@ -401,7 +433,7 @@ public:
     /** What the resonator is told at this moment (tests, telemetry). */
     const RingsPath::Params& resonator() const noexcept { return ringsP; }
     float strikeBackoff() const noexcept { return strikePlugged; }                     // 0..1: how far the steady excitation is backed off (tests, LAB)
-    size_t dissolveMemoryBytes() const noexcept { return dissolve.memoryBytes(); }
+    size_t dissolveMemoryBytes() const noexcept { return dissolve.memoryBytes() + after.memoryBytes(); }
     std::atomic<int> faults { 0 };
     std::atomic<float> meterRadioLevel { 0 }, meterRadioActivity { 0 }, meterOut { 0 }, meterStatic { 0 };
 
@@ -416,14 +448,36 @@ private:
         pays for it), and it can never be replayed later. */
     void keepVoices (const Controls& c) noexcept
     {
-        const bool alone = c.dissolve == 1, on = alone || c.dissolve == 2, faded = voiceW[1] <= 1.0e-4f && voiceW[2] <= 1.0e-4f;
+        const bool alone = c.dissolve == 1, on = alone || c.dissolve == 2 || c.dissolve == 4, faded = voiceW[1] <= 1.0e-4f && voiceW[2] <= 1.0e-4f && voiceW[4] <= 1.0e-4f;
         if (! on && faded) { if (dissolveHeard) dissolveHeard = ! dissolve.forgetSome (1024); }
         else if (on && dissolveHeard && faded && ! dissolveRunning) dissolve.reset();      // re-selected mid-erase: finish at once
         dissolveRunning = on || ! faded;
+        // the same for the one after the resonator, whose weight is heard `late` samples later
+        const bool onAfter = c.dissolve == 3 || c.dissolve == 4;
+        if (onAfter || voiceW[3] > 1.0e-4f || voiceW[4] > 1.0e-4f) afterIn = late;
+        else if (afterIn > 0) afterIn -= kControlInterval;
+        const bool heard = afterIn > 0;
+        if (! heard) { if (afterHeard) afterHeard = ! after.forgetSome (1024); }
+        else if (afterHeard && ! afterRunning) after.reset();
+        afterRunning = heard;
         // the resonator rests while DISSOLVE stands in for it, once the last of it has been heard, and then starts empty
         if (! alone || voiceW[1] < 1.0f - 1.0e-4f) { ringsRunning = true; restIn = late; }
         else if (ringsRunning && (restIn -= kControlInterval) <= 0) { rings.reset(); ringsRunning = false; }
         ringsP.model = c.model;
+        ringsP.stereo = c.stereo;
+        ringsP.pluck = c.strum == 1;
+    }
+
+    /** LAB: a hit in STRIKE is a rise of its signal through 0.35 after it has been below 0.2, at least 80 ms after the one before. */
+    void strum (float signal, int kind) noexcept
+    {
+        hitSince += (float) kControlInterval / (float) fs;
+        if (signal < 0.2f) hitArmed = true;
+        if (! hitArmed || signal < 0.35f || hitSince < 0.08f) return;
+        hitArmed = false;
+        hitSince = 0.0f;
+        if (kind == 1) ++ringsP.hits;
+        if (kind == 2) burst = 0.5f * std::min (1.0f, signal);
     }
 
     /** Control rate: every modulation is computed here from the knobs, the radio followers and the room. */
@@ -457,6 +511,7 @@ private:
             m += aMod * (depth * (plugged ? cv[from - kFirstCvOut] : 0.0f) - m);     // signed; glides when a cable or its depth moves
             if (in == kResExciteIn)
             {
+                strum (depth * (plugged ? cv[from - kFirstCvOut] : 0.0f), c.strum);
                 // How much the steady excitation backs off. P0 backed off whenever a cable was in STRIKE, even from a
                 // source producing nothing, so a dead source dimmed the instrument. Now the back-off needs a source
                 // that has actually been active lately: `strikeSeen` follows the source's recent peak (instant up,
@@ -503,7 +558,7 @@ private:
 
         // ---- DISSOLVE borrows the panel. TIME <- PITCH (higher = shorter), DISSOLVE <- SHAPE, SPRAY <- DRIFT,
         // regeneration <- FEEDBACK, damping <- TONE, and the same six control inputs under the same names.
-        for (int m = 1; m < 3; ++m) voiceT[m] = c.dissolve == m ? 1.0f : 0.0f;
+        for (int m = 1; m < 5; ++m) voiceT[m] = c.dissolve == m ? 1.0f : 0.0f;
         dissolveP.time = 1.6f * std::exp2 (-5.7f * pt[kPitch] - cpl * cvIn (kResPitchIn));
         dissolveP.dissolve = clamp01 (pt[kShape] + 0.5f * cpl * cvIn (kResShapeIn));
         dissolveP.spray = clamp01 (drift + 0.5f * cpl * cvIn (kResDriftIn));
@@ -528,7 +583,7 @@ private:
         for (int m = 0; m < 2; ++m) srcW[m] += aMode * (srcT[m] - srcW[m]);
         detune += aParam * (detuneT - detune);
         staticGain += aParam * (staticT - staticGain);
-        for (int m = 1; m < 3; ++m) voiceW[m] += aMode * (voiceT[m] - voiceW[m]);
+        for (int m = 1; m < 5; ++m) voiceW[m] += aMode * (voiceT[m] - voiceW[m]);
         damp += aParam * (dampT - damp);
         excite += aFast * (exciteT - excite);
     }
@@ -539,8 +594,10 @@ private:
         srcW[0] = srcT[0]; srcW[1] = srcT[1];
         for (int i = 0; i < kNumParams; ++i) pc[i] = pt[i];
         for (int m = 0; m < 3; ++m) modeW[m] = modeT[m];
-        for (int m = 1; m < 3; ++m) voiceW[m] = voiceT[m];
+        for (int m = 1; m < 5; ++m) voiceW[m] = voiceT[m];
         detune = detuneT; damp = dampT; excite = exciteT;
+        dissolveNow = dissolveP;
+        for (auto& f : waiting) f.dissolve = dissolveNow;      // DISSOLVE after the resonator starts where its controls are, not where they were built
     }
 
     double fs = 48000;
@@ -554,16 +611,19 @@ private:
     float ringPhase = 0, refLfo = 0, rFast = 0, rSlow = 0;
     std::array<float, kNumInputs> mod {};   // smoothed value at each resonator input (index 0, the audio input, unused)
     StaticSource tunerStatic;
-    Dissolve dissolve;
+    Dissolve dissolve, after;
     Dissolve::Params dissolveP, dissolveNow;
-    bool dissolveHeard = false, dissolveRunning = false;
+    bool dissolveHeard = false, dissolveRunning = false, afterHeard = false, afterRunning = false;
+    float hitSince = 1.0f, burst = 0.0f, burstDecay = 0.99f;
+    bool hitArmed = true;
+    uint32_t burstSeed = 0x2545F491u;
     RingsPath rings;
     RingsPath::Params ringsP;
     bool ringsRunning = true;
-    struct Waiting { float xl, xr, dl, dr, refL, refR, mix, level, engine, dry, reference, alone; };      // on its way to the mix
+    struct Waiting { float xl, xr, dl, dr, refL, refR, mix, level, engine, dry, reference, alone, after, trim; Dissolve::Params dissolve; };      // on its way to the mix
     std::vector<Waiting> waiting;
-    int late = 0, waitAt = 0, restIn = 0;
-    float voiceW[3] = {}, voiceT[3] = {};
+    int late = 0, waitAt = 0, restIn = 0, afterIn = 0;
+    float voiceW[5] = {}, voiceT[5] = {};
     float staticGain = 0, staticT = 0, gapSeconds = 0;
     int lastRequest = 0;
     bool staticMuted = false;
