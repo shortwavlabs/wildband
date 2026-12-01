@@ -22,8 +22,12 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <AudioToolbox/AudioToolbox.h>
 
+#include "../src/Engine.h"
+
 #include <cmath>
 #include <cstdio>
+#include <random>
+#include <vector>
 
 namespace
 {
@@ -68,6 +72,90 @@ std::unique_ptr<juce::AudioPluginInstance> load (juce::AudioPluginFormatManager&
     return p;
 }
 
+const char* const kFrozenVst3Ids = "3571704,106677056,109399969,3565938,792909760,95852457,1955982213,108124,102865796,1255001710";
+const char* const kFrozenAuIds = "108124,3565938,3571704,95852457,102865796,106677056,109399969,792909760,1255001710,1955982213";
+const char* const kFrozenVst3Defaults = "0.0833 0.3300 0.4000 0.6000 0.4000 0.2000 0.5500 0.7000 0.5000 0.5000";
+const char* const kFrozenAuDefaults = "0.7000 0.6000 0.0833 0.2000 0.5000 0.3300 0.4000 0.4000 0.5000 0.5500";
+
+/** RP-11, RP-15: with the test input (inert unless set), the plugin plays the engine's samples, for automation of every parameter, MODEL included, at block boundaries. */
+void sameSamples (juce::AudioPluginFormatManager& fm, const juce::String& format, const juce::String& id)
+{
+    setenv ("WILDBAND_TEST_INPUT", "1", 1);
+    for (double fs : { 44100.0, 48000.0, 96000.0 })
+    {
+        const int block = 256, blocks = (int) (fs * 6.0 / block);
+        std::vector<float> first;
+        for (int pass = 0; pass < 2; ++pass)          // the automation recorded, and replayed
+        {
+            auto p = load (fm, format, id, fs, block);
+            if (p == nullptr) { check (false, "RP-15 loads"); return; }
+            p->setRateAndBufferSizeDetails (fs, block);
+            p->prepareToPlay (fs, block);
+            juce::AudioProcessorParameter* knob[wildband::kNumParams] = {}, *model = nullptr;
+            for (auto* q : p->getParameters())
+            {
+                for (int i = 0; i < wildband::kNumParams; ++i) if (q->getName (16) == wildband::paramNames[i]) knob[i] = q;
+                if (q->getName (16) == "MODEL") model = q;
+            }
+            wildband::Engine engine;
+            engine.prepare (fs);
+            wildband::TestSource source;
+            source.prepare (fs);
+            wildband::Controls c;
+            for (int i = 0; i < wildband::kNumParams; ++i) c.p[i] = knob[i]->getValue();
+            std::mt19937 rng (55);
+            juce::AudioBuffer<float> buffer (2, block);
+            juce::MidiBuffer midi;
+            std::vector<float> x ((size_t) block), local ((size_t) block), l ((size_t) block), r ((size_t) block), out;
+            size_t differ = 0;
+            float peak = 0;
+            for (int b = 0; b < blocks; ++b)
+            {
+                if (b > 4 && b % 12 == 0)
+                {
+                    const int which = (int) (rng() % 13);
+                    if (which >= 10) { const int m = (int) (rng() % 3); if (model != nullptr) model->setValue ((float) m / 2.0f); c.model = m; }
+                    else { const float v = (float) (rng() % 17) / 16.0f; knob[which]->setValue (v); c.p[which] = v; }
+                }
+                c.detune = wildband::dial (c.p[wildband::kTune], 6).offCentre;
+                for (auto& v : x) v = source.next();
+                engine.process (x.data(), x.data(), local.data(), l.data(), r.data(), block, c);
+                buffer.clear();
+                p->processBlock (buffer, midi);
+                for (int i = 0; i < block; ++i) { differ += ! juce::exactlyEqual (buffer.getSample (0, i), l[(size_t) i]) || ! juce::exactlyEqual (buffer.getSample (1, i), r[(size_t) i]); peak = std::max (peak, std::abs (l[(size_t) i])); out.push_back (buffer.getSample (0, i)); }
+            }
+            const juce::String at = juce::String (fs / 1000.0, 1) + " kHz: ";
+            if (pass == 0) { first = out; check (differ == 0 && peak > 0.01f, "RP-15 " + at + "6 s of injected audio with every parameter and MODEL automated: the engine's own samples (" + juce::String ((int) differ) + " differ, peak " + juce::String (peak, 3) + ")"); }
+            else check (out == first, "RP-11 " + at + "the same automation replayed in a second instance gives the same samples");
+        }
+    }
+    unsetenv ("WILDBAND_TEST_INPUT");
+}
+
+/** RP-12: the states 7cb9a55 saved load with their ten knobs, and with the first model, whatever was selected. */
+void legacyState (juce::AudioPluginFormatManager& fm, const juce::String& format, const juce::String& id, const juce::MemoryBlock& state)
+{
+    auto p = load (fm, format, id, 48000.0, 512);
+    if (p == nullptr || state.isEmpty()) { check (false, "RP-12 the pre-Rings state is there and the plugin loads"); return; }
+    juce::AudioProcessorParameter* model = nullptr;
+    for (auto* q : p->getParameters()) if (q->getName (16) == "MODEL") model = q;
+    if (model != nullptr) model->setValue (1.0f);
+    p->setStateInformation (state.getData(), (int) state.getSize());
+    juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
+    for (int i = 0; i < wildband::kNumParams; ++i)
+        for (auto* q : p->getParameters())
+            if (q->getName (16) == wildband::paramNames[i]) check (std::abs (q->getValue() - (float) (i + 1) / 11.0f) < 1.0e-4f, "RP-12 " + juce::String (wildband::paramNames[i]) + " from the state saved before Rings: " + juce::String (q->getValue(), 4));
+    check (model != nullptr && model->getValue() == 0.0f, "RP-12 a state without a model loads the first one" + (model == nullptr ? juce::String (" (no MODEL)") : juce::String()));
+    if (model == nullptr) return;
+    model->setValue (0.5f);                                    // and a state with one keeps it
+    juce::MemoryBlock now;
+    p->getStateInformation (now);
+    auto q = load (fm, format, id, 48000.0, 512);
+    q->setStateInformation (now.getData(), (int) now.getSize());
+    juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
+    for (auto* m : q->getParameters()) if (m->getName (16) == "MODEL") check (m->getValue() == 0.5f, "RP-12 state version 2 carries the model (" + juce::String (m->getValue(), 2) + ")");
+}
+
 void exercise (juce::AudioPluginFormatManager& fm, const juce::String& format, const juce::String& id)
 {
     std::printf ("%s\n", format.toRawUTF8());
@@ -86,7 +174,23 @@ void exercise (juce::AudioPluginFormatManager& fm, const juce::String& format, c
     // frozen here, and any parameter added later must carry a version hint above 1 so that it lands after these.
     const auto expected = format == "VST3" ? juce::String ("TUNE,PITCH,SHAPE,TONE,COUPLE,DRIFT,FEEDBACK,MIX,LEVEL,STATIC") : juce::String ("MIX,TONE,TUNE,DRIFT,LEVEL,PITCH,SHAPE,COUPLE,STATIC,FEEDBACK");
     check (names.joinIntoString (",") == expected, "the 10 parameters in the frozen hosted order: " + names.joinIntoString (", "));
-    const int extra = p->getParameters().size() - 10;
+    // RP-11: their IDs and defaults as the last build before Rings (7cb9a55) has them, and `model` after them
+    {
+        juce::StringArray ids;
+        juce::String defaults;
+        for (int i = 0; i < std::min (10, p->getParameters().size()); ++i)
+        {
+            if (auto* h = dynamic_cast<juce::HostedAudioProcessorParameter*> (p->getParameters()[i])) ids.add (h->getParameterID());
+            defaults << juce::String (p->getParameters()[i]->getDefaultValue(), 4) << " ";
+        }
+        std::printf ("        ids %s\n        defaults %s\n", ids.joinIntoString (",").toRawUTF8(), defaults.toRawUTF8());
+        check (ids.joinIntoString (",") == (format == "VST3" ? kFrozenVst3Ids : kFrozenAuIds), "RP-11 the ten parameter IDs are those of 7cb9a55");
+        check (defaults.trim() == (format == "VST3" ? kFrozenVst3Defaults : kFrozenAuDefaults), "RP-11 the ten defaults are those of 7cb9a55");
+        auto* m = p->getParameters().size() > 10 ? p->getParameters()[10] : nullptr;
+        check (m != nullptr && m->getName (16) == "MODEL" && m->getNumSteps() == 3 && m->getDefaultValue() == 0.0f, "RP-11 MODEL is the eleventh: three steps, the first by default"
+               + (m == nullptr ? juce::String() : " (" + m->getName (16) + ", " + juce::String (m->getNumSteps()) + " steps)"));
+    }
+    const int extra = p->getParameters().size() - 11;
     if (format == "VST3")   // JUCE adds a bypass parameter and, because VST3 has no MIDI CC events, hidden parameters that carry CCs (so MIDI learn works)
         check (extra == 1 + 16 * 130 || extra >= 1, juce::String (extra) + " further parameters added by JUCE's VST3 wrapper (bypass and MIDI CC emulation)");
     else
@@ -152,6 +256,7 @@ void exercise (juce::AudioPluginFormatManager& fm, const juce::String& format, c
     // PA-06: state round-trips and holds no audio
     for (auto* q : p->getParameters()) q->setValue (0.25f);
     p->getParameters()[3]->setValue (0.8f);
+    if (p->getParameters().size() > 10) p->getParameters()[10]->setValue (0.5f);      // MODEL has three places: 0.25 is none of them
     juce::MemoryBlock state;
     p->getStateInformation (state);
     auto other = load (fm, format, id, 48000.0, 512);
@@ -159,7 +264,7 @@ void exercise (juce::AudioPluginFormatManager& fm, const juce::String& format, c
     {
         other->setStateInformation (state.getData(), (int) state.getSize());
         bool same = true;
-        for (int i = 0; i < 10; ++i) same = same && std::abs (other->getParameters()[i]->getValue() - p->getParameters()[i]->getValue()) < 1.0e-4f;
+        for (int i = 0; i < 11 && i < p->getParameters().size(); ++i) same = same && std::abs (other->getParameters()[i]->getValue() - p->getParameters()[i]->getValue()) < 1.0e-4f;
         check (same, "state restores every parameter in a second instance");
     }
     // (the hosting layer wraps the plugin's own XML in each format's container - a VST3 state block, an AU class-info
@@ -555,8 +660,13 @@ int main (int argc, char** argv)
         std::printf ("%d checks, %d failed\n", checks, failures);
         return failures;
     }
-    if (vst3.isNotEmpty()) exercise (fm, "VST3", vst3);
-    exercise (fm, "AudioUnit", au);
+    for (const auto& [format, fid] : { std::pair<juce::String, juce::String> { "VST3", vst3 }, { "AudioUnit", au } })
+    {
+        if (fid.isEmpty()) continue;
+        exercise (fm, format, fid);
+        sameSamples (fm, format, fid);
+        if (fixtures != juce::File()) legacyState (fm, format, fid, fixture (format));
+    }
     std::printf ("%d checks, %d failed\n", checks, failures);
     return failures;
 }

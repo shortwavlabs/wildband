@@ -33,6 +33,10 @@ public:
             addParameter (hostParams[(size_t) i] = new juce::AudioParameterFloat (juce::ParameterID { juce::String (paramNames[i]).toLowerCase(), 1 }, paramNames[i],
                                                                                   juce::NormalisableRange<float> (0.0f, 1.0f), initial));
         }
+        // The resonator's model: version hint 2, so it comes after the ten above. Its indices are saved and automated: never reorder.
+        juce::StringArray names;
+        for (auto* n : modelNames) names.add (n);
+        addParameter (hostModel = new juce::AudioParameterChoice (juce::ParameterID { "model", 2 }, "MODEL", names, 0));
         for (int i = 0; i < kNumStations; ++i) stations[(size_t) i] = kDefaultStations[i];
         // Test aid (inert unless set): WILDBAND_TEST_STATIONS="url1,url2,..." replaces the default stations, so a
         // local server can count connections. It changes only where a station request would go, never when.
@@ -103,6 +107,9 @@ public:
     {
         return layouts.getMainInputChannelSet().isDisabled() && layouts.getMainOutputChannelSet() == juce::AudioChannelSet::stereo();
     }
+    /** The host wants silence (it stopped, or moved): every sound this instance holds goes, at the next block and without a lock. RECEIVE,
+        the stream and what the receiver has buffered are not touched: that is PANIC's and the player's business. */
+    void reset() override { instrument.clear.store (true); }
     void processBlockBypassed (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) override { buffer.clear(); }      // no input to pass on: silence, at any latency
     void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) override
     {
@@ -116,6 +123,7 @@ public:
                 instrument.params[(size_t) i].store (v, std::memory_order_relaxed);
             }
         }
+        instrument.model.store (hostModel->getIndex(), std::memory_order_relaxed);
         const bool offline = isNonRealtime();
         uint32_t toggles = 0;
         bool panicSeen = false;
@@ -151,7 +159,8 @@ public:
     void getStateInformation (juce::MemoryBlock& destination) override
     {
         juce::XmlElement xml ("WILDBAND");
-        xml.setAttribute ("version", 1);
+        xml.setAttribute ("version", 2);       // 2: with the model. A build that writes 1 ignores it
+        xml.setAttribute ("model", hostModel->getIndex());
         for (int i = 0; i < kNumParams; ++i) xml.setAttribute (juce::String (paramNames[i]).toLowerCase(), (double) hostParams[(size_t) i]->get());
         const auto m = mapping.current();
         xml.setAttribute ("receiveCc", m.cc);
@@ -173,6 +182,8 @@ public:
             revoke();
         }
         if (! ours) return;
+        const int model = xml->getIntAttribute ("model", 0);      // saved before Rings replaced the original resonator: the first model
+        hostModel->setValueNotifyingHost (hostModel->convertTo0to1 ((float) (model >= 0 && model < kNumModels ? model : 0)));
         for (int i = 0; i < kNumParams; ++i)
         {
             const auto id = juce::String (paramNames[i]).toLowerCase();
@@ -184,6 +195,7 @@ public:
         }
     }
 
+    juce::AudioParameterChoice& modelParameter() { return *hostModel; }
     Instrument instrument;      // public for the headless check
 
 private:
@@ -295,6 +307,7 @@ private:
     juce::uint32 wantedSince = 0;
 
     std::array<juce::AudioParameterFloat*, kNumParams> hostParams {};
+    juce::AudioParameterChoice* hostModel = nullptr;
     std::array<std::atomic<float>, kNumParams> lastHost {};
     std::array<Station, kNumStations> stations;
 
@@ -318,7 +331,10 @@ public:
         learn.onClick = [this] { owner.armReceiveLearn(); };
         panicButton.setButtonText ("PANIC");
         panicButton.onClick = [this] { owner.panic(); };
-        for (auto* c : std::initializer_list<juce::Component*> { &receive, &learn, &panicButton, &status, &mapping, &note })
+        for (int i = 0; i < kNumModels; ++i) models.addItem (juce::String (modelNames[i]).toUpperCase(), i + 1);
+        models.setTooltip ("The resonator's model");
+        modelAttachment = std::make_unique<juce::ComboBoxParameterAttachment> (owner.modelParameter(), models);
+        for (auto* c : std::initializer_list<juce::Component*> { &receive, &learn, &panicButton, &status, &mapping, &note, &models })
             addAndMakeVisible (c);
         note.setText ("Temporary panel. The ten sliders are in the host's parameter view.\nBuild " WILDBAND_BUILD_COMMIT, juce::dontSendNotification);
         note.setColour (juce::Label::textColourId, juce::Colours::grey);
@@ -340,7 +356,9 @@ private:
         mapping.setBounds (row.removeFromLeft (120));
         panicButton.setBounds (row.removeFromRight (80));
         area.removeFromTop (10);
-        status.setBounds (area.removeFromTop (24));
+        auto line = area.removeFromTop (24);
+        models.setBounds (line.removeFromRight (190));
+        status.setBounds (line);
         note.setBounds (area.removeFromTop (40));
     }
     void timerCallback() override
@@ -353,6 +371,8 @@ private:
     WildbandProcessor& owner;
     juce::TextButton receive, learn, panicButton;
     juce::Label status, mapping, note;
+    juce::ComboBox models;
+    std::unique_ptr<juce::ComboBoxParameterAttachment> modelAttachment;
 };
 
 juce::AudioProcessorEditor* WildbandProcessor::createEditor() { return new WildbandEditor (*this); }

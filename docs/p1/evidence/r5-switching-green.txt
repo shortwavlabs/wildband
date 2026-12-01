@@ -1,0 +1,37 @@
+P1-R R5, green, as built on p1/r5-model. 2026-11-30.
+
+RP-08 switching the model
+  pass  modal to sympathetic: steepest sample step 0.0014 (without the switch 0.0014)
+  pass  modal to sympathetic: the old tail within 0.000 dB of itself without the switch, for 1.0 s, down to -57.6 dB
+  pass  modal to string: steepest sample step 0.0014 (without the switch 0.0014)
+  pass  modal to string: the old tail within 0.000 dB of itself without the switch, for 1.0 s, down to -57.6 dB
+  pass  sympathetic to modal: steepest sample step 0.0341 (without the switch 0.0341)
+  pass  sympathetic to modal: the old tail within 0.000 dB of itself without the switch, for 7.8 s, down to -46.0 dB
+  pass  sympathetic to string: steepest sample step 0.0341 (without the switch 0.0341)
+  pass  sympathetic to string: the old tail within 0.000 dB of itself without the switch, for 7.8 s, down to -46.0 dB
+  pass  string to modal: steepest sample step 0.0028 (without the switch 0.0028)
+  pass  string to modal: the old tail within 0.000 dB of itself without the switch, for 2.0 s, down to -55.9 dB
+  pass  string to sympathetic: steepest sample step 0.0028 (without the switch 0.0028)
+  pass  string to sympathetic: the old tail within 0.000 dB of itself without the switch, for 2.0 s, down to -55.9 dB
+  pass  modal to sympathetic while a broadcast plays: the two engines and nothing else, for a second (0 samples differ)
+  pass  modal to string while a broadcast plays: the two engines and nothing else, for a second (0 samples differ)
+  pass  sympathetic to modal while a broadcast plays: the two engines and nothing else, for a second (0 samples differ)
+  pass  sympathetic to string while a broadcast plays: the two engines and nothing else, for a second (0 samples differ)
+  pass  string to modal while a broadcast plays: the two engines and nothing else, for a second (0 samples differ)
+  pass  string to sympathetic while a broadcast plays: the two engines and nothing else, for a second (0 samples differ)
+  pass  the tail used here does outlast 8 s (-5.6 dB)
+  pass  for 8 s it is within 0.000 dB of itself without the switch
+  pass  half way through the second it is -6.02 dB (a raised cosine is -6)
+  pass  after it, nothing: -200 dB
+  pass  without a step
+  pass  before the second switch the first tail is there
+  pass  20 ms after the second switch it is gone (-200 dB)
+  pass  without a step
+  pass  after the crossfade of the excitation the new model sounds as it does alone (42 samples apart)
+cost of the Rings path alone, ns per device sample (modal / sympathetic / string), synthetic
+         44.1 kHz:   88.5  101.9   70.8
+         48.0 kHz:   46.7   59.3   34.6
+         88.2 kHz:   61.7   68.4   53.6
+         96.0 kHz:   60.6   67.5   53.8
+        192.0 kHz:   49.1   52.8   46.0
+308 checks, 0 failed

@@ -1579,6 +1579,31 @@ void all()
         if (step >= 0.03f) std::printf ("    step %.3f\n", (double) step);
     }
 
+    currentTest = "RP-08 switching the model under a tone: no step above 0.03";
+    for (int pace : { 48000, 2400 })                                               // a second apart (the six pairs), and every 50 ms
+        for (int dissolve : { 0, 2 })
+        {
+            Engine e;
+            e.prepare (fs);
+            auto c = defaults();
+            c.p[kTone] = 0.2f; c.p[kPitch] = 0.1f; c.dissolve = dissolve;
+            Buf tone (48000 * 8), y;
+            for (size_t i = 0; i < tone.size(); ++i) tone[i] = 0.3f * std::sin (2.0f * kPi * 100.0f * (float) i / 48000.0f);
+            static const int pairs[] = { 0, 1, 2, 0, 2, 1, 0 };
+            for (int at = 0; at + 2400 <= (int) tone.size(); at += 2400)
+            {
+                c.model = pairs[(at / pace) % 7];
+                Buf l (2400), r (2400);
+                e.process (tone.data() + at, tone.data() + at, tone.data() + at, l.data(), r.data(), 2400, c);
+                y.insert (y.end(), l.begin(), l.end());
+            }
+            float step = 0;
+            for (size_t i = 1; i < y.size(); ++i) step = std::max (step, std::abs (y[i] - y[i - 1]));
+            CHECK (step < 0.03f);
+            CHECK (rms (y) > 1.0e-3f);
+            if (step >= 0.03f) std::printf ("    every %d samples, dissolve %d: step %.3f\n", pace, dissolve, (double) step);
+        }
+
     for (int model = 0; model < 3; ++model)                                        // cost, for --metrics
     {
         const auto in = noise (64, 0.3f);

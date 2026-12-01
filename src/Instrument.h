@@ -47,7 +47,7 @@ public:
     std::atomic<int> strikeResponse { 0 };                  // LAB: 0 Held (existing), 1 Fast, 2 Organic
     std::atomic<int> model { 0 };                           // the resonator's model, Controls::model
     std::atomic<int> dissolve { 0 };                        // LAB until its place is chosen: Controls::dissolve
-    std::atomic<bool> roomEnabled { false }, panic { false }, stallOnce { false };   // stallOnce: --measure positive control only
+    std::atomic<bool> roomEnabled { false }, panic { false }, clear { false }, stallOnce { false };   // stallOnce: --measure positive control only
     // Station navigation can be mapped too. Targets from kNumParams up are actions, not knobs: PREVIOUS, NEXT, then one
     // per station slot. A controller fires an action when it rises through half way; a mapped note fires it on note-on
     // (and then no longer sets PITCH). The UI thread performs the action (navSteps / presetRequest).
@@ -88,6 +88,7 @@ public:
         const double fs = device->getCurrentSampleRate();
         engine.prepare (fs);
         local.prepare (fs);
+        injected.prepare (fs);
         radio.setOutputRate (fs);
         sampleRate = fs;
         blockSize = device->getCurrentBufferSizeSamples();
@@ -104,6 +105,7 @@ public:
     {
         const auto t0 = juce::Time::getHighResolutionTicks();
         juce::ScopedNoDenormals noDenormals;
+        if (clear.exchange (false)) engine.reset();      // a host's reset: every sound this instance holds, nothing else
         if (panic.exchange (false)) engine.panic();      // also silences tuner static for the rest of the current retune
 
         Controls c;
@@ -121,7 +123,8 @@ public:
         for (int at = 0; at < n; at += kScratch)
         {
             const int m = juce::jmin (kScratch, n - at);
-            radio.read (radioL, radioR, m);
+            if (testInput) for (int i = 0; i < m; ++i) radioL[i] = radioR[i] = injected.next();
+            else radio.read (radioL, radioR, m);
             for (int i = 0; i < m; ++i) localBuf[i] = local.next();
             c.room = env.read (nowMs);
             float* l = numOut > 0 && out[0] != nullptr ? out[0] + at : spare;
@@ -157,6 +160,7 @@ public:
     {
         engine.prepare (fs);
         local.prepare (fs);
+        injected.prepare (fs);
         radio.setOutputRate (fs);
         sampleRate = fs;
         blockSize = block;
@@ -217,7 +221,8 @@ private:
     std::array<uint8_t, 128> lastCc {};      // MIDI thread only
     static constexpr int kScratch = 2048;
     EnvBus env;
-    TestSource local;
+    TestSource local, injected;
+    const bool testInput = std::getenv ("WILDBAND_TEST_INPUT") != nullptr;      // test aid, inert unless set: a fixed signal takes the radio's place (RP-15)
     float radioL[kScratch], radioR[kScratch], localBuf[kScratch], spare[kScratch];
     uint64_t lastHostNs = 0;
     int lastN = 0;
