@@ -615,7 +615,7 @@ static void blockInvariance()      // RP-04
                 if (at == *pending)
                 {
                     const unsigned what = (*rng)() % 8;
-                    if (what < 3) { c.model = (int) ((*rng)() % 3); c.dissolve = (int) ((*rng)() % 5); c.stereo = (int) ((*rng)() % 3); c.strum = (int) ((*rng)() % 3); c.staging = (int) ((*rng)() % 2); }
+                    if (what < 3) { c.model = (int) ((*rng)() % 3); c.dissolve = (int) ((*rng)() % 5); c.stereo = (int) ((*rng)() % 3); c.strum = (int) ((*rng)() % 3); c.staging = (int) ((*rng)() % 2); c.decay = (int) ((*rng)() % 2); c.drift = (int) ((*rng)() % 3); }
                     else if (what < 6) c.p[(*rng)() % kNumParams] = u();
                     else if (what == 6) c.room = { u(), u(), u() };
                     else { c.mode = (Mode) ((*rng)() % 3); if ((*rng)() % 4 == 0) e.panic(); }
@@ -1033,6 +1033,108 @@ static void strike()
 /** RP-19, on its registered fixture: 5 s of noise bursts (half a second on, half off), 5 values each of structure, brightness, damping and position; no setting left
     out of balance and mono. Character: mean side to mid energy over the settings that are not dropouts as auditioned (a channel more than 24 dB down there).
     Position through 0.5 in steps of 0.01, at five structures and two brightnesses. Option 0 is as auditioned, 1 steps over the silent place, 2 fills it. */
+// R7: what FEEDBACK and DRIFT are (docs/p1/RINGS-R7.md)
+static double ringTime (int model, int decayLaw, float feedback, float note, double* atEnd = nullptr)      // seconds to -60 dB of what a one second burst left ringing
+{
+    auto e = std::make_unique<Engine>();
+    e->prepare (48000.0);
+    auto c = ringsControls (model);
+    c.p[kPitch] = (note - 36.0f) / 48.0f; c.p[kFeedback] = feedback; c.p[kLevel] = 0.3f; c.decay = decayLaw;
+    const size_t n = 48000 * 13 / 480 * 480;
+    const Buf x = noiseBuf (48000, 0.3f, 9);
+    Buf l (n), r (n), in (n, 0.0f);
+    std::copy (x.begin(), x.end(), in.begin());
+    for (size_t a = 0; a < n; a += 480) e->process (&in[a], &in[a], &in[a], &l[a], &r[a], 480, c);
+    auto level = [&] (double t) { return levelDb ({ l, r }, (size_t) (48000.0 * t), (size_t) (48000.0 * (t + 0.05))); };
+    const double from = level (1.1);
+    if (atEnd != nullptr) *atEnd = level (12.5) - from;
+    // the time it takes to fall by 20 dB, three times; or, if it has not by the end, the slope there
+    for (double t = 1.1; t < 12.9; t += 0.02) if (level (t) < from - 20.0) return 3.0 * (t - 1.1);
+    return 60.0 * 11.4 / std::max (1.0e-3, from - level (12.5));
+}
+static void feedbackDrift()
+{
+    std::printf ("R7 FEEDBACK: seconds to -60 dB at FEEDBACK 0.1 ... 1.0, notes 36, 48, 72\n");
+    static const float ks[] = { 0.1f, 0.25f, 0.4f, 0.55f, 0.7f, 0.85f, 1.0f };
+    double t[2][3][3][7];
+    std::vector<std::function<void()>> jobs;
+    for (int law = 0; law < 2; ++law) for (int m = 0; m < 3; ++m) for (int q = 0; q < 3; ++q) for (int k = 0; k < 7; ++k) jobs.push_back ([&, law, m, q, k] { t[law][m][q][k] = ringTime (m, law, ks[k], q == 0 ? 36.0f : q == 1 ? 48.0f : 72.0f); });
+    { std::atomic<size_t> next { 0 }; std::vector<std::thread> pool; for (unsigned i = 0; i < std::max (2u, std::thread::hardware_concurrency()); ++i) pool.emplace_back ([&] { for (size_t k; (k = next++) < jobs.size();) jobs[k](); }); for (auto& p : pool) p.join(); }
+    for (int law = 0; law < 2; ++law) for (int m = 0; m < 3; ++m) for (int q = 0; q < 3; ++q) { std::printf ("        %-24s %-12s note %d:", law == 0 ? "as auditioned" : "strings damped", kModels[m], q == 0 ? 36 : q == 1 ? 48 : 72); for (int k = 0; k < 7; ++k) std::printf (" %7.2f", t[law][m][q][k]); std::printf ("\n"); }
+    for (int m = 0; m < 3; ++m)
+    {
+        double worst = 1;
+        for (int k = 0; k < 6; ++k)
+        {
+            const double want = 0.12 * std::exp (6.17 * (double) ks[k]);
+            if (m == RingsVoice::kSympathetic && want < 0.9 * t[0][m][1][k]) worst = std::max (worst, std::max (t[1][m][1][k] / want, want / t[1][m][1][k]));
+        }
+        if (m == RingsVoice::kSympathetic) check (worst < 1.6, "sympathetic, strings damped: within a factor of " + num (worst) + " of 0.12 e^(6.17 FEEDBACK) seconds at note 48, where that is shorter than its own (1.6)");
+        else check (std::memcmp (t[0][m], t[1][m], sizeof t[0][m]) == 0, std::string (kModels[m]) + ": as auditioned either way");
+        check (t[1][m][1][6] > 60.0, std::string (kModels[m]) + ": at the stop it holds, as auditioned (" + num (t[1][m][1][6], 0) + " s)");
+    }
+    {   // the sympathetic strings' decay is made by an output gain: while the broadcast goes on it must not be heard
+        auto render = [] (int law, const Buf& x) { auto e = std::make_unique<Engine>(); e->prepare (48000.0); auto c = ringsControls (1); c.p[kFeedback] = 0.4f; c.p[kLevel] = 0.3f; c.decay = law; Stereo y { Buf (x.size()), Buf (x.size()) }; for (size_t a = 0; a + 480 <= x.size(); a += 480) e->process (&x[a], &x[a], &x[a], &y.l[a], &y.r[a], 480, c); return y; };
+        const Buf steady = noiseBuf (48000 * 8, 0.2f, 4);
+        check (std::abs (levelDb (render (1, steady), 96000, 384000) - levelDb (render (0, steady), 96000, 384000)) < 1.5, "sympathetic: a steady broadcast keeps its level (" + num (levelDb (render (1, steady), 96000, 384000) - levelDb (render (0, steady), 96000, 384000)) + " dB)");
+        Buf steps = noiseBuf (48000 * 10, 0.4f, 5);
+        for (size_t i = 48000 * 3; i < steps.size(); ++i) steps[i] *= 0.316f;                // 10 dB down at 3 s
+        const auto y0 = render (0, steps), y1 = render (1, steps);
+        const double late = levelDb (y1, 48000 * 7, 48000 * 10) - levelDb (y0, 48000 * 7, 48000 * 10);
+        std::printf ("        (listed for the owner) sympathetic, 10 dB softer from 3 s on: %.1f dB below as auditioned in the first second after, %.1f in the third, %.1f later\n", levelDb (y1, 48000 * 3, 48000 * 4) - levelDb (y0, 48000 * 3, 48000 * 4), levelDb (y1, 48000 * 5, 48000 * 6) - levelDb (y0, 48000 * 5, 48000 * 6), late);
+        check (late > -3.0, "sympathetic: 4 s after a 10 dB drop the softer broadcast has its level back (" + num (late) + " dB)");
+        check (steepest (y1.l, 48000, 480000) < 1.2f * steepest (y0.l, 48000, 480000) + 0.01f, "sympathetic: no step from it (" + num (steepest (y1.l, 48000, 480000), 4) + ", as auditioned " + num (steepest (y0.l, 48000, 480000), 4) + ")");
+    }
+
+    for (int strum : { 1, 2 })
+    {   // a hit long after everything was damped away is heard as ever
+        auto pluckLevel = [&] (float damp) { RingsVoice v; auto p = params (1, 48.0f, 0.4f, 0.6f, 0.3f, 0.2f); p.strum = strum; p.damp = damp; Stereo y { Buf (48000 * 6), Buf (48000 * 6) }; const Buf x = noiseBuf (48000, 0.5f, 3); for (size_t i = 0; i < y.l.size(); ++i) { p.hits = i >= 240000 ? 1 : 0; v.process (i < x.size() ? x[i] : 0.0f, y.l[i], y.r[i], p); } return std::pair<double, double> { levelDb (y, 230000, 239000), levelDb (y, 240000, 245000) }; };
+        const auto plain = pluckLevel (0.0f), damped = pluckLevel (2.0f);
+        check (damped.first < plain.first - 60.0 && damped.second > plain.second - 4.0, "sympathetic, damped, strum " + std::to_string (strum) + ": what rang before is gone (" + num (damped.first - plain.first, 1) + " dB), a hit is heard (" + num (damped.second - plain.second, 1) + " dB)");
+    }
+
+    std::printf ("R7 DRIFT: position over 60 s\n");
+    struct Walk { double lo = 9, hi = -9, path = 0, step = 0, mean = 0; };
+    auto walk = [] (int kind, float knob, float depth, float source)
+    {
+        auto e = std::make_unique<Engine>();
+        e->prepare (48000.0);
+        auto c = ringsControls();
+        Graph g;
+        g.connect (kRoomLevelOut, kResDriftIn, depth);
+        c.plan = RoutingPlan::fromGraph (g);
+        c.room = { source, 0.0f, 0.0f };
+        c.drift = kind; c.p[kDrift] = knob; c.p[kCouple] = 1.0f;
+        const Buf zero (16, 0.0f);
+        Buf l (16), r (16);
+        Walk w;
+        double last = -1;
+        int n = 0;
+        for (int b = 0; b < 48000 * 60 / 16; ++b)
+        {
+            e->process (zero.data(), zero.data(), zero.data(), l.data(), r.data(), 16, c);
+            if (b < 1500) continue;                                                                  // the smoothing of the cable has settled
+            const double p = (double) e->resonator().position;
+            if (last >= 0) { w.path += std::abs (p - last); w.step = std::max (w.step, std::abs (p - last)); }
+            last = p; w.lo = std::min (w.lo, p); w.hi = std::max (w.hi, p); w.mean += p; ++n;
+        }
+        w.mean /= n;
+        return w;
+    };
+    const auto still = walk (0, 0.4f, 1.0f, 0.0f);
+    check (still.path == 0.0 && std::abs (still.mean - 0.4) < 1e-5, "as auditioned: the knob is the position, which stays");
+    const auto none = walk (1, 0.0f, 1.0f, 0.0f), some = walk (1, 0.4f, 1.0f, 0.0f), more = walk (1, 0.9f, 1.0f, 0.0f);
+    check (none.path < 1e-6 && some.hi - some.lo > 0.1 && more.hi - more.lo > some.hi - some.lo && more.path > 2.0 * some.path && more.lo >= 0.0 && more.hi <= 1.0, "movement: none at 0, wider and faster with the knob (" + num (some.hi - some.lo) + " wide at 0.4, " + num (more.hi - more.lo) + " at 0.9)");
+    const auto at = walk (2, 0.4f, 1.0f, 0.0f), at0 = walk (2, 0.0f, 1.0f, 0.0f), at1 = walk (2, 1.0f, 1.0f, 0.0f);
+    check (std::abs (at.mean - 0.4) < 0.05 && at.hi - at.lo > 0.1 && at.hi - at.lo < 0.3 && at0.path < 1e-6 && at1.hi <= 1.0, "a position that moves: around the knob (mean " + num (at.mean) + ", " + num (at.hi - at.lo) + " wide), still at 0");
+    for (int kind : { 1, 2 })
+    {
+        const auto fast = walk (kind, 0.4f, 1.0f, 1.0f), slow = walk (kind, 0.4f, -1.0f, 1.0f), neutral = walk (kind, 0.4f, 0.0f, 1.0f), bare = walk (kind, 0.4f, 1.0f, 0.0f);
+        check (fast.path > 2.5 * bare.path && slow.path < bare.path / 2.5 && neutral.path == bare.path, "kind " + std::to_string (kind) + ": its cable moves it faster (" + num (fast.path / bare.path) + " times at full depth), slower when negative (" + num (slow.path / bare.path) + "), not at all at depth 0");
+        check (fast.step < 1.0e-3 && std::max (more.step, at1.step) < 1.0e-3, "kind " + std::to_string (kind) + ": no steps (" + num (fast.step, 6) + " per 16 samples)");
+    }
+}
+
 static void balance()
 {
     std::printf ("RP-19 balance, mono and character, registered fixture (5 s): as auditioned (0), stepped over (1), filled (2)\n");
@@ -1636,6 +1738,7 @@ int main (int argc, char** argv)
     if (argc > 1 && std::string (argv[1]) == "--rp21-gate") { rp21gate::all(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--rp21") { filterFigures(); clipLevels(); const auto h = hardestClip(); rp21 (h.first, h.second); return 0; }
     if (argc > 1 && std::string (argv[1]) == "--strike") { strum(); strike(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
+    if (argc > 1 && std::string (argv[1]) == "--feedback-drift") { feedbackDrift(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--levels") { gainStaging(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--original-criterion") { originalCriterion(); return 0; }
     randomState();
@@ -1648,6 +1751,7 @@ int main (int argc, char** argv)
     modelSwitching();
     strum();
     strike();
+    feedbackDrift();
     balance();
     gainStaging();
     cost();

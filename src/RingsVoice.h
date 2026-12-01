@@ -42,6 +42,7 @@ public:
         int strum = 0;               // a hit plucks: 0 = nothing, 1 = upstream's internal exciter, whose excitation filter and routing then stay on for the input too, 2 = the same pluck into the input, which keeps its own
         int hits = 0;                // counts; a new value plucks once
         float velocity = 1.0f;       // of that pluck (strum 2), 0..1
+        float damp = 0.0f;           // sympathetic strings: how fast what they ring with dies away after the input, in units of 60 dB per second (0: as upstream's, about 10 s)
     };
 
     RingsVoice() : part (std::make_unique<rings::Part>()), reverb (std::make_unique<uint16_t[]> (kReverbSize)) { reset(); }
@@ -59,6 +60,7 @@ public:
         plucker.Init();
         pulseFilter.Init();
         strength = 0.0f;
+        heard = wanted60 = natural60 = 0.0f; damped = 1.0f;
         random = stmlib::Random::kSeed;
         std::fill (std::begin (in), std::end (in), 0.0f);
         std::fill (std::begin (outL), std::end (outL), 0.0f);
@@ -103,7 +105,17 @@ public:
         {
             const stmlib::Random::Binding mine (&random);      // this engine's own noise, whichever thread is running it
             if (p.strum == 2) pluck (struck ? clamp01 (p.velocity) : 0.0f, patch, state.note);
+            for (float v : in) heard += 0.0021f * (v * v - heard);              // (10 ms)
+            if (state.strum) heard = std::max (heard, 0.04f);                   // upstream's own pluck is not in the input
             part->Process (state, patch, in, outL, outR, (size_t) kBlock);
+        }
+        {   // the strings' energy as it is, and as it would be if they died away as asked: the difference is an output gain
+            const bool on = model == kSympathetic && p.damp > 0.0f;
+            natural60 = std::max (heard, natural60 * fall (kNatural));
+            wanted60 = on ? std::max (heard, wanted60 * fall (std::max (kNatural, p.damp))) : natural60;
+            const float target = natural60 > 1.0e-14f ? std::sqrt (std::min (1.0f, wanted60 / natural60)) : 1.0f;
+            if (target < 1.0f || damped < 1.0f)
+                for (int i = 0; i < kBlock; ++i) { damped += (target - damped) / (float) (kBlock - i); outL[i] *= damped; outR[i] *= damped; }
         }
         if (fillT > 0.0f || filled > 0.0f)
             for (int i = 0; i < kBlock; ++i) { filled += (fillT - filled) * (1.0f / (float) (kBlock - i)); outR[i] += filled * outL[i]; }
@@ -148,6 +160,9 @@ private:
         const float gain = strength * (model == kString ? 1.41421356f * std::min (8.0f, above) : 0.8f);
         for (int i = 0; i < kBlock; ++i) in[i] += gain * burst[i];
     }
+    static float fall (float rate) noexcept { return std::exp2 (-19.9316f * rate * (float) kBlock / 48000.0f); }      // the energy left after a block, at `rate` times 60 dB per second
+    static constexpr float kNatural = 0.1f;    // 60 dB in 10 s
+    float heard = 0.0f, wanted60 = 0.0f, natural60 = 0.0f, damped = 1.0f;
     rings::Plucker plucker;
     stmlib::Svf pulseFilter;
     float strength = 0.0f;

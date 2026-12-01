@@ -222,6 +222,8 @@ struct Controls
     int dissolve = 0;      // where DISSOLVE is: 0 = nowhere, 1 = instead of the resonator, 2 = before it, 3 = after it, 4 = half of 2 and half of 3. Anything else counts as nowhere
     int stereo = 0;        // the modal model near DRIFT's centre, where upstream's right output is silent: 0 = as upstream, 1 = step over it, 2 = fill it
     int strum = 0;         // what a hit in STRIKE adds: 0 = nothing, 1 = upstream's pluck, 2 = the same pluck beside the broadcast, which then sounds as without it, as strong as the hit, its DEPTH and COUPLE
+    int decay = 0;         // FEEDBACK in the sympathetic strings, whose decay upstream keeps near 10 s: 0 = as auditioned, 1 = it damps them
+    int drift = 0;         // what DRIFT is in the resonator: 0 = its position, as auditioned, 1 = movement around a fixed position, 2 = a position that moves
     int staging = 1;       // DISSOLVE's levels: 0 = as auditioned at R6, 1 = R7's (docs/p1/RINGS-R7.md)
     int strikeResponse = 0;   // LAB comparison (docs/p0/STRIKE-RESPONSE.md): 0 = Held (the existing behaviour), 1 = Fast, 2 = Organic
     EnvFrame room;         // EnvBus::read
@@ -288,7 +290,7 @@ public:
         rings.reset();
         ringsRunning = true;
         restIn = afterIn = late;
-        hitSince = 1.0f; hitArmed = true; hitScan = hitPeak = 0.0f;
+        hitSince = 1.0f; hitArmed = true; hitScan = hitPeak = 0.0f; wander[0] = 0.0f; wander[1] = 1.7f;
         std::fill (waiting.begin(), waiting.end(), Waiting {});
         waitAt = 0;
         for (auto& d : refDelay) std::fill (d.begin(), d.end(), 0.0f);
@@ -585,7 +587,15 @@ private:
         ringsP.structure = clamp01 (pc[kShape] + 0.35f * pc[kCouple] * cvIn (kResShapeIn));
         ringsP.brightness = clamp01 (pc[kTone] + 0.5f * pc[kCouple] * cvIn (kResDampIn));
         ringsP.damping = clamp01 (pc[kFeedback] + 0.3f * pc[kCouple] * cvIn (kResFeedbackIn));
-        ringsP.position = clamp01 (pc[kDrift] + 0.5f * pc[kCouple] * cvIn (kResDriftIn));
+        // (the decay FEEDBACK gives the modal model, about; at the stop none, and upstream holds)
+        ringsP.damp = c.decay == 1 && c.model == RingsVoice::kSympathetic ? std::min (1.0f, 10.0f - 10.0f * ringsP.damping) * 8.33f * std::exp (-6.17f * ringsP.damping) : 0.0f;
+        // DRIFT: a place, a movement, or a place that moves. Its cable moves the place, or makes the movement up to 4 times faster, or slower.
+        const float driftIn = pc[kCouple] * cvIn (kResDriftIn), knob = pc[kDrift];
+        const float pace = (0.3f + 2.2f * knob) * (driftIn >= 0.0f ? 1.0f + 3.0f * driftIn : 1.0f / (1.0f - 3.0f * driftIn)) * 2.0f * kPi * (float) kControlInterval / (float) fs;
+        wander[0] += 0.13f * pace; if (wander[0] > 2.0f * kPi) wander[0] -= 2.0f * kPi;
+        wander[1] += 0.083f * pace; if (wander[1] > 2.0f * kPi) wander[1] -= 2.0f * kPi;
+        const float move = std::sin (wander[0] + 0.8f * std::sin (wander[1]));
+        ringsP.position = clamp01 (c.drift == 1 ? 0.3f + 0.28f * knob * move : c.drift == 2 ? knob + 0.12f * std::min (1.0f, 4.0f * knob) * move : knob + 0.5f * pc[kCouple] * cvIn (kResDriftIn));
         ringsP.drive = std::min (3.0f, 2.0f * excite);
     }
 
@@ -628,7 +638,7 @@ private:
     Dissolve dissolve, after;
     Dissolve::Params dissolveP, dissolveNow;
     bool dissolveHeard = false, dissolveRunning = false, afterHeard = false, afterRunning = false;
-    float hitSince = 1.0f, hitScan = 0.0f, hitPeak = 0.0f;
+    float hitSince = 1.0f, hitScan = 0.0f, hitPeak = 0.0f, wander[2] = { 0.0f, 1.7f };
     bool hitArmed = true;
     RingsPath rings;
     RingsPath::Params ringsP;
