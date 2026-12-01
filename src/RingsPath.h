@@ -7,6 +7,8 @@
 // the device rate. Everything is scheduled per sample, so host block sizes do not matter. No allocation after prepare.
 #pragma once
 
+#include <utility>
+
 #include "Resampler.h"
 #include "RingsVoice.h"
 
@@ -29,6 +31,7 @@ public:
         // Device sample n makes 48 kHz input m available once n >= floor (m * rate / 48000) + in.half(); m completes output m - 24
         // of Rings; and device output k needs Rings' output floor (k * 48000 / rate) + out.half(). So this many samples late, the
         // next output is always there (checked at every rate: RP-04).
+        told.assign ((size_t) in.half(), {});
         late = (int) (((int64_t) (out.half() + RingsVoice::kBlock) * rate) / kRate) + in.half();
         reset();
     }
@@ -37,6 +40,7 @@ public:
         voice.reset();
         if (! direct) { in.reset(); out.reset(); }
         empty = RingsVoice::kBlock;
+        toldAt = 0;
         wait = late;
     }
     int latency() const noexcept { return late; }
@@ -45,10 +49,13 @@ public:
     {
         if (direct) { voice.process (input, left, right, p); return; }
         in.push ({ std::isfinite (input) ? input : 0.0f });
+        // the input converter holds in.half() samples back, so what is said of them now is heard with the audio it was said of
+        const Params then = std::exchange (told[(size_t) toldAt], p);
+        if (++toldAt == (int) told.size()) toldAt = 0;
         while (in.ready())
         {
             float l, r;
-            voice.process (in.next()[0], l, r, p);
+            voice.process (in.next()[0], l, r, then);
             if (empty > 0) { --empty; continue; }            // the 24 samples before its first block: `late` already contains them
             out.push ({ l, r });
         }
@@ -64,6 +71,8 @@ private:
     RingsVoice voice;
     Resampler<1> in;
     Resampler<2> out;
+    std::vector<Params> told;
+    int toldAt = 0;
     int rate = kRate, late = RingsVoice::kBlock, empty = 0, wait = 0, starved = 0;
     bool direct = true;
 };

@@ -47,9 +47,9 @@ add_library(wildband_rings STATIC
     ${EURORACK_DIR}/stmlib/dsp/units.cc
     third_party/overrides/stmlib/utils/random.cc)      # the one recorded override: random state per engine (third_party/overrides/README.md)
 target_include_directories(wildband_rings SYSTEM PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/third_party/overrides ${EURORACK_DIR})
-target_compile_definitions(wildband_rings PUBLIC TEST WILDBAND_HAS_RINGS=1)   # TEST: upstream's own switch for host builds
+target_compile_definitions(wildband_rings PUBLIC TEST)   # TEST: upstream's own switch for host builds
 target_compile_options(wildband_rings PRIVATE -w -O2)                        # upstream is compiled as it is, but for the override
-message(STATUS "WILDBAND: Rings experiment enabled from ${EURORACK_DIR}")
+message(STATUS "WILDBAND: Rings from ${EURORACK_DIR}")
 
 # ---- build identity: the exact source commit, in the binaries and in each bundle's Contents/Resources/BUILD.txt
 set(WILDBAND_IDENTITY_DIR ${CMAKE_BINARY_DIR}/identity)
@@ -122,9 +122,7 @@ if(WILDBAND_PLUGIN)
     target_compile_definitions(WILDBAND_Plugin PUBLIC ${WILDBAND_DEFS} JUCE_VST3_CAN_REPLACE_VST2=0)
     target_link_libraries(WILDBAND_Plugin PRIVATE juce::juce_audio_utils "-framework AudioToolbox"
         juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
-    if(TARGET wildband_rings)
-        target_link_libraries(WILDBAND_Plugin PRIVATE wildband_rings)
-    endif()
+    target_link_libraries(WILDBAND_Plugin PRIVATE wildband_rings)
     foreach(format AU VST3)
         add_custom_command(TARGET WILDBAND_Plugin_${format} POST_BUILD VERBATIM
             COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_BUNDLE_DIR:WILDBAND_Plugin_${format}>/Contents/Resources"
@@ -149,9 +147,7 @@ if(WILDBAND_PLUGIN)
     target_compile_definitions(wildband_receive_check PRIVATE ${WILDBAND_DEFS} JUCE_MODAL_LOOPS_PERMITTED=1)
     target_link_libraries(wildband_receive_check PRIVATE juce::juce_audio_utils "-framework AudioToolbox"
         juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
-    if(TARGET wildband_rings)
-        target_link_libraries(wildband_receive_check PRIVATE wildband_rings)
-    endif()
+    target_link_libraries(wildband_receive_check PRIVATE wildband_rings)
 endif()
 
 # ---- per-cable DEPTH, operated with real mouse events (docs/p0/DEPTH-INTERACTION.md). Opens a window; not built by default.
@@ -194,11 +190,9 @@ endif()
 # ---- engine tests: no JUCE
 add_executable(wildband_tests tests/Tests.cpp)
 target_compile_options(wildband_tests PRIVATE -Wall -Wextra)
-if(TARGET wildband_rings)
-    target_link_libraries(wildband_tests PRIVATE wildband_rings)
-    target_link_libraries(wildband_voice_lab PRIVATE wildband_rings)
-    target_link_libraries(WILDBAND PRIVATE wildband_rings)
-endif()
+foreach(target wildband_tests wildband_voice_lab wildband_tuner_check wildband_depth_check wildband_room WILDBAND)      # (the plugin and the RECEIVE check above)
+    target_link_libraries(${target} PRIVATE wildband_rings)
+endforeach()
 enable_testing()
 add_test(NAME wildband_tests COMMAND wildband_tests)
 # ---- P1-R gates without JUCE (docs/p1/RINGS-PRODUCTION-PLAN.md)

@@ -45,7 +45,8 @@ public:
     std::atomic<int> mode { 0 };
     PlanMailbox plans;                                      // written by the patch bay (message thread), read by the callback
     std::atomic<int> strikeResponse { 0 };                  // LAB: 0 Held (existing), 1 Fast, 2 Organic
-    std::atomic<int> voice { 0 };                           // LAB: 0 Resonator (the instrument), 1 Dissolve, 2 Dissolve -> Resonator
+    std::atomic<int> model { 0 };                           // the resonator's model, Controls::model
+    std::atomic<int> dissolve { 0 };                        // LAB until its place is chosen: Controls::dissolve
     std::atomic<bool> roomEnabled { false }, panic { false }, stallOnce { false };   // stallOnce: --measure positive control only
     // Station navigation can be mapped too. Targets from kNumParams up are actions, not knobs: PREVIOUS, NEXT, then one
     // per station slot. A controller fires an action when it rises through half way; a mapped note fires it on note-on
@@ -112,7 +113,8 @@ public:
         c.gap = radio.tuneGap.load (std::memory_order_relaxed);   // written by radio.read in the previous block
         c.request = radio.request();
         c.strikeResponse = strikeResponse.load (std::memory_order_relaxed);
-        c.voice = voice.load (std::memory_order_relaxed);
+        c.model = model.load (std::memory_order_relaxed);
+        c.dissolve = dissolve.load (std::memory_order_relaxed);
         c.plan = plans.read();                              // whole plan or the previous whole plan, never a mixture
         const auto nowMs = (int64_t) juce::Time::getMillisecondCounter();
 

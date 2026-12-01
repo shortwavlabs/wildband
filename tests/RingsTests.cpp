@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Stephane P. Pericat
 //
-// P1-R acceptance gates that need no JUCE (docs/p1/RINGS-PRODUCTION-PLAN.md): RP-02 ... RP-07. ctest: wildband_rings_tests.
+// P1-R acceptance gates that need no JUCE (docs/p1/RINGS-PRODUCTION-PLAN.md): RP-02 ... RP-07, RP-09, RP-22. ctest: wildband_rings_tests.
 // Compiled with -fno-access-control: the gates look inside (Rings' own bypass, the delay), the product has no test hooks.
 #include "../src/Engine.h"
 
@@ -537,11 +537,11 @@ static void ultrasonic()
 }
 
 // ---- the whole engine
-static Controls ringsControls (int voice) { Controls c; for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i]; c.p[kMix] = 1.0f; c.p[kCouple] = 0.0f; c.voice = voice; return c; }
+static Controls ringsControls (int model = 0, int dissolve = 0) { Controls c; for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i]; c.p[kMix] = 1.0f; c.p[kCouple] = 0.0f; c.model = model; c.dissolve = dissolve; return c; }
 static Stereo runEngine (Engine& e, const Buf& x, const Buf& local, int block, const std::function<size_t (size_t, Controls&, Engine&)>& next)
 {   // next (at, c, e): applies what is due at sample `at`, returns the next sample where something is due
     Stereo y { Buf (x.size()), Buf (x.size()) };
-    Controls c = ringsControls (3);
+    Controls c = ringsControls();
     for (size_t at = 0; at < x.size();)
     {
         const size_t due = std::min (x.size(), next (at, c, e));
@@ -557,7 +557,7 @@ static Stereo runEngine (Engine& e, const Buf& x, const Buf& local, int block, c
 
 static void blockInvariance()      // RP-04
 {
-    std::printf ("RP-04 host blocks: identical sample-positioned controls, voices, modes, PANIC\n");
+    std::printf ("RP-04 host blocks: identical sample-positioned controls, models, DISSOLVE, modes, PANIC\n");
     for (double fs : kRates)
     {
         const size_t n = (size_t) (fs * 2.5);
@@ -572,7 +572,7 @@ static void blockInvariance()      // RP-04
                 if (at == *pending)
                 {
                     const unsigned what = (*rng)() % 8;
-                    if (what < 3) c.voice = (int) ((*rng)() % 6);
+                    if (what < 3) { c.model = (int) ((*rng)() % 3); c.dissolve = (int) ((*rng)() % 3); }
                     else if (what < 6) c.p[(*rng)() % kNumParams] = u();
                     else if (what == 6) c.room = { u(), u(), u() };
                     else { c.mode = (Mode) ((*rng)() % 3); if ((*rng)() % 4 == 0) e.panic(); }
@@ -612,28 +612,30 @@ static void alignment()      // RP-05
         const int late = probe.latency();
         check ((double) late / fs <= (fs == 48000.0 ? 0.0005 : 0.0025) + 1.0e-12, who + "latency " + std::to_string (late) + " samples, " + num (1000.0 * late / fs, 3) + " ms");
 
-        // dry, REFERENCE, the resonators and DISSOLVE in both its places, and every switch between them: the engine without its delay, exactly `late` samples later
-        for (int which = 0; which < 5; ++which)                    // voices 0, 1, 2; moving between them; MIX at 0 under Rings
+        // DISSOLVE alone, dry, REFERENCE, and MIX, LEVEL and the mode moving over them: the engine without its delay, exactly `late` samples later
+        for (int which = 0; which < 4; ++which)
         {
             size_t differ = 0;
-            for (int mode = 0; mode < 3; ++mode)
+            for (int mode = which == 2 ? 1 : 0; mode < 3; ++mode)
             {
                 Engine now, ref;
                 now.prepare (fs); ref.prepare (fs);
                 ref.late = 0;
-                auto controls = [&] (size_t at) { auto c = ringsControls (which < 3 ? which : which == 4 ? 3 : (int) (at / 3000) % 3); c.mode = (Mode) mode; c.p[kMix] = which == 4 ? 0.0f : 0.7f; c.p[kCouple] = 0.6f; c.room = { 0.5f, 0.4f, 0.3f }; return c; };
+                std::mt19937 moves (19);
+                auto c = ringsControls (0, which == 1 || which == 2 ? 0 : 1);      // which 1: dry under the resonator (MIX 0); 2: DRY and REFERENCE
+                c.mode = (Mode) mode; c.p[kMix] = which == 1 ? 0.0f : 0.7f; c.p[kCouple] = 0.6f; c.p[kPitch] = 0.8f; c.room = { 0.5f, 0.4f, 0.3f };
                 Stereo a { Buf (n), Buf (n) }, b = a;
                 for (size_t at = 0; at + 64 <= n; at += 64)
                 {
-                    const auto c = controls (at);
+                    if (which == 3 && (at / 64) % 9 == 0) { c.p[kMix] = (float) (moves() % 100) / 99.0f; c.p[kLevel] = (float) (moves() % 100) / 99.0f; c.mode = (Mode) (moves() % 3); }
                     now.process (x.data() + at, x.data() + at, local.data() + at, a.l.data() + at, a.r.data() + at, 64, c);
                     ref.process (x.data() + at, x.data() + at, local.data() + at, b.l.data() + at, b.r.data() + at, 64, c);
                 }
                 for (size_t i = 0; i < n; ++i) { const float l = i < (size_t) late ? 0.0f : b.l[i - (size_t) late], r = i < (size_t) late ? 0.0f : b.r[i - (size_t) late]; differ += (a.l[i] != l || a.r[i] != r); }
                 differ += rmsOf (b.l) < 1.0e-5 ? n : 0;             // and it must sound, or it proves nothing
             }
-            static const char* const names[] = { "resonators", "DISSOLVE", "DISSOLVE into the resonators", "moving between those", "dry under Rings" };
-            check (differ == 0, who + names[which] + ", in ENGINE, DRY and REFERENCE: delayed by exactly the latency (" + std::to_string (differ) + " samples differ)");
+            static const char* const names[] = { "DISSOLVE alone, in ENGINE, DRY and REFERENCE", "dry under the resonator", "DRY and REFERENCE", "MIX, LEVEL and the mode moving" };
+            check (differ == 0, who + names[which] + ": delayed by exactly the latency (" + std::to_string (differ) + " samples differ)");
         }
 
         // Rings' own path, with Rings handing its input through: delay measured from the phase of sines, at mix 1
@@ -644,7 +646,7 @@ static void alignment()      // RP-05
             e.prepare (fs);
             noisy (e.rings);
             const auto in = sine (fs, hz, 0.5, 0.01);
-            const auto y = runEngine (e, in, Buf (in.size(), 0.0f), 64, [] (size_t, Controls& c, Engine&) { c = ringsControls (3); return (size_t) 1 << 40; });
+            const auto y = runEngine (e, in, Buf (in.size(), 0.0f), 64, [] (size_t, Controls& c, Engine&) { c = ringsControls(); return (size_t) 1 << 40; });
             const size_t from = (size_t) (fs * 0.4);                    // past the 30 ms fade into the voice
             Buf inCut (in.begin(), in.end());
             const double lag = std::arg (fit (inCut, fs, hz, from).phasor * std::conj (fit (y.l, fs, hz, from).phasor)) / (2.0 * 3.14159265358979323846 * hz) * fs;   // modulo a period
@@ -664,65 +666,67 @@ static void alignment()      // RP-05
             e.prepare (fs);
             noisy (e.rings);
             const auto in = sine (fs, hz, 0.4, 0.01);
-            const auto y = runEngine (e, in, Buf (in.size(), 0.0f), 64, [] (size_t, Controls& c, Engine&) { c = ringsControls (3); c.p[kMix] = 0.5f; return (size_t) 1 << 40; });
+            const auto y = runEngine (e, in, Buf (in.size(), 0.0f), 64, [] (size_t, Controls& c, Engine&) { c = ringsControls(); c.p[kMix] = 0.5f; return (size_t) 1 << 40; });
             const double g = db (fit (y.l, fs, hz, (size_t) (fs * 0.35)).rms);
             lo = std::min (lo, g); hi = std::max (hi, g);
         }
         check (hi - lo < 0.1, who + "MIX 50 %: flat within " + num (hi - lo, 4) + " dB from 100 Hz to 10 kHz (no comb)");
 
-        // transitions: every voice to every other, with Rings handing its input through, sample by sample against what alignment demands
+        // transitions between every model and every place of DISSOLVE, with Rings handing its input through, sample by sample against what alignment demands
         {
-            Engine now, ref;
-            now.prepare (fs); ref.prepare (fs);
-            ref.late = 0;
-            static const int order[] = { 3, 0, 4, 1, 5, 2, 3, 1, 3, 2, 0, 5, 4, 3, 0, 1, 2, 5 };
-            Buf plain (n);
+            Engine now;
+            now.prepare (fs);
+            static const int order[][2] = { { 0, 0 }, { 0, 1 }, { 1, 0 }, { 1, 2 }, { 2, 0 }, { 2, 1 }, { 2, 2 }, { 0, 2 }, { 0, 1 }, { 1, 1 }, { 1, 0 }, { 0, 0 }, { 2, 0 }, { 2, 1 }, { 0, 0 }, { 1, 2 }, { 1, 1 }, { 2, 2 } };
+            std::vector<Engine::Waiting> sent (n);
+            std::vector<double> heard (n);      // what the resonator was given at each sample
             double errorE = 0, signalE = 0, held = 0;
-            size_t pushedFrom = 0;
+            size_t from = 0;
             bool wasRunning = false;
             for (size_t i = 0; i < n; ++i)
             {
-                auto c = ringsControls (order[(i / (size_t) (fs * 0.06)) % 18]);
-                float l, r, l2, r2;
+                const auto& o = order[(i / (size_t) (fs * 0.06)) % 18];
+                auto c = ringsControls (o[0], o[1]);
+                c.p[kPitch] = 0.9f;             // DISSOLVE's shortest time, so that there is something in it
+                float l, r;
                 noisy (now.rings);
                 now.process (&x[i], &x[i], &local[i], &l, &r, 1, c);
-                if (now.ringsRunning && ! wasRunning) pushedFrom = i;
+                if (now.ringsRunning && ! wasRunning) from = i;
                 wasRunning = now.ringsRunning;
-                if (c.voice >= 3) c.voice = 0;
-                ref.process (&x[i], &x[i], &local[i], &l2, &r2, 1, c);
-                plain[i] = l2;
+                const auto& w = sent[i] = now.waiting[(size_t) ((now.waitAt + late - 1) % late)];
+                const double w2 = now.voiceW[2];
+                heard[i] = now.ringsRunning ? 0.5 * ((w.xl + w2 * (w.dl - w.xl)) + (w.xr + w2 * (w.dr - w.xr))) * now.ringsP.drive : 0.0;
                 if (i < (size_t) late) continue;
-                const double level = 2.0 * now.pc[kLevel] * now.pc[kLevel], wet = std::atanh ((double) plain[i - (size_t) late] / Engine::kCeiling) * Engine::kCeiling / level;
-                const double w = now.ringsRunning ? now.ringsW : 0.0;
-                const double through = i - (size_t) late >= pushedFrom ? 0.5 * (double) now.ringsP.drive * x[i - (size_t) late] : 0.0;      // Rings starts empty when it is selected
-                const double expect = Engine::kCeiling * std::tanh (level * ((1.0 - w) * wet + w * through) / Engine::kCeiling);
+                const size_t j = i - (size_t) late;
+                const auto& f = sent[j];
+                const double rings = now.ringsRunning && j >= from ? heard[j] : 0.0, level = 2.0 * f.level * f.level;
+                const double expect = Engine::kCeiling * std::tanh (level * f.mix * ((1.0 - f.alone) * 0.5 * rings + f.alone * f.dl) / Engine::kCeiling);
                 errorE += (l - expect) * (l - expect);
                 signalE += expect * expect;
                 held = std::max (held, std::abs (l - expect));
             }
-            check (db (std::sqrt (errorE / signalE)) < -60.0, who + "through 18 voice changes: " + num (db (std::sqrt (errorE / signalE)), 1) + " dB from the aligned sum (largest difference " + num (held, 5) + ")");
+            check (signalE > 0 && db (std::sqrt (errorE / signalE)) < -60.0, who + "through 18 changes of model and DISSOLVE: " + num (db (std::sqrt (errorE / signalE)), 1) + " dB from the aligned sum (largest difference " + num (held, 5) + ")");
         }
-        check (probe.latency() == late && [&] { std::mt19937 g (3); bool same = true; Controls c = ringsControls (0); Buf l (256), r (256);
-            for (int k = 0; k < 400; ++k) { c.voice = (int) (g() % 6); c.mode = (Mode) (g() % 3); c.p[g() % kNumParams] = (float) (g() % 100) / 99.0f; if (k % 50 == 0) probe.panic(); probe.process (x.data(), x.data(), local.data(), l.data(), r.data(), 256, c); same = same && probe.latency() == late; } return same; }(),
-               who + "the latency is set in prepare only (400 blocks of random voices, modes and parameters, and PANIC)");
+        check (probe.latency() == late && [&] { std::mt19937 g (3); bool same = true; Controls c = ringsControls(); Buf l (256), r (256);
+            for (int k = 0; k < 400; ++k) { c.model = (int) (g() % 3); c.dissolve = (int) (g() % 3); c.mode = (Mode) (g() % 3); c.p[g() % kNumParams] = (float) (g() % 100) / 99.0f; if (k % 50 == 0) probe.panic(); probe.process (x.data(), x.data(), local.data(), l.data(), r.data(), 256, c); same = same && probe.latency() == late; } return same; }(),
+               who + "the latency is set in prepare only (400 blocks of random models, DISSOLVE, modes and parameters, and PANIC)");
 
         // PANIC: nothing in any history, from any voice, in the middle of a change
         bool silent = true, sounded = true;
-        for (int from = 0; from < 6; ++from)
-            for (int to = 0; to < 6; ++to)
+        for (int from = 0; from < 9; ++from)
+            for (int to = 0; to < 9; ++to)
             {
                 Engine e;
                 e.prepare (fs);
                 Buf l (2048), r (2048);
                 const auto loud = noiseBuf (2048, 0.4f, 5);
                 const Buf quiet (2048, 0.0f);
-                for (int k = 0; k < (int) (fs * 0.8 / 2048); ++k) e.process (loud.data(), loud.data(), loud.data(), l.data(), r.data(), 2048, ringsControls (from));
+                for (int k = 0; k < (int) (fs * 0.8 / 2048); ++k) e.process (loud.data(), loud.data(), loud.data(), l.data(), r.data(), 2048, ringsControls (from % 3, from / 3));
                 sounded = sounded && rmsOf (l) > 1.0e-4;
-                e.process (loud.data(), loud.data(), loud.data(), l.data(), r.data(), 300, ringsControls (to));      // mid-change
+                e.process (loud.data(), loud.data(), loud.data(), l.data(), r.data(), 300, ringsControls (to % 3, to / 3));      // mid-change
                 e.panic();
-                for (int k = 0; k < 8; ++k) { e.process (quiet.data(), quiet.data(), quiet.data(), l.data(), r.data(), 2048, ringsControls (to)); for (float v : l) silent = silent && v == 0.0f; for (float v : r) silent = silent && v == 0.0f; }
+                for (int k = 0; k < 8; ++k) { e.process (quiet.data(), quiet.data(), quiet.data(), l.data(), r.data(), 2048, ringsControls (to % 3, to / 3)); for (float v : l) silent = silent && v == 0.0f; for (float v : r) silent = silent && v == 0.0f; }
             }
-        check (silent && sounded, who + "PANIC in the middle of each of the 36 voice changes, silence in: exact silence out");
+        check (silent && sounded, who + "PANIC in the middle of each of the 81 changes of model and DISSOLVE, silence in: exact silence out");
         {   // and reset gives the path of a new one: nothing of what came before
             Path used, fresh;
             used.prepare (fs); fresh.prepare (fs);
@@ -740,11 +744,50 @@ static void alignment()      // RP-05
         e->prepare (fs);
         const auto x = noiseBuf (64, 0.4f, 5);
         int during = -1;
-        std::thread t ([&] { Buf l (64), r (64); Controls c = ringsControls (3); watched = pthread_self(); allocs = 0; malloc_logger = countAllocs;
-            for (int b = 0; b < 3000; ++b) { c.voice = (b / 40) % 6; c.p[b % kNumParams] = (float) (b % 17) / 16.0f; e->process (x.data(), x.data(), x.data(), l.data(), r.data(), 64, c); if (b % 700 == 699) e->panic(); }
+        std::thread t ([&] { Buf l (64), r (64); Controls c = ringsControls(); watched = pthread_self(); allocs = 0; malloc_logger = countAllocs;
+            for (int b = 0; b < 3000; ++b) { c.model = (b / 40) % 3; c.dissolve = (b / 90) % 3; c.p[b % kNumParams] = (float) (b % 17) / 16.0f; e->process (x.data(), x.data(), x.data(), l.data(), r.data(), 64, c); if (b % 700 == 699) e->panic(); }
             malloc_logger = nullptr; during = allocs.load(); });
         t.join();
-        check (during == 0, num (fs / 1000.0, 1) + " kHz: " + std::to_string (during) + " allocations in 3000 blocks with voice changes and PANIC");
+        check (during == 0, num (fs / 1000.0, 1) + " kHz: " + std::to_string (during) + " allocations in 3000 blocks with model and DISSOLVE changes and PANIC");
+    }
+}
+
+/** RP-22: when a control moved at one sample is first heard. At 48 kHz, to the sample; elsewhere, by when 1 % of the change of the next 40 ms has
+    been heard, against 48 kHz. The moment (0.64 s) is a control tick and a Rings block boundary at every rate, so only the engine can differ. */
+static void controlTiming()
+{
+    std::printf ("RP-22 control timing\n");
+    struct Move { const char* name; std::function<void (Controls&)> to; bool mix; };
+    const Move moves[] = { { "MIX", [] (Controls& c) { c.p[kMix] = 0.2f; }, true }, { "LEVEL", [] (Controls& c) { c.p[kLevel] = 0.8f; }, true }, { "DRY", [] (Controls& c) { c.mode = Mode::Dry; }, true }, { "REFERENCE", [] (Controls& c) { c.mode = Mode::Reference; }, true },
+                           { "PITCH", [] (Controls& c) { c.p[kPitch] = 0.7f; }, false }, { "SHAPE", [] (Controls& c) { c.p[kShape] = 0.9f; }, false }, { "TONE", [] (Controls& c) { c.p[kTone] = 0.95f; }, false },
+                           { "FEEDBACK", [] (Controls& c) { c.p[kFeedback] = 0.1f; }, false }, { "DRIFT", [] (Controls& c) { c.p[kDrift] = 0.8f; }, false } };
+    for (const auto& m : moves)
+    {
+        double at48 = 0;
+        for (size_t pass = 0; pass < 5; ++pass)
+        {
+            const double fs = kRates[pass == 0 ? 1 : pass == 1 ? 0 : pass];
+            const auto x = Partials (60, 100.0, 9000.0, 0.1, 23).render (fs, 0.8, [] (double) { return 1.0; });
+            const size_t t = (size_t) std::lround (0.64 * fs);
+            Engine a, b;
+            a.prepare (fs); b.prepare (fs);
+            auto plain = [&] (size_t, Controls& c, Engine&) { c = ringsControls(); c.p[kMix] = 0.7f; return (size_t) 1 << 40; };
+            auto moved = [&] (size_t at, Controls& c, Engine&) { c = ringsControls(); c.p[kMix] = 0.7f; if (at < t) return t; m.to (c); return (size_t) 1 << 40; };
+            const auto y = runEngine (a, x, x, 64, plain), z = runEngine (b, x, x, 64, moved);
+            const size_t due = t + (size_t) a.latency(), end = due + (size_t) (0.04 * fs);
+            size_t first = 0;
+            while (first < end && y.l[first] == z.l[first] && y.r[first] == z.r[first]) ++first;
+            double all = 0, run = 0;
+            for (size_t i = t; i < end; ++i) all += std::pow ((double) z.l[i] - y.l[i], 2);
+            size_t i = t;
+            for (; i < end && run < 0.01 * all; ++i) run += std::pow ((double) z.l[i] - y.l[i], 2);
+            const double heard = ((double) i - (double) due) / fs;
+            if (pass == 0) at48 = heard;
+            const std::string who = std::string (m.name) + ", " + num (fs / 1000.0, 1) + " kHz: ";
+            if (m.mix) check (first >= due && first <= due + 16, who + "first heard " + std::to_string ((long long) first - (long long) due) + " samples after the latency (one control tick is 16)");
+            else if (pass == 0) check (first + 23 >= due && first <= due + 16 + 24, who + "first heard " + std::to_string ((long long) first - (long long) due) + " samples after the latency (one block of Rings is 24)");
+            if (! m.mix && pass > 0) check (std::abs (heard - at48) < 16.0 / 44100.0, who + num (1000.0 * (heard - at48), 3) + " ms from 48 kHz");
+        }
     }
 }
 
@@ -802,6 +845,7 @@ int main (int argc, char** argv)
     ultrasonic();
     blockInvariance();
     alignment();
+    controlTiming();
     cost();
     std::printf ("%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;
