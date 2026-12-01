@@ -1,0 +1,54 @@
+R7 gain staging: what DISSOLVE's places add to the level into the clip, in the gates' configuration (nothing plucks, as upstream)
+        FEEDBACK 0.55, sustained: loudest off -21.9 dBFS RMS
+  pass  sustained input, FEEDBACK 0.55, before: at most 5.3 dB above off (7), loudest -19.9 dBFS RMS (7 dB above the loudest off)
+  pass  sustained input, FEEDBACK 0.55, after: at most 6.4 dB above off (7), loudest -16.2 dBFS RMS (7 dB above the loudest off)
+  pass  sustained input, FEEDBACK 0.55, half and half: at most 6.5 dB above off (7), loudest -15.6 dBFS RMS (7 dB above the loudest off)
+        FEEDBACK 1.00, sustained: loudest off -22.1 dBFS RMS
+  pass  sustained input, FEEDBACK 1.00, before: at most 8.3 dB above off (9), loudest -19.7 dBFS RMS (8 dB above the loudest off)
+  pass  sustained input, FEEDBACK 1.00, after: at most 8.1 dB above off (9), loudest -17.7 dBFS RMS (8 dB above the loudest off)
+  pass  sustained input, FEEDBACK 1.00, half and half: at most 12.0 dB above off (12), loudest -14.3 dBFS RMS (8 dB above the loudest off)
+  pass  programme, FEEDBACK 0.30, instead: -4.2 to 3.1 dB from off (-6 to +4); 0.00 % of samples beyond half the ceiling (0.1), highest peak -10.2 dBFS
+  pass  programme, FEEDBACK 0.55, instead: -4.1 to 2.9 dB from off (-6 to +4); 0.00 % of samples beyond half the ceiling (0.1), highest peak -10.3 dBFS
+  pass  programme, FEEDBACK 0.80, instead: -4.5 to 3.0 dB from off (-6 to +4); 0.00 % of samples beyond half the ceiling (0.1), highest peak -10.3 dBFS
+  pass  programme, FEEDBACK 1.00, instead: -5.5 to 3.9 dB from off (-6 to +4); 0.00 % of samples beyond half the ceiling (0.1), highest peak -10.3 dBFS
+  pass  programme, FEEDBACK 0.30, before: -0.2 to 3.8 dB from off (-6 to +4); 0.00 % of samples beyond half the ceiling (0.1), highest peak -12.6 dBFS
+  pass  programme, FEEDBACK 0.55, before: -0.8 to 0.9 dB from off (-6 to +4); 0.00 % of samples beyond half the ceiling (0.1), highest peak -13.8 dBFS
+  pass  programme, FEEDBACK 0.80, before: -1.5 to -0.0 dB from off (-6 to +4); 0.00 % of samples beyond half the ceiling (0.1), highest peak -14.7 dBFS
+  pass  programme, FEEDBACK 1.00, before: -3.6 to -2.1 dB from off (-6 to +4); 0.00 % of samples beyond half the ceiling (0.1), highest peak -17.5 dBFS
+  pass  programme, FEEDBACK 0.30, after: -1.7 to -0.1 dB from off (-6 to +4); 0.00 % of samples beyond half the ceiling (0.1), highest peak -13.4 dBFS
+  pass  programme, FEEDBACK 0.55, after: -2.5 to -0.3 dB from off (-6 to +4); 0.00 % of samples beyond half the ceiling (0.1), highest peak -12.7 dBFS
+  pass  programme, FEEDBACK 0.80, after: -3.1 to -0.7 dB from off (-6 to +4); 0.00 % of samples beyond half the ceiling (0.1), highest peak -13.4 dBFS
+  pass  programme, FEEDBACK 1.00, after: -5.5 to -2.0 dB from off (-6 to +4); 0.00 % of samples beyond half the ceiling (0.1), highest peak -14.3 dBFS
+  pass  programme, FEEDBACK 0.30, half and half: -2.4 to 1.1 dB from off (-6 to +4); 0.00 % of samples beyond half the ceiling (0.1), highest peak -13.1 dBFS
+  pass  programme, FEEDBACK 0.55, half and half: -1.4 to 1.3 dB from off (-6 to +4); 0.00 % of samples beyond half the ceiling (0.1), highest peak -13.5 dBFS
+  pass  programme, FEEDBACK 0.80, half and half: -1.3 to 1.2 dB from off (-6 to +4); 0.00 % of samples beyond half the ceiling (0.1), highest peak -13.3 dBFS
+  pass  programme, FEEDBACK 1.00, half and half: -3.3 to -0.5 dB from off (-6 to +4); 0.00 % of samples beyond half the ceiling (0.1), highest peak -15.1 dBFS
+R7 gain staging: what DISSOLVE's places add to the level into the clip, as played (Rings' own pluck, stepped over)
+        FEEDBACK 0.55, sustained: loudest off -23.7 dBFS RMS
+        (TARGET NOT MET, listed for the owner) FEEDBACK 0.55, before: at most 10.3 dB above off (7)
+  pass  sustained input, FEEDBACK 0.55, before: at most 10.3 dB above off (7), loudest -22.2 dBFS RMS (7 dB above the loudest off)
+  pass  sustained input, FEEDBACK 0.55, after: at most 6.4 dB above off (7), loudest -20.2 dBFS RMS (7 dB above the loudest off)
+  pass  sustained input, FEEDBACK 0.55, half and half: at most 6.5 dB above off (7), loudest -20.1 dBFS RMS (7 dB above the loudest off)
+        FEEDBACK 1.00, sustained: loudest off -22.0 dBFS RMS
+        (TARGET NOT MET, listed for the owner) FEEDBACK 1.00, before: at most 14.2 dB above off (9)
+  pass  sustained input, FEEDBACK 1.00, before: at most 14.2 dB above off (9), loudest -19.7 dBFS RMS (8 dB above the loudest off)
+  pass  sustained input, FEEDBACK 1.00, after: at most 8.2 dB above off (9), loudest -20.1 dBFS RMS (8 dB above the loudest off)
+        (TARGET NOT MET, listed for the owner) FEEDBACK 1.00, half and half: at most 17.6 dB above off (12)
+  pass  sustained input, FEEDBACK 1.00, half and half: at most 17.6 dB above off (12), loudest -14.3 dBFS RMS (8 dB above the loudest off)
+  pass  programme, FEEDBACK 0.30, instead: -5.3 to 3.1 dB from off (-6 to +4); 0.00 % of samples beyond half the ceiling (0.1), highest peak -10.2 dBFS
+  pass  programme, FEEDBACK 0.55, instead: -5.4 to 3.1 dB from off (-6 to +4); 0.00 % of samples beyond half the ceiling (0.1), highest peak -10.3 dBFS
+  pass  programme, FEEDBACK 0.80, instead: -5.3 to 3.2 dB from off (-6 to +4); 0.00 % of samples beyond half the ceiling (0.1), highest peak -10.3 dBFS
+  pass  programme, FEEDBACK 1.00, instead: -5.9 to 3.6 dB from off (-6 to +4); 0.00 % of samples beyond half the ceiling (0.1), highest peak -10.3 dBFS
+  pass  programme, FEEDBACK 0.30, before: -0.2 to 3.2 dB from off (-6 to +4); 0.00 % of samples beyond half the ceiling (0.1), highest peak -13.3 dBFS
+  pass  programme, FEEDBACK 0.55, before: -0.9 to 1.2 dB from off (-6 to +4); 0.00 % of samples beyond half the ceiling (0.1), highest peak -14.0 dBFS
+  pass  programme, FEEDBACK 0.80, before: -1.8 to 0.2 dB from off (-6 to +4); 0.00 % of samples beyond half the ceiling (0.1), highest peak -15.1 dBFS
+  pass  programme, FEEDBACK 1.00, before: -4.7 to -1.6 dB from off (-6 to +4); 0.00 % of samples beyond half the ceiling (0.1), highest peak -17.8 dBFS
+  pass  programme, FEEDBACK 0.30, after: -1.7 to 0.0 dB from off (-6 to +4); 0.00 % of samples beyond half the ceiling (0.1), highest peak -13.5 dBFS
+  pass  programme, FEEDBACK 0.55, after: -2.5 to 0.6 dB from off (-6 to +4); 0.00 % of samples beyond half the ceiling (0.1), highest peak -12.7 dBFS
+  pass  programme, FEEDBACK 0.80, after: -2.9 to 1.1 dB from off (-6 to +4); 0.00 % of samples beyond half the ceiling (0.1), highest peak -13.5 dBFS
+  pass  programme, FEEDBACK 1.00, after: -5.7 to -0.4 dB from off (-6 to +4); 0.00 % of samples beyond half the ceiling (0.1), highest peak -14.3 dBFS
+  pass  programme, FEEDBACK 0.30, half and half: -2.3 to 1.3 dB from off (-6 to +4); 0.00 % of samples beyond half the ceiling (0.1), highest peak -13.4 dBFS
+  pass  programme, FEEDBACK 0.55, half and half: -1.3 to 2.0 dB from off (-6 to +4); 0.00 % of samples beyond half the ceiling (0.1), highest peak -13.9 dBFS
+  pass  programme, FEEDBACK 0.80, half and half: -1.5 to 1.4 dB from off (-6 to +4); 0.00 % of samples beyond half the ceiling (0.1), highest peak -13.8 dBFS
+  pass  programme, FEEDBACK 1.00, half and half: -3.8 to -0.3 dB from off (-6 to +4); 0.00 % of samples beyond half the ceiling (0.1), highest peak -15.8 dBFS
+44 checks, 0 failed

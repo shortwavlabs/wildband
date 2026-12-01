@@ -1,0 +1,83 @@
+R7 FEEDBACK: seconds to -60 dB at FEEDBACK 0.1 ... 1.0, notes 36, 48, 72, in the gates' configuration
+        as auditioned            modal        note 36:    0.12    0.30    0.84    2.34    6.42   20.82   42.34
+        as auditioned            modal        note 48:    0.12    0.24    0.90    3.48   13.68   48.78  134.53
+        as auditioned            modal        note 72:    0.12    0.24    0.72    3.60   14.88   64.87 684000.00
+        as auditioned            sympathetic  note 36:    6.18    6.72    7.74    8.64    9.84   10.38  106.10
+        as auditioned            sympathetic  note 48:    7.44    8.34    9.00   10.08   10.26   11.70  251.46
+        as auditioned            sympathetic  note 72:    5.88    6.24    7.68    8.40   10.08   11.40   89.14
+        as auditioned            string       note 36:    0.72    0.96    1.86    4.14    8.04   11.16 684000.00
+        as auditioned            string       note 48:    0.72    1.02    2.04    3.54    5.04    6.66 684000.00
+        as auditioned            string       note 72:    0.72    1.08    2.34    2.40    5.10    7.86 684000.00
+        strings damped           modal        note 36:    0.12    0.30    0.84    2.34    6.42   20.82   42.34
+        strings damped           modal        note 48:    0.12    0.24    0.90    3.48   13.68   48.78  134.53
+        strings damped           modal        note 72:    0.12    0.24    0.72    3.60   14.88   64.87 684000.00
+        strings damped           sympathetic  note 36:    0.24    0.54    1.32    3.24    8.64   10.38  106.10
+        strings damped           sympathetic  note 48:    0.24    0.54    1.32    3.36    9.18   11.70  251.46
+        strings damped           sympathetic  note 72:    0.24    0.54    1.26    3.72    9.12   11.40   89.14
+        strings damped           string       note 36:    0.72    0.96    1.86    4.14    8.04   11.16 684000.00
+        strings damped           string       note 48:    0.72    1.02    2.04    3.54    5.04    6.66 684000.00
+        strings damped           string       note 72:    0.72    1.08    2.34    2.40    5.10    7.86 684000.00
+  pass  modal: as auditioned either way
+  pass  modal: at the stop it holds, as auditioned (135 s)
+  pass  sympathetic, strings damped: within a factor of 1.08 of 0.12 e^(6.17 FEEDBACK) seconds at note 48, where that is shorter than its own (1.6)
+  pass  sympathetic: at the stop it holds, as auditioned (251 s)
+  pass  string: as auditioned either way
+  pass  string: at the stop it holds, as auditioned (684000 s)
+  pass  sympathetic: a steady broadcast keeps its level (-0.09 dB)
+        (listed for the owner) sympathetic, 10 dB softer from 3 s on: -5.3 dB below as auditioned in the first second after, -0.1 in the third, -0.1 later
+  pass  sympathetic: 4 s after a 10 dB drop the softer broadcast has its level back (-0.09 dB)
+  pass  sympathetic: no step from it (0.0146, as auditioned 0.0147)
+  pass  sympathetic, damped, strum 1: what rang before is gone (-159.2 dB), a hit is heard (-3.7 dB)
+  pass  sympathetic, damped, strum 2: what rang before is gone (-160.7 dB), a hit is heard (-2.8 dB)
+  pass  sympathetic, damped: its tail stays damped when the model is left (0.0 dB from staying)
+  pass  the choice undone comes back over a fifth of a second, not at once (-61.7 dB in the first 50 ms, -47.9 after 0.3 s)
+R7 DRIFT: position over 60 s
+  pass  as auditioned: the knob is the position, which stays
+  pass  movement: none at 0, wider and faster with the knob (0.22 wide at 0.4, 0.50 at 0.9)
+  pass  a position that moves: around the knob (mean 0.40, 0.24 wide), still at 0
+  pass  kind 1: its cable moves it faster (4.04 times at full depth), slower when negative (0.22), not at all at depth 0
+  pass  kind 1: no steps (0.000217 per 16 samples)
+  pass  kind 2: its cable moves it faster (4.04 times at full depth), slower when negative (0.22), not at all at depth 0
+  pass  kind 2: no steps (0.000233 per 16 samples)
+R7 FEEDBACK: seconds to -60 dB at FEEDBACK 0.1 ... 1.0, notes 36, 48, 72, as played
+        as auditioned            modal        note 36:    0.12    0.30    0.84    1.86    3.30   11.16   39.33
+        as auditioned            modal        note 48:    0.12    0.24    0.84    2.64    8.04   32.04   85.33
+        as auditioned            modal        note 72:    0.12    0.24    0.72    3.06   13.44   58.82  646.95
+        as auditioned            sympathetic  note 36:   12.66   12.48   12.48   15.36   18.84   20.04  662.37
+        as auditioned            sympathetic  note 48:   12.78   10.02   12.48   14.46   18.00   24.90 684000.00
+        as auditioned            sympathetic  note 72:    7.14    6.90    8.94   14.52   13.80    9.30 684000.00
+        as auditioned            string       note 36:    0.72    0.96    1.86    4.14    7.68   10.14  951.42
+        as auditioned            string       note 48:    0.72    1.02    1.98    3.36    4.56    5.70 684000.00
+        as auditioned            string       note 72:    0.72    1.08    2.34    2.58    5.34    8.04 684000.00
+        strings damped           modal        note 36:    0.12    0.30    0.84    1.86    3.30   11.16   39.33
+        strings damped           modal        note 48:    0.12    0.24    0.84    2.64    8.04   32.04   85.33
+        strings damped           modal        note 72:    0.12    0.24    0.72    3.06   13.44   58.82  646.95
+        strings damped           sympathetic  note 36:    0.24    0.60    1.56    4.62   15.96   20.04  662.37
+        strings damped           sympathetic  note 48:    0.24    0.60    1.56    4.62   16.38   24.90 684000.00
+        strings damped           sympathetic  note 72:    0.24    0.60    1.56    4.08   12.84    9.30 684000.00
+        strings damped           string       note 36:    0.72    0.96    1.86    4.14    7.68   10.14  951.42
+        strings damped           string       note 48:    0.72    1.02    1.98    3.36    4.56    5.70 684000.00
+        strings damped           string       note 72:    0.72    1.08    2.34    2.58    5.34    8.04 684000.00
+  pass  modal: as auditioned either way
+  pass  modal: at the stop it holds, as auditioned (85 s)
+        (TARGET NOT MET, listed for the owner) sympathetic, strings damped, as played: within a factor of 1.82 (1.6): the strings ring longer by themselves there
+  pass  sympathetic: at the stop it holds, as auditioned (684000 s)
+  pass  string: as auditioned either way
+  pass  string: at the stop it holds, as auditioned (684000 s)
+  pass  sympathetic: a steady broadcast keeps its level (-0.09 dB)
+        (listed for the owner) sympathetic, 10 dB softer from 3 s on: -5.3 dB below as auditioned in the first second after, -0.1 in the third, -0.1 later
+  pass  sympathetic: 4 s after a 10 dB drop the softer broadcast has its level back (-0.09 dB)
+  pass  sympathetic: no step from it (0.0146, as auditioned 0.0147)
+  pass  sympathetic, damped, strum 1: what rang before is gone (-159.2 dB), a hit is heard (-3.7 dB)
+  pass  sympathetic, damped, strum 2: what rang before is gone (-160.7 dB), a hit is heard (-2.8 dB)
+  pass  sympathetic, damped: its tail stays damped when the model is left (0.0 dB from staying)
+  pass  the choice undone comes back over a fifth of a second, not at once (-61.7 dB in the first 50 ms, -47.9 after 0.3 s)
+R7 DRIFT: position over 60 s
+  pass  as auditioned: the knob is the position, which stays
+  pass  movement: none at 0, wider and faster with the knob (0.22 wide at 0.4, 0.50 at 0.9)
+  pass  a position that moves: around the knob (mean 0.40, 0.24 wide), still at 0
+  pass  kind 1: its cable moves it faster (4.04 times at full depth), slower when negative (0.22), not at all at depth 0
+  pass  kind 1: no steps (0.000217 per 16 samples)
+  pass  kind 2: its cable moves it faster (4.04 times at full depth), slower when negative (0.22), not at all at depth 0
+  pass  kind 2: no steps (0.000233 per 16 samples)
+39 checks, 0 failed
