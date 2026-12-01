@@ -54,7 +54,9 @@ To settle at its own design review: port and parameter IDs, level law, one or tw
 
 **Why:** helps subtle real-world changes become performable without granting outside signals uncontrolled authority.
 
-### 4. Drift-derived organic random modulation — later
+### 4. Drift-derived organic random modulation — two independent generators (owner, 2026-12-01)
+
+Two instances, each with its own state, seed, SPEED, RANGE, OFFSET and MIX and its own outputs; nothing shared. Their ports, parameters and rates go into the [inventory](PORTS-AND-PARAMETERS.md) with their contract ([requirements](MODULATION-AND-PATCH-FIELD.md)). Below: the research they start from.
 
 **Reference concepts:** Field Kit's simple modulation, complemented by Shortwav Labs' own [Drift VCV module](https://github.com/shortwavlabs/vcv-tapestry/blob/main/src/dsp/drif-dsp.h).
 
