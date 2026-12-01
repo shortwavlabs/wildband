@@ -100,7 +100,7 @@ P1-E possible normalled path: RADIO/TUNER â†’ excitation/resonance/corruption â†
 
 [TALORA-inspired/Field Kit research](FIELD-KIT-INSPIRED-UTILITIES.md). Independent depths multiply source before destination-specific mapping; smooth, clamp, unavailable source neutral. Extend one-input policy only with tested mixer/fan-in. Explicit delayed bounded feedback cycles, reliable PANIC, coherent nonblocking snapshots. Compact selected-cable DEPTH rather than bank of knobs. Owner (2026-11-30): patching is promising and worth developing further. Per-cable DEPTH: the prototype interaction is acceptable for demo purposes; its musical effect is not auditioned and nothing is qualified ([record](p0/DEPTH-INTERACTION.md)). Production interaction: P4.
 
-DISSOLVE's place, when the owner has chosen it by ear (P1-R R6), is a normalled path, not a fixed structure: its joints (into DISSOLVE, DISSOLVE into the resonator, the resonator into the mix and ROOM) stay points a cable may break, and no parameter, port ID or saved plugin state names a place (review, 2026-11-30).
+DISSOLVE's selected default topology should not unnecessarily restrict future semi-modular routing (review, 2026-11-30). Proposed for the control-contract review, not decided: the place chosen at P1-R's R6 listening is a normalled path whose joints (into DISSOLVE, DISSOLVE into the resonator, the resonator into the mix and ROOM) a cable may break.
 
 **Exit:** meaningful playable patches, visible cause/effect, recovery, safe live routing.
 
