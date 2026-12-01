@@ -82,7 +82,7 @@ But it is *sensitive*: section 4, RP-21.
 
 ## 4. Gates
 
-On `6f7fef9` (source) and `cf55dac` (tests); evidence in `evidence/`. **Both suites were also run with the engine's defaults set to what is played** ([1048 + 575 checks, 0 failed](evidence/r8-suites-as-played.txt)): the pluck beside the broadcast and the stepped-over centre in both; half and half as the default place too in `wildband_tests` (`wildband_rings_tests` names DISSOLVE's place itself, so there a second run says nothing more). STRIKE response A throughout (section 6).
+On `6f7fef9` (source) and `cf55dac` (tests; the suites of ctest and the headless checks again at `4ae5ec6`); evidence in `evidence/`. **Both suites were also run with the engine's defaults set to what is played** ([1048 + 575 checks, 0 failed](evidence/r8-suites-as-played.txt)): the pluck beside the broadcast and the stepped-over centre in both; half and half as the default place too in `wildband_tests` (`wildband_rings_tests` names DISSOLVE's place itself, so there a second run says nothing more). STRIKE response A throughout (section 6).
 
 | Gate | Status | Result |
 |---|---|---|
@@ -101,7 +101,7 @@ On `6f7fef9` (source) and `cf55dac` (tests); evidence in `evidence/`. **Both sui
 | RP-17 | See below | Every changed test accounted for |
 | RP-19 | **EXCEPTION** (20 named settings, accepted in principle); **the crossing NOT MET** | Below; section 7 |
 | RP-21 | **EXCEPTION** (two named historical cases, accepted on conditions); **one connected case at hold, open** | Below |
-| Suites | PASS | `wildband_tests` 1048, `wildband_rings_tests` 575, state 14, settings 46, general (built AU and VST3, and again the very bundles in `auditions/p1r-r8/plugin`) 104, tuner 28, RECEIVE 38 + 52 (AU as built), ctest 6 of 6; 0 failed |
+| Suites | PASS | `wildband_tests` 1048, `wildband_rings_tests` 575 (570 since section 7: the five lines of the crossing that are not met are listed, no longer counted as checks), state 14, settings 46, general (built AU and VST3, and again the very bundles in `auditions/p1r-r8/plugin`) 104, tuner 28, RECEIVE 38 + 52 (AU as built), ctest 6 of 6; 0 failed |
 | DEPTH interaction | PASS (automatic) | [37 checks](evidence/r8-depth-and-selectors.txt) with real mouse events in the real window: cables, badge, strip, value box, three window sizes; and every entry of the new selectors and the LAB menu |
 
 **RP-17.** Restated: the DISSOLVE level gate (R7's targets replaced by L1 to L4, by the owner's decision); RP-13's settings (what is played, its alternatives); as-played runs now play the pluck beside the broadcast. Retired with what they tested: FILL in RP-19's table, the position that moves, the LAB settings of R7. Added: production, likeNew, quiet, hostile, centreInMotion, dissolveLevels, `wildband_state_check`, the selectors. Nothing else changed.
