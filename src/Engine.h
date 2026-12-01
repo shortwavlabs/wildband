@@ -468,16 +468,17 @@ private:
         ringsP.pluck = c.strum == 1;
     }
 
-    /** LAB: a hit in STRIKE is a rise of its signal through 0.35 after it has been below 0.2, at least 80 ms after the one before. */
+    /** LAB: a hit in STRIKE is a rise of its signal through 0.35 after it has been below 0.2, at least 80 ms after the one before. COUPLE is the
+        master of this cable too: at 0 a hit does nothing (upstream's pluck has one strength, so for it COUPLE is on or off). */
     void strum (float signal, int kind) noexcept
     {
         hitSince += (float) kControlInterval / (float) fs;
         if (signal < 0.2f) hitArmed = true;
-        if (! hitArmed || signal < 0.35f || hitSince < 0.08f) return;
+        if (! hitArmed || signal < 0.35f || hitSince < 0.08f || pt[kCouple] < 0.01f) return;
         hitArmed = false;
         hitSince = 0.0f;
         if (kind == 1) ++ringsP.hits;
-        if (kind == 2) burst = 0.5f * std::min (1.0f, signal);
+        if (kind == 2) burst = 0.5f * pt[kCouple] * std::min (1.0f, signal);
     }
 
     /** Control rate: every modulation is computed here from the knobs, the radio followers and the room. */

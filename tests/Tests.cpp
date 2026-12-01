@@ -621,6 +621,25 @@ void zeroCoupleAndAbsentSources()   // AT-03, AT-06, AT-07
     const float d[] = { -1.0f, 0.5f, -0.3f, 1.0f, -0.8f, 0.2f };
     for (int in = kResPitchIn; in < kNumPorts; ++in) busy.setDepth (busy.cableInto (in), in, d[in - kResPitchIn]);
     CHECK (same (render (plan (audio), off).out, render (plan (busy), off).out));
+    {   // and of what a hit in STRIKE adds (LAB): with COUPLE at 0 a hit does nothing, with COUPLE up it does
+        for (int strum = 1; strum < 3; ++strum)
+        {
+            auto go = [&] (bool cable, float couple)
+            {
+                auto c = loud();
+                c.strum = strum; c.p[kCouple] = couple; c.p[kMix] = 1.0f;
+                c.plan = plan (cable ? with (audio, kRoomActivityOut, kResExciteIn, 1.0f) : audio);
+                Engine e;
+                e.prepare (48000.0);
+                const Buf in = testSource (48000.0, 48000);
+                Buf out;
+                for (int b = 0; b < 100; ++b) { c.room = { 0.0f, b % 25 < 3 ? 1.0f : 0.0f, 0.0f }; const auto y = run (e, Buf (in.begin() + b * 480, in.begin() + (b + 1) * 480), c, 480); out.insert (out.end(), y.begin(), y.end()); }
+                return out;
+            };
+            CHECK (same (go (true, 0.0f), go (false, 0.0f)));
+            CHECK (! same (go (true, 0.8f), go (false, 0.8f)));
+        }
+    }
 
     currentTest = "AT-07 unavailable source stays neutral";
     auto silentRoom = loud();

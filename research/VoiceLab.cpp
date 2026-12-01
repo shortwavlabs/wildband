@@ -156,14 +156,15 @@ void writeWav (const std::string& path, const Stereo& s)
 struct Voice { std::string name, origin, note; size_t memory; std::function<Stereo (const Buf&, const std::vector<EnvFrame>*)> render; };
 
 /** The instrument's engine in one of its modes, with a model and a place for DISSOLVE. WORLD: ROOM LEVEL -> FEEDBACK and ROOM HITS -> STRIKE. */
-Stereo engineRender (const Buf& x, const std::vector<EnvFrame>* world, Mode mode, int model = 0, int dissolve = 0)
+Stereo engineRender (const Buf& x, const std::vector<EnvFrame>* world, Mode mode, int model = 0, int dissolve = 0, int stereo = 0, float driftFrom = -1.0f, float driftTo = -1.0f)
 {
     Engine e;
     e.prepare (fs);
     Controls c;
     for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
     c.p[kMix] = 1.0f; c.p[kLevel] = 0.7071f; c.p[kCouple] = 0.8f; c.p[kFeedback] = 0.62f;      // the voice alone, at unity level
-    c.mode = mode; c.model = model; c.dissolve = dissolve;
+    c.mode = mode; c.model = model; c.dissolve = dissolve; c.stereo = stereo;
+    if (driftFrom >= 0.0f) { c.p[kShape] = 0.8f; c.p[kDrift] = driftFrom; c.p[kCouple] = 0.0f; }      // the modal centre (R6): the silent place is widest with SHAPE high
     Graph g;
     g.connect (kRadioAudioOut, kResAudioIn);
     g.connect (kRoomLevelOut, kResFeedbackIn);
@@ -174,6 +175,7 @@ Stereo engineRender (const Buf& x, const std::vector<EnvFrame>* world, Mode mode
     for (size_t at = 0; at + 64 <= N; at += 64)
     {
         c.room = world != nullptr ? (*world)[at / 64] : EnvFrame {};
+        if (driftFrom >= 0.0f) c.p[kDrift] = driftFrom + (driftTo - driftFrom) * (float) at / (float) N;
         e.process (x.data() + at, x.data() + at, local.data(), out.l.data() + at, out.r.data() + at, 64, c);
     }
     return out;
@@ -279,6 +281,12 @@ int main (int argc, char** argv)
         { "string-dissolve-before", "Rings (Emilie Gillet, MIT), upstream in place; DISSOLVE: WILDBAND", "DISSOLVE before the resonator", RingsVoice::memoryBytes(), [] (const Buf& x, const std::vector<EnvFrame>* w) { return engineRender (x, w, Mode::Engine, 2, 2); } },
         { "string-dissolve-after", "Rings (Emilie Gillet, MIT), upstream in place; DISSOLVE: WILDBAND", "DISSOLVE after the resonator", RingsVoice::memoryBytes(), [] (const Buf& x, const std::vector<EnvFrame>* w) { return engineRender (x, w, Mode::Engine, 2, 3); } },
         { "string-dissolve-both", "Rings (Emilie Gillet, MIT), upstream in place; DISSOLVE: WILDBAND", "half before, half after", RingsVoice::memoryBytes(), [] (const Buf& x, const std::vector<EnvFrame>* w) { return engineRender (x, w, Mode::Engine, 2, 4); } },
+        { "modal-centre-0-upstream", "Rings (Emilie Gillet, MIT), upstream in place", "DRIFT 50 %, SHAPE 80 %", 0, [] (const Buf& x, const std::vector<EnvFrame>* w) { return engineRender (x, w, Mode::Engine, 0, 0, 0, 0.5f, 0.5f); } },
+        { "modal-centre-1-stepped", "Rings (Emilie Gillet, MIT), upstream in place", "DRIFT 50 %, SHAPE 80 %", 0, [] (const Buf& x, const std::vector<EnvFrame>* w) { return engineRender (x, w, Mode::Engine, 0, 0, 1, 0.5f, 0.5f); } },
+        { "modal-centre-2-filled", "Rings (Emilie Gillet, MIT), upstream in place", "DRIFT 50 %, SHAPE 80 %", 0, [] (const Buf& x, const std::vector<EnvFrame>* w) { return engineRender (x, w, Mode::Engine, 0, 0, 2, 0.5f, 0.5f); } },
+        { "modal-sweep-0-upstream", "Rings (Emilie Gillet, MIT), upstream in place", "DRIFT 40 to 60 %, SHAPE 80 %", 0, [] (const Buf& x, const std::vector<EnvFrame>* w) { return engineRender (x, w, Mode::Engine, 0, 0, 0, 0.4f, 0.6f); } },
+        { "modal-sweep-1-stepped", "Rings (Emilie Gillet, MIT), upstream in place", "DRIFT 40 to 60 %, SHAPE 80 %", 0, [] (const Buf& x, const std::vector<EnvFrame>* w) { return engineRender (x, w, Mode::Engine, 0, 0, 1, 0.4f, 0.6f); } },
+        { "modal-sweep-2-filled", "Rings (Emilie Gillet, MIT), upstream in place", "DRIFT 40 to 60 %, SHAPE 80 %", 0, [] (const Buf& x, const std::vector<EnvFrame>* w) { return engineRender (x, w, Mode::Engine, 0, 0, 2, 0.4f, 0.6f); } },
         { "dissolve-alone", "WILDBAND (D2)", "rolling granular delay, no resonator", [] { Dissolve d; d.prepare (fs); return d.memoryBytes(); }(), [] (const Buf& x, const std::vector<EnvFrame>* w) { return engineRender (x, w, Mode::Engine, 0, 1); } },
        #if WILDBAND_LAB_RACK
         { "korupt", "vcv-tapestry, in place (D1)", "as written, Rack SDK types", sizeof (ShortwavDSP::KoruptDSP) + sizeof (ShortwavDSP::KoruptInputStage), koruptRender },

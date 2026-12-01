@@ -18,15 +18,15 @@ models (within 0.13 dB; a single combination can still differ by up to 2.4 dB, D
 
 | Gate | Result |
 |---|---|
-| RP-14, every place: sounds; silence in, exact silence out; bounded at every stop with hostile input; PANIC; nothing kept after deselection; what sounded before it was selected is never heard | 1044 engine checks, 0 failed |
+| RP-14, every place: sounds; silence in, exact silence out; bounded at every stop with hostile input; PANIC; nothing kept after deselection; what sounded before it was selected is never heard | 1048 engine checks, 0 failed |
 | RP-05, after and half-and-half: the echo stands behind the dry sound exactly as it does alone | within 0.004 samples, 5 rates |
 | RP-09, PANIC in all 225 changes of model and place (48 kHz), every seventh at four other rates | exact silence |
 | RP-04, RP-07 with every place, strum and stereo choice | identical for every block size; no allocation |
 | Strum: one pluck per hit; a start or a switch plucks nothing; a tail is not plucked | pass, three models |
 | **RP-21 through DISSOLVE** (cloud, regeneration 0.8): what alias and image become below 19.5 kHz | −97.7 dB or better (the safety clip: −70 dB, R3) |
 | **RP-19** as auditioned | modal: 129 of 625 settings have one channel more than 24 dB below the other (125 of them at position 0.5), and a level step of 36 dB in 0.01 of position. Sympathetic 2.5 dB, string 0.7 dB at worst. Mono sum −3.5 dB at worst, limit −6 |
-| RP-19, step over | 22 settings beyond 24 dB; level step 0.3 dB; width unchanged. **Not met** |
-| RP-19, fill | **4 settings beyond 24 dB (26.5 at worst); not met by those four**, listed below; level step 2.8 dB; width unchanged |
+| RP-19, step over | 22 settings beyond 24 dB; level step 0.3 dB. **Not met** |
+| RP-19, fill | **4 settings beyond 24 dB (26.5 at worst); not met by those four**, listed below; level step 2.8 dB. At the very centre it is mono. (Width away from the centre is unchanged by construction: nothing else is touched. The gate's mean leaves the centre out, as it says, so it measures nothing new) |
 | `wildband_rings_tests` | 329 checks, 0 failed |
 | Deliberate faults | 5, 4 caught; the fifth (DISSOLVE after the resonator always running) is wasteful but erases itself as it goes: nothing to hear |
 
@@ -41,6 +41,7 @@ No change of their normalisation is proposed.
 ## For review
 
 - RP-19 is not met to the letter by either alternative (above).
+- **COUPLE and the strum.** In the first version of this branch (`3802448`) a hit plucked with COUPLE at 0, against AT-06. Found in review before the stop; a test was added, failed, and passes now: COUPLE scales the burst, and for upstream's pluck it is on or off. A negative depth never makes a hit.
 - The strum's thresholds (0.35, 0.2, 80 ms) and the burst (3 ms, 0.5) are first guesses, for listening only.
 - Nothing here decides STRIKE's purpose. Wyrd's activation/excitation belongs to that study and is not built.
 - `WILDBAND_PROFILE` gives an audition build its own settings file, begun as a copy of the owner's and never writing it.
