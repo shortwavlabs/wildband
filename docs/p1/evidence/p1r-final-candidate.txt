@@ -12,7 +12,7 @@ toolchain AppleClang 21.0.0.21000401, macOS 12.0, arm64
 juce d60b7a78030661574a615b586d9325ba7a7fa7dd
 rings f4cfa7697095a28d292bff758beb51deb49b5a86 stmlib e3bd7c9cc00e4364166f9905c0509b6ffd0535ec
 codesign --verify --deep --strict: the four bundles valid (ad hoc). vtool: the four executables minos 12.0 (compilation evidence only; no older macOS was run).
-SHA256SUMS: 98 files whole before and after the runs.
+SHA256SUMS: 98 files whole before the runs and after the last of them.
 
 == plugin
 104 checks, 0 failed
@@ -20,10 +20,9 @@ SHA256SUMS: 98 files whole before and after the runs.
 == state
 14 checks, 0 failed
 
-== settings
+== settings (given tests/fixtures/pre-rings-state/standalone.settings; it takes R7's file from beside it: "saved by R7", 3 checks, pass)
 45 checks, 0 failed
-
-== latency
+I also ran it with R7's file as its argument: 45 checks, 9 failed. That argument is wrong: the check's first part is about the older file. Not a result.
 
 == tests
 1048 checks, 0 failed

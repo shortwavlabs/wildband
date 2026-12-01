@@ -63,7 +63,7 @@ The lines at 48 kHz measure nothing: nothing is converted there.
 
 ## 4. Gates, on the final configuration
 
-Candidate: commit `9a1bb13`, built from nothing, 98 files with their digests; every bundle's seal and build record checked when it was made. The product's code has not changed since `5fc13f2`; what came after are test tools, documents and the build's last signing step. [Digests and every result below](evidence/p1r-final-candidate.txt), run from inside the folder; the folder was whole before and after.
+Candidate: commit `9a1bb13`, built from nothing, 98 files with their digests; every bundle's seal and build record checked when it was made. The product's code has not changed since `5fc13f2`; what came after are test tools, documents and the build's last signing step. [Digests and every result below](evidence/p1r-final-candidate.txt), run from inside the folder (the suites with other defaults and ThreadSanitizer are scratch builds of the same commit); the folder was whole before and after. **The branch's head is the candidate plus documents only** (`git diff --stat 9a1bb13..` lists `docs/` and `README.md`), so `COMMIT` in the folder is `9a1bb13` and not the head.
 
 | Gate | Status | Result |
 |---|---|---|
@@ -73,13 +73,14 @@ Candidate: commit `9a1bb13`, built from nothing, 98 files with their digests; ev
 | RP-06 | PASS | ThreadSanitizer 0 reports, also moving through the modal centre with plucks and damping; control reports 2 |
 | RP-09, RP-10 | PASS | Again at their registered lengths with Organic and the 5 ms crossing: silence as at R8; 15 runs of ten minutes, peak 0.8900, 0 not finite, 0 faults |
 | RP-12, RP-15 | PASS | 104 checks on the very AU and VST3, 14 state, 45 settings: parameters and their order, state 1 to 3 and the standalone's settings, what is saved and restored, and every model, place and mode is the engine's own samples, 0 differ at 44.1, 48 and 96 kHz. Cross-format: the standalone's `Instrument` against the engine, and the plug-in's against the engine, with Held as the control that must differ |
-| RP-16 | PASS | CoreAudio, MiniFuse 1, the candidate's app, machine idle ([figures](evidence/coreaudio-rings-final.md)): worst callback 5.8 % of the period with DISSOLVE off, **6.2 % half and half** (limit 12), **7.3 % with the model switched every second** (limit 20), all at 96 kHz / 32; 28 windows, 0 late callbacks, 0 underruns; the positive control is counted |
+| RP-16 | PASS | CoreAudio, MiniFuse 1, the candidate's app, machine idle ([figures](evidence/coreaudio-rings-final.md)): worst callback 5.8 % of the period with DISSOLVE off, **6.2 % half and half** (limit 12), **7.3 % with the model switched every second** (limit 20), all at 96 kHz / 32; 28 windows, the radio live in all of them (100 %, mean level 0.53 to 0.80), 0 late callbacks, 0 underruns, 0 faults; the positive control is counted |
 | RP-19 | **EXCEPTION**, 20 named settings (accepted); **the crossing: met** | Sections 2 and [R8](RINGS-R8.md), 4 |
 | RP-21 | **EXCEPTION** (registered set, section 3) | Registered: 108 lines, 3 fail. Silence first: 92 lines, 0 fail; the failing line outside them, apart: 0 fail |
 | Reset, PANIC, RECEIVE | PASS | A reset, PANIC or prepare makes a new engine; RECEIVE against the bundles as built 38 + 52 checks; tuner 28 |
 | Latency | Headless PASS; in a host OUTSTANDING | Reported and real latency agree in every headless check; what a host's bounces show is measured by the owner with `tools/latency_onsets.py` (its self-test passes) |
-| DEPTH interaction, real window | **Inconclusive today** | It needs the owner's unlocked screen; its control saw that no event arrived and it counted nothing. Passed at R8 (37 checks); the standalone's window since then has only lost the LAB button. From the candidate's folder: `build/wildband_depth_check_artefacts/Release/wildband_depth_check.app/Contents/MacOS/wildband_depth_check` (a minute, the mouse is its own) |
-| Suites with the engine's defaults set to what is played | One line differs, by design | `wildband_rings_tests` 568, 0 failed. `wildband_tests` 1048, 1 failed: ST-02 wants the back-off above 0.99 a second after a source comes on, as P0 and Held have it; Organic swells in (SR-04): 0.8391 at 0.5 s, **0.9893 at 1 s**, 1.0000 at 2 s. The check is not changed |
+| DEPTH interaction, real window | **NOT RUN on the final window** | Tried: the screen was locked, its own control saw that no event arrived, and it counted nothing. It last passed at R8 (37 checks), **before the LAB left the window**; it has not run since. From the candidate's folder: `build/wildband_depth_check_artefacts/Release/wildband_depth_check.app/Contents/MacOS/wildband_depth_check` (a minute, the mouse is its own) |
+| **ST-02 with the played response** | **NOT MET; exception proposed, not taken** | ST-02 wants the back-off above 0.99 a second after a source comes on (P0's law, which Held keeps: met with the registered defaults). Organic swells in, which SR-04 requires of it: 0.8391 at 0.5 s, **0.9893 at 1 s**, 0.9994 at 1.5, 1.0000 at 2. Proposed: ST-02 stays Held's check, SR-04 is Organic's. The check is not changed |
+| The suites with the engine's defaults set to what is played | That one check apart, PASS | `wildband_rings_tests` 568, 0 failed; `wildband_tests` 1048, 1 failed (ST-02, above) |
 | Rollback | Verified, read-only | 82 of 82 digests; signatures valid; identical to the installed AU (`7168dce8…`) and VST3 (`a5ffbce4…`). `p1r-r6`, `p1r-r7`, `p1r-r8` whole |
 
 ## 5. Also found
@@ -95,5 +96,5 @@ Candidate: commit `9a1bb13`, built from nothing, 98 files with their digests; ev
 | Installing the candidate; identity; `auval`; RECEIVE against the installed AU | **The owner's authorization.** [Procedure](LOGIC-OWNER-CHECKLIST.md), part A: every command from inside the candidate's folder; rollback verified first (checked read-only again on 2026-12-01: 82 of 82 digests, signatures valid, identical to what is installed) |
 | Logic: automation, state, migration of a W3 project, reset on stop, CPU; latency compensation as measured by the host's own bounces; a VST3 host | The owner, parts B to D |
 | The DEPTH check in the real window | An unlocked screen for a minute (section 4) |
-| The proposal of section 3 | Review |
+| RP-21 measured with silence first from now on (section 3); ST-02 as Held's check (section 4) | Review |
 | Merging the stack | Authorization, after the above |
