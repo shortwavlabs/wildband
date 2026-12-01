@@ -1,11 +1,11 @@
 # WILDBAND — R6 listening sheet (about 25 minutes)
 
 **The build:** `auditions/p1r-r6/WILDBAND.app`. It is not installed; the AU, VST3 and app you use are untouched. It keeps its own settings (profile `p1r-r6`, begun as a copy of yours). Rings is the only resonator; its model is the list in the top row.
-Everything below is in the **LAB** menu, except the model. It opens as you know it with DISSOLVE off; with DISSOLVE instead of or before the resonator it is 2.9 and 1.3 dB louder than in your earlier build (that is the matching). Nothing is recorded. Places of DISSOLVE are level-matched on average, so trust the character more than small differences of level.
+Everything below is in the **LAB** menu, except the model. It opens as you know it with DISSOLVE off; with DISSOLVE instead of or before the resonator it is 2.9 and 1.3 dB louder than in your earlier build. Nothing is recorded. Places of DISSOLVE are level-matched on average over the lab's fixtures, with the exceptions below, so trust the character more than differences of level.
 
 The same comparisons as files, matched to −23 dBFS: `auditions/p1r-r6/renders/` (speech-like, percussion, music, static).
 
-Please play your usual stations: one with speech, one with beats, one ambient. FEEDBACK about 55 to 70 %, MIX fully right first, then where you like it.
+Please play your usual stations: one with speech, one with beats, one ambient. FEEDBACK about 55 to 70 %, MIX fully right first, then where you like it. Two level warnings, found after the matching was done: (a) **DISSOLVE instead of the resonator is about 13 dB louder than the resonator on a loud station** (Rings' limiter holds loud stations down; DISSOLVE has none): turn LEVEL down for that one. (b) **FEEDBACK at 100 %** (your saved setting) with DISSOLVE after the resonator or half and half builds up in the sympathetic model with PITCH high and TONE low, to 13 and 15 dB above DISSOLVE off. The output never passes its ceiling, but it saturates. Everywhere else the places are within about 4 dB.
 
 | # | Compare | Please say |
 |---|---|---|

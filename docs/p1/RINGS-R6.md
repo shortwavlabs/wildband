@@ -12,7 +12,7 @@ The listening sheet is [R6-LISTENING.md](R6-LISTENING.md).
 | The modal model with DRIFT centred | as upstream; step over the silent place; fill it | Upstream's right output vanishes there. Step over: the position never enters 0.46 to 0.54. Fill: the right output receives the left one, smoothly, only there |
 
 All three are LAB choices, saved with the settings, not parameters. Defaults: off, nothing, as upstream, so that the build opens as it was auditioned. Places of DISSOLVE are **level-matched**: the wet level of each is the same on average over the lab's four fixtures and the three
-models (within 0.13 dB; a single combination can still differ by up to 2.4 dB, DISSOLVE alone by up to 6).
+models (within 0.13 dB; a single combination can still differ by up to 2.4 dB, DISSOLVE alone by up to 6). **That average does not hold everywhere, found afterwards:** on a loud input (−12 dBFS RMS) DISSOLVE instead of the resonator is 13 dB louder than the resonator, whose own limiter holds it down (before, after and both stay within 4 dB of off); and with FEEDBACK at 1.0, PITCH high and TONE low, the sympathetic strings' steady tones recirculate in DISSOLVE after the resonator and half and half until they are 13 and 15 dB above off (8 to 9 dB at FEEDBACK 0.6). Bounded by the clip in every case. How FEEDBACK should act when both use it is a question for R7.
 
 ## Results
 
@@ -53,11 +53,11 @@ No change of their normalisation is proposed.
 
 ## DISSOLVE's place and the patch field
 
-The place chosen by ear becomes the **normalled path**, not the structure of the instrument (review, 2026-11-30; roadmap P2, curated audio routing). So:
+Review, 2026-11-30: DISSOLVE's selected default topology should not unnecessarily restrict future semi-modular routing. **Proposed** way to keep that (mine, for the control-contract review; not decided): the place chosen by ear becomes the normalled path, not the structure of the instrument (roadmap P2, curated audio routing). So:
 
 - no host parameter, port ID or plugin state names a place. Today it is a LAB setting (`dissolve`, standalone only); the plugin has none, and state version 2 does not carry it;
 - the joints of the normalled path stay points a cable may later break: into DISSOLVE, DISSOLVE into the resonator, the resonator into the mix (and ROOM). New audio ports would carry them; none is added now;
-- at most one new control comes of the listening (plan section 9), and it must mean the same whether or not a cable has broken the path;
+- at most one new control comes of the listening (plan section 9). If that control blends between places, it is a blend on the normalled path, and what it means once a cable has broken the path has to be decided with it;
 - routing that closes a loop (resonator into DISSOLVE into resonator) is delayed and bounded, as P2 says. "Half and half" avoids that with two DISSOLVEs; with cables it would be one.
 
 ## Review of R4 to R6 (2026-11-30)
