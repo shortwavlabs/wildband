@@ -1,0 +1,207 @@
+RP-21, the amended method: the controls behind what fails (scratch programs on the gate at 986505a; 44.1 kHz unless it says otherwise). The half-second window is the last 3 s of the sound.
+
+1. The sustained cases over the limit: products by place and drive, the time course, which part of the conversion difference, scaled, and 12 perturbations of the same spectrum with random phases. (Its last line, one float step on one sample, changed nothing: 1e-8 is below the float spacing there. Not a control.)
+
+after, FEEDBACK 0.80, tuner static (worst -65.4): modal note 60 shape 0.98 tone 0.96 feedback 0.80 drift 0.71, tuner static
+  place 0, LEVEL 1.0, every cable: product -115.2 dB (reference -14.4 dBFS)
+  place 0, default drive at this FEEDBACK: product -137.7 dB (reference -25.8 dBFS)
+  place 2, LEVEL 1.0, every cable: product -134.6 dB (reference -8.9 dBFS)
+  place 2, default drive at this FEEDBACK: product -137.5 dB (reference -28.5 dBFS)
+  place 3, LEVEL 1.0, every cable: product -65.4 dB (reference -16.6 dBFS)
+  place 3, default drive at this FEEDBACK: product -133.7 dB (reference -21.8 dBFS)
+  place 4, LEVEL 1.0, every cable: product -101.3 dB (reference -19.0 dBFS)
+  place 4, default drive at this FEEDBACK: product -134.7 dB (reference -22.1 dBFS)
+  Rings' level after the converter: -11.1 dBFS RMS; what conversion changes there: -138.6 dB of it in the band, -134.3 over everything
+  per half second from the onset, worse channel (dB of the sound): -121 -126 -129 -123 -111 -95 -83 -68 -65 -80 -102 -120 -114 -122 -124 -123
+  the whole difference: -65.4 dB
+  only what of it is above 19.5 kHz: -63.4 dB
+  only what of it is below 19.5 kHz: -74.7 dB
+  the difference times 0.03: -99.8 dB
+  the difference times 0.10: -82.5 dB
+  the difference times 0.30: -80.4 dB
+  the difference times 3.00: -54.0 dB
+  the same spectrum, phases at random, draw 1: -66.3 dB
+  the same spectrum, phases at random, draw 2: -91.4 dB
+  the same spectrum, phases at random, draw 3: -77.4 dB
+  the same spectrum, phases at random, draw 4: -66.5 dB
+  the same spectrum, phases at random, draw 5: -69.2 dB
+  the same spectrum, phases at random, draw 6: -67.5 dB
+  the same spectrum, phases at random, draw 7: -63.3 dB
+  the same spectrum, phases at random, draw 8: -73.5 dB
+  the same spectrum, phases at random, draw 9: -63.7 dB
+  the same spectrum, phases at random, draw 10: -63.0 dB
+  the same spectrum, phases at random, draw 11: -62.7 dB
+  the same spectrum, phases at random, draw 12: -83.2 dB
+  random phases: -91.4 to -62.7, mean -70.6
+  one float step on one sample of the sound: -400.0 dB
+
+after, FEEDBACK 1.00, tuner static (worst -62.6): modal note 60 shape 0.98 tone 0.96 feedback 1.00 drift 0.71, tuner static
+  place 0, LEVEL 1.0, every cable: product -115.2 dB (reference -14.4 dBFS)
+  place 0, default drive at this FEEDBACK: product -138.0 dB (reference -26.0 dBFS)
+  place 2, LEVEL 1.0, every cable: product -133.3 dB (reference -8.9 dBFS)
+  place 2, default drive at this FEEDBACK: product -137.5 dB (reference -29.3 dBFS)
+  place 3, LEVEL 1.0, every cable: product -62.6 dB (reference -16.3 dBFS)
+  place 3, default drive at this FEEDBACK: product -134.4 dB (reference -20.0 dBFS)
+  place 4, LEVEL 1.0, every cable: product -95.6 dB (reference -19.0 dBFS)
+  place 4, default drive at this FEEDBACK: product -127.2 dB (reference -26.5 dBFS)
+  Rings' level after the converter: -11.1 dBFS RMS; what conversion changes there: -138.7 dB of it in the band, -134.3 over everything
+  per half second from the onset, worse channel (dB of the sound): -121 -126 -128 -121 -108 -93 -80 -65 -62 -76 -100 -120 -114 -121 -123 -122
+  the whole difference: -62.6 dB
+  only what of it is above 19.5 kHz: -64.1 dB
+  only what of it is below 19.5 kHz: -93.5 dB
+  the difference times 0.03: -106.6 dB
+  the difference times 0.10: -86.0 dB
+  the difference times 0.30: -74.2 dB
+  the difference times 3.00: -51.8 dB
+  the same spectrum, phases at random, draw 1: -80.1 dB
+  the same spectrum, phases at random, draw 2: -74.4 dB
+  the same spectrum, phases at random, draw 3: -72.2 dB
+  the same spectrum, phases at random, draw 4: -70.3 dB
+  the same spectrum, phases at random, draw 5: -74.8 dB
+  the same spectrum, phases at random, draw 6: -64.1 dB
+  the same spectrum, phases at random, draw 7: -62.3 dB
+  the same spectrum, phases at random, draw 8: -93.8 dB
+  the same spectrum, phases at random, draw 9: -70.9 dB
+  the same spectrum, phases at random, draw 10: -67.8 dB
+  the same spectrum, phases at random, draw 11: -65.3 dB
+  the same spectrum, phases at random, draw 12: -73.7 dB
+  random phases: -93.8 to -62.3, mean -72.5
+  one float step on one sample of the sound: -400.0 dB
+
+half and half, FEEDBACK 1.00, tuner static (worst -74.6): modal note 78 shape 0.22 tone 0.77 feedback 1.00 drift 0.96, tuner static
+  place 0, LEVEL 1.0, every cable: product -120.8 dB (reference -12.7 dBFS)
+  place 0, default drive at this FEEDBACK: product -135.9 dB (reference -25.5 dBFS)
+  place 2, LEVEL 1.0, every cable: product -127.3 dB (reference -13.8 dBFS)
+  place 2, default drive at this FEEDBACK: product -136.9 dB (reference -25.2 dBFS)
+  place 3, LEVEL 1.0, every cable: product -109.9 dB (reference -17.6 dBFS)
+  place 3, default drive at this FEEDBACK: product -126.5 dB (reference -23.5 dBFS)
+  place 4, LEVEL 1.0, every cable: product -74.6 dB (reference -14.9 dBFS)
+  place 4, default drive at this FEEDBACK: product -133.7 dB (reference -25.7 dBFS)
+  Rings' level after the converter: -12.3 dBFS RMS; what conversion changes there: -137.9 dB of it in the band, -100.2 over everything
+  per half second from the onset, worse channel (dB of the sound): -121 -118 -120 -111 -98 -80 -66 -70 -81 -114 -116 -116 -132 -135 -135 -134
+  the whole difference: -74.6 dB
+  only what of it is above 19.5 kHz: -73.3 dB
+  only what of it is below 19.5 kHz: -91.0 dB
+  the difference times 0.03: -106.2 dB
+  the difference times 0.10: -99.3 dB
+  the difference times 0.30: -84.8 dB
+  the difference times 3.00: -64.5 dB
+  the same spectrum, phases at random, draw 1: -75.5 dB
+  the same spectrum, phases at random, draw 2: -95.7 dB
+  the same spectrum, phases at random, draw 3: -85.7 dB
+  the same spectrum, phases at random, draw 4: -90.4 dB
+  the same spectrum, phases at random, draw 5: -82.2 dB
+  the same spectrum, phases at random, draw 6: -81.1 dB
+  the same spectrum, phases at random, draw 7: -84.2 dB
+  the same spectrum, phases at random, draw 8: -85.6 dB
+  the same spectrum, phases at random, draw 9: -84.4 dB
+  the same spectrum, phases at random, draw 10: -86.9 dB
+  the same spectrum, phases at random, draw 11: -70.4 dB
+  the same spectrum, phases at random, draw 12: -97.6 dB
+  random phases: -97.6 to -70.4, mean -85.0
+  one float step on one sample of the sound: -400.0 dB
+
+2. Every failing sustained case by name; the same input perturbation (white, 6e-8 RMS, -134 dB of Rings' level) at 44.1 kHz and at 48 kHz, where nothing is converted; one sample of Rings' output moved to the next float up (no effect at all: not informative either); the near-silent onset cases, with the instrument's own output in that window. (The last twelve columns of a line in the perturbation runs are 12 draws. The draws at -32 dB were not looked into.)
+over: after, modal note 60 shape 0.98 tone 0.96 feedback 0.80 drift 0.71, tuner static: -65.4 dB (reference -16.6 dBFS)
+over: after, modal note 60 shape 0.98 tone 0.96 feedback 0.90 drift 0.71, tuner static: -66.1 dB (reference -16.3 dBFS)
+over: after, modal note 60 shape 0.98 tone 0.96 feedback 1.00 drift 0.71, tuner static: -62.6 dB (reference -16.3 dBFS)
+over: after, modal note 78 shape 0.98 tone 0.96 feedback 0.80 drift 0.71, tuner static: -66.5 dB (reference -16.6 dBFS)
+over: after, modal note 78 shape 0.98 tone 0.96 feedback 1.00 drift 0.71, tuner static: -68.8 dB (reference -17.8 dBFS)
+over: half and half, modal note 78 shape 0.22 tone 0.77 feedback 1.00 drift 0.96, tuner static: -74.6 dB (reference -14.9 dBFS)
+after, FEEDBACK 0.80, 44.1 kHz, an input perturbation, white, -134 dB of Rings' level (6e-8 RMS), 12 draws: -81 -71 -78 -74 -71 -62 -32 -32 -88 -32 -77 -32; mean -60.7
+after, FEEDBACK 1.00, 44.1 kHz, an input perturbation, white, -134 dB of Rings' level (6e-8 RMS), 12 draws: -79 -92 -79 -83 -89 -58 -32 -32 -75 -32 -82 -32; mean -63.7
+half and half, FEEDBACK 1.00, 44.1 kHz, an input perturbation, white, -134 dB of Rings' level (6e-8 RMS), 12 draws: -59 -68 -57 -53 -54 -58 -60 -52 -48 -60 -56 -59; mean -57.0
+after, FEEDBACK 0.80, 48.0 kHz, an input perturbation, white, -134 dB of Rings' level (6e-8 RMS), 12 draws: -80 -74 -73 -71 -82 -83 -75 -74 -79 -76 -74 -69; mean -75.9
+after, FEEDBACK 1.00, 48.0 kHz, an input perturbation, white, -134 dB of Rings' level (6e-8 RMS), 12 draws: -74 -77 -77 -83 -71 -82 -79 -73 -88 -78 -73 -75; mean -77.5
+half and half, FEEDBACK 1.00, 48.0 kHz, an input perturbation, white, -134 dB of Rings' level (6e-8 RMS), 12 draws: -50 -64 -50 -54 -50 -51 -53 -54 -60 -51 -63 -53; mean -54.5
+one sample of Rings' output moved to the next float up, at half a second to five after the onset: -400.0 -400.0 -400.0 -400.0 -400.0 -400.0
+onset, near-silent: modal note 41 structure 0.60, pink, right: reference -147.5, product -147.5 dBFS; the instrument's own output in the window: -400.0 dBFS, its loudest sample 0.00e+00
+onset, near-silent: modal note 90 structure 0.60, pink, left: reference -141.5, product -141.5 dBFS; the instrument's own output in the window: -400.0 dBFS, its loudest sample 0.00e+00
+onset, near-silent: modal note 72 structure 0.64, pink, left: reference -146.1, product -146.1 dBFS; the instrument's own output in the window: -400.0 dBFS, its loudest sample 0.00e+00
+onset, near-silent: modal note 72 structure 0.64, broadcast-like, left: reference -147.1, product -147.1 dBFS; the instrument's own output in the window: -400.0 dBFS, its loudest sample 0.00e+00
+onset, near-silent: modal note 90 structure 0.64, broadcast-like, left: reference -145.7, product -145.7 dBFS; the instrument's own output in the window: -400.0 dBFS, its loudest sample 0.00e+00
+
+3. M4's case: the same with longer silences (worse channel: the larger of the two)
+silence 0.50 s: left -123.7 right -123.4 dB
+silence 0.55 s: left -116.0 right -107.2 dB
+silence 0.60 s: left -116.3 right -106.5 dB
+silence 0.70 s: left -113.6 right -106.7 dB
+silence 0.80 s: left -120.2 right -114.6 dB
+silence 0.90 s: left -120.4 right -122.1 dB
+silence 1.00 s: left -104.4 right -121.6 dB
+silence 1.10 s: left -122.8 right -121.8 dB
+silence 1.25 s: left -124.2 right -122.3 dB
+silence 1.50 s: left -125.7 right -119.6 dB
+silence 1.75 s: left -119.6 right -114.2 dB
+silence 2.00 s: left -127.3 right -120.6 dB
+silence 2.50 s: left -115.0 right -117.8 dB
+silence 3.00 s: left -110.6 right -122.3 dB
+
+4. The two historical cases: is it the reference's boundary?
+note 60, as registered (no silence): reference -50.2 dBFS, product -137.4 dBFS
+note 60, the very same Rings output, 0.5 s of zeros put in front of it (only the reference's boundary changes): reference -50.1 dBFS, product -188.0 dBFS
+note 60, Rings itself given 0.5 s of silence first: reference -50.1 dBFS, product -188.5 dBFS
+note 60, that output from the sound on, no zeros (the boundary of the registered set, Rings settled): reference -50.2 dBFS, product -187.4 dBFS
+  first samples without silence: 0.00e+00 0.00e+00 0.00e+00 0.00e+00 0.00e+00 0.00e+00 -1.76e-02 -5.90e-02 -2.87e-02 -1.17e-02 -4.10e-03 -2.65e-03 -7.64e-03 3.74e-03 3.31e-03
+  loudest of the first 5 ms 1.44e-01, rms of the whole 8.88e-03; with silence, in the silence: loudest 0.00e+00, rms after it 8.84e-03
+note 72, as registered (no silence): reference -61.2 dBFS, product -146.6 dBFS
+note 72, the very same Rings output, 0.5 s of zeros put in front of it (only the reference's boundary changes): reference -61.0 dBFS, product -197.8 dBFS
+note 72, Rings itself given 0.5 s of silence first: reference -61.0 dBFS, product -198.7 dBFS
+note 72, that output from the sound on, no zeros (the boundary of the registered set, Rings settled): reference -61.2 dBFS, product -196.4 dBFS
+  first samples without silence: 0.00e+00 0.00e+00 0.00e+00 0.00e+00 0.00e+00 0.00e+00 -2.22e-02 -4.73e-02 -4.15e-02 -6.09e-02 -4.95e-02 -3.42e-02 -3.66e-03 -7.66e-04 -1.45e-03
+  loudest of the first 5 ms 9.46e-02, rms of the whole 2.37e-03; with silence, in the silence: loudest 0.00e+00, rms after it 2.28e-03
+
+5. M6: the gate with the resampler as it was before R7 (centre 0.485 at all rates), silence first
+  pass  RP-21, silence first, output clip alone, 44.1 kHz, default drive (limit -90): worst -107.5 dB; 0 of 6144 cases fail (3205 relative, 0 near-silent, 2939 at the floor); worst: modal note 72 structure 0.64 brightness 0.88 damping 0.66 position 0.60, impulses, left
+  FAIL  RP-21, silence first, output clip alone, 44.1 kHz, maximum reachable drive (limit -80): worst -65.7 dB; 155 of 6144 cases fail (6105 relative, 0 near-silent, 39 at the floor); worst: modal note 90 structure 0.28 brightness 0.76 damping 0.86 position 0.66, broadcast-like, left
+  pass  RP-21, silence first, output clip alone, 88.2 kHz, default drive (limit -90): worst -110.3 dB; 0 of 6144 cases fail (1158 relative, 0 near-silent, 4986 at the floor); worst: modal note 72 structure 0.89 brightness 0.78 damping 0.85 position 0.44, pink, left
+  FAIL  RP-21, silence first, output clip alone, 88.2 kHz, maximum reachable drive (limit -80): worst -67.9 dB; 90 of 6144 cases fail (6106 relative, 0 near-silent, 38 at the floor); worst: modal note 72 structure 0.89 brightness 0.78 damping 0.85 position 0.44, pink, left
+  pass  RP-21, silence first, output clip alone, 96.0 kHz, default drive (limit -90): worst -110.3 dB; 0 of 6144 cases fail (1020 relative, 0 near-silent, 5124 at the floor); worst: modal note 72 structure 0.89 brightness 0.78 damping 0.85 position 0.44, pink, left
+  FAIL  RP-21, silence first, output clip alone, 96.0 kHz, maximum reachable drive (limit -80): worst -68.2 dB; 91 of 6144 cases fail (6106 relative, 0 near-silent, 38 at the floor); worst: modal note 72 structure 0.89 brightness 0.78 damping 0.85 position 0.44, pink, left
+  pass  RP-21, silence first, output clip alone, 192.0 kHz, default drive (limit -90): worst -110.3 dB; 0 of 6144 cases fail (261 relative, 0 near-silent, 5883 at the floor); worst: modal note 72 structure 0.89 brightness 0.78 damping 0.85 position 0.44, pink, left
+  FAIL  RP-21, silence first, output clip alone, 192.0 kHz, maximum reachable drive (limit -80): worst -68.7 dB; 78 of 6144 cases fail (6098 relative, 0 near-silent, 46 at the floor); worst: modal note 60 structure 0.88 brightness 0.67 damping 0.68 position 0.76, pink, right
+  pass  RP-21, onset, output clip alone, 44.1 kHz, default drive (limit -90): worst -100.4 dB; 0 of 6144 cases fail (2974 relative, 0 near-silent, 3170 at the floor); worst: modal note 90 structure 0.28 brightness 0.76 damping 0.86 position 0.66, pink, left
+  FAIL  RP-21, onset, output clip alone, 44.1 kHz, maximum reachable drive (limit -80): worst -61.0 dB; 224 of 6144 cases fail (5915 relative, 0 near-silent, 229 at the floor); worst: modal note 90 structure 0.28 brightness 0.76 damping 0.86 position 0.66, pink, left
+  pass  RP-21, onset, output clip alone, 88.2 kHz, default drive (limit -90): worst -100.7 dB; 0 of 6144 cases fail (724 relative, 0 near-silent, 5420 at the floor); worst: modal note 60 structure 0.88 brightness 0.67 damping 0.68 position 0.76, pink, right
+  FAIL  RP-21, onset, output clip alone, 88.2 kHz, maximum reachable drive (limit -80): worst -59.6 dB; 165 of 6144 cases fail (5828 relative, 0 near-silent, 316 at the floor); worst: modal note 60 structure 0.88 brightness 0.67 damping 0.68 position 0.76, pink, right
+  pass  RP-21, onset, output clip alone, 96.0 kHz, default drive (limit -90): worst -100.7 dB; 0 of 6144 cases fail (654 relative, 0 near-silent, 5490 at the floor); worst: modal note 60 structure 0.88 brightness 0.67 damping 0.68 position 0.76, pink, right
+  FAIL  RP-21, onset, output clip alone, 96.0 kHz, maximum reachable drive (limit -80): worst -61.5 dB; 161 of 6144 cases fail (5817 relative, 0 near-silent, 327 at the floor); worst: modal note 60 structure 0.88 brightness 0.67 damping 0.68 position 0.76, pink, right
+  pass  RP-21, onset, output clip alone, 192.0 kHz, default drive (limit -90): worst -100.7 dB; 0 of 6144 cases fail (340 relative, 0 near-silent, 5804 at the floor); worst: modal note 60 structure 0.88 brightness 0.67 damping 0.68 position 0.76, pink, right
+  FAIL  RP-21, onset, output clip alone, 192.0 kHz, maximum reachable drive (limit -80): worst -60.9 dB; 154 of 6144 cases fail (5685 relative, 0 near-silent, 459 at the floor); worst: modal note 60 structure 0.88 brightness 0.67 damping 0.68 position 0.76, pink, right
+  pass  RP-21, silence first, DISSOLVE alone, 44.1 kHz, default drive (limit -90): worst -117.8 dB; 0 of 6144 cases fail (3490 relative, 0 near-silent, 2654 at the floor); worst: string note 60 structure 0.48 brightness 0.02 damping 0.99 position 0.62, pink, right
+  pass  RP-21, silence first, DISSOLVE alone, 44.1 kHz, maximum reachable drive (limit -80): worst -83.1 dB; 0 of 6144 cases fail (6118 relative, 0 near-silent, 26 at the floor); worst: modal note 60 structure 0.64 brightness 0.88 damping 0.66 position 0.60, pink, left
+  pass  RP-21, silence first, DISSOLVE alone, 88.2 kHz, default drive (limit -90): worst -123.7 dB; 0 of 6144 cases fail (2052 relative, 0 near-silent, 4092 at the floor); worst: string note 60 structure 0.48 brightness 0.02 damping 0.99 position 0.62, pink, left
+  pass  RP-21, silence first, DISSOLVE alone, 88.2 kHz, maximum reachable drive (limit -80): worst -90.1 dB; 0 of 6144 cases fail (6116 relative, 0 near-silent, 28 at the floor); worst: modal note 72 structure 0.05 brightness 0.83 damping 0.45 position 0.82, impulses, right
+  pass  RP-21, silence first, DISSOLVE alone, 96.0 kHz, default drive (limit -90): worst -124.0 dB; 0 of 6144 cases fail (1960 relative, 0 near-silent, 4184 at the floor); worst: string note 60 structure 0.48 brightness 0.02 damping 0.99 position 0.62, pink, right
+  pass  RP-21, silence first, DISSOLVE alone, 96.0 kHz, maximum reachable drive (limit -80): worst -89.8 dB; 0 of 6144 cases fail (6117 relative, 0 near-silent, 27 at the floor); worst: modal note 72 structure 0.05 brightness 0.83 damping 0.45 position 0.82, impulses, right
+  pass  RP-21, silence first, DISSOLVE alone, 192.0 kHz, default drive (limit -90): worst -126.9 dB; 0 of 6144 cases fail (1009 relative, 0 near-silent, 5135 at the floor); worst: string note 60 structure 0.48 brightness 0.02 damping 0.99 position 0.62, pink, right
+  pass  RP-21, silence first, DISSOLVE alone, 192.0 kHz, maximum reachable drive (limit -80): worst -90.4 dB; 0 of 6144 cases fail (6116 relative, 0 near-silent, 28 at the floor); worst: modal note 72 structure 0.05 brightness 0.83 damping 0.45 position 0.82, impulses, right
+  FAIL  RP-21, onset, DISSOLVE alone, 44.1 kHz, default drive (limit -90): worst -78.6 dB; 5 of 6144 cases fail (0 relative, 183 near-silent, 5961 at the floor); worst: modal note 90 structure 0.60 brightness 0.92 damping 0.96 position 0.50, pink, left (near-silent)
+  pass  RP-21, onset, DISSOLVE alone, 44.1 kHz, maximum reachable drive (limit -80): worst -86.5 dB; 0 of 6144 cases fail (4222 relative, 20 near-silent, 1902 at the floor); worst: modal note 60 structure 0.59 brightness 0.71 damping 0.10 position 0.79, sweep, right (near-silent)
+  pass  RP-21, onset, DISSOLVE alone, 88.2 kHz, default drive (limit -90): worst -400.0 dB; 0 of 6144 cases fail (0 relative, 0 near-silent, 6144 at the floor); worst: 
+  pass  RP-21, onset, DISSOLVE alone, 88.2 kHz, maximum reachable drive (limit -80): worst -118.9 dB; 0 of 6144 cases fail (1855 relative, 0 near-silent, 4289 at the floor); worst: modal note 60 structure 0.28 brightness 0.91 damping 0.17 position 0.89, pink, right
+  pass  RP-21, onset, DISSOLVE alone, 96.0 kHz, default drive (limit -90): worst -400.0 dB; 0 of 6144 cases fail (0 relative, 0 near-silent, 6144 at the floor); worst: 
+  pass  RP-21, onset, DISSOLVE alone, 96.0 kHz, maximum reachable drive (limit -80): worst -108.6 dB; 0 of 6144 cases fail (1642 relative, 1 near-silent, 4501 at the floor); worst: modal note 72 structure 0.60 brightness 0.92 damping 0.96 position 0.50, sweep, right (near-silent)
+  pass  RP-21, onset, DISSOLVE alone, 192.0 kHz, default drive (limit -90): worst -109.6 dB; 0 of 6144 cases fail (0 relative, 1 near-silent, 6143 at the floor); worst: modal note 41 structure 0.60 brightness 0.92 damping 0.96 position 0.50, impulses, left (near-silent)
+  pass  RP-21, onset, DISSOLVE alone, 192.0 kHz, maximum reachable drive (limit -80): worst -117.4 dB; 0 of 6144 cases fail (1027 relative, 0 near-silent, 5117 at the floor); worst: modal note 60 structure 0.28 brightness 0.91 damping 0.17 position 0.89, pink, right
+  pass  RP-21, silence first, connected, DISSOLVE 4, 44.1 kHz, default drive (limit -90): worst -99.3 dB; 0 of 1920 cases fail (997 relative, 0 near-silent, 923 at the floor); worst: sympathetic note 78 shape 0.88 tone 0.67 feedback 0.55 drift 0.76, pink, left
+  pass  RP-21, silence first, connected, DISSOLVE 4, 44.1 kHz, LEVEL 1.0, long drive (limit -80): worst -86.2 dB; 0 of 1920 cases fail (1477 relative, 60 near-silent, 383 at the floor); worst: string note 72 shape 0.98 tone 0.96 feedback 0.80 drift 0.71, broadcast-like, left
+  pass  RP-21, silence first, connected, DISSOLVE 4, 48.0 kHz, default drive (limit -90): worst -400.0 dB; 0 of 1920 cases fail (0 relative, 0 near-silent, 1920 at the floor); worst: 
+  pass  RP-21, silence first, connected, DISSOLVE 4, 48.0 kHz, LEVEL 1.0, long drive (limit -80): worst -400.0 dB; 0 of 1920 cases fail (0 relative, 0 near-silent, 1920 at the floor); worst: 
+  pass  RP-21, silence first, connected, DISSOLVE 4, 88.2 kHz, default drive (limit -90): worst -104.7 dB; 0 of 1920 cases fail (740 relative, 0 near-silent, 1180 at the floor); worst: sympathetic note 78 shape 0.56 tone 0.07 feedback 0.55 drift 0.76, sweep, left
+  pass  RP-21, silence first, connected, DISSOLVE 4, 88.2 kHz, LEVEL 1.0, long drive (limit -80): worst -84.3 dB; 0 of 1920 cases fail (1360 relative, 54 near-silent, 506 at the floor); worst: modal note 60 shape 0.88 tone 0.67 feedback 0.80 drift 0.76, pink, right
+  pass  RP-21, silence first, connected, DISSOLVE 4, 96.0 kHz, default drive (limit -90): worst -104.9 dB; 0 of 1920 cases fail (754 relative, 0 near-silent, 1166 at the floor); worst: sympathetic note 78 shape 0.56 tone 0.07 feedback 0.55 drift 0.76, sweep, left
+  pass  RP-21, silence first, connected, DISSOLVE 4, 96.0 kHz, LEVEL 1.0, long drive (limit -80): worst -87.9 dB; 0 of 1920 cases fail (1347 relative, 57 near-silent, 516 at the floor); worst: modal note 78 shape 0.98 tone 0.96 feedback 0.80 drift 0.71, tuner static, right
+  pass  RP-21, silence first, connected, DISSOLVE 4, 192.0 kHz, default drive (limit -90): worst -107.9 dB; 0 of 1920 cases fail (455 relative, 0 near-silent, 1465 at the floor); worst: sympathetic note 78 shape 0.56 tone 0.07 feedback 0.55 drift 0.76, sweep, left
+  pass  RP-21, silence first, connected, DISSOLVE 4, 192.0 kHz, LEVEL 1.0, long drive (limit -80): worst -86.3 dB; 0 of 1920 cases fail (1261 relative, 54 near-silent, 605 at the floor); worst: modal note 60 shape 0.88 tone 0.67 feedback 0.80 drift 0.76, broadcast-like, right
+  pass  RP-21, onset, connected, DISSOLVE 4, 44.1 kHz, default drive (limit -90): worst -109.3 dB; 0 of 1920 cases fail (533 relative, 0 near-silent, 1387 at the floor); worst: modal note 78 shape 0.20 tone 0.79 feedback 0.55 drift 0.29, broadcast-like, left
+  pass  RP-21, onset, connected, DISSOLVE 4, 44.1 kHz, LEVEL 1.0, long drive (limit -80): worst -84.4 dB; 0 of 1920 cases fail (1176 relative, 0 near-silent, 744 at the floor); worst: modal note 78 shape 0.20 tone 0.79 feedback 0.91 drift 0.29, broadcast-like, left
+  pass  RP-21, onset, connected, DISSOLVE 4, 48.0 kHz, default drive (limit -90): worst -400.0 dB; 0 of 1920 cases fail (0 relative, 0 near-silent, 1920 at the floor); worst: 
+  pass  RP-21, onset, connected, DISSOLVE 4, 48.0 kHz, LEVEL 1.0, long drive (limit -80): worst -400.0 dB; 0 of 1920 cases fail (0 relative, 0 near-silent, 1920 at the floor); worst: 
+  pass  RP-21, onset, connected, DISSOLVE 4, 88.2 kHz, default drive (limit -90): worst -116.3 dB; 0 of 1920 cases fail (234 relative, 0 near-silent, 1686 at the floor); worst: modal note 78 shape 0.20 tone 0.79 feedback 0.55 drift 0.29, pink, left
+  pass  RP-21, onset, connected, DISSOLVE 4, 88.2 kHz, LEVEL 1.0, long drive (limit -80): worst -94.1 dB; 0 of 1920 cases fail (917 relative, 0 near-silent, 1003 at the floor); worst: modal note 72 shape 0.22 tone 0.77 feedback 0.80 drift 0.96, pink, left
+  pass  RP-21, onset, connected, DISSOLVE 4, 96.0 kHz, default drive (limit -90): worst -115.0 dB; 0 of 1920 cases fail (181 relative, 0 near-silent, 1739 at the floor); worst: modal note 60 shape 0.20 tone 0.79 feedback 0.55 drift 0.29, pink, left
+  pass  RP-21, onset, connected, DISSOLVE 4, 96.0 kHz, LEVEL 1.0, long drive (limit -80): worst -91.8 dB; 0 of 1920 cases fail (918 relative, 0 near-silent, 1002 at the floor); worst: modal note 60 shape 0.20 tone 0.79 feedback 0.91 drift 0.29, pink, left
+  pass  RP-21, onset, connected, DISSOLVE 4, 192.0 kHz, default drive (limit -90): worst -112.3 dB; 0 of 1920 cases fail (86 relative, 0 near-silent, 1834 at the floor); worst: modal note 60 shape 0.88 tone 0.67 feedback 0.55 drift 0.76, pink, right
+  pass  RP-21, onset, connected, DISSOLVE 4, 192.0 kHz, LEVEL 1.0, long drive (limit -80): worst -89.1 dB; 0 of 1920 cases fail (818 relative, 0 near-silent, 1102 at the floor); worst: modal note 60 shape 0.88 tone 0.67 feedback 0.80 drift 0.76, pink, right
+52 checks, 9 failed

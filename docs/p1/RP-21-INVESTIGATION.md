@@ -161,3 +161,42 @@ the registered signals start at full level at their first sample, where the line
 
 **Sustained feedback.** Connected as played, with hits and cables, and DISSOLVE *before, after* and *half and half* (the registered connected set has off and half and half; the other two are offered and feed back): three models; notes 41, 60, 78; the first four registered settings; pink noise, the broadcast-like signal, tuner static; 44.1, 88.2, 96, 192 kHz; both channels. 0.5 s of silence, 6 s of sound, 3 s of silence. Default drive with FEEDBACK at its default 0.55 (limit −90); maximum drive with every radio control cabled and FEEDBACK 0.8, 0.9 and 1.0, where it holds (limit −80). Two windows: the last 3 s of the sound (settled), and the last 2.5 s of the silence (what the loop carries). And long: the half-and-half and after places, FEEDBACK 1.0, note 60, the first setting, pink noise, three models, four rates, 30 s of sound, the last 10 s measured (limit −80).
 
+## Results with the amended method (2026-12-01)
+
+The gate at `986505a`, the product's code as in the candidate `9a1bb13` (src unchanged). [All 333 lines](evidence/rp21-gate-amended.txt), [controls](evidence/rp21-amended-controls.txt). **The registered inventory, 108 lines: 0 fail. Of the checks added with the amendment, 9 fail; none is excepted here, all are for review.**
+
+| Part | Lines | Fail | Worst |
+|---|---|---|---|
+| The registered inventory with silence first, production | 56 | **0** | Clip at 6.2 dBFS RMS −86.6 (limit −80); DISSOLVE after the resonator −102.2; connected as played −94.1, hits and cables −92.8 |
+| The same, redundant and historical (synthetic clip level, R6's loop, centre as upstream, gates' defaults) | 52 | **0** | −83.5; −103.6; −95.3 |
+| Onset | 108 | **4** | Below |
+| Sustained feedback, settled / carried on / held 30 s | 48 / 48 / 8 | **4 / 0 / 0** | Below |
+| The method, M1 to M5 and M7 | 13 | **1** (M4, one case) | Below |
+| M6, the gate can fail (the resampler as before R7, scratch copy) | 52 | **9, as it must** | The four clip lines that failed registered fail again, the same worst (−65.7 to −68.7), and their four onsets (−59.6 to −61.5). The other two that failed registered (DISSOLVE alone at default drive, and the connected one) do not fail any more: the reference's boundary is what failed them. So "at least those" holds for 4 of the 6; one onset line of DISSOLVE (5 cases) is of the kind explained below |
+
+The registered set without silence was run again with the changed gate: 108 lines, 3 failed, **identical line for line** to [what is on record](evidence/rp21-gate-final.txt).
+
+**Onset, what fails** (44.1 kHz only). *Three lines, 13 cases* of DISSOLVE at default drive, near-silent class, −139.8 to −147.5 dBFS against −150: in that window the instrument's own output is **exact silence** (DISSOLVE has not begun to sound; loudest sample 0); what is measured is the reference alone, whose linear-phase filter rings before the onset and through DISSOLVE's delay. *One line, one case*: the output clip at +11.7 dBFS RMS, −79.9 against −80: a real product of conversion at Rings' loudest attack (reference −4.9 dBFS, product −84.7), at a level that only DISSOLVE alone reaches, where nothing is converted; at what is played with Rings in the path (5.8) it is −83.2, at 6.2 −82.9.
+
+**Sustained feedback, what fails** (44.1 kHz only; modal, tuner static, LEVEL 1.0, COUPLE 1.0, every cable):
+
+| DISSOLVE | Setting | FEEDBACK | dB (limit −80) |
+|---|---|---|---|
+| After | note 60, shape 0.98, tone 0.96, drift 0.71 | 0.80 / 0.90 / 1.00 | **−65.4 / −66.1 / −62.6** |
+| After | note 78, same | 0.80 / 1.00 | **−66.5 / −68.8** |
+| Half and half | note 78, shape 0.22, tone 0.77, drift 0.96 | 1.00 | **−74.6** |
+
+What was established about them:
+1. Conversion's own difference at Rings' output is −134 to −139 dB of it. The product begins at −121 dB, grows by 12 to 15 dB a half second, is at its largest about four seconds after the onset, and dies away again: a second and a half later it is at −120. (The 30 s runs, with another setting and pink noise, are at −106.8 or lower.)
+2. The difference matters in proportion (a tenth of it: −82; three times: −54) and its part above 19.5 kHz is most of it.
+3. **Equally large perturbations do as much.** Twelve of the same spectrum with random phases: −62.7 to −91.4 (conversion: −65.4) at FEEDBACK 0.8; −62.3 to −93.8 (−62.6) at 1.0; half and half −70.4 to −97.6 (−74.6). **At 48 kHz, where nothing is converted at all, a perturbation of the input of the same size does it too:** −69 to −83 in the first, −50 to −64 in the third.
+4. Nothing else in the same settings shows it: in the first two cases DISSOLVE off, before and half and half are at −95 to −135 dB, in the third off, before and after at −109 to −127, and at default drive all of them at −126 to −138.
+
+So the loop after the resonator, with everything open and tuner static, amplifies whatever tiny difference it is given by some 60 to 70 dB for a few seconds, whether a converter makes that difference or not. **That is what the controls show. They do not show that conversion contributes nothing**, and no control says whether the two runs can be told apart by ear. These four lines stay failures. They are the first measurement of the *after* place, which the registered connected set did not have (it has off and half and half), although the same loop in isolation passes.
+
+**M4:** the connected case at hold reads −123.4 dB with half a second of silence and −104.4 with a second (30 dB margin wanted: −110). M7 isolates the boundary: −133 dB with 0.5 s, −40 in the control without. Fourteen other silences between 0.5 and 3 s scatter from −104 to −127 without a trend: another draw of the loop's random numbers. The margin was my criterion, and it was too tight for this case; it is not changed.
+
+**A correction to what P1R-FINAL said of the two historical cases.** "The records begin with the sound at full level" is not it for them: Rings' *own first block after a reset* is loud (peak 0.14 against 0.009 RMS), and it is at the first samples of the record. Zeros in front of the very same Rings output, nothing else changed, take the two cases from −137.4 and −146.6 dBFS to −188.0 and −197.8. The cause is the reference's boundary, as said; the edge is Rings' start, not the input.
+
+**Not covered.** The amended method says nothing about ROOM, Korupt or feedback routing, which do not exist; they register their operating range first and run the same parts, onset and sustained feedback included.
+

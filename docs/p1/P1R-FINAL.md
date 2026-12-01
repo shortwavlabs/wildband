@@ -1,6 +1,6 @@
 # WILDBAND — P1-R: the final configuration, its qualification, and what is outstanding
 
-On `p1/r8-convergence` (PR #38), after the owner's acceptance ([R8 review](OWNER-R8-REVIEW.md)). **Stopped before installing; not merged.** How it came about, and every figure that stands behind a decision: [R8's record](RINGS-R8.md), of which this is the end. Candidate: `auditions/p1r-candidate` (section 4). `auditions/p1r-r6`, `p1r-r7` and `p1r-r8` unchanged.
+On `p1/r8-convergence` (PR #38), after the owner's acceptance ([R8 review](OWNER-R8-REVIEW.md)). **Reviewed and accepted for development installation, 2026-12-01 ([decisions](OWNER-P1R-REVIEW.md)); installed (section 7); stopped for the owner's host tests. Not merged.** Sections 1 to 6 are as they were before that review, except where a line says so. How it came about, and every figure that stands behind a decision: [R8's record](RINGS-R8.md), of which this is the end. Candidate: `auditions/p1r-candidate` (section 4). `auditions/p1r-r6`, `p1r-r7` and `p1r-r8` unchanged.
 
 ## 1. What is played, the same in the standalone, the AU and the VST3
 
@@ -59,7 +59,7 @@ The lines at 48 kHz measure nothing: nothing is converted there.
 **Disposition.** The registered set, its definitions and its failing lines stay as they are, as registered. Thresholds unchanged, for everything and for future processors.
 - The two historical cases: accepted exceptions of the registered measurement, as reviewed; now also explained.
 - The connected line at hold: an exception of the registered measurement *for that one named case* (modal, note 78, sweep, half and half, 44.1 kHz, LEVEL 1.0, FEEDBACK at the stop with a cable, the radio's cable in PITCH), on the evidence of points 1 to 4. It is not an exception for regeneration in general: with silence first, the same configurations meet the threshold and are held to it.
-- **Proposed for review:** from here on RP-21 is measured with half a second of silence before every signal, the rest as registered. It is the registered rule for feedback paths (measured "after the loop has settled") carried out. Not adopted by me after a failure.
+- **Proposed for review, and since adopted by it (2026-12-01):** from here on RP-21 is measured with half a second of silence before every signal, the rest as registered. The amendment, the whole inventory run with it, onsets and sustained feedback: [RP-21](RP-21-INVESTIGATION.md), "Amendment of the method" and "Results". The results there also correct point 3 above for the two historical cases (the loud edge is Rings' own first block after a reset, not the input) and **report new failures**, in the *after* place above all, which the registered connected set does not have.
 
 ## 4. Gates, on the final configuration
 
@@ -78,8 +78,8 @@ Candidate: commit `9a1bb13`, built from nothing, 98 files with their digests; ev
 | RP-21 | **EXCEPTION** (registered set, section 3) | Registered: 108 lines, 3 fail. Silence first: 92 lines, 0 fail; the failing line outside them, apart: 0 fail |
 | Reset, PANIC, RECEIVE | PASS | A reset, PANIC or prepare makes a new engine; RECEIVE against the bundles as built 38 + 52 checks; tuner 28 |
 | Latency | Headless PASS; in a host OUTSTANDING | Reported and real latency agree in every headless check; what a host's bounces show is measured by the owner with `tools/latency_onsets.py` (its self-test passes) |
-| DEPTH interaction, real window | **NOT RUN on the final window** | Tried: the screen was locked, its own control saw that no event arrived, and it counted nothing. It last passed at R8 (37 checks), **before the LAB left the window**; it has not run since. From the candidate's folder: `build/wildband_depth_check_artefacts/Release/wildband_depth_check.app/Contents/MacOS/wildband_depth_check` (a minute, the mouse is its own) |
-| **ST-02 with the played response** | **NOT MET; exception proposed, not taken** | ST-02 wants the back-off above 0.99 a second after a source comes on (P0's law, which Held keeps: met with the registered defaults). Organic swells in, which SR-04 requires of it: 0.8391 at 0.5 s, **0.9893 at 1 s**, 0.9994 at 1.5, 1.0000 at 2. Proposed: ST-02 stays Held's check, SR-04 is Organic's. The check is not changed |
+| DEPTH interaction, real window | **PASS on the final window, 2026-12-01 (section 7): 33 of 33.** Before that: | Tried: the screen was locked, its own control saw that no event arrived, and it counted nothing. It last passed at R8 (37 checks), **before the LAB left the window**; it has not run since. From the candidate's folder: `build/wildband_depth_check_artefacts/Release/wildband_depth_check.app/Contents/MacOS/wildband_depth_check` (a minute, the mouse is its own) |
+| **ST-02 with the played response** | **NOT MET as it was run. Review, 2026-12-01: ST-02 is Held's own criterion; Organic answers to SR-04 and the shared requirements** | ST-02 wants the back-off above 0.99 a second after a source comes on (P0's law, which Held keeps: met with the registered defaults). Organic swells in, which SR-04 requires of it: 0.8391 at 0.5 s, **0.9893 at 1 s**, 0.9994 at 1.5, 1.0000 at 2. The check is not changed; the result stays on record |
 | The suites with the engine's defaults set to what is played | That one check apart, PASS | `wildband_rings_tests` 568, 0 failed; `wildband_tests` 1048, 1 failed (ST-02, above) |
 | Rollback | Verified, read-only | 82 of 82 digests; signatures valid; identical to the installed AU (`7168dce8…`) and VST3 (`a5ffbce4…`). `p1r-r6`, `p1r-r7`, `p1r-r8` whole |
 
@@ -93,8 +93,26 @@ Candidate: commit `9a1bb13`, built from nothing, 98 files with their digests; ev
 
 | What | Needs |
 |---|---|
-| Installing the candidate; identity; `auval`; RECEIVE against the installed AU | **The owner's authorization.** [Procedure](LOGIC-OWNER-CHECKLIST.md), part A: every command from inside the candidate's folder; rollback verified first (checked read-only again on 2026-12-01: 82 of 82 digests, signatures valid, identical to what is installed) |
-| Logic: automation, state, migration of a W3 project, reset on stop, CPU; latency compensation as measured by the host's own bounces; a VST3 host | The owner, parts B to D |
-| The DEPTH check in the real window | An unlocked screen for a minute (section 4) |
-| RP-21 measured with silence first from now on (section 3); ST-02 as Held's check (section 4) | Review |
+| Installing the candidate; identity; `auval`; RECEIVE against the installed AU | **Done, section 7.** [Procedure](LOGIC-OWNER-CHECKLIST.md), part A: every command from inside the candidate's folder; rollback verified first (checked read-only again on 2026-12-01: 82 of 82 digests, signatures valid, identical to what is installed) |
+| Logic: automation, state, migration of a W3 project, reset on stop, CPU; latency compensation as measured by the host's own bounces; a VST3 host | The owner: [sheet](HOST-OWNER-TEST.md) |
+| The DEPTH check in the real window | **Done, section 7** |
+| RP-21 measured with silence first from now on (section 3); ST-02 as Held's check (section 4) | **Decided** ([review](OWNER-P1R-REVIEW.md)) |
+| RP-21's failures under the amended method: sustained feedback in the *after* place (5 cases) and half and half (1 case), onset (14 cases), M4 | Review |
 | Merging the stack | Authorization, after the above |
+
+## 7. Installed for development (part A), 2026-12-01
+
+Authorized by the owner's review of the same day; done with the candidate's own tools and fixtures, nothing rebuilt. [Every result](evidence/p1r-installed.txt).
+
+| | |
+|---|---|
+| Before | No host running, neither installed bundle in use; candidate whole (98 of 98 digests), commit, identity and strict signatures as expected; rollback whole (82 of 82), valid, identical to what was installed |
+| Replaced | Only the AU and the VST3 (the older two, `7cb9a55`, are in the Trash, and in `auditions/w3-final`) |
+| Installed identity | **Both match the candidate byte for byte**: AU `cd137ffb…`, VST3 `45bf8c83…`, commit `9a1bb13`; the running `auval` had the installed file mapped |
+| `auval -strict` | **Succeeded**; 10 passes, no warning, no failure |
+| RECEIVE, installed AU | 38 + 52 checks, 0 failed. RX-21: 0 connections from `auval`, which runs no message loop, so that zero by itself proves nothing |
+| Installed AU and VST3, headless | 104 checks, 0 failed, through the registry and again by path; state 14; latency tool's self-test; RP-05's lines in the evidence |
+| DEPTH and selectors, final window | Started from a shell: 33 checks, 4 failed, all the selectors' menus. Started as an app and in front from start to end (recorded): **33 of 33**. That the menus need the app in front is how JUCE behaves; that the first run's was not is inferred |
+| After | The candidate's folder whole |
+
+Not done, and not claimed: any host. The two that are on this Mac (Logic Pro 13.0, Live 12 Suite) are the owner's: [sheet](HOST-OWNER-TEST.md). Headless latency says what the plug-in reports and that its sound is that late; what a host does with it is measured there, and **inconclusive if the measurement cannot tell**.
