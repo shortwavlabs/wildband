@@ -65,6 +65,11 @@ Review, 2026-11-30: DISSOLVE's selected default topology should not unnecessaril
 RP-08's revised measurement is accepted. FEEDBACK's range and STRIKE's audible effectiveness stay open (R7, and STRIKE's own study). RP-19 stays open until the listening and the registered fixture's result are weighed together. RP-21: [investigated](RP-21-INVESTIGATION.md), criterion and mitigation proposed. Still outstanding:
 real-host automation and latency compensation, device timing (RP-16), the DEPTH interaction, installed AU and `auval`.
 
+## Review of PR #35 at `20030c7` (2026-11-30)
+
+The audition build stays as it is; the owner listens before any further production DSP change. RP-19 stays open: if FILL is preferred, a focused comparison of the current and a wider fill follows, with character measured on a position sweep dense enough to see the affected region; a structure-dependent width only if fixed widths prove insufficient.
+RP-21's thresholds are accepted and frozen and the resampler configuration is approved for after the listening ([RP-21](RP-21-INVESTIGATION.md)). DISSOLVE's build-up and the clip's intrinsic aliasing go to the gain-staging investigation in R7 ([plan](RINGS-PRODUCTION-PLAN.md), section 12).
+
 ## For review
 
 - RP-19 is not met to the letter by either alternative (above).
