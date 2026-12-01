@@ -1,6 +1,6 @@
 # WILDBAND — P1-R R6: DISSOLVE's place, strum, the modal centre: for the owner's ears
 
-Branch `p1/r6-dissolve`, on `p1/r5-model`. [Plan](RINGS-PRODUCTION-PLAN.md) sections 7, 9 and 11. **The work stops here for the owner's listening.** A draft: not merged, not installed. Nobody has listened to it.
+Branch `p1/r6-dissolve`, on `p1/r5-model`. [Plan](RINGS-PRODUCTION-PLAN.md) sections 7, 9 and 11. **Listened to by the owner, 2026-11-30: musical evaluation PASS** ([results](OWNER-R6-AUDITION.md)). A draft: not merged, not installed. The audition build (`f86e452`) is kept as reference.
 The listening sheet is [R6-LISTENING.md](R6-LISTENING.md).
 
 ## What the LAB offers
