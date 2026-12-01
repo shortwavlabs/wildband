@@ -14,7 +14,7 @@
 //   wildband_plugin_check vst3=<older build> dumpstate=<dir>
 //        writes that build's VST3 state and the installed AU's state (how tests/fixtures/pre-receive-state was made);
 //        showstate=<dir> loads such states and prints every knob;
-//        with distinct=1, after setting the ten knobs to 1/11 .. 10/11 (tests/fixtures/pre-rings-state)
+//        with distinct=1, after setting the ten knobs to 1/11 .. 10/11 and MODEL to its last (tests/fixtures/pre-rings-state, state-2)
 //
 // The RECEIVE gesture is a MIDI controller: this harness sets WILDBAND_TEST_RECEIVE_CC (unless already set) before
 // loading a plugin, which maps that controller to RECEIVE inside the plugin, as LEARN would. The mapping never
@@ -631,6 +631,7 @@ int main (int argc, char** argv)
             {
                 p->prepareToPlay (48000.0, 512);
                 for (int i = 0; i < 10; ++i) for (auto* prm : p->getParameters()) if (prm->getName (16) == juce::String (kKnobs[i])) prm->setValue ((float) (i + 1) / 11.0f);
+                for (auto* prm : p->getParameters()) if (prm->getName (16) == "MODEL") prm->setValue (1.0f);      // (the last one; builds before R5 have none)
                 juce::AudioBuffer<float> b (2, 512); juce::MidiBuffer none;
                 for (int k = 0; k < 4; ++k) { b.clear(); p->processBlock (b, none); pump (0.05); }
             }

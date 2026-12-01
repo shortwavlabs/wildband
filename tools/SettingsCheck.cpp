@@ -24,6 +24,25 @@ int main (int argc, char** argv)
     juce::PropertiesFile::Options o;          // as MainComponent's
     o.applicationName = "WILDBAND-" + settingsProfile; o.filenameSuffix = "settings"; o.osxLibrarySubFolder = "Application Support";
     const auto path = o.getDefaultFile();
+    if (argc > 2 && juce::String (argv[2]).startsWith ("save="))      // how tests/fixtures/r7-settings was made, by R7's build: the fixture loaded, R7's LAB choices made, and the app's own saveSettings()
+    {
+        if (path.existsAsFile()) { std::printf ("the check's own profile exists already\n"); return 1; }
+        path.replaceWithText (fixture.loadFileAsString());
+        {
+            MainComponent m ({}, true, -1, {});
+            m.stopTimer();
+            m.instrument.radio.resume ({});
+            m.instrument.model = 2; m.instrument.dissolve = 3; m.instrument.staging = 0; m.instrument.strum = 1; m.instrument.stereo = 3; m.instrument.decay = 1; m.instrument.drift = 2;
+            const_cast<bool&> (m.transient) = false;
+            m.saveSettings();
+            const_cast<bool&> (m.transient) = true;
+            m.settings.getUserSettings()->removeValue ("audio");      // this machine's devices are nobody's business
+            m.settings.getUserSettings()->saveIfNeeded();
+            path.copyFileTo (juce::File (juce::String (argv[2]).substring (5)));
+        }
+        path.deleteFile();
+        return 0;
+    }
     struct Case { const char* name; int lab, model, dissolve; };
     for (const auto& k : { Case { "as saved (LAB voice 4, Rings sympathetic)", -1, 1, 0 }, Case { "LAB voice 0, the original resonator", 0, 0, 0 }, Case { "LAB voice 2, Dissolve into it", 2, 0, 2 }, Case { "LAB voice 5", 5, 2, 0 } })
     {
