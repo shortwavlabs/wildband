@@ -24,25 +24,6 @@ int main (int argc, char** argv)
     juce::PropertiesFile::Options o;          // as MainComponent's
     o.applicationName = "WILDBAND-" + settingsProfile; o.filenameSuffix = "settings"; o.osxLibrarySubFolder = "Application Support";
     const auto path = o.getDefaultFile();
-    if (argc > 2 && juce::String (argv[2]).startsWith ("save="))      // how tests/fixtures/r7-settings was made, by R7's build: the fixture loaded, R7's LAB choices made, and the app's own saveSettings()
-    {
-        if (path.existsAsFile()) { std::printf ("the check's own profile exists already\n"); return 1; }
-        path.replaceWithText (fixture.loadFileAsString());
-        {
-            MainComponent m ({}, true, -1, {});
-            m.stopTimer();
-            m.instrument.radio.resume ({});
-            m.instrument.model = 2; m.instrument.dissolve = 3; m.instrument.staging = 0; m.instrument.strum = 1; m.instrument.stereo = 3; m.instrument.decay = 1; m.instrument.drift = 2;
-            const_cast<bool&> (m.transient) = false;
-            m.saveSettings();
-            const_cast<bool&> (m.transient) = true;
-            m.settings.getUserSettings()->removeValue ("audio");      // this machine's devices are nobody's business
-            m.settings.getUserSettings()->saveIfNeeded();
-            path.copyFileTo (juce::File (juce::String (argv[2]).substring (5)));
-        }
-        path.deleteFile();
-        return 0;
-    }
     struct Case { const char* name; int lab, model, dissolve; };
     for (const auto& k : { Case { "as saved (LAB voice 4, Rings sympathetic)", -1, 1, 0 }, Case { "LAB voice 0, the original resonator", 0, 0, 0 }, Case { "LAB voice 2, Dissolve into it", 2, 0, 2 }, Case { "LAB voice 5", 5, 2, 0 } })
     {
@@ -73,24 +54,59 @@ int main (int argc, char** argv)
         }
         path.deleteFile();
     }
-    // R7's LAB: what is usual where nothing was saved, the saved choice where one was, and nothing out of range
-    struct Lab { const char* name; const char* extra; int staging, strum, stereo, decay, drift; };
-    for (const auto& k : { Lab { "LAB, nothing saved", "", 1, 1, 1, 0, 0 }, Lab { "LAB, saved", "saved", 0, 1, 2, 1, 0 }, Lab { "LAB, nonsense", "nonsense", 0, 2, 3, 1, 2 } })
+    // R8: the choices every shell offers. What opens with nothing saved, with R7's file, with choices saved, with nonsense (docs/p1/RINGS-R8.md)
+    const juce::File r7 = fixture.getParentDirectory().getSiblingFile ("r7-settings").getChildFile ("standalone.settings");
+    check (r7.existsAsFile(), "R7's settings are there: " + r7.getFullPathName());
+    const juce::String empty ("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\n<PROPERTIES/>\n");
+    auto with = [] (juce::String text, std::initializer_list<std::pair<const char*, int>> values)
     {
-        auto text = fixture.loadFileAsString();
-        const juce::String e (k.extra);
-        static const char* const keys[] = { "labStaging", "labStrum", "labStereo", "labDecay", "labDrift" };
-        static const int saved[] = { 0, 1, 2, 1, 0 };
-        for (int i = 0; i < 5 && e.isNotEmpty(); ++i)
-            text = text.replace ("</PROPERTIES>", juce::String ("  <VALUE name=\"") + keys[i] + "\" val=\"" + (e == "saved" ? juce::String (saved[i]) : juce::String (i == 0 ? "-9" : "99")) + "\"/>\n</PROPERTIES>");
-        path.replaceWithText (text);
+        for (const auto& [key, value] : values)
+        {
+            const auto line = juce::String ("  <VALUE name=\"") + key + "\" val=\"" + juce::String (value) + "\"/>\n";
+            if (text.contains ("<PROPERTIES/>")) text = text.replace ("<PROPERTIES/>", "<PROPERTIES>\n</PROPERTIES>");
+            text = text.replace ("</PROPERTIES>", line + "</PROPERTIES>");
+        }
+        return text;
+    };
+    const auto old = fixture.loadFileAsString();
+    struct Choice { const char* name; juce::String text; int model, dissolve, decay, drift; };
+    const Choice choices[] = { { "nothing saved, a new instrument", empty, 0, 4, 0, 0 },
+                               { "saved before Rings", old, 1, 0, 0, 0 },
+                               { "saved by R7 (its LAB choices were comparisons and are left behind)", r7.loadFileAsString(), 2, 3, 0, 0 },
+                               { "saved by R8", with (old, { { "model", 0 }, { "dissolve", 2 }, { "feedbackMode", 1 }, { "driftMode", 1 } }), 0, 2, 1, 1 },
+                               { "saved by R8, DISSOLVE off", with (old, { { "dissolve", 0 } }), 1, 0, 0, 0 },
+                               { "nonsense", with (old, { { "model", 9 }, { "dissolve", -3 }, { "feedbackMode", 2 }, { "driftMode", -1 } }), 0, 0, 0, 0 } };
+    for (const auto& k : choices)
+    {
+        path.replaceWithText (k.text);
         {
             MainComponent m ({}, true, -1, {});
             m.stopTimer();
             m.instrument.radio.resume ({});
             const auto& i = m.instrument;
-            check (i.staging.load() == k.staging && i.strum.load() == k.strum && i.stereo.load() == k.stereo && i.decay.load() == k.decay && i.drift.load() == k.drift,
-                   juce::String (k.name) + ": levels " + juce::String (i.staging.load()) + ", hits " + juce::String (i.strum.load()) + ", centre " + juce::String (i.stereo.load()) + ", FEEDBACK " + juce::String (i.decay.load()) + ", DRIFT " + juce::String (i.drift.load()));
+            const juce::String who = juce::String (k.name) + ": ";
+            check (i.model.load() == k.model && i.dissolve.load() == k.dissolve && i.decay.load() == k.decay && i.drift.load() == k.drift, who + "model " + juce::String (i.model.load()) + ", DISSOLVE " + juce::String (i.dissolve.load()) + ", FEEDBACK " + juce::String (i.decay.load()) + ", DRIFT " + juce::String (i.drift.load()));
+            check (m.places.getSelectedId() == k.dissolve + 1 && m.feedbackModes.getSelectedId() == k.decay + 1 && m.driftModes.getSelectedId() == k.drift + 1, who + "the selectors show it");
+            check (i.stereo.load() == Controls::kPlayedStereo && i.staging.load() == 1, who + "the centre and DISSOLVE's levels are what is played, whatever a LAB said");
+        }
+        path.deleteFile();
+    }
+    {   // operated, saved and loaded again
+        path.replaceWithText (empty);
+        for (int round = 0; round < 2; ++round)
+        {
+            MainComponent m ({}, true, -1, {});
+            m.stopTimer();
+            m.instrument.radio.resume ({});
+            if (round == 0)
+            {
+                m.places.setSelectedId (4, juce::sendNotificationSync); m.feedbackModes.setSelectedId (2, juce::sendNotificationSync); m.driftModes.setSelectedId (2, juce::sendNotificationSync);
+                check (m.settingsDirty, "operating a selector marks the settings for saving");
+                const_cast<bool&> (m.transient) = false;
+                m.saveSettings();
+                const_cast<bool&> (m.transient) = true;
+            }
+            check (m.instrument.dissolve.load() == 3 && m.instrument.decay.load() == 1 && m.instrument.drift.load() == 1, round == 0 ? "the selectors act on the instrument" : "and are there again when it opens");
         }
         path.deleteFile();
     }

@@ -159,8 +159,11 @@ public:
     void getStateInformation (juce::MemoryBlock& destination) override
     {
         juce::XmlElement xml ("WILDBAND");
-        xml.setAttribute ("version", 2);       // 2: with the model. A build that writes 1 ignores it
+        xml.setAttribute ("version", 3);       // 2: with the model. 3: with the three choices below. An older build ignores what it does not know
         xml.setAttribute ("model", hostModel->getIndex());
+        xml.setAttribute ("dissolvePlace", instrument.dissolve.load());
+        xml.setAttribute ("feedbackMode", instrument.decay.load());
+        xml.setAttribute ("driftMode", instrument.drift.load());
         for (int i = 0; i < kNumParams; ++i) xml.setAttribute (juce::String (paramNames[i]).toLowerCase(), (double) hostParams[(size_t) i]->get());
         const auto m = mapping.current();
         xml.setAttribute ("receiveCc", m.cc);
@@ -182,8 +185,11 @@ public:
             revoke();
         }
         if (! ours) return;
-        const int model = xml->getIntAttribute ("model", 0);      // saved before Rings replaced the original resonator: the first model
-        hostModel->setValueNotifyingHost (hostModel->convertTo0to1 ((float) (model >= 0 && model < kNumModels ? model : 0)));
+        // saved before Rings replaced the original resonator (1): the first model; before version 3: DISSOLVE nowhere, where it was, and FEEDBACK and DRIFT as they always were
+        hostModel->setValueNotifyingHost (hostModel->convertTo0to1 ((float) choiceOr (0, xml->getIntAttribute ("model", 0), kNumModels)));
+        instrument.dissolve = choiceOr (0, xml->getIntAttribute ("dissolvePlace", 0), kNumDissolves);
+        instrument.decay = choiceOr (0, xml->getIntAttribute ("feedbackMode", 0), kNumModes);
+        instrument.drift = choiceOr (0, xml->getIntAttribute ("driftMode", 0), kNumModes);
         for (int i = 0; i < kNumParams; ++i)
         {
             const auto id = juce::String (paramNames[i]).toLowerCase();
@@ -195,6 +201,12 @@ public:
         }
     }
 
+    /** A choice that is configuration, not a parameter (DISSOLVE's place, FEEDBACK's and DRIFT's modes): saved with the project, not automated. From the editor. */
+    void choose (std::atomic<int>& choice, int value)
+    {
+        choice.store (value);
+        updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true));
+    }
     juce::AudioParameterChoice& modelParameter() { return *hostModel; }
     Instrument instrument;      // public for the headless check
 
@@ -334,11 +346,21 @@ public:
         for (int i = 0; i < kNumModels; ++i) models.addItem (juce::String (modelNames[i]).toUpperCase(), i + 1);
         models.setTooltip ("The resonator's model");
         modelAttachment = std::make_unique<juce::ComboBoxParameterAttachment> (owner.modelParameter(), models);
+        auto offer = [this] (juce::ComboBox& box, const juce::String& what, const char* const* texts, int count, std::atomic<int>& choice, const juce::String& tip)
+        {
+            for (int i = 0; i < count; ++i) box.addItem (what + ": " + texts[i], i + 1);
+            box.onChange = [this, &box, &choice] { owner.choose (choice, box.getSelectedId() - 1); };
+            box.setTooltip (tip);
+            addAndMakeVisible (box);
+        };
+        offer (places, "DISSOLVE", dissolveNames, kNumDissolves, owner.instrument.dissolve, "Where DISSOLVE is (PITCH = time, SHAPE = echo to cloud, DRIFT = spray, FEEDBACK = regeneration, TONE = damping)");
+        offer (feedbackModes, "FEEDBACK", feedbackModeNames, kNumModes, owner.instrument.decay, "In the sympathetic strings: they ring about 10 s wherever FEEDBACK is, as upstream; or FEEDBACK damps them. The damping is on their output: the strings' own decay is as it was");
+        offer (driftModes, "DRIFT", driftModeNames, kNumModes, owner.instrument.drift, "In the resonator: a position that stays; or a movement around a fixed position, DRIFT being how wide and how fast");
         for (auto* c : std::initializer_list<juce::Component*> { &receive, &learn, &panicButton, &status, &mapping, &note, &models })
             addAndMakeVisible (c);
         note.setText ("Temporary panel. The ten sliders are in the host's parameter view.\nBuild " WILDBAND_BUILD_COMMIT, juce::dontSendNotification);
         note.setColour (juce::Label::textColourId, juce::Colours::grey);
-        setSize (460, 150);
+        setSize (460, 216);
         startTimerHz (10);
         timerCallback();
     }
@@ -359,11 +381,21 @@ private:
         auto line = area.removeFromTop (24);
         models.setBounds (line.removeFromRight (190));
         status.setBounds (line);
+        area.removeFromTop (6);
+        places.setBounds (area.removeFromTop (24));
+        area.removeFromTop (6);
+        line = area.removeFromTop (24);
+        driftModes.setBounds (line.removeFromRight (180));
+        line.removeFromRight (6);
+        feedbackModes.setBounds (line);
         note.setBounds (area.removeFromTop (40));
     }
     void timerCallback() override
     {
         receive.setToggleState (owner.receiving(), juce::dontSendNotification);   // MIDI, restore and PANIC change it too
+        places.setSelectedId (owner.instrument.dissolve.load() + 1, juce::dontSendNotification);      // and a restored state changes these
+        feedbackModes.setSelectedId (owner.instrument.decay.load() + 1, juce::dontSendNotification);
+        driftModes.setSelectedId (owner.instrument.drift.load() + 1, juce::dontSendNotification);
         status.setText (owner.receiverStatus(), juce::dontSendNotification);
         mapping.setText (owner.learningReceive() ? "move a control..." : owner.receiveMapping(), juce::dontSendNotification);
     }
@@ -371,7 +403,7 @@ private:
     WildbandProcessor& owner;
     juce::TextButton receive, learn, panicButton;
     juce::Label status, mapping, note;
-    juce::ComboBox models;
+    juce::ComboBox models, places, feedbackModes, driftModes;
     std::unique_ptr<juce::ComboBoxParameterAttachment> modelAttachment;
 };
 

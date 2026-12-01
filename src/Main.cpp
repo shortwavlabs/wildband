@@ -380,6 +380,17 @@ public:
         models.setSelectedId (instrument.model.load() + 1, juce::dontSendNotification);
         models.onChange = [this] { instrument.model = models.getSelectedId() - 1; settingsDirty = true; };
         addAndMakeVisible (models);
+        auto offer = [this] (juce::ComboBox& box, const juce::String& what, const char* const* texts, int count, std::atomic<int>& value, const juce::String& tip)      // temporary controls (docs/p1/RINGS-R8.md)
+        {
+            for (int k = 0; k < count; ++k) box.addItem (what + ": " + texts[k], k + 1);
+            box.setSelectedId (value.load() + 1, juce::dontSendNotification);
+            box.onChange = [this, &box, &value] { value = box.getSelectedId() - 1; settingsDirty = true; };
+            box.setTooltip (tip);
+            addAndMakeVisible (box);
+        };
+        offer (places, "DISSOLVE", dissolveNames, kNumDissolves, instrument.dissolve, "Where DISSOLVE is (PITCH = time, SHAPE = echo to cloud, DRIFT = spray, FEEDBACK = regeneration, TONE = damping)");
+        offer (feedbackModes, "FEEDBACK", feedbackModeNames, kNumModes, instrument.decay, "In the sympathetic strings: they ring about 10 s wherever FEEDBACK is, as upstream; or FEEDBACK damps them. The damping is on their output: the strings' own decay is as it was");
+        offer (driftModes, "DRIFT", driftModeNames, kNumModes, instrument.drift, "In the resonator: a position that stays; or a movement around a fixed position, DRIFT being how wide and how fast");
         panicButton.setButtonText ("PANIC");
         panicButton.setTooltip ("Silences the resonators at once");
         panicButton.onClick = [this] { instrument.panic = true; };
@@ -492,7 +503,14 @@ public:
         models.setBounds (top.removeFromRight (190));
         status.setBounds (top.reduced (8, 0));
 
-        area.removeFromTop (8);
+        area.removeFromTop (4);
+        auto choices = area.removeFromTop (24);
+        places.setBounds (choices.removeFromLeft (300));
+        choices.removeFromLeft (6);
+        feedbackModes.setBounds (choices.removeFromLeft (250));
+        choices.removeFromLeft (6);
+        driftModes.setBounds (choices.removeFromLeft (170));
+        area.removeFromTop (4);
         auto row = area.removeFromTop (190);
         auto tuneArea = row.removeFromLeft (190);
         names[kTune].setBounds (tuneArea.removeFromBottom (20));
@@ -611,8 +629,7 @@ private:
 
         juce::String text = juce::String (wanted != tuned ? "TUNING" : Radio::name (state)) + "  " + stations[(size_t) (wanted != tuned ? wanted : tuned)].name;
         if (instrument.engine.meterStatic.load() > 0.01f) text << "  |  static (synthesized)";
-        if (instrument.dissolve.load() != 0) text << "  |  LAB: DISSOLVE " << dissolveName (instrument.dissolve.load());
-        for (const auto& l : labs()) if (l.value->load() != l.usual) text << "  |  LAB " << l.name << ": " << l.options[juce::jlimit (0, l.options.size() - 1, l.value->load())].upToFirstOccurrenceOf (" (", false, false);
+        for (const auto& l : labs()) if (l.value->load() != l.values[0]) text << "  |  LAB " << l.name << ": " << l.options[l.values.indexOf (l.value->load())].upToFirstOccurrenceOf (" (", false, false);
         if (instrument.strikeResponse.load() != 0) text << "  |  LAB strike: " << (instrument.strikeResponse.load() == 1 ? "B Fast" : "C Organic");
         if (state == Radio::State::Playing || state == Radio::State::Buffering) text << "  |  " << instrument.radio.detail().upToFirstOccurrenceOf (" - ", false, false) << "  |  buffer " << juce::String (instrument.radio.bufferedSeconds(), 1) << " s";
         else if (instrument.radio.detail().isNotEmpty()) text << "  |  " << instrument.radio.detail();
@@ -695,18 +712,12 @@ private:
         selectStation (slot);
     }
 
-    static constexpr int kDissolves = 5;
-    static juce::String dissolveName (int d) { static const char* names[] = { "off", "instead of the resonator", "before the resonator", "after the resonator", "half before, half after" }; return names[juce::jlimit (0, kDissolves - 1, d)]; }
-
-    /** What R7's listening compares (docs/p1/R7-LISTENING.md): `usual` is what the instrument opens with. */
-    struct Lab { juce::String name, key, title; juce::StringArray options; std::atomic<int>* value; int usual; };
+    /** Comparisons for R8's review (docs/p1/R8-LISTENING.md): the first option is what is played. Never saved. */
+    struct Lab { juce::String name, title; juce::StringArray options; juce::Array<int> values; std::atomic<int>* value; };
     std::vector<Lab> labs()
     {
-        return { { "DISSOLVE levels", "labStaging", "DISSOLVE's levels", { "As at R6", "R7 (its loop saturates where its input is)" }, &instrument.staging, 1 },
-                 { "hits", "labStrum", "A hit in STRIKE also plucks", { "Nothing (the broadcast alone excites)", "Rings' own pluck (as preferred at R6; the broadcast excites more darkly, hits or not)", "The same pluck beside the broadcast (as strong as the hit, DEPTH and COUPLE)" }, &instrument.strum, Controls::kPlayedStrum },
-                 { "modal centre", "labStereo", "Modal model with DRIFT centred (its right output vanishes there)", { "As upstream", "Step over the silent place (as preferred at R6)", "Fill it from the left output", "As upstream while it moves, stepped over where it rests" }, &instrument.stereo, Controls::kPlayedStereo },
-                 { "FEEDBACK", "labDecay", "FEEDBACK in the sympathetic strings", { "As upstream (about 10 s wherever it is, hold at the stop)", "It damps them, as in the modal model" }, &instrument.decay, 0 },
-                 { "DRIFT", "labDrift", "DRIFT in the resonator", { "A position (as at R6)", "A movement around a fixed position (the knob: how wide and how fast)", "A position that moves a little" }, &instrument.drift, 0 } };
+        return { { "DISSOLVE levels", "DISSOLVE's loop after the resonator", { "R8 (saturates lower; stations as at R6)", "As at R6" }, { 1, 0 }, &instrument.staging },
+                 { "modal centre", "Modal model with DRIFT centred (its right output vanishes there)", { "Step over the silent place", "As upstream while it moves, stepped over where it rests" }, { Controls::kPlayedStereo, 3 }, &instrument.stereo } };
     }
 
     /** LAB: alternatives the owner is comparing by ear. A menu, on purpose: nothing here has earned a place on the panel. */
@@ -716,20 +727,16 @@ private:
         menu.addSectionHeader ("STRIKE response (how long the steady excitation stays backed off)");
         static const char* responses[] = { "A  Held - existing: full for ~4.6 s, gone by ~14 s", "B  Fast - breathes between hits, gone in ~1.5 s", "C  Organic - swells in over ~0.6 s, eases out over ~8 s" };
         for (int i = 0; i < 3; ++i) menu.addItem (100 + i, responses[i], true, instrument.strikeResponse.load() == i);
-        menu.addSeparator();
-        menu.addSectionHeader ("DISSOLVE (PITCH = time, SHAPE = echo..cloud, DRIFT = spray, FEEDBACK = regeneration)");
-        for (int i = 0; i < kDissolves; ++i) menu.addItem (200 + i, dissolveName (i), true, instrument.dissolve.load() == i);
         const auto all = labs();
         for (int k = 0; k < (int) all.size(); ++k)
         {
             menu.addSeparator();
             menu.addSectionHeader (all[(size_t) k].title);
-            for (int i = 0; i < all[(size_t) k].options.size(); ++i) menu.addItem (1000 + 100 * k + i, all[(size_t) k].options[i], true, all[(size_t) k].value->load() == i);
+            for (int i = 0; i < all[(size_t) k].options.size(); ++i) menu.addItem (1000 + 100 * k + i, all[(size_t) k].options[i], true, all[(size_t) k].value->load() == all[(size_t) k].values[i]);
         }
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (labButton), [this] (int result)
         {
-            if (result >= 1000) { const auto l = labs()[(size_t) (result - 1000) / 100]; *l.value = (result - 1000) % 100; settingsDirty = true; flash ("LAB: " + l.name + ": " + l.options[(result - 1000) % 100]); }
-            if (result >= 200 && result < 200 + kDissolves) { instrument.dissolve = result - 200; settingsDirty = true; flash ("LAB: DISSOLVE " + dissolveName (result - 200)); }
+            if (result >= 1000) { const auto l = labs()[(size_t) (result - 1000) / 100]; *l.value = l.values[(result - 1000) % 100]; flash ("LAB: " + l.name + ": " + l.options[(result - 1000) % 100]); }
             if (result >= 100 && result < 103) { instrument.strikeResponse = result - 100; settingsDirty = true; flash (juce::String ("LAB: STRIKE response ") + "ABC"[result - 100]); }
         });
     }
@@ -941,12 +948,14 @@ private:
             if (const int note = p.getIntValue ("noteAction" + juce::String (target - kNumParams), -1); note >= 0 && note < 128) instrument.noteMap[(size_t) note] = (int8_t) target;
         }
         instrument.strikeResponse = juce::jlimit (0, 2, p.getIntValue ("labStrikeResponse", 0));
-        const auto before = fromLabVoice (p.getIntValue ("labVoice", 0));      // settings from before P1-R; left as they are, so that an older build still reads them
-        const int model = p.getIntValue ("model", before.model), dissolve = p.getIntValue ("dissolve", before.dissolve);
-        instrument.model = model >= 0 && model < kNumModels ? model : 0;
-        models.setSelectedId (instrument.model.load() + 1, juce::dontSendNotification);
-        instrument.dissolve = dissolve >= 0 && dissolve < kDissolves ? dissolve : 0;
-        for (const auto& l : labs()) *l.value = juce::jlimit (0, l.options.size() - 1, p.getIntValue (l.key, l.usual));
+        // Settings from before P1-R name the model and DISSOLVE's place in labVoice, which is left as it is, so that an older build still reads it. A file with
+        // nothing in it is a new instrument. FEEDBACK's and DRIFT's modes absent: as they always were. R7's LAB keys were comparisons: not read (docs/p1/RINGS-R8.md)
+        const auto before = fromLabVoice (p.getIntValue ("labVoice", 0));
+        const bool fresh = p.getAllProperties().size() == 0;
+        instrument.model = choiceOr (0, p.getIntValue ("model", before.model), kNumModels);
+        instrument.dissolve = choiceOr (0, p.getIntValue ("dissolve", fresh ? Controls::kPlayedDissolve : before.dissolve), kNumDissolves);
+        instrument.decay = choiceOr (0, p.getIntValue ("feedbackMode", 0), kNumModes);
+        instrument.drift = choiceOr (0, p.getIntValue ("driftMode", 0), kNumModes);
         instrument.params[kLevel] = juce::jmin (instrument.params[kLevel].load(), paramDefaults[kLevel]);   // never start loud
         // "cables" stays in P0's format so both builds can share one settings file; depths live under their own key
         if (p.containsKey ("cables")) patch.graph = loadPatch (p.getValue ("cables").toStdString(), p.getValue ("cableDepths").toStdString());
@@ -977,7 +986,8 @@ private:
         p.setValue ("labStrikeResponse", instrument.strikeResponse.load());
         p.setValue ("model", instrument.model.load());
         p.setValue ("dissolve", instrument.dissolve.load());
-        for (const auto& l : labs()) p.setValue (l.key, l.value->load());
+        p.setValue ("feedbackMode", instrument.decay.load());
+        p.setValue ("driftMode", instrument.drift.load());
         p.setValue ("cables", juce::String (savePatch (patch.graph)));
         p.setValue ("cableDepths", juce::String (savePatch (patch.graph, true)));
         if (auto xml = devices.createStateXml()) p.setValue ("audio", xml.get());
@@ -1035,7 +1045,7 @@ private:
             const auto& step = measureSteps.getReference (measureIndex);
             const auto& perf = instrument.perf;
             const double fs = instrument.sampleRate.load(), period = fs > 0 ? 1000.0 * instrument.blockSize.load() / fs : 0, n = (double) juce::jmax<uint64_t> (1, perf.callbacks.load());
-            measureLog << "| " << (step.switching ? "switched every second" : modelNames[step.model]) << " | " << dissolveName (step.dissolve) << " | " << step.rate << " (" << fs << ") | " << step.buffer << " / " << instrument.blockSize.load() << " | " << juce::String (period, 3) << " | " << (juce::int64) perf.callbacks.load()
+            measureLog << "| " << (step.switching ? "switched every second" : modelNames[step.model]) << " | " << dissolveNames[step.dissolve] << " | " << step.rate << " (" << fs << ") | " << step.buffer << " / " << instrument.blockSize.load() << " | " << juce::String (period, 3) << " | " << (juce::int64) perf.callbacks.load()
                        << " | " << juce::String (perf.sumUs.load() / n, 1) << " | " << juce::roundToInt (perf.percentileUs (0.999)) << " | " << juce::roundToInt (perf.maxUs.load())
                        << " | " << juce::String (period > 0 ? perf.maxUs.load() / (period * 10.0) : 0.0, 1) << " | " << (juce::int64) perf.lateCallbacks.load() << " | " << juce::String (perf.maxGapMs.load(), 2)
                        << " | " << instrument.radio.underruns.load() - underruns0 << " | " << instrument.radio.reconnects.load() - reconnects0 << " | " << instrument.engine.faults.load()
@@ -1072,7 +1082,7 @@ private:
     std::array<juce::TextButton, 3> modes;
     juce::ToggleButton roomButton, learn;
     juce::TextButton audioButton, panicButton, setUrl, labButton;
-    juce::ComboBox models;
+    juce::ComboBox models, places, feedbackModes, driftModes;
     std::array<juce::TextButton, 2> nav;
     juce::TextEditor urlEditor;
     juce::Label title, status, hint, depthRoute;
