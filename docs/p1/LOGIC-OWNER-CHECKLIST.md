@@ -25,7 +25,17 @@ ditto auditions/p1r-r8/plugin/WILDBAND.component ~/Library/Audio/Plug-Ins/Compon
 ditto auditions/p1r-r8/plugin/WILDBAND.vst3 ~/Library/Audio/Plug-Ins/VST3/WILDBAND.vst3
 ```
 
-3. `auval` (RX-21 and PA-03), the RECEIVE lifecycle against the **installed** AU, and the identity. Each must end without FAIL or PROBLEM. (`build/` must hold the same commit for the identity check.)
+3. What is installed is the candidate, byte for byte (both must print `identical`):
+
+```bash
+diff -rq auditions/p1r-r8/plugin/WILDBAND.component ~/Library/Audio/Plug-Ins/Components/WILDBAND.component && echo identical
+```
+
+```bash
+diff -rq auditions/p1r-r8/plugin/WILDBAND.vst3 ~/Library/Audio/Plug-Ins/VST3/WILDBAND.vst3 && echo identical
+```
+
+4. `auval` and the RECEIVE suite against the **installed** AU (RX-10 to RX-32; its VST3 is the one in `build/`, built from the same sources), then `auval` strictly, then the headless check of the installed AU and the candidate VST3. Each must end without FAIL. (`tools/installed_identity.sh` compares with `build/`, which holds a later commit: not used here.)
 
 ```bash
 tools/run_plugin_lifecycle_check.sh
@@ -36,14 +46,14 @@ auval -strict -v aumu Wldb SwLb
 ```
 
 ```bash
-tools/installed_identity.sh
+build/wildband_plugin_check_artefacts/Release/wildband_plugin_check vst3=$PWD/auditions/p1r-r8/plugin/WILDBAND.vst3 fixtures=$PWD/tests/fixtures/pre-rings-state
 ```
 
 **Rollback**, at any time: quit hosts, move the two bundles to the Trash, `ditto` them back from `auditions/w3-final/plugin/`, and repeat step 1.
 
 ## B. Logic Pro: is it the right build, and is it whole?
 
-Software Instrument → AU Instruments → Shortwav Labs → WILDBAND: the last line of its panel must show the commit in `SHA256.txt`. If not: Logic → Settings → Plug-in Manager → WILDBAND → Reset & Rescan. Stop if it differs.
+Software Instrument → AU Instruments → Shortwav Labs → WILDBAND: the last line of its panel must show the commit named in `SHA256.txt`. If not: Logic → Settings → Plug-in Manager → WILDBAND → Reset & Rescan. Stop if it differs.
 
 | # | Do this | Expect | Result / notes |
 |---|---|---|---|

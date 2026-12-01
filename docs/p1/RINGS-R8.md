@@ -58,7 +58,7 @@ The isolated clip is measured at the registered +6.2 (R6's, which covers it) and
 [Pilot](evidence/r8-pilot.txt), [before](evidence/r8-levels-before.txt), [now](evidence/r8-levels.txt).
 
 - **What cost the presence in R7** were the level taken off with regeneration (up to 4 dB), the smaller regeneration after the resonator, and the trim of DISSOLVE alone (12.5 dB): half and half was 1 dB lower on stations at FEEDBACK 0.55, 2.5 at 0.8 and 5.7 at the stop. All three are gone.
-- **What gave the headroom** was almost only the loop's saturation after the resonator. Kept alone, stations stay within 0.4 dB of R6 up to FEEDBACK 0.8 and 1.6 dB at the stop; off, alone and before are **R6's samples** (against R6's own sources: [108 cases, 0 differ](evidence/r8-parity-with-r6.txt), with the LAB at R6's loop all 90).
+- **What gave the headroom** was almost only the loop's saturation after the resonator. Kept alone, stations stay within 0.4 dB of R6 up to FEEDBACK 0.8 and 1.6 dB at the stop; off, alone and before are **R6's samples** (against R6's own sources: [18 cases, 0 differ](evidence/r8-parity-with-r6.txt); and with the LAB at R6's loop all places, 90 cases, 0 differ).
 - **What it is for:** with the default patch, COUPLE at 1.0 and FEEDBACK high, R6's loop after the resonator lives in the safety clip: up to 100 % of samples beyond half the ceiling, 2.3 to 2.9 dB taken off at LEVEL 0.5. Now 0.3 (after) and 0.7 dB (half and half). Of the saturation levels tried (1, 1/2, 1/3, 1/4, 1/5) a quarter is the highest that keeps what reaches the clip, hits and COUPLE included, inside RP-21's registered drive (5.8 against 6.2 dBFS RMS; a third gives 6.6).
 
 | | Result |
@@ -68,7 +68,8 @@ The isolated clip is measured at the registered +6.2 (R6's, which covers it) and
 | L3 | PASS: 0.11, 0.27 and 0.67 dB at most (before, after, half and half) |
 | L4 | PASS: no growth in silence up to FEEDBACK 0.8; at the stop −8.5 dBFS RMS at most into the clip (R6 −4.2) |
 
-**Sustained, or accumulating?** Up to FEEDBACK 0.8 (checked to 0.9 in RP-09) everything decays. At the stop DISSOLVE's loop has a gain above one at low frequencies, with TONE open enough: **it goes on by itself, at a level of its own**, reached within a minute or so (from a quiet start it may grow 8 to 10 dB in 20 s), bounded by its own saturation, below the clip's knee at LEVEL 0.5, and ended by PANIC, a host's reset or FEEDBACK. That is R6's behaviour, kept. It is not instability: 10 minutes of hostile input per model and rate stay finite and under the ceiling (RP-10).
+**Sustained, or accumulating?** ([long runs](evidence/r8-long-runs.txt)) DISSOLVE's own loop decays at every FEEDBACK up to 0.99 and **goes on by itself at the stop** (alone: 15 of 18 settings; a cable into FEEDBACK gets there below the stop). With Rings, from 0.93 to 0.95 up one or two settings of 18 hold because Rings does.
+At the stop it has a level of its own and may grow towards it from a quiet start for more than two minutes (8 to 10 dB in 20 s at most), bounded by its own saturation, −8.5 dBFS RMS at most into the clip at LEVEL 0.5, and ended by PANIC, a host's reset or FEEDBACK. That is R6's behaviour, kept. It is bounded: 10 minutes of hostile input per model and rate stay finite and under the ceiling (RP-10).
 But it is *sensitive*: section 4, RP-21.
 
 **DISSOLVE alone** has its R6 level again, on purpose (the assignment ranks the accepted experience over relative loudness): 8 to 16 dB over the resonator; on loud stations the clip takes 0.5 to 1.5 dB off at default COUPLE, up to 3.0 at COUPLE 1.0. OWNER: listening row 3.
@@ -81,7 +82,7 @@ But it is *sensitive*: section 4, RP-21.
 
 ## 4. Gates
 
-On `6f7fef9` (source) and `cf55dac` (tests); evidence in `evidence/`. **Every suite was also run with the engine's defaults set to what is played** ([both suites, with DISSOLVE off and with half and half](evidence/r8-suites-as-played.txt): 1048 + 575 checks each, 0 failed), so the registered tests hold for the production configuration and not only for the one they were registered with.
+On `6f7fef9` (source) and `cf55dac` (tests); evidence in `evidence/`. **Both suites were also run with the engine's defaults set to what is played** ([1048 + 575 checks, 0 failed](evidence/r8-suites-as-played.txt)): the pluck beside the broadcast and the stepped-over centre in both; half and half as the default place too in `wildband_tests` (`wildband_rings_tests` names DISSOLVE's place itself, so there a second run says nothing more). STRIKE response A throughout (section 6).
 
 | Gate | Status | Result |
 |---|---|---|
@@ -100,7 +101,7 @@ On `6f7fef9` (source) and `cf55dac` (tests); evidence in `evidence/`. **Every su
 | RP-17 | See below | Every changed test accounted for |
 | RP-19 | **EXCEPTION PROPOSED** | Below |
 | RP-21 | **EXCEPTION PROPOSED** | Below |
-| Suites | PASS | `wildband_tests` 1048, `wildband_rings_tests` 575, state 14, settings 46, general (built AU and VST3) 104, tuner 28, RECEIVE 38 + 52 (AU as built), ctest 6 of 6; 0 failed |
+| Suites | PASS | `wildband_tests` 1048, `wildband_rings_tests` 575, state 14, settings 46, general (built AU and VST3, and again the very bundles in `auditions/p1r-r8/plugin`) 104, tuner 28, RECEIVE 38 + 52 (AU as built), ctest 6 of 6; 0 failed |
 | DEPTH interaction | PASS (automatic) | [37 checks](evidence/r8-depth-and-selectors.txt) with real mouse events in the real window: cables, badge, strip, value box, three window sizes; and every entry of the new selectors and the LAB menu |
 
 **RP-17.** Restated: the DISSOLVE level gate (R7's targets replaced by L1 to L4, by the owner's decision); RP-13's settings (what is played, its alternatives); as-played runs now play the pluck beside the broadcast. Retired with what they tested: FILL in RP-19's table, the position that moves, the LAB settings of R7. Added: production, likeNew, quiet, hostile, centreInMotion, dissolveLevels, `wildband_state_check`, the selectors. Nothing else changed.
@@ -116,7 +117,7 @@ Selected configuration, STEP OVER, registered fixture and beyond ([figures](evid
 | Level step per 0.01, at rest | 4.7 dB (6): met |
 | Mono; character | −0.62 dB (−6); unchanged: met |
 | **Moving through the middle** (by hand 0.25 to 8 s, DRIFT as movement, a cable) | One side 24 dB down: TONE 0.5 and up at most 1.5 % of the time (upstream's centre: up to 9); TONE 0.25 up to 25 %; TONE 0 most of the time, as anywhere in that model. Largest change per 50 ms 5 to 16 dB (upstream's 7 to 23) |
-| **Crossing the middle makes a tick** | The position jumps 0.08 within half a millisecond. On a 220 Hz tone, SHAPE low, TONE open, DISSOLVE off, LEVEL 0.5: the steepest sample step rises by 0.013 to 0.020 (limit of RP-08 and RP-13, 0.03: met), about ten times the tone's own; four times that at LEVEL 1.0 (over 0.03). Half and half: 0.0025 and 0.010. Upstream's movement adds under 0.001. Not seen before; it was in the R6 build too |
+| **Crossing the middle makes a tick** | The position jumps 0.08 within half a millisecond. On a 220 Hz tone, SHAPE low, TONE open, DISSOLVE off, LEVEL 0.5: the steepest sample step rises by 0.013 to 0.020, about ten times the tone's own; **0.050 to 0.079 at LEVEL 1.0** (RP-08 and RP-13 allow 0.03; they do not judge this movement at that level, and no gate does). Half and half: 0.0025 and 0.010. Upstream's movement adds under 0.001. Not seen before; it was in the R6 build too |
 
 **Proposed, not taken:** accept the 20 named settings and the positions between as a stated property of the modal model with TONE at 0.25 and below, where only its lowest partials sound and it is one-sided over much of DRIFT's range whatever the centre does; keep RP-19 for every other model, setting and later change; let listening row 4 decide the tick. If it is heard: the LAB's alternative has none (and is upstream's silence while moving), or the step could take 10 ms, which is a small change to STEP OVER, not a new treatment. Nothing was changed here.
 
@@ -130,7 +131,7 @@ Selected configuration, STEP OVER, registered fixture and beyond ([figures](evid
 | The loop as it now is after the resonator, centre as upstream | the same two |
 | **The same, centre stepped over as played** | **All pass, −107.3 dB or better: the two cases do not exist in what is played** |
 | Connected as played, COUPLE 0 (20 lines) | All pass, −94.0 or better |
-| Drive with hits, COUPLE and cables (written down first) | **+5.8 dBFS RMS with Rings in the path** (12 600 settings, and 2520 of half and half with the model switched every second while it rings); registered +6.2. DISSOLVE alone +11.7, where Rings rests |
+| Drive with hits, COUPLE and cables (written down first) | **+5.8 dBFS RMS with Rings in the path** (12 600 settings over 4 s, and 2520 of half and half with the model switched every second while it rings; over 120 s +5.6 at most, after the resonator 2.1 and still creeping up); registered +6.2. DISSOLVE alone +11.7, where Rings rests |
 | The isolated clip at +5.8 and even at +11.7 | All pass: −86.9 and −83.5 at worst |
 | Connected as played with hits, COUPLE and every radio control (20 lines) | 19 pass. **One fails: half and half, 44.1 kHz, LEVEL 1.0, FEEDBACK at the stop with a cable in it: −78.1 against −80, 1 of 1920 cases** (modal, note 78, sweep) |
 
@@ -164,6 +165,8 @@ Nothing here was done, and none of it is implied by what was:
 2. Whether a new instrument opens half and half (as here, from "preferred provisional normalled configuration") or with DISSOLVE off; older sessions are off either way.
 3. RP-19's disposition and the tick (row 4). 4. RP-21's two dispositions. 5. Authorization for part A.
 
-Also: the level criteria are mine, chosen after the pilot and before the code. The RP-21 gate's own description of "near-silent" stands; only R7's sentence about it was wrong. The first attempt to commit was made from a script and refused by the coordination check (rightly). `wildband_depth_check` took the screen for a minute; the app in the background cannot open menus, so the selectors were operated by that check's mouse, not by a person.
+6. **Which STRIKE response.** No response was ever accepted (P0); A (Held) is the default, and it is what the plug-ins play and every gate here measured. The owner's own standalone profile is set to **C (Organic)**, so the auditions were heard with C. It is still a LAB choice of the standalone, not offered in the plug-ins. If C is meant, the plug-ins do not play what was heard; nothing was changed.
 
-**P2 stays as recorded:** the four-channel Field Kit-inspired patchable mixer is **essential P2 functionality** (roadmap v1.4 and [FIELD-KIT](../FIELD-KIT-INSPIRED-UTILITIES.md), on draft PR #32, checked there on 2026-12-01); ROOM, Korupt, LOOP, EARSHOT, FIELD NOISE, MOTION, ATMOSPHERE, DRIFT (the Tapestry generator) and TOUCH as decided there. Nothing of them is changed here, issue #2 is untouched. After P1-R's acceptance, ROOM.
+Also: **the check of the crossing was restated after it failed.** Written at 0.03 on Rings' own output, it failed (0.065 to 0.079); it now judges the engine's output at LEVEL 0.5, a quarter of that, and passes. The figures of both are above; whether the tick is acceptable is for the ear, not for that check. The level criteria are mine, chosen after the pilot and before the code. The RP-21 gate's own description of "near-silent" stands; only R7's sentence about it was wrong. The first attempt to commit was made from a script and refused by the coordination check (rightly). `wildband_depth_check` took the screen for a minute; the app in the background cannot open menus, so the selectors were operated by that check's mouse, not by a person.
+
+**P2 stays as recorded:** the four-channel Field Kit-inspired patchable mixer is **essential P2 functionality** (roadmap v1.4 and [FIELD-KIT](../FIELD-KIT-INSPIRED-UTILITIES.md), on draft PR #32, checked there on 2026-12-01); ROOM, Korupt, LOOP, EARSHOT, FIELD NOISE, MOTION, ATMOSPHERE, DRIFT (the Tapestry generator) and TOUCH as decided there. Nothing of them is changed here, issue #2 is untouched. The roadmap there does not yet carry the R7 decisions (oversampling with P2's mixer and output stage, the selected behaviours): they are in [the owner's results](OWNER-R7-AUDITION.md). After P1-R's acceptance, ROOM.
