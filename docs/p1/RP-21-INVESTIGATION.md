@@ -125,3 +125,37 @@ In the played configuration (centre stepped over) neither exists: all lines −1
 **Correction:** "the loop there amplifies any perturbation" is not the explanation of the connected case, and I was wrong to lean on it. Perturbations of the same spectrum and level as what conversion changes do 10 to 15 dB *less* than that difference itself, and the result follows the difference decibel for decibel. The whole product comes from the first 20 ms of the record:
 the registered signals start at full level at their first sample, where the linear-phase reference has nothing to ring into. With half a second of silence before the same signals, the connected case is at −121.4 dB (−78.7 registered) and the two named cases of DISSOLVE alone at −138 dB and −198.7 dBFS; 92 lines of what is played, 0 fail. The registered set and its three failing lines stay as they are, thresholds too.
 [Figures](evidence/rp21-silence-first.txt), [registered set](evidence/rp21-gate-final.txt), [silence first](evidence/rp21-gate-silence-first.txt), [disposition](P1R-FINAL.md) (section 3; **measuring with silence first from now on is proposed for review, not adopted**).
+
+## Amendment of the method (adopted at the final P1-R review, 2026-12-01; this section written before anything was measured with it)
+
+**Adopted by the owner's review:** every signal is preceded by half a second of silence. **Unchanged:** the thresholds (−90 dB at default drive, −80 dB at maximum reachable drive; near-silent −150 and −140 dBFS; floor −170), the audible band, the definitions above, the notes, settings, seeds, signals, rates and channels. **Kept:** the registered results as they are, with their three failing lines ([registered set](evidence/rp21-gate-final.txt)); `--rp21-gate` still runs them without silence. No exception for regenerative sensitivity exists or is introduced. ROOM, Korupt and every later connected path use the amended method.
+
+**What "equivalent histories, correct boundaries, identical windows" means here.** The product and its reference are two runs of the same processor from the same reset, with the same parameters and the same seeds, over records of the same length that begin with the same silence. The reference's brick wall is linear phase, so it rings before an onset; with 0.5 s of silence it has samples to ring into. Checks of the method itself, part of the gate from now on, each with its limit:
+
+| Check | Limit |
+|---|---|
+| M1 The same run twice (nothing converted) has no product | Under the floor, −170 dBFS |
+| M2 A known product, a tone 85 dB below the sound, put into the window | Measured −85.0 ± 0.2 dB; in each window |
+| M3 The same tone put only where the window must not look (before it, and after it) | Not counted: below −150 dB relative |
+| M4 Longer silence (1.0 s instead of 0.5 s) changes nothing: the boundary error has died out. The three lines that failed registered, and the pilot's worst clip case | Within 1 dB, or both under the floor |
+| M5 The window is at the same place of the sound with and without the silence | To the sample |
+| M6 The gate can fail: the resampler as it was before R7 (which failed 6 of the 36 registered lines) | At least those configurations fail, in a scratch copy |
+
+**Inventory.** All 108 registered lines run with the amended method; none is left out. Each is one of: *production* (a shell plays it), *redundant* (the same processor at a lower drive than another line: kept, reported, not counted on), *historical* (no shell plays it: R6's loop alone, the centre as upstream, the engine in the gates' defaults). A historical line that fails is a failure and is reported as one; it does not pass for being historical.
+
+| Lines | Count | Class |
+|---|---|---|
+| Output clip, the largest drive found (6.2 dBFS RMS), four rates, two drives | 8 | Production |
+| Output clip at what is played with Rings in the path (5.8) | 8 | Redundant: under the line above |
+| Output clip at DISSOLVE alone's level (11.7) | 8 | Production in level (DISSOLVE alone is offered), synthetic in signal: nothing is converted there |
+| DISSOLVE alone, R6's loop, centre as upstream | 8 | Historical loop; DISSOLVE alone has it, but nothing converted is in front of it |
+| DISSOLVE with the loop it has after the resonator, centre as upstream | 8 | Historical centre |
+| DISSOLVE with the loop it has after the resonator, centre stepped over | 8 | Production |
+| Connected, the engine in the gates' defaults (R6's loop, centre as upstream), DISSOLVE off and half and half, five rates, two drives | 20 | Historical |
+| Connected as played, the same | 20 | Production |
+| Connected as played, hits in STRIKE, COUPLE and cables, the same | 20 | Production |
+
+**Onset, separately.** For every line above, the same records and limits, measured in a window centred on the sound's first sample (a Hann window of half a second, so it looks a quarter of a second to either side). It sees what the first half second left out of the other window sees: attacks, and what a processor makes of the edge. (Impulses at 7 Hz and the bursts of the broadcast-like signal are transients inside the other window already.)
+
+**Sustained feedback.** Connected as played, with hits and cables, and DISSOLVE *before, after* and *half and half* (the registered connected set has off and half and half; the other two are offered and feed back): three models; notes 41, 60, 78; the first four registered settings; pink noise, the broadcast-like signal, tuner static; 44.1, 88.2, 96, 192 kHz; both channels. 0.5 s of silence, 6 s of sound, 3 s of silence. Default drive with FEEDBACK at its default 0.55 (limit −90); maximum drive with every radio control cabled and FEEDBACK 0.8, 0.9 and 1.0, where it holds (limit −80). Two windows: the last 3 s of the sound (settled), and the last 2.5 s of the silence (what the loop carries). And long: the half-and-half and after places, FEEDBACK 1.0, note 60, the first setting, pink noise, three models, four rates, 30 s of sound, the last 10 s measured (limit −80).
+
