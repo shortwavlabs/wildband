@@ -67,8 +67,8 @@ as it is. `PluginCheck` pins the five figures (not run with this fault in).
 AddressSanitizer and UndefinedBehaviorSanitizer over the whole gate file: no report (the malloc-counter control cannot work under ASan and says so). ThreadSanitizer
 on two instances (R2's test): 0 reports.
 
-**Existing suites, on this branch:** engine tests 990, 0 failed; ctest 5 of 5; tuner; RECEIVE (in process, and the lifecycle suite on the built VST3 and AU); general
-headless check of the built VST3 and AU, 54, 0 failed. `auval` needs an installed AU and was not run: no P1-R build is installed before it is authorised.
+**Existing suites, on a clean build of `b3487f3`:** engine tests 990, 0 failed; ctest 5 of 5; tuner 28; RECEIVE 28 in process and 52 on the built VST3 and AU; general
+headless check of the built VST3 and AU 54; none failed. The DEPTH window check was built, not run: nothing of it changed. `auval` needs an installed AU and was not run: no P1-R build is installed before it is authorised.
 
 **Cost** of `Engine::process`, blocks of 32, this machine, best of five, ns per sample, before → now: 48 kHz modal 118 → 119, sympathetic 137 → 128, string 103 → 99; 96 kHz 117 → 133,
 129 → 137, 97 → 122; original resonators unchanged. 137 ns is 1.3 % of a 96 kHz sample. Callback timing on a device with the radio live is RP-16, at R7.
