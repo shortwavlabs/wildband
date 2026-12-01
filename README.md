@@ -29,7 +29,7 @@ Checked automatically: engine, receiver, tuner, concurrency, build identity, and
 done:** Logic, Live or any other host; physical and reliability checks; signing and notarisation. The owner's listening results
 are in [`docs/p0/OWNER-FIRST-AUDITION.md`](docs/p0/OWNER-FIRST-AUDITION.md) and
 [`docs/p0/OWNER-SECOND-AUDITION.md`](docs/p0/OWNER-SECOND-AUDITION.md), the resonator's in [`docs/p1/OWNER-R6-AUDITION.md`](docs/p1/OWNER-R6-AUDITION.md) and
-[`docs/p1/OWNER-R7-AUDITION.md`](docs/p1/OWNER-R7-AUDITION.md). What comes next, and every open gate:
+[`docs/p1/OWNER-R7-AUDITION.md`](docs/p1/OWNER-R7-AUDITION.md) and [`docs/p1/OWNER-R8-REVIEW.md`](docs/p1/OWNER-R8-REVIEW.md). What comes next, and every open gate:
 [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ## Building

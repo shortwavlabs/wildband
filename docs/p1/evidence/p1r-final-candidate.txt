@@ -1,0 +1,88 @@
+P1-R final candidate (2026-12-01), commit 9a1bb1389d9c7bb1a4322e7e0a6ecc8e4b78ca21. Everything below was run from inside the candidate's folder unless it says otherwise.
+
+Executables, sha256:
+4f90499d145a325f7c825b42cae9fbc9dd0ad7f2182ebb623fe33dab322ed927  WILDBAND_artefacts/Release/WILDBAND.app/Contents/MacOS/WILDBAND
+f244ecd8237981554472d8c81da324c727b472342a5fac89dd9286ac5bd16e98  WILDBAND_artefacts/Release/WILDBAND Room.app/Contents/MacOS/WILDBAND Room
+cd137ffb7ddc7e1719140741c301d07f91308ad263bf479beb9fec663bf99a31  WILDBAND_Plugin_artefacts/Release/AU/WILDBAND.component/Contents/MacOS/WILDBAND
+45bf8c83144ee5c594988ce62191bda3a27e4be7d06837c68650d73f87948b19  WILDBAND_Plugin_artefacts/Release/VST3/WILDBAND.vst3/Contents/MacOS/WILDBAND
+BUILD.txt of the app:
+commit 9a1bb1389d9c7bb1a4322e7e0a6ecc8e4b78ca21
+configuration Release
+toolchain AppleClang 21.0.0.21000401, macOS 12.0, arm64
+juce d60b7a78030661574a615b586d9325ba7a7fa7dd
+rings f4cfa7697095a28d292bff758beb51deb49b5a86 stmlib e3bd7c9cc00e4364166f9905c0509b6ffd0535ec
+codesign --verify --deep --strict: the four bundles valid (ad hoc). vtool: the four executables minos 12.0 (compilation evidence only; no older macOS was run).
+SHA256SUMS: 98 files whole before and after the runs.
+
+== plugin
+104 checks, 0 failed
+
+== state
+14 checks, 0 failed
+
+== settings
+45 checks, 0 failed
+
+== latency
+
+== tests
+1048 checks, 0 failed
+
+== rings
+568 checks, 0 failed
+
+== latency_onsets.py --self-test
+  pass  the click delayed: click moved +102, plug-in -8.6, relative -110.6 (wanted -102, within 43.8)
+  pass  the plug-in advanced: click moved +0, plug-in -115.4, relative -115.4 (wanted -102, within 46.1)
+  pass  nothing moved: click moved +0, plug-in -8.6, relative -8.6 (wanted +0, within 43.8)
+  pass  both by 50: click moved +50, plug-in +35.2, relative -14.8 (wanted +0, within 39.6)
+  pass  nothing where the gates should be is inconclusive, not a number
+
+== RECEIVE against the bundles as built (run_plugin_lifecycle_check.sh --built): auval and RX-21 not run
+38 checks, 0 failed
+52 checks, 0 failed
+
+== tuner
+28 checks, 0 failed
+
+== depth check: INCONCLUSIVE, the screen was locked (its own control)
+window content 980 x 672, patch bay 12 420 956 240
+CONTROL FAILED: events are not delivered (button 0, knob 0) - inconclusive
+
+== installed_identity.sh: the installed AU and VST3 are main's 7cb9a55 and differ from the candidate, as they must: nothing is installed
+
+== RP-09, RP-10 at their registered lengths
+RP-09 as played: 2 s of noise, then silence
+  pass  RP-09 off: below -90 dBFS and staying there, every FEEDBACK up to 0.9, TONE 0.1, 0.6, 1.0, three models, both FEEDBACK modes; at most after 17 / 19 / 20 / 108 / 273 s at FEEDBACK 0.1 / 0.4 / 0.55 / 0.8 / 0.9 (longest: modal, TONE 1.0)
+  pass  RP-09 instead: below -90 dBFS and staying there, every FEEDBACK up to 0.9, TONE 0.1, 0.6, 1.0, three models, both FEEDBACK modes; at most after 2 / 4 / 5 / 12 / 25 s at FEEDBACK 0.1 / 0.4 / 0.55 / 0.8 / 0.9 (longest: modal, TONE 0.1)
+  pass  RP-09 before: below -90 dBFS and staying there, every FEEDBACK up to 0.9, TONE 0.1, 0.6, 1.0, three models, both FEEDBACK modes; at most after 18 / 20 / 21 / 114 / 289 s at FEEDBACK 0.1 / 0.4 / 0.55 / 0.8 / 0.9 (longest: modal, TONE 1.0)
+  pass  RP-09 after: below -90 dBFS and staying there, every FEEDBACK up to 0.9, TONE 0.1, 0.6, 1.0, three models, both FEEDBACK modes; at most after 17 / 20 / 20 / 109 / 275 s at FEEDBACK 0.1 / 0.4 / 0.55 / 0.8 / 0.9 (longest: modal, TONE 1.0)
+  pass  RP-09 half and half: below -90 dBFS and staying there, every FEEDBACK up to 0.9, TONE 0.1, 0.6, 1.0, three models, both FEEDBACK modes; at most after 16 / 20 / 20 / 105 / 262 s at FEEDBACK 0.1 / 0.4 / 0.55 / 0.8 / 0.9 (longest: modal, TONE 1.0)
+  pass  RP-09 at the stop, where it holds: after a host's reset, and after PANIC, exact silence in all of them (0.000000000)
+6 checks, 0 failed
+RP-10 ten minutes per model and rate, as played and every choice, hostile input, every control at its ends
+  pass  RP-10 modal, 44.1 kHz: 600 s, peak 0.8900, 0 not finite, 0 faults; the end of a decay costs 0.98 of noise (1.5)
+  pass  RP-10 modal, 48.0 kHz: 600 s, peak 0.8900, 0 not finite, 0 faults; the end of a decay costs 1.00 of noise (1.5)
+  pass  RP-10 modal, 88.2 kHz: 600 s, peak 0.8900, 0 not finite, 0 faults; the end of a decay costs 1.00 of noise (1.5)
+  pass  RP-10 modal, 96.0 kHz: 600 s, peak 0.8900, 0 not finite, 0 faults; the end of a decay costs 0.93 of noise (1.5)
+  pass  RP-10 modal, 192.0 kHz: 600 s, peak 0.8900, 0 not finite, 0 faults; the end of a decay costs 1.01 of noise (1.5)
+  pass  RP-10 sympathetic, 44.1 kHz: 600 s, peak 0.8900, 0 not finite, 0 faults; the end of a decay costs 1.01 of noise (1.5)
+  pass  RP-10 sympathetic, 48.0 kHz: 600 s, peak 0.8900, 0 not finite, 0 faults; the end of a decay costs 1.05 of noise (1.5)
+  pass  RP-10 sympathetic, 88.2 kHz: 600 s, peak 0.8900, 0 not finite, 0 faults; the end of a decay costs 0.96 of noise (1.5)
+  pass  RP-10 sympathetic, 96.0 kHz: 600 s, peak 0.8900, 0 not finite, 0 faults; the end of a decay costs 0.94 of noise (1.5)
+  pass  RP-10 sympathetic, 192.0 kHz: 600 s, peak 0.8900, 0 not finite, 0 faults; the end of a decay costs 1.00 of noise (1.5)
+  pass  RP-10 string, 44.1 kHz: 600 s, peak 0.8900, 0 not finite, 0 faults; the end of a decay costs 1.02 of noise (1.5)
+  pass  RP-10 string, 48.0 kHz: 600 s, peak 0.8900, 0 not finite, 0 faults; the end of a decay costs 1.04 of noise (1.5)
+  pass  RP-10 string, 88.2 kHz: 600 s, peak 0.8900, 0 not finite, 0 faults; the end of a decay costs 1.01 of noise (1.5)
+  pass  RP-10 string, 96.0 kHz: 600 s, peak 0.8900, 0 not finite, 0 faults; the end of a decay costs 0.95 of noise (1.5)
+  pass  RP-10 string, 192.0 kHz: 600 s, peak 0.8900, 0 not finite, 0 faults; the end of a decay costs 1.01 of noise (1.5)
+15 checks, 0 failed
+
+== ctest in build/ (same commit): 6 of 6
+
+== The suites with the engine's defaults set to what is played (a scratch copy of src/ and tests/ at the same commit: dissolve 4, stereo 1, strum 2, strikeResponse 2)
+wildband_rings_tests: 568 checks, 0 failed
+wildband_tests: 1048 checks, 1 failed: ST-02, "back-off above 0.99 after 1 s", which is P0's law with Held. Organic, which swells in (SR-04), is at 0.8391 after 0.5 s, 0.9893 after 1 s, 0.9994 after 1.5, 1.0000 after 2. The check is not changed; with the engine's registered defaults (Held) it passes.
+
+== RP-06, ThreadSanitizer (tests/RingsThreadStress.cpp at the same commit, built apart)
+as registered: 0 reports. With the position moving through the modal centre (STEP OVER), plucks and the damping (a scratch variant): 0 reports. Control (the header from before R2, upstream's shared random word): 2 reports.

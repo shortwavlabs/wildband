@@ -161,7 +161,8 @@ final. The models are not narrowed to meet a number.
 | R6 | DISSOLVE topologies and strum options, in LAB | **Owner listening** |
 | after R6's listening | Resampler configuration of RP-21 (44.1 kHz: C; 88.2, 96, 192 kHz: A; 48 kHz unchanged), requalified; if FILL is chosen, a focused comparison of its width | |
 | R7 | FEEDBACK and DRIFT decided; ranges; re-baselined modulation; **gain-staging investigation** (below). [Record](RINGS-R7.md) | **Owner listening** ([sheet](R7-LISTENING.md)) |
-| R8 | Convergence of the selected R6 and R7 behaviours; qualification run and evidence; host procedure. [Record](RINGS-R8.md) | **Review** |
+| R8 | Convergence of the selected R6 and R7 behaviours; qualification run and evidence; host procedure. [Record](RINGS-R8.md) | **Review**: accepted 2026-12-01 |
+| Final | The owner's configuration in all formats, the last qualification, the candidate. [Record](P1R-FINAL.md) | **Before installing** |
 
 Roughly 7 to 9 working days, most of it R3 to R5 (this replaces the proposal's 5 plus 2). If it runs past Dec 17, R7's second option and R6's extra topologies give way first, not
 the models, not DISSOLVE.

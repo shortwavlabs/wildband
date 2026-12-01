@@ -2,6 +2,8 @@
 
 Branch `p1/r8-convergence`, on `p1/r7-ranges`. Assignment: [the owner's R7 results](OWNER-R7-AUDITION.md); [plan](RINGS-PRODUCTION-PLAN.md) section 12. **R8 stops here, at its final review.** [Preliminary technical review](#7-preliminary-technical-review-2026-12-01) received; stopped pending the owner's listening. Not merged, not installed. Audition build: `auditions/p1r-r8` (`6f7fef9`), [focused comparison](R8-LISTENING.md). `auditions/p1r-r6` and `p1r-r7` unchanged.
 
+> **Accepted by the owner, 2026-12-01** ([review](OWNER-R8-REVIEW.md)), and finished in [P1R-FINAL.md](P1R-FINAL.md): STRIKE's response is Organic in all formats, the crossing of STEP OVER meets its check at 5 ms, the LAB is gone, and what RP-21's failing lines are is explained there (what this record says about the loop's sensitivity is **superseded**). What follows is R8 as it was.
+
 **Status in four words, kept apart:** PASS (a registered gate met), EXCEPTION PROPOSED (a registered gate not met to the letter; a narrow disposition is proposed and *not* taken), OWNER (a musical decision), OUTSTANDING (not done, with its procedure).
 
 ## 0. What is played
