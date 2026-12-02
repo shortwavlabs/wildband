@@ -28,6 +28,12 @@ public:
 
     /** Audio thread only: always fills n samples; silence while nothing is playing. Wait-free. */
     void read (float* left, float* right, int n) noexcept;
+    /** The plug-in's PANIC, from any thread, the audio thread included: from now on read() delivers silence, whatever
+        is playing or buffered, until a request for no station has been made at this generation or a later one (the
+        revocation) and what was playing has faded out. A station asked for after that is heard. A retune or a
+        sample-rate restart is not a request for no station, so it does not end the silence. Wait-free. The standalone
+        never calls it. docs/p1/PANIC-FIX.md */
+    void hush() noexcept { hushGen.store (gen.load()); }
 
     State state() const noexcept;
     juce::String detail() const;                 // codec and station on success, the reason on failure
@@ -66,6 +72,8 @@ private:
     juce::WebInputStream* activeStream = nullptr;
 
     std::atomic<int> gen { 0 };                      // bumped by tune() / setOutputRate()
+    std::atomic<int> silentGen { 0 };                // the latest generation that asks for no station
+    std::atomic<int> hushGen { -1 };                 // hush(): silent until silentGen reaches it; -1 = not hushed
     std::atomic<int> sessionGen { -1 };              // generation the receiver thread is now decoding
     std::atomic<int> ackGen { -1 };                  // generation the audio thread has flushed for
     std::atomic<double> rate { 48000.0 };

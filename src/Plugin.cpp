@@ -68,6 +68,7 @@ public:
     bool receiving() const { const juce::ScopedLock sl (receiverLock); return control.receiving (0); }
     void panic()
     {
+        instrument.radio.hush();        // before the revocation, so the generation still playing is the one hushed (docs/p1/PANIC-FIX.md)
         instrument.panic = true;        // the engine silences itself on the next audio block
         revoke();
     }
@@ -132,6 +133,11 @@ public:
             const auto m = meta.getMessage();
             if (receiveMidi (m, offline, toggles, panicSeen)) continue;   // RECEIVE learn / toggle and PANIC: requests only
             instrument.handleIncomingMidiMessage (nullptr, m);
+        }
+        if (panicSeen)                  // CC 120: silent from this block's first sample, whenever the timer revokes (docs/p1/PANIC-FIX.md)
+        {
+            instrument.radio.hush();
+            instrument.panic = true;
         }
         requests.publishBlock (epoch, toggles, panicSeen);     // once per block: PANIC in a block outranks every toggle in it
         instrument.renderForHost (buffer.getArrayOfWritePointers(), buffer.getNumChannels(), buffer.getNumSamples());
