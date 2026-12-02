@@ -634,13 +634,96 @@ void lifecycle (juce::AudioPluginFormatManager& fm, const juce::String& format, 
     }
     check (answered == answeredClosed, "no stream connection left open overall (" + juce::String (answered) + " opened, " + juce::String (answeredClosed) + " closed)");
 }
+
+// ---- PX-07 (docs/p1/PANIC-FIX.md): CC 120 while a station plays through the bundle as built -----------------------------
+/** Plays `seconds` in real time, `block` samples at a time, pumping the message loop between blocks; `first` is the first
+    block's MIDI. Appends each sample's larger magnitude of the two channels to `out`, if given. Returns the peak. */
+float play (juce::AudioPluginInstance& p, double fs, int block, double seconds, const juce::MidiBuffer& first = {}, std::vector<float>* out = nullptr)
+{
+    juce::AudioBuffer<float> buffer (2, block);
+    juce::MidiBuffer midi;
+    float peak = 0;
+    const double t0 = juce::Time::getMillisecondCounterHiRes();
+    const int blocks = (int) std::ceil (seconds * fs / block);
+    for (int b = 0; b < blocks; ++b)
+    {
+        buffer.clear();
+        midi.clear();
+        if (b == 0) midi = first;
+        p.processBlock (buffer, midi);
+        for (int i = 0; i < block; ++i)
+        {
+            const float v = std::max (std::abs (buffer.getSample (0, i)), std::abs (buffer.getSample (1, i)));
+            peak = std::max (peak, v);
+            if (out != nullptr) out->push_back (v);
+        }
+        const double due = t0 + 1000.0 * (b + 1) * block / fs;
+        while (juce::Time::getMillisecondCounterHiRes() < due) juce::MessageManager::getInstance()->runDispatchLoopUntil (1);
+    }
+    return peak;
+}
+/** Plays until a quarter of a second holds sound, at most `limit` seconds. */
+bool sounding (juce::AudioPluginInstance& p, double fs, int block, double limit)
+{
+    for (double t = 0; t < limit; t += 0.25) if (play (p, fs, block, 0.25) > 1.0e-3f) return true;
+    return false;
+}
+void panicHosted (juce::AudioPluginFormatManager& fm, const juce::String& format, const juce::String& id)
+{
+    for (const auto& [fs, block] : { std::pair<double, int> { 48000.0, 64 }, std::pair<double, int> { 44100.0, 512 } })
+    {
+        auto p = load (fm, format, id, fs, block);
+        if (p == nullptr) { check (false, "PX-07 " + format + " loads"); return; }
+        p->prepareToPlay (fs, block);
+        juce::AudioProcessorParameter* model = nullptr, *feedback = nullptr;
+        for (auto* q : p->getParameters()) { if (q->getName (16) == "MODEL") model = q; if (q->getName (16) == "FEEDBACK") feedback = q; }
+        if (model == nullptr || feedback == nullptr) { check (false, "PX-07 " + format + " has MODEL and FEEDBACK"); return; }
+        play (*p, fs, block, 0.5, press());                 // RECEIVE: the mapped control
+        int sounded = 0;
+        for (int m = 0; m < wildband::kNumModels; ++m)
+            for (const float fb : { 0.55f, 1.0f })
+            {
+                model->setValue ((float) m / (float) (wildband::kNumModels - 1));
+                feedback->setValue (fb);
+                const juce::String what = "PX-07 " + format + " " + juce::String (fs / 1000.0, 1) + " kHz / " + juce::String (block) + ", " + wildband::modelNames[m]
+                                        + ", DISSOLVE half and half, FEEDBACK " + juce::String (fb, 2) + ", CC 120";
+                if (! sounding (*p, fs, block, 8.0)) { check (false, what + ": INCONCLUSIVE, the station was not heard within 8 s"); play (*p, fs, block, 0.5, press()); continue; }
+                play (*p, fs, block, 1.0);
+                juce::MidiBuffer cc;
+                cc.addEvent (juce::MidiMessage::allSoundOff (1), block - 1);       // on the block's last sample: the whole block must be silent
+                std::vector<float> out;
+                play (*p, fs, block, 1.0, cc, &out);
+                int64_t nonZero = 0;
+                float early = 0, late = 0;
+                double lastMs = -1;
+                for (size_t k = 0; k < out.size(); ++k)
+                    if (out[k] != 0.0f)
+                    {
+                        ++nonZero;
+                        lastMs = 1000.0 * (double) k / fs;
+                        float& part = (double) k < 0.1 * fs ? early : late;
+                        part = std::max (part, out[k]);
+                    }
+                sounded += nonZero > 0;
+                check (nonZero == 0, what + ": 1 s from the CC 120 block, " + (nonZero == 0 ? juce::String ("every sample 0.0")
+                                       : juce::String (nonZero) + " non-zero samples, first 0.1 s peak " + juce::String (early, 5) + ", after it " + juce::String (late, 5) + ", the last at " + juce::String (lastMs, 1) + " ms"));
+                const double t = epoch();
+                play (*p, fs, block, 0.25, press());              // RECEIVE again, explicitly
+                const bool back = sounding (*p, fs, block, 6.0);
+                const auto c = connections (t);
+                check (back && c.opens >= 1, what + ": after a RECEIVE press, " + str (c) + ", sound " + (back ? "again" : "NOT heard") + " within 6 s");
+            }
+        std::printf ("PX-07 %s %.1f kHz / %d: %d of %d cases not silent\n", format.toRawUTF8(), fs / 1000.0, block, sounded, 2 * wildband::kNumModels);
+        p->releaseResources();
+    }
+}
 } // namespace
 
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
     juce::String vst3, log, au = "AudioUnit:Synths/aumu,Wldb,SwLb";      // the installed one, unless au= names a built bundle
-    bool control = false, dumpOnly = false, distinct = false, show = false;
+    bool control = false, dumpOnly = false, distinct = false, show = false, panicOnly = false;
     static const char* const kKnobs[10] = { "TUNE", "PITCH", "SHAPE", "TONE", "COUPLE", "DRIFT", "FEEDBACK", "MIX", "LEVEL", "STATIC" };
     if (const char* cc = std::getenv ("WILDBAND_TEST_RECEIVE_CC")) receiveCc = juce::String (cc).getIntValue();
     else setenv ("WILDBAND_TEST_RECEIVE_CC", juce::String (receiveCc).toRawUTF8(), 1);   // read by the plugin when constructed
@@ -651,6 +734,7 @@ int main (int argc, char** argv)
         if (a.startsWith ("au=")) { if (! registerBuiltAu (a.substring (3))) { std::printf ("could not register %s\n", a.toRawUTF8()); return 1; } au = "AudioUnit:Synths/aumu,Wldt,SwLb"; }
         if (a.startsWith ("lifecycle=")) log = a.fromFirstOccurrenceOf ("=", false, false);
         if (a == "control=1") control = true;
+        if (a == "panic=1") panicOnly = true;
         if (a == "distinct=1") distinct = true;
         if (a.startsWith ("showstate=")) fixtures = juce::File (a.fromFirstOccurrenceOf ("=", false, false)), show = true;
         if (a.startsWith ("fixtures=")) fixtures = juce::File (a.fromFirstOccurrenceOf ("=", false, false));
@@ -697,6 +781,13 @@ int main (int argc, char** argv)
     if (log.isNotEmpty())
     {
         serverLog = juce::File (log);
+        if (panicOnly)      // PX-07: CC 120 through the bundles given (docs/p1/PANIC-FIX.md)
+        {
+            for (const auto& [format, fid] : { std::pair<juce::String, juce::String> { "VST3", vst3 }, { "AudioUnit", au } })
+                if (fid.isNotEmpty()) panicHosted (fm, format, fid);
+            std::printf ("%d checks, %d failed\n", checks, failures);
+            return failures;
+        }
         if (control)        // positive control: a build that connects without RECEIVE must show it here
         {
             for (const auto& [format, fid] : { std::pair<juce::String, juce::String> { "VST3", vst3 }, { "AudioUnit", au } })

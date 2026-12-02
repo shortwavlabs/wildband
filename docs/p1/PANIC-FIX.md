@@ -1,0 +1,65 @@
+# WILDBAND — PANIC in the plug-in: the correction and its regression (registered before the change)
+
+**Status:** the requirements, definitions and tests below were committed before the correction. The results on the original code (the negative control) follow them, then the correction and its results. Diagnosis accepted by the owner (2026-12-01): PANIC resets the engine and revokes RECEIVE, and the radio's 20 ms fade-out, read after the reset, excites the cleared Rings and DISSOLVE, which ring (they hold at FEEDBACK 1.0). [Host findings](evidence/p1r-host-findings.txt). By MIDI (CC 120) there is a second delay: the plug-in resets only when its message-thread timer applies the request, up to a timer period (33 ms) later, or longer if that thread is busy. PANIC is the emergency recovery; a gentle, decaying stop is a separate future performance control, not part of PANIC.
+
+## What PANIC must do (requirements)
+
+| | |
+|---|---|
+| R1 | RECEIVE is revoked at once: by the editor's PANIC in the call itself; by CC 120 at the plug-in's next message-thread pass (its timer, 30 Hz), as today |
+| R2 | No radio sample reaches the engine after PANIC's reset: neither the station's fade-out, nor anything buffered, nor a station already asked for |
+| R3 | **Exact silence** (every sample 0.0 on both channels) from the origin below, within 25 ms of it at the most |
+| R4 | Silence stays until an explicit RECEIVE or another legitimate excitation; no stale receiver data, no request already in flight and no pending toggle brings sound back, however late the message thread runs |
+| R5 | Repeated PANIC is safe; RECEIVE after PANIC works as before |
+| R6 | Nothing allocated, locked or blocking on the audio thread |
+| R7 | Ordinary playing does not change: nothing differs until a PANIC |
+
+**Origin, and what is counted.**
+
+- *Editor:* the return of the plug-in's PANIC call (on the message thread). Silence is required from the first sample of the first audio block that begins after it. The harness reads the count of blocks begun immediately after the call returns.
+- *MIDI:* the audio block whose MIDI carries CC 120, wherever in the block the event lies (the tests put it on the block's last sample). Silence is required from that block's first sample, whatever the message thread is doing.
+- **Not counted:** how long a host takes to deliver the click or the MIDI, and its output latency after the plug-in.
+- **The 25 ms bound.** The plug-in's own contribution on the editor path is at most the block in progress when the call returns, so the bound holds when a block is 25 ms or shorter (1,200 samples at 48 kHz, 1,102 at 44.1 kHz, 2,400 at 96 kHz). With a longer block the plug-in adds at most one block; that is the host's buffer, which the plug-in cannot shorten. On the MIDI path it adds nothing: the block of the event is silent.
+
+**Paths.**
+
+- The plug-ins (AU, VST3) are affected: their PANIC revokes RECEIVE, which fades the radio.
+- The standalone's PANIC silences the resonators and leaves the radio playing, by design (it has no RECEIVE). Its path is not changed, and PX-10 shows it.
+
+## Tests (registered)
+
+- **`wildband_panic_check`** (`tools/PanicCheck.cpp`, through `tools/run_panic_check.sh`, local server on port 8766). The real `WildbandProcessor` in process, prepared as a host prepares it and called back in real time on its own audio thread, playing the local test stations (`tools/stream_test_server.py`: a 440 Hz clip, a 2 s burst then real time). The test's main thread is the message thread: the plug-in's timer runs only while it pumps, so a busy message thread can be imitated.
+  - It uses only what a host or the editor reaches: `panic()`, `processBlock`, `setReceive`, `receiving()`, the parameters, the editor's choices, and the receiver's public state and counters. The same source therefore checks the original code.
+- **`wildband_plugin_check panic=1`**: the built AU and VST3 bundles through JUCE's hosting, CC 120 only. A hosting process cannot press a plug-in's own button or set its saved choices.
+- **Case procedure:** wait until the station is heard (receiver LIVE and the last 0.1 s not silent; more than 8 s without is an inconclusive failure), play 1 s, PANIC, record.
+
+| ID | Case | Required |
+|---|---|---|
+| PX-01 | In process, 48 kHz / 64: each of the 3 models × 5 places of DISSOLVE × FEEDBACK 0.55 and 1.0, PANIC from the editor | R3 for 1 s from the origin; RECEIVE off on return; the station heard again within 6 s of an explicit RECEIVE (R5) |
+| PX-02 | The same 30 cases, PANIC by CC 120 | R3 for 1 s; RECEIVE off 0.2 s after the origin; R5 |
+| PX-03 | 44.1 kHz / 512 and 96 kHz / 32: 3 models, half and half, FEEDBACK 1.0, both paths | As PX-01/02 |
+| PX-04 | Transitions, both paths: PANIC while CONNECTING (a station that never answers), while BUFFERING, and just after a retune (TUNE moved to another station and the request made) | R3 for 3 s; RECEIVE off; the receiver IDLE at 3 s; no connection attempt started between 0.2 s and 3 s (R4) |
+| PX-05 | Three PANICs within about 70 ms (editor, CC 120, editor), then RECEIVE | R3 for 1 s from the first; R5 |
+| PX-06 | PANIC with RECEIVE already off (after a fade-out, the engine still ringing), both paths | R3 for 1 s; the receiver IDLE; no connection attempt |
+| PX-07 | Hosted AU and VST3, 48 kHz / 64 and 44.1 kHz / 512: 3 models × FEEDBACK 0.55 and 1.0, CC 120, the default place (half and half) | R3 for 1 s from the CC 120 block; after a RECEIVE press, a new connection and sound |
+| PX-08 | Before any PANIC, the plug-in's output is the same with and without the correction (R7) | The existing RP-15, RX and lifecycle checks, unchanged, and the suites |
+| PX-09 | CC 120 with the message thread stalled for 1 s after it (no timer pass), then running: while playing, while buffering, and mid-retune | R3 for 1.6 s from the origin, stall included; RECEIVE off and the receiver IDLE after the stall |
+| PX-10 | Standalone (the bare instrument, its own PANIC flag, the radio tuned directly) | Unchanged and unaffected: the radio still LIVE, and sound again within 1 s (the resonators re-excited by the live station) |
+
+**Negative control.**
+
+- PX-01, PX-02, PX-07 and PX-09 must fail R3 on the original code: this branch's test commit, whose product source is `9a1bb13`'s, and the installed candidate's own bundles (`auditions/p1r-candidate`, checksums verified before and after).
+- A failure counts only with the station heard; an inconclusive case does not count.
+- Each case reports its peak over the first 0.1 s, its peak from 0.1 s on, and its last non-zero sample. They show whether the sound comes from the dispatch delay (MIDI, the first 33 ms or so) or from the excited, cleared engine (all through the second, at FEEDBACK 1.0).
+- R6 is checked by reading the change (atomics and integers only) and by the existing allocation runs.
+
+**Correction proposed (not yet made).**
+
+- After a plug-in PANIC, the receiver delivers silence, whatever is playing or buffered.
+- The silence ends only when two things are true. First, a request for *no station* has been made at or after the generation the receiver had when PANIC was decided: the revocation. Second, what was playing has faded to zero.
+- After that, only a station asked for again can sound, and it can be asked for only by an explicit RECEIVE.
+- Arming:
+  - The editor's PANIC arms it before the revocation, so the generation it records is the one still playing.
+  - CC 120 arms it in the audio block of the event, before that block is rendered, and resets the engine there. The revocation follows at the timer's pass, however late.
+- A request for another station (a retune) or a restart at a new sample rate is not a request for no station, so it does not end the silence. A sample-rate restart *with* no station is one: the receiver stays idle.
+- The standalone never arms it.

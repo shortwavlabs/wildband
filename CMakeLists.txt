@@ -158,6 +158,17 @@ if(WILDBAND_PLUGIN)
     target_link_libraries(wildband_receive_check PRIVATE wildband_rings)
 endif()
 
+# ---- PANIC in the plug-in (docs/p1/PANIC-FIX.md): the real processor, in process, on the local test stations. Run through tools/run_panic_check.sh.
+if(WILDBAND_PLUGIN)
+    juce_add_console_app(wildband_panic_check PRODUCT_NAME wildband_panic_check)
+    target_sources(wildband_panic_check PRIVATE tools/PanicCheck.cpp src/Radio.cpp)
+    wildband_identify(wildband_panic_check)
+    target_compile_definitions(wildband_panic_check PRIVATE ${WILDBAND_DEFS} JUCE_MODAL_LOOPS_PERMITTED=1)
+    target_link_libraries(wildband_panic_check PRIVATE juce::juce_audio_utils "-framework AudioToolbox"
+        juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+    target_link_libraries(wildband_panic_check PRIVATE wildband_rings)
+endif()
+
 # ---- the plugin's choices besides its parameters, and its state (docs/p1/RINGS-R8.md): the real processor and editor, in process. No network.
 if(WILDBAND_PLUGIN)
     juce_add_console_app(wildband_state_check PRODUCT_NAME wildband_state_check)
