@@ -2146,6 +2146,43 @@ static Case measured (const Buf& with, const Buf& without, double fs, Window w)
     for (size_t i = 0; i < d.size(); ++i) d[i] = with[i] - without[i];
     return { 10.0 * std::log10 (power (without, fs, w) + 1e-40), 10.0 * std::log10 (power (d, fs, w) + 1e-40) };
 }
+/** The revised onset (registered after the installed-qualification review): where the processor's output begins, in the run with conversion. */
+static size_t outputOnset (const Buf& with, size_t from) { for (size_t i = from; i < with.size(); ++i) if (std::abs (with[i]) > 1.0e-6f) return i; return with.size(); }
+/** In-band power over [from, to), weighted 0 to 1 over the first `rise` samples, 1 to 0 over the last quarter. */
+static double risePower (const Buf& x, double fs, size_t from, size_t to, size_t rise)
+{
+    const size_t len = std::min (to, x.size()) - from, fall = len / 4, size = pow2 (len);
+    std::vector<Cx> a (size);
+    double ww = 0;
+    for (size_t i = 0; i < len; ++i)
+    {
+        const double w = i < rise ? 0.5 - 0.5 * std::cos (3.14159265358979 * (double) i / (double) rise) : i >= len - fall ? 0.5 + 0.5 * std::cos (3.14159265358979 * (double) (i - (len - fall)) / (double) fall) : 1.0;
+        a[i] = x[from + i] * w; ww += w * w;
+    }
+    fft (a);
+    double e = 0;
+    for (size_t i = (size_t) (20.0 * (double) size / fs); i < size / 2 && (double) i < 19500.0 * (double) size / fs; ++i) e += 2.0 * std::norm (a[i]);
+    return e / ((double) size * ww);
+}
+struct Onset { Case transient { -400, -400 }; double preReference = -400, preProduct = -400, wideReference = -400, wideProduct = -400; size_t at = 0; bool silent = true; };
+/** The transient window from 2 ms before the output's onset to 0.5 s after it; the half second before it reported apart (the reference's pre-ringing). */
+static Onset outputOnsetCase (const Buf& with, const Buf& without, double fs, size_t soundFirst)
+{
+    Onset o;
+    o.at = outputOnset (with, soundFirst > (size_t) (0.6 * fs) ? soundFirst - (size_t) (0.6 * fs) : 0);
+    if (o.at >= with.size()) return o;
+    o.silent = false;
+    const size_t rise = (size_t) (0.002 * fs), from = o.at - rise, to = std::min (with.size(), o.at + (size_t) (0.5 * fs));
+    Buf d (with.size()); for (size_t i = 0; i < d.size(); ++i) d[i] = with[i] - without[i];
+    o.transient = { 10.0 * std::log10 (risePower (without, fs, from, to, rise) + 1e-40), 10.0 * std::log10 (risePower (d, fs, from, to, rise) + 1e-40) };
+    const size_t pre = from > (size_t) (0.5 * fs) ? from - (size_t) (0.5 * fs) : 0;
+    if (from > pre + 64) { o.preReference = 10.0 * std::log10 (bandPower (Buf (without.begin() + (long) pre, without.begin() + (long) from), fs, 20.0, 19500.0) + 1e-40); o.preProduct = 10.0 * std::log10 (bandPower (Buf (d.begin() + (long) pre, d.begin() + (long) from), fs, 20.0, 19500.0) + 1e-40); }
+    // added after OC4 failed (post hoc, reported only): from half a second before the *sound's* onset to the window, so that a processor's delay cannot put the pre-ringing out of reach; a flat window, its energy over its length
+    const size_t wide = soundFirst > (size_t) (0.5 * fs) ? soundFirst - (size_t) (0.5 * fs) : 0;
+    if (from > wide + 64) { const size_t len = from - wide; std::vector<Cx> a (pow2 (len)), e (pow2 (len)); for (size_t i = 0; i < len; ++i) { a[i] = without[wide + i]; e[i] = d[wide + i]; } fft (a); fft (e); double pa = 0, pe = 0; const size_t size = a.size(); for (size_t i = (size_t) (20.0 * (double) size / fs); i < size / 2 && (double) i < 19500.0 * (double) size / fs; ++i) { pa += 2.0 * std::norm (a[i]); pe += 2.0 * std::norm (e[i]); } o.wideReference = 10.0 * std::log10 (pa / ((double) size * (double) len) + 1e-40); o.wideProduct = 10.0 * std::log10 (pe / ((double) size * (double) len) + 1e-40); }
+    return o;
+}
+struct PreRing { double worstReference = -400, worstProduct = -400, wideReference = -400, wideProduct = -400; std::string where, wideWhere; void add (const Onset& o, const std::string& w) { if (o.preReference - o.transient.reference > worstReference) { worstReference = o.preReference - o.transient.reference; where = w; } worstProduct = std::max (worstProduct, o.preProduct); if (o.wideReference > wideReference) { wideReference = o.wideReference; wideWhere = w; } wideProduct = std::max (wideProduct, o.wideProduct); } };
 static double relative (Case c) { return c.product < kFloor ? -400 : c.product - std::max (c.reference, kQuiet); }
 static void judge (Verdict& v, Case c, double limit, const std::string& where)
 {
@@ -2179,7 +2216,8 @@ static void isolated (const char* what, bool dissolve, double defaultGain, doubl
     std::vector<RingsVoice::Params> ps;
     for (int model = 0; model < 3; ++model) for (float note : { 41.0f, 60.0f, 72.0f, 90.0f }) for (auto p : base) { p.model = model; p.note = note; p.stereo = stereo; ps.push_back (p); }
     const int rates[] = { 44100, 88200, 96000, 192000 };
-    Verdict v[4][2], edge[4][2];
+    Verdict v[4][2], edge[4][2], out[4][2];
+    PreRing pre[4][2];
     std::mutex lock;
     parallel (ps.size() * 4, [&] (size_t k)
     {
@@ -2216,21 +2254,26 @@ static void isolated (const char* what, bool dissolve, double defaultGain, doubl
                     std::snprintf (where, sizeof where, "%s note %.0f structure %.2f brightness %.2f damping %.2f position %.2f, %s, %s", kModels[p.model], (double) p.note, (double) p.structure, (double) p.brightness, (double) p.damping, (double) p.position, kSignals[which], ch == 0 ? "left" : "right");
                     const auto c = measured (a, b, to, settled (a.size(), first, to));
                     const auto o = lead > 0.0 ? measured (a, b, to, onset (first, to)) : Case { -400, -400 };
+                    const auto u = lead > 0.0 ? outputOnsetCase (a, b, to, first) : Onset {};
                     const std::lock_guard<std::mutex> g (lock);
                     judge (v[at][drive], c, drive == 0 ? kDefault : kMaximum, where);
-                    if (lead > 0.0) judge (edge[at][drive], o, drive == 0 ? kDefault : kMaximum, where);
+                    if (lead > 0.0) { judge (edge[at][drive], o, drive == 0 ? kDefault : kMaximum, where); judge (out[at][drive], u.transient, drive == 0 ? kDefault : kMaximum, where); if (! u.silent) pre[at][drive].add (u, where); }
                 }
             }
     });
-    for (int which = 0; which < (lead > 0.0 ? 2 : 1); ++which) for (int at = 0; at < 4; ++at)
+    for (int which = 0; which < (lead > 0.0 ? 3 : 1); ++which) for (int at = 0; at < 4; ++at)
         for (int drive = 0; drive < 2; ++drive)
         {
-            const auto& q = which == 0 ? v[at][drive] : edge[at][drive];
+            const auto& q = which == 0 ? v[at][drive] : which == 1 ? edge[at][drive] : out[at][drive];
             char line[500];
-            std::snprintf (line, sizeof line, "RP-21%s %s alone, %.1f kHz, %s drive (limit %.0f): worst %.1f dB; %d of %d cases fail (%d relative, %d near-silent, %d at the floor); worst: %s", lead > 0.0 ? which == 0 ? ", silence first," : ", onset," : "", what, rates[at] / 1000.0, drive == 0 ? "default" : "maximum reachable", drive == 0 ? kDefault : kMaximum,
+            std::snprintf (line, sizeof line, "RP-21%s %s alone, %.1f kHz, %s drive (limit %.0f): worst %.1f dB; %d of %d cases fail (%d relative, %d near-silent, %d at the floor); worst: %s", lead > 0.0 ? which == 0 ? ", silence first," : which == 1 ? ", onset," : ", output onset," : "", what, rates[at] / 1000.0, drive == 0 ? "default" : "maximum reachable", drive == 0 ? kDefault : kMaximum,
                            q.worst, q.failed, q.relative + q.absolute + q.floor, q.relative, q.absolute, q.floor, q.where.c_str());
             check (q.failed == 0, line);
         }
+    if (lead > 0.0) for (int at = 0; at < 4; ++at) for (int drive = 0; drive < 2; ++drive)
+        std::printf ("  report  RP-21, reference pre-ringing before the output's onset, %s alone, %.1f kHz, %s drive: the reference's own, at most %.1f dB of it in the window (%s); the difference there, at most %.1f dBFS (reported, not judged)\n", what, rates[at] / 1000.0, drive == 0 ? "default" : "maximum reachable", pre[at][drive].worstReference, pre[at][drive].where.c_str(), pre[at][drive].worstProduct);
+    if (lead > 0.0) for (int at = 0; at < 4; ++at) for (int drive = 0; drive < 2; ++drive)
+        std::printf ("  report  RP-21, reference pre-ringing from 0.5 s before the sound to the window (added after OC4 failed), %s alone, %.1f kHz, %s drive: the reference at most %.1f dBFS (%s); the difference there at most %.1f dBFS (reported, not judged)\n", what, rates[at] / 1000.0, drive == 0 ? "default" : "maximum reachable", pre[at][drive].wideReference, pre[at][drive].wideWhere.c_str(), pre[at][drive].wideProduct);
 }
 
 /** The engine, one run. The sound is x[first .. last); tuner static sounds there too, and the hits in STRIKE keep time with it. */
@@ -2257,7 +2300,8 @@ static void connected (int place, int played)      // 1: as played. 2: and with 
     std::vector<Job> jobs;
     for (int model = 0; model < 3; ++model) for (float note : { 41.0f, 60.0f, 72.0f, 78.0f }) for (auto p : base) for (int which = 0; which < 5; ++which) { p.model = model; p.note = note; jobs.push_back ({ p, which }); }      // (the engine's highest note is 84, a pilot note: 78 stands for 90 here)
     const int rates[] = { 44100, 48000, 88200, 96000, 192000 };
-    Verdict v[5][2], edge[5][2];
+    Verdict v[5][2], edge[5][2], out[5][2];
+    PreRing pre[5][2];
     std::mutex lock;
     parallel (jobs.size(), [&] (size_t k)
     {
@@ -2295,22 +2339,27 @@ static void connected (int place, int played)      // 1: as played. 2: and with 
                 const Window w = settled (n, first, fs);
                 const Case c[2] = { measured (a[0], b[0], fs, w), measured (a[1], b[1], fs, w) };
                 Case o[2] = { { -400, -400 }, { -400, -400 } };
-                if (lead > 0.0) for (int ch = 0; ch < 2; ++ch) o[ch] = measured (a[ch], b[ch], fs, onset (first, fs));
+                Onset u[2];
+                if (lead > 0.0) for (int ch = 0; ch < 2; ++ch) { o[ch] = measured (a[ch], b[ch], fs, onset (first, fs)); u[ch] = outputOnsetCase (a[ch], b[ch], fs, first); }
                 const std::lock_guard<std::mutex> g (lock);
                 if (rates[at] == 48000 && ! record.l.empty()) ++v[at][drive].failed;
                 for (int ch = 0; ch < 2; ++ch) judge (v[at][drive], c[ch], drive == 0 ? kDefault : kMaximum, std::string (where) + (ch == 0 ? ", left" : ", right"));
-                if (lead > 0.0) for (int ch = 0; ch < 2; ++ch) judge (edge[at][drive], o[ch], drive == 0 ? kDefault : kMaximum, std::string (where) + (ch == 0 ? ", left" : ", right"));
+                if (lead > 0.0) for (int ch = 0; ch < 2; ++ch) { judge (edge[at][drive], o[ch], drive == 0 ? kDefault : kMaximum, std::string (where) + (ch == 0 ? ", left" : ", right")); judge (out[at][drive], u[ch].transient, drive == 0 ? kDefault : kMaximum, std::string (where) + (ch == 0 ? ", left" : ", right")); if (! u[ch].silent) pre[at][drive].add (u[ch], std::string (where) + (ch == 0 ? ", left" : ", right")); }
             }
     });
-    for (int which = 0; which < (lead > 0.0 ? 2 : 1); ++which) for (int at = 0; at < 5; ++at)
+    for (int which = 0; which < (lead > 0.0 ? 3 : 1); ++which) for (int at = 0; at < 5; ++at)
         for (int drive = 0; drive < 2; ++drive)
         {
-            const auto& q = which == 0 ? v[at][drive] : edge[at][drive];
+            const auto& q = which == 0 ? v[at][drive] : which == 1 ? edge[at][drive] : out[at][drive];
             char line[500];
-            std::snprintf (line, sizeof line, "RP-21%s connected%s, DISSOLVE %d, %.1f kHz, %s drive (limit %.0f): worst %.1f dB; %d of %d cases fail (%d relative, %d near-silent, %d at the floor); worst: %s", lead > 0.0 ? which == 0 ? ", silence first," : ", onset," : "", played == 2 ? " as played, hits and cables" : played ? " as played" : "", place, rates[at] / 1000.0, drive == 0 ? "default" : "LEVEL 1.0, long", drive == 0 ? kDefault : kMaximum,
+            std::snprintf (line, sizeof line, "RP-21%s connected%s, DISSOLVE %d, %.1f kHz, %s drive (limit %.0f): worst %.1f dB; %d of %d cases fail (%d relative, %d near-silent, %d at the floor); worst: %s", lead > 0.0 ? which == 0 ? ", silence first," : which == 1 ? ", onset," : ", output onset," : "", played == 2 ? " as played, hits and cables" : played ? " as played" : "", place, rates[at] / 1000.0, drive == 0 ? "default" : "LEVEL 1.0, long", drive == 0 ? kDefault : kMaximum,
                            q.worst, q.failed, q.relative + q.absolute + q.floor, q.relative, q.absolute, q.floor, q.where.c_str());
             check (q.failed == 0, line);
         }
+    if (lead > 0.0) for (int at = 0; at < 5; ++at) for (int drive = 0; drive < 2; ++drive)
+        std::printf ("  report  RP-21, reference pre-ringing before the output's onset, connected%s, DISSOLVE %d, %.1f kHz, %s drive: the reference's own, at most %.1f dB of it in the window (%s); the difference there, at most %.1f dBFS (reported, not judged)\n", played == 2 ? " as played, hits and cables" : played ? " as played" : "", place, rates[at] / 1000.0, drive == 0 ? "default" : "LEVEL 1.0, long", pre[at][drive].worstReference, pre[at][drive].where.c_str(), pre[at][drive].worstProduct);
+    if (lead > 0.0) for (int at = 0; at < 5; ++at) for (int drive = 0; drive < 2; ++drive)
+        std::printf ("  report  RP-21, reference pre-ringing from 0.5 s before the sound to the window (added after OC4 failed), connected%s, DISSOLVE %d, %.1f kHz, %s drive: the reference at most %.1f dBFS (%s); the difference there at most %.1f dBFS (reported, not judged)\n", played == 2 ? " as played, hits and cables" : played ? " as played" : "", place, rates[at] / 1000.0, drive == 0 ? "default" : "LEVEL 1.0, long", pre[at][drive].wideReference, pre[at][drive].wideWhere.c_str(), pre[at][drive].wideProduct);
 }
 
 /** A model switch while ringing: two engines at once, which is the most the converters carry. */
@@ -2623,6 +2672,131 @@ static void method()
         }
     lead = 0.0;
 }
+/** DISSOLVE alone at default drive, 44.1 kHz, as isolated() runs it: Rings with silence first, the product's output and the reference's. */
+static std::pair<Buf, Buf> dissolveCase (RingsVoice::Params p, int which, int ch, float knee, int stereo)
+{
+    p.stereo = stereo;
+    const Buf x = led (signal (which, which == 1 ? 48000 * 4 : 48000 * 2, 48000.0), 48000.0);
+    RingsVoice voice; Buf y[2] = { Buf (x.size()), Buf (x.size()) };
+    for (size_t i = 0; i < x.size(); ++i) voice.process (x[i], y[0][i], y[1][i], p);
+    const Buf real = convert (y[ch], 48000, 44100), clean = cleanOf (y[ch], real, 44100);
+    auto run = [&] (const Buf& in) { Dissolve d; d.prepare (44100.0); Dissolve::Params q; q.time = 0.43f; q.dissolve = 0.4f; q.spray = 0.2f; q.regen = 0.52f; q.damp = 0.6f; q.drive = 1.0f; q.knee = knee; Buf z (in.size()); for (size_t i = 0; i < in.size(); ++i) { float s, t; d.process (0.5f * in[i], 0.5f * in[i], s, t, q); z[i] = s; } return z; };
+    return { run (real), run (clean) };
+}
+/** OC1 to OC4: the revised onset's own controls. */
+static void onsetControls()
+{
+    std::printf ("RP-21, the output onset's controls (OC1, OC2, OC4; OC3 in a scratch copy)\n");
+    char line[400];
+    lead = 0.5;
+    const double fs = 44100.0;
+    auto p = settings (64)[0]; p.model = RingsVoice::kModal; p.note = 60.0f;
+    const auto [with, without] = dissolveCase (p, 0, 0, Engine::kKneeAfter, Controls::kPlayedStereo);
+    const size_t first = (size_t) (lead * fs);
+    const auto base = outputOnsetCase (with, without, fs, first);
+    auto burstAt = [&] (size_t at, double dbUnder)
+    {
+        const size_t n = (size_t) (0.02 * fs); Buf b (n);
+        for (size_t i = 0; i < n; ++i) b[i] = (float) ((0.5 - 0.5 * std::cos (2.0 * 3.14159265358979 * (double) i / (double) n)) * std::sin (2.0 * 3.14159265358979 * 1000.0 * (double) i / fs));
+        // its power in the window: all of it lies where the weight is 1
+        const size_t rise = (size_t) (0.002 * fs), from = base.at - rise, to = base.at + (size_t) (0.5 * fs);
+        Buf probe (with.size(), 0.0f); for (size_t i = 0; i < n; ++i) probe[base.at + (size_t) (0.005 * fs) + i] = b[i];
+        const double unit = risePower (probe, fs, from, to, rise), want = std::pow (10.0, (base.transient.reference - dbUnder) / 10.0), g = std::sqrt (want / unit);
+        Buf w = with; for (size_t i = 0; i < n; ++i) w[at + i] += (float) (g * b[i]);
+        return outputOnsetCase (w, without, fs, first);
+    };
+    const auto in = burstAt (base.at + (size_t) (0.005 * fs), 85.0);
+    std::snprintf (line, sizeof line, "OC1 a 1 kHz burst 5 ms after the output's onset (%.3f s after the sound's), 85 dB under the reference in the window: measured %.2f dB (-85 +- 1); without it the product is %.1f dB", (double) (base.at - first) / fs, in.transient.product - in.transient.reference, relative (base.transient));
+    check (std::abs (in.transient.product - in.transient.reference + 85.0) < 1.0, line);
+    const size_t before = base.at - (size_t) (0.002 * fs) - (size_t) (0.2 * fs);
+    const auto out = burstAt (before, 85.0);
+    std::snprintf (line, sizeof line, "OC2 the same burst 0.2 s before the window: transient product %.1f dB (under -150; the case without it: %.1f), and it is in the pre-ringing report's difference: %.1f dBFS (without it %.1f)", relative (out.transient), relative (base.transient), out.preProduct, base.preProduct);
+    check (relative (out.transient) < -150.0 || std::abs (relative (out.transient) - relative (base.transient)) < 0.01, line);
+    {   // OC2' (added after OC2 failed, post hoc): the burst in the reference, not in the instrument's output
+        const size_t n = (size_t) (0.02 * fs); Buf wo = without; for (size_t i = 0; i < n; ++i) wo[before + i] += (float) (1.0e-3 * std::sin (2.0 * 3.14159265358979 * 1000.0 * (double) i / fs) * (0.5 - 0.5 * std::cos (2.0 * 3.14159265358979 * (double) i / (double) n)));
+        const auto o = outputOnsetCase (with, wo, fs, first);
+        std::snprintf (line, sizeof line, "OC2' (post hoc) a burst in the reference 0.2 s before the window: the transient product %.2f dB (unchanged: %.2f), the output's onset unchanged (%s); the difference before the window %.1f dBFS (without it %.1f)", relative (o.transient), relative (base.transient), o.at == base.at ? "yes" : "NO", o.wideProduct, base.wideProduct);
+        check (std::abs (relative (o.transient) - relative (base.transient)) < 0.01 && o.at == base.at && o.wideProduct > base.wideProduct + 20.0, line);
+    }
+    // OC4: the cases that failed the amended onset with the instrument silent
+    struct N { float structure, brightness, note; int which, ch; } names[] = { { 0.60f, 0.92f, 41.0f, 0, 1 }, { 0.60f, 0.92f, 90.0f, 0, 0 }, { 0.64f, 0.88f, 72.0f, 0, 0 }, { 0.64f, 0.88f, 72.0f, 3, 0 }, { 0.64f, 0.88f, 90.0f, 3, 0 } };
+    for (const auto& k : names)
+        for (auto q : settings (64))
+            if (std::abs (q.structure - k.structure) < 0.005f && std::abs (q.brightness - k.brightness) < 0.005f)
+            {
+                q.model = RingsVoice::kModal; q.note = k.note;
+                const auto [w, wo] = dissolveCase (q, k.which, k.ch, Engine::kKneeAfter, Controls::kPlayedStereo);
+                const auto o = outputOnsetCase (w, wo, fs, first);
+                const double shortest = 0.43 * (1.0 - 0.6 * 0.2);
+                std::snprintf (line, sizeof line, "OC4 modal note %.0f structure %.2f, %s, %s: the output begins %.3f s after the sound (the shortest read of DISSOLVE: %.3f s); the reference's pre-ringing %.1f dBFS (above -150); the new onset verdict %.1f dB", (double) k.note, (double) k.structure, kSignals[k.which], k.ch ? "right" : "left", o.silent ? -1.0 : (double) (o.at - first) / fs, shortest, o.preReference, relative (o.transient));
+                check (! o.silent && (double) (o.at - first) / fs >= shortest - 0.001 && o.preReference > -150.0, line);
+                std::snprintf (line, sizeof line, "OC4' (post hoc) the same, the reference's pre-ringing from 0.5 s before the sound: %.1f dBFS (above -150); the instrument's output before its onset exactly silent: %s", o.wideReference, [&] { for (size_t i = 0; i + 1 < o.at; ++i) if (std::abs (w[i]) > 1.0e-6f) return "NO"; return "yes"; }());
+                check (! o.silent && o.wideReference > -150.0, line);
+                break;
+            }
+    lead = 0.0;
+}
+/** M4': the boundary alone, with the processor's state and history matched: one record with 1.5 s of silence, one product run, references cut 0.5 and 1.0 s before the sound. */
+static void boundaryMatched()
+{
+    std::printf ("RP-21, M4' (the boundary alone, one trajectory)\n");
+    char line[400];
+    lead = 1.5;
+    const double fs = 44100.0;
+    auto cut = [&] (const Buf& y48, double silence) { Buf z = onlyBand (y48, 48000.0, 0.0, 22050.0); for (size_t i = 0; i < (size_t) ((lead - silence) * 48000.0); ++i) z[i] = 0.0f; return convert (z, 48000, 44100); };
+    auto verdicts = [&] (const std::function<Buf (const Buf&)>& run, const Buf& y48)      // product against each reference
+    {
+        const Buf real = convert (y48, 48000, 44100), p = run (real);
+        const size_t first = (size_t) (lead * fs);
+        return std::pair<double, double> { relative (measured (p, run (cut (y48, 0.5)), fs, settled (p.size(), first, fs))), relative (measured (p, run (cut (y48, 1.0)), fs, settled (p.size(), first, fs))) };
+    };
+    auto report = [&] (const char* what, double a, double b, double limit)
+    {
+        std::snprintf (line, sizeof line, "M4' %s: the reference cut 0.5 s and 1.0 s before the sound gives %.1f and %.1f dB (limit %.0f; within 1 dB, or both 30 under it)", what, a, b, limit);
+        check (std::abs (a - b) < 1.0 || (a < limit - 30.0 && b < limit - 30.0), line);
+    };
+    auto rings = [&] (RingsVoice::Params p, int ch) { const Buf x = led (signal (0, 48000 * 2, 48000.0), 48000.0); RingsVoice v; Buf y[2] = { Buf (x.size()), Buf (x.size()) }; for (size_t i = 0; i < x.size(); ++i) v.process (x[i], y[0][i], y[1][i], p); return y[ch]; };
+    auto dissolve = [&] (float knee) { return [knee] (const Buf& in) { Dissolve d; d.prepare (44100.0); Dissolve::Params q; q.time = 0.43f; q.dissolve = 0.4f; q.spray = 0.2f; q.regen = 0.52f; q.damp = 0.6f; q.drive = 1.0f; q.knee = knee; Buf z (in.size()); for (size_t i = 0; i < in.size(); ++i) { float s, t; d.process (0.5f * in[i], 0.5f * in[i], s, t, q); z[i] = s; } return z; }; };
+    for (auto p : settings (64))
+        if (std::abs (p.structure - 0.60f) < 0.005f && std::abs (p.brightness - 0.92f) < 0.005f && std::abs (p.damping - 0.96f) < 0.005f)
+        {
+            p.model = RingsVoice::kModal;
+            for (float note : { 60.0f, 72.0f }) { p.note = note; const auto v = verdicts (dissolve (1.0f), rings (p, 1)); report (note == 60.0f ? "modal, note 60, through DISSOLVE alone" : "modal, note 72, through DISSOLVE alone", v.first, v.second, kDefault); }
+            double a = -400, b = -400; for (float note : { 60.0f, 72.0f }) { p.note = note; const auto v = verdicts (dissolve (Engine::kKneeAfter), rings (p, 1)); if (v.first > a) { a = v.first; b = v.second; } }
+            report ("the same two with the loop after the resonator, the worse", a, b, kDefault);
+        }
+    {   // the connected case at hold
+        const auto base = settings (16);
+        Long j { 0, 4, 78.0f, base[0], 1, 44100, 0.8f, true };
+        for (const auto& p : base) if (std::abs (p.structure - 0.22f) < 0.005f && std::abs (p.brightness - 0.77f) < 0.005f) j.p = p;
+        const size_t sounding = (size_t) (fs * 4.0) / 64 * 64; const Buf x = led (signal (1, sounding, fs), fs); const size_t n = x.size(), first = n - sounding;
+        Tap record; Buf a[2] = { Buf (n), Buf (n) };
+        play (longControls (j), x, first, n, false, true, fs, record, a[0], a[1]);
+        double v[2] = { -400, -400 };
+        for (int k = 0; k < 2; ++k)
+        {
+            const double keep = k == 0 ? 0.5 : 1.0;
+            const Buf cl = cut (record.l48, keep), cr = cut (record.r48, keep);
+            Tap t; t.putL = &cl; t.putR = &cr; Buf b[2] = { Buf (n), Buf (n) };
+            play (longControls (j), x, first, n, false, true, fs, t, b[0], b[1]);
+            for (int ch = 0; ch < 2; ++ch) v[k] = std::max (v[k], relative (measured (a[ch], b[ch], fs, settled (n, first, fs))));
+        }
+        report ("connected at hold with hits and cables, modal, note 78, sweep", v[0], v[1], kMaximum);
+    }
+    {   // the clip at 11.7 dBFS RMS, the worst of 64
+        double a = -400, b = -400;
+        for (auto p : settings (64))
+        {
+            p.model = RingsVoice::kModal; p.note = 72.0f;
+            const Buf y = rings (p, 0), clean0 = cleanOf (y, convert (y, 48000, 44100), 44100);
+            const float gain = (float) (std::pow (10.0, 11.7 / 20.0) / rmsOf (clean0, (size_t) ((lead + 0.5) * fs)));
+            const auto v = verdicts ([gain] (const Buf& in) { return clipped (in, gain); }, y);
+            if (v.first > a) { a = v.first; b = v.second; }
+        }
+        report ("the output clip at 11.7 dBFS RMS, the worst of 64", a, b, kMaximum);
+    }
+    lead = 0.0;
+}
 /** The whole registered set with half a second of silence first (the method as amended), the onsets of the same records, and sustained feedback. */
 static void amended()
 {
@@ -2636,6 +2810,8 @@ static void amended()
 int main (int argc, char** argv)
 {
     if (argc > 1 && std::string (argv[1]) == "--rp21-gate") { rp21gate::all(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
+    if (argc > 1 && std::string (argv[1]) == "--rp21-onset") { rp21gate::onsetControls(); rp21gate::boundaryMatched(); rp21gate::lead = 0.5; rp21gate::all(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
+    if (argc > 1 && std::string (argv[1]) == "--rp21-revised-controls") { rp21gate::onsetControls(); rp21gate::boundaryMatched(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--rp21-method") { rp21gate::method(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--rp21-sustained") { rp21gate::lead = 0.5; rp21gate::sustained(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--rp21-amended") { rp21gate::amended(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }

@@ -1,0 +1,332 @@
+# RP-21 burst diagnosis (rp21-burst-diagnosis.txt): probes and switches in DISSOLVE, the engine and the converter, and burst(), switches(), perturb(), centres(), lowpassed(), sustained44() in the tests.
+# Base: b898ebf. Apply from the repository's root with patch -p1. Diagnostic only, never for the product; built against build/libwildband_rings.a with -DTEST -fno-access-control -O3.
+--- a/src/Dissolve.h
++++ b/src/Dissolve.h
+@@ -17,6 +17,7 @@
+ 
+ namespace wildband
+ {
++namespace diag { inline thread_local bool freezeTime = false, nearest = false, noCloud = false, noTrace = false; inline thread_local std::vector<float>* gain = nullptr; inline thread_local std::vector<float>* slope = nullptr; inline thread_local bool after = false; }
+ 
+ class Dissolve
+ {
+@@ -73,7 +74,7 @@
+     {
+         const int mask = size - 1;
+         const float target = std::min (1.6f, std::max (0.03f, p.time)) * (float) fs;
+-        delay = delay < 0.0f ? target : delay + aTime * (target - delay);                 // the echo time glides, tape-like
++        delay = delay < 0.0f ? target : (diag::freezeTime && diag::after ? delay : delay + aTime * (target - delay));
+         const float dissolve = clamp01 (p.dissolve), spray = clamp01 (p.spray);
+ 
+         // ---- write: the input plus a saturated, low-passed share of what just came out
+@@ -83,6 +84,7 @@
+         {
+             lowpassed[ch] += damp * (last[ch] - lowpassed[ch]);
+             history[ch][(size_t) w] = in[ch] + std::tanh (p.knee * regen * lowpassed[ch]) / p.knee;
++            if (ch == 0 && diag::after && diag::slope) { const float u = p.knee * regen * lowpassed[ch], c = std::cosh (u); diag::slope->push_back (regen / (c * c)); }
+         }
+ 
+         // ---- TRACE: one coherent tap
+@@ -91,7 +93,7 @@
+         const float frac = pos - (float) i0;
+         float trace[2];
+         for (size_t ch = 0; ch < 2; ++ch)
+-            trace[ch] = history[ch][(size_t) (i0 & mask)] + frac * (history[ch][(size_t) ((i0 + 1) & mask)] - history[ch][(size_t) (i0 & mask)]);
++            trace[ch] = (diag::nearest && diag::after) ? history[ch][(size_t) (i0 & mask)] : history[ch][(size_t) (i0 & mask)] + frac * (history[ch][(size_t) ((i0 + 1) & mask)] - history[ch][(size_t) (i0 & mask)]);
+ 
+         // ---- CLOUD: short grains read from around the same place, denser and more scattered as it dissolves
+         const float overlap = 2.0f + 6.0f * dissolve;
+@@ -111,7 +113,7 @@
+                     break;
+                 }
+         }
+-        float cloud[2] = { 0.0f, 0.0f };
++        float cloud[2] = { 0.0f, 0.0f }, coherent = 0.0f;
+         for (auto& g : grains)
+             if (g.remaining > 0)
+             {
+@@ -119,12 +121,16 @@
+                 const auto at = (size_t) ((w - g.delay + size) & mask);
+                 cloud[0] += window * g.gainL * history[0][at];
+                 cloud[1] += window * g.gainR * history[1][at];
++                coherent += window * g.gainL;
+                 --g.remaining;
+             }
+         // overlapping parabolic windows sum to about 2/3 of the overlap when the grains agree, and to about its
+         // square root when they are scattered: this keeps the cloud near the echo's level either way
+         const float agree = 1.5f / overlap, scattered = 1.2f / std::sqrt (overlap), norm = agree + spray * (scattered - agree);
+ 
++        if (diag::after && diag::noCloud) { cloud[0] = cloud[1] = 0.0f; coherent = 0.0f; }
++        if (diag::after && diag::noTrace) { trace[0] = trace[1] = 0.0f; }
++        if (diag::after && diag::gain) diag::gain->push_back ((diag::noTrace ? 0.0f : 1.0f - dissolve) + dissolve * norm * coherent);
+         last[0] = (1.0f - dissolve) * trace[0] + dissolve * norm * cloud[0];
+         last[1] = (1.0f - dissolve) * trace[1] + dissolve * norm * cloud[1];
+         outL = last[0];
+--- a/src/Engine.h
++++ b/src/Engine.h
+@@ -411,7 +411,9 @@
+                 float al, ar;
+                 now.dissolve.drive = 1.0f;                                 // (STRIKE has acted on the resonator already)
+                 now.dissolve.knee = 1.0f + now.staging * (kKneeAfter - 1.0f);
+-                after.process (rl, rr, al, ar, now.dissolve);
++                if (diagLowpass > 0.0) { if (! lpReady) { for (auto& b : lp) b.design (fs, diagLowpass); lpReady = true; } for (int q = 0; q < 4; ++q) { rl = lp[q].run (rl, 0); rr = lp[q].run (rr, 1); } }
++                diag::after = true; after.process (rl, rr, al, ar, now.dissolve); diag::after = false;
++                if (diagIn) { diagIn->push_back (rl); diagOut->push_back (al); }
+                 rl += now.after * (al - rl);
+                 rr += now.after * (ar - rr);
+             }
+@@ -419,8 +421,8 @@
+             const float level = 2.0f * now.level * now.level;
+             const float l = level * (now.dry * now.xl + (1.0f - now.dry) * (1.0f - now.mix) * now.xl + now.mix * (now.engine * wetL + now.reference * now.refL));
+             const float r = level * (now.dry * now.xr + (1.0f - now.dry) * (1.0f - now.mix) * now.xr + now.mix * (now.engine * wetR + now.reference * now.refR));
+-            outL[s] = kCeiling * std::tanh (l / kCeiling);
+-            outR[s] = kCeiling * std::tanh (r / kCeiling);
++            outL[s] = noClip ? l : kCeiling * std::tanh (l / kCeiling);
++            outR[s] = noClip ? r : kCeiling * std::tanh (r / kCeiling);
+             bad = bad || ! std::isfinite (outL[s]) || ! std::isfinite (outR[s]);
+             peak = std::max (peak, std::max (std::abs (outL[s]), std::abs (outR[s])));
+         }
+@@ -638,6 +640,13 @@
+     std::array<float, kNumInputs> mod {};   // smoothed value at each resonator input (index 0, the audio input, unused)
+     StaticSource tunerStatic;
+     Dissolve dissolve, after;
++public:
++    struct Biquad { double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, z[2][2] = {}; void design (double fs, double fc) { static int k = 0; const double q[4] = { 0.50979558, 0.60134489, 0.89997622, 2.5629154 }; const double w = 2.0 * 3.14159265358979 * fc / fs, c = std::cos (w), al = std::sin (w) / (2.0 * q[k++ % 4]); const double a0 = 1.0 + al; b0 = (1.0 - c) / 2.0 / a0; b1 = (1.0 - c) / a0; b2 = b0; a1 = -2.0 * c / a0; a2 = (1.0 - al) / a0; }
++        float run (float x, int ch) { const double y = b0 * x + z[ch][0]; z[ch][0] = b1 * x - a1 * y + z[ch][1]; z[ch][1] = b2 * x - a2 * y; return (float) y; } };
++    std::array<Biquad, 4> lp; bool lpReady = false;
++    static inline thread_local double diagLowpass = 0.0;
++    static inline thread_local std::vector<float>* diagIn = nullptr; static inline thread_local std::vector<float>* diagOut = nullptr; static inline thread_local bool noClip = false;
++private:
+     Dissolve::Params dissolveP, dissolveNow;
+     bool dissolveHeard = false, dissolveRunning = false, afterHeard = false, afterRunning = false;
+     float hitSince = 1.0f, hitScan = 0.0f, hitPeak = 0.0f, wander[2] = { 0.0f, 1.7f };
+--- a/src/Resampler.h
++++ b/src/Resampler.h
+@@ -16,6 +16,7 @@
+ namespace wildband
+ {
+ 
++inline double diagCentre441 = 0.475;      // scratch: every instantiation reads it
+ template <int Channels>
+ class Resampler
+ {
+@@ -24,7 +25,7 @@
+     static constexpr int kHalf = 40;
+     /** The middle of the transition, as a fraction of the lower rate (docs/p1/RP-21-INVESTIGATION.md, "Decided"): where the lower rate is 48 kHz, low enough
+         that alias and images are under -95 dB everywhere, flat to 20.5 kHz; at 44.1 kHz a compromise, -0.5 dB at 20 kHz. Same length, same latency. */
+-    static constexpr double centreOf (int lower) noexcept { return lower < 48000 ? 0.475 : 0.4652; }
++    static double centreOf (int lower) noexcept { return lower < 48000 ? diagCentre441 : 0.4652; }
+     static constexpr int kMaxPhases = 1024;        // more phases than this are interpolated (unusual rates only)
+ 
+     void prepare (int from, int to)
+--- a/tests/RingsTests.cpp
++++ b/tests/RingsTests.cpp
+@@ -2481,7 +2481,195 @@
+     for (int place : { 3, 4 }) for (int model = 0; model < 3; ++model) for (int rate : { 44100, 88200, 96000, 192000 }) { Long j { model, place, 60.0f, base[0], 0, rate, 1.0f, true }; j.sound = 30.0; j.tail = 0.0; held.push_back (j); }
+     parallel (held.size(), [&] (size_t k) { longRun (held[k]); });
+     for (int place : { 3, 4 }) for (int rate : { 44100, 88200, 96000, 192000 }) report ("held for 30 s", held, place, rate, 1.0f, true, false);
++}
++
++static std::vector<Long> sixCases (int rate)
++{
++    const auto base = settings (64);
++    auto find = [&] (float sh, float to) { for (const auto& q : base) if (std::abs (q.structure - sh) < 0.005f && std::abs (q.brightness - to) < 0.005f) return q; return base[0]; };
++    const auto A = find (0.98f, 0.96f), B = find (0.22f, 0.77f);
++    return { { 0, 3, 60.0f, A, 4, rate, 0.8f, true }, { 0, 3, 60.0f, A, 4, rate, 0.9f, true }, { 0, 3, 60.0f, A, 4, rate, 1.0f, true }, { 0, 3, 78.0f, A, 4, rate, 0.8f, true }, { 0, 3, 78.0f, A, 4, rate, 1.0f, true }, { 0, 4, 78.0f, B, 4, rate, 1.0f, true } };
++}
++struct Trace { Buf l, r; std::vector<float> in, out, gain, slope; };
++/** One run of the case: `put` replaces Rings' output (nullptr: as converted), `record` keeps it. */
++static Trace runCase (const Long& j, const Buf& x, size_t first, size_t last, Tap& tap, bool probe)
++{
++    Trace t; t.l.assign (x.size(), 0.0f); t.r.assign (x.size(), 0.0f);
++    if (probe) { Engine::diagIn = &t.in; Engine::diagOut = &t.out; diag::gain = &t.gain; diag::slope = &t.slope; }
++    play (longControls (j), x, first, last, true, true, j.rate, tap, t.l, t.r);
++    Engine::diagIn = Engine::diagOut = nullptr; diag::gain = diag::slope = nullptr;
++    return t;
++}
++static double ratioDb (const Buf& a, const Buf& b, size_t from, size_t to)      // rms (a - b) / rms (b), broadband
++{
++    double e = 0, s = 0; for (size_t i = from; i < std::min (to, b.size()); ++i) { const double d = (double) a[i] - b[i]; e += d * d; s += (double) b[i] * b[i]; }
++    return e <= 0 ? -400 : 10.0 * std::log10 (e / (s + 1e-30));
++}
++static Buf asBuf (const std::vector<float>& v) { return Buf (v.begin(), v.end()); }
++static void burst()
++{
++    lead = 0.5;
++    auto cases = sixCases (44100);
++    std::vector<std::string> out (cases.size());
++    parallel (cases.size(), [&] (size_t k)
++    {
++        auto j = cases[k]; j.sound = 10.0; j.tail = 0.0;
++        const double fs = j.rate; const size_t sounding = (size_t) (fs * j.sound) / 64 * 64; const Buf x = led (Buf (sounding, 0.0f), fs); const size_t n = x.size(), first = n - sounding, last = n;
++        std::string o; char t[400];
++        Tap rec; const Trace a = runCase (j, x, first, last, rec, true);
++        const Buf cl = cleanOf (rec.l48, rec.l, j.rate), cr = cleanOf (rec.r48, rec.r, j.rate);
++        Tap ref; ref.putL = &cl; ref.putR = &cr; const Trace b = runCase (j, x, first, last, ref, true);
++        Tap again; const Trace a2 = runCase (j, x, first, last, again, false);
++        std::snprintf (t, sizeof t, "\n== %s, %s\nthe same run twice: %s; DISSOLVE's input in the two runs differs by %.1f dB of it (whole record)\n", kPlaces[j.place], named (j).c_str(), (a2.l == a.l && a2.r == a.r) ? "identical, sample for sample" : "DIFFERENT", ratioDb (asBuf (a.in), asBuf (b.in), first, n)); o += t;
++        const Buf ai = asBuf (a.in), bi = asBuf (b.in), ao = asBuf (a.out), bo = asBuf (b.out);
++        o += " t (s) | diff at DISSOLVE's input | at its output | at the engine's output | DISSOLVE out (dBFS) | loop gain est. mean / max | tanh slope x regen mean\n";
++        const size_t step = (size_t) (0.25 * fs);
++        for (size_t s0 = first; s0 + step <= n && s0 < first + (size_t) (9.0 * fs); s0 += step)
++        {
++            double g = 0, gmax = 0, sl = 0; for (size_t i = s0; i < s0 + step; ++i) { const double lg = (double) a.gain[i] * a.slope[i]; g += lg; gmax = std::max (gmax, lg); sl += a.slope[i]; }
++            std::snprintf (t, sizeof t, " %5.2f | %6.1f | %6.1f | %6.1f | %6.1f | %5.2f / %5.2f | %5.2f\n", (double) (s0 - first) / fs, ratioDb (ai, bi, s0, s0 + step), ratioDb (ao, bo, s0, s0 + step), std::max (ratioDb (a.l, b.l, s0, s0 + step), ratioDb (a.r, b.r, s0, s0 + step)), db (rmsOf (Buf (bo.begin() + (long) s0, bo.begin() + (long) (s0 + step)))), g / (double) step, gmax, sl / (double) step); o += t;
++        }
++        out[k] = o;
++    });
++    for (auto& s : out) std::printf ("%s", s.c_str());
++}
++/** In-band product of the case with a switch set in both runs: in the burst (2 to 7 s after the onset) and settled (last 3 s of 10). */
++static void switches()
++{
++    lead = 0.5;
++    auto cases = sixCases (44100);
++    struct Sw { const char* name; int which; };
++    const Sw sws[] = { { "as it is", 0 }, { "DISSOLVE's time held (no glide, no modulation of it)", 1 }, { "TRACE read without fractional interpolation", 2 }, { "without the CLOUD (grains)", 3 }, { "without the TRACE", 4 }, { "without the output clip", 5 } };
++    std::vector<std::string> out (cases.size() * 6);
++    parallel (cases.size() * 6, [&] (size_t k)
++    {
++        auto j = cases[k / 6]; j.sound = 10.0; j.tail = 0.0; const int w = sws[k % 6].which;
++        diag::freezeTime = w == 1; diag::nearest = w == 2; diag::noCloud = w == 3; diag::noTrace = w == 4; Engine::noClip = w == 5;
++        const double fs = j.rate; const size_t sounding = (size_t) (fs * j.sound) / 64 * 64; const Buf x = led (Buf (sounding, 0.0f), fs); const size_t n = x.size(), first = n - sounding;
++        Tap rec; const Trace a = runCase (j, x, first, n, rec, false);
++        const Buf cl = cleanOf (rec.l48, rec.l, j.rate), cr = cleanOf (rec.r48, rec.r, j.rate);
++        Tap ref; ref.putL = &cl; ref.putR = &cr; const Trace b = runCase (j, x, first, n, ref, false);
++        double bu = -400, se = -400;
++        for (int ch = 0; ch < 2; ++ch) { const Buf& p = ch ? a.r : a.l; const Buf& q = ch ? b.r : b.l; bu = std::max (bu, relative (measured (p, q, fs, { first + (size_t) (2 * fs), first + (size_t) (7 * fs) }))); se = std::max (se, relative (measured (p, q, fs, { n - (size_t) (3 * fs), n }))); }
++        diag::freezeTime = diag::nearest = diag::noCloud = diag::noTrace = false; Engine::noClip = false;
++        char t[300]; std::snprintf (t, sizeof t, "  %-55s burst %.1f dB, settled %.1f dB", sws[k % 6].name, bu, se); out[k] = t;
++    });
++    for (size_t c = 0; c < cases.size(); ++c) { std::printf ("\n== %s, %s\n", kPlaces[cases[c].place], named (cases[c]).c_str()); for (int w = 0; w < 6; ++w) std::printf ("%s\n", out[c * 6 + (size_t) w].c_str()); }
++}
++
++/** Matched perturbations at DISSOLVE's input (Rings' output as the engine receives it), against the same run unperturbed: the in-band product in the burst (2 to 7 s) and settled (last 3 s of 10). */
++static void perturb()
++{
++    lead = 0.5;
++    auto cases = sixCases (44100);
++    const int kinds = 9;
++    std::vector<std::string> out (cases.size() * kinds);
++    parallel (cases.size() * kinds, [&] (size_t k)
++    {
++        auto j = cases[k / kinds]; j.sound = 10.0; j.tail = 0.0; const int kind = (int) (k % kinds);
++        const double fs = j.rate; const size_t sounding = (size_t) (fs * j.sound) / 64 * 64; const Buf x = led (Buf (sounding, 0.0f), fs); const size_t n = x.size(), first = n - sounding;
++        Tap rec; const Trace a = runCase (j, x, first, n, rec, false);
++        const Buf real[2] = { rec.l, rec.r }, clean[2] = { cleanOf (rec.l48, rec.l, j.rate), cleanOf (rec.r48, rec.r, j.rate) };
++        const size_t m = std::min ({ n, real[0].size(), real[1].size(), clean[0].size(), clean[1].size() });
++        if (k % kinds == 0) std::printf ("%s: record %zu, Rings' output as the tap has it %zu (from %zu)\n", named (j).c_str(), n, real[0].size(), first);
++        // the unperturbed run is `a` (Rings' output as converted, given back unchanged through the tap); perturbations are added to it
++        double convPower = 0, sig = 0; for (size_t i = first; i < m; ++i) { const double d = (double) real[0][i] - clean[0][i]; convPower += d * d; sig += (double) real[0][i] * real[0][i]; }
++        convPower /= (double) (m - first); sig /= (double) (m - first);
++        Buf put[2] = { real[0], real[1] };
++        std::string what; char t[200];
++        std::mt19937 g (1234u + (unsigned) k);
++        auto noise = [&] (double rms, double lo, double hi) { Buf e (m, 0.0f); std::normal_distribution<float> u (0.0f, 1.0f); for (size_t i = first; i < m; ++i) e[i] = u (g); if (hi > 0) e = onlyBand (e, fs, lo, hi); double p = 0; for (size_t i = first; i < m; ++i) p += (double) e[i] * e[i]; p /= (double) (m - first); for (auto& v : e) v = (float) (v * rms / std::sqrt (p + 1e-40)); return e; };
++        if (kind == 0) { what = "nothing added (control: the same run through the tap)"; }
++        else if (kind == 1) { what = "the conversion difference taken away (= the reference)"; put[0] = clean[0]; put[1] = clean[1]; }
++        else if (kind == 2 || kind == 3)
++        {
++            const double lo = kind == 2 ? 20.0 : 100.0, hi = kind == 2 ? 0.0 : 5000.0;
++            for (int ch = 0; ch < 2; ++ch) { const Buf e = noise (std::sqrt (convPower), lo, hi); for (size_t i = 0; i < m; ++i) put[ch][i] += e[i]; }
++            std::snprintf (t, sizeof t, "%s noise, as large as the conversion difference (%.1f dB of Rings' output)", kind == 2 ? "white" : "100 Hz to 5 kHz", 10.0 * std::log10 (convPower / sig)); what = t;
++        }
++        else if (kind == 4)
++        {
++            for (int ch = 0; ch < 2; ++ch) { const Buf e = noise (std::sqrt (sig) * 3.0e-8, 100.0, 5000.0); for (size_t i = 0; i < m; ++i) put[ch][i] += e[i]; }
++            what = "100 Hz to 5 kHz noise at -150 dB of Rings' output (float rounding's size)";
++        }
++        else
++        {
++            const double at = kind == 5 ? 0.5 : kind == 6 ? 1.5 : kind == 7 ? 2.5 : 3.5;
++            const size_t i0 = first + (size_t) (at * fs), len = (size_t) (0.05 * fs);
++            for (int ch = 0; ch < 2; ++ch) { const Buf e = noise (std::sqrt (convPower * (double) (m - first) / (double) len), 100.0, 5000.0); for (size_t i = i0; i < std::min (m, i0 + len); ++i) put[ch][i] += e[i]; }
++            std::snprintf (t, sizeof t, "the conversion difference's energy in 50 ms of 100 Hz to 5 kHz noise, at %.1f s", at); what = t;
++        }
++        Tap tp; tp.putL = &put[0]; tp.putR = &put[1]; const Trace b = runCase (j, x, first, n, tp, false);
++        double bu = -400, se = -400;
++        for (int ch = 0; ch < 2; ++ch) { const Buf& p = ch ? b.r : b.l; const Buf& q = ch ? a.r : a.l; bu = std::max (bu, relative (measured (p, q, fs, { first + (size_t) (2 * fs), first + (size_t) (7 * fs) }))); se = std::max (se, relative (measured (p, q, fs, { n - (size_t) (3 * fs), n }))); }
++        std::snprintf (t, sizeof t, "  %-95s burst %6.1f dB, settled %6.1f dB", what.c_str(), bu, se); out[k] = t;
++    });
++    for (size_t c = 0; c < cases.size(); ++c) { std::printf ("\n== %s, %s\n", kPlaces[cases[c].place], named (cases[c]).c_str()); for (int w = 0; w < kinds; ++w) std::printf ("%s\n", out[c * kinds + (size_t) w].c_str()); }
+ }
++
++/** The six cases at 44.1 kHz with other centres of the converter's filter (scratch only): the burst, settled, and the converter's response at 19.5 and 20 kHz. */
++static void centres()
++{
++    lead = 0.5;
++    for (double c : { 0.485, 0.475, 0.4652, 0.455 })
++    {
++        diagCentre441 = c;
++        auto cases = sixCases (44100);
++        std::vector<std::string> out (cases.size());
++        parallel (cases.size(), [&] (size_t k)
++        {
++            auto j = cases[k]; j.sound = 10.0; j.tail = 0.0;
++            const double fs = j.rate; const size_t sounding = (size_t) (fs * j.sound) / 64 * 64; const Buf x = led (Buf (sounding, 0.0f), fs); const size_t n = x.size(), first = n - sounding;
++            Tap rec; const Trace a = runCase (j, x, first, n, rec, false);
++            const Buf cl = cleanOf (rec.l48, rec.l, j.rate), cr = cleanOf (rec.r48, rec.r, j.rate);
++            Tap ref; ref.putL = &cl; ref.putR = &cr; const Trace b = runCase (j, x, first, n, ref, false);
++            double bu = -400, se = -400;
++            for (int ch = 0; ch < 2; ++ch) { const Buf& p = ch ? a.r : a.l; const Buf& q = ch ? b.r : b.l; bu = std::max (bu, relative (measured (p, q, fs, { first + (size_t) (2 * fs), first + (size_t) (7 * fs) }))); se = std::max (se, relative (measured (p, q, fs, { n - (size_t) (3 * fs), n }))); }
++            char t[200]; std::snprintf (t, sizeof t, " %6.1f/%6.1f", bu, se); out[k] = t;
++        });
++        // the converter's own response 48 -> 44.1 kHz at 19.5 and 20 kHz
++        auto gainAt = [] (double hz) { Resampler<1> r; r.prepare (48000, 44100); Buf y; for (int i = 0; i < 48000; ++i) { r.push ({ (float) std::sin (2.0 * 3.14159265358979 * hz * i / 48000.0) }); while (r.ready()) y.push_back (r.next()[0]); } return db (rmsOf (y, y.size() / 2) * std::sqrt (2.0)); };
++        std::printf ("centre %.4f (%.2f kHz): response at 19.5 / 20 kHz %.2f / %.2f dB; the six (burst/settled):", c, c * 44.1, gainAt (19500.0), gainAt (20000.0));
++        for (auto& s : out) std::printf ("%s", s.c_str());
++        std::printf ("\n");
++    }
++    diagCentre441 = 0.475;
++}
++
++static void lowpassed()
++{
++    lead = 0.5;
++    for (double fc : { 0.0, 19000.0, 18000.0 })
++    {
++        auto cases = sixCases (44100);
++        std::vector<std::string> out (cases.size());
++        parallel (cases.size(), [&] (size_t k)
++        {
++            Engine::diagLowpass = fc;
++            auto j = cases[k]; j.sound = 10.0; j.tail = 0.0;
++            const double fs = j.rate; const size_t sounding = (size_t) (fs * j.sound) / 64 * 64; const Buf x = led (Buf (sounding, 0.0f), fs); const size_t n = x.size(), first = n - sounding;
++            Tap rec; const Trace a = runCase (j, x, first, n, rec, false);
++            const Buf cl = cleanOf (rec.l48, rec.l, j.rate), cr = cleanOf (rec.r48, rec.r, j.rate);
++            Tap ref; ref.putL = &cl; ref.putR = &cr; const Trace b = runCase (j, x, first, n, ref, false);
++            double bu = -400, se = -400;
++            for (int ch = 0; ch < 2; ++ch) { const Buf& p = ch ? a.r : a.l; const Buf& q = ch ? b.r : b.l; bu = std::max (bu, relative (measured (p, q, fs, { first + (size_t) (2 * fs), first + (size_t) (7 * fs) }))); se = std::max (se, relative (measured (p, q, fs, { n - (size_t) (3 * fs), n }))); }
++            Engine::diagLowpass = 0.0;
++            char t[200]; std::snprintf (t, sizeof t, " %6.1f/%6.1f", bu, se); out[k] = t;
++        });
++        std::printf ("%s:", fc > 0 ? (fc > 18500 ? "8th-order low-pass at 19 kHz before DISSOLVE after the resonator" : "the same at 18 kHz") : "as it is"); for (auto& s : out) std::printf ("%s", s.c_str()); std::printf ("\n");
++    }
++}
++
++static void sustained44 (double fc)
++{
++    lead = 0.5;
++    std::vector<Long> jobs;
++    auto base = settings (64);
++    for (int place : { 2, 3, 4 }) for (int model = 0; model < 3; ++model) for (float note : { 41.0f, 60.0f, 78.0f }) for (int k = 0; k < 4; ++k) for (int which : { 0, 3, 4 })
++        for (float f : { 0.55f, 0.8f, 0.9f, 1.0f }) jobs.push_back ({ model, place, note, base[(size_t) k], which, 44100, f, f > 0.6f });
++    parallel (jobs.size(), [&] (size_t k) { Engine::diagLowpass = fc; longRun (jobs[k]); Engine::diagLowpass = 0.0; });
++    for (bool tail : { false, true }) for (int place : { 2, 3, 4 }) for (float f : { 0.55f, 0.8f, 0.9f, 1.0f }) report (fc > 0 ? "sustained, 19 kHz before DISSOLVE after" : "sustained, as it is", jobs, place, 44100, f, f > 0.6f, tail);
++}
+ /** M1 to M5: the method itself. */
+ static void method()
+ {
+@@ -2636,6 +2824,12 @@
+ int main (int argc, char** argv)
+ {
+     if (argc > 1 && std::string (argv[1]) == "--rp21-gate") { rp21gate::all(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
++    if (argc > 1 && std::string (argv[1]) == "--burst") { rp21gate::burst(); return 0; }
++    if (argc > 1 && std::string (argv[1]) == "--switches") { rp21gate::switches(); return 0; }
++    if (argc > 1 && std::string (argv[1]) == "--perturb") { rp21gate::perturb(); return 0; }
++    if (argc > 1 && std::string (argv[1]) == "--centres") { rp21gate::centres(); return 0; }
++    if (argc > 1 && std::string (argv[1]) == "--lowpassed") { rp21gate::lowpassed(); return 0; }
++    if (argc > 1 && std::string (argv[1]) == "--sustained44") { rp21gate::sustained44 (argc > 2 ? std::atof (argv[2]) : 0.0); std::printf ("%d checks, %d failed\n", checks, failures); return 0; }
+     if (argc > 1 && std::string (argv[1]) == "--rp21-method") { rp21gate::method(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
+     if (argc > 1 && std::string (argv[1]) == "--rp21-sustained") { rp21gate::lead = 0.5; rp21gate::sustained(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
+     if (argc > 1 && std::string (argv[1]) == "--rp21-amended") { rp21gate::amended(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
