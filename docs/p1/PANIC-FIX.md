@@ -96,7 +96,7 @@ Run 2026-12-01 on this branch before any product change (product source identica
 - The plug-in's `panic()` hushes before it revokes. `processBlock` hushes and sets the engine's PANIC flag when the block's MIDI holds CC 120, before rendering it.
 - Audio thread: atomic loads and stores, one compare-exchange and `std::fill` on the buffers it was given. No allocation, lock or wait.
 
-**Revised after review (commit `b2a7668`; the correction proposed for merging).**
+**Revised after review (commit `b2a7668`), superseded by the second revision below.**
 
 - *Why:* one interleaving ended the first version's silence too early.
   1. CC 120 arrives while the receiver is idle, so the hush clears in that block.
@@ -111,6 +111,28 @@ Run 2026-12-01 on this branch before any product change (product source identica
   - In the plug-in, a station is connected only while RECEIVE is granted. Every PANIC is applied, as a revocation, before any later connection. So once the hush ends, only a station asked for after the PANIC can sound.
   - `request()` and `setOutputRate()` are unchanged from `main`.
 - *Audio thread:* atomic loads, one integer of its own and `std::fill` on its own buffers. `unhush` runs on the message thread. No allocation, lock or wait.
+
+**Second revision, after the owner's review of #40 (commit `6617935`; the correction proposed for merging).**
+
+- **The owner's hypothesis.**
+  1. The timer takes an earlier PANIC and a later RECEIVE toggle.
+  2. A newer CC 120 hushes on the audio thread.
+  3. The timer counts that hush, cancels, and acknowledges it.
+  4. The timer then reconnects on the earlier toggle, although the newer PANIC has not been applied.
+- **Confirmed** by an explicit state machine of the PANIC path, explored over every interleaving ([`tools/panic_interleavings.py`](../../tools/panic_interleavings.py), [record](evidence/panic-interleavings.txt)).
+  - In `b2a7668`, the station granted by the earlier toggle is heard after the newer PANIC once the audio thread runs four reads with no timer pass between them: the fade, the switch, then the station. That means a message thread stalled for longer than the receiver's 0.75 s prebuffer.
+  - **The `b2a7668` paragraph above was wrong** to say that every PANIC is applied before any later connection. A PANIC published after `take()` is not.
+- **The fix** binds each acknowledgement to the PANICs actually consumed:
+  1. `processBlock` publishes CC 120, *then* hushes. Any hush the timer can count therefore already has its PANIC published.
+  2. The timer counts the hushes under `receiverLock` *before* `take()`, and acknowledges that count after its revocation, on every pass. Every hush it acknowledges had its PANIC consumed by this pass or an earlier one, and that PANIC has already been applied as a revocation. A newer PANIC still waiting is never acknowledged.
+  3. The editor's `panic()` runs under `receiverLock`, so no timer pass counts its hush before its revocation.
+  4. When a hush is answered, `read()` cuts whatever the reader is still fading, which can only be the old station. A hush answered one pass later is then not held open by a station granted in between, which fades in again.
+- **Each of the four is necessary.** In the model, the fix holds in all six scenarios. Weakening any one of the four fails at least one scenario: either something is heard after a PANIC, or a hush is never answered.
+- **What is unchanged:**
+  - The authorization precedence in `ReceiverControl.h`.
+  - The audio thread's operations: atomics, an integer and `std::fill`.
+  - The registered tests and the negative control.
+- **The model's limits.** It assumes the host keeps calling back and the receiver delivers at once, the worst case, except in the read that flushes the old station. It does not model the engine. It is evidence about the protocol, and the C++ is checked against it by reading. The interleaving itself cannot be forced through the plug-in's public surface, so it has no C++ test.
 
 **Correction to the registration (R6).** The registration said R6 is also checked "by the existing allocation runs". Those (`tests/Tests.cpp`) cover `Engine::process` only: not `Radio::read`, and not the plug-in's `processBlock`. So, after the registration and disclosed here, `wildband_panic_check` gained a count of heap allocations on the plug-in hosts' audio threads inside `processBlock`, over its whole run, with that gate's instrument and a positive control. Reading the change remains the evidence for locks and waits.
 
