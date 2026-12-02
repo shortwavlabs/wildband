@@ -202,3 +202,30 @@ Point 4 is the controls' reading: for a few seconds the loop after the resonator
 
 **Not covered.** The amended method says nothing about ROOM, Korupt or feedback routing, which do not exist; they register their operating range first and run the same parts, onset and sustained feedback included.
 
+## Revisions after the installed-qualification review (registered 2026-12-01, before anything was measured with them)
+
+The review of `ad38455` accepted part A and asked for one focused measurement and diagnosis, without changing production DSP. Kept as they are: every result above, the failing onset lines, M4's failure, M6's result as written, M7. The clip's onset failure at +11.7 dBFS RMS is **accepted by the review as an out-of-range stress result** for today's connected Rings path; it stays a failure on record and its range is revisited when P2 brings arbitrary routing and mixing.
+
+**O. The onset, measured where the output begins.** The onset window of the amended method is centred on the *input's* first sample. Through a processor with delay (DISSOLVE reads its history up to 1.6 s back), the output has not begun there, so that window can see the reference's linear-phase pre-ringing and nothing of the instrument. The revised measurement:
+
+| | Definition |
+|---|---|
+| Output onset `t_on` | The first sample at which the processor's output in the run *with* conversion exceeds 10⁻⁶ (−120 dBFS). Taken on that run, so it is where the instrument actually begins to sound; the reference is not allowed to move it. No such sample: the case is reported as silent (floor) |
+| Transient window | From 2 ms before `t_on` to 0.5 s after it; weighted 0 to 1 over its first 2 ms (raised cosine), 1 to 0 over its last quarter, 1 between. The onset itself has full weight |
+| Transient product | In that window: the difference with − without, in the band, against the reference in the same window. Limits, near-silent rule and floor unchanged |
+| Reference pre-ringing, reported apart | In the half second before the window: the reference's own power in the band, against the reference in the window; and the difference there, which is the reference alone where the instrument is silent. **Reported for every line, never dropped, not judged against the product limits** (it is not something the instrument does) |
+| Kept | The amended method's own onset lines, run unchanged beside it, with their four failures |
+
+Positive controls, each with its limit:
+
+| | Control | Limit |
+|---|---|---|
+| OC1 | A 1 kHz burst (20 ms, Hann) put into *with* 5 ms after `t_on`, at a level that makes it 85 dB under the reference in the window | Measured −85 ± 1 dB |
+| OC2 | The same burst 0.2 s *before* the window | Not in the transient product (under −150 dB); it is in the pre-ringing report's difference |
+| OC3 | The resampler as before R7 (scratch): the clip's onset at maximum drive | Fails at all four rates, as the amended onset did (−59.6 to −61.5) |
+| OC4 | The cases that failed the amended onset with the instrument silent | Their reference pre-ringing is reported (above −150 dBFS); `t_on` lies after the input's onset by at least DISSOLVE's delay |
+
+**M4′. The boundary alone, with the processor's state and history matched** (replaces M4 as a check of what M4 meant; M4 and its failure stay). One timeline of 1.5 s of silence, one product run; two references from that same record, one keeping only the last 0.5 s of silence before the sound, one the last 1.0 s (what is before is set to zero after band-limiting, as M7 does). Each is run through the same processor with the same random trajectory. The five M4 cases. *Limit: the two verdicts within 1 dB, or both at least 30 dB under the case's limit*, M4's own.
+
+**M6′. The gate detects conversion defects put in on purpose** (replaces M6's "reproduce the historical failures"; M6's result stays). Three defective converters, in scratch copies only: (a) the centre as before R7, 0.485, at every rate; (b) half the filter length (`kHalf` 20 instead of 40); (c) a Kaiser window for 40 dB instead of 88. Lines: the output clip at maximum drive, alone, four rates; connected as played with hits and cables at LEVEL 1.0, 44.1 and 96 kHz. *Limit: with each defect at least one of those lines fails; with the product's converter none of them does* (they pass, above).
+
