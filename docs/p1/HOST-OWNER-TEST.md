@@ -64,8 +64,9 @@ The two Bounce in Place files in the project agree: one is all zeros, the other 
 | Real-time recording | Must be demonstrated in Logic and in Live before release qualification, with the hosts' own routing and resampling, never an internal recorder: **a release gate** (roadmap P5, P7). |
 | MODEL in Live | Recorded. Live interpolates MODEL's automation; stepped automation is the workaround, for the field guide. Whether a VST3 list flag changes it is deferred. |
 | Latency compensation in a host | **Deferred to P2's exit gate, approved, unverified.** |
-| PANIC | A confirmed defect. Corrected in its own pull request, its tests registered first and failing on this candidate ([#40](https://github.com/shortwavlabs/wildband/pull/40)); not merged, not installed. The gentle, decaying stop the owner liked is a separate future performance control, not part of PANIC. |
+| PANIC | A confirmed defect. **A correction is implemented** in its own draft pull request ([#40](https://github.com/shortwavlabs/wildband/pull/40)), and a candidate is prepared from it. Its tests were registered first and failed on this candidate. The correction was revised twice after review. **Not merged, not installed, not qualified in a host:** the integrated `main` and the installed `9a1bb13` still have the defect. The gentle, decaying stop the owner liked is a separate future performance control, not part of PANIC. |
 | RP-21 | The deferral to P2's exit gate, its thresholds and its failures are kept as they are. |
+| The standalone's PANIC | Different by design: it silences the resonators and leaves the radio playing, because it has no RECEIVE. Kept visible for cross-format consistency later (P2's parity); the narrow correction does not change it. |
 
 ### Logic's first results (the owner, 2026-12-01)
 
