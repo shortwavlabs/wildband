@@ -2,6 +2,10 @@
 
 One list, kept through development (owner, 2026-12-01): a change that adds, removes or re-ranges a port, a parameter, a trigger or a saved choice changes this file too. [Requirements](MODULATION-AND-PATCH-FIELD.md). As of `p1/r8-convergence` (P1-R, not merged); checked against the source on 2026-12-01.
 
+## What every entry records (owner, 2026-12-01)
+
+Existing and future modules alike. An entry is complete when it states: a **stable identifier** (never renamed or reused) and the **module** that owns it; the **signal type** (audio, CV, gate/trigger) and **direction**; for a parameter, its **range and default**; **modulation polarity** and the **combination rule** when several sources meet (with bipolar depth per cable and fan-out of outputs); **smoothing and clamping**; the **modulation rates** it supports; the **audio channel configuration**; whether it is **saved** and whether a host may **automate** it; and what it is **normalled** to. Discrete musical actions have trigger inputs where they mean something. Network authorization, permissions and safety-critical configuration are never open to unrestricted modulation. The tables below are today's entries; the columns grow with them at the control-contract review.
+
 ## Ports (`src/Patch.h`)
 
 IDs are what saved patches store: never renamed. Types: audio, CV. CV is unipolar, 0 to 1, bounded and smoothed by its source. An input takes one cable; outputs fan out. **No gate/trigger type yet.** The plug-ins have no patch bay: they play the default patch.
