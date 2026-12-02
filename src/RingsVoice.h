@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Stephane P. Pericat
 //
 // WILDBAND voice experiment P1-R: an adapter around the Rings resonator DSP by Emilie Gillet (Mutable Instruments),
-// which is MIT-licensed and is NOT part of this repository: it is compiled, unmodified, from upstream
-// (pichenettes/eurorack at f4cfa76, stmlib at e3bd7c9). This file is WILDBAND's own and uses only upstream's public
+// which is MIT-licensed and is NOT part of this repository: it is compiled from upstream (pichenettes/eurorack at f4cfa76,
+// stmlib at e3bd7c9), unmodified but for one recorded override (third_party/overrides). This file is WILDBAND's own and uses only upstream's public
 // interface, rings::Part. Provenance, the upstream assumptions handled here, and the tests: docs/p1/RINGS-EXPERIMENT.md
 //
 // Upstream works at 48 kHz in blocks of at most 24 samples, so this adapter collects 24 samples, processes them and
@@ -16,6 +16,7 @@
 #include <memory>
 
 #include "rings/dsp/part.h"
+#include "stmlib/utils/random.h"      // WILDBAND's override: random state per engine
 
 namespace wildband
 {
@@ -46,6 +47,7 @@ public:
         part->Init (reverb.get());
         part->set_polyphony (1);
         model = -1;
+        random = stmlib::Random::kSeed;
         std::fill (std::begin (in), std::end (in), 0.0f);
         std::fill (std::begin (outL), std::end (outL), 0.0f);
         std::fill (std::begin (outR), std::end (outR), 0.0f);
@@ -81,7 +83,10 @@ public:
         state.note = std::min (108.0f, std::max (12.0f, p.note + pitchOffset));
         state.fm = 0.0f;
         state.chord = 0;
-        part->Process (state, patch, in, outL, outR, (size_t) kBlock);
+        {
+            const stmlib::Random::Binding mine (&random);      // this engine's own noise, whichever thread is running it
+            part->Process (state, patch, in, outL, outR, (size_t) kBlock);
+        }
         for (int i = 0; i < kBlock; ++i)      // never let a non-finite sample out of the adapter
         {
             if (! std::isfinite (outL[i])) outL[i] = 0.0f;
@@ -97,6 +102,7 @@ private:
     std::unique_ptr<rings::Part> part;
     std::unique_ptr<uint16_t[]> reverb;
     float in[kBlock], outL[kBlock], outR[kBlock];
+    uint32_t random = stmlib::Random::kSeed;
     float pitchOffset = 0.0f;
     int fill = 0, model = -1;
 };
