@@ -47,12 +47,12 @@ The owner's procedure: [HOST-OWNER-TEST.md](HOST-OWNER-TEST.md) (Logic Pro 13.0 
 | ST-02 with Organic | 0.9893 against 0.99: kept in the record; ST-02 is Held's criterion |
 | RP-21, registered set | 3 of 108 lines (3 settings), kept |
 | RP-21, the +11.7 dBFS synthetic clip | Out-of-range stress result, accepted for today's connected Rings path; revisited with P2's routing |
-| **RP-21, deferred to P2's exit gate** (planning direction approved; **not a pass**) | The four failing sustained-feedback lines and their six cases; the forty output-onset lines not run; OC2 and OC4; maximum reachable drive under the expanded routing; connected-path qualification after the mixer, feedback and output stage. Thresholds, failures, evidence and reproduction kept. The gate is in the [roadmap](../ROADMAP.md) (PR #32) |
+| **RP-21, deferred to P2's exit gate** (planning direction approved; **not a pass**) | The four failing sustained-feedback lines and their six cases; the forty output-onset lines not run; OC2 and OC4; maximum reachable drive under the expanded routing; connected-path qualification after the mixer, feedback and output stage. Thresholds, failures, evidence and reproduction kept. The gate is in the roadmap's P2 section (PR #32) |
 | The experimental 19 kHz low-pass | Not implemented, by decision |
 
 ## 5. The stack and its order
 
-Ten stacked pull requests, each based on the one before, all drafts, none merged. Checked on 2026-12-01: every branch contains its predecessor's head; local and remote heads agree; a trial merge of `p1/r8-convergence` into `main` (`7cb9a55`) is clean, and so are #32 into `main` and #32 with #38.
+Ten stacked pull requests, each based on the one before, all drafts, none merged. Checked on 2026-12-01: every branch contains its predecessor's head; local and remote heads agree. Trial merges against the heads of this writing (#38 `10c3852`, #32 `499855d`, #39 `9c8792b`) are clean: #38 into `main` (`7cb9a55`), #32 into `main`, #38 with #32, #39 into #32; #38 then #32 and #32 then #38 end in the same tree. To be repeated against the heads named in the authorization.
 
 | Order | PR | Branch | Base | Head | Own commits | Content |
 |---|---|---|---|---|---|---|
@@ -67,7 +67,7 @@ Ten stacked pull requests, each based on the one before, all drafts, none merged
 | 9 | [#37](https://github.com/shortwavlabs/wildband/pull/37) | `p1/r7-ranges` | #36 | `2e86efa` | 9 | Levels, STRIKE, FEEDBACK, DRIFT |
 | 10 | [#38](https://github.com/shortwavlabs/wildband/pull/38) | `p1/r8-convergence` | #37 | `d74714c` + this plan | 25 + | The final configuration, qualification, candidate |
 
-Not part of the stack: [#32](https://github.com/shortwavlabs/wildband/pull/32) (`docs/room-section`, base `main`): direction, roadmap, the patch field and the inventory, documents only. The ROOM plan is stacked on it, in its own draft PR.
+Not part of the stack: [#32](https://github.com/shortwavlabs/wildband/pull/32) (`docs/room-section`, base `main`): direction, roadmap, the patch field and the inventory, documents only; and [#39](https://github.com/shortwavlabs/wildband/pull/39) (`p1/room-plan`, on #32): ROOM's source audit and contract, for review.
 
 ## 6. Consolidation and merge plan (for authorization; nothing is merged without it)
 
@@ -78,7 +78,7 @@ Not part of the stack: [#32](https://github.com/shortwavlabs/wildband/pull/32) (
 3. it is marked ready, retargeted to `main` (the previous one is in `main` by then), and merged with `--match-head-commit`;
 4. the new `main` has the expected two parents and the recorded tree; the diff of each step is printed.
 
-After #38, `main`'s tree must equal #38's head tree, and is checked. #32 follows (or precedes; both orders merge cleanly), and the ROOM planning PR only after its own review.
+If #32 is merged after the stack, `main`'s tree after #38 equals #38's head tree, and is checked; if #32 goes first, it equals the recorded trial merge instead. Either order ends in the same tree (checked above). The ROOM planning PR (#39, stacked on #32) only after its own review.
 
 **Why not one merge of #38.** It would bring all 55 commits in at once and leave nine reviewed pull requests unmerged on GitHub; merging in order keeps each review's link to what entered `main`.
 
