@@ -68,9 +68,11 @@ public:
     bool receiving() const { const juce::ScopedLock sl (receiverLock); return control.receiving (0); }
     void panic()
     {
-        instrument.radio.hush();        // before the revocation, so the generation still playing is the one hushed (docs/p1/PANIC-FIX.md)
+        instrument.radio.hush();        // silent from now on, until this PANIC's own revocation has stopped the radio (docs/p1/PANIC-FIX.md)
         instrument.panic = true;        // the engine silences itself on the next audio block
+        const int hushes = instrument.radio.hushCount();
         revoke();
+        instrument.radio.unhush (hushes);
     }
     /** For the editor: what the receiver is doing, in one line. */
     juce::String receiverStatus() const
@@ -277,7 +279,9 @@ private:
         if (ReceiveRequests::applyTo (control, requests.take()))
         {
             instrument.panic = true;
+            const int hushes = instrument.radio.hushCount();      // CC 120 hushed the radio in its own block, before publishing this PANIC
             cancelLocked();
+            instrument.radio.unhush (hushes);
         }
 
         ReceiverControl::HostSnapshot h;

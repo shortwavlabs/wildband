@@ -151,7 +151,6 @@ void Radio::request (const juce::String& newUrl, bool deliberate)
             wantedGen = ++gen;                               // only a deliberate request, never setOutputRate or resume, makes a restart a "retune"
         }
         else ++gen;
-        if (url.isEmpty()) silentGen = gen.load();
         phase = url.isEmpty() ? Phase::Idle : Phase::Connecting;
         if (activeStream != nullptr) activeStream->cancel();
     }
@@ -165,7 +164,6 @@ void Radio::setOutputRate (double fs)
         const juce::ScopedLock sl (lock);
         rate = fs;
         ++gen;
-        if (url.isEmpty()) silentGen = gen.load();
         if (activeStream != nullptr) activeStream->cancel();
     }
     notify();
@@ -247,12 +245,12 @@ void Radio::read (float* left, float* right, int n) noexcept
     const bool fetching = ph != Phase::Idle && ph != Phase::Failed && stationWanted && (readerGen != g || ! playedThisGen);
     tuneGap.store (fetching ? 1.0f - gain : 0.0f, std::memory_order_relaxed);
 
-    if (int h = hushGen.load(); h >= 0)                                 // the plug-in's PANIC: nothing of this is heard
+    if (const int h = hushes.load(); h != quietThrough)                 // the plug-in's PANIC: nothing of this is heard
     {
         std::fill (left, left + n, 0.0f);
         std::fill (right, right + n, 0.0f);
         tuneGap.store (0.0f, std::memory_order_relaxed);                // nor any tuner static for it
-        if (gain <= 0.0f && silentGen.load() >= h) hushGen.compare_exchange_strong (h, -1);   // revoked, and faded: done (unless hushed again since)
+        if (released.load() >= h && gain <= 0.0f) quietThrough = h;     // its revocation has stopped the receiver, and the old sound has faded
     }
 }
 
