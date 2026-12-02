@@ -1,6 +1,6 @@
 # WILDBAND — P1-R: the final configuration, its qualification, and what is outstanding
 
-On `p1/r8-convergence` (PR #38), after the owner's acceptance ([R8 review](OWNER-R8-REVIEW.md)). **Reviewed and accepted for development installation, 2026-12-01 ([decisions](OWNER-P1R-REVIEW.md)); installed (section 7); stopped for the owner's host tests. Not merged.** Sections 1 to 6 are as they were before that review, except where a line says so. How it came about, and every figure that stands behind a decision: [R8's record](RINGS-R8.md), of which this is the end. Candidate: `auditions/p1r-candidate` (section 4). `auditions/p1r-r6`, `p1r-r7` and `p1r-r8` unchanged.
+On `p1/r8-convergence` (PR #38), after the owner's acceptance ([R8 review](OWNER-R8-REVIEW.md)). **Reviewed and accepted for development installation, 2026-12-01 ([decisions](OWNER-P1R-REVIEW.md)); installed (section 7); stopped for the owner's host tests. Not merged.** Integration review and merge plan: [P1R-INTEGRATION-PLAN.md](P1R-INTEGRATION-PLAN.md). Sections 1 to 6 are as they were before that review, except where a line says so. How it came about, and every figure that stands behind a decision: [R8's record](RINGS-R8.md), of which this is the end. Candidate: `auditions/p1r-candidate` (section 4). `auditions/p1r-r6`, `p1r-r7` and `p1r-r8` unchanged.
 
 ## 1. What is played, the same in the standalone, the AU and the VST3
 
