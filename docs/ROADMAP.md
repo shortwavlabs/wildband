@@ -137,6 +137,7 @@ The core musical character (Rings, DISSOLVE, STRIKE) is accepted and is not reop
 | Normalled path, typed audio, CV **and gate/trigger** ports, output fan-out, independent bipolar depth per connection, COUPLE | Essential |
 | **A modulation destination for every musically meaningful continuous control, trigger inputs for discrete musical actions, several sources per destination with defined combination, scaling, smoothing and clamping** (owner, 2026-12-01; [requirements](MODULATION-AND-PATCH-FIELD.md)) | **Essential** |
 | **The port and parameter [inventory](PORTS-AND-PARAMETERS.md)**, kept with every module | **Essential** |
+| **Full musical functionality and patching parity between the standalone, the AU and the VST3** for the finished instrument (owner, 2026-12-01): today's plug-in editor is a temporary development panel (no knobs, no patch bay; the plug-ins play the default patch), a development-stage limitation recorded in Logic's first results; the plug-ins' patching and controls are part of P2's routing and P4's interface, not a later option | **Essential** |
 | Curated audio routing between processors | Essential |
 | **Four-channel patchable audio mixer with auxiliary routing** (KOMA Field Kit-inspired; owner, 2026-11-30) | **Essential** |
 | Output stage: oversampling, with the mixer (deferred from P1-R) | With the mixer |
