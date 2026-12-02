@@ -153,7 +153,7 @@ DISSOLVE's selected default topology should not unnecessarily restrict future se
 
 **The mixer** ([requirements](FIELD-KIT-INSPIRED-UTILITIES.md)): four independently controllable audio channels, patchable inputs, MIDI-mappable levels, auxiliary send/return routing. RADIO A, RADIO B, LOOP and FIELD NOISE are the provisional normalled sources; any processor output may be patched into any channel. Bounded feedback, internal headroom, anti-click routing and the PANIC guarantees are kept, and the safety clip stays a last protection. It is also what feeds two receivers into one input (P3). It does not interrupt P1-R, and it starts no production UI work.
 
-**Also in P2 (owner, 2026-12-01):** adjustable envelope following, gate extraction and CV mixing, as reviewed; the output stage's oversampling revisited, keeping the accepted tape-like saturation.
+**Also in P2 (owner, 2026-12-01):** adjustable envelope following, gate extraction and CV mixing, as reviewed; the output stage's oversampling revisited, keeping the accepted tape-like saturation. **Proposed with the P1-R host tests (2026-12-01; not yet decided):** latency compensation measured in real hosts, beside the expanded routing and the output stage's latency contract (P1-R's headless RP-05 stands; host compensation is untested). A graceful musical stop, distinct from PANIC's emergency silence, for the performance-control review.
 
 **P2 exit gate: RP-21 in the connected path** (deferred from P1-R as a planning direction, owner 2026-12-01; **this is unresolved qualification work, not a pass, and RP-21 is not relaxed**). P2 is not accepted until each item is measured and either passes or goes to review as a failure:
 
