@@ -1,5 +1,7 @@
 # WILDBAND — Wyrd DSP Reuse & World-Coupling Research
 
+**Direction, 2026-11-30:** the time/filter processor and the ambient reverb are investigated first, for the essential ROOM section ([direction](ROOM-SECTION.md)); activation/excitation and TOUCH stay desirable. Where this document says ROOM it means the microphone source, now EARSHOT. Its activation/excitation is considered within the STRIKE research.
+
 **Status:** inspected source; integration proposal only. **P0 impact:** none until owner audition and explicit prioritization. WILDBAND's principal differentiator remains **physical-world influence** (live broadcasts, room, optional weather/sensors and hands-on MIDI). Wyrd is valuable because it lets those influences interact musically, not because it adds generic effects.
 
 ## Source inspection

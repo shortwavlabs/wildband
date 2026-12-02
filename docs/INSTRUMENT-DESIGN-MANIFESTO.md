@@ -71,7 +71,7 @@ The following is a **conceptual organization**, not a locked module set or appro
 | RESONANCE | Establish a distinct tuned, nonlinear sonic voice |
 | CORRUPTION | Explore nonlinear tracking/instability if musically justified |
 | DISSOLVE | Move between coherent echoes and dispersed granular textures |
-| SPACE | Shape feedback, delay, absorption and atmosphere |
+| ROOM | Place it: filter, delay and reverb, feedback and absorption ([direction](ROOM-SECTION.md); this section was called SPACE) |
 | SIGNAL PATCH FIELD | Discover meaningful audio/CV connections and visible signal activity |
 | TOUCH / PERFORMANCE | Immediate interventions, MIDI mapping, temporary gestures and recovery |
 
@@ -127,11 +127,11 @@ The owner has approximately two months for the contest. The following eight-week
 - Week 1: restore output-only startup, finish P0 owner audition and decide sonic direction.
 - Weeks 2–3: selectively reuse DSP and prototype playable tuner transitions.
 - Week 4: focus on meaningful WORLD influence and physical performance.
-- Weeks 5–6: Blender visual system, JUCE controls and original display; refine interaction.
+- Weeks 5–6: JUCE controls and interaction; production visual work waits for feature completeness ([roadmap P4](ROADMAP.md)).
 - Week 7: playability, safety and reliability.
 - Week 8: packaging, documentation and three-minute performance demo.
 
-Explore industrial design in parallel with listening and DSP research, but do not lock production enclosure geometry before the control set stabilizes. Prototype interaction in JUCE first, use Blender for high-quality static and state assets, and JUCE for live composition and interaction. Keep the exact deadline and contest submission requirements subject to separate verification.
+Industrial design does not run in parallel with DSP development (owner, 2026-11-30): production UI, Blender work and visual refinement follow feature completeness and a control-contract review ([roadmap P4](ROADMAP.md)). Prototype interaction in JUCE first, use Blender for high-quality static and state assets, and JUCE for live composition and interaction. Keep the exact deadline and contest submission requirements subject to separate verification.
 
 The three-minute demo should be a real musical performance that reveals the instrument, not a feature checklist. Use only qualified features, verify broadcast audio rights before publication, and show audible environmental causality. Cut complexity before compromising sound quality, playability or reliability. The current P0 implementation and its permission/output blocker remain on their own track; this manifesto does not change P0 acceptance or authorize merging any draft.
 

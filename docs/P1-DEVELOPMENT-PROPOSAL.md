@@ -12,11 +12,13 @@ reviewed PR with its checks first.
 | 0 | Logic checklist on the identified build; physical checks | P0 (Dec 3) | Owner |
 | 1 | **P1-R Rings**: plan for review, then implementation | P1 (Dec 17) | Plan approved |
 | 2 | DISSOLVE with Rings: which topology is musically useful | P1 | 1; owner listening |
-| 3 | STRIKE: decide its purpose | P1 | Owner listening, after 1 |
+| 3 | STRIKE: decide its purpose (with Wyrd's activation/excitation in view) | P1 | Owner listening, after 1 |
 | 4 | Organic tuner static | P3 in the roadmap; small, can run beside 1 | — |
-| 5 | DEPTH production interaction (direct manipulation) | P4 | Control contract |
+| 5 | DEPTH production interaction (direct manipulation) | P4 | Feature completeness, control-contract review |
 | 6 | Receiver groundwork: rate-sized buffer, two-session budget | P3 (Dec 31) | — |
-| 7 | LOOP L1 (**protected, high priority**); effects candidates | P1-L / P1 | Tapestry authorship; owner hearing |
+| 7 | LOOP L1 (**protected, high priority**) | P1-L | Tapestry authorship |
+| 7a | **ROOM section: filter, delay, reverb (essential)**, Wyrd's time/filter and ambient reverb first ([direction](ROOM-SECTION.md)) | P1 | 1 and 2 (P1-R's R8); qualification; owner hearing |
+| 7b | Other effects candidates; Wyrd activation/excitation and TOUCH | P1 / P5 | Owner hearing; schedule |
 | 8 | Second receiver, then the catalog | P3 | 6; the mixer (P2); a shared editor |
 
 ## 1. Rings and the voice architecture (about 5 days)
@@ -70,18 +72,19 @@ installed commit is on `main`. The P5 MIDI requirements stay in P5.
   followers, static and detune, new ports with new IDs, RECEIVE B. Feeding A and B into one input needs the P2 mixer.
 - **Catalog:** needs the shared editor; the Radio Browser spike (half a day, read-only) can run any time.
 - **LOOP:** authorship of five Tapestry files, then L1 behind its fixed memory budget. It excites Rings, so after 1.
-- **Effects** (Korupt, Wyrd, Drift): after the owner hears them; issue 2 stays open. Each earns its place.
+- **ROOM:** essential since 2026-11-30; after P1-R. Not an "effect candidate" any more: its functions are settled, its implementation is not.
+- **Other effects** (Korupt, Drift; Wyrd's activation/excitation and TOUCH): after the owner hears them; issue 2 stays open. Each earns its place.
 
 ## Fit with the dates
 
 | By | Realistic | At risk |
 |---|---|---|
-| Dec 17 (P1) | Rings, DISSOLVE with Rings, static, STRIKE's purpose | LOOP L1 and any effect beside them |
+| Dec 17 (P1) | Rings, DISSOLVE with Rings, static, STRIKE's purpose | ROOM's integration, LOOP L1, any other effect |
 | Dec 24 (P2) | Mixer and fan-in, LOOP routes | Follower/gate, undo |
 | Dec 31 (P3) | Receiver groundwork, perhaps receiver B | **Catalog, six-station sets and receiver B together**, the essential scope v1.3 added |
-| Jan 14 (freeze) | MIDI qualification, hosts, ROOM packaging | All of it if P3 slips |
+| Jan 14 (freeze) | MIDI qualification, hosts, packaging of the microphone helper | All of it if P3 slips |
 | Jan 31 (contest) | One signed, notarised, qualified format | AUv3 (not started, non-blocking) |
 
 **If schedule pressure requires reductions** (owner): first AUv3, unselected experimental DSP engines, advanced discovery features and
-optional environmental integrations; only then anything distinctive. Rings with its three models, DISSOLVE, LOOP, the worldwide catalog,
+optional environmental integrations; only then anything distinctive. Rings with its three models, DISSOLVE, the ROOM section, LOOP, the worldwide catalog,
 six-station sets and two independent receivers are preserved.

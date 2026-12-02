@@ -8,7 +8,23 @@ WILDBAND uses live radio and local/remote environment signals to drive performan
 
 ## Prioritized candidates
 
-### 1. Auxiliary mixer and controlled feedback routing — first musical follow-up
+### 1. Auxiliary mixer and controlled feedback routing — **essential for P2** (owner, 2026-11-30)
+
+**Four-channel patchable audio mixer, required:**
+
+| Requirement | Meaning |
+| --- | --- |
+| Four channels | Independently controllable levels, each MIDI-mappable |
+| Patchable inputs | Every channel's input is a socket; a cable replaces the normalled source |
+| Provisional normalled sources | RADIO A, RADIO B, LOOP, FIELD NOISE. A source that does not exist yet or is unavailable is silent, never substituted |
+| Any processor output into any channel | Rings, DISSOLVE, ROOM, later Korupt |
+| Auxiliary send and return | Per-channel sends to one auxiliary path, with a return; where it goes is patched |
+| Bounded feedback | A loop through the mixer is delayed and finite-gain; RP-21 applies to it, by its amended method, with the loop settled |
+| Internal headroom | Four full channels do not clip inside the mixer; the output's safety clip is a last protection, not the mixer's gain structure |
+| Anti-click routing | Plugging, pulling and level jumps make no step |
+| PANIC | Clears every path, sends and returns included |
+
+To settle at its own design review: port and parameter IDs, level law, one or two auxiliary paths, mono or stereo channels, what the mixer's output is normalled to (Rings' input, DISSOLVE, ROOM). Nothing of it starts before P1-R's qualification.
 
 **Reference concept:** Field Kit mixer and auxiliary sends.
 
@@ -38,7 +54,9 @@ WILDBAND uses live radio and local/remote environment signals to drive performan
 
 **Why:** helps subtle real-world changes become performable without granting outside signals uncontrolled authority.
 
-### 4. Drift-derived organic random modulation — later
+### 4. Drift-derived organic random modulation — two independent generators (owner, 2026-12-01)
+
+**Essential** (final P1-R review, 2026-12-01). One implementation, qualified once; two instances, each with its own state, seed, SPEED, RANGE, OFFSET and MIX and its own outputs; nothing shared. Their ports, parameters and rates go into the [inventory](PORTS-AND-PARAMETERS.md) with their contract ([requirements](MODULATION-AND-PATCH-FIELD.md)). Below: the research they start from.
 
 **Reference concepts:** Field Kit's simple modulation, complemented by Shortwav Labs' own [Drift VCV module](https://github.com/shortwavlabs/vcv-tapestry/blob/main/src/dsp/drif-dsp.h).
 
@@ -94,5 +112,5 @@ If configuration persistence is later added, save topology, parameter values, se
 
 1. Finish and audition the P0 radio + resonator + room + MIDI + patching path.
 2. Try one auxiliary/feedback routing experiment and one improved follower/gate experiment. Report each separately, with owner feedback.
-3. Only then choose whether SENSE, a Drift-derived random modulator, Korupt, a separate simple LFO, or additional physical inputs offer the most musical value.
+3. Only then choose whether SENSE, Korupt, a separate simple LFO, or additional physical inputs offer the most musical value. (The two Drift-derived generators are no longer part of that choice: Essential, 2026-12-01.)
 4. Keep the optional future "50 ways to play" recipe collection as documentation, not a release requirement.

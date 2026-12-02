@@ -1,0 +1,99 @@
+# WILDBAND — Ports and parameters: the inventory
+
+One list, kept through development (owner, 2026-12-01): a change that adds, removes or re-ranges a port, a parameter, a trigger or a saved choice changes this file too. [Requirements](MODULATION-AND-PATCH-FIELD.md). As of `p1/r8-convergence` (P1-R, not merged); checked against the source on 2026-12-01.
+
+## What every entry records (owner, 2026-12-01)
+
+Existing and future modules alike. An entry is complete when it states: a **stable identifier** (never renamed or reused) and the **module** that owns it; the **signal type** (audio, CV, gate/trigger) and **direction**; for a parameter, its **range and default**; **modulation polarity** and the **combination rule** when several sources meet (with bipolar depth per cable and fan-out of outputs); **smoothing and clamping**; the **modulation rates** it supports; the **audio channel configuration**; whether it is **saved** and whether a host may **automate** it; and what it is **normalled** to. Discrete musical actions have trigger inputs where they mean something. Network authorization, permissions and safety-critical configuration are never open to unrestricted modulation. The tables below are today's entries; the columns grow with them at the control-contract review.
+
+## Ports (`src/Patch.h`)
+
+IDs are what saved patches store: never renamed. Types: audio, CV. CV is unipolar, 0 to 1, bounded and smoothed by its source. An input takes one cable; outputs fan out. **No gate/trigger type yet.** The plug-ins have no patch bay: they play the default patch.
+
+| ID | Label | Direction, type | Meaning | Default cable |
+|---|---|---|---|---|
+| `radio.audio_out` | RADIO AUDIO | out, audio, stereo | The station, detuned; tuner static while it is being fetched | to `resonator.audio_in` |
+| `local.audio_out` | LOCAL AUDIO | out, audio, mono | The local test source, labelled as such | — |
+| `radio.level_out` | RADIO LEVEL | out, CV | Slow level, −50 to −10 dBFS | to TONE and DRIFT, depth 1 |
+| `radio.activity_out` | RADIO HITS | out, CV | Transient activity | to STRIKE, depth 1 |
+| `room.level_out`, `room.activity_out`, `room.brightness_out` | ROOM (to be EARSHOT) LEVEL, HITS, BRIGHT | out, CV | Microphone features; 0 when off, denied or stale (1.5 s) | to FEEDBACK, PITCH, SHAPE, depth 1 |
+| `resonator.audio_in` | IN | in, audio | Excites the resonator, DISSOLVE and REFERENCE | from RADIO AUDIO |
+| `resonator.pitch_cv_in` | PITCH | in, CV | table below | |
+| `resonator.shape_cv_in` | SHAPE | in, CV | | |
+| `resonator.damp_cv_in` | TONE | in, CV | | |
+| `resonator.excite_cv_in` | STRIKE | in, CV | | |
+| `resonator.drift_cv_in` | DRIFT | in, CV | | |
+| `resonator.feedback_cv_in` | FEEDBACK | in, CV | | |
+
+## What a full-scale source does (`Engine::updateTargets`)
+
+Depth × COUPLE × source, depth −1 to +1 per cable, smoothed over 20 ms; evaluated every 16 samples, the resonator every 24 samples at 48 kHz (interpolated inside).
+
+| Destination | Resonator, depth +1, COUPLE 1 | DISSOLVE, the same cable | Clamp |
+|---|---|---|---|
+| PITCH | +1 semitone | Time halved | Rings' note range; 0.03 to 1.6 s |
+| SHAPE | Structure +0.35 | Echo to cloud +0.5 | 0 to 1 |
+| TONE | Brightness +0.5 | Loop damping +3 octaves | 0 to 1; 60 Hz to 0.45 fs |
+| STRIKE | The excitation's drive, 1 at rest, rises by up to 5 and is held at 3; meanwhile the steady excitation backs off by up to 70 % (Organic); a rise through 0.35 after below 0.2, at least 80 ms apart, plucks, as strong as its first 4 ms. Negative depth ducks and never plucks | Input drive, as the resonator | 0 to 3 |
+| DRIFT | Position +0.5, or movement up to 4 times faster (slower when negative) | Spray +0.5 | 0 to 1 |
+| FEEDBACK | Damping +0.3 | Regeneration +0.3 | 0 to 1; 0.95 |
+
+## Parameters (the host's eleven; IDs and order frozen)
+
+| ID | Range, default | What it is | Modulation input |
+|---|---|---|---|
+| `tune` | 0–1, 0.083 | Dial over six station slots; off-centre detunes | none |
+| `pitch` | 0–1, 0.33 | Note 36 to 84; DISSOLVE's time | PITCH |
+| `shape` | 0–1, 0.40 | Rings' structure; echo to cloud | SHAPE |
+| `tone` | 0–1, 0.60 | Rings' brightness; damping | TONE |
+| `couple` | 0–1, 0.40 | Master depth of all CV cables | none |
+| `drift` | 0–1, 0.20 | Position, or movement; spray | DRIFT |
+| `feedback` | 0–1, 0.55 | Rings' damping (decay); regeneration | FEEDBACK |
+| `mix` | 0–1, 0.70 | Dry to wet | none |
+| `level` | 0–1, 0.50 | Output | none |
+| `static` | 0–1, 0.50 | Tuner static | none |
+| `model` | 3 steps, modal | Rings' model (version hint 2) | none |
+
+## Saved choices (not parameters: not automated, not modulated)
+
+| Choice | Values, default for a new instrument | Standalone key | Plug-in state 3 |
+|---|---|---|---|
+| DISSOLVE's place | off, instead, before, after, **half and half** | `dissolve` | `dissolvePlace` |
+| FEEDBACK in the sympathetic strings | **as upstream**, damped at the output | `feedbackMode` | `feedbackMode` |
+| DRIFT | **a position**, a movement | `driftMode` | `driftMode` |
+| MIDI maps (standalone), RECEIVE's control (plug-in), stations, patch and depths (standalone) | | various | `receiveCc`, `receiveNote` |
+
+Fixed, not choices: STRIKE plucks beside the broadcast, response Organic; the modal centre is stepped over in 5 ms; no output oversampling.
+
+## Not for modulation
+
+RECEIVE, LEARN, PANIC, ROOM's enable and permission, the station addresses, the audio device, ENGINE / DRY / REFERENCE (a listening comparison).
+
+## Planned: DRIFT A and DRIFT B (essential; not implemented; *proposed names and contract*, for the control-contract review)
+
+Two instances of one implementation, derived from Tapestry's Drift; nothing shared between them. `X` is `a` or `b`. Final IDs are given when the module is built, and never renamed after. The existing DRIFT knob (`drift`, `resonator.drift_cv_in`) is another thing; the name clash is for that review.
+
+| Port | Direction, type | Meaning |
+|---|---|---|
+| `drift_X.random_out` | out, CV | The generated signal before the mix |
+| `drift_X.mixed_out` | out, CV | With the external input mixed in |
+| `drift_X.out` | out, CV | After range and offset: the one to patch |
+| `drift_X.activity_out` | out, CV | How much it is moving |
+| `drift_X.in` | in, CV | The external signal the mix takes |
+| `drift_X.speed_in`, `range_in`, `offset_in`, `mix_in` | in, CV | One destination per control, bipolar depth per connection |
+| `drift_X.reseed_in` | in, trigger | A new trajectory, rate limited *(proposed; the source has none)* |
+
+Open: bipolar outputs need the CV type to carry sign (today's is unipolar, 0 to 1); which rate it is evaluated at; one generator modulating the other, and itself only through a delayed, bounded path; how a seed is saved so that a session comes back as it was; what reset, PANIC and an offline bounce do to the trajectory. Parameters (SPEED, RANGE, OFFSET, MIX, per instance): ranges and laws after the Vult audit. Excluded: nothing of it reaches RECEIVE, permissions or the output protections.
+
+## Against the requirements, today
+
+| Requirement | Today | Gap |
+|---|---|---|
+| A destination for every musically meaningful continuous control | PITCH, SHAPE, TONE, STRIKE, DRIFT, FEEDBACK | TUNE, MIX, LEVEL, STATIC; DISSOLVE's own controls (it borrows six knobs); the place's blend |
+| Two DRIFT generators | None | Both instances, their ports above, the signed CV type |
+| Gate/trigger ports | STRIKE takes a CV and finds hits in it | The type; triggers for the model, station hop and what is to come |
+| Several sources per destination | One cable per input | Fan-in with a combination law |
+| Bipolar depth per connection | Yes | MIDI control of a cable's depth |
+| Fan-out | Yes | — |
+| Normalled configuration | Yes (the default patch) | What replaces each normal when it is broken |
+| Protection | Typed connections, whole plans, clamps, 80 ms between hits | Rate limits for new triggers; feedback points |
