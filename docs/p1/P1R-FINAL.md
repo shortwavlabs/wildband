@@ -95,7 +95,7 @@ Candidate: commit `9a1bb13`, built from nothing, 98 files with their digests; ev
 | What | Needs |
 |---|---|
 | Installing the candidate; identity; `auval`; RECEIVE against the installed AU | **Done, section 7.** [Procedure](LOGIC-OWNER-CHECKLIST.md), part A: every command from inside the candidate's folder; rollback verified first (checked read-only again on 2026-12-01: 82 of 82 digests, signatures valid, identical to what is installed) |
-| Logic: automation, state, migration of a W3 project, reset on stop, CPU; latency compensation as measured by the host's own bounces; a VST3 host | The owner: [sheet](HOST-OWNER-TEST.md) |
+| Logic: rows 12 (offline bounce: completion and recovery) and 13 (hold, stop, PANIC, through the host's controls), a CPU figure; latency compensation; a VST3 host (Live). Logic's other rows passed, 2026-12-01 | The owner: [sheet and results](HOST-OWNER-TEST.md) |
 | The DEPTH check in the real window | **Done, section 7** |
 | RP-21 measured with silence first from now on (section 3); ST-02 as Held's check (section 4) | **Decided** ([review](OWNER-P1R-REVIEW.md)) |
 | RP-21: the four sustained lines (6 cases, 3 settings; no correction implemented, the 19 kHz band-limit rejected), the 40 output-onset lines not run, OC2 and OC4 open, the +11.7 dBFS clip's operating range | **Approved as a planning direction (owner, 2026-12-01):** carried into P2's mixer, routing, feedback and output-stage qualification, as P2's exit gate (roadmap, PR #32); unresolved work deferred, not a pass and not a relaxation |

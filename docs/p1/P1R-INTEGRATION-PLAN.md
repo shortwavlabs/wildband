@@ -12,7 +12,9 @@
 | Installed checks | Identity, `auval -strict` (succeeded), RECEIVE on the installed AU (38 + 52), headless 104, DEPTH and selectors 33 of 33 ([evidence](evidence/p1r-installed.txt)) |
 | Rollback | `auditions/w3-final`: 82 digests (`w3-final.sha256` itself `95e005e9…`), signatures valid; the `7cb9a55` AU and VST3 that were installed before |
 
-## 2. Host qualification (outstanding)
+## 2. Host qualification (Logic in part, 2026-12-01; the rest outstanding)
+
+**Logic, the owner's first results** ([detail](HOST-OWNER-TEST.md), section 1): build identity, RECEIVE off, live radio, transport and editor lifecycle, MODEL and parameter automation, session persistence, LEARN and two instances **pass**; the standalone comparison passes with observations (the temporary editor); CPU moderate with two instances, no glitch, no figure. **Open:** row 12 (a silent offline bounce: expected by the offline contract for a bounce from rest; completion and recovery still to be seen); row 13 (blocked: the panel has no FEEDBACK knob; the host parameter reaches 1.0). Not applicable: a W3 project. **Outstanding:** latency compensation in Logic, and all of Live.
 
 The owner's procedure: [HOST-OWNER-TEST.md](HOST-OWNER-TEST.md) (Logic Pro 13.0 for the AU, Live 12 Suite for the VST3), built on parts B to D of [LOGIC-OWNER-CHECKLIST.md](LOGIC-OWNER-CHECKLIST.md). What it must establish before a recommendation:
 

@@ -21,21 +21,37 @@ Part B of the checklist, rows 1 to 15, as written. If time is short, in this ord
 
 | Row | Result (as expected / what happened) |
 |---|---|
-| 1 inserted, RECEIVE off | |
-| 2 RECEIVE | |
-| 3 transport, window | |
-| 4 TUNE automated | |
-| 5 plain `http://` | |
-| 6 MODEL automated, read back, real-time bounce | |
-| 7 ramps and steps; notes; bypass | |
-| 8 three selectors saved with the project | |
-| 9 a project saved with W3 | |
-| 10 LEARN | |
-| 11 two instances | |
-| 12 offline bounce | |
-| 13 hold, stop, PANIC | |
-| 14 CPU (figure, buffer) | |
-| 15 same as the standalone | |
+| 1 inserted, RECEIVE off | **PASS** |
+| 2 RECEIVE | **PASS** (live radio) |
+| 3 transport, window | **PASS** (transport and editor lifecycle) |
+| 4 TUNE automated | Not reported separately (parameter automation passed, row 7) |
+| 5 plain `http://` | Not reported |
+| 6 MODEL automated, read back, real-time bounce | **PASS** (MODEL automation) |
+| 7 ramps and steps; notes; bypass | **PASS** (parameter automation) |
+| 8 three selectors saved with the project | **PASS** (session persistence) |
+| 9 a project saved with W3 | **Not applicable**: no older project available. State migration is covered headless only (RP-12) |
+| 10 LEARN | **PASS** |
+| 11 two instances | **PASS** |
+| 12 offline bounce | **OPEN**: silent output reported. Neither a defect nor a pass by itself: see below |
+| 13 hold, stop, PANIC | **BLOCKED**: 100 % FEEDBACK could not be reached in the plug-in's UI. See below |
+| 14 CPU (figure, buffer) | Moderate with two instances, no glitch or dropout; **no figure measured** |
+| 15 same as the standalone | **PASS WITH OBSERVATIONS**: the musical experience is positive; a full comparison is hard with the temporary editor |
+
+### Logic results so far (the owner, 2026-12-01)
+
+Logic Pro 13.0, 48 kHz, 64-sample buffer, Arturia MiniFuse 1; the installed candidate `9a1bb13`. **Build identity: PASS** (the panel showed the candidate's commit). Latency compensation (section 3) and Live (section 2) are still to be done.
+
+**Row 12, the silent offline bounce: what the contract says, and what is still to be seen.** The documented offline contract ([receiver lifecycle](PLUGIN-RECEIVER-LIFECYCLE.md)): an offline render never activates the receiver, a live session that switches to offline is suspended, and *the render contains the instrument's own response to whatever is already in the engine and ring (tails, then silence); a live broadcast cannot be rendered faster than it arrives.* In the code: offline blocks run the engine normally with no radio input; tuner static sounds only while the receiver is active; a host's `reset()` (stop, move) clears every sound at the next block; the plug-in reports a 10 s tail. So **a bounce that starts from rest is expected to be silent**, and a bounce started while something rings should contain that ring and then silence, unless the host resets the instrument first (whether Logic does at a bounce's start is not known). Not yet seen, and needed before row 12 is a pass:
+
+1. that the bounce **completed** (its file exists, with the region's length plus the tail Logic adds);
+2. **recovery:** after the bounce, press play without touching RECEIVE. By the contract RECEIVE stays on, and the station returns once real-time playback has run for about 1.5 s, then buffers. Headless, on the installed AU: no connection during an offline render (RX-18), and RECEIVE connects again in real time afterwards (RX-24) ([evidence](evidence/p1r-installed.txt)). Those checks count connections; **no existing check looks at the audio of an offline render**;
+3. (only if wanted) tails: play with FEEDBACK high until it rings, then bounce. Silence there means Logic reset the instrument at the bounce's start, which the contract allows.
+
+To record a station, bounce in **real time** (row 6 did).
+
+**Row 13, FEEDBACK at 100 %: found.** The plug-in's temporary panel has **no knobs at all**: RECEIVE, LEARN, PANIC, MODEL and the three selectors; its own note says the ten parameters are in the host's parameter view. FEEDBACK is a host parameter from 0 to 1 (the installed AU tells `auval` *Minimum 0, Default 0.55, Maximum 1.0000000*, rampable, writable), and the plug-in passes the host's value to the instrument unchanged; at 1.0 the engine holds (RP-09). So **host automation can reach the maximum**, as far as the code and the AU's description go; no existing check drives it to exactly 1.0 through a host (the automation check stops at 0.99). To finish row 13 in Logic: open the plug-in's generic controls (*View ▸ Controls* in the plug-in window) and drag FEEDBACK to its end (1.00), or draw its automation at the top; let it ring, stop the transport (say whether the stop silences it: that is the host's reset), then PANIC (silence, RECEIVE off).
+
+**Development-stage limitation, recorded.** The plug-ins' editor is temporary and much smaller than the standalone (no knobs, no patch bay; the plug-ins play the default patch). **Full musical functionality and patching parity between the standalone, the AU and the VST3 are required for the finished instrument** (roadmap). It is why row 15 could not be a full comparison.
 
 ## 2. Ableton Live (the VST3)
 
