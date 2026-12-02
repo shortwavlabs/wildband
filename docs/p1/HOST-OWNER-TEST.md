@@ -32,12 +32,30 @@ Part B of the checklist, rows 1 to 15, as written. If time is short, in this ord
 | 9 a project saved with W3 | **Not applicable**: no older project available. State migration is covered headless only (RP-12) |
 | 10 LEARN | **PASS** |
 | 11 two instances | **PASS** |
-| 12 offline bounce | **OPEN**: silent output reported. Neither a defect nor a pass by itself: see below |
-| 13 hold, stop, PANIC | **BLOCKED**: 100 % FEEDBACK could not be reached in the plug-in's UI. See below |
+| 12 offline bounce | **Expected behaviour** (offline contract): the DISSOLVE tail, then silence. **Recovery afterwards: PASS.** The "real-time bounce" reported as failing was Bounce in Place and a Stereo Output bounce: both render offline here (see below), so the same result is expected. A **real-time recording** is not shown yet |
+| 13 hold, stop, PANIC | FEEDBACK maximum: **PASS** (through the host's controls). PANIC: **pass with observations** by the owner (an audible DISSOLVE tail remains, found musically pleasant); diagnosed as **a defect** against PANIC's silence contract (below) |
 | 14 CPU (figure, buffer) | Moderate with two instances, no glitch or dropout; **no figure measured** |
 | 15 same as the standalone | **PASS WITH OBSERVATIONS**: the musical experience is positive; a full comparison is hard with the temporary editor |
 
-### Logic results so far (the owner, 2026-12-01)
+### Results, both hosts (the owner, 2026-12-01; follow-up and Live the same evening)
+
+48 kHz, 64-sample buffer, Arturia MiniFuse 1; Logic Pro 13.0 (AU) and Live 12 Suite (VST3); the installed candidate `9a1bb13`. Figures behind the findings below: [evidence](evidence/p1r-host-findings.txt).
+
+**Rendering: what each mode is, and what it should give.** RECEIVE is never granted by an offline render and the receiver never connects during one; the render holds what the instrument was already making, then silence. Apple's Logic guide: *Bounce in Place* is performed offline for software-instrument tracks with internal sources; *Bounce Project or Section* (the Stereo Output bounce) has Automatic, Offline and Realtime modes, and Automatic chooses offline unless a channel needs real time. Live's *Export Audio/Video* renders offline. **So every bounce tried so far was an offline render, and "the DISSOLVE tail, then silence" is what the contract says it gives:** not a DSP failure, and nothing to work around by connecting offline (not done: RECEIVE stays explicit).
+The two Bounce in Place files in the project agree: one is all zeros, the other starts with a tail at −27 dBFS that decays to zeros at 8.4 s, no broadcast in either. That the second begins with the live session's tail suggests that Logic rendered with the **same instance**, not reset at the bounce's start, rather than a new one; inferred from the file, not seen. **Recovery after an offline render: PASS in Logic; not separately confirmed in Live** (headless, RX-24: RECEIVE connects again in real time afterwards).
+
+**A real-time recording, both hosts (proposed workflow; not yet confirmed by the owner):**
+- *Logic:* either **File ▸ Bounce ▸ Project or Section with Mode set to Realtime** (not Automatic), or record the instrument into an audio track: set WILDBAND's channel output to a bus (Bus 1), create an audio track with input Bus 1, record-enable it, play and record. The bus recording also captures what MIX, LEVEL and automation do.
+- *Live:* create an audio track with *Audio From* set to WILDBAND's track (Post FX) or to *Resampling*, *Monitor* Off, armed; record in the Arrangement; then export that recorded clip (an export of a recording has nothing live left to lose).
+- Expect up to about 2.5 s at the start without radio if the receiver is not already playing: 1.5 s of real-time rendering before it connects, then about 0.75 s of buffering (the receiver lifecycle).
+
+**MODEL in Live.** JUCE describes MODEL to a VST3 host as discrete (a step count of 2 for three models) and the plug-in rounds a normalised value to the nearest model. Live stored MODEL in the Set as a continuous parameter (float, 0 to 1, no quantisation) with breakpoints 0 → 0.64 → 1.0, and draws a ramp between them; the model then changes where the ramp crosses the middle of a step, which is what was heard. **This is how Live treats the parameter, not a fault in the plug-in's conversion**; Logic, which the AU tells MODEL is indexed, steps (row 6 passed there). Workaround in Live: draw MODEL's automation as steps (two breakpoints at the same moment, or the draw mode on the grid). The parameter stays an `AudioParameterChoice`, discrete, with its ID and index; whether a VST3 list flag would make Live step it is a question for review, not a change made.
+
+**PANIC: a defect, and why the tail is heard.** Neither buffered host audio nor an intended fade: **the processor goes on producing sound.** PANIC in the plug-in resets the engine (exact silence) and revokes RECEIVE, which makes the radio fade out over its usual 20 ms; but the engine applies the reset *before* it reads the radio, so those last 20 ms of the station enter the cleared Rings and DISSOLVE and ring. In a simulation with the candidate's engine: at FEEDBACK 0.55 a tail from −22 dBFS that decays over several seconds; **at FEEDBACK 1.0 a hold at about −21 to −34 dBFS**. PANIC is the emergency recovery, so this is recorded as **a confirmed defect** of the plug-in's PANIC (the standalone's PANIC silences the resonators and leaves the radio on, by design). Smallest correction, **proposed, not made:** after a PANIC the plug-in feeds the engine silence instead of the radio until the radio's fade has ended (25 ms), keeping the immediate revocation of RECEIVE; a test plays the radio at FEEDBACK 1.0, presses PANIC and requires exact silence within 25 ms. A gentle musical stop, which the owner liked, is a separate idea for the performance-control review.
+
+**Latency compensation in a host: NOT TESTED in either host.** Headless RP-05 stands (reported and real latency agree, 5 rates). **Proposed:** the host measurement moves into P2's qualification, with the expanded routing and the output stage's latency contract. It is not claimed verified.
+
+### Logic's first results (the owner, 2026-12-01)
 
 Logic Pro 13.0, 48 kHz, 64-sample buffer, Arturia MiniFuse 1; the installed candidate `9a1bb13`. **Build identity: PASS** (the panel showed the candidate's commit). Latency compensation (section 3) and Live (section 2) are still to be done.
 
@@ -59,14 +77,14 @@ Plug-ins → VST3 → Shortwav Labs → WILDBAND on a MIDI track. Rows **1 to 4,
 
 | Row | Result |
 |---|---|
-| Scan; found once; the generic parameter list has the ten and MODEL | |
-| 1 to 4 | |
-| 6 MODEL automated and read back | |
-| 7 ramps and steps; notes; device off and on | |
-| 8 selectors saved with the Set | |
-| 9 older Set | |
-| 12 offline export | |
-| Editor opened and closed ten times | |
+| Scan; found once; the generic parameter list has the ten and MODEL | **PASS** (identity and discovery) |
+| 1 to 4 | **PASS** (RECEIVE and radio; transport and editor) |
+| 6 MODEL automated and read back | **Pass with observations**: MODEL's automation looks continuous, and the model changes halfway between two points instead of stepping. Diagnosed: how Live treats this parameter, not a conversion in the plug-in (below) |
+| 7 ramps and steps; notes; device off and on | **PASS** (automation; device bypass) |
+| 8 selectors saved with the Set | **PASS** (session persistence) |
+| 9 older Set | Not reported |
+| 12 offline export | **Expected behaviour**: the DISSOLVE tail, then silence (Live's export renders offline). Recovery afterwards **not separately confirmed** |
+| Editor opened and closed ten times | Not reported separately (transport and editor: PASS). Also: musical experience **PASS**, CPU and stability **PASS** (no figure) |
 
 ## 3. Latency: what the host really does
 
@@ -84,8 +102,8 @@ Read both hosts with the table of part C. In short: the plug-in **−102** sampl
 
 | Host | Buffer | Setting | Click moved | Plug-in moved | Relative, with error | Repeats? | Conclusion |
 |---|---|---|---|---|---|---|---|
-| Logic | | off / instruments / all | | | | | |
-| Live | | off / on | | | | | |
+| Logic | 64 | **NOT TESTED** | | | | | |
+| Live | 64 | **NOT TESTED** | | | | | |
 
 ## 4. Write down
 

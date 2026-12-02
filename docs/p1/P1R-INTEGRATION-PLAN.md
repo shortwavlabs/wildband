@@ -1,6 +1,6 @@
 # WILDBAND — P1-R: integration review and merge plan
 
-**Status, 2026-12-01:** prepared for the integration review. **Not merged; merging needs the owner's explicit authorization.** Host qualification is **outstanding** (the owner, Logic Pro and Ableton Live): nothing here claims it. The final recommendation is given once the host results exist (section 8). Record of the work: [P1R-FINAL.md](P1R-FINAL.md); decisions: [OWNER-P1R-REVIEW.md](OWNER-P1R-REVIEW.md).
+**Status, 2026-12-01:** host tests done for the AU (Logic) and the VST3 (Live); latency compensation in a host not tested. **The recommendation is in section 8. Not merged; merging needs the owner's explicit authorization.** Record of the work: [P1R-FINAL.md](P1R-FINAL.md); decisions: [OWNER-P1R-REVIEW.md](OWNER-P1R-REVIEW.md).
 
 ## 1. Baseline
 
@@ -12,18 +12,19 @@
 | Installed checks | Identity, `auval -strict` (succeeded), RECEIVE on the installed AU (38 + 52), headless 104, DEPTH and selectors 33 of 33 ([evidence](evidence/p1r-installed.txt)) |
 | Rollback | `auditions/w3-final`: 82 digests (`w3-final.sha256` itself `95e005e9…`), signatures valid; the `7cb9a55` AU and VST3 that were installed before |
 
-## 2. Host qualification (Logic in part, 2026-12-01; the rest outstanding)
+## 2. Host qualification (done for the AU and the VST3, 2026-12-01)
 
-**Logic, the owner's first results** ([detail](HOST-OWNER-TEST.md), section 1): build identity, RECEIVE off, live radio, transport and editor lifecycle, MODEL and parameter automation, session persistence, LEARN and two instances **pass**; the standalone comparison passes with observations (the temporary editor); CPU moderate with two instances, no glitch, no figure. **Open:** row 12 (a silent offline bounce: expected by the offline contract for a bounce from rest; completion and recovery still to be seen); row 13 (blocked: the panel has no FEEDBACK knob; the host parameter reaches 1.0). Not applicable: a W3 project. **Outstanding:** latency compensation in Logic, and all of Live.
+The owner, at 48 kHz / 64 samples on an Arturia MiniFuse 1, with Logic Pro 13.0 (AU) and Live 12 Suite (VST3), on the installed candidate. Detail and diagnoses: [HOST-OWNER-TEST.md](HOST-OWNER-TEST.md); figures: [evidence](evidence/p1r-host-findings.txt).
 
-The owner's procedure: [HOST-OWNER-TEST.md](HOST-OWNER-TEST.md) (Logic Pro 13.0 for the AU, Live 12 Suite for the VST3), built on parts B to D of [LOGIC-OWNER-CHECKLIST.md](LOGIC-OWNER-CHECKLIST.md). What it must establish before a recommendation:
-
-| | Needed | Today |
-|---|---|---|
-| The right build in each host | The panel shows `9a1bb13` | Not seen |
-| Logic, rows 1 to 15 | No crash; automation, state and migration as written; reset on stop said | Not run |
-| Live, VST3 rows | Scan, insert, automation, state, offline export, editor ten times | Not run |
-| Latency compensation in a host | Measured with `tools/latency_onsets.py`, repeatable, or **inconclusive**, said so | Not run. Headless: reported latency and real latency agree (RP-05); that says nothing about what a host does |
+| Category | Items |
+|---|---|
+| **Passed** | Both hosts: build identity, RECEIVE off and live radio, transport and editor, automation, session persistence. Logic: MODEL automation, LEARN, two instances, FEEDBACK at its maximum through the host's controls, recovery after an offline render. Live: discovery, device bypass, musical experience, CPU and stability. Logic's comparison with the standalone: pass with observations (the temporary editor) |
+| **Confirmed defect** | **PANIC in the plug-in does not leave silence:** the radio's 20 ms fade-out enters the engine after PANIC's reset and rings, holding at FEEDBACK 1.0 (about −21 to −34 dBFS in simulation). The owner liked the sound; PANIC is still the emergency recovery. Correction proposed (feed the engine silence until the fade has ended), **not made** |
+| **Expected behaviour** | Offline renders (Logic's Bounce in Place and the Stereo Output bounce in its offline modes, Live's export): the tail, then silence, as the RECEIVE contract says |
+| **Host behaviour, not a plug-in fault** | Live treats MODEL as a continuous parameter (it stores it as a float and ramps between points), so the model changes halfway; the plug-in rounds correctly and Logic steps. Workaround: steps in Live's automation; a VST3 list flag only after review |
+| **Incomplete** | A real-time recording in either host (workflow proposed); recovery after Live's export; CPU figures; a project or Set saved with the older build; Logic rows 4 (TUNE) and 5 (plain `http://`) not reported |
+| **Not tested; proposed deferral** | Latency compensation in a host, both hosts: proposed for P2's qualification with the expanded routing and the output stage's latency contract. Headless RP-05 stands |
+| **Development-stage limitation** | The plug-ins' temporary editor; parity with the standalone is essential for the finished instrument (roadmap) |
 
 ## 3. Accepted decisions
 
@@ -102,6 +103,25 @@ A build of `main` is **not** the candidate: its build record names another commi
 
 **Rollback.** *Installed plug-ins:* quit hosts, move the two bundles to the Trash, `ditto` back `auditions/w3-final/plugin/WILDBAND.component` and `.vst3`, then run `tools/installed_identity.sh` (procedure in [HOST-OWNER-TEST.md](HOST-OWNER-TEST.md)). *Repository:* `git revert -m 1` of the merge commits, newest first, on a branch and through a pull request; never a reset or force-push of `main`. The source branches stay.
 
-## 8. Recommendation
+## 8. Recommendation (2026-12-01, after the host tests)
 
-**Pending the owner's host results.** If they show the right build, no crash, automation, state and migration as written, and latency compensation measured or honestly inconclusive, the recommendation will be to merge the stack in the order of section 5, with the exceptions of section 4 and the P2 RP-21 exit gate on record. A host failure goes to review before any merge.
+**Integrate the P1-R stack into `main` as the development baseline, in the order of section 5, at the heads below, once authorized.** With it, on record: the exceptions of section 4, the P2 RP-21 exit gate (approved, intact), the PANIC defect, the incomplete host items and the latency deferral (section 2).
+
+**The PANIC defect: fixed right after integration, in its own small reviewed PR, not inside the stack.** It is narrow (the plug-ins only; a 20 ms fade at a PANIC), it changes nothing of the accepted sound, and the installed plug-ins are already this code. Folding the fix into #38 would change the product's source after the candidate, its installation and its host tests were made, and the stack would no longer be what was qualified. The fix PR: its test first (radio at FEEDBACK 1.0, PANIC, exact silence within 25 ms), the change, the suites; a new candidate and its installation only with authorization. **Alternative, if the owner prefers:** fix first, build a new candidate, repeat the affected host rows, then integrate.
+
+| Order | PR | Head to merge |
+|---|---|---|
+| 1 | #28 `p1/rings-plan` | `19fd630` |
+| 2 | #29 `p1/r1-dependency` | `3644ebe` |
+| 3 | #30 `p1/r2-random` | `bb4e21d` |
+| 4 | #31 `p1/r3-48k` | `ca29aaa` |
+| 5 | #33 `p1/r4-engine` | `82eee54` |
+| 6 | #34 `p1/r5-model` | `e3b859e` |
+| 7 | #35 `p1/r6-dissolve` | `9f75b5b` |
+| 8 | #36 `p1/r7a-resampler` | `0f2633a` |
+| 9 | #37 `p1/r7-ranges` | `2e86efa` |
+| 10 | #38 `p1/r8-convergence` | the head that carries this recommendation (named in the pull request) |
+| then | #32 `docs/room-section` | its head at authorization (documents only; either order merges cleanly) |
+| not now | #39 `p1/room-plan` | after its own review |
+
+**Outstanding requirements, none blocking a development merge:** the PANIC fix; a confirmed real-time recording in both hosts; recovery after Live's export; CPU figures; latency compensation in P2; parity of the plug-ins' editor (P2/P4). **Stopped here for explicit merge authorization.**
