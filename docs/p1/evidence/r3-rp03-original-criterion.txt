@@ -1,0 +1,158 @@
+RP-03 as first registered: "resampler images and aliases below -80 dB", with no band named. NOT MET. 2026-11-30, p1/r3-48k.
+
+History. The first version of the test used inputs of 23.1, 26, 30, 38 and 43 kHz and failed with it, at all three rates that have
+such inputs. Its output (2026-11-30, before any commit):
+  FAIL  88.2 kHz: input above 23 kHz leaves -8.2 dB
+  FAIL  96.0 kHz: input above 23 kHz leaves -8.2 dB
+  FAIL  192.0 kHz: input above 23 kHz leaves -8.2 dB
+(that figure includes the 23.1 kHz sine itself, which the filter passes in part; it is not an alias.) The agent then moved the
+frequencies to 25 kHz and above without saying so first; the commit f86a489 carries that version. An advisor's review called it
+what it was, b3487f3 replaced it by a sweep of the whole band, and the restatement went to the technical review, which accepted
+it (docs/p1/RINGS-48K.md, note 2). What follows is the original criterion over the transition band, 250 Hz apart.
+Regenerate: wildband_rings_tests --original-criterion
+
+rate kHz | sine in, Hz | strongest other line, dB | at Hz | where
+    44.1 |       19000 |                   -102.7 | 15100 | at or below 20 kHz
+    44.1 |       19250 |                   -106.8 | 15350 | at or below 20 kHz
+    44.1 |       19500 |                   -109.1 | 15601 | at or below 20 kHz
+    44.1 |       19750 |                   -100.9 | 15851 | at or below 20 kHz
+    44.1 |       20000 |                    -99.4 | 16099 | at or below 20 kHz
+    44.1 |       20250 |                   -111.4 | 16349 | at or below 20 kHz
+    44.1 |       20500 |                   -103.4 | 16599 | at or below 20 kHz
+    44.1 |       20750 |                   -104.6 | 16850 | at or below 20 kHz
+    44.1 |       21000 |                    -99.6 | 17100 | at or below 20 kHz
+    44.1 |       21250 |                   -117.8 | 13450 | at or below 20 kHz
+    44.1 |       21500 |                   -108.3 | 17601 | at or below 20 kHz
+    44.1 |       21750 |                   -118.5 | 18451 | at or below 20 kHz
+    44.1 |       22000 |                   -121.1 | 18099 | at or below 20 kHz
+    88.2 |       19000 |                   -101.5 | 29000 | above 20 kHz
+    88.2 |       19250 |                   -108.1 | 28752 | above 20 kHz
+    88.2 |       19500 |                    -98.9 | 28499 | above 20 kHz
+    88.2 |       19750 |                    -98.3 | 28252 | above 20 kHz
+    88.2 |       20000 |                   -106.8 | 27999 | above 20 kHz
+    88.2 |       20250 |                    -98.7 | 27751 | above 20 kHz
+    88.2 |       20500 |                   -105.8 | 27498 | above 20 kHz
+    88.2 |       20750 |                    -94.6 | 27250 | above 20 kHz
+    88.2 |       21000 |                   -109.8 | 19202 | at or below 20 kHz
+    88.2 |       21250 |                    -95.2 | 26750 | above 20 kHz
+    88.2 |       21500 |                   -115.7 | 26502 | above 20 kHz
+    88.2 |       21750 |                    -92.0 | 26249 | above 20 kHz
+    88.2 |       22000 |                   -105.0 | 26001 | above 20 kHz
+    88.2 |       22250 |                    -91.5 | 25748 | above 20 kHz
+    88.2 |       22500 |                   -100.1 | 25501 | above 20 kHz
+    88.2 |       22750 |                    -93.2 | 25248 | above 20 kHz
+    88.2 |       23000 |                    -96.5 | 25000 | above 20 kHz
+    88.2 |       23250 |                    -62.5 | 24752 | above 20 kHz  NOT MET
+    88.2 |       23500 |                    -48.9 | 24499 | above 20 kHz  NOT MET
+    88.2 |       23750 |                    -42.3 | 24252 | above 20 kHz  NOT MET
+    88.2 |       24000 |                   -127.8 | 16198 | at or below 20 kHz
+    88.2 |       24250 |                    -42.5 | 23751 | above 20 kHz  NOT MET
+    88.2 |       24500 |                    -49.4 | 23498 | above 20 kHz  NOT MET
+    88.2 |       24750 |                    -63.4 | 23250 | above 20 kHz  NOT MET
+    88.2 |       25000 |                    -94.2 | 22997 | above 20 kHz
+    88.2 |       25250 |                    -92.9 | 22750 | above 20 kHz
+    88.2 |       25500 |                   -111.7 | 22502 | above 20 kHz
+    88.2 |       25750 |                    -90.9 | 22249 | above 20 kHz
+    88.2 |       26000 |                   -101.3 | 22002 | above 20 kHz
+    88.2 |       26250 |                    -92.6 | 21749 | above 20 kHz
+    88.2 |       26500 |                   -102.2 | 21501 | above 20 kHz
+    88.2 |       26750 |                    -93.8 | 21248 | above 20 kHz
+    88.2 |       27000 |                   -108.9 | 21000 | above 20 kHz
+    88.2 |       27250 |                    -94.7 | 20753 | above 20 kHz
+    88.2 |       27500 |                   -117.8 | 20500 | above 20 kHz
+    88.2 |       27750 |                    -96.0 | 20252 | above 20 kHz
+    88.2 |       28000 |                   -104.7 | 19999 | at or below 20 kHz
+    96.0 |       19000 |                   -104.6 | 28998 | above 20 kHz
+    96.0 |       19250 |                   -112.1 | 28752 | above 20 kHz
+    96.0 |       19500 |                    -95.2 | 28500 | above 20 kHz
+    96.0 |       19750 |                    -93.2 | 28248 | above 20 kHz
+    96.0 |       20000 |                   -113.2 | 28002 | above 20 kHz
+    96.0 |       20250 |                   -100.1 | 27750 | above 20 kHz
+    96.0 |       20500 |                   -102.8 | 27498 | above 20 kHz
+    96.0 |       20750 |                    -91.8 | 27252 | above 20 kHz
+    96.0 |       21000 |                    -98.2 | 27000 | above 20 kHz
+    96.0 |       21250 |                    -98.7 | 26748 | above 20 kHz
+    96.0 |       21500 |                   -128.8 | 26502 | above 20 kHz
+    96.0 |       21750 |                    -91.0 | 26250 | above 20 kHz
+    96.0 |       22000 |                    -97.3 | 25998 | above 20 kHz
+    96.0 |       22250 |                    -95.0 | 25752 | above 20 kHz
+    96.0 |       22500 |                    -97.3 | 25500 | above 20 kHz
+    96.0 |       22750 |                    -93.1 | 25248 | above 20 kHz
+    96.0 |       23000 |                    -97.5 | 25002 | above 20 kHz
+    96.0 |       23250 |                    -62.4 | 24750 | above 20 kHz  NOT MET
+    96.0 |       23500 |                    -48.9 | 24498 | above 20 kHz  NOT MET
+    96.0 |       23750 |                    -42.3 | 24252 | above 20 kHz  NOT MET
+    96.0 |       24000 |                   -155.0 | 24000 | above 20 kHz
+    96.0 |       24250 |                    -42.3 | 23748 | above 20 kHz  NOT MET
+    96.0 |       24500 |                    -48.9 | 23502 | above 20 kHz  NOT MET
+    96.0 |       24750 |                    -62.5 | 23250 | above 20 kHz  NOT MET
+    96.0 |       25000 |                    -95.5 | 22998 | above 20 kHz
+    96.0 |       25250 |                    -95.4 | 22752 | above 20 kHz
+    96.0 |       25500 |                   -102.6 | 22500 | above 20 kHz
+    96.0 |       25750 |                    -92.1 | 22248 | above 20 kHz
+    96.0 |       26000 |                   -103.9 | 22002 | above 20 kHz
+    96.0 |       26250 |                    -93.7 | 21750 | above 20 kHz
+    96.0 |       26500 |                   -102.3 | 21498 | above 20 kHz
+    96.0 |       26750 |                    -94.4 | 21252 | above 20 kHz
+    96.0 |       27000 |                   -106.3 | 21000 | above 20 kHz
+    96.0 |       27250 |                    -94.7 | 20748 | above 20 kHz
+    96.0 |       27500 |                   -140.8 | 20502 | above 20 kHz
+    96.0 |       27750 |                    -95.2 | 20250 | above 20 kHz
+    96.0 |       28000 |                   -105.7 | 19998 | at or below 20 kHz
+   192.0 |       19000 |                   -102.3 | 29004 | above 20 kHz
+   192.0 |       19250 |                   -108.3 | 28746 | above 20 kHz
+   192.0 |       19500 |                    -97.7 | 28500 | above 20 kHz
+   192.0 |       19750 |                    -96.3 | 28254 | above 20 kHz
+   192.0 |       20000 |                   -107.1 | 68004 | above 20 kHz
+   192.0 |       20250 |                    -98.9 | 27750 | above 20 kHz
+   192.0 |       20500 |                   -105.2 | 27504 | above 20 kHz
+   192.0 |       20750 |                    -93.6 | 27246 | above 20 kHz
+   192.0 |       21000 |                   -104.1 | 69000 | above 20 kHz
+   192.0 |       21250 |                    -96.2 | 26754 | above 20 kHz
+   192.0 |       21500 |                   -116.4 | 26496 | above 20 kHz
+   192.0 |       21750 |                    -91.8 | 26250 | above 20 kHz
+   192.0 |       22000 |                   -101.7 | 26004 | above 20 kHz
+   192.0 |       22250 |                    -92.6 | 25746 | above 20 kHz
+   192.0 |       22500 |                    -99.1 | 25500 | above 20 kHz
+   192.0 |       22750 |                    -93.3 | 25254 | above 20 kHz
+   192.0 |       23000 |                    -96.7 | 24996 | above 20 kHz
+   192.0 |       23250 |                    -62.5 | 24750 | above 20 kHz  NOT MET
+   192.0 |       23500 |                    -48.9 | 24504 | above 20 kHz  NOT MET
+   192.0 |       23750 |                    -42.3 | 24246 | above 20 kHz  NOT MET
+   192.0 |       24000 |                   -176.6 | 24000 | above 20 kHz
+   192.0 |       24250 |                    -42.3 | 23754 | above 20 kHz  NOT MET
+   192.0 |       24500 |                    -48.9 | 23496 | above 20 kHz  NOT MET
+   192.0 |       24750 |                    -62.5 | 23250 | above 20 kHz  NOT MET
+   192.0 |       25000 |                    -95.8 | 23004 | above 20 kHz
+   192.0 |       25250 |                    -94.4 | 22746 | above 20 kHz
+   192.0 |       25500 |                   -102.0 | 22500 | above 20 kHz
+   192.0 |       25750 |                    -91.4 | 22254 | above 20 kHz
+   192.0 |       26000 |                   -106.8 | 21996 | above 20 kHz
+   192.0 |       26250 |                    -93.1 | 21750 | above 20 kHz
+   192.0 |       26500 |                   -105.7 | 21504 | above 20 kHz
+   192.0 |       26750 |                    -94.4 | 21246 | above 20 kHz
+   192.0 |       27000 |                   -113.1 | 21000 | above 20 kHz
+   192.0 |       27250 |                    -95.3 | 20754 | above 20 kHz
+   192.0 |       27500 |                   -114.8 | 20496 | above 20 kHz
+   192.0 |       27750 |                    -96.5 | 20250 | above 20 kHz
+   192.0 |       28000 |                   -104.4 | 20004 | above 20 kHz
+out 44.1 |       19000 |                   -107.5 | 15100 | at or below 20 kHz
+out 44.1 |       19250 |                   -102.3 | 15350 | at or below 20 kHz
+out 44.1 |       19500 |                   -106.3 | 15601 | at or below 20 kHz
+out 44.1 |       19750 |                   -101.6 | 15851 | at or below 20 kHz
+out 44.1 |       20000 |                   -101.7 | 16099 | at or below 20 kHz
+out 44.1 |       20250 |                   -104.3 | 16349 | at or below 20 kHz
+out 44.1 |       20500 |                   -100.9 | 16599 | at or below 20 kHz
+out 44.1 |       20750 |                   -104.2 | 16850 | at or below 20 kHz
+out 44.1 |       21000 |                    -98.4 | 17100 | at or below 20 kHz
+out 44.1 |       21250 |                   -108.5 | 17350 | at or below 20 kHz
+out 44.1 |       21500 |                    -97.7 | 17601 | at or below 20 kHz
+out 44.1 |       21750 |                   -111.1 | 17851 | at or below 20 kHz
+out 44.1 |       22000 |                    -96.4 | 18099 | at or below 20 kHz
+out 44.1 |       22250 |                    -27.6 | 21851 | above 20 kHz  NOT MET
+out 44.1 |       22500 |                    -39.9 | 21600 | above 20 kHz  NOT MET
+out 44.1 |       22750 |                    -59.4 | 21350 | above 20 kHz  NOT MET
+out 44.1 |       23000 |                    -88.0 | 21100 | above 20 kHz
+out 44.1 |       23250 |                    -89.5 | 20850 | above 20 kHz
+out 44.1 |       23500 |                    -93.2 | 19601 | at or below 20 kHz
+out 44.1 |       23750 |                    -96.4 | 20349 | above 20 kHz

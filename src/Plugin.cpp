@@ -90,6 +90,7 @@ public:
     void prepareToPlay (double sampleRate, int samplesPerBlock) override
     {
         instrument.prepareForHost (sampleRate, samplesPerBlock);
+        setLatencySamples (instrument.engine.latency());      // by sample rate only: no voice, mode or parameter moves it
         preparedOffline.store (isNonRealtime());
         prepared.store (true);
     }
@@ -102,6 +103,7 @@ public:
     {
         return layouts.getMainInputChannelSet().isDisabled() && layouts.getMainOutputChannelSet() == juce::AudioChannelSet::stereo();
     }
+    void processBlockBypassed (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) override { buffer.clear(); }      // no input to pass on: silence, at any latency
     void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) override
     {
         const auto epoch = requests.beginBlock();   // first: whatever supersedes RECEIVE gestures from here on supersedes this block's

@@ -7,7 +7,8 @@
 // interface, rings::Part. Provenance, the upstream assumptions handled here, and the tests: docs/p1/RINGS-EXPERIMENT.md
 //
 // Upstream works at 48 kHz in blocks of at most 24 samples, so this adapter collects 24 samples, processes them and
-// plays them out: 24 samples of latency whatever the host block size. No allocation after construction.
+// plays them out: 24 samples of latency whatever the host block size. It knows no other rate: RingsPath.h does. No
+// allocation after construction.
 #pragma once
 
 #include <algorithm>
@@ -36,9 +37,6 @@ public:
     };
 
     RingsVoice() : part (std::make_unique<rings::Part>()), reverb (std::make_unique<uint16_t[]> (kReverbSize)) { reset(); }
-
-    /** `sampleRate` only sets the pitch correction: upstream itself always runs as if at 48 kHz. */
-    void prepare (double sampleRate) noexcept { pitchOffset = 12.0f * (float) std::log2 (48000.0 / sampleRate); reset(); }
 
     void reset() noexcept
     {
@@ -80,7 +78,7 @@ public:
         state.internal_strum = false;
         state.internal_note = false;
         state.tonic = 0.0f;
-        state.note = std::min (108.0f, std::max (12.0f, p.note + pitchOffset));
+        state.note = std::min (108.0f, std::max (12.0f, p.note));
         state.fm = 0.0f;
         state.chord = 0;
         {
@@ -103,7 +101,6 @@ private:
     std::unique_ptr<uint16_t[]> reverb;
     float in[kBlock], outL[kBlock], outR[kBlock];
     uint32_t random = stmlib::Random::kSeed;
-    float pitchOffset = 0.0f;
     int fill = 0, model = -1;
 };
 

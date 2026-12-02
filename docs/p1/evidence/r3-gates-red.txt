@@ -1,0 +1,119 @@
+P1-R R3, red: the gates of this branch against the engine and the adapter of p1/r2-random (bb4e21d), behind the new interface:
+Rings at the device rate with its pitch corrected, nothing else delayed, latency 24. 2026-11-30, Apple clang, arm64.
+Only failures and headings are kept. What passes there is RP-02, RP-06, RP-07, the figures that happen not to move, and the image
+and alias lines, because that adapter has no converters to make any.
+
+RP-06 random state
+RP-07 first use on a fresh thread
+RP-02 at 48 kHz the output is upstream's
+RP-03 the same instrument at every rate (reference: 48 kHz)
+  FAIL  modal A, 44.1 kHz: third octaves within 2.044 dB (41 bands)
+  FAIL  modal A, 44.1 kHz: decay within 8.791 % (4.40 / 4.01 / 4.40 s)
+  FAIL  modal A, 88.2 kHz: third octaves within 9.285 dB (41 bands)
+  FAIL  modal A, 88.2 kHz: decay within 45.419 % (2.25 / 2.01 / 2.25 s)
+  FAIL  modal A, 96.0 kHz: third octaves within 9.775 dB (41 bands)
+  FAIL  modal A, 96.0 kHz: decay within 49.796 % (2.07 / 1.85 / 2.07 s)
+  FAIL  modal A, 192.0 kHz: third octaves within 10.320 dB (41 bands)
+  FAIL  modal A, 192.0 kHz: decay within 74.475 % (1.09 / 0.94 / 1.09 s)
+  FAIL  modal B, 44.1 kHz: third octaves within 3.682 dB (20 bands)
+  FAIL  modal B, 44.1 kHz: decay within 8.099 % (9.32 / 9.75 / 9.32 s)
+  FAIL  modal B, 88.2 kHz: third octaves within 4.153 dB (20 bands)
+  FAIL  modal B, 88.2 kHz: decay within 45.364 % (4.71 / 4.98 / 4.71 s)
+  FAIL  modal B, 96.0 kHz: third octaves within 4.453 dB (20 bands)
+  FAIL  modal B, 96.0 kHz: decay within 49.810 % (4.33 / 4.57 / 4.33 s)
+  FAIL  modal B, 192.0 kHz: third octaves within 5.544 dB (20 bands)
+  FAIL  modal B, 192.0 kHz: decay within 74.855 % (2.17 / 2.29 / 2.17 s)
+  FAIL  sympathetic A, 44.1 kHz: third octaves within 1.412 dB (37 bands)
+  FAIL  sympathetic A, 44.1 kHz: decay within 5.898 % (12.12 / 11.59 / 10.57 s)
+  FAIL  sympathetic A, 88.2 kHz: third octaves within 5.746 dB (37 bands)
+  FAIL  sympathetic A, 88.2 kHz: decay within 38.754 % (7.01 / 7.68 / 6.39 s)
+  FAIL  sympathetic A, 96.0 kHz: third octaves within 5.922 dB (37 bands)
+  FAIL  sympathetic A, 96.0 kHz: decay within 45.513 % (6.24 / 6.74 / 5.75 s)
+  FAIL  sympathetic A, 192.0 kHz: third octaves within 7.445 dB (37 bands)
+  FAIL  sympathetic A, 192.0 kHz: decay within 71.849 % (3.22 / 3.64 / 3.03 s)
+  FAIL  sympathetic B, 44.1 kHz: third octaves within 2.198 dB (42 bands)
+  FAIL  sympathetic B, 88.2 kHz: third octaves within 8.753 dB (42 bands)
+  FAIL  sympathetic B, 88.2 kHz: 9 of 10 peaks, pitch within 231.375 cents
+  FAIL  sympathetic B, 88.2 kHz: decay within 32.287 % (7.37 / 7.44 / 7.75 s)
+  FAIL  sympathetic B, 96.0 kHz: third octaves within 13.127 dB (42 bands)
+  FAIL  sympathetic B, 96.0 kHz: 9 of 10 peaks, pitch within 231.299 cents
+  FAIL  sympathetic B, 96.0 kHz: decay within 38.921 % (6.65 / 7.09 / 6.64 s)
+  FAIL  sympathetic B, 192.0 kHz: third octaves within 21.886 dB (42 bands)
+  FAIL  sympathetic B, 192.0 kHz: 9 of 10 peaks, pitch within 227.519 cents
+  FAIL  sympathetic B, 192.0 kHz: decay within 67.851 % (3.50 / 3.58 / 4.16 s)
+  FAIL  string A, 44.1 kHz: decay within 5.500 % (4.06 / 3.94 / 2.18 s)
+  FAIL  string A, 88.2 kHz: third octaves within 1.361 dB (32 bands)
+  FAIL  string A, 88.2 kHz: decay within 36.568 % (2.44 / 2.43 / 1.63 s)
+  FAIL  string A, 96.0 kHz: third octaves within 1.461 dB (32 bands)
+  FAIL  string A, 96.0 kHz: decay within 40.541 % (2.29 / 2.30 / 1.57 s)
+  FAIL  string A, 192.0 kHz: third octaves within 3.305 dB (32 bands)
+  FAIL  string A, 192.0 kHz: decay within 67.808 % (1.24 / 1.33 / 1.07 s)
+  FAIL  string B, 44.1 kHz: third octaves within 7.451 dB (41 bands)
+  FAIL  string B, 44.1 kHz: 3 of 3 peaks, pitch within 8.037 cents
+  FAIL  string B, 88.2 kHz: third octaves within 6.559 dB (41 bands)
+  FAIL  string B, 88.2 kHz: 3 of 3 peaks, pitch within 7.745 cents
+  FAIL  string B, 88.2 kHz: decay within 35.832 % (6.27 / 6.27 / 1.98 s)
+  FAIL  string B, 96.0 kHz: third octaves within 6.578 dB (41 bands)
+  FAIL  string B, 96.0 kHz: 3 of 3 peaks, pitch within 7.887 cents
+  FAIL  string B, 96.0 kHz: decay within 40.256 % (5.84 / 5.84 / 1.91 s)
+  FAIL  string B, 192.0 kHz: third octaves within 7.917 dB (41 bands)
+  FAIL  string B, 192.0 kHz: 3 of 3 peaks, pitch within 11.572 cents
+  FAIL  string B, 192.0 kHz: decay within 66.446 % (3.28 / 3.28 / 1.32 s)
+RP-03 images and aliases
+RP-04 host blocks: identical sample-positioned controls, voices, modes, PANIC
+  FAIL  44.1 kHz, blocks of 1: 4 samples differ from blocks of 64
+  FAIL  44.1 kHz, blocks of 16: 5 samples differ from blocks of 64
+  FAIL  44.1 kHz, blocks of 24: 5 samples differ from blocks of 64
+  FAIL  48.0 kHz, blocks of 1: 226 samples differ from blocks of 64
+  FAIL  48.0 kHz, blocks of 16: 207 samples differ from blocks of 64
+  FAIL  48.0 kHz, blocks of 24: 132 samples differ from blocks of 64
+  FAIL  48.0 kHz, blocks of 511: 911 samples differ from blocks of 64
+  FAIL  48.0 kHz, blocks of 1024: 1123 samples differ from blocks of 64
+  FAIL  88.2 kHz, blocks of 1: 14763 samples differ from blocks of 64
+  FAIL  88.2 kHz, blocks of 16: 14686 samples differ from blocks of 64
+  FAIL  88.2 kHz, blocks of 24: 14988 samples differ from blocks of 64
+  FAIL  88.2 kHz, blocks of 511: 15454 samples differ from blocks of 64
+  FAIL  88.2 kHz, blocks of 1024: 18145 samples differ from blocks of 64
+  FAIL  96.0 kHz, blocks of 1: 9609 samples differ from blocks of 64
+  FAIL  96.0 kHz, blocks of 24: 12829 samples differ from blocks of 64
+  FAIL  96.0 kHz, blocks of 511: 18161 samples differ from blocks of 64
+  FAIL  96.0 kHz, blocks of 1024: 9254 samples differ from blocks of 64
+  FAIL  192.0 kHz, blocks of 1: 6939 samples differ from blocks of 64
+RP-05 alignment and latency
+  FAIL  44.1 kHz: resonators, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (158592 samples differ)
+  FAIL  44.1 kHz: DISSOLVE, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (158592 samples differ)
+  FAIL  44.1 kHz: DISSOLVE into the resonators, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (158592 samples differ)
+  FAIL  44.1 kHz: moving between those, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (158592 samples differ)
+  FAIL  44.1 kHz: dry under Rings, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (158592 samples differ)
+  FAIL  44.1 kHz: MIX 50 %: flat within 8.8091 dB from 100 Hz to 10 kHz (no comb)
+  FAIL  44.1 kHz: through 18 voice changes: -1.7 dB from the aligned sum (largest difference 0.02323)
+  FAIL  48.0 kHz: resonators, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (172800 samples differ)
+  FAIL  48.0 kHz: DISSOLVE, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (172800 samples differ)
+  FAIL  48.0 kHz: DISSOLVE into the resonators, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (172800 samples differ)
+  FAIL  48.0 kHz: moving between those, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (172800 samples differ)
+  FAIL  48.0 kHz: dry under Rings, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (172800 samples differ)
+  FAIL  48.0 kHz: MIX 50 %: flat within 9.5421 dB from 100 Hz to 10 kHz (no comb)
+  FAIL  48.0 kHz: through 18 voice changes: -2.0 dB from the aligned sum (largest difference 0.02235)
+  FAIL  88.2 kHz: resonators, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (317376 samples differ)
+  FAIL  88.2 kHz: DISSOLVE, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (317376 samples differ)
+  FAIL  88.2 kHz: DISSOLVE into the resonators, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (317376 samples differ)
+  FAIL  88.2 kHz: moving between those, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (317376 samples differ)
+  FAIL  88.2 kHz: dry under Rings, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (317376 samples differ)
+  FAIL  88.2 kHz: MIX 50 %: flat within 8.8939 dB from 100 Hz to 10 kHz (no comb)
+  FAIL  88.2 kHz: through 18 voice changes: -3.9 dB from the aligned sum (largest difference 0.01762)
+  FAIL  96.0 kHz: resonators, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (345600 samples differ)
+  FAIL  96.0 kHz: DISSOLVE, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (345600 samples differ)
+  FAIL  96.0 kHz: DISSOLVE into the resonators, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (345600 samples differ)
+  FAIL  96.0 kHz: moving between those, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (345600 samples differ)
+  FAIL  96.0 kHz: dry under Rings, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (345600 samples differ)
+  FAIL  96.0 kHz: MIX 50 %: flat within 9.5179 dB from 100 Hz to 10 kHz (no comb)
+  FAIL  96.0 kHz: through 18 voice changes: -4.3 dB from the aligned sum (largest difference 0.01703)
+  FAIL  192.0 kHz: resonators, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (691200 samples differ)
+  FAIL  192.0 kHz: DISSOLVE, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (691200 samples differ)
+  FAIL  192.0 kHz: DISSOLVE into the resonators, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (691200 samples differ)
+  FAIL  192.0 kHz: moving between those, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (691200 samples differ)
+  FAIL  192.0 kHz: dry under Rings, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (691200 samples differ)
+  FAIL  192.0 kHz: MIX 50 %: flat within 6.1674 dB from 100 Hz to 10 kHz (no comb)
+  FAIL  192.0 kHz: through 18 voice changes: -7.7 dB from the aligned sum (largest difference 0.01185)
+RP-07 no allocation with the resamplers, on a thread that has never run the engine
+237 checks, 105 failed

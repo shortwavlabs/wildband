@@ -10,7 +10,7 @@
 #include <thread>
 int main()
 {
-    auto run = [] (unsigned seed) { wildband::RingsVoice v; v.prepare (48000.0); wildband::RingsVoice::Params p; p.structure = 0.95f; p.damping = 0.7f; float acc = 0;
+    auto run = [] (unsigned seed) { wildband::RingsVoice v; wildband::RingsVoice::Params p; p.structure = 0.95f; p.damping = 0.7f; float acc = 0;
         for (int i = 0; i < 48000 * 6; ++i) { p.model = (i / 9000 + (int) seed) % 3; if (i % 70001 == 0) v.reset(); seed = seed * 1664525u + 1013904223u; float l, r; v.process (0.2f * (float) (int) seed / 2147483648.0f, l, r, p); acc += l + r; } return acc; };
     float a = 0, b = 0;
     std::thread t1 ([&] { a = run (1); }), t2 ([&] { b = run (2); });
