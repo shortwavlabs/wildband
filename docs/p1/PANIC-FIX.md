@@ -136,7 +136,7 @@ Run 2026-12-01 on this branch before any product change (product source identica
 
 **Correction to the registration (R6).** The registration said R6 is also checked "by the existing allocation runs". Those (`tests/Tests.cpp`) cover `Engine::process` only: not `Radio::read`, and not the plug-in's `processBlock`. So, after the registration and disclosed here, `wildband_panic_check` gained a count of heap allocations on the plug-in hosts' audio threads inside `processBlock`, over its whole run, with that gate's instrument and a positive control. Reading the change remains the evidence for locks and waits.
 
-## Results with the correction
+## Results with the correction (the first revision, `b2a7668`)
 
 Record: [evidence/panic-correction-results.txt](evidence/panic-correction-results.txt).
 
@@ -174,3 +174,36 @@ The table is part A's.
 - The standalone path is checked on the shared `Instrument` with its own PANIC flag (PX-10). The app's button was not clicked.
 - Supported conditions measured: 44.1, 48 and 96 kHz; blocks of 32, 64 and 512 samples; FEEDBACK 0.55 and 1.0; the three models; DISSOLVE's five places (at 48 kHz / 64); default settings otherwise.
 - Disclosed invocation errors, re-run correctly (see the record): the plug-in check with the lifecycle mode's fixtures, and the settings check with the wrong file.
+
+## The candidate, with the second revision (`9a78854`)
+
+Record: [evidence/panic-candidate-9a78854.txt](evidence/panic-candidate-9a78854.txt).
+
+- **Built** from clean sources at `9a78854` (`tools/make_candidate.sh`, a `--clean-first` build in `build/`), into `auditions/p1r-panic`.
+- **Sealed:**
+  - 102 files listed in `SHA256SUMS`. That manifest's own digest is `2e7f18a6…`.
+  - The AU `e9f869f4…`, the VST3 `2fc6dcd2…` and the app `fcd20ab7…`. Each carries the commit and passes `codesign --verify --deep --strict`.
+- **Not installed.**
+
+Run from inside the folder, with its own programs, scripts and fixtures. The checksums were verified before and after. Every check passes:
+
+| Check | Result |
+|---|---|
+| The interleaving model | Finds the counterexample in `b2a7668`; the fix holds in all six scenarios |
+| PANIC, in process (PX-01..06, PX-09, PX-10) | 170/170; R6: 0 allocations |
+| PANIC, hosted on the candidate's AU and VST3 (PX-07) | 48/48 |
+| RECEIVE under concurrency | 38 |
+| RECEIVE lifecycle, AU as built | 38 + 52 |
+| The radio path (tuner) | 28 |
+| `wildband_tests` | 1,048 |
+| `wildband_rings_tests` | 568 |
+| State | 14 |
+| Plug-in check | 104 |
+| Settings | 45 |
+| ctest | 6/6 |
+
+The `9a1bb13` candidate and the W3 rollback assets are unchanged.
+
+**Remaining:**
+- Strict `auval` on the installed AU, after the owner authorizes installation.
+- The owner's focused Logic and Live test, rows P1 to P7 of [PANIC-HOST-TEST.md](PANIC-HOST-TEST.md).
