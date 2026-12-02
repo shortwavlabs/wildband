@@ -250,7 +250,12 @@ void Radio::read (float* left, float* right, int n) noexcept
         std::fill (left, left + n, 0.0f);
         std::fill (right, right + n, 0.0f);
         tuneGap.store (0.0f, std::memory_order_relaxed);                // nor any tuner static for it
-        if (released.load() >= h && gain <= 0.0f) quietThrough = h;     // its revocation has stopped the receiver, and the old sound has faded
+        if (released.load() >= h)                                       // answered: its revocation has stopped the receiver, so what the
+        {                                                               // reader still fades is the old station's: cut it
+            quietThrough = h;
+            gain = 0.0f;
+            playing = false;
+        }
     }
 }
 

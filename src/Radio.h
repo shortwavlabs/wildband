@@ -29,9 +29,9 @@ public:
     /** Audio thread only: always fills n samples; silence while nothing is playing. Wait-free. */
     void read (float* left, float* right, int n) noexcept;
     /** The plug-in's PANIC, from any thread, the audio thread included: from now on read() delivers silence, whatever
-        is playing or buffered, and no tuner static, until the revocation that answers this PANIC has stopped the
-        receiver (unhush) and what was playing has faded out. Only a station asked for after that is heard. Wait-free.
-        The standalone never calls it. docs/p1/PANIC-FIX.md */
+        is playing or buffered, and no tuner static, until unhush() answers it after the revocation that stopped the
+        receiver; then whatever is still fading is cut, and only a station asked for after that is heard. Wait-free.
+        The standalone never calls it. docs/p1/PANIC-FIX.md, tools/panic_interleavings.py */
     void hush() noexcept { hushes.fetch_add (1); }
     /** How many hush() calls so far: read just before the revocation that answers them. */
     int hushCount() const noexcept { return hushes.load(); }
