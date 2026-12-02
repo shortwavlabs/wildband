@@ -17,13 +17,13 @@ BUILD="${1:-build}"
 [ $# -gt 0 ] && shift
 TMP="$(mktemp -d)"
 LOG="$TMP/server.log"
-trap 'kill "$SERVER" 2>/dev/null; wait "$SERVER" 2>/dev/null; rm -rf "$TMP"' EXIT
+trap 'S=$?; kill "$SERVER" 2>/dev/null; wait "$SERVER" 2>/dev/null || true; rm -rf "$TMP"; exit $S' EXIT      # the check's status, not the server's
 ffmpeg -v error -y -f lavfi -i "sine=frequency=440:duration=20" -filter:a "volume=0.5" -ac 2 -ar 44100 -b:a 128k "$TMP/a.mp3"
 python3 -I tools/stream_test_server.py "$TMP/a.mp3" 8766 --log "$LOG" &
 SERVER=$!
 sleep 1
 B=http://127.0.0.1:8766
-export WILDBAND_TEST_STATIONS="$B/live,$B/a,$B/silent,$B/c,$B/live,$B/a"
+export WILDBAND_TEST_STATIONS="$B/live,$B/a,$B/silent,$B/c,$B/slow,$B/a"      # 2: never answers; 4: no burst, so BUFFERING lasts its whole prebuffer
 export WILDBAND_TEST_RECEIVE_CC=102
 STATUS=0
 if [ -n "$HOSTED" ]; then

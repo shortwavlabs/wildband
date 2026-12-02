@@ -196,7 +196,7 @@ void transition (Host& h, const juce::String& group, When when, bool midi, bool 
     if (when == When::connecting || when == When::buffering)
     {
         h.p.setReceive (false);
-        h.tune (when == When::connecting ? 2 : 0);      // 2: a station that never answers
+        h.tune (when == When::connecting ? 2 : 4);      // 2: a station that never answers; 4: one with no burst, so the receiver buffers for 0.75 s
         pump (0.5);
         h.p.setReceive (true);
         const double limit = nowMs() + 3000.0;
