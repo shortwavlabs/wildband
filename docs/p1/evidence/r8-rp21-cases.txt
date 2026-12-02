@@ -1,0 +1,89 @@
+RP-21: the two cases that fail at DISSOLVE alone, 44.1 kHz, default drive, by name (scratch program; every case near the modal centre whose level is above -96 dB or that is near-silent; 'stereo 1', the centre stepped over, has none):
+28 settings near the middle
+stereo 0 knee 1: note 60 structure 0.5975 brightness 0.9231 damping 0.9640 position 0.4966, pink, right: reference -50.2 dBFS, product -137.4 dBFS: -87.1 dB, relative  <- FAILS
+stereo 0 knee 1: note 72 structure 0.5975 brightness 0.9231 damping 0.9640 position 0.4966, pink, right: reference -61.2 dBFS, product -146.6 dBFS: -86.6 dB, near-silent  <- FAILS
+stereo 0 knee 1: note 90 structure 0.5975 brightness 0.9231 damping 0.9640 position 0.4966, pink, right: reference -75.2 dBFS, product -155.8 dBFS: -95.8 dB, near-silent
+stereo 0 knee 4: note 60 structure 0.5975 brightness 0.9231 damping 0.9640 position 0.4966, pink, right: reference -50.2 dBFS, product -137.4 dBFS: -87.1 dB, relative  <- FAILS
+stereo 0 knee 4: note 72 structure 0.5975 brightness 0.9231 damping 0.9640 position 0.4966, pink, right: reference -61.2 dBFS, product -146.6 dBFS: -86.6 dB, near-silent  <- FAILS
+stereo 0 knee 4: note 90 structure 0.5975 brightness 0.9231 damping 0.9640 position 0.4966, pink, right: reference -75.2 dBFS, product -155.8 dBFS: -95.8 dB, near-silent
+
+RP-21 as played with hits and every radio control, DISSOLVE half and half, LEVEL 1.0, 44.1 kHz: the case that fails, taken apart. Last numbers: difference per half second, all frequencies, dB.
+setting 0: structure 0.2193 brightness 0.7666 damping 0.4130 position 0.9612
+the failing case                 left -78.1 (ref -9.0), right -89.9 dB | -91 -94 -78 -70 -69 -56 -50
+R6's levels (knee 1)             left -61.4 (ref -20.1), right -80.7 dB | -91 -89 -70 -66 -88 -126 -152
+LEVEL 0.1 (the clip straight)    left -81.4 (ref -47.6), right -93.3 dB | -91 -94 -78 -70 -69 -56 -50
+LEVEL 0.1, R6's levels           left -75.7 (ref -47.9), right -93.3 dB | -91 -89 -70 -66 -75 -108 -138
+no pluck                         left -121.7 (ref -8.4), right -129.7 dB | -121 -119 -104 -113 -115 -108 -115
+COUPLE 0.4                       left -136.2 (ref -10.2), right -140.2 dB | -102 -99 -100 -102 -117 -138 -131
+default patch                    left -126.8 (ref -10.3), right -121.0 dB | -98 -109 -109 -101 -108 -118 -115
+patch 2                          left -140.0 (ref -10.8), right -141.3 dB | -125 -139 -140 -141 -140 -136 -136
+COUPLE 0                         left -137.4 (ref -13.6), right -142.0 dB | -100 -127 -133 -138 -137 -135 -131
+COUPLE 0, FEEDBACK 1.0           left -137.9 (ref -13.1), right -141.6 dB | -101 -129 -135 -138 -138 -135 -131
+LEVEL 0.5                        left -81.3 (ref -19.8), right -93.2 dB | -91 -94 -78 -70 -69 -56 -50
+pink instead                     left -104.3 (ref -13.5), right -118.9 dB | -91 -94 -85
+impulses instead                 left -117.8 (ref -14.6), right -121.4 dB | -92 -97 -97
+note 72                          left -87.4 (ref -12.0), right -117.7 dB | -94 -100 -91 -82 -76 -81 -98
+note 79                          left -68.3 (ref -10.1), right -108.7 dB | -96 -94 -81 -64 -59 -55 -68
+note 77                          left -103.9 (ref -12.2), right -106.8 dB | -100 -100 -95 -91 -101 -119 -137
+setting 0: structure 0.2193 brightness 0.7666 damping 0.4130 position 0.9612
+the failing case                 left -78.1 (ref -9.0), right -89.9 dB | -91 -94 -78 -70 -69 -56 -50 | Rings left: 20-24k -34.9 dB, 22.05-24k -47.9 dB of all; device 20-22.05k -37.1
+no pluck                         left -121.7 (ref -8.4), right -129.7 dB | -121 -119 -104 -113 -115 -108 -115 | Rings left: 20-24k -49.7 dB, 22.05-24k -73.8 dB of all; device 20-22.05k -51.7
+upstream's own pluck             left -91.0 (ref -10.7), right -114.3 dB | -91 -93 -80 -83 -91 -103 -128 | Rings left: 20-24k -34.0 dB, 22.05-24k -47.6 dB of all; device 20-22.05k -36.2
+without the PITCH cable          left -106.2 (ref -12.1), right -112.6 dB | -96 -99 -102 -93 -97 -105 -124 | Rings left: 20-24k -26.9 dB, 22.05-24k -46.9 dB of all; device 20-22.05k -27.7
+without the FEEDBACK cable       left -112.0 (ref -10.8), right -128.9 dB | -91 -102 -100 -98 -95 -90 -84 | Rings left: 20-24k -33.4 dB, 22.05-24k -45.2 dB of all; device 20-22.05k -35.7
+without the SHAPE cable          left -138.5 (ref -5.1), right -134.8 dB | -92 -109 -103 -112 -130 -142 -129 | Rings left: 20-24k -50.0 dB, 22.05-24k -54.8 dB of all; device 20-22.05k -55.5
+without the DRIFT cable          left -137.5 (ref -8.0), right -126.8 dB | -110 -111 -114 -119 -119 -135 -135 | Rings left: 20-24k -57.3 dB, 22.05-24k -63.0 dB of all; device 20-22.05k -61.7
+without the TONE cable           left -71.9 (ref -10.4), right -88.1 dB | -91 -90 -71 -66 -67 -77 -102 | Rings left: 20-24k -34.8 dB, 22.05-24k -48.0 dB of all; device 20-22.05k -37.0
+
+Control: the same measurement with Rings' output changed by something that is not conversion:
+registered failing case: note 78 0.22/0.77/0.41/0.96 sweep
+   the gate's: Rings without alias                      at Rings' output -107 dB; at the engine's: left -78.1, right -89.9 dB
+   control: white noise 100 dB under Rings' output      at Rings' output -101 dB; at the engine's: left -85.8, right -81.1 dB
+   control: white noise 120 dB under Rings' output      at Rings' output -121 dB; at the engine's: left -101.6, right -92.6 dB
+   control: white noise 140 dB under Rings' output      at Rings' output -140 dB; at the engine's: left -139.1, right -122.6 dB
+   control: Rings output one float step up (both)       at Rings' output -141 dB; at the engine's: left -82.5, right -77.4 dB
+its neighbour, note 79: note 79 0.22/0.77/0.41/0.96 sweep
+   the gate's: Rings without alias                      at Rings' output -101 dB; at the engine's: left -68.3, right -108.7 dB
+   control: white noise 100 dB under Rings' output      at Rings' output -100 dB; at the engine's: left -70.2, right -94.0 dB
+   control: white noise 120 dB under Rings' output      at Rings' output -120 dB; at the engine's: left -86.5, right -106.7 dB
+   control: white noise 140 dB under Rings' output      at Rings' output -140 dB; at the engine's: left -109.1, right -135.1 dB
+   control: Rings output one float step up (both)       at Rings' output -141 dB; at the engine's: left -68.2, right -91.4 dB
+another: note 79 0.59/0.71/0.10/0.79 sweep
+   the gate's: Rings without alias                      at Rings' output -122 dB; at the engine's: left -106.6, right -70.4 dB
+   control: white noise 100 dB under Rings' output      at Rings' output -101 dB; at the engine's: left -81.8, right -49.4 dB
+   control: white noise 120 dB under Rings' output      at Rings' output -121 dB; at the engine's: left -95.2, right -63.6 dB
+   control: white noise 140 dB under Rings' output      at Rings' output -140 dB; at the engine's: left -132.5, right -94.8 dB
+   control: Rings output one float step up (both)       at Rings' output -141 dB; at the engine's: left -85.5, right -58.4 dB
+same, pink: note 78 0.22/0.77/0.41/0.96 pink
+   the gate's: Rings without alias                      at Rings' output -94 dB; at the engine's: left -91.2, right -90.5 dB
+   control: white noise 100 dB under Rings' output      at Rings' output -100 dB; at the engine's: left -97.9, right -94.0 dB
+   control: white noise 120 dB under Rings' output      at Rings' output -120 dB; at the engine's: left -115.6, right -107.0 dB
+   control: white noise 140 dB under Rings' output      at Rings' output -140 dB; at the engine's: left -132.4, right -128.3 dB
+   control: Rings output one float step up (both)       at Rings' output -141 dB; at the engine's: left -93.5, right -89.1 dB
+same, note 60: note 60 0.22/0.77/0.41/0.96 sweep
+   the gate's: Rings without alias                      at Rings' output -109 dB; at the engine's: left -132.3, right -133.6 dB
+   control: white noise 100 dB under Rings' output      at Rings' output -100 dB; at the engine's: left -101.7, right -100.9 dB
+   control: white noise 120 dB under Rings' output      at Rings' output -120 dB; at the engine's: left -121.7, right -120.8 dB
+   control: white noise 140 dB under Rings' output      at Rings' output -140 dB; at the engine's: left -138.4, right -138.5 dB
+   control: Rings output one float step up (both)       at Rings' output -141 dB; at the engine's: left -122.3, right -125.1 dB
+
+How many, at 44.1 kHz, over the registered 960 settings and 2688 more (7 other notes, 32 settings, 4 signals), with the approved converter (C) and, for comparison, the two other candidates of the investigation:
+== candidate C (as played)
+registered set: 1920 cases, 1 above -80, 0 above -70, worst -78.1 (modal note 78 0.22/0.77/0.41/0.96 sweep L ref -9.0)
+denser set: 5376 cases, 4 above -80, 1 above -70, worst -68.3 (modal note 79 0.22/0.77/0.41/0.96 sweep L ref -10.1)
+   above -80: modal sweep 5
+== candidate A (as played)
+registered set: 1920 cases, 1 above -80, 0 above -70, worst -78.4 (modal note 78 0.22/0.77/0.41/0.96 sweep L ref -9.0)
+denser set: 5376 cases, 4 above -80, 2 above -70, worst -66.2 (modal note 79 0.59/0.71/0.10/0.79 sweep R ref -23.2)
+   above -80: modal sweep 5
+== candidate B (as played)
+registered set: 1920 cases, 1 above -80, 0 above -70, worst -78.3 (modal note 78 0.22/0.77/0.41/0.96 sweep L ref -9.0)
+denser set: 5376 cases, 4 above -80, 2 above -70, worst -67.1 (modal note 79 0.59/0.71/0.10/0.79 sweep R ref -23.3)
+   above -80: modal sweep 5
+== candidate C, R6 as auditioned (R6 levels, upstream's own pluck)
+registered set: 1920 cases, 13 above -80, 5 above -70, worst -54.9 (modal note 78 0.05/0.83/0.45/0.82 sweep L ref -8.5)
+denser set: 5376 cases, 44 above -80, 15 above -70, worst -54.2 (modal note 79 0.59/0.71/0.10/0.79 pink L ref -13.4)
+   above -80: modal broadcast-like 1
+   above -80: modal pink 15
+   above -80: modal sweep 40
+   above -80: string broadcast-like 1

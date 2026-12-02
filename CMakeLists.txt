@@ -103,6 +103,10 @@ add_custom_command(TARGET WILDBAND POST_BUILD VERBATIM
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/licenses" "$<TARGET_BUNDLE_DIR:WILDBAND>/Contents/Resources/licenses"
     COMMAND codesign --force --sign - "$<TARGET_BUNDLE_DIR:WILDBAND>/../WILDBAND Room.app"
     COMMAND codesign --force --sign - "$<TARGET_BUNDLE_DIR:WILDBAND>")
+# ...and the app once more when the target is complete: JUCE's menu resource is a source of the target with no order against the link,
+# and in a build from nothing make copies it into the bundle after the steps above, which breaks their seal.
+add_custom_target(wildband_app_sealed ALL VERBATIM COMMAND codesign --force --sign - "$<TARGET_BUNDLE_DIR:WILDBAND>")
+add_dependencies(wildband_app_sealed WILDBAND)
 
 # ---- the plugin (AU, VST3): first proof of the shared architecture, docs/p1/PLUGIN-ARCHITECTURE.md.
 # An instrument (no audio input). It declares no microphone use. Not signed for distribution, not installed by the build.
@@ -152,6 +156,17 @@ if(WILDBAND_PLUGIN)
     target_link_libraries(wildband_receive_check PRIVATE juce::juce_audio_utils "-framework AudioToolbox"
         juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
     target_link_libraries(wildband_receive_check PRIVATE wildband_rings)
+endif()
+
+# ---- the plugin's choices besides its parameters, and its state (docs/p1/RINGS-R8.md): the real processor and editor, in process. No network.
+if(WILDBAND_PLUGIN)
+    juce_add_console_app(wildband_state_check PRODUCT_NAME wildband_state_check)
+    target_sources(wildband_state_check PRIVATE tools/StateCheck.cpp src/Radio.cpp)
+    wildband_identify(wildband_state_check)
+    target_compile_definitions(wildband_state_check PRIVATE ${WILDBAND_DEFS} JUCE_MODAL_LOOPS_PERMITTED=1)
+    set_source_files_properties(tools/StateCheck.cpp PROPERTIES COMPILE_OPTIONS "-fno-access-control;-w")
+    target_link_libraries(wildband_state_check PRIVATE wildband_rings juce::juce_audio_utils "-framework AudioToolbox"
+        juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
 endif()
 
 # ---- per-cable DEPTH, operated with real mouse events (docs/p0/DEPTH-INTERACTION.md). Opens a window; not built by default.
@@ -213,6 +228,9 @@ add_executable(wildband_rings_tests tests/RingsTests.cpp)
 target_compile_options(wildband_rings_tests PRIVATE -Wall -Wextra -fno-access-control)
 target_link_libraries(wildband_rings_tests PRIVATE wildband_rings)
 add_test(NAME wildband_rings_tests COMMAND wildband_rings_tests)
+if(WILDBAND_PLUGIN)
+    add_test(NAME wildband_state_check COMMAND wildband_state_check)
+endif()
 add_test(NAME build_identity COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/build_identity_check.sh)
 add_test(NAME pinned_checkout COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/pinned_checkout_check.sh)
 add_test(NAME rings_manifest COMMAND python3 -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/rings_manifest.py ${CMAKE_BINARY_DIR} ${EURORACK_DIR} --check)

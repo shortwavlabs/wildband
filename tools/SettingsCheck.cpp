@@ -20,6 +20,7 @@ int main (int argc, char** argv)
     juce::ScopedJuceInitialiser_GUI init;
     const juce::File fixture (argc > 1 ? juce::String (argv[1]) : juce::String());
     if (! fixture.existsAsFile()) { std::printf ("usage: wildband_settings_check /path/standalone.settings\n"); return 2; }
+    setenv ("WILDBAND_TEST_INPUT", "1", 1);      // an injected signal in the radio's place
     settingsProfile = "rp12-check";
     juce::PropertiesFile::Options o;          // as MainComponent's
     o.applicationName = "WILDBAND-" + settingsProfile; o.filenameSuffix = "settings"; o.osxLibrarySubFolder = "Application Support";
@@ -44,7 +45,6 @@ int main (int argc, char** argv)
                     if (i != kLevel) check (std::abs (m.instrument.params[(size_t) i].load() - (float) (i + 1) / 11.0f) < 1.0e-4f, who + paramNames[i] + " " + juce::String (m.instrument.params[(size_t) i].load(), 4));
                 check (m.instrument.ccMap[21].load() == kFeedback && m.instrument.ccMap[22].load() == kDrift && m.instrument.ccMap[23].load() == kShape, who + "CC 21, 22, 23 on FEEDBACK, DRIFT, SHAPE");
                 check (m.instrument.ccMap[30].load() == Instrument::kActionNext && m.instrument.noteMap[40].load() == Instrument::kActionPreset + 2, who + "CC 30 is NEXT, note 40 is preset 3");
-                check (m.instrument.strikeResponse.load() == 1, who + "STRIKE response B");
                 check (m.patch.graph.size() == 7, who + juce::String (m.patch.graph.size()) + " cables");
                 juce::String depths;
                 for (int in = kFirstInput; in < kNumPorts; ++in) if (ports[in].type == PortType::CV) depths << juce::roundToInt (100.0f * m.patch.graph.depthInto (in)) << " ";
@@ -54,24 +54,89 @@ int main (int argc, char** argv)
         }
         path.deleteFile();
     }
-    // R7's LAB: what is usual where nothing was saved, the saved choice where one was, and nothing out of range
-    struct Lab { const char* name; const char* extra; int staging, strum, stereo, decay, drift; };
-    for (const auto& k : { Lab { "LAB, nothing saved", "", 1, 1, 1, 0, 0 }, Lab { "LAB, saved", "saved", 0, 1, 2, 1, 0 }, Lab { "LAB, nonsense", "nonsense", 0, 2, 3, 1, 2 } })
+    // R8: the choices every shell offers. What opens with nothing saved, with R7's file, with choices saved, with nonsense (docs/p1/RINGS-R8.md)
+    const juce::File r7 = fixture.getParentDirectory().getSiblingFile ("r7-settings").getChildFile ("standalone.settings");
+    check (r7.existsAsFile(), "R7's settings are there: " + r7.getFullPathName());
+    const juce::String empty ("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\n<PROPERTIES/>\n");
+    auto with = [] (juce::String text, std::initializer_list<std::pair<const char*, int>> values)
     {
-        auto text = fixture.loadFileAsString();
-        const juce::String e (k.extra);
-        static const char* const keys[] = { "labStaging", "labStrum", "labStereo", "labDecay", "labDrift" };
-        static const int saved[] = { 0, 1, 2, 1, 0 };
-        for (int i = 0; i < 5 && e.isNotEmpty(); ++i)
-            text = text.replace ("</PROPERTIES>", juce::String ("  <VALUE name=\"") + keys[i] + "\" val=\"" + (e == "saved" ? juce::String (saved[i]) : juce::String (i == 0 ? "-9" : "99")) + "\"/>\n</PROPERTIES>");
-        path.replaceWithText (text);
+        for (const auto& [key, value] : values)
+        {
+            const auto line = juce::String ("  <VALUE name=\"") + key + "\" val=\"" + juce::String (value) + "\"/>\n";
+            if (text.contains ("<PROPERTIES/>")) text = text.replace ("<PROPERTIES/>", "<PROPERTIES>\n</PROPERTIES>");
+            text = text.replace ("</PROPERTIES>", line + "</PROPERTIES>");
+        }
+        return text;
+    };
+    const auto old = fixture.loadFileAsString();
+    struct Choice { const char* name; juce::String text; int model, dissolve, decay, drift; };
+    const Choice choices[] = { { "nothing saved, a new instrument", empty, 0, 4, 0, 0 },
+                               { "saved before Rings", old, 1, 0, 0, 0 },
+                               { "saved by R7 (its LAB choices were comparisons and are left behind)", r7.loadFileAsString(), 2, 3, 0, 0 },
+                               { "saved by R8", with (old, { { "model", 0 }, { "dissolve", 2 }, { "feedbackMode", 1 }, { "driftMode", 1 } }), 0, 2, 1, 1 },
+                               { "saved by R8, DISSOLVE off", with (old, { { "dissolve", 0 } }), 1, 0, 0, 0 },
+                               { "nonsense", with (old, { { "model", 9 }, { "dissolve", -3 }, { "feedbackMode", 2 }, { "driftMode", -1 } }), 0, 0, 0, 0 } };
+    for (const auto& k : choices)
+    {
+        path.replaceWithText (k.text);
         {
             MainComponent m ({}, true, -1, {});
             m.stopTimer();
             m.instrument.radio.resume ({});
             const auto& i = m.instrument;
-            check (i.staging.load() == k.staging && i.strum.load() == k.strum && i.stereo.load() == k.stereo && i.decay.load() == k.decay && i.drift.load() == k.drift,
-                   juce::String (k.name) + ": levels " + juce::String (i.staging.load()) + ", hits " + juce::String (i.strum.load()) + ", centre " + juce::String (i.stereo.load()) + ", FEEDBACK " + juce::String (i.decay.load()) + ", DRIFT " + juce::String (i.drift.load()));
+            const juce::String who = juce::String (k.name) + ": ";
+            check (i.model.load() == k.model && i.dissolve.load() == k.dissolve && i.decay.load() == k.decay && i.drift.load() == k.drift, who + "model " + juce::String (i.model.load()) + ", DISSOLVE " + juce::String (i.dissolve.load()) + ", FEEDBACK " + juce::String (i.decay.load()) + ", DRIFT " + juce::String (i.drift.load()));
+            check (m.places.getSelectedId() == k.dissolve + 1 && m.feedbackModes.getSelectedId() == k.decay + 1 && m.driftModes.getSelectedId() == k.drift + 1, who + "the selectors show it");
+            {   // cross-format: the standalone plays the engine's own samples, with the centre, the loop and STRIKE's response that are played, whatever a LAB had saved
+                auto& instrument = m.instrument;
+                instrument.prepareForHost (48000.0, 256);
+                instrument.params[kLevel] = 0.5f; instrument.params[kCouple] = 0.8f;
+                instrument.plans.publish (RoutingPlan::fromGraph (Graph::defaultPatch()));
+                Engine engine, held;
+                engine.prepare (48000.0); held.prepare (48000.0);
+                TestSource source, local;
+                source.prepare (48000.0); local.prepare (48000.0);
+                Controls c;
+                for (int q = 0; q < kNumParams; ++q) c.p[q] = instrument.params[(size_t) q].load();
+                c.detune = dial (c.p[kTune], kNumStations).offCentre;
+                c.model = k.model; c.dissolve = k.dissolve; c.decay = k.decay; c.drift = k.drift;
+                c.stereo = Controls::kPlayedStereo; c.strum = Controls::kPlayedStrum; c.strikeResponse = Controls::kPlayedStrikeResponse;
+                auto other = c;
+                other.strikeResponse = 0;
+                std::vector<float> x (256), y (256), l (256), r (256), hl (256), hr (256), ol (256), orr (256);
+                size_t differ = 0, control = 0;
+                for (int b = 0; b < 750; ++b)
+                {
+                    for (auto& v : x) v = source.next();
+                    for (auto& v : y) v = local.next();
+                    const juce::ScopedNoDenormals mode;      // as the shells do
+                    engine.process (x.data(), x.data(), y.data(), l.data(), r.data(), 256, c);
+                    held.process (x.data(), x.data(), y.data(), hl.data(), hr.data(), 256, other);
+                    float* out[2] = { ol.data(), orr.data() };
+                    instrument.renderForHost (out, 2, 256);
+                    for (size_t q = 0; q < 256; ++q) { differ += ol[q] != l[q] || orr[q] != r[q]; control += hl[q] != l[q]; }
+                }
+                check (differ == 0 && control > 10000, who + "it plays the engine's own samples, STRIKE's response Organic, the centre and DISSOLVE's loop as played (" + juce::String ((int) differ) + " differ in 4 s; Held would in " + juce::String ((int) control) + ")");
+            }
+        }
+        path.deleteFile();
+    }
+    {   // operated, saved and loaded again
+        path.replaceWithText (empty);
+        for (int round = 0; round < 2; ++round)
+        {
+            MainComponent m ({}, true, -1, {});
+            m.stopTimer();
+            m.instrument.radio.resume ({});
+            if (round == 0)
+            {
+                m.places.setSelectedId (4, juce::sendNotificationSync); m.feedbackModes.setSelectedId (2, juce::sendNotificationSync); m.driftModes.setSelectedId (2, juce::sendNotificationSync);
+                check (m.settingsDirty, "operating a selector marks the settings for saving");
+                const_cast<bool&> (m.transient) = false;
+                m.saveSettings();
+                const_cast<bool&> (m.transient) = true;
+            }
+            check (m.instrument.dissolve.load() == 3 && m.instrument.decay.load() == 1 && m.instrument.drift.load() == 1, round == 0 ? "the selectors act on the instrument" : "and are there again when it opens");
         }
         path.deleteFile();
     }

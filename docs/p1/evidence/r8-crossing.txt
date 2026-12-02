@@ -1,0 +1,76 @@
+STEP OVER with a short, smooth crossing: measured in a scratch copy of R8's sources. NOT applied to the product (stopped pending the owner's listening).
+Where position is in the hole, the edge it stands on glides linearly from one to the other instead of jumping; at rest, and outside the hole, nothing changes.
+
+Steepest sample step over the same movement elsewhere, at the engine's output, as played, modal, MIX 1: LEVEL 0.5 and 1.0 (L), DISSOLVE off / before / after / half and half (D0, D2, D3, D4); worst of four movements (by hand in 0.25 s and 4 s, to and fro, DRIFT as movement), SHAPE 0 to 1, TONE 0.3 to 1, FEEDBACK 0.55 and 0.9, tones of 110, 220 and 440 Hz. The limit of RP-08 and RP-13 is 0.03.
+crossing in 0.0 ms           L0.5/D0 +0.0216 L0.5/D2 +0.0354 L0.5/D3 +0.0336 L0.5/D4 +0.0171 L1.0/D0 +0.0850 L1.0/D2 +0.1410 L1.0/D3 +0.1319 L1.0/D4 +0.0653
+crossing in 2.0 ms           L0.5/D0 +0.0092 L0.5/D2 +0.0084 L0.5/D3 +0.0111 L0.5/D4 +0.0050 L1.0/D0 +0.0361 L1.0/D2 +0.0325 L1.0/D3 +0.0397 L1.0/D4 +0.0198
+crossing in 5.0 ms           L0.5/D0 +0.0047 L0.5/D2 +0.0059 L0.5/D3 +0.0054 L0.5/D4 +0.0050 L1.0/D0 +0.0190 L1.0/D2 +0.0236 L1.0/D3 +0.0221 L1.0/D4 +0.0198
+crossing in 10.0 ms          L0.5/D0 +0.0035 L0.5/D2 +0.0059 L0.5/D3 +0.0054 L0.5/D4 +0.0050 L1.0/D0 +0.0139 L1.0/D2 +0.0236 L1.0/D3 +0.0221 L1.0/D4 +0.0197
+crossing in 20.0 ms          L0.5/D0 +0.0027 L0.5/D2 +0.0059 L0.5/D3 +0.0054 L0.5/D4 +0.0049 L1.0/D0 +0.0109 L1.0/D2 +0.0236 L1.0/D3 +0.0221 L1.0/D4 +0.0197
+crossing in 30.0 ms          L0.5/D0 +0.0026 L0.5/D2 +0.0059 L0.5/D3 +0.0054 L0.5/D4 +0.0049 L1.0/D0 +0.0105 L1.0/D2 +0.0236 L1.0/D3 +0.0221 L1.0/D4 +0.0197
+as upstream                  L0.5/D0 +0.0029 L0.5/D2 +0.0059 L0.5/D3 +0.0080 L0.5/D4 +0.0049 L1.0/D0 +0.0119 L1.0/D2 +0.0236 L1.0/D3 +0.0315 L1.0/D4 +0.0196
+
+noise, by hand through the middle in 2 s: deepest dip of either side in 10 ms windows within 100 ms of the crossing, against 300 ms either side (dB), worst of 5 structures, TONE 0.25/0.5/1.0
+crossing in 0.0 ms           10.6 dB
+crossing in 2.0 ms           10.6 dB
+crossing in 5.0 ms           10.6 dB
+crossing in 10.0 ms          12.3 dB
+crossing in 20.0 ms          24.9 dB
+crossing in 30.0 ms          32.4 dB
+as upstream                  77.3 dB
+
+resting positions from the start, 10 ms against the step: 0 samples differ
+
+All of wildband_rings_tests on the variant with 5 ms (575 checks, R8's suite at 6f0af96): 575 checks, 0 failed
+  pass  RP-19 by hand, 0.3 to 0.7 in 0.25 s, stepped over: what crossing the middle adds to a tone's steepest sample step, DISSOLVE off, MIX 1, LEVEL 0.5: 0.0000 (0.03); at LEVEL 1.0 0.0001
+  pass  RP-19 by hand, in 2 s, stepped over: what crossing the middle adds to a tone's steepest sample step, DISSOLVE off, MIX 1, LEVEL 0.5: 0.0000 (0.03); at LEVEL 1.0 0.0001
+  pass  RP-19 by hand, in 8 s, stepped over: what crossing the middle adds to a tone's steepest sample step, DISSOLVE off, MIX 1, LEVEL 0.5: 0.0000 (0.03); at LEVEL 1.0 0.0001
+  pass  RP-19 DRIFT as movement, knob 0.6 (0.13 to 0.47), stepped over: what crossing the middle adds to a tone's steepest sample step, DISSOLVE off, MIX 1, LEVEL 0.5: 0.0001 (0.03); at LEVEL 1.0 0.0005
+  pass  RP-19 DRIFT as movement, knob 1 (0.02 to 0.58), stepped over: what crossing the middle adds to a tone's steepest sample step, DISSOLVE off, MIX 1, LEVEL 0.5: 0.0001 (0.03); at LEVEL 1.0 0.0004
+  pass  RP-19 a cable, 0.35 to 0.65 twice a second, stepped over: what crossing the middle adds to a tone's steepest sample step, DISSOLVE off, MIX 1, LEVEL 0.5: 0.0003 (0.03); at LEVEL 1.0 0.0013
+
+The variant:
+--- src/RingsVoice.h (R8)	2026-12-01 12:06:11
++++ src/RingsVoice.h (scratch variant; wild::glideBlocks is a scratch knob, in blocks of 0.5 ms)
+@@ -22,6 +22,7 @@
+ #include "stmlib/dsp/units.h"
+ #include "stmlib/utils/random.h"      // WILDBAND's override: random state per engine
+ 
++namespace wild { inline int glideBlocks = 0; }      // scratch: crossing time in blocks of 0.5 ms
+ namespace wildband
+ {
+ 
+@@ -59,7 +60,7 @@
+         plucker.Init();
+         pulseFilter.Init();
+         strength = 0.0f;
+-        lastPosition = -1.0f; rested = 0; stepped = 0.0f;
++        lastPosition = -1.0f; rested = 0; stepped = 0.0f; side = 0.0f;
+         heard = wanted60 = natural60 = 0.0f; damped = 1.0f;
+         random = stmlib::Random::kSeed;
+         std::fill (std::begin (in), std::end (in), 0.0f);
+@@ -89,7 +90,14 @@
+         patch.damping = clamp01 (p.damping);
+         patch.position = clamp01 (p.position);
+         const float off = patch.position - 0.5f, distance = std::abs (off);
+-        if (model == kModal && p.stereo == 1 && distance < kHole) patch.position = 0.5f + (off < 0.0f ? -kHole : kHole);
++        if (model == kModal && p.stereo == 1 && distance < kHole)
++        {
++            const float wantedSide = off < 0.0f ? -1.0f : 1.0f;
++            if (wild::glideBlocks <= 0 || side == 0.0f) side = wantedSide;
++            else side += std::min (2.0f / (float) wild::glideBlocks, std::max (-2.0f / (float) wild::glideBlocks, wantedSide - side));
++            if (side == 0.0f) side = 1.0e-6f * wantedSide; patch.position = 0.5f + kHole * side;
++        }
++        else if (distance >= kHole) side = off < 0.0f ? -1.0f : 1.0f;
+         {   // 3: where it rests for 150 ms inside the hole, position glides to the nearer edge in about 100 ms, and back as soon as it moves
+             const bool moving = std::abs (patch.position - lastPosition) > 1.0e-5f;      // 0.02 a second
+             lastPosition = patch.position;
+@@ -173,7 +181,7 @@
+     static constexpr float kHole = 0.04f;      // half the width of position's dead centre in the modal model, as auditioned
+     static constexpr float kRestHole = 0.06f;  // and where it is stepped over at rest: there the outputs are within 24 dB wherever brightness is 0.25 or more (docs/p1/RINGS-R7.md)
+     static constexpr int kRest = 300;          // blocks: 150 ms
+-    float lastPosition = -1.0f, stepped = 0.0f;
++    float lastPosition = -1.0f, stepped = 0.0f, side = 0.0f;      // 0: nothing yet
+     int rested = 0;
+     int fill = 0, model = -1, hits = -1;      // hits: -1 until the first block has seen the count
+ };

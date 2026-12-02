@@ -1,0 +1,4 @@
+The two test suites with the engine's defaults set to what is played (scratch copies of src/ and tests/ at 7db593d: Controls::stereo 1, strum 2; second time also dissolve 4), so that every registered test runs on them too:
+a: wildband_tests: 1048 checks, 0 failed; wildband_rings_tests: 575 checks, 0 failed
+b: wildband_tests: 1048 checks, 0 failed; wildband_rings_tests: 575 checks, 0 failed
+(wildband_rings_tests sets DISSOLVE's place itself: its run b differs from a only in timings. wildband_tests takes the default place.)

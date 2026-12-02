@@ -1,0 +1,57 @@
+P1-R host findings, 2026-12-01: evidence for the owner's Logic and Live results (installed candidate 9a1bb13). Read-only on the owner's projects; nothing installed, rebuilt or changed in the product.
+
+1. PANIC in the plug-in. Scratch simulation with the candidate's engine source (src unchanged since 9a1bb13): 6 s of a broadcast-like signal, DISSOLVE half and half (as played), then engine.panic() as the Instrument applies it at the start of the next block; after it, either nothing, or the radio's own fade-out as Radio::read delivers it when RECEIVE is revoked (kFadeSeconds = 0.02: the station's next 20 ms with a linear fade). Peak per second after PANIC, dBFS:
+modal, FEEDBACK 0.55, DISSOLVE half and half, nothing after the reset : peak per second after PANIC (dBFS): -600 -600 -600 -600 -600 -600 -600 -600 -600 -600 -600 -600
+modal, FEEDBACK 0.55, DISSOLVE half and half, the radio's 20 ms fade-out enters after the reset: peak per second after PANIC (dBFS): -23 -45 -56 -66 -83 -101 -112 -129 -151 -168 -184 -205
+sympathetic, FEEDBACK 0.55, DISSOLVE half and half, nothing after the reset : peak per second after PANIC (dBFS): -600 -600 -600 -600 -600 -600 -600 -600 -600 -600 -600 -600
+sympathetic, FEEDBACK 0.55, DISSOLVE half and half, the radio's 20 ms fade-out enters after the reset: peak per second after PANIC (dBFS): -22 -35 -42 -47 -52 -57 -59 -66 -71 -76 -81 -86
+modal, FEEDBACK 1.00, DISSOLVE half and half, nothing after the reset : peak per second after PANIC (dBFS): -600 -600 -600 -600 -600 -600 -600 -600 -600 -600 -600 -600
+modal, FEEDBACK 1.00, DISSOLVE half and half, the radio's 20 ms fade-out enters after the reset: peak per second after PANIC (dBFS): -23 -26 -29 -28 -29 -30 -30 -32 -31 -32 -34 -33
+sympathetic, FEEDBACK 1.00, DISSOLVE half and half, nothing after the reset : peak per second after PANIC (dBFS): -600 -600 -600 -600 -600 -600 -600 -600 -600 -600 -600 -600
+sympathetic, FEEDBACK 1.00, DISSOLVE half and half, the radio's 20 ms fade-out enters after the reset: peak per second after PANIC (dBFS): -21 -27 -27 -27 -30 -32 -30 -29 -29 -29 -30 -29
+Reading: PANIC's reset is exact silence (-600 is the arithmetic's floor here); the radio's 20 ms fade-out, read after the reset in the same block, enters the cleared engine and rings: at FEEDBACK 0.55 a decaying tail, at FEEDBACK 1.0 a hold (-21 to -34 dBFS for 12 s and on). In the plug-in, PANIC() sets the engine's flag and revokes RECEIVE, which makes the radio fade at once; the engine applies the flag before it reads the radio. The standalone's PANIC only silences the resonators and does not stop the radio (its design).
+Source of the simulation (built against build/libwildband_rings.a, -DTEST -Isrc):
+// Scratch diagnosis of PANIC in the plug-in (the candidate's engine source): what sounds after PANIC when the radio's 20 ms fade-out
+// (Radio::read, kFadeSeconds) enters the engine after engine.panic(), against the same PANIC with nothing after it.
+#include "Engine.h"
+#include <cstdio>
+#include <random>
+#include <memory>
+using namespace wildband;
+int main()
+{
+    const double fs = 48000.0; const int block = 64;
+    for (float feedback : { 0.55f, 1.0f })
+        for (int model : { 0, 1 })
+            for (int withFade : { 0, 1 })
+            {
+                auto e = std::make_unique<Engine>(); e->prepare (fs);
+                Controls c; for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+                c.p[kFeedback] = feedback; c.model = model; c.dissolve = Controls::kPlayedDissolve; c.stereo = Controls::kPlayedStereo; c.strum = Controls::kPlayedStrum; c.strikeResponse = Controls::kPlayedStrikeResponse;
+                c.plan = RoutingPlan::fromGraph (Graph::defaultPatch());
+                std::mt19937 g (3); std::uniform_real_distribution<float> u (-1.f, 1.f); float lp = 0;
+                auto radio = [&] (int i) { lp += 0.2f * (u (g) - lp); return 0.25f * (float) std::sin (2.0 * 3.14159265 * 220.0 * i / fs) + 0.3f * lp; };
+                std::vector<float> in (block), zero (block, 0.f), l (block), r (block);
+                int i = 0;
+                for (; i < (int) (fs * 6); i += block) { for (int k = 0; k < block; ++k) in[k] = radio (i + k); e->process (in.data(), in.data(), zero.data(), l.data(), r.data(), block, c); }
+                e->panic();                                         // as Instrument does at the start of the block after PANIC
+                const int fade = (int) (0.02 * fs); double peak[12] = {}; int sec = 0;
+                for (int j = 0; j < (int) (fs * 12); j += block, i += block)
+                {
+                    for (int k = 0; k < block; ++k) { const int t = j + k; in[k] = withFade && t < fade ? radio (i + k) * (1.0f - (float) t / (float) fade) : 0.0f; }
+                    e->process (in.data(), in.data(), zero.data(), l.data(), r.data(), block, c);
+                    for (int k = 0; k < block; ++k) { sec = (j + k) / (int) fs; peak[sec] = std::max ({ peak[sec], (double) std::fabs (l[k]), (double) std::fabs (r[k]) }); }
+                }
+                std::printf ("%s, FEEDBACK %.2f, DISSOLVE half and half, %s: peak per second after PANIC (dBFS):", model == 0 ? "modal" : "sympathetic", (double) feedback, withFade ? "the radio's 20 ms fade-out enters after the reset" : "nothing after the reset ");
+                for (int s = 0; s < 12; ++s) std::printf (" %.0f", 20.0 * std::log10 (peak[s] + 1e-30));
+                std::printf ("\n");
+            }
+}
+
+2. Logic's two Bounce in Place files (the owner's project, Media/Audio Files; 48 kHz, 24-bit stereo, 12.30 s each; originator Logic Pro, 2026-12-01 20:21:55 and 20:22:05):
+Inst 2_bip.wav: exact silence throughout (every sample 0).
+Inst 2_bip_1.wav: a tail from the first sample, peak per 0.5 s -27 -34 -48 -58 -66 -75 -81 -88 -94 -100 -104 -109 -113 -118 -124 -132 -138 dBFS, then exact zeros from 8.398 s. No broadcast in either.
+Apple's Logic Pro guide: Bounce in Place renders offline for audio and software-instrument tracks with internal sound sources, in real time only for external ones; Bounce Project or Section has Automatic, Offline and Realtime modes, Automatic choosing offline unless a channel needs real time; bounce files go to ~/Music/Logic/Bounces by default.
+
+3. Live's record of MODEL (wildband1.als, read-only): <PluginFloatParameter Id="10"> ParameterName MODEL, ParameterId 104069929, range 0..1, no quantisation field; its automation 5 FloatEvents: (t -63072000, 0.0000000009), (8, 0.0000000009), (20, 0.6418), (32, 0.6418), (44, 1.0). Live interpolates between them.
+JUCE 9.0.5's VST3 wrapper (juce_audio_plugin_client_VST3.cpp, Param::updateParameterInfo): a discrete parameter reports stepCount = getNumSteps() - 1 (2 for MODEL's three choices); no list flag is set. The plug-in turns a normalised value into a model by rounding to the nearest step, so a ramp from 0 to 0.64 changes the model where it crosses 0.25, and 0.64 to 1.0 where it crosses 0.75. The AU describes MODEL to auval as indexed (Minimum modal, Maximum inharmonic string), which Logic steps.

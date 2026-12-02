@@ -1,0 +1,63 @@
+window content 980 x 672, patch bay 12 420 956 240
+control: a button and a knob respond to the harness's mouse
+1. selecting each control cable with the mouse
+  pass  click the cable into PITCH: selected, strip visible: "DEPTH  ROOM HITS > PITCH" at 100 %
+  pass  click the cable into SHAPE: selected, strip visible: "DEPTH  ROOM BRIGHT > SHAPE" at 100 %
+  pass  click the cable into TONE: selected, strip visible: "DEPTH  RADIO LEVEL > TONE" at 100 %
+  pass  click the cable into STRIKE: selected, strip visible: "DEPTH  RADIO HITS > STRIKE" at 100 %
+  pass  click the cable into DRIFT: selected, strip visible: "DEPTH  RADIO LEVEL > DRIFT" at 100 %
+  pass  click the cable into FEEDBACK: selected, strip visible: "DEPTH  ROOM LEVEL > FEEDBACK" at 100 %
+2. the box on the cable (the badge)
+  ....  badge centre is over: patch bay; badge size 46 x 16
+  ....  after clicking the badge: selected the same cable
+  ....  clicking the badge: changes nothing
+  ....  dragging the badge sideways: changes nothing
+  ....  dragging the badge up: changes nothing
+  ....  double-clicking the badge: changes nothing
+  pass  pressing a selected cable's badge keeps that cable selected (0 of 6 selected another:)
+3. the DEPTH strip
+  ....  strip: route label 12 386 250 26, slider 266 386 698 26, of which track 616 px for 200 steps, value box 640 2 58 22
+  ....  distance from the badge to the slider: 226 px; from the click on the cable: 237 px
+  ....  route text width 155 px in a 250 px label
+  ....  hit test at 586, 399: DEPTH slider
+  ....  hit test at 891, 399: DEPTH slider
+  ....  hit test at 281, 399: DEPTH slider
+  pass  drag the thumb from +100 to +50: graph 50 %, published to the audio thread 50 % (aimed at 50)
+  pass  drag on to 0: graph 0 %, published to the audio thread 0 % (aimed at 0)
+  pass  drag on to -75: graph -75 %, published to the audio thread -75 % (aimed at -75)
+  pass  all depths now: IN=100 PITCH=100 SHAPE=100 TONE=-75 STRIKE=100 DRIFT=100 FEEDBACK=100 
+  pass  every other cable still at +100 %
+  pass  a click on the track jumps there: graph 30 %, published to the audio thread 30 % (aimed at 30)
+  pass  a double-click on the slider returns to 0: graph 0 %, published to the audio thread 0 % (aimed at 0)
+  ....  value box hit test: DEPTH value box
+  pass  one click on the value box opens it for typing
+  pass  typing -40: graph -40 %, published to the audio thread -40 % (aimed at -40)
+4. deselecting and switching
+  pass  a click on empty space deselects and hides the strip
+  pass  another cable shows its own value (100 %)
+  pass  back to the first: its value is kept (-40 %)
+  pass  clicking an occupied input socket selects its cable
+  ....  selecting the audio cable: strip hidden, hint "Audio cables have no depth. Select a round (control) cable."
+5. at other window sizes
+  ....  860 x 632: track 496 px, value box 58 px, route label 250 px
+  pass     the DEPTH track is at least 200 px (one per step)
+  pass     the longest route name fits its label
+  pass     drag end to end reaches -100 %
+  ....  980 x 672: track 616 px, value box 58 px, route label 250 px
+  pass     the DEPTH track is at least 200 px (one per step)
+  pass     the longest route name fits its label
+  pass     drag end to end reaches -100 %
+  ....  1600 x 1000: track 1236 px, value box 58 px, route label 250 px
+  pass     the DEPTH track is at least 200 px (one per step)
+  pass     the longest route name fits its label
+  pass     drag end to end reaches -100 %
+6. the selectors and the LAB menu (docs/p1/RINGS-R8.md), with the mouse
+  pass  each of DISSOLVE's five places, chosen from its menu (0 wrong)
+  pass  FEEDBACK: damps the strings, and back
+  pass  DRIFT: a movement, and back
+  pass  the model: the third, and back to the first
+  pass  LAB: DISSOLVE's loop as at R6 ("LAB: DISSOLVE levels: As at R6")
+  pass  LAB: the centre as upstream while it moves
+  pass  LAB: and both back
+  pass  LAB: STRIKE response B
+37 checks, 0 failed

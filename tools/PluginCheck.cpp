@@ -14,7 +14,7 @@
 //   wildband_plugin_check vst3=<older build> dumpstate=<dir>
 //        writes that build's VST3 state and the installed AU's state (how tests/fixtures/pre-receive-state was made);
 //        showstate=<dir> loads such states and prints every knob;
-//        with distinct=1, after setting the ten knobs to 1/11 .. 10/11 (tests/fixtures/pre-rings-state)
+//        with distinct=1, after setting the ten knobs to 1/11 .. 10/11 and MODEL to its last (tests/fixtures/pre-rings-state, state-2)
 //
 // The RECEIVE gesture is a MIDI controller: this harness sets WILDBAND_TEST_RECEIVE_CC (unless already set) before
 // loading a plugin, which maps that controller to RECEIVE inside the plugin, as LEARN would. The mapping never
@@ -102,7 +102,7 @@ void sameSamples (juce::AudioPluginFormatManager& fm, const juce::String& format
             wildband::TestSource source;
             source.prepare (fs);
             wildband::Controls c;
-            c.stereo = wildband::Controls::kPlayedStereo; c.strum = wildband::Controls::kPlayedStrum;      // the plugin has no LAB: it plays what the instrument opens with
+            c.stereo = wildband::Controls::kPlayedStereo; c.strum = wildband::Controls::kPlayedStrum; c.strikeResponse = wildband::Controls::kPlayedStrikeResponse; c.dissolve = wildband::Controls::kPlayedDissolve;      // what a new instrument opens with
             for (int i = 0; i < wildband::kNumParams; ++i) c.p[i] = knob[i]->getValue();
             std::mt19937 rng (55);
             juce::AudioBuffer<float> buffer (2, block);
@@ -120,7 +120,7 @@ void sameSamples (juce::AudioPluginFormatManager& fm, const juce::String& format
                 }
                 c.detune = wildband::dial (c.p[wildband::kTune], 6).offCentre;
                 for (auto& v : x) v = source.next();
-                engine.process (x.data(), x.data(), local.data(), l.data(), r.data(), block, c);
+                { const juce::ScopedNoDenormals mode; engine.process (x.data(), x.data(), local.data(), l.data(), r.data(), block, c); }      // as the shells do (Instrument): flush-to-zero, or the reference differs by rounding where something has decayed
                 buffer.clear();
                 p->processBlock (buffer, midi);
                 for (int i = 0; i < block; ++i) { differ += ! juce::exactlyEqual (buffer.getSample (0, i), l[(size_t) i]) || ! juce::exactlyEqual (buffer.getSample (1, i), r[(size_t) i]); peak = std::max (peak, std::abs (l[(size_t) i])); out.push_back (buffer.getSample (0, i)); }
@@ -133,9 +133,60 @@ void sameSamples (juce::AudioPluginFormatManager& fm, const juce::String& format
     unsetenv ("WILDBAND_TEST_INPUT");
 }
 
-/** RP-12: the states 7cb9a55 saved load with their ten knobs, and with the first model, whatever was selected. */
-void legacyState (juce::AudioPluginFormatManager& fm, const juce::String& format, const juce::String& id, const juce::MemoryBlock& state)
+/** How many of 1.5 s of samples the plugin (loaded with the test input set) and an engine with this model and place of DISSOLVE differ in. */
+size_t differFrom (juce::AudioPluginInstance& p, int model, int place)
 {
+    p.releaseResources();          // (JUCE's hosting does not prepare again what is prepared)
+    p.setRateAndBufferSizeDetails (48000.0, 256);
+    p.prepareToPlay (48000.0, 256);
+    wildband::Engine engine;
+    engine.prepare (48000.0);
+    wildband::TestSource source;
+    source.prepare (48000.0);
+    wildband::Controls c;
+    for (auto* q : p.getParameters()) for (int i = 0; i < wildband::kNumParams; ++i) if (q->getName (16) == wildband::paramNames[i]) c.p[i] = q->getValue();
+    c.model = model; c.dissolve = place; c.stereo = wildband::Controls::kPlayedStereo; c.strum = wildband::Controls::kPlayedStrum; c.strikeResponse = wildband::Controls::kPlayedStrikeResponse;
+    c.detune = wildband::dial (c.p[wildband::kTune], 6).offCentre;
+    juce::AudioBuffer<float> buffer (2, 256);
+    juce::MidiBuffer midi;
+    std::vector<float> x (256), none (256), l (256), r (256);
+    size_t differ = 0;
+    for (int b = 0; b < 281; ++b)
+    {
+        for (auto& v : x) v = source.next();
+        { const juce::ScopedNoDenormals mode; engine.process (x.data(), x.data(), none.data(), l.data(), r.data(), 256, c); }
+        buffer.clear();
+        p.processBlock (buffer, midi);
+        for (int i = 0; i < 256; ++i) differ += ! juce::exactlyEqual (buffer.getSample (0, i), l[(size_t) i]) || ! juce::exactlyEqual (buffer.getSample (1, i), r[(size_t) i]);
+    }
+    return differ;
+}
+
+/** RP-12: the states 7cb9a55 saved (version 1), and R7's build (version 2), load with their ten knobs, with the first model where none was saved, and with DISSOLVE nowhere,
+    which is where it was; a state of today's carries its place. What is loaded is judged by what is heard. */
+void legacyState (juce::AudioPluginFormatManager& fm, const juce::String& format, const juce::String& id, const juce::MemoryBlock& state, const juce::MemoryBlock& second)
+{
+    setenv ("WILDBAND_TEST_INPUT", "1", 1);
+    for (int version : { 1, 2 })
+    {
+        const auto& saved = version == 1 ? state : second;
+        auto old = load (fm, format, id, 48000.0, 256);
+        if (old == nullptr || saved.isEmpty()) { check (false, "RP-12 the state of version " + juce::String (version) + " is there and the plugin loads"); continue; }
+        old->setStateInformation (saved.getData(), (int) saved.getSize());
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
+        int knobs = 0;
+        for (auto* q : old->getParameters()) for (int i = 0; i < wildband::kNumParams; ++i) knobs += q->getName (16) == wildband::paramNames[i] && std::abs (q->getValue() - (float) (i + 1) / 11.0f) < 1.0e-4f;
+        const auto differs = differFrom (*old, version == 1 ? 0 : 2, 0);
+        check (knobs == 10 && differs == 0, "RP-12 a state of version " + juce::String (version) + ": its ten knobs, " + (version == 1 ? "the first model" : "its model") + ", DISSOLVE nowhere: the engine's own samples (" + juce::String ((int) differs) + " differ)");
+        auto now = load (fm, format, id, 48000.0, 256);
+        juce::MemoryBlock mb;
+        now->getStateInformation (mb);
+        old->setStateInformation (mb.getData(), (int) mb.getSize());
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
+        const auto after = differFrom (*old, 0, wildband::Controls::kPlayedDissolve);
+        check (after == 0, "RP-12 and a new instance's state restored over it brings DISSOLVE half and half (" + juce::String ((int) after) + " samples differ)");
+    }
+    unsetenv ("WILDBAND_TEST_INPUT");
     auto p = load (fm, format, id, 48000.0, 512);
     if (p == nullptr || state.isEmpty()) { check (false, "RP-12 the pre-Rings state is there and the plugin loads"); return; }
     juce::AudioProcessorParameter* model = nullptr;
@@ -154,7 +205,7 @@ void legacyState (juce::AudioPluginFormatManager& fm, const juce::String& format
     auto q = load (fm, format, id, 48000.0, 512);
     q->setStateInformation (now.getData(), (int) now.getSize());
     juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
-    for (auto* m : q->getParameters()) if (m->getName (16) == "MODEL") check (m->getValue() == 0.5f, "RP-12 state version 2 carries the model (" + juce::String (m->getValue(), 2) + ")");
+    for (auto* m : q->getParameters()) if (m->getName (16) == "MODEL") check (m->getValue() == 0.5f, "RP-12 the state carries the model (" + juce::String (m->getValue(), 2) + ")");
 }
 
 void exercise (juce::AudioPluginFormatManager& fm, const juce::String& format, const juce::String& id)
@@ -631,6 +682,7 @@ int main (int argc, char** argv)
             {
                 p->prepareToPlay (48000.0, 512);
                 for (int i = 0; i < 10; ++i) for (auto* prm : p->getParameters()) if (prm->getName (16) == juce::String (kKnobs[i])) prm->setValue ((float) (i + 1) / 11.0f);
+                for (auto* prm : p->getParameters()) if (prm->getName (16) == "MODEL") prm->setValue (1.0f);      // (the last one; builds before R5 have none)
                 juce::AudioBuffer<float> b (2, 512); juce::MidiBuffer none;
                 for (int k = 0; k < 4; ++k) { b.clear(); p->processBlock (b, none); pump (0.05); }
             }
@@ -666,7 +718,15 @@ int main (int argc, char** argv)
         if (fid.isEmpty()) continue;
         exercise (fm, format, fid);
         sameSamples (fm, format, fid);
-        if (fixtures != juce::File()) legacyState (fm, format, fid, fixture (format));
+        if (fixtures != juce::File())
+        {
+            const auto first = fixture (format);
+            const auto folder = fixtures;
+            fixtures = folder.getSiblingFile ("state-2");
+            const auto second = fixture (format);
+            fixtures = folder;
+            legacyState (fm, format, fid, first, second);
+        }
     }
     std::printf ("%d checks, %d failed\n", checks, failures);
     return failures;
