@@ -132,7 +132,8 @@ are release blockers, not polish:
 - Level: Rings' outputs are scaled by a fixed 0.5 here; before matching, its levels sit within a few dB of the
   current resonator's on most fixtures, 10 dB apart on some. Listen to the level-matched renders, not to raw LAB
   loudness, when comparing.
-- Upstream's own reverb and limiter are left as they are; they are part of what is heard.
+- Upstream's own reverb and limiter are left as they are; they are part of what is heard. **Corrected 2026-11-30:** only the
+  limiter is. The reverb runs only in upstream's "string and reverb" model, which is not one of the three here.
 - Rings is fetched from outside the repository; a build without it has no Rings voices.
 - `stmlib::Random` keeps one static state per process, used without synchronisation by the string model: with two
   instances this is a data race (see "Mandatory production fixes" above).
