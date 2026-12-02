@@ -97,3 +97,35 @@ Run 2026-12-01 on this branch before any product change (product source identica
 - Audio thread: atomic loads and stores, one compare-exchange and `std::fill` on the buffers it was given. No allocation, lock or wait.
 
 **Correction to the registration (R6).** The registration said R6 is also checked "by the existing allocation runs". Those (`tests/Tests.cpp`) cover `Engine::process` only: not `Radio::read`, and not the plug-in's `processBlock`. So, after the registration and disclosed here, `wildband_panic_check` gained a count of heap allocations on the plug-in hosts' audio threads inside `processBlock`, over its whole run, with that gate's instrument and a positive control. Reading the change remains the evidence for locks and waits.
+
+## Results with the correction
+
+Record: [evidence/panic-correction-results.txt](evidence/panic-correction-results.txt). Product source `85e8382`. The in-process set was run twice: at `85e8382`, and again at `0ef3d62` with the R6 count. Both runs gave the same result.
+
+| Requirement | Cases | Original code | With the correction |
+|---|---|---|---|
+| R3 exact silence, editor (PX-01, PX-03) | 36 | 36 sound | **0**: every sample 0.0 for 1 s from the origin |
+| R3 exact silence, CC 120 (PX-02, PX-03) | 36 | 36 sound | **0** |
+| R3, hosted AU and VST3 as built (PX-07) | 24 | 24 sound (the candidate's bundles) | **0** (the bundles built at `85e8382`) |
+| R2, R4 transitions: connecting, buffering, just after a retune, both paths (PX-04) | 6 | 2 sound (retune) | **0** for 3 s; RECEIVE off, the receiver IDLE, no connection attempt from 0.2 s on |
+| R4 with the message thread stalled 1 s (PX-09) | 3 | 3 sound | **0** for 1.6 s; then RECEIVE off, the receiver IDLE |
+| R5 repeated PANIC then RECEIVE (PX-05) | 1 | 34.6 ms of sound | **0**; the station heard again |
+| PANIC with RECEIVE already off (PX-06) | 2 | CC 120: 6.6 ms | **0**; IDLE, no connection |
+| R1, R5 RECEIVE off, then back after an explicit RECEIVE | every PX-01..03 case | pass | pass |
+| R6 no allocation, lock or wait | — | — | Reading: atomics, one compare-exchange, `std::fill`. **0** heap allocations on the plug-in's audio threads inside `processBlock` over the whole second run (the counter's positive control: 1) |
+| R7 ordinary playing unchanged (PX-08) | — | — | ctest 6/6 (`wildband_tests` 1,048, `wildband_rings_tests` 568, state 14); plug-in check 104/104 (RP-15's sample identity, RP-11, RP-12); lifecycle 38 + 52 (RX); settings 45. The same counts as main. |
+| Unaffected path: the standalone (PX-10) | 1 | pass | pass: its PANIC resets the resonators, and the radio plays on and excites them again, by design |
+
+**The bound.**
+
+- *Editor:* every sample is 0.0 from the first block that begins after the call returns. The plug-in's own contribution is therefore at most one block: 1.3 ms at 48 kHz / 64, 11.6 ms at 44.1 kHz / 512, 0.3 ms at 96 kHz / 32. All are within 25 ms.
+- *CC 120:* every sample is 0.0 from the first sample of the block that carries the event, whatever the message thread is doing. The plug-in contributes nothing.
+- *Not counted:* the host's delivery of the click or the MIDI, and its output buffering.
+
+**Limitations.**
+
+- PX-07 runs through JUCE's hosting, not Logic or Live. Hosted with the bundles, only CC 120 can be sent, because the editor's button cannot be pressed from a hosting process. The editor path is checked in process.
+- Logic and Live with the correction have not been tested. Nothing is installed: the candidate `9a1bb13` stays installed, with its known PANIC defect, until a reviewed correction is installed.
+- The standalone path is checked on the shared `Instrument` with its own PANIC flag (PX-10). The app's button was not clicked.
+- Supported conditions measured: 44.1, 48 and 96 kHz; blocks of 32, 64 and 512 samples; FEEDBACK 0.55 and 1.0; the three models; DISSOLVE's five places (at 48 kHz / 64); default settings otherwise.
+- Disclosed invocation errors, re-run correctly (see the record): the plug-in check with the lifecycle mode's fixtures, and the settings check with the wrong file.
