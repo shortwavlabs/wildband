@@ -1,0 +1,26 @@
+PANIC acknowledgements under concurrency, 2026-12-01: tools/panic_interleavings.py (an explicit state machine of the PANIC path, every interleaving explored).
+The owner's review hypothesis (PR #40 review): the timer takes an earlier PANIC and a later RECEIVE toggle; a newer CC 120 hushes before the timer counts; the timer acknowledges that count, cancels, and reconnects on the earlier toggle.
+
+== python3 -I tools/panic_interleavings.py
+protocol b2a7668
+  FAILS  review hypothesis: PANIC, a later toggle, a newer PANIC; three timer passes: 504 states, 19 complete interleavings: heard a station granted at 2 after a hush at 3
+      counterexample: timer lock_take, timer apply, timer count_if_panic, timer cancel_if_panic, timer unhush_if_panic, timer connect_unlock, timer lock_take, timer apply, timer count_if_panic, timer cancel_if_panic, timer unhush_if_panic, timer connect_unlock, audio hush, audio pub_panic, audio read, audio begin, audio pub_toggle, timer lock_take, timer apply, audio read, audio hush, timer count_if_panic, timer cancel_if_panic, timer unhush_if_panic, timer connect_unlock, audio pub_panic, audio read, audio read, audio read, audio read
+  holds  CC 120 while RECEIVE was just granted and the receiver idle: 443 states, 11 complete interleavings
+  holds  a toggle, then CC 120, with the editor PANIC in between: 12150 states, 99 complete interleavings
+  holds  PANIC, then a later toggle that must be heard: 1226 states, 35 complete interleavings
+  holds  CC 120 with RECEIVE off: 303 states, 5 complete interleavings
+  holds  the editor PANIC while a timer pass runs, the radio playing: 427 states, 6 complete interleavings
+protocol bound
+  holds  review hypothesis: PANIC, a later toggle, a newer PANIC; three timer passes: 9822 states, 116 complete interleavings
+  holds  CC 120 while RECEIVE was just granted and the receiver idle: 635 states, 16 complete interleavings
+  holds  a toggle, then CC 120, with the editor PANIC in between: 8425 states, 144 complete interleavings
+  holds  PANIC, then a later toggle that must be heard: 2120 states, 55 complete interleavings
+  holds  CC 120 with RECEIVE off: 459 states, 7 complete interleavings
+  holds  the editor PANIC while a timer pass runs, the radio playing: 330 states, 12 complete interleavings
+result: the bound protocol holds everywhere, and the model finds the counterexample in b2a7668
+
+== Each element of the bound protocol is necessary: the bound protocol with one element weakened (same scenarios, in the same order)
+bound, but hush before publish: FAILS (heard a station granted at 0 after a hush at 1), FAILS (heard a station granted at 0 after a hush at 1), FAILS (heard a station granted at 2 after a hush at 3), FAILS (heard a station granted at 0 after a hush at 1), holds, holds
+bound, but count after take: FAILS (heard a station granted at 2 after a hush at 3), FAILS (a hush is never answered), FAILS (a hush is never answered), FAILS (a hush is never answered), FAILS (a hush is never answered), holds
+bound, but editor outside the lock: holds, holds, holds, holds, holds, FAILS (heard a station granted at 0 after a hush at 1)
+bound, but no hard cut: holds, holds, holds, FAILS (a hush is never answered), holds, holds
