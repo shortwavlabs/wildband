@@ -53,7 +53,31 @@
 - Each case reports its peak over the first 0.1 s, its peak from 0.1 s on, and its last non-zero sample. They show whether the sound comes from the dispatch delay (MIDI, the first 33 ms or so) or from the excited, cleared engine (all through the second, at FEEDBACK 1.0).
 - R6 is checked by reading the change (atomics and integers only) and by the existing allocation runs.
 
-**Correction proposed (not yet made).**
+## Negative control: results on the original code
+
+Run 2026-12-01 on this branch before any product change (product source identical to `9a1bb13`). Record: [evidence/panic-negative-control.txt](evidence/panic-negative-control.txt).
+
+| Group | Cases | Not silent, the station heard | Inconclusive | What sounds after PANIC |
+|---|---|---|---|---|
+| PX-01 editor, 48 kHz / 64 | 30 | **30** | 0 | The excited engine through the whole second, from sample 24 on (the engine's latency): DISSOLVE off, before, and half and half 47,976 of 48,000 samples, *after* 29,680, *instead* about 11,870. Peaks 0.012 to 0.086. Still ringing at 1 s at FEEDBACK 0.55 too. |
+| PX-02 CC 120, 48 kHz / 64 | 30 | **30** | 0 | The same, plus the dispatch delay: the station itself until the timer pass (first-0.1 s peaks up to 0.086) |
+| PX-03 44.1 kHz / 512, 96 kHz / 32 | 12 | **12** | 0 | The same at both rates and both paths |
+| PX-07 hosted, the candidate's own AU and VST3 bundles | 24 | **24** | 0 | The same in both formats, at 48 kHz / 64 and 44.1 kHz / 512 |
+| PX-09 CC 120, message thread stalled 1 s | 3 | **3** | 0 (after the correction below) | The station goes on playing for the whole stall, whether it was playing, buffering or just retuned |
+| PX-04 transitions | 6 | 2 | 0 (after the correction below) | Just after a retune, by both paths: 3 s of sound. CONNECTING and BUFFERING are silent on the original (nothing was playing). |
+| PX-05 three PANICs | 1 | 1 | 0 | 34.6 ms, then silence |
+| PX-06 RECEIVE already off | 2 | 1 | 0 | CC 120 only: 6.6 ms of the ringing engine, until the timer pass (the dispatch delay alone) |
+| PX-10 standalone | 1 | — | 0 | Passes: the radio plays on and re-excites the resonators, as designed |
+
+- **The negative control holds.** Every registered case of PX-01, PX-02, PX-03, PX-07 and PX-09 fails R3 with the station heard, on the code as it is and on the installed candidate's own bundles. The candidate's checksums were verified before and after: 0 not OK.
+- R1 and R5 pass everywhere on the original: RECEIVE is off as required, and the station returns after an explicit RECEIVE.
+- **Harness corrections after the first run** (commit `0ddbbce`, before any product change; no requirement, case or criterion changed):
+  1. BUFFERING was never caught: the server's 2 s burst carried the receiver through its 0.75 s prebuffer between two looks. The test server gained `/slow`, with no burst, and the buffering cases use it. PX-04 and PX-09 were then run again on the original.
+  2. The runner exited with the killed server's status (143), not the check's. Its trap now keeps the check's status.
+
+## The correction
+
+**As proposed before the run (unchanged).**
 
 - After a plug-in PANIC, the receiver delivers silence, whatever is playing or buffered.
 - The silence ends only when two things are true. First, a request for *no station* has been made at or after the generation the receiver had when PANIC was decided: the revocation. Second, what was playing has faded to zero.
