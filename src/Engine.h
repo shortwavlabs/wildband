@@ -206,6 +206,10 @@ private:
 };
 
 // ---------------------------------------------------------------------------------------------------------------------
+/** The resonator's models, in their fixed order: their indices are saved and automated. Names provisional (the owner's). */
+constexpr int kNumModels = 3;
+inline constexpr const char* modelNames[kNumModels] = { "modal", "sympathetic strings", "inharmonic string" };
+
 struct Controls
 {
     float p[kNumParams] = {};

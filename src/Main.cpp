@@ -370,6 +370,11 @@ public:
         labButton.setTooltip ("Temporary comparisons for listening tests. Not part of the instrument's panel.");
         labButton.onClick = [this] { showLab(); };
         addAndMakeVisible (labButton);
+        for (int i = 0; i < kNumModels; ++i) models.addItem (juce::String (modelNames[i]).toUpperCase(), i + 1);      // (names provisional)
+        models.setTooltip ("The resonator's model: PITCH = note, SHAPE = structure, TONE = brightness, FEEDBACK = decay, DRIFT = position");
+        models.setSelectedId (instrument.model.load() + 1, juce::dontSendNotification);
+        models.onChange = [this] { instrument.model = models.getSelectedId() - 1; settingsDirty = true; };
+        addAndMakeVisible (models);
         panicButton.setButtonText ("PANIC");
         panicButton.setTooltip ("Silences the resonators at once");
         panicButton.onClick = [this] { instrument.panic = true; };
@@ -478,6 +483,8 @@ public:
         audioButton.setBounds (top.removeFromRight (80));
         top.removeFromRight (6);
         labButton.setBounds (top.removeFromRight (56));
+        top.removeFromRight (6);
+        models.setBounds (top.removeFromRight (190));
         status.setBounds (top.reduced (8, 0));
 
         area.removeFromTop (8);
@@ -599,7 +606,6 @@ private:
 
         juce::String text = juce::String (wanted != tuned ? "TUNING" : Radio::name (state)) + "  " + stations[(size_t) (wanted != tuned ? wanted : tuned)].name;
         if (instrument.engine.meterStatic.load() > 0.01f) text << "  |  static (synthesized)";
-        text << "  |  " << modelName (instrument.model.load());
         if (instrument.dissolve.load() != 0) text << "  |  LAB: DISSOLVE " << dissolveName (instrument.dissolve.load());
         if (instrument.strikeResponse.load() != 0) text << "  |  LAB strike: " << (instrument.strikeResponse.load() == 1 ? "B Fast" : "C Organic");
         if (state == Radio::State::Playing || state == Radio::State::Buffering) text << "  |  " << instrument.radio.detail().upToFirstOccurrenceOf (" - ", false, false) << "  |  buffer " << juce::String (instrument.radio.bufferedSeconds(), 1) << " s";
@@ -683,8 +689,7 @@ private:
         selectStation (slot);
     }
 
-    static constexpr int kModels = 3, kDissolves = 3;
-    static juce::String modelName (int m) { static const char* names[] = { "modal", "sympathetic strings", "inharmonic string" }; return names[juce::jlimit (0, kModels - 1, m)]; }
+    static constexpr int kDissolves = 3;
     static juce::String dissolveName (int d) { static const char* names[] = { "off", "instead of the resonator", "before the resonator" }; return names[juce::jlimit (0, kDissolves - 1, d)]; }
 
     /** LAB: alternatives the owner is comparing by ear. A menu, on purpose: nothing here has earned a place on the panel. */
@@ -695,15 +700,11 @@ private:
         static const char* responses[] = { "A  Held - existing: full for ~4.6 s, gone by ~14 s", "B  Fast - breathes between hits, gone in ~1.5 s", "C  Organic - swells in over ~0.6 s, eases out over ~8 s" };
         for (int i = 0; i < 3; ++i) menu.addItem (100 + i, responses[i], true, instrument.strikeResponse.load() == i);
         menu.addSeparator();
-        menu.addSectionHeader ("Resonator model (PITCH = note, SHAPE = structure, TONE = brightness, FEEDBACK = decay, DRIFT = position)");
-        for (int i = 0; i < kModels; ++i) menu.addItem (300 + i, modelName (i), true, instrument.model.load() == i);
-        menu.addSeparator();
         menu.addSectionHeader ("DISSOLVE (PITCH = time, SHAPE = echo..cloud, DRIFT = spray, FEEDBACK = regeneration)");
         for (int i = 0; i < kDissolves; ++i) menu.addItem (200 + i, dissolveName (i), true, instrument.dissolve.load() == i);
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (labButton), [this] (int result)
         {
             if (result >= 200 && result < 200 + kDissolves) { instrument.dissolve = result - 200; settingsDirty = true; flash ("LAB: DISSOLVE " + dissolveName (result - 200)); }
-            if (result >= 300 && result < 300 + kModels) { instrument.model = result - 300; settingsDirty = true; flash ("Resonator: " + modelName (result - 300)); }
             if (result >= 100 && result < 103) { instrument.strikeResponse = result - 100; settingsDirty = true; flash (juce::String ("LAB: STRIKE response ") + "ABC"[result - 100]); }
         });
     }
@@ -917,7 +918,8 @@ private:
         instrument.strikeResponse = juce::jlimit (0, 2, p.getIntValue ("labStrikeResponse", 0));
         const auto before = fromLabVoice (p.getIntValue ("labVoice", 0));      // settings from before P1-R; left as they are, so that an older build still reads them
         const int model = p.getIntValue ("model", before.model), dissolve = p.getIntValue ("dissolve", before.dissolve);
-        instrument.model = model >= 0 && model < kModels ? model : 0;
+        instrument.model = model >= 0 && model < kNumModels ? model : 0;
+        models.setSelectedId (instrument.model.load() + 1, juce::dontSendNotification);
         instrument.dissolve = dissolve >= 0 && dissolve < kDissolves ? dissolve : 0;
         instrument.params[kLevel] = juce::jmin (instrument.params[kLevel].load(), paramDefaults[kLevel]);   // never start loud
         // "cables" stays in P0's format so both builds can share one settings file; depths live under their own key
@@ -1035,6 +1037,7 @@ private:
     std::array<juce::TextButton, 3> modes;
     juce::ToggleButton roomButton, learn;
     juce::TextButton audioButton, panicButton, setUrl, labButton;
+    juce::ComboBox models;
     std::array<juce::TextButton, 2> nav;
     juce::TextEditor urlEditor;
     juce::Label title, status, hint, depthRoute;

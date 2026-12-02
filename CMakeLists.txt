@@ -136,7 +136,7 @@ if(WILDBAND_PLUGIN)
     target_sources(wildband_plugin_check PRIVATE tools/PluginCheck.cpp)
     target_compile_definitions(wildband_plugin_check PRIVATE JUCE_PLUGINHOST_AU=1 JUCE_PLUGINHOST_VST3=1 JUCE_MODAL_LOOPS_PERMITTED=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
         JUCE_USE_FLAC=0 JUCE_USE_OGGVORBIS=0 JUCE_USE_OPUS=0 JUCE_USE_MP3AUDIOFORMAT=0 JUCE_USE_WEBP=0)
-    target_link_libraries(wildband_plugin_check PRIVATE juce::juce_audio_utils "-framework AudioToolbox" juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+    target_link_libraries(wildband_plugin_check PRIVATE wildband_rings juce::juce_audio_utils "-framework AudioToolbox" juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
 endif()
 
 # ---- RECEIVE authorisation under concurrency: the real plugin processor, in process (docs/p1/PLUGIN-RECEIVE.md). No network.
@@ -158,6 +158,15 @@ wildband_identify(wildband_depth_check)
 target_compile_definitions(wildband_depth_check PRIVATE ${WILDBAND_DEFS} JUCE_MODAL_LOOPS_PERMITTED=1 JUCE_APPLICATION_NAME_STRING="WILDBAND" JUCE_APPLICATION_VERSION_STRING="${PROJECT_VERSION}")
 set_source_files_properties(tools/DepthCheck.cpp PROPERTIES COMPILE_OPTIONS "-fno-access-control;-w")    # this file only: on JUCE it changes what the text cache compares
 target_link_libraries(wildband_depth_check PRIVATE juce::juce_audio_utils "-framework AudioToolbox" "-framework AVFoundation" "-framework CoreAudio" juce::juce_recommended_config_flags)
+
+# ---- RP-12: the standalone loads settings saved before Rings (docs/p1/RINGS-R5.md). Shows no window; not built by default.
+juce_add_gui_app(wildband_settings_check PRODUCT_NAME wildband_settings_check)
+set_target_properties(wildband_settings_check PROPERTIES EXCLUDE_FROM_ALL TRUE)
+target_sources(wildband_settings_check PRIVATE tools/SettingsCheck.cpp src/Radio.cpp src/MicPermission.mm src/AudioIO.cpp)
+wildband_identify(wildband_settings_check)
+target_compile_definitions(wildband_settings_check PRIVATE ${WILDBAND_DEFS} JUCE_MODAL_LOOPS_PERMITTED=1 JUCE_APPLICATION_NAME_STRING="WILDBAND" JUCE_APPLICATION_VERSION_STRING="${PROJECT_VERSION}")
+set_source_files_properties(tools/SettingsCheck.cpp PROPERTIES COMPILE_OPTIONS "-fno-access-control;-w")
+target_link_libraries(wildband_settings_check PRIVATE juce::juce_audio_utils "-framework AudioToolbox" "-framework AVFoundation" "-framework CoreAudio" juce::juce_recommended_config_flags)
 
 # ---- G1 evidence tool: the real receiver, no audio device
 juce_add_console_app(wildband_radio_probe PRODUCT_NAME wildband_radio_probe)
@@ -190,7 +199,7 @@ endif()
 # ---- engine tests: no JUCE
 add_executable(wildband_tests tests/Tests.cpp)
 target_compile_options(wildband_tests PRIVATE -Wall -Wextra)
-foreach(target wildband_tests wildband_voice_lab wildband_tuner_check wildband_depth_check wildband_room WILDBAND)      # (the plugin and the RECEIVE check above)
+foreach(target wildband_tests wildband_voice_lab wildband_tuner_check wildband_depth_check wildband_settings_check wildband_room WILDBAND)      # (the plugin and the RECEIVE check above)
     target_link_libraries(${target} PRIVATE wildband_rings)
 endforeach()
 enable_testing()

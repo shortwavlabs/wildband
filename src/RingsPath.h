@@ -10,7 +10,7 @@
 #include <utility>
 
 #include "Resampler.h"
-#include "RingsVoice.h"
+#include "RingsModels.h"
 
 namespace wildband
 {
@@ -68,7 +68,7 @@ public:
     }
 
 private:
-    RingsVoice voice;
+    RingsModels voice;
     Resampler<1> in;
     Resampler<2> out;
     std::vector<Params> told;

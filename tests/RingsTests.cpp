@@ -126,7 +126,7 @@ static std::string num (double v, int places = 2) { char b[40]; std::snprintf (b
 static double rmsOf (const Buf& x, size_t from = 0) { double s = 0; for (size_t i = from; i < x.size(); ++i) s += (double) x[i] * x[i]; return std::sqrt (s / (double) std::max<size_t> (1, x.size() - from)); }
 static double db (double r) { return 20.0 * std::log10 (r + 1.0e-15); }
 using Path = RingsPath;
-static void noisy (Path& p) { p.voice.part->set_bypass (true); }      // Rings hands its input to its outputs (upstream's own bypass): the path alone
+static void noisy (Path& p) { for (auto& v : p.voice.voice) v.part->set_bypass (true); }      // Rings hands its input to its outputs (upstream's own bypass): the path alone
 struct Stereo { Buf l, r; };
 static Stereo through (Path& path, const Buf& x, const RingsVoice::Params& p)
 {
@@ -724,7 +724,7 @@ static void alignment()      // RP-05
                 sounded = sounded && rmsOf (l) > 1.0e-4;
                 e.process (loud.data(), loud.data(), loud.data(), l.data(), r.data(), 300, ringsControls (to % 3, to / 3));      // mid-change
                 e.panic();
-                for (int k = 0; k < 8; ++k) { e.process (quiet.data(), quiet.data(), quiet.data(), l.data(), r.data(), 2048, ringsControls (to % 3, to / 3)); for (float v : l) silent = silent && v == 0.0f; for (float v : r) silent = silent && v == 0.0f; }
+                for (int k = 0; k < 8; ++k) { e.process (quiet.data(), quiet.data(), quiet.data(), l.data(), r.data(), 2048, ringsControls ((to + k / 3) % 3, to / 3)); for (float v : l) silent = silent && v == 0.0f; for (float v : r) silent = silent && v == 0.0f; }
             }
         check (silent && sounded, who + "PANIC in the middle of each of the 81 changes of model and DISSOLVE, silence in: exact silence out");
         {   // and reset gives the path of a new one: nothing of what came before
@@ -749,6 +749,112 @@ static void alignment()      // RP-05
             malloc_logger = nullptr; during = allocs.load(); });
         t.join();
         check (during == 0, num (fs / 1000.0, 1) + " kHz: " + std::to_string (during) + " allocations in 3000 blocks with model and DISSOLVE changes and PANIC");
+    }
+}
+
+// =====================================================================================================================
+// R5: switching the model keeps what is ringing (RP-08)
+static float steepest (const Buf& x, size_t from, size_t to) { float s = 0; for (size_t i = std::max<size_t> (1, from); i < std::min (to, x.size()); ++i) s = std::max (s, std::abs (x[i] - x[i - 1])); return s; }
+static double levelDb (const Stereo& y, size_t from, size_t to) { double e = 0; for (size_t i = from; i < to && i < y.l.size(); ++i) e += (double) y.l[i] * y.l[i] + (double) y.r[i] * y.r[i]; return 10.0 * std::log10 (e / (double) (2 * (to - from)) + 1e-20); }
+/** 48 kHz. `plan (i)`: the model at sample i. */
+static Stereo switched (const Buf& x, RingsVoice::Params p, const std::function<int (size_t)>& plan, Path* keep = nullptr)
+{
+    Path own;
+    Path& path = keep != nullptr ? *keep : own;
+    path.prepare (48000.0);
+    Stereo y { Buf (x.size()), Buf (x.size()) };
+    for (size_t i = 0; i < x.size(); ++i) { p.model = plan (i); path.process (x[i], y.l[i], y.r[i], p); }
+    return y;
+}
+static void modelSwitching()
+{
+    std::printf ("RP-08 switching the model\n");
+    const size_t s = 48000;
+    const auto ringing = params (0, 48.0f, 0.4f, 0.7f, 0.7f, 0.3f);
+    {   // while ringing with nothing coming in: no step, and the tail goes on, until it rests 60 dB down
+        auto brief = ringing;
+        brief.damping = 0.45f;
+        for (int from = 0; from < 3; ++from)
+            for (int to = 0; to < 3; ++to)
+            {
+                if (from == to) continue;
+                Buf x = noiseBuf (s * 9, 0.3f, 31);
+                std::fill (x.begin() + (long) s, x.end(), 0.0f);
+                const size_t at = s + 4801;                           // 0.1 s after the input ends
+                const auto kept = switched (x, brief, [=] (size_t) { return from; }), y = switched (x, brief, [=] (size_t i) { return i < at ? from : to; });
+                const float step = std::max (steepest (y.l, at, at + 4800), steepest (y.r, at, at + 4800)), was = std::max (steepest (kept.l, at, at + 4800), steepest (kept.r, at, at + 4800));
+                double off = 0, until = 0, down = 0;
+                for (size_t w = at + 480; w + 4800 < x.size(); w += 4800) { down = levelDb (kept, w, w + 4800) - levelDb (kept, at - 4800, at); if (down < -55.0) break; off = std::max (off, std::abs (levelDb (y, w, w + 4800) - levelDb (kept, w, w + 4800))); until = (double) (w + 4800 - at) / s; }
+                const std::string who = std::string (kModels[from]) + " to " + kModels[to] + ": ";
+                check (step < was + 0.03f, who + "steepest sample step " + num (step, 4) + " (without the switch " + num (was, 4) + ")");
+                check (off < 1.0 && until > 0.3 && (down < -55.0 || until > 7.5), who + "the old tail within " + num (off, 3) + " dB of itself without the switch, for " + num (until, 1) + " s, down to " + num (down, 1) + " dB");
+            }
+    }
+    {   // while a broadcast plays, all six pairs: exactly one engine left to its excitation fading out over 10 ms, plus one whose excitation fades in. Nothing else, so no step.
+        // (Steps against a tone, and a switch every 50 ms: RP-08 in Tests.cpp. The steepest step of two loud, noisy sounds together says nothing: docs/p1/RINGS-R5.md)
+        const auto x = broadcastLike (s * 3, 33);
+        const size_t at = s + 1234;
+        for (int from = 0; from < 3; ++from)
+            for (int to = 0; to < 3; ++to)
+            {
+                if (from == to) continue;
+                const auto y = switched (x, ringing, [=] (size_t i) { return i < at ? from : to; });
+                RingsVoice left, taken;
+                auto p = ringing, q = ringing;
+                p.model = from; q.model = to;
+                size_t differ = 0;
+                double energy = 0;
+                for (size_t i = 0; i < 2 * s; ++i)
+                {
+                    const float e = i < at ? 0.0f : i >= at + 480 ? 1.0f : 0.5f * (1.0f + std::cos (3.14159265358979f * (float) (480 - (i - at)) / 480.0f));
+                    float l, r, l2 = 0.0f, r2 = 0.0f;
+                    left.process (i < at ? x[i] : (1.0f - e) * x[i], l, r, p);
+                    if (i >= at) taken.process (e * x[i], l2, r2, q);
+                    differ += i < at ? y.l[i] != l : y.l[i] != l2 + l;
+                    energy += (double) l2 * l2;
+                }
+                check (differ == 0 && energy > 1.0, std::string (kModels[from]) + " to " + kModels[to] + " while a broadcast plays: the two engines and nothing else, for a second (" + std::to_string (differ) + " samples differ)");
+            }
+    }
+    {   // a tail that outlasts 8 s is faded over one, not cut
+        auto p = ringing;
+        p.damping = 1.0f; p.note = 36.0f;
+        Buf x = noiseBuf (s * 11, 0.3f, 35);
+        std::fill (x.begin() + (long) s, x.end(), 0.0f);
+        const auto kept = switched (x, p, [] (size_t) { return 1; }), y = switched (x, p, [=] (size_t i) { return i < s ? 1 : 0; });
+        const size_t end = s + 9 * s;
+        const double at8 = levelDb (kept, s + 8 * s, s + 8 * s + 4800);
+        check (at8 > levelDb (kept, s - 4800, s) - 60.0, "the tail used here does outlast 8 s (" + num (at8 - levelDb (kept, s - 4800, s), 1) + " dB)");
+        double off = 0;
+        for (size_t w = s + 960; w + 4800 <= s + 8 * s; w += 4800) off = std::max (off, std::abs (levelDb (y, w, w + 4800) - levelDb (kept, w, w + 4800)));
+        check (off < 1.0, "for 8 s it is within " + num (off, 3) + " dB of itself without the switch");
+        const double half = levelDb (y, s + 8 * s + s / 2 - 1200, s + 8 * s + s / 2 + 1200) - levelDb (kept, s + 8 * s + s / 2 - 1200, s + 8 * s + s / 2 + 1200);
+        check (std::abs (half + 6.0) < 1.0, "half way through the second it is " + num (half, 2) + " dB (a raised cosine is -6)");
+        check (levelDb (y, end + 100, x.size()) < -190.0, "after it, nothing: " + num (levelDb (y, end + 100, x.size()), 0) + " dB");
+        check (steepest (y.l, s + 8 * s - 100, x.size()) < steepest (kept.l, s + 8 * s - 100, x.size()) + 0.001f, "without a step");
+    }
+    {   // switches closer together than the tail: the newest tail is kept, the older fades in 20 ms
+        auto p = ringing;
+        p.damping = 0.9f;
+        Buf x = noiseBuf (s * 3, 0.3f, 37);
+        std::fill (x.begin() + (long) s, x.end(), 0.0f);              // only the first model is ever excited
+        const size_t first = s + 480, second = first + s / 2;
+        const auto kept = switched (x, p, [] (size_t) { return 1; }), y = switched (x, p, [=] (size_t i) { return i < first ? 1 : i < second ? 0 : 2; });
+        check (levelDb (y, second - 2400, second) > levelDb (kept, second - 2400, second) - 1.0, "before the second switch the first tail is there");
+        check (levelDb (y, second + 960 + 24 + 2, second + 960 + 4800) < -190.0, "20 ms after the second switch it is gone (" + num (levelDb (y, second + 960 + 26, second + 960 + 4800), 0) + " dB)");
+        check (steepest (y.l, second - 10, second + 1200) < steepest (kept.l, second - 10, second + 1200) + 0.001f, "without a step");
+    }
+    {   // a switch that has come to rest leaves the engine as a new one would be
+        Path used;
+        Buf x = noiseBuf (s * 2, 0.3f, 39);
+        std::fill (x.begin() + (long) s / 2, x.end(), 0.0f);
+        auto p = params (0, 60.0f, 0.3f, 0.6f, 0.05f, 0.3f);          // a short tail
+        Buf again = x;
+        again.insert (again.end(), x.begin(), x.end());
+        const auto y = switched (again, p, [=] (size_t i) { return i < x.size() ? 2 : 0; }), fresh = switched (x, p, [] (size_t) { return 0; });
+        size_t differ = 0;
+        for (size_t i = 960; i < x.size(); ++i) differ += std::abs (y.l[x.size() + i] - fresh.l[i]) > 0.02f * 0.3f;
+        check (differ < x.size() / 50, "after the crossfade of the excitation the new model sounds as it does alone (" + std::to_string (differ) + " samples apart)");
     }
 }
 
@@ -846,6 +952,7 @@ int main (int argc, char** argv)
     blockInvariance();
     alignment();
     controlTiming();
+    modelSwitching();
     cost();
     std::printf ("%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;

@@ -1,0 +1,28 @@
+P1-R R5, RP-08 red: the gate file against one engine (p1/r4-engine's RingsPath), first version of the gates. 2026-11-30.
+
+RP-08 switching the model
+  pass  modal to sympathetic: steepest sample step 0.1682 (without the switch 0.1892)
+  FAIL  modal to sympathetic: the old tail within 174.268 dB of itself without the switch, for 3.8 s
+  pass  modal to string: steepest sample step 0.1682 (without the switch 0.1892)
+  FAIL  modal to string: the old tail within 174.268 dB of itself without the switch, for 3.8 s
+  FAIL  sympathetic to modal: steepest sample step 0.1058 (without the switch 0.0368)
+  FAIL  sympathetic to modal: the old tail within 181.889 dB of itself without the switch, for 3.8 s
+  FAIL  sympathetic to string: steepest sample step 0.1058 (without the switch 0.0368)
+  FAIL  sympathetic to string: the old tail within 56.827 dB of itself without the switch, for 3.8 s
+  FAIL  string to modal: steepest sample step 0.1653 (without the switch 0.0138)
+  FAIL  string to modal: the old tail within 178.256 dB of itself without the switch, for 3.8 s
+  FAIL  string to sympathetic: steepest sample step 0.1653 (without the switch 0.0138)
+  FAIL  string to sympathetic: the old tail within 24.039 dB of itself without the switch, for 3.8 s
+  FAIL  broadcast, the six pairs: steepest step 0.6732 (steady 0.6409)
+  FAIL  broadcast, a switch every 50 ms for 12 s: steepest step 0.7381
+  pass  the tail used here does outlast 8 s (-5.6 dB)
+  FAIL  for 8 s it is within 53.304 dB of itself without the switch
+  FAIL  half way through the second it is -54.06 dB (a raised cosine is -6)
+  FAIL  after it, nothing: -76 dB
+  pass  without a step
+  FAIL  before the second switch the first tail is there
+  FAIL  20 ms after the second switch it is gone (-48 dB)
+  pass  without a step
+  pass  after the crossfade of the excitation the new model sounds as it does alone (0 samples apart)
+
+And in wildband_tests, the same: 4 of 4 'RP-08 switching the model under a tone' fail (step 0.048 to 0.072, limit 0.03).
