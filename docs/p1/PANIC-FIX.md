@@ -87,3 +87,13 @@ Run 2026-12-01 on this branch before any product change (product source identica
   - CC 120 arms it in the audio block of the event, before that block is rendered, and resets the engine there. The revocation follows at the timer's pass, however late.
 - A request for another station (a retune) or a restart at a new sample rate is not a request for no station, so it does not end the silence. A sample-rate restart *with* no station is one: the receiver stays idle.
 - The standalone never arms it.
+
+**Made (commit `85e8382`, 24 lines in `src/`).**
+
+- `Radio::hush()` records the receiver's current generation as the one to silence.
+- `Radio::read()` then fills its output with zeros and holds the tuner-static gap at zero. When the gain has reached zero and a request for no station has been made at that generation or later, it clears the hush, by compare-exchange, so a newer hush is kept.
+- `request()` and `setOutputRate()` record the latest generation that asks for no station.
+- The plug-in's `panic()` hushes before it revokes. `processBlock` hushes and sets the engine's PANIC flag when the block's MIDI holds CC 120, before rendering it.
+- Audio thread: atomic loads and stores, one compare-exchange and `std::fill` on the buffers it was given. No allocation, lock or wait.
+
+**Correction to the registration (R6).** The registration said R6 is also checked "by the existing allocation runs". Those (`tests/Tests.cpp`) cover `Engine::process` only: not `Radio::read`, and not the plug-in's `processBlock`. So, after the registration and disclosed here, `wildband_panic_check` gained a count of heap allocations on the plug-in hosts' audio threads inside `processBlock`, over its whole run, with that gate's instrument and a positive control. Reading the change remains the evidence for locks and waits.

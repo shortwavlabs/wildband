@@ -25,6 +25,18 @@ struct Tally { int cases = 0, sounded = 0, inconclusive = 0; };
 std::map<juce::String, Tally> tally;     // per group: cases, cases that were not silent with the station heard, inconclusive ones
 
 double nowMs() { return juce::Time::getMillisecondCounterHiRes(); }
+
+// R6, added after the registration (disclosed in docs/p1/PANIC-FIX.md): heap allocations on the audio thread inside the
+// plug-in's processBlock, counted over the whole run, with the instrument of tests/Tests.cpp's allocation gate.
+using MallocLogger = void (uint32_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uint32_t);
+extern "C" MallocLogger* malloc_logger;
+std::atomic<int> audioAllocs { 0 }, allocControl { -1 };
+std::atomic<bool> counting { false };
+pthread_t audioThread {};
+void countAllocs (uint32_t type, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uint32_t)
+{
+    if ((type & 2) != 0 && counting.load (std::memory_order_relaxed) && pthread_equal (pthread_self(), audioThread)) ++audioAllocs;
+}
 void pumpOnce() { juce::MessageManager::getInstance()->runDispatchLoopUntil (1); }
 void pump (double seconds) { const double until = nowMs() + seconds * 1000.0; do pumpOnce(); while (nowMs() < until); }
 
@@ -76,6 +88,14 @@ struct Host
     {
         juce::AudioBuffer<float> buffer (2, n);
         juce::MidiBuffer midi;
+        if (bare == nullptr) audioThread = pthread_self();   // one plug-in host runs at a time
+        if (bare == nullptr && allocControl.load() < 0)       // the counter's positive control, once
+        {
+            counting = true;
+            { void* volatile q = std::malloc (64); std::free (q); }
+            counting = false;
+            allocControl = audioAllocs.exchange (0);
+        }
         double t0 = nowMs();
         for (int64_t b = 0; running.load(); ++b)
         {
@@ -84,7 +104,12 @@ struct Host
             begun = b + 1;                                                   // block b begins
             buffer.clear();
             if (bare != nullptr) bare->renderForHost (buffer.getArrayOfWritePointers(), 2, n);
-            else p.processBlock (buffer, midi);
+            else
+            {
+                counting = true;
+                p.processBlock (buffer, midi);
+                counting = false;
+            }
             const auto size = (int64_t) ringL.size();
             for (int i = 0; i < n; ++i)
             {
@@ -316,6 +341,7 @@ int main (int argc, char** argv)
     const auto stations = juce::StringArray::fromTokens (env != nullptr ? env : "", ",", "");
     if (stations.size() < 4) { std::printf ("WILDBAND_TEST_STATIONS is not set: run tools/run_panic_check.sh\n"); return 2; }
     std::printf ("PANIC in the plug-in (docs/p1/PANIC-FIX.md), build " WILDBAND_BUILD_COMMIT "\n");
+    malloc_logger = countAllocs;
 
     if (wanted ("PX-10")) standalone (stations[0]);
     {
@@ -362,6 +388,9 @@ int main (int argc, char** argv)
                 }
         }
 
+    malloc_logger = nullptr;
+    check (allocControl.load() > 0 && audioAllocs.load() == 0, "R6 (added after the registration) heap allocations on the plug-in hosts' audio threads inside processBlock, over the whole run: "
+                                                              + juce::String (audioAllocs.load()) + " (the counter's positive control saw " + juce::String (allocControl.load()) + ")");
     for (const auto& [group, t] : tally)
         std::printf ("%s: %d cases, %d not silent with the station heard, %d inconclusive\n", group.toRawUTF8(), t.cases, t.sounded, t.inconclusive);
     std::printf ("%d checks, %d failed\n", checks, failures);
