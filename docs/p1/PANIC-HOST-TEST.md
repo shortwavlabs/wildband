@@ -1,6 +1,6 @@
 # PANIC correction — installation, rollback and the owner's focused host test
 
-**For the candidate in `auditions/p1r-panic`.** Its commit is in `COMMIT` there, and its files are listed in `SHA256SUMS`. It is the PANIC correction of PR #40 ([what and why](PANIC-FIX.md)), built from clean sources. **Nothing here is installed until the owner authorizes it.**
+**For the candidate in `auditions/p1r-panic`.** Its commit is in `COMMIT` there, and its files are listed in `SHA256SUMS`. It is the PANIC correction of PR #40 ([what and why](PANIC-FIX.md)), built from clean sources. **Installed for development on 2026-12-01, with the owner's authorization.** Steps 1 to 4 are done, and every check passed ([record](evidence/panic-installed-9a78854.txt)). What is left is section 5, the owner's test.
 
 Everything below runs from inside `auditions/p1r-panic`, with Logic and Live closed until step 5.
 
@@ -67,10 +67,10 @@ tools/run_panic_check.sh --hosted $HOME/Library/Audio/Plug-Ins/VST3/WILDBAND.vst
 | P3 | **PANIC during retuning.** Move TUNE to another station and press PANIC within a second, during the static. | Silence: no static, no old or new station. RECEIVE off. | | |
 | P4 | **Repeated PANIC.** Press PANIC three times quickly, then send CC 120. | Silence throughout; nothing stuck or crashing. | | |
 | P5 | **RECEIVE again.** After any of the above, press RECEIVE. | The station under TUNE returns within about 2 s, and sounds as before. | | |
-| P6 | **Real-time recording through the DAW.** **Logic:** set WILDBAND's output to Bus 1, then record 30 s on an audio track whose input is Bus 1. **Live:** record onto an audio track with *Audio From* set to WILDBAND (Post FX) or to *Resampling*, *Monitor* Off. During the take, retune once, press PANIC, then RECEIVE. | The recording holds the whole performance, continuously: the station, the retune, the silence from PANIC, and the station returning. No gaps or dropouts you did not play. | | |
-| P7 | **Logic only:** File ▸ Bounce ▸ Project or Section with **Mode: Realtime**, over a part where the station plays. | The bounce contains the station (an offline bounce would not: expected, documented). | | — |
+| P6 | **Real-time recording through the DAW's own routing** (a recording, not a bounce). **Logic:** set WILDBAND's output to Bus 1, then record 30 s on an audio track whose input is Bus 1. **Live:** record 30 s onto an audio track with *Audio From* set to WILDBAND (Post FX) or to *Resampling*, *Monitor* Off. During the take: retune once, press PANIC, then RECEIVE. **Then disable WILDBAND and play the recording back.** Logic: bypass the plug-in or mute its channel strip. Live: switch the device or its track off. | Played back with WILDBAND disabled, the recorded track holds the whole performance, continuously: the station, the retune, the silence from PANIC, and the station returning. No gaps you did not play. The performance was captured as ordinary DAW audio. | | |
+| P7 | **Logic only, and separate from P6: a Realtime bounce.** File ▸ Bounce ▸ Project or Section, **Mode: Realtime**, over a part where the station plays. | The bounce contains the station. **If it does not** (silence, or no station), write down what Logic did: whether it stopped or restarted playback first, whether WILDBAND's panel showed RECEIVE off or "waiting for the host" afterwards, and the bounce's length. That is a host-lifecycle finding to document; it does not change P6's result. | | — |
 
-Write down the host versions as shown, the interface, and anything surprising. A crash: which row, and keep the report.
+P6 and P7 are judged separately: the recording workflow (P6) stands on its own result whatever the Realtime bounce does. Write down the host versions as shown, the interface, and anything surprising. A crash: which row, and keep the report.
 
 ## Rollback, at any time
 

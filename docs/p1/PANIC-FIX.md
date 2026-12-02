@@ -183,7 +183,7 @@ Record: [evidence/panic-candidate-9a78854.txt](evidence/panic-candidate-9a78854.
 - **Sealed:**
   - 102 files listed in `SHA256SUMS`. That manifest's own digest is `2e7f18a6…`.
   - The AU `e9f869f4…`, the VST3 `2fc6dcd2…` and the app `fcd20ab7…`. Each carries the commit and passes `codesign --verify --deep --strict`.
-- **Not installed.**
+- **Installed for development on 2026-12-01**, with the owner's authorization: the sealed AU and VST3, byte-identical to the folder. [Record](evidence/panic-installed-9a78854.txt).
 
 Run from inside the folder, with its own programs, scripts and fixtures. The checksums were verified before and after. Every check passes:
 
@@ -204,6 +204,9 @@ Run from inside the folder, with its own programs, scripts and fixtures. The che
 
 The `9a1bb13` candidate and the W3 rollback assets are unchanged.
 
-**Remaining:**
-- Strict `auval` on the installed AU, after the owner authorizes installation.
-- The owner's focused Logic and Live test, rows P1 to P7 of [PANIC-HOST-TEST.md](PANIC-HOST-TEST.md).
+**Installed checks, 2026-12-01:**
+- strict `auval` succeeded, with no warning;
+- RECEIVE under concurrency 38, lifecycle 52, and RX-21 (`auval` made no connection);
+- PANIC through the installed AU and VST3: 48/48.
+
+**Remaining:** the owner's focused Logic and Live test, rows P1 to P7 of [PANIC-HOST-TEST.md](PANIC-HOST-TEST.md). Then #40's final review.
