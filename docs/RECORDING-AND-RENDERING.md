@@ -88,15 +88,21 @@ Production design is P4's (after the control-contract review). Until then, a min
 
 **Question:** can WILDBAND ask a host to render in real time, does a host create a new instance for a real-time bounce, and how does RECEIVE behave there? This is research, not a mechanism. Plug-in-format wrappers are not modified, and no host-specific workaround is added, without review. A mechanism is not assumed to work because a specification mentions it.
 
-**Documented (read 2026-12-01, not measured):**
+**Documented (read 2026-12-01, not measured).** Search scope, all of it:
+- the pinned JUCE 9.0.5 tree (commit `d60b7a7803`): its AU, AUv3 and VST3 wrappers, and the VST3 SDK interfaces bundled with it (`ivstaudioprocessor.h`, `ivstcomponent.h`);
+- Apple's Logic Pro guide, Ableton's help and the JUCE forum;
+- four web searches.
+
+"Not found" means not found there; it is not proof of absence.
 
 - **Audio Unit.**
   - The host tells the plug-in that it renders offline: `kAudioUnitProperty_OfflineRender`, and `renderingOffline` for AUv3.
   - Both are set by the host. No plug-in-to-host property declaring "requires real time" was found in Apple's documentation.
-  - JUCE maps the property to `isNonRealtime()`.
+  - JUCE's AU wrapper (`juce_audio_plugin_client_AU_1.mm`) answers that property, and its AUv3 wrapper `setRenderingOffline`. Both map it to `setNonRealtime()`, so the plug-in reads it as `isNonRealtime()`. Neither wrapper offers anything the other way.
 - **VST3.**
   - The host sets `ProcessSetup::processMode` (kRealtime, kPrefetch, kOffline) through `setupProcessing`. Again host to plug-in; no declaration the other way was found.
-  - JUCE maps it to `isNonRealtime()`.
+  - JUCE's VST3 wrapper sets `isNonRealtime()` from `processMode == kOffline`, both at `setupProcessing` and on every `process` call.
+  - In the bundled interfaces the process mode is something the host supplies. Nothing there lets a plug-in ask for a mode.
 - **Logic Pro.**
   - Bounce Project or Section has Automatic, Offline and Realtime modes. Automatic chooses real time "depending on whether channels contain plug-ins requiring a realtime bounce".
   - Apple names external instruments, the I/O plug-in, external inserts, MIDI tracks and inputs. Nothing found says how a third-party Audio Unit could be one of them.
