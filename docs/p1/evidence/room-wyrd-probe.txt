@@ -78,3 +78,40 @@ int main()
                  sizeof (TimeFilterExperiment) + TimeFilterExperiment::kMaxDelaySamples * sizeof (float) + (32768 + 24576 + 16384) * sizeof (float),
                  sizeof (WyrdAmbientReverb) + (4 * 32768 + 2 * 65536 + 2 * 262144) * sizeof (float));
 }
+
+Added 2026-12-01, after the review asked: does the delay sustain itself at high ABSORB? (time 0.4, filter 0.6, 48 kHz; 2 s of noise, then 40 s of silence; RMS per 5 s)
+ABSORB 0.60 DECAY 0.80 (its noise peaks at -72.4 dBFS): RMS per 5 s after the input stops: -39.8 -84.0 -83.9 -83.9 -84.0 -84.0 -84.0 -84.0
+ABSORB 0.60 DECAY 0.90 (its noise peaks at -70.4 dBFS): RMS per 5 s after the input stops: -38.1 -65.8 -81.0 -81.9 -81.9 -82.0 -82.0 -81.9
+ABSORB 0.60 DECAY 1.00 (its noise peaks at -68.6 dBFS): RMS per 5 s after the input stops: -38.5 -59.6 -75.2 -80.0 -80.0 -79.8 -79.8 -79.9
+ABSORB 0.85 DECAY 0.80 (its noise peaks at -75.4 dBFS): RMS per 5 s after the input stops: -39.0 -70.8 -85.6 -86.4 -86.4 -86.3 -86.5 -86.4
+ABSORB 0.85 DECAY 0.90 (its noise peaks at -73.4 dBFS): RMS per 5 s after the input stops: -38.6 -64.9 -79.6 -83.6 -84.2 -84.4 -84.4 -84.1
+ABSORB 0.85 DECAY 1.00 (its noise peaks at -71.7 dBFS): RMS per 5 s after the input stops: -12.3 -6.3 -6.2 -6.3 -6.4 -6.3 -6.2 -6.2
+ABSORB 1.00 DECAY 0.80 (its noise peaks at -77.9 dBFS): RMS per 5 s after the input stops: -6.7 -4.5 -4.5 -4.6 -4.6 -4.6 -4.5 -4.5
+ABSORB 1.00 DECAY 0.90 (its noise peaks at -75.9 dBFS): RMS per 5 s after the input stops: -1.8 -1.8 -1.8 -1.8 -1.8 -1.8 -1.8 -1.8
+ABSORB 1.00 DECAY 1.00 (its noise peaks at -74.2 dBFS): RMS per 5 s after the input stops: -1.5 -1.5 -1.4 -1.5 -1.5 -1.5 -1.5 -1.5
+
+Probe source:
+// Read-only probe (vcv-tapestry 48517c8): does TimeFilterExperiment sustain itself at full ABSORB? 2 s of noise, then 40 s of silence; RMS per 5 s and the injected noise's own peak.
+#include "dsp/wyrd-dsp.h"
+#include <cstdio>
+#include <random>
+using namespace shortwav::wyrd;
+int main()
+{
+    std::mt19937 g (7); std::uniform_real_distribution<float> u (-1.f, 1.f);
+    const float fs = 48000.f;
+    for (float absorb : { 0.6f, 0.85f, 1.0f }) for (float decay : { 0.8f, 0.9f, 1.0f })
+    {
+        auto tf = std::make_unique<TimeFilterExperiment>();
+        std::printf ("ABSORB %.2f DECAY %.2f (its noise peaks at %.1f dBFS): RMS per 5 s after the input stops:", absorb, decay, 20.f * std::log10 ((0.000015f + 0.00042f * decay * decay) * (1.45f - absorb)));
+        double acc = 0; int n = 0;
+        for (int i = 0; i < (int) fs * 42; ++i)
+        {
+            const float x = i < (int) fs * 2 ? 0.3f * u (g) : 0.f;
+            const float y = tf->process (x, 0.f, 0.4f, 0.f, decay, 0.6f, absorb, fs).wet;
+            if (i >= (int) fs * 2) { acc += (double) y * y; if (++n == (int) fs * 5) { std::printf (" %.1f", 10.0 * std::log10 (acc / n + 1e-30)); acc = 0; n = 0; } }
+        }
+        std::printf ("\n");
+    }
+}
+
