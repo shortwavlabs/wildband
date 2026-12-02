@@ -91,3 +91,23 @@ The latency contract (24, 102, 191, 208, 416 samples) and the bit parity stay. R
 Proposed for other rates (not in the decision): candidate C below 48 kHz, candidate A above; reported, not gated.
 
 **Not the same thing:** the clip's intrinsic aliasing is not a conversion product and is not under these limits. It belongs to the gain-staging investigation of R7 ([plan](RINGS-PRODUCTION-PLAN.md)).
+
+## Implemented and requalified (R7, after the owner's listening of 2026-11-30)
+
+`Resampler::centreOf`: 0.475 of the lower rate at 44.1 kHz, 0.4652 where the lower rate is 48 kHz. Nothing else in the path changes; the latencies are 24, 102, 191, 208 and 416 samples as before, and RP-02 (bit-identical at 48 kHz) holds.
+
+| Requalified | Result |
+|---|---|
+| RP-03, accepted form (at or below 20 kHz) | −94.5 dB at 44.1 kHz, −97.1 dB or better above: met |
+| RP-03, as first registered | Met at 88.2, 96 and 192 kHz (−95.7 dB above 20 kHz too). At 44.1 kHz one point of the 250 Hz sweep is still above −80 (−44 dB on the 125 Hz sweep, from Rings' own 22.25 kHz): **not met there**, as decided |
+| RP-03, pitch, decay, spectrum | Unchanged: 0.007 cents, 0.11 %, 0.22 dB at worst |
+| RP-05 | Reported latency to within 0.0000 samples of Rings' path, 5 rates; alignment, transitions and PANIC as before |
+| Full-band response | [figures](evidence/r7-resampler-response.txt): flat to 19.5 kHz at 44.1 kHz, −0.49 dB at 20; −0.09 dB at 21 kHz at the higher rates |
+| RP-21 on the pilot set (clip, −25 / −8.8 / +5.6 dBFS RMS) | 44.1 kHz −129.2 / −101.3 / −86.8; 88.2 and up −137.9 / −117.4 / −101.9: met |
+| **RP-21 on the registered independent set** ([red](evidence/rp21-gate-red.txt), [now](evidence/rp21-gate.txt)) | 36 lines. Before the change 6 fail, the clip alone by up to 14 dB. **Now 35 pass and one does not:** DISSOLVE alone, 44.1 kHz, default drive, 2 of 6144 cases |
+| Connected (DISSOLVE nowhere, half and half; 5 rates; default and LEVEL 1.0) | All pass: −99.9 dB at worst at default drive, −95.0 at LEVEL 1.0 (both 44.1 or 88.2 kHz, half and half). At 48 kHz there is no converter and no product; at 192 kHz with DISSOLVE nowhere every product is under the arithmetic floor |
+
+**The one that does not.** Modal, note 72, structure 0.60, position **0.50**, pink noise, right channel: the silent place, so the reference is near-silent and the absolute limit of −150 dBFS applies; the product is −146.6 dBFS. It is inaudible by any measure and it is a failure of the frozen criterion, so it is recorded as one. It occurs only at the modal centre as upstream has
+it; whatever R7 makes of that centre decides whether it can still occur.
+
+Two things the gate does differently from a first reading of its registration, both stricter or forced: the engine's highest note is 84, so note 90 is used for the isolated processors and 78 in the connected engine; and the connected "maximum" is LEVEL 1.0 with FEEDBACK at 0.8 or more.

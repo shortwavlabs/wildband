@@ -3,6 +3,27 @@
 //
 // P1-R acceptance gates that need no JUCE (docs/p1/RINGS-PRODUCTION-PLAN.md): RP-02 ... RP-07, RP-09, RP-22. ctest: wildband_rings_tests.
 // Compiled with -fno-access-control: the gates look inside (Rings' own bypass, the delay), the product has no test hooks.
+#include <vector>
+
+/** RP-21: what leaves the converters, recorded or replaced (per thread). src/RingsPath.h calls it only where this macro is defined, which is here. */
+struct Tap
+{
+    std::vector<float> l48, r48, l, r;      // Rings' own output; what the converter gives the device
+    const std::vector<float>* putL = nullptr; const std::vector<float>* putR = nullptr;
+    size_t at = 0;
+    static Tap*& now() { static thread_local Tap* t = nullptr; return t; }
+    static void native (float a, float b) { if (auto* t = now(); t != nullptr && t->putL == nullptr) { t->l48.push_back (a); t->r48.push_back (b); } }
+    static void device (float& a, float& b)
+    {
+        auto* t = now();
+        if (t == nullptr) return;
+        if (t->putL == nullptr) { t->l.push_back (a); t->r.push_back (b); return; }
+        a = t->at < t->putL->size() ? (*t->putL)[t->at] : 0.0f;
+        b = t->at < t->putR->size() ? (*t->putR)[t->at] : 0.0f;
+        ++t->at;
+    }
+};
+#define WILDBAND_TEST_TAP Tap
 #include "../src/Engine.h"
 
 #include <atomic>
@@ -11,6 +32,7 @@
 #include <cstdlib>
 #include <ctime>
 #include <functional>
+#include <mutex>
 #include <pthread.h>
 #include <random>
 #include <string>
@@ -171,8 +193,11 @@ static void fft (std::vector<Cx>& a, bool inverse = false)
 {
     const size_t n = a.size();
     for (size_t i = 1, j = 0; i < n; ++i) { size_t bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit; if (i < j) std::swap (a[i], a[j]); }
-    std::vector<Cx> w (n / 2);
-    for (size_t i = 0; i < n / 2; ++i) w[i] = std::polar (1.0, (inverse ? 2.0 : -2.0) * 3.14159265358979323846 * (double) i / (double) n);
+    static thread_local std::vector<Cx> tables[2][32];
+    size_t bits = 0;
+    while ((size_t) 1 << bits < n) ++bits;
+    auto& w = tables[inverse ? 1 : 0][bits];
+    if (w.size() != n / 2) { w.resize (n / 2); for (size_t i = 0; i < n / 2; ++i) w[i] = std::polar (1.0, (inverse ? 2.0 : -2.0) * 3.14159265358979323846 * (double) i / (double) n); }
     for (size_t len = 2; len <= n; len <<= 1)
         for (size_t i = 0; i < n; i += len)
             for (size_t k = 0; k < len / 2; ++k) { const Cx u = a[i + k], v = a[i + k + len / 2] * w[k * (n / len)]; a[i + k] = u + v; a[i + k + len / 2] = u - v; }
@@ -781,7 +806,8 @@ static void alignment()      // RP-05
         e->prepare (fs);
         const auto x = noiseBuf (64, 0.4f, 5);
         int during = -1;
-        std::thread t ([&] { Buf l (64), r (64); Controls c = ringsControls(); watched = pthread_self(); allocs = 0; malloc_logger = countAllocs;
+        std::thread t ([&] { Tap::now() = nullptr;      // (the tests' own tap: its first use on a thread allocates, the product has none)
+            Buf l (64), r (64); Controls c = ringsControls(); watched = pthread_self(); allocs = 0; malloc_logger = countAllocs;
             for (int b = 0; b < 3000; ++b) { c.model = (b / 40) % 3; c.dissolve = (b / 90) % 5; c.strum = (b / 70) % 3; c.p[b % kNumParams] = (float) (b % 17) / 16.0f; e->process (x.data(), x.data(), x.data(), l.data(), r.data(), 64, c); if (b % 700 == 699) e->panic(); }
             malloc_logger = nullptr; during = allocs.load(); });
         t.join();
@@ -1238,8 +1264,200 @@ static void filterFigures()
     }
 }
 
+// =====================================================================================================================
+// RP-21, the gate (docs/p1/RP-21-INVESTIGATION.md, "Decided"): -90 dB at default drive, -80 dB at maximum reachable drive, on the set registered
+// there before any run. Reference and near-silence as defined there.
+namespace rp21gate
+{
+constexpr double kDefault = -90.0, kMaximum = -80.0, kQuiet = -60.0, kFloor = -170.0;
+struct Verdict { double worst = -400; int failed = 0, relative = 0, absolute = 0, floor = 0; std::string where; };
+static double power (const Buf& x, double fs) { const size_t skip = std::min (x.size() / 2, (size_t) (0.5 * fs)); return bandPower (Buf (x.begin() + (long) skip, x.end()), fs, 20.0, 19500.0); }
+/** One case: `with` and `without` the converters' products, the same processor's output. */
+struct Case { double reference, product; };
+static Case measured (const Buf& with, const Buf& without, double fs)
+{
+    Buf d (with.size());
+    for (size_t i = 0; i < d.size(); ++i) d[i] = with[i] - without[i];
+    return { 10.0 * std::log10 (power (without, fs) + 1e-40), 10.0 * std::log10 (power (d, fs) + 1e-40) };
+}
+static void judge (Verdict& v, Case c, double limit, const std::string& where)
+{
+    double level;
+    if (c.product < kFloor) { ++v.floor; level = -400; }
+    else if (c.reference >= kQuiet) { ++v.relative; level = c.product - c.reference; }
+    else { ++v.absolute; level = c.product - kQuiet; }              // the absolute limit meets the relative one at -60 dBFS
+    if (level > v.worst) { v.worst = level; v.where = where + (c.reference < kQuiet ? " (near-silent)" : ""); }
+    if (level > limit) ++v.failed;
+}
+static Buf pink (size_t n, unsigned seed) { Buf x (n); std::mt19937 g (seed); std::uniform_real_distribution<float> u (-1.0f, 1.0f); float b[6] = {}; for (auto& v : x) { const float w = u (g); b[0] = 0.99765f * b[0] + w * 0.0990460f; b[1] = 0.963f * b[1] + w * 0.2965164f; b[2] = 0.57f * b[2] + w * 1.0526913f; v = 0.15f * (b[0] + b[1] + b[2] + w * 0.1848f); } return x; }
+static Buf sweepLog (size_t n, double fs) { Buf x (n); double ph = 0; for (size_t i = 0; i < n; ++i) { const double t = (double) i / fs, hz = std::min (0.49 * fs, 20.0 * std::pow (1000.0, t / 4.0)); ph += 2.0 * 3.14159265358979323846 * hz / fs; x[i] = (float) (0.4 * std::sin (ph)); } return x; }
+static Buf impulses (size_t n, double fs) { Buf x (n, 0.0f); for (double t = 0.05; t < (double) n / fs; t += 1.0 / 7.0) x[(size_t) (t * fs)] = 0.9f; return x; }
+static const char* const kSignals[] = { "pink", "sweep", "impulses", "broadcast-like" };
+static Buf signal (int which, size_t n, double fs) { return which == 0 ? pink (n, 71) : which == 1 ? sweepLog (n, fs) : which == 2 ? impulses (n, fs) : broadcastLike (n, 101); }
+static std::vector<RingsVoice::Params> settings (int count)
+{
+    std::mt19937 g (2026);
+    std::uniform_real_distribution<float> u (0.0f, 1.0f);
+    std::vector<RingsVoice::Params> ps;
+    for (int i = 0; i < count; ++i) { const float a = u (g), b = u (g), c = u (g), d = u (g); ps.push_back (params (0, 60.0f, a, b, c, d)); }
+    return ps;
+}
+template <typename F> static void parallel (size_t n, F f) { std::atomic<size_t> next { 0 }; std::vector<std::thread> pool; for (unsigned t = 0; t < std::max (2u, std::thread::hardware_concurrency()); ++t) pool.emplace_back ([&] { for (size_t k; (k = next++) < n;) f (k); }); for (auto& t : pool) t.join(); }
+static Buf cleanOf (const Buf& y48, const Buf& real, int to) { return to < 48000 ? convert (onlyBand (y48, 48000.0, 0.0, 0.5 * to), 48000, to) : onlyBand (real, to, 0.0, 24000.0); }
+
+/** Rings, the converter, and one processor alone: the output clip, or DISSOLVE. `maximum`: the RMS into it at the most the engine reaches. */
+static void isolated (const char* what, bool dissolve, double defaultGain, double maximum)
+{
+    const auto base = settings (64);
+    std::vector<RingsVoice::Params> ps;
+    for (int model = 0; model < 3; ++model) for (float note : { 41.0f, 60.0f, 72.0f, 90.0f }) for (auto p : base) { p.model = model; p.note = note; ps.push_back (p); }
+    const int rates[] = { 44100, 88200, 96000, 192000 };
+    Verdict v[4][2];
+    std::mutex lock;
+    parallel (ps.size() * 4, [&] (size_t k)
+    {
+        const auto& p = ps[k / 4];
+        const int which = (int) (k % 4);
+        const size_t n = which == 1 ? 48000 * 4 : 48000 * 2;
+        const Buf x = signal (which, n, 48000.0);
+        RingsVoice voice;
+        Buf y[2] = { Buf (n), Buf (n) };
+        for (size_t i = 0; i < n; ++i) voice.process (x[i], y[0][i], y[1][i], p);
+        for (int at = 0; at < 4; ++at)
+            for (int ch = 0; ch < 2; ++ch)
+            {
+                const int to = rates[at];
+                const Buf real = convert (y[ch], 48000, to), clean = cleanOf (y[ch], real, to);
+                const double rmsNow = rmsOf (clean, (size_t) (0.5 * to));
+                for (int drive = 0; drive < 2; ++drive)
+                {
+                    const float gain = (float) (drive == 0 ? defaultGain : rmsNow > 1.0e-5 ? std::pow (10.0, maximum / 20.0) / rmsNow : defaultGain);
+                    auto run = [&] (const Buf& in)
+                    {
+                        if (! dissolve) return clipped (in, gain);
+                        Dissolve d;
+                        d.prepare (to);
+                        Dissolve::Params q;
+                        q.time = drive == 0 ? 0.43f : 0.1f; q.dissolve = drive == 0 ? 0.4f : 0.8f; q.spray = drive == 0 ? 0.2f : 0.7f; q.regen = drive == 0 ? 0.52f : 0.95f; q.damp = drive == 0 ? 0.6f : 1.0f; q.drive = 1.0f;
+                        Buf z (in.size());
+                        for (size_t i = 0; i < in.size(); ++i) { float a, b; d.process (gain * in[i], gain * in[i], a, b, q); z[i] = a; }
+                        return z;
+                    };
+                    const Buf a = run (real), b = run (clean);
+                    char where[200];
+                    std::snprintf (where, sizeof where, "%s note %.0f structure %.2f brightness %.2f damping %.2f position %.2f, %s, %s", kModels[p.model], (double) p.note, (double) p.structure, (double) p.brightness, (double) p.damping, (double) p.position, kSignals[which], ch == 0 ? "left" : "right");
+                    const auto c = measured (a, b, to);
+                    const std::lock_guard<std::mutex> g (lock);
+                    judge (v[at][drive], c, drive == 0 ? kDefault : kMaximum, where);
+                }
+            }
+    });
+    for (int at = 0; at < 4; ++at)
+        for (int drive = 0; drive < 2; ++drive)
+        {
+            const auto& q = v[at][drive];
+            char line[500];
+            std::snprintf (line, sizeof line, "RP-21 %s alone, %.1f kHz, %s drive (limit %.0f): worst %.1f dB; %d of %d cases fail (%d relative, %d near-silent, %d at the floor); worst: %s", what, rates[at] / 1000.0, drive == 0 ? "default" : "maximum reachable", drive == 0 ? kDefault : kMaximum,
+                           q.worst, q.failed, q.relative + q.absolute + q.floor, q.relative, q.absolute, q.floor, q.where.c_str());
+            check (q.failed == 0, line);
+        }
+}
+
+/** The engine as it is connected: Rings, DISSOLVE's place, MIX, LEVEL and the clip in one go; the reference is the same engine given Rings' output without alias and image. */
+static void connected (int place)
+{
+    const auto base = settings (16);
+    struct Job { RingsVoice::Params p; int which; };
+    std::vector<Job> jobs;
+    for (int model = 0; model < 3; ++model) for (float note : { 41.0f, 60.0f, 72.0f, 78.0f }) for (auto p : base) for (int which = 0; which < 5; ++which) { p.model = model; p.note = note; jobs.push_back ({ p, which }); }      // (the engine's highest note is 84, a pilot note: 78 stands for 90 here)
+    const int rates[] = { 44100, 48000, 88200, 96000, 192000 };
+    Verdict v[5][2];
+    std::mutex lock;
+    parallel (jobs.size(), [&] (size_t k)
+    {
+        const auto& j = jobs[k];
+        for (int at = 0; at < 5; ++at)
+            for (int drive = 0; drive < 2; ++drive)
+            {
+                const double fs = rates[at];
+                const size_t n = (size_t) (fs * (j.which == 1 ? 4.0 : 2.0)) / 64 * 64;
+                const Buf x = j.which == 4 ? Buf (n, 0.0f) : signal (j.which, n, fs), zero (n, 0.0f);      // 4: tuner static, made by the engine at the device's rate
+                auto controls = [&]
+                {
+                    auto c = ringsControls (j.p.model, place);
+                    c.p[kPitch] = (j.p.note - 36.0f) / 48.0f; c.p[kShape] = j.p.structure; c.p[kTone] = j.p.brightness; c.p[kFeedback] = drive == 0 ? std::min (j.p.damping, 0.55f) : std::max (j.p.damping, 0.8f); c.p[kDrift] = j.p.position;
+                    c.p[kLevel] = drive == 0 ? 0.5f : 1.0f; c.p[kStatic] = 1.0f; c.gap = j.which == 4 ? 1.0f : 0.0f;
+                    return c;
+                };
+                auto run = [&] (Tap& tap, Buf& l, Buf& r)
+                {
+                    Tap::now() = &tap;
+                    Engine e;
+                    e.prepare (fs);
+                    const auto c = controls();
+                    for (size_t i = 0; i < n; i += 64) e.process (x.data() + i, x.data() + i, zero.data() + i, l.data() + i, r.data() + i, 64, c);
+                    Tap::now() = nullptr;
+                };
+                Tap record, replay;
+                Buf a[2] = { Buf (n), Buf (n) }, b[2] = { Buf (n), Buf (n) };
+                run (record, a[0], a[1]);
+                if (rates[at] == 48000) { b[0] = a[0]; b[1] = a[1]; }                 // no converter: the engine never calls the tap (checked below)
+                else
+                {
+                    const Buf cl = cleanOf (record.l48, record.l, rates[at]), cr = cleanOf (record.r48, record.r, rates[at]);
+                    replay.putL = &cl; replay.putR = &cr;
+                    run (replay, b[0], b[1]);
+                }
+                char where[200];
+                std::snprintf (where, sizeof where, "%s note %.0f shape %.2f tone %.2f feedback %.2f drift %.2f, %s", kModels[j.p.model], (double) j.p.note, (double) j.p.structure, (double) j.p.brightness, (double) controls().p[kFeedback], (double) j.p.position, j.which == 4 ? "tuner static" : kSignals[j.which]);
+                const Case c[2] = { measured (a[0], b[0], fs), measured (a[1], b[1], fs) };
+                const std::lock_guard<std::mutex> g (lock);
+                if (rates[at] == 48000 && ! record.l.empty()) ++v[at][drive].failed;
+                for (int ch = 0; ch < 2; ++ch) judge (v[at][drive], c[ch], drive == 0 ? kDefault : kMaximum, std::string (where) + (ch == 0 ? ", left" : ", right"));
+            }
+    });
+    for (int at = 0; at < 5; ++at)
+        for (int drive = 0; drive < 2; ++drive)
+        {
+            const auto& q = v[at][drive];
+            char line[500];
+            std::snprintf (line, sizeof line, "RP-21 connected, DISSOLVE %d, %.1f kHz, %s drive (limit %.0f): worst %.1f dB; %d of %d cases fail (%d relative, %d near-silent, %d at the floor); worst: %s", place, rates[at] / 1000.0, drive == 0 ? "default" : "LEVEL 1.0, long", drive == 0 ? kDefault : kMaximum,
+                           q.worst, q.failed, q.relative + q.absolute + q.floor, q.relative, q.absolute, q.floor, q.where.c_str());
+            check (q.failed == 0, line);
+        }
+}
+
+/** A model switch while ringing: two engines at once, which is the most the converters carry. */
+static double hardestWithTails()
+{
+    double worst = -300;
+    for (int place : { 0, 4 })
+        for (int from = 0; from < 3; ++from)
+        {
+            Engine e;
+            e.prepare (48000.0);
+            const Buf x = noiseBuf (48000 * 4, 0.4f, 21);
+            Buf l (x.size()), r (x.size());
+            for (size_t i = 0; i + 64 <= x.size(); i += 64) { auto c = ringsControls ((from + (int) (i / 96000)) % 3, place); c.p[kFeedback] = 1.0f; c.p[kTone] = 0.3f; c.p[kPitch] = 1.0f; c.p[kLevel] = 0.1f; e.process (x.data() + i, x.data() + i, x.data() + i, l.data() + i, r.data() + i, 64, c); }
+            worst = std::max (worst, db (std::max (rmsOf (l, 96000), rmsOf (r, 96000)) * 100.0));
+        }
+    return worst;
+}
+static void all()
+{
+    const auto h = hardestClip();
+    const double tails = hardestWithTails(), most = std::max (h.second, tails);
+    std::printf ("maximum reachable drive, registered before the products: output clip %.1f dBFS RMS (a switch while ringing: %.1f); DISSOLVE after the resonator: Rings' own output at half, normalised to -6 dBFS RMS (its limiter keeps it at or below that)\n", most, tails);
+    isolated ("output clip", false, 0.25, most);
+    isolated ("DISSOLVE", true, 0.5, -6.0);
+    connected (0);
+    connected (4);
+}
+} // namespace rp21gate
+
 int main (int argc, char** argv)
 {
+    if (argc > 1 && std::string (argv[1]) == "--rp21-gate") { rp21gate::all(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--rp21") { filterFigures(); clipLevels(); const auto h = hardestClip(); rp21 (h.first, h.second); return 0; }
     if (argc > 1 && std::string (argv[1]) == "--original-criterion") { originalCriterion(); return 0; }
     randomState();

@@ -20,10 +20,11 @@ template <int Channels>
 class Resampler
 {
 public:
-    /** Half the filter's length at the lower of the two rates: 80 taps there, stop band below -80 dB, transition about 2.8 kHz
-        wide (20.0 to 22.8 kHz at 44.1 kHz). */
+    /** Half the filter's length at the lower of the two rates: 80 taps there, stop band below -80 dB, transition about 3.1 kHz wide at 44.1 kHz. */
     static constexpr int kHalf = 40;
-    static constexpr double kCentre = 0.485;       // of the lower rate: the middle of the transition
+    /** The middle of the transition, as a fraction of the lower rate (docs/p1/RP-21-INVESTIGATION.md, "Decided"): where the lower rate is 48 kHz, low enough
+        that alias and images are under -95 dB everywhere, flat to 20.5 kHz; at 44.1 kHz a compromise, -0.5 dB at 20 kHz. Same length, same latency. */
+    static constexpr double centreOf (int lower) noexcept { return lower < 48000 ? 0.475 : 0.4652; }
     static constexpr int kMaxPhases = 1024;        // more phases than this are interpolated (unusual rates only)
 
     void prepare (int from, int to)
@@ -36,7 +37,7 @@ public:
         taps = 2 * halfIn;
         phases = std::min (den, kMaxPhases);
         table.assign ((size_t) (phases + 1) * (size_t) taps, 0.0f);
-        const double fc = kCentre / ratio, beta = 0.1102 * (88.0 - 8.7);        // cycles per input sample; Kaiser, 88 dB
+        const double fc = centreOf (std::min (from, to)) / ratio, beta = 0.1102 * (88.0 - 8.7);        // cycles per input sample; Kaiser, 88 dB
         for (int p = 0; p <= phases; ++p)
         {
             const double frac = (double) p / phases;
