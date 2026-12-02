@@ -1,11 +1,15 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright (C) 2026 Stephane P. Pericat
 cmake_minimum_required(VERSION 3.22)
+# The oldest macOS a build runs on. Before project(): afterwards it has no effect, and every build silently required the
+# builder's own macOS. FORCE also corrects an existing build directory that recorded it empty.
+if(NOT CMAKE_OSX_DEPLOYMENT_TARGET)
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "Oldest macOS the build runs on" FORCE)
+endif()
 project(WILDBAND VERSION 0.0.1 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "")
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release)
 endif()
@@ -24,26 +28,27 @@ set(WILDBAND_DEFS
     # stream decoding is done by macOS (AudioToolbox); JUCE's own codecs are not compiled in
     JUCE_USE_FLAC=0 JUCE_USE_OGGVORBIS=0 JUCE_USE_OPUS=0 JUCE_USE_MP3AUDIOFORMAT=0 JUCE_USE_WEBP=0)
 
-# ---- optional: the Rings resonator experiment (docs/p1/RINGS-EXPERIMENT.md). Rings is MIT-licensed upstream code by
-# Emilie Gillet (Mutable Instruments). It is NOT in this repository: give a checkout of pichenettes/eurorack at the
-# pinned commit (with its stmlib submodule) as -DEURORACK_DIR=..., or let CMake fetch it with -DWILDBAND_FETCH_RINGS=ON.
-set(WILDBAND_EURORACK_COMMIT f4cfa7697095a28d292bff758beb51deb49b5a86)   # stmlib submodule: e3bd7c9cc00e4364166f9905c0509b6ffd0535ec
-option(WILDBAND_FETCH_RINGS "Fetch upstream Rings (pichenettes/eurorack) at the pinned commit" OFF)
-if(WILDBAND_FETCH_RINGS AND NOT EURORACK_DIR)
+# ---- Rings: resonator DSP by Emilie Gillet (Mutable Instruments), MIT (docs/p1/RINGS-PRODUCTION-PLAN.md). It is not in this
+# repository: CMake fetches upstream at the pinned commits. Offline: -DEURORACK_DIR=/path/to/eurorack, a checkout of
+# pichenettes/eurorack with its stmlib submodule. Either way configuring stops unless both are at their pins and unmodified.
+include(cmake/PinnedCheckout.cmake)
+set(WILDBAND_EURORACK_COMMIT f4cfa7697095a28d292bff758beb51deb49b5a86)
+set(WILDBAND_STMLIB_COMMIT e3bd7c9cc00e4364166f9905c0509b6ffd0535ec)
+if(NOT EURORACK_DIR)
     FetchContent_Declare(eurorack GIT_REPOSITORY https://github.com/pichenettes/eurorack.git GIT_TAG ${WILDBAND_EURORACK_COMMIT} GIT_SUBMODULES stmlib)
-    FetchContent_Populate(eurorack)
+    FetchContent_MakeAvailable(eurorack)        # no CMakeLists.txt upstream: this only fetches
     set(EURORACK_DIR ${eurorack_SOURCE_DIR})
 endif()
-if(EURORACK_DIR)
-    add_library(wildband_rings STATIC
-        ${EURORACK_DIR}/rings/dsp/part.cc ${EURORACK_DIR}/rings/dsp/resonator.cc ${EURORACK_DIR}/rings/dsp/string.cc
-        ${EURORACK_DIR}/rings/dsp/fm_voice.cc ${EURORACK_DIR}/rings/dsp/string_synth_part.cc ${EURORACK_DIR}/rings/resources.cc
-        ${EURORACK_DIR}/stmlib/dsp/units.cc ${EURORACK_DIR}/stmlib/utils/random.cc)
-    target_include_directories(wildband_rings SYSTEM PUBLIC ${EURORACK_DIR})
-    target_compile_definitions(wildband_rings PUBLIC TEST WILDBAND_HAS_RINGS=1)   # TEST: upstream's own switch for host builds
-    target_compile_options(wildband_rings PRIVATE -w -O2)                        # upstream is compiled unmodified, as it is
-    message(STATUS "WILDBAND: Rings experiment enabled from ${EURORACK_DIR}")
-endif()
+wildband_require_pinned("${EURORACK_DIR}" ${WILDBAND_EURORACK_COMMIT} "Rings (pichenettes/eurorack)")
+wildband_require_pinned("${EURORACK_DIR}/stmlib" ${WILDBAND_STMLIB_COMMIT} "stmlib")
+add_library(wildband_rings STATIC
+    ${EURORACK_DIR}/rings/dsp/part.cc ${EURORACK_DIR}/rings/dsp/resonator.cc ${EURORACK_DIR}/rings/dsp/string.cc
+    ${EURORACK_DIR}/rings/dsp/fm_voice.cc ${EURORACK_DIR}/rings/dsp/string_synth_part.cc ${EURORACK_DIR}/rings/resources.cc
+    ${EURORACK_DIR}/stmlib/dsp/units.cc ${EURORACK_DIR}/stmlib/utils/random.cc)
+target_include_directories(wildband_rings SYSTEM PUBLIC ${EURORACK_DIR})
+target_compile_definitions(wildband_rings PUBLIC TEST WILDBAND_HAS_RINGS=1)   # TEST: upstream's own switch for host builds
+target_compile_options(wildband_rings PRIVATE -w -O2)                        # upstream is compiled unmodified, as it is
+message(STATUS "WILDBAND: Rings experiment enabled from ${EURORACK_DIR}")
 
 # ---- build identity: the exact source commit, in the binaries and in each bundle's Contents/Resources/BUILD.txt
 set(WILDBAND_IDENTITY_DIR ${CMAKE_BINARY_DIR}/identity)
@@ -196,6 +201,8 @@ endif()
 enable_testing()
 add_test(NAME wildband_tests COMMAND wildband_tests)
 add_test(NAME build_identity COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/build_identity_check.sh)
+add_test(NAME pinned_checkout COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/pinned_checkout_check.sh)
+add_test(NAME rings_manifest COMMAND python3 -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/rings_manifest.py ${CMAKE_BINARY_DIR} ${EURORACK_DIR} --check)
 
 # ---- optional: check Patch.h against TALORA's real Graph (private repository; not needed to build WILDBAND)
 if(TALORA_DIR)

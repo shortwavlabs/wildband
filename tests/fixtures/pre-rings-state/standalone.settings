@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<PROPERTIES>
+  <VALUE name="station0name" val="Station 1"/>
+  <VALUE name="station0url" val="http://127.0.0.1:8765/1"/>
+  <VALUE name="station1name" val="Station 2"/>
+  <VALUE name="station1url" val="http://127.0.0.1:8765/2"/>
+  <VALUE name="station2name" val="Station 3"/>
+  <VALUE name="station2url" val="http://127.0.0.1:8765/3"/>
+  <VALUE name="station3name" val="Station 4"/>
+  <VALUE name="station3url" val="http://127.0.0.1:8765/4"/>
+  <VALUE name="station4name" val="Station 5"/>
+  <VALUE name="station4url" val="http://127.0.0.1:8765/5"/>
+  <VALUE name="station5name" val="Station 6"/>
+  <VALUE name="station5url" val="http://127.0.0.1:8765/6"/>
+  <VALUE name="paramTUNE" val="0.09090909361839294"/>
+  <VALUE name="ccTUNE" val="-1"/>
+  <VALUE name="paramPITCH" val="0.1818181872367859"/>
+  <VALUE name="ccPITCH" val="-1"/>
+  <VALUE name="paramSHAPE" val="0.2727272808551788"/>
+  <VALUE name="ccSHAPE" val="23"/>
+  <VALUE name="paramTONE" val="0.3636363744735718"/>
+  <VALUE name="ccTONE" val="-1"/>
+  <VALUE name="paramCOUPLE" val="0.4545454680919647"/>
+  <VALUE name="ccCOUPLE" val="-1"/>
+  <VALUE name="paramDRIFT" val="0.5454545617103577"/>
+  <VALUE name="ccDRIFT" val="22"/>
+  <VALUE name="paramFEEDBACK" val="0.6363636255264282"/>
+  <VALUE name="ccFEEDBACK" val="21"/>
+  <VALUE name="paramMIX" val="0.7272727489471436"/>
+  <VALUE name="ccMIX" val="-1"/>
+  <VALUE name="paramLEVEL" val="0.8181818127632141"/>
+  <VALUE name="ccLEVEL" val="-1"/>
+  <VALUE name="paramSTATIC" val="0.9090909361839294"/>
+  <VALUE name="ccSTATIC" val="-1"/>
+  <VALUE name="ccAction0" val="-1"/>
+  <VALUE name="noteAction0" val="-1"/>
+  <VALUE name="ccAction1" val="30"/>
+  <VALUE name="noteAction1" val="-1"/>
+  <VALUE name="ccAction2" val="-1"/>
+  <VALUE name="noteAction2" val="-1"/>
+  <VALUE name="ccAction3" val="-1"/>
+  <VALUE name="noteAction3" val="-1"/>
+  <VALUE name="ccAction4" val="-1"/>
+  <VALUE name="noteAction4" val="40"/>
+  <VALUE name="ccAction5" val="-1"/>
+  <VALUE name="noteAction5" val="-1"/>
+  <VALUE name="ccAction6" val="-1"/>
+  <VALUE name="noteAction6" val="-1"/>
+  <VALUE name="ccAction7" val="-1"/>
+  <VALUE name="noteAction7" val="-1"/>
+  <VALUE name="labStrikeResponse" val="1"/>
+  <VALUE name="labVoice" val="4"/>
+  <VALUE name="cables" val="radio.audio_out|resonator.audio_in;radio.activity_out|resonator.excite_cv_in;radio.level_out|resonator.damp_cv_in;radio.level_out|resonator.drift_cv_in;room.level_out|resonator.feedback_cv_in;room.activity_out|resonator.pitch_cv_in;room.brightness_out|resonator.shape_cv_in"/>
+  <VALUE name="cableDepths" val="radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|-0.5000;radio.level_out|resonator.damp_cv_in|0.2500;radio.level_out|resonator.drift_cv_in|0.0000;room.level_out|resonator.feedback_cv_in|-1.0000;room.activity_out|resonator.pitch_cv_in|0.7500;room.brightness_out|resonator.shape_cv_in|0.5000"/>
+  <VALUE name="audio">
+    <DEVICESETUP deviceType="" audioOutputDeviceName="" audioInputDeviceName="">
+      <MIDIINPUT name="Arturia KeyStep 32" identifier="1916551001"/>
+    </DEVICESETUP>
+  </VALUE>
+</PROPERTIES>

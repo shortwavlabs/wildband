@@ -11,7 +11,9 @@
 //        --log, with WILDBAND_TEST_STATIONS pointing at it. control=1 runs only the RX-11 scenario and expects
 //        connections (the positive control, for a build without RECEIVE). Run through tools/run_plugin_lifecycle_check.sh.
 //   wildband_plugin_check vst3=<older build> dumpstate=<dir>
-//        writes that build's VST3 state and the installed AU's state (how tests/fixtures/pre-receive-state was made)
+//        writes that build's VST3 state and the installed AU's state (how tests/fixtures/pre-receive-state was made);
+//        showstate=<dir> loads such states and prints every knob;
+//        with distinct=1, after setting the ten knobs to 1/11 .. 10/11 (tests/fixtures/pre-rings-state)
 //
 // The RECEIVE gesture is a MIDI controller: this harness sets WILDBAND_TEST_RECEIVE_CC (unless already set) before
 // loading a plugin, which maps that controller to RECEIVE inside the plugin, as LEARN would. The mapping never
@@ -441,7 +443,8 @@ int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
     juce::String vst3, log;
-    bool control = false, dumpOnly = false;
+    bool control = false, dumpOnly = false, distinct = false, show = false;
+    static const char* const kKnobs[10] = { "TUNE", "PITCH", "SHAPE", "TONE", "COUPLE", "DRIFT", "FEEDBACK", "MIX", "LEVEL", "STATIC" };
     if (const char* cc = std::getenv ("WILDBAND_TEST_RECEIVE_CC")) receiveCc = juce::String (cc).getIntValue();
     else setenv ("WILDBAND_TEST_RECEIVE_CC", juce::String (receiveCc).toRawUTF8(), 1);   // read by the plugin when constructed
     for (int i = 1; i < argc; ++i)
@@ -450,17 +453,40 @@ int main (int argc, char** argv)
         if (a.startsWith ("vst3=")) vst3 = a.fromFirstOccurrenceOf ("=", false, false);
         if (a.startsWith ("lifecycle=")) log = a.fromFirstOccurrenceOf ("=", false, false);
         if (a == "control=1") control = true;
+        if (a == "distinct=1") distinct = true;
+        if (a.startsWith ("showstate=")) fixtures = juce::File (a.fromFirstOccurrenceOf ("=", false, false)), show = true;
         if (a.startsWith ("fixtures=")) fixtures = juce::File (a.fromFirstOccurrenceOf ("=", false, false));
         if (a.startsWith ("dumpstate=")) fixtures = juce::File (a.fromFirstOccurrenceOf ("=", false, false)), dumpOnly = true;
     }
     juce::AudioPluginFormatManager fm;
     juce::addDefaultFormatsToManager (fm);
+    if (show)       // loads the two states in a folder into the given build and prints every knob
+    {
+        for (const auto& [format, fid] : { std::pair<juce::String, juce::String> { "VST3", vst3 }, { "AudioUnit", "AudioUnit:Synths/aumu,Wldb,SwLb" } })
+        {
+            auto p = load (fm, format, fid, 48000.0, 512);
+            const auto mb = fixture (format);
+            if (p == nullptr || mb.isEmpty()) { std::printf ("could not load %s\n", format.toRawUTF8()); return 1; }
+            p->setStateInformation (mb.getData(), (int) mb.getSize());
+            std::printf ("%s:", format.toRawUTF8());
+            for (auto* k : kKnobs) for (auto* prm : p->getParameters()) if (prm->getName (16) == juce::String (k)) std::printf (" %s=%.4f", k, (double) prm->getValue());
+            std::printf ("\n");
+        }
+        return 0;
+    }
     if (dumpOnly)   // writes the states of whatever build is given (vst3=) and installed (AU): used once, with the PR #17 build
     {
         for (const auto& [format, fid] : { std::pair<juce::String, juce::String> { "VST3", vst3 }, { "AudioUnit", "AudioUnit:Synths/aumu,Wldb,SwLb" } })
         {
             auto p = load (fm, format, fid, 48000.0, 512);
             if (p == nullptr) { std::printf ("could not load %s\n", format.toRawUTF8()); return 1; }
+            if (distinct)        // ten different knob values, so that a migration test can tell each of them
+            {
+                p->prepareToPlay (48000.0, 512);
+                for (int i = 0; i < 10; ++i) for (auto* prm : p->getParameters()) if (prm->getName (16) == juce::String (kKnobs[i])) prm->setValue ((float) (i + 1) / 11.0f);
+                juce::AudioBuffer<float> b (2, 512); juce::MidiBuffer none;
+                for (int k = 0; k < 4; ++k) { b.clear(); p->processBlock (b, none); pump (0.05); }
+            }
             juce::MemoryBlock mb;
             p->getStateInformation (mb);
             fixtures.createDirectory();
