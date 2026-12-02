@@ -102,7 +102,7 @@ Accepted for R3's scope: native 48 kHz parity, sample-rate adaptation, alignment
 | Outstanding | Goes to |
 |---|---|
 | Ultrasonic output of the three models | Done above |
-| Audible-band consequences with nonlinear and time-varying processors, against band-limited references; targeted filtering only if that evidence warrants it | **RP-21**: the output clip now; DISSOLVE at R6; ROOM at its qualification; Korupt before any integration (issue #2) |
+| Audible-band consequences with nonlinear and time-varying processors, against band-limited references; targeted filtering only if that evidence warrants it | **RP-21** ([investigation and proposed criterion](RP-21-INVESTIGATION.md)): the output clip now; DISSOLVE at R6; ROOM at its qualification; Korupt before any integration (issue #2) |
 | MIX and LEVEL against the delayed audio; control timing across voices | **RP-22**: R4 |
 | Real-host automation and latency compensation; installed AU and `auval` | R8 |
 | Listening | R6, R7 |
@@ -129,7 +129,7 @@ their blocks. The count is the same, 990, and AT-01 additionally requires that a
 2. **RP-03's image and alias limit: an explicit, reviewed trade-off** between ultrasonic rejection and latency. *Registered:* below −80 dB, no band named. **That criterion is not met and
    stays recorded as failed** ([measurements and history](evidence/r3-rp03-original-criterion.txt), including how the test was narrowed prematurely). *Accepted by the review:* unwanted images and aliases landing at or
    below 20 kHz, within the representable band of each agreed rate (44.1, 48, 88.2, 96, 192 kHz), stay below −80 dB; the whole spectrum, transition band included, keeps being measured and reported. The resampler
-   architecture and the 2.5 ms budget stay; a longer filter only for ultrasonic rejection is not built (it would take 142 samples, 3.2 ms, at 44.1 kHz; computed). At 32 kHz, not an agreed rate, the criterion would hold up to 14.5 kHz
+   architecture and the 2.5 ms budget stay; a longer filter only for ultrasonic rejection is not built (it would take 142 samples, 3.2 ms, at 44.1 kHz; computed). **Correction, 2026-11-30:** a longer filter was not the only alternative; a lower filter centre meets the registered criterion with no latency, at the price of response above 19.5 kHz at 44.1 kHz ([investigation](RP-21-INVESTIGATION.md)). The review decided without knowing that. **And a figure:** the strongest alias above 20 kHz on a 44.1 kHz device is −22.8 dB, not −27.6: the sweep used then had steps of 250 Hz, a sweep every 125 Hz finds more. At or below 20 kHz it stays −93.2 dB, so the accepted criterion is not affected. **Decided since** (review of PR #35): after the owner's R6 listening the converters take a lower centre, 0.475 at 44.1 kHz and 0.4652 at 88.2 kHz and up, at the same latency; everything above in this note stays as the record of how it was reached. At 32 kHz, not an agreed rate, the criterion would hold up to 14.5 kHz
    and not up to its 16. From here on no acceptance criterion changes after a failure without an explicit review.
 3. **The standalone is later too,** by the same figures, in every voice; nobody has judged it by ear.
 4. **Every path pays, always.** With the original resonators selected nothing needs the delay. It runs anyway, so that the latency a host is told never changes.

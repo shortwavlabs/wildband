@@ -66,6 +66,7 @@ private:
     {
         Params own = p;
         own.model = model[v];
+        if (v == now) struck[v] = p.hits; else own.hits = struck[v];        // a tail is not plucked
         voice[v].process (x, l, r, own);
         level[v] += 2.1e-4f * (l * l + r * r - level[v]);                   // mean square over about 100 ms
     }
@@ -74,6 +75,7 @@ private:
     RingsVoice voice[2];
     int model[2] = { -1, -1 };
     float level[2] = {};
+    int struck[2] = {};
     int now = 0, cross = 0, age = 0, fadeAt = 0, fadeLength = 0;
     float atSwitch = 0, gain = 1, fadeFrom = 1;
     Tail tail = kNone;
