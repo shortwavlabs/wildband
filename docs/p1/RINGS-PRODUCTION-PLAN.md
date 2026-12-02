@@ -160,7 +160,7 @@ final. The models are not narrowed to meet a number.
 | R5 | Model parameter, state 2, selector, switching and tails, host reset | |
 | R6 | DISSOLVE topologies and strum options, in LAB | **Owner listening** |
 | after R6's listening | Resampler configuration of RP-21 (44.1 kHz: C; 88.2, 96, 192 kHz: A; 48 kHz unchanged), requalified; if FILL is chosen, a focused comparison of its width | |
-| R7 | FEEDBACK and DRIFT decided; ranges; re-baselined modulation; **gain-staging investigation** (below) | **Owner listening** |
+| R7 | FEEDBACK and DRIFT decided; ranges; re-baselined modulation; **gain-staging investigation** (below). [Record](RINGS-R7.md) | **Owner listening** ([sheet](R7-LISTENING.md)) |
 | R8 | Qualification run and evidence; Logic checklist updated | **Review** |
 
 Roughly 7 to 9 working days, most of it R3 to R5 (this replaces the proposal's 5 plus 2). If it runs past Dec 17, R7's second option and R6's extra topologies give way first, not

@@ -111,3 +111,6 @@ Proposed for other rates (not in the decision): candidate C below 48 kHz, candid
 it; whatever R7 makes of that centre decides whether it can still occur.
 
 Two things the gate does differently from a first reading of its registration, both stricter or forced: the engine's highest note is 84, so note 90 is used for the isolated processors and 78 in the connected engine; and the connected "maximum" is LEVEL 1.0 with FEEDBACK at 0.8 or more.
+
+**After R7's changes** (`a8aab7f`, [evidence](evidence/rp21-gate-r7.txt), [R7](RINGS-R7.md)): the registered configuration again, 35 of 36 lines, the same 2 near-silent cases; DISSOLVE alone with R7's levels, 7 of 8 (the same two, −88.6 dB); connected as played, 20 of 20. The stepped-over centre does not close the failure:
+the registered set has the centre as upstream, and that is what it judges.

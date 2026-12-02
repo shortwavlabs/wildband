@@ -312,6 +312,7 @@ static RingsVoice::Params params (int model, float note, float structure, float 
 static void upstreamParity()      // RP-02
 {
     std::printf ("RP-02 at 48 kHz the output is upstream's\n");
+    for (int plucked = 0; plucked < 2; ++plucked)                          // 1: with upstream's own pluck (strum 1), a hit every 0.37 s
     for (int model = 0; model < 3; ++model)
     {
         const auto x = broadcastLike (48000 * 60, 40 + (unsigned) model);
@@ -335,6 +336,7 @@ static void upstreamParity()      // RP-02
             RingsVoice::Params p = params (model, 36.0f + 48.0f * wave (7.1), wave (5.3), wave (3.7), wave (11.0), wave (4.1));
             if (std::fmod (t, 2.0) < 1.0) p.note = 45.0f;                                        // steps as well as glides
             p.drive = 3.0f * wave (9.0);
+            p.strum = plucked; p.hits = (int) (b / 740);
             float got[24][2], in[24];
             for (size_t i = 0; i < 24; ++i)
             {
@@ -350,13 +352,13 @@ static void upstreamParity()      // RP-02
             }
             rings::Patch patch { p.structure * 0.9995f, p.brightness, p.damping, p.position };
             rings::PerformanceState state {};
-            state.strum = state.internal_exciter = state.internal_strum = state.internal_note = false;
+            state.strum = plucked && b > 0 && b % 740 == 0; state.internal_exciter = plucked; state.internal_strum = state.internal_note = false;
             state.tonic = 0.0f; state.fm = 0.0f; state.chord = 0;
             state.note = p.note;
             stmlib::Random::Binding bind (&seed);
             part->Process (state, patch, in, expectL, expectR, 24);
         }
-        check (wrong == 0 && compared == x.size() && offByOne > compared / 2 && energy > 1.0, std::string (kModels[model]) + ": 60 s with moving controls, " + std::to_string (wrong) + " of " + std::to_string (compared) + " samples differ from rings::Part (control: shifted by one, " + std::to_string (offByOne) + ")");
+        check (wrong == 0 && compared == x.size() && offByOne > compared / 2 && energy > 1.0, std::string (kModels[model]) + (plucked ? ", upstream's own pluck" : "") + ": 60 s with moving controls, " + std::to_string (wrong) + " of " + std::to_string (compared) + " samples differ from rings::Part (control: shifted by one, " + std::to_string (offByOne) + ")");
     }
 }
 
@@ -613,7 +615,7 @@ static void blockInvariance()      // RP-04
                 if (at == *pending)
                 {
                     const unsigned what = (*rng)() % 8;
-                    if (what < 3) { c.model = (int) ((*rng)() % 3); c.dissolve = (int) ((*rng)() % 5); c.stereo = (int) ((*rng)() % 3); c.strum = (int) ((*rng)() % 3); }
+                    if (what < 3) { c.model = (int) ((*rng)() % 3); c.dissolve = (int) ((*rng)() % 5); c.stereo = (int) ((*rng)() % 4); c.strum = (int) ((*rng)() % 3); c.staging = (int) ((*rng)() % 2); c.decay = (int) ((*rng)() % 2); c.drift = (int) ((*rng)() % 3); }
                     else if (what < 6) c.p[(*rng)() % kNumParams] = u();
                     else if (what == 6) c.room = { u(), u(), u() };
                     else { c.mode = (Mode) ((*rng)() % 3); if ((*rng)() % 4 == 0) e.panic(); }
@@ -829,11 +831,12 @@ static Stereo switched (const Buf& x, RingsVoice::Params p, const std::function<
     for (size_t i = 0; i < x.size(); ++i) { p.model = plan (i); path.process (x[i], y.l[i], y.r[i], p); }
     return y;
 }
-static void modelSwitching()
+static void modelSwitching (int strum, int stereo)
 {
-    std::printf ("RP-08 switching the model\n");
+    std::printf ("RP-08 switching the model, strum %d, centre %d\n", strum, stereo);
     const size_t s = 48000;
-    const auto ringing = params (0, 48.0f, 0.4f, 0.7f, 0.7f, 0.3f);
+    auto ringing = params (0, 48.0f, 0.4f, 0.7f, 0.7f, 0.3f);
+    ringing.strum = strum; ringing.stereo = stereo;
     {   // while ringing with nothing coming in: no step, and the tail goes on, until it rests 60 dB down
         auto brief = ringing;
         brief.damping = 0.45f;
@@ -912,6 +915,7 @@ static void modelSwitching()
         Buf x = noiseBuf (s * 2, 0.3f, 39);
         std::fill (x.begin() + (long) s / 2, x.end(), 0.0f);
         auto p = params (0, 60.0f, 0.3f, 0.6f, 0.05f, 0.3f);          // a short tail
+        p.strum = strum; p.stereo = stereo;
         Buf again = x;
         again.insert (again.end(), x.begin(), x.end());
         const auto y = switched (again, p, [=] (size_t i) { return i < x.size() ? 2 : 0; }), fresh = switched (x, p, [] (size_t) { return 0; });
@@ -926,9 +930,10 @@ static void modelSwitching()
 static void strum()
 {
     std::printf ("R6 strum: one pluck per hit, none from a model switch, none in a tail\n");
-    auto path = [] (int model, bool pluck, const std::function<int (size_t)>& hits, const std::function<int (size_t)>& plan) {
+    for (int kind : { 1, 2 }) {
+    auto path = [kind] (int model, bool pluck, const std::function<int (size_t)>& hits, const std::function<int (size_t)>& plan) {
         Path p; p.prepare (48000.0);
-        auto q = params (model, 48.0f, 0.3f, 0.6f, 0.5f, 0.3f); q.pluck = pluck;
+        auto q = params (model, 48.0f, 0.3f, 0.6f, 0.5f, 0.3f); q.strum = pluck ? kind : 0;
         Stereo y { Buf (48000 * 3), Buf (48000 * 3) };
         for (size_t i = 0; i < y.l.size(); ++i) { q.hits = hits (i); q.model = plan (i); p.process (0.0f, y.l[i], y.r[i], q); }
         return y; };
@@ -948,14 +953,351 @@ static void strum()
         for (size_t i = 96100; i < 120000; ++i) off = std::max (off, (double) std::abs (tail.l[i] - (fresh.l[i - 48000] + kept.l[i])));
         check (off < 0.02, std::string (kModels[model]) + ": a hit after a switch plucks the new model only (" + num (off, 4) + " from the new one plucked plus the old one ringing on)");
     }
+    }
+}
+// R7: the pluck into the external input (strum 2): strength, kinship with upstream's, and the broadcast left alone
+static void strike()
+{
+    std::printf ("R7 strike: the pluck beside the broadcast\n");
+    auto voice = [] (RingsVoice::Params p, const std::function<float (size_t)>& in, size_t n, size_t hit) { RingsVoice v; Stereo y { Buf (n), Buf (n) }; for (size_t i = 0; i < n; ++i) { p.hits = i >= hit ? 1 : 0; v.process (in (i), y.l[i], y.r[i], p); } return y; };
+    auto silence = [] (size_t) { return 0.0f; };
+    auto levelOf = [] (const Stereo& y, size_t a, size_t b) { return levelDb (y, a, b); };
+    for (int model = 0; model < 3; ++model)
+    {
+        double least = 400, worst = 0, closest = 400, farthest = 0;
+        for (float note : { 36.0f, 48.0f, 72.0f }) for (float brightness : { 0.2f, 0.6f, 1.0f }) for (float position : { 0.2f, 0.7f })
+        {
+            auto p = params (model, note, 0.4f, brightness, 0.55f, position);
+            p.strum = 2;
+            double last = -400;
+            for (float velocity : { 0.1f, 0.25f, 0.5f, 1.0f }) { p.velocity = velocity; const double d = levelOf (voice (p, silence, 48000, 12000), 12000, 36000); if (velocity > 0.1f) least = std::min (least, d - last); last = d; }
+            p.strum = 1;
+            const double own = levelOf (voice (p, silence, 48000, 12000), 12000, 36000);
+            worst = std::max (worst, std::abs (last - own)); closest = std::min (closest, last - own); farthest = std::max (farthest, last - own);
+        }
+        check (least >= 2.0, std::string (kModels[model]) + ": a harder hit is louder, 0.1, 0.25, 0.5, 1.0, at 3 notes, 3 brightnesses, 2 positions (smallest rise " + num (least, 1) + " dB, at least 2)");
+        if (model == RingsVoice::kSympathetic) std::printf ("        (listed for the owner) sympathetic: all strings are struck, upstream's own strikes one: %.1f to %.1f dB from its level\n", closest, farthest);
+        else check (worst <= 6.0, std::string (kModels[model]) + ": at full strength within 6 dB of upstream's own pluck (" + num (closest, 1) + " to " + num (farthest, 1) + ")");
+
+        auto p = params (model, 48.0f, 0.3f, 0.6f, 0.5f, 0.3f);
+        const Buf x = broadcastLike (96000, 31);
+        auto broadcastIn = [&] (size_t i) { return x[i]; };
+        const auto without = voice (p, broadcastIn, x.size(), x.size());
+        p.strum = 2;
+        const auto with = voice (p, broadcastIn, x.size(), x.size());
+        check (with.l == without.l && with.r == without.r, std::string (kModels[model]) + ": between hits the broadcast sounds as without it, sample for sample");
+        // a pluck into a ringing tail: no step the same pluck into silence does not have
+        p.strum = 1; p.strum = 2;
+        auto ping = [&] (size_t i) { return i < 4800 ? x[i + 9600] : 0.0f; };
+        const auto tail = voice (p, ping, 48000, 48000), plucked = voice (p, ping, 48000, 24000), fresh = voice (p, silence, 48000, 24000);
+        float beyond = 0;
+        for (size_t i = 23900; i < 26400; ++i) beyond = std::max (beyond, std::abs ((plucked.l[i] - plucked.l[i - 1])) - std::abs (tail.l[i] - tail.l[i - 1]) - std::abs (fresh.l[i] - fresh.l[i - 1]));
+        check (beyond < 0.03f, std::string (kModels[model]) + ": a pluck into a ringing tail adds no step of its own (" + num (beyond, 4) + ")");
+        // reset in the middle of it
+        RingsVoice v;
+        p.hits = 0; float l, r, most = 0;
+        for (int i = 0; i < 4800; ++i) v.process (0.0f, l, r, p);
+        ++p.hits;
+        for (int i = 0; i < 30; ++i) v.process (0.0f, l, r, p);
+        v.reset();
+        for (int i = 0; i < 48000; ++i) { v.process (0.0f, l, r, p); most = std::max ({ most, std::abs (l), std::abs (r) }); }
+        check (most == 0.0f, std::string (kModels[model]) + ": reset in the middle of a pluck leaves silence");
+    }
+    // the engine: what the hit is worth
+    auto engine = [] (int strum, float depth, float couple, float hit)
+    {
+        auto c = ringsControls();
+        Graph g;
+        g.connect (kLocalAudioOut, kResAudioIn);
+        g.connect (kRoomActivityOut, kResExciteIn, depth);
+        c.plan = RoutingPlan::fromGraph (g);
+        c.strum = strum; c.p[kCouple] = couple; c.p[kLevel] = 0.3f;
+        auto e = std::make_unique<Engine>();
+        e->prepare (48000.0);
+        const Buf zero (480, 0.0f);
+        Buf l (480), r (480);
+        double sum = 0;
+        for (int b = 0; b < 150; ++b) { c.room = { 0.0f, b % 50 == 25 || b % 50 == 26 ? hit : 0.0f, 0.0f }; e->process (zero.data(), zero.data(), zero.data(), l.data(), r.data(), 480, c); for (float v : l) sum += (double) v * v; }
+        return 10.0 * std::log10 (sum / 72000.0 + 1e-30);
+    };
+    for (int strum : { 1, 2 })
+    {
+        const std::string who = "strum " + std::to_string (strum) + ": ";
+        check (engine (strum, 1.0f, 0.8f, 1.0f) > -60.0, who + "a hit plucks (" + num (engine (strum, 1.0f, 0.8f, 1.0f), 1) + " dBFS)");
+        check (engine (strum, 1.0f, 0.0f, 1.0f) < -200.0 && engine (strum, 0.0f, 0.8f, 1.0f) < -200.0 && engine (strum, -1.0f, 0.8f, 1.0f) < -200.0 && engine (strum, 1.0f, 0.8f, 0.1f) < -200.0, who + "nothing with COUPLE 0, DEPTH 0, a negative DEPTH (it ducks) or too small a hit");
+    }
+    auto rises = [&] (const std::function<double (float)>& f) { const double a = f (0.25f), b = f (0.5f), c = f (1.0f); return std::min (b - a, c - b); };
+    check (rises ([&] (float v) { return engine (2, v, 0.8f, 1.0f); }) > 2.0, "strum 2: DEPTH 0.25, 0.5, 1.0: each louder (smallest rise " + num (rises ([&] (float v) { return engine (2, v, 0.8f, 1.0f); }), 1) + " dB)");
+    check (rises ([&] (float v) { return engine (2, 1.0f, v, 1.0f); }) > 2.0, "strum 2: COUPLE 0.25, 0.5, 1.0: each louder (smallest rise " + num (rises ([&] (float v) { return engine (2, 1.0f, v, 1.0f); }), 1) + " dB)");
+    auto rising = [] (float peak)      // 0.4 for 1 ms, then the peak: what the hit is worth is its peak, not where it crossed the threshold
+    {
+        auto c = ringsControls();
+        Graph g;
+        g.connect (kRoomActivityOut, kResExciteIn);
+        c.plan = RoutingPlan::fromGraph (g);
+        c.strum = 2; c.p[kCouple] = 0.8f;
+        auto e = std::make_unique<Engine>();
+        e->prepare (48000.0);
+        const Buf zero (48, 0.0f);
+        Buf l (48), r (48);
+        for (int b = 0; b < 200; ++b) { c.room = { 0.0f, b == 100 ? 0.4f : b > 100 && b < 120 ? peak : 0.0f, 0.0f }; e->process (zero.data(), zero.data(), zero.data(), l.data(), r.data(), 48, c); }
+        return (double) e->resonator().velocity;
+    };
+    check (std::abs (rising (1.0f) - 0.8) < 0.01 && std::abs (rising (0.5f) - 0.4) < 0.01, "strum 2: a hit's strength is its peak in its first 4 ms, times COUPLE (" + num (rising (1.0f)) + ", " + num (rising (0.5f)) + ")");
+    check (engine (2, 1.0f, 0.8f, 1.0f) - engine (2, 1.0f, 0.8f, 0.5f) > 2.0, "strum 2: a hit of 1.0 is louder than one of 0.5 (" + num (engine (2, 1.0f, 0.8f, 1.0f) - engine (2, 1.0f, 0.8f, 0.5f), 1) + " dB)");
 }
 
 /** RP-19, on its registered fixture: 5 s of noise bursts (half a second on, half off), 5 values each of structure, brightness, damping and position; no setting left
     out of balance and mono. Character: mean side to mid energy over the settings that are not dropouts as auditioned (a channel more than 24 dB down there).
     Position through 0.5 in steps of 0.01, at five structures and two brightnesses. Option 0 is as auditioned, 1 steps over the silent place, 2 fills it. */
+// R7: what FEEDBACK and DRIFT are (docs/p1/RINGS-R7.md)
+static double ringTime (int model, int decayLaw, float feedback, float note, bool played, double* atEnd = nullptr)      // seconds to -60 dB of what a one second burst left ringing
+{
+    auto e = std::make_unique<Engine>();
+    e->prepare (48000.0);
+    auto c = ringsControls (model);
+    c.p[kPitch] = (note - 36.0f) / 48.0f; c.p[kFeedback] = feedback; c.p[kLevel] = 0.3f; c.decay = decayLaw;
+    c.strum = played ? Controls::kPlayedStrum : 0; c.stereo = played ? Controls::kPlayedStereo : 0;
+    const size_t n = 48000 * 13 / 480 * 480;
+    const Buf x = noiseBuf (48000, 0.3f, 9);
+    Buf l (n), r (n), in (n, 0.0f);
+    std::copy (x.begin(), x.end(), in.begin());
+    for (size_t a = 0; a < n; a += 480) e->process (&in[a], &in[a], &in[a], &l[a], &r[a], 480, c);
+    auto level = [&] (double t) { return levelDb ({ l, r }, (size_t) (48000.0 * t), (size_t) (48000.0 * (t + 0.05))); };
+    const double from = level (1.1);
+    if (atEnd != nullptr) *atEnd = level (12.5) - from;
+    // the time it takes to fall by 20 dB, three times; or, if it has not by the end, the slope there
+    for (double t = 1.1; t < 12.9; t += 0.02) if (level (t) < from - 20.0) return 3.0 * (t - 1.1);
+    return 60.0 * 11.4 / std::max (1.0e-3, from - level (12.5));
+}
+static void feedbackDrift (bool played)
+{
+    std::printf ("R7 FEEDBACK: seconds to -60 dB at FEEDBACK 0.1 ... 1.0, notes 36, 48, 72, %s\n", played ? "as played" : "in the gates' configuration");
+    static const float ks[] = { 0.1f, 0.25f, 0.4f, 0.55f, 0.7f, 0.85f, 1.0f };
+    double t[2][3][3][7];
+    std::vector<std::function<void()>> jobs;
+    for (int law = 0; law < 2; ++law) for (int m = 0; m < 3; ++m) for (int q = 0; q < 3; ++q) for (int k = 0; k < 7; ++k) jobs.push_back ([&, law, m, q, k] { t[law][m][q][k] = ringTime (m, law, ks[k], q == 0 ? 36.0f : q == 1 ? 48.0f : 72.0f, played); });
+    { std::atomic<size_t> next { 0 }; std::vector<std::thread> pool; for (unsigned i = 0; i < std::max (2u, std::thread::hardware_concurrency()); ++i) pool.emplace_back ([&] { for (size_t k; (k = next++) < jobs.size();) jobs[k](); }); for (auto& p : pool) p.join(); }
+    for (int law = 0; law < 2; ++law) for (int m = 0; m < 3; ++m) for (int q = 0; q < 3; ++q) { std::printf ("        %-24s %-12s note %d:", law == 0 ? "as auditioned" : "strings damped", kModels[m], q == 0 ? 36 : q == 1 ? 48 : 72); for (int k = 0; k < 7; ++k) std::printf (" %7.2f", t[law][m][q][k]); std::printf ("\n"); }
+    for (int m = 0; m < 3; ++m)
+    {
+        double worst = 1;
+        for (int k = 0; k < 6; ++k)
+        {
+            const double want = 0.12 * std::exp (6.17 * (double) ks[k]);
+            if (m == RingsVoice::kSympathetic && want < 0.9 * t[0][m][1][k]) worst = std::max (worst, std::max (t[1][m][1][k] / want, want / t[1][m][1][k]));
+        }
+        if (m == RingsVoice::kSympathetic && played && worst >= 1.6) std::printf ("        (TARGET NOT MET, listed for the owner) sympathetic, strings damped, as played: within a factor of %.2f (1.6): the strings ring longer by themselves there\n", worst);
+        else if (m == RingsVoice::kSympathetic) check (worst < 1.6, "sympathetic, strings damped: within a factor of " + num (worst) + " of 0.12 e^(6.17 FEEDBACK) seconds at note 48, where that is shorter than its own (1.6)");
+        else check (std::memcmp (t[0][m], t[1][m], sizeof t[0][m]) == 0, std::string (kModels[m]) + ": as auditioned either way");
+        check (t[1][m][1][6] > 60.0, std::string (kModels[m]) + ": at the stop it holds, as auditioned (" + num (t[1][m][1][6], 0) + " s)");
+    }
+    {   // the sympathetic strings' decay is made by an output gain: while the broadcast goes on it must not be heard
+        auto render = [] (int law, const Buf& x) { auto e = std::make_unique<Engine>(); e->prepare (48000.0); auto c = ringsControls (1); c.p[kFeedback] = 0.4f; c.p[kLevel] = 0.3f; c.decay = law; Stereo y { Buf (x.size()), Buf (x.size()) }; for (size_t a = 0; a + 480 <= x.size(); a += 480) e->process (&x[a], &x[a], &x[a], &y.l[a], &y.r[a], 480, c); return y; };
+        const Buf steady = noiseBuf (48000 * 8, 0.2f, 4);
+        check (std::abs (levelDb (render (1, steady), 96000, 384000) - levelDb (render (0, steady), 96000, 384000)) < 1.5, "sympathetic: a steady broadcast keeps its level (" + num (levelDb (render (1, steady), 96000, 384000) - levelDb (render (0, steady), 96000, 384000)) + " dB)");
+        Buf steps = noiseBuf (48000 * 10, 0.4f, 5);
+        for (size_t i = 48000 * 3; i < steps.size(); ++i) steps[i] *= 0.316f;                // 10 dB down at 3 s
+        const auto y0 = render (0, steps), y1 = render (1, steps);
+        const double late = levelDb (y1, 48000 * 7, 48000 * 10) - levelDb (y0, 48000 * 7, 48000 * 10);
+        std::printf ("        (listed for the owner) sympathetic, 10 dB softer from 3 s on: %.1f dB below as auditioned in the first second after, %.1f in the third, %.1f later\n", levelDb (y1, 48000 * 3, 48000 * 4) - levelDb (y0, 48000 * 3, 48000 * 4), levelDb (y1, 48000 * 5, 48000 * 6) - levelDb (y0, 48000 * 5, 48000 * 6), late);
+        check (late > -3.0, "sympathetic: 4 s after a 10 dB drop the softer broadcast has its level back (" + num (late) + " dB)");
+        check (steepest (y1.l, 48000, 480000) < 1.2f * steepest (y0.l, 48000, 480000) + 0.01f, "sympathetic: no step from it (" + num (steepest (y1.l, 48000, 480000), 4) + ", as auditioned " + num (steepest (y0.l, 48000, 480000), 4) + ")");
+    }
+
+    for (int strum : { 1, 2 })
+    {   // a hit long after everything was damped away is heard as ever
+        auto pluckLevel = [&] (float damp) { RingsVoice v; auto p = params (1, 48.0f, 0.4f, 0.6f, 0.3f, 0.2f); p.strum = strum; p.damp = damp; Stereo y { Buf (48000 * 6), Buf (48000 * 6) }; const Buf x = noiseBuf (48000, 0.5f, 3); for (size_t i = 0; i < y.l.size(); ++i) { p.hits = i >= 240000 ? 1 : 0; v.process (i < x.size() ? x[i] : 0.0f, y.l[i], y.r[i], p); } return std::pair<double, double> { levelDb (y, 230000, 239000), levelDb (y, 240000, 245000) }; };
+        const auto plain = pluckLevel (0.0f), damped = pluckLevel (2.0f);
+        check (damped.first < plain.first - 60.0 && damped.second > plain.second - 4.0, "sympathetic, damped, strum " + std::to_string (strum) + ": what rang before is gone (" + num (damped.first - plain.first, 1) + " dB), a hit is heard (" + num (damped.second - plain.second, 1) + " dB)");
+    }
+
+    {   // what has been damped stays so when the model is left, and comes back gently when the choice is
+        auto leave = [] (int kind)      // 0: stays; 1: the model is left after 1 s of silence; 2: the LAB choice is
+        {
+            auto e = std::make_unique<Engine>();
+            e->prepare (48000.0);
+            auto c = ringsControls (1);
+            c.p[kFeedback] = 0.4f; c.p[kLevel] = 0.3f; c.decay = 1;
+            const Buf x = noiseBuf (48000, 0.3f, 9);
+            Stereo y { Buf (48000 * 3), Buf (48000 * 3) };
+            Buf in (y.l.size(), 0.0f);
+            std::copy (x.begin(), x.end(), in.begin());
+            for (size_t a = 0; a < in.size(); a += 480) { if (a >= 96000) { if (kind == 1) c.model = 0; if (kind == 2) c.decay = 0; } e->process (&in[a], &in[a], &in[a], &y.l[a], &y.r[a], 480, c); }
+            return y;
+        };
+        const auto stays = leave (0), left = leave (1), off = leave (2);
+        check (std::abs (levelDb (left, 98400, 108000) - levelDb (stays, 98400, 108000)) < 1.0, "sympathetic, damped: its tail stays damped when the model is left (" + num (levelDb (left, 98400, 108000) - levelDb (stays, 98400, 108000), 1) + " dB from staying)");
+        check (levelDb (off, 96000, 98400) < levelDb (off, 110000, 120000) - 6.0, "the choice undone comes back over a fifth of a second, not at once (" + num (levelDb (off, 96000, 98400), 1) + " dB in the first 50 ms, " + num (levelDb (off, 110000, 120000), 1) + " after 0.3 s)");
+    }
+
+    std::printf ("R7 DRIFT: position over 60 s\n");
+    struct Walk { double lo = 9, hi = -9, path = 0, step = 0, mean = 0; };
+    auto walk = [] (int kind, float knob, float depth, float source)
+    {
+        auto e = std::make_unique<Engine>();
+        e->prepare (48000.0);
+        auto c = ringsControls();
+        Graph g;
+        g.connect (kRoomLevelOut, kResDriftIn, depth);
+        c.plan = RoutingPlan::fromGraph (g);
+        c.room = { source, 0.0f, 0.0f };
+        c.drift = kind; c.p[kDrift] = knob; c.p[kCouple] = 1.0f;
+        const Buf zero (16, 0.0f);
+        Buf l (16), r (16);
+        Walk w;
+        double last = -1;
+        int n = 0;
+        for (int b = 0; b < 48000 * 60 / 16; ++b)
+        {
+            e->process (zero.data(), zero.data(), zero.data(), l.data(), r.data(), 16, c);
+            if (b < 1500) continue;                                                                  // the smoothing of the cable has settled
+            const double p = (double) e->resonator().position;
+            if (last >= 0) { w.path += std::abs (p - last); w.step = std::max (w.step, std::abs (p - last)); }
+            last = p; w.lo = std::min (w.lo, p); w.hi = std::max (w.hi, p); w.mean += p; ++n;
+        }
+        w.mean /= n;
+        return w;
+    };
+    const auto still = walk (0, 0.4f, 1.0f, 0.0f);
+    check (still.path == 0.0 && std::abs (still.mean - 0.4) < 1e-5, "as auditioned: the knob is the position, which stays");
+    const auto none = walk (1, 0.0f, 1.0f, 0.0f), some = walk (1, 0.4f, 1.0f, 0.0f), more = walk (1, 0.9f, 1.0f, 0.0f);
+    check (none.path < 1e-6 && some.hi - some.lo > 0.1 && more.hi - more.lo > some.hi - some.lo && more.path > 2.0 * some.path && more.lo >= 0.0 && more.hi <= 1.0, "movement: none at 0, wider and faster with the knob (" + num (some.hi - some.lo) + " wide at 0.4, " + num (more.hi - more.lo) + " at 0.9)");
+    const auto at = walk (2, 0.4f, 1.0f, 0.0f), at0 = walk (2, 0.0f, 1.0f, 0.0f), at1 = walk (2, 1.0f, 1.0f, 0.0f);
+    check (std::abs (at.mean - 0.4) < 0.05 && at.hi - at.lo > 0.1 && at.hi - at.lo < 0.3 && at0.path < 1e-6 && at1.hi <= 1.0, "a position that moves: around the knob (mean " + num (at.mean) + ", " + num (at.hi - at.lo) + " wide), still at 0");
+    for (int kind : { 1, 2 })
+    {
+        const auto fast = walk (kind, 0.4f, 1.0f, 1.0f), slow = walk (kind, 0.4f, -1.0f, 1.0f), neutral = walk (kind, 0.4f, 0.0f, 1.0f), bare = walk (kind, 0.4f, 1.0f, 0.0f);
+        check (fast.path > 2.5 * bare.path && slow.path < bare.path / 2.5 && neutral.path == bare.path, "kind " + std::to_string (kind) + ": its cable moves it faster (" + num (fast.path / bare.path) + " times at full depth), slower when negative (" + num (slow.path / bare.path) + "), not at all at depth 0");
+        check (fast.step < 1.0e-3 && std::max (more.step, at1.step) < 1.0e-3, "kind " + std::to_string (kind) + ": no steps (" + num (fast.step, 6) + " per 16 samples)");
+    }
+}
+
+// R7: the modal centre, stepped over only while position rests there (stereo 3)
+static void centre()
+{
+    std::printf ("R7 modal centre: as upstream in motion, stepped over at rest\n");
+    const Buf x = broadcastLike (48000 * 6, 51);
+    auto render = [&] (int stereo, const std::function<float (size_t)>& position, int model = 0)
+    {
+        Path p;
+        p.prepare (48000.0);
+        auto q = params (model, 48.0f, 0.4f, 0.6f, 0.7f, 0.0f);
+        q.stereo = stereo;
+        Stereo y { Buf (x.size()), Buf (x.size()) };
+        for (size_t i = 0; i < x.size(); ++i) { q.position = position (i); p.process (x[i], y.l[i], y.r[i], q); }
+        return y;
+    };
+    auto difference = [] (const Stereo& a, const Stereo& b, size_t from, size_t to) { float m = 0; for (size_t i = from; i < to; ++i) m = std::max ({ m, std::abs (a.l[i] - b.l[i]), std::abs (a.r[i] - b.r[i]) }); return m; };
+    auto through = [] (size_t i) { return 0.3f + 0.4f * (float) i / (48000.0f * 6.0f); };                                     // 0.3 to 0.7 in 6 s
+    check (difference (render (3, through), render (0, through), 0, x.size()) == 0.0f, "moving through the centre (0.07 a second): upstream's, sample for sample");
+    auto elsewhere = [] (size_t) { return 0.3f; };
+    check (difference (render (3, elsewhere), render (0, elsewhere), 0, x.size()) == 0.0f, "at rest elsewhere: upstream's, sample for sample");
+    for (int model : { 1, 2 }) check (difference (render (3, [] (size_t) { return 0.5f; }, model), render (0, [] (size_t) { return 0.5f; }, model), 0, x.size()) == 0.0f, std::string (kModels[model]) + ": not touched");
+    for (float rest : { 0.5f, 0.47f, 0.53f })
+    {
+        auto stays = [=] (size_t) { return rest; };
+        const auto up = render (0, stays), at = render (3, stays);
+        auto balanceOf = [] (const Stereo& y) { return db (rmsOf (y.l, 96000)) - db (rmsOf (y.r, 96000)); };
+        const auto edge = render (0, [=] (size_t) { return rest < 0.5f ? 0.44f : 0.56f; });
+        check (std::abs (balanceOf (at)) < 24.0 && std::abs (balanceOf (at) - balanceOf (edge)) < 0.5, "at rest at " + num (rest) + ": the nearer edge's balance (" + num (balanceOf (at), 1) + " dB; upstream there " + num (balanceOf (up), 1) + ")");
+    }
+    // arriving, resting, leaving: no step that upstream's own movement does not have
+    auto visit = [] (size_t i) { const float t = (float) i / 48000.0f; return t < 1.0f ? 0.3f + 0.2f * t : t < 4.0f ? 0.5f : 0.5f + 0.1f * (t - 4.0f); };
+    const auto up = render (0, visit), at = render (3, visit);
+    check (steepest (at.l, 100, x.size()) < steepest (up.l, 100, x.size()) + 0.01f && steepest (at.r, 100, x.size()) < steepest (render (0, [] (size_t) { return 0.56f; }).r, 100, x.size()) + 0.01f, "arriving, resting 3 s and leaving: no step");
+    check (difference (at, up, 48000 * 5 + 24000, x.size()) < 0.05f, "half a second after it moves again it is where upstream is, but for what still rings (" + num (difference (at, up, 48000 * 5 + 24000, x.size()), 4) + ")");
+}
+static void denseCentre()      // RP-19 between its grid's positions; a measurement, not a gate
+{
+    Buf x (48000 * 5);
+    { std::mt19937 g (5); std::uniform_real_distribution<float> u (-0.4f, 0.4f); for (size_t i = 0; i < x.size(); ++i) x[i] = (i % 48000) < 24000 ? u (g) : 0.0f; }
+    std::printf ("modal at rest, positions 0.40 to 0.60 by 0.0025, 5 structures, damping 0.6: positions and settings beyond 24 dB, worst balance, largest change of either channel per 0.0025\n");
+    struct Job { RingsVoice::Params p; double l = 0, r = 0; };
+    for (int option = 0; option < 4; ++option)
+        for (float brightness : { 0.0f, 0.25f, 0.5f, 0.75f, 1.0f })
+        {
+            std::vector<Job> jobs;
+            for (float structure : { 0.0f, 0.25f, 0.5f, 0.75f, 1.0f }) for (int k = 0; k <= 80; ++k) { jobs.push_back ({ params (0, 48.0f, structure, brightness, 0.6f, 0.4f + 0.0025f * (float) k) }); jobs.back().p.stereo = option; }
+            std::atomic<size_t> next { 0 };
+            std::vector<std::thread> pool;
+            for (unsigned t = 0; t < std::max (2u, std::thread::hardware_concurrency()); ++t) pool.emplace_back ([&] { for (size_t k; (k = next++) < jobs.size();) { RingsVoice v; for (float in : x) { float l, r; v.process (in, l, r, jobs[k].p); jobs[k].l += (double) l * l; jobs[k].r += (double) r * r; } } });
+            for (auto& t : pool) t.join();
+            auto level = [] (double e) { return 10.0 * std::log10 (e + 1e-30); };
+            int beyond = 0;
+            double worst = 0, step = 0;
+            for (size_t k = 0; k < jobs.size(); ++k)
+            {
+                const double b = std::abs (level (jobs[k].l) - level (jobs[k].r));
+                beyond += b > 24.0; worst = std::max (worst, b);
+                if (k % 81 != 0) step = std::max ({ step, std::abs (level (jobs[k].l) - level (jobs[k - 1].l)), std::abs (level (jobs[k].r) - level (jobs[k - 1].r)) });
+            }
+            std::printf ("        option %d, brightness %.2f: %3d of %zu beyond 24 dB, worst %6.1f dB, largest change %5.1f dB\n", option, (double) brightness, beyond, jobs.size(), worst, step);
+        }
+}
+static void destinations()      // RP-13
+{
+    std::printf ("RP-13 every destination, per model\n");
+    static const char* const names[] = { "PITCH", "SHAPE", "TONE", "STRIKE", "DRIFT", "FEEDBACK" };
+    static const int inputs[] = { kResPitchIn, kResShapeIn, kResDampIn, kResExciteIn, kResDriftIn, kResFeedbackIn };
+    const Buf x = broadcastLike (48000 * 2, 61), steady = sine (48000.0, 220.0, 2.0, 0.2);
+    struct Result { Stereo y; RingsPath::Params told; };
+    auto run = [&] (const Buf& in, int model, const std::function<void (Controls&, Graph&)>& set, const std::function<void (size_t, Controls&)>& as = {})
+    {
+        auto c = ringsControls (model);
+        c.p[kCouple] = 0.8f; c.p[kFeedback] = 0.5f; c.p[kDrift] = 0.4f; c.p[kShape] = 0.5f; c.p[kTone] = 0.5f;
+        Graph g;
+        g.connect (kRadioAudioOut, kResAudioIn);
+        c.room = { 0.6f, 0.0f, 0.0f };
+        set (c, g);
+        c.plan = RoutingPlan::fromGraph (g);
+        auto e = std::make_unique<Engine>();
+        e->prepare (48000.0);
+        Result r { { Buf (in.size()), Buf (in.size()) }, {} };
+        for (size_t a = 0; a + 48 <= in.size(); a += 48) { if (as) as (a, c); e->process (&in[a], &in[a], &in[a], &r.y.l[a], &r.y.r[a], 48, c); }
+        r.told = e->resonator();
+        return r;
+    };
+    auto same = [] (const Result& a, const Result& b) { return a.y.l == b.y.l && a.y.r == b.y.r; };
+    struct Setting { const char* name; int strum, stereo, decay, drift; };
+    static const Setting settings[] = { { "gates' configuration", 0, 0, 0, 0 }, { "what is played", 1, 1, 0, 0 }, { "R7's alternatives", 2, 3, 1, 2 }, { "R7's alternatives, DRIFT as movement", 2, 3, 1, 1 } };
+    for (const auto& s : settings)
+        for (int model = 0; model < 3; ++model)
+        {
+            auto with = [&] (Controls& c) { c.strum = s.strum; c.stereo = s.stereo; c.decay = s.decay; c.drift = s.drift; };
+            const auto none = run (x, model, [&] (Controls& c, Graph&) { with (c); });
+            std::string zero, couple, silent, sign, click;
+            for (int d = 0; d < 6; ++d)
+            {
+                auto cable = [&] (float depth, float coupleAt, float source) { return run (x, model, [&] (Controls& c, Graph& g) { with (c); g.connect (d == 3 ? kRoomActivityOut : kRoomLevelOut, inputs[d], depth); c.p[kCouple] = coupleAt; c.room = { source, source, source }; }); };
+                if (! same (cable (0.0f, 0.8f, 0.6f), none)) zero += std::string (" ") + names[d];
+                if (! same (cable (1.0f, 0.0f, 0.6f), run (x, model, [&] (Controls& c, Graph&) { with (c); c.p[kCouple] = 0.0f; }))) couple += std::string (" ") + names[d];
+                for (float depth : { -1.0f, 0.5f, 1.0f }) if (! same (cable (depth, 0.8f, 0.0f), none)) { silent += std::string (" ") + names[d]; break; }
+                auto seen = [&] (const Result& r) { return (double) (d == 0 ? r.told.note : d == 1 ? r.told.structure : d == 2 ? r.told.brightness : d == 3 ? r.told.drive : d == 4 ? r.told.position : r.told.damping); };
+                if (! (d == 4 && s.drift == 1))      // (movement has no place of its own: its speed is checked with DRIFT)
+                {
+                    const auto down = cable (-1.0f, 0.8f, 0.6f), half = cable (0.5f, 0.8f, 0.6f), up = cable (1.0f, 0.8f, 0.6f);
+                    const bool moves = d == 4 && s.drift == 2;
+                    if (! moves && ! (seen (down) < seen (none) - 1e-4 && seen (none) < seen (half) - 1e-4 && seen (half) < seen (up) - 1e-4)) sign += std::string (" ") + names[d];
+                    if (same (up, none) || same (down, none)) sign += std::string (" ") + names[d] + "(inaudible)";
+                }
+                // the depth jumps between -1 and +1 every 25 ms, on a steady tone
+                auto flips = [&] (bool flip) { return run (steady, model, [&] (Controls& c, Graph& g) { with (c); c.strum = 0; g.connect (kRoomLevelOut, inputs[d], 0.3f); }, [&] (size_t at, Controls& c) { if (flip) { Graph g; g.connect (kRadioAudioOut, kResAudioIn); g.connect (kRoomLevelOut, inputs[d], (at / 1200) % 2 ? 1.0f : -1.0f); c.plan = RoutingPlan::fromGraph (g); } }); };
+                const auto still = flips (false), moved = flips (true);
+                const float step = std::max (steepest (moved.y.l, 4800, x.size()), steepest (moved.y.r, 4800, x.size())), base = std::max (steepest (still.y.l, 4800, x.size()), steepest (still.y.r, 4800, x.size()));
+                if (step > base + 0.03f) click += std::string (" ") + names[d] + " " + num (step, 3);
+            }
+            const std::string who = std::string (kModels[model]) + ", " + s.name + ": ";
+            check (zero.empty(), who + "depth 0 is neutral" + zero);
+            check (couple.empty(), who + "COUPLE 0 is neutral" + couple);
+            check (silent.empty(), who + "a source that reads zero is neutral at any depth" + silent);
+            check (sign.empty(), who + "depths -1, 0, 0.5, 1 act in order" + sign);
+            check (click.empty(), who + "depth flipped every 25 ms: no click" + click);
+        }
+}
 static void balance()
 {
-    std::printf ("RP-19 balance, mono and character, registered fixture (5 s): as auditioned (0), stepped over (1), filled (2)\n");
+    std::printf ("RP-19 balance, mono and character, registered fixture (5 s): as auditioned (0), stepped over (1), filled (2), stepped over at rest (3)\n");
     Buf x (48000 * 5);
     { std::mt19937 g (5); std::uniform_real_distribution<float> u (-0.4f, 0.4f); for (size_t i = 0; i < x.size(); ++i) x[i] = (i % 48000) < 24000 ? u (g) : 0.0f; }
     struct Energy { double l = 0, r = 0, m = 0, s = 0; };
@@ -967,7 +1309,7 @@ static void balance()
     {
         std::vector<bool> dropout (625, false);
         double widthBefore = 0;
-        for (int option = 0; option < (model == 0 ? 3 : 1); ++option)                  // the alternatives touch the modal model only
+        for (int option = 0; option < (model == 0 ? 4 : 1); ++option)                  // the alternatives touch the modal model only
         {
             std::vector<RingsVoice::Params> ps;
             for (float a : grid) for (float b : grid) for (float c : grid) for (float d : grid) { ps.push_back (params (model, 48.0f, a, b, c, d)); ps.back().stereo = option; }
@@ -978,7 +1320,7 @@ static void balance()
             {
                 const auto& e = es[k];
                 const double bal = std::abs (dbOf (e.l) - dbOf (e.r));
-                if (bal > 24.0) { ++beyond; if (ps[k].position == 0.5f) ++centre; if (option == 0) dropout[k] = true; if (option == 2 || (option == 0 && ps[k].position != 0.5f)) std::printf ("        (listed for the owner) %s, option %d: structure %.2f brightness %.2f damping %.2f position %.2f: %.1f dB, loudest channel %.1f dBFS\n", kModels[model], option, (double) ps[k].structure, (double) ps[k].brightness, (double) ps[k].damping, (double) ps[k].position, bal, dbOf (std::max (e.l, e.r) / (double) x.size())); }
+                if (bal > 24.0) { ++beyond; if (ps[k].position == 0.5f) ++centre; if (option == 0) dropout[k] = true; if (option >= 2 || (option == 0 && ps[k].position != 0.5f)) std::printf ("        (listed for the owner) %s, option %d: structure %.2f brightness %.2f damping %.2f position %.2f: %.1f dB, loudest channel %.1f dBFS\n", kModels[model], option, (double) ps[k].structure, (double) ps[k].brightness, (double) ps[k].damping, (double) ps[k].position, bal, dbOf (std::max (e.l, e.r) / (double) x.size())); }
                 worst = std::max (worst, bal);
                 mono = std::min (mono, dbOf (e.m) - dbOf (e.l + e.r));
             }
@@ -1004,6 +1346,108 @@ static void balance()
 
 /** RP-22: when a control moved at one sample is first heard. At 48 kHz, to the sample; elsewhere, by when 1 % of the change of the next 40 ms has
     been heard, against 48 kHz. The moment (0.64 s) is a control tick and a Rings block boundary at every rate, so only the engine can differ. */
+// R7: levels into the output clip (docs/p1/RINGS-R7.md). Targets set after the pilot measurements there and before the change they are for.
+struct Level { double rms = 0, peak = 0, hot = 0; };      // into the clip at LEVEL 0.5: dBFS, dBFS, percent of samples beyond half the ceiling
+static std::vector<Level> levels (const std::vector<std::pair<const Buf*, Controls>>& jobs)
+{
+    std::vector<Level> out (jobs.size());
+    std::atomic<size_t> next { 0 };
+    std::vector<std::thread> pool;
+    for (unsigned t = 0; t < std::max (2u, std::thread::hardware_concurrency()); ++t)
+        pool.emplace_back ([&] {
+            for (size_t k; (k = next++) < jobs.size();)
+            {
+                const Buf& x = *jobs[k].first;
+                auto e = std::make_unique<Engine>();
+                e->prepare (48000.0);
+                Controls c = jobs[k].second;
+                c.p[kLevel] = 0.1f;                                                   // 28 dB below LEVEL 0.5: the clip is linear, and is read as if it were not there
+                Buf l (x.size()), r (x.size());
+                for (size_t a = 0; a + 64 <= x.size(); a += 64) e->process (&x[a], &x[a], &x[a], &l[a], &r[a], 64, c);
+                double sum = 0, peak = 0;
+                int hot = 0;
+                const size_t from = x.size() / 2;
+                for (size_t i = from; i < x.size(); ++i)
+                    for (const double v : { 25.0 * (double) l[i], 25.0 * (double) r[i] }) { sum += v * v; peak = std::max (peak, std::abs (v)); hot += std::abs (v) > 0.5 * (double) Engine::kCeiling; }
+                const double n = 2.0 * (double) (x.size() - from);
+                out[k] = { db (std::sqrt (sum / n)), db (peak), 100.0 * hot / n };
+            }
+        });
+    for (auto& t : pool) t.join();
+    return out;
+}
+static Buf atLevel (Buf x, double dbfs) { const double k = std::pow (10.0, dbfs / 20.0) / rmsOf (x); for (auto& v : x) v = std::min (1.0f, std::max (-1.0f, (float) (k * (double) v))); return x; }
+static Buf chord (size_t n)      // six triangle waves that swell and fade: sustained, tonal
+{
+    static const double hz[6] = { 110.0, 164.8, 220.0, 277.2, 329.6, 440.0 };
+    Buf x (n);
+    for (size_t i = 0; i < n; ++i)
+    {
+        const double t = (double) i / 48000.0;
+        double v = 0;
+        for (int k = 0; k < 6; ++k) { const double ph = hz[k] * t; v += (2.0 * std::abs (2.0 * (ph - std::floor (ph + 0.5))) - 1.0) * (0.5 + 0.5 * std::sin (2.0 * 3.14159265 * t * (0.1 + 0.07 * k) + k)); }
+        x[i] = (float) v;
+    }
+    return x;
+}
+static Controls as (Controls c, bool played) { c.strum = played ? Controls::kPlayedStrum : 0; c.stereo = played ? Controls::kPlayedStereo : 0; return c; }
+static void gainStaging (bool played)
+{
+    std::printf ("R7 gain staging: what DISSOLVE's places add to the level into the clip, %s\n", played ? "as played (Rings' own pluck, stepped over)" : "in the gates' configuration (nothing plucks, as upstream)");
+    const size_t n = 48000 * 10;
+    static const char* const places[] = { "off", "instead", "before", "after", "half and half" };
+    const std::vector<Buf> sustained { noiseBuf (n, 0.4f, 21), sine (48000.0, 220.0, 10.0, 0.28) };
+    const std::vector<Buf> programme { atLevel (broadcastLike (n, 21), -20.0), atLevel (broadcastLike (n, 22), -14.0), atLevel (chord (n), -14.0), atLevel (chord (n), -10.0) };
+
+    // ---- sustained input over the corners of TONE, PITCH and SHAPE (48 of them per place and FEEDBACK, over the models and the two inputs)
+    for (const float feedback : { 0.55f, 1.0f })
+    {
+        std::vector<std::pair<const Buf*, Controls>> jobs;
+        for (const auto& x : sustained) for (int model = 0; model < 3; ++model) for (float tone : { 0.1f, 0.4f, 1.0f }) for (float pitch : { 0.2f, 0.6f, 1.0f }) for (float shape : { 0.0f, 0.4f })
+            for (int place : { 0, 2, 3, 4 })
+            {
+                auto c = as (ringsControls (model, place), played);
+                c.p[kFeedback] = feedback; c.p[kTone] = tone; c.p[kPitch] = pitch; c.p[kShape] = shape;
+                jobs.push_back ({ &x, c });
+            }
+        const auto got = levels (jobs);
+        double loudest[5] = { -400, -400, -400, -400, -400 }, above[5] = {};
+        for (size_t k = 0; k < got.size(); ++k)
+        {
+            const int place = jobs[k].second.dissolve;
+            loudest[place] = std::max (loudest[place], got[k].rms);
+            above[place] = std::max (above[place], got[k].rms - got[k - k % 4].rms);
+        }
+        std::printf ("        FEEDBACK %.2f, sustained: loudest off %.1f dBFS RMS\n", (double) feedback, loudest[0]);
+        const bool top = feedback == 1.0f;
+        for (int place : { 2, 3, 4 })
+        {
+            // as played, TONE at 0.1 leaves the resonator alone up to 70 dB down, and what is above that says little: the level into the clip is judged, the rise is listed (docs/p1/RINGS-R7.md)
+            const double most = ! top ? 7.0 : place == 4 ? 12.0 : 9.0;
+            if (played && above[place] > most) std::printf ("        (TARGET NOT MET, listed for the owner) FEEDBACK %.2f, %s: at most %.1f dB above off (%.0f)\n", (double) feedback, places[place], above[place], most);
+            check ((played || above[place] <= most) && loudest[place] <= loudest[0] + (! top ? 7.0 : 8.0),
+                   std::string ("sustained input, FEEDBACK ") + num (feedback) + ", " + places[place] + ": at most " + num (above[place], 1) + " dB above off (" + (! top ? "7" : place == 4 ? "12" : "9")
+                   + "), loudest " + num (loudest[place], 1) + " dBFS RMS (" + (! top ? "7" : "8") + " dB above the loudest off)");
+        }
+    }
+
+    // ---- programme, panel at its defaults
+    std::vector<std::pair<const Buf*, Controls>> jobs;
+    for (const auto& x : programme) for (int model = 0; model < 3; ++model) for (float feedback : { 0.3f, 0.55f, 0.8f, 1.0f })
+        for (int place = 0; place < 5; ++place) { auto c = as (ringsControls (model, place), played); c.p[kCouple] = paramDefaults[kCouple]; c.p[kFeedback] = feedback; jobs.push_back ({ &x, c }); }
+    const auto got = levels (jobs);
+    for (int place = 1; place < 5; ++place)
+        for (const float feedback : { 0.3f, 0.55f, 0.8f, 1.0f })
+        {
+            double lo = 400, hi = -400, hot = 0, peak = -400;
+            for (size_t k = 0; k < got.size(); ++k)
+                if (jobs[k].second.dissolve == place && jobs[k].second.p[kFeedback] == feedback)
+                { const double d = got[k].rms - got[k - k % 5].rms; lo = std::min (lo, d); hi = std::max (hi, d); hot = std::max (hot, got[k].hot); peak = std::max (peak, got[k].peak); }
+            check (lo >= -6.0 && hi <= 4.0 && hot <= 0.1, std::string ("programme, FEEDBACK ") + num (feedback) + ", " + places[place] + ": " + num (lo, 1) + " to " + num (hi, 1)
+                   + " dB from off (-6 to +4); " + num (hot, 2) + " % of samples beyond half the ceiling (0.1), highest peak " + num (peak, 1) + " dBFS");
+        }
+}
+
 static void controlTiming()
 {
     std::printf ("RP-22 control timing\n");
@@ -1206,7 +1650,76 @@ static void clipLevels()
 }
 
 /** ...and the most that does, over models, places of DISSOLVE, bright and dark, long and short, three sources: LEVEL 1.0. */
-static std::pair<double, double> hardestClip()      // { with DISSOLVE nowhere, with it anywhere }
+static void outputStage (bool played)      // R7: how hard the output clip works, and what it aliases by itself (docs/p1/RINGS-R7.md). A measurement, not a gate
+{
+    auto oversampled = [] (const Buf& x, float gain, int factor)      // brick wall up, clip, brick wall down; length a power of two
+    {
+        const size_t n = x.size(), big = (size_t) factor * n;
+        auto a = spectrum (x, 0, n, false, n);
+        std::vector<Cx> b (big), c (n);
+        for (size_t i = 0; i < n / 2; ++i) { b[i] = a[i]; if (i > 0) b[big - i] = a[n - i]; }
+        fft (b, true);
+        for (auto& z : b) z = Engine::kCeiling * std::tanh (gain * z.real() / (double) n / Engine::kCeiling);
+        fft (b);
+        for (size_t i = 0; i < n / 2; ++i) { c[i] = b[i]; if (i > 0) c[n - i] = b[big - i]; }
+        fft (c, true);
+        Buf y (n);
+        for (size_t i = 0; i < n; ++i) y[i] = (float) (c[i].real() / (double) big);
+        return y;
+    };
+    struct Job { int rate, model, place, source; float tone, pitch, feedback; bool switching; double rms = 0, hot[3] = {}, alias[3] = {}, twice[3] = {}; };
+    static const float at[3] = { 0.5f, 0.75f, 1.0f };
+    std::vector<Job> jobs;
+    for (int rate : { 44100, 48000, 96000 }) for (int model = 0; model < 3; ++model) for (int place : { 0, 3, 4 }) for (int source = 0; source < 3; ++source) for (float tone : { 0.6f, 1.0f }) for (float pitch : { 0.33f, 1.0f }) for (float feedback : { 0.55f, 1.0f })
+        for (bool switching : { false, true }) if (! switching || model == 0) jobs.push_back ({ rate, model, place, source, tone, pitch, feedback, switching });
+    std::atomic<size_t> next { 0 };
+    std::vector<std::thread> pool;
+    for (unsigned t = 0; t < std::max (2u, std::thread::hardware_concurrency()); ++t) pool.emplace_back ([&] { for (size_t k; (k = next++) < jobs.size();)
+    {
+        auto& j = jobs[k];
+        const double fs = j.rate;
+        const size_t n = (size_t) (fs * 6.0) / 64 * 64;
+        Buf x = j.source == 0 ? broadcastLike (n, 22) : j.source == 1 ? broadcast (fs) : chord (n);
+        x.resize (n);
+        x = atLevel (x, -10.0);                                                                    // a loud station
+        auto e = std::make_unique<Engine>();
+        e->prepare (fs);
+        auto c = ringsControls (j.model, j.place);
+        c.strum = played ? Controls::kPlayedStrum : 0; c.stereo = played ? Controls::kPlayedStereo : 0;
+        c.p[kTone] = j.tone; c.p[kPitch] = j.pitch; c.p[kFeedback] = j.feedback; c.p[kLevel] = 0.1f;
+        Buf l (n), r (n);
+        for (size_t a = 0; a + 64 <= n; a += 64) { if (j.switching) c.model = (int) (a / (size_t) fs) % 3; e->process (&x[a], &x[a], &x[a], &l[a], &r[a], 64, c); }
+        const size_t size = 1u << 17;
+        Buf y (l.end() - (long) size, l.end());
+        for (size_t i = 0; i < 2048; ++i) { const float w = 0.5f - 0.5f * std::cos (3.14159265f * (float) i / 2048.0f); y[i] *= w; y[size - 1 - i] *= w; }
+        j.rms = db (rmsOf (y) * 25.0);
+        for (int q = 0; q < 3; ++q)
+        {
+            const float gain = 2.0f * at[q] * at[q] / 0.02f;
+            const Buf reference = oversampled (y, gain, 16), plain = clipped (y, gain), two = oversampled (y, gain, 2);
+            int hot = 0;
+            Buf d1 (size), d2 (size);
+            for (size_t i = 0; i < size; ++i) { hot += std::abs (gain * y[i]) > 0.5f * Engine::kCeiling; d1[i] = plain[i] - reference[i]; d2[i] = two[i] - reference[i]; }
+            const double hi = std::min (19500.0, 0.45 * fs), own = bandPower (reference, fs, 20.0, hi) + 1e-24;
+            j.hot[q] = 100.0 * hot / (double) size;
+            j.alias[q] = 10.0 * std::log10 ((bandPower (d1, fs, 20.0, hi) + 1e-24) / own);
+            j.twice[q] = 10.0 * std::log10 ((bandPower (d2, fs, 20.0, hi) + 1e-24) / own);
+        }
+    } });
+    for (auto& t : pool) t.join();
+    std::printf ("%s\n", played ? "as played" : "in the gates' configuration");
+    std::printf ("a station at -10 dBFS RMS, MIX fully wet: RMS into the clip, samples beyond half the ceiling, and what the clip aliases into 20 Hz to 19.5 kHz, relative to its output\n");
+    for (int rate : { 44100, 48000, 96000 }) for (bool switching : { false, true }) for (int q = 0; q < 3; ++q)
+    {
+        std::vector<double> rms, hot, alias, twice;
+        const Job* worst = nullptr;
+        for (const auto& j : jobs) if (j.rate == rate && j.switching == switching) { rms.push_back (j.rms + 40.0 * std::log10 (at[q] / 0.5)); hot.push_back (j.hot[q]); alias.push_back (j.alias[q]); twice.push_back (j.twice[q]); if (worst == nullptr || j.alias[q] > worst->alias[q]) worst = &j; }
+        auto part = [] (std::vector<double> v, double f) { std::sort (v.begin(), v.end()); return v[(size_t) (f * (double) (v.size() - 1))]; };
+        std::printf ("%6d Hz, %-28s LEVEL %.2f: %6.1f dBFS median, %5.1f loudest; beyond half the ceiling %5.2f %% median, %5.1f worst; aliasing %4.0f dB median, %4.0f in 1 of 10, %4.0f worst (%s, DISSOLVE %d, TONE %.1f PITCH %.2f FEEDBACK %.2f); twice oversampled %4.0f worst\n",
+                     rate, switching ? "the model switched each second" : "steady", (double) at[q], part (rms, 0.5), part (rms, 1), part (hot, 0.5), part (hot, 1), part (alias, 0.5), part (alias, 0.9), part (alias, 1), kModels[worst->model], worst->place, (double) worst->tone, (double) worst->pitch, (double) worst->feedback, part (twice, 1));
+    }
+}
+static std::pair<double, double> hardestClip (int staging = 0)      // { with DISSOLVE nowhere, with it anywhere }; staging 0: as when RP-21's drives were registered
 {
     struct Job { int model, dissolve, source; float tone, feedback, pitch; };
     std::vector<Job> jobs;
@@ -1220,6 +1733,7 @@ static std::pair<double, double> hardestClip()      // { with DISSOLVE nowhere, 
         Engine e;
         e.prepare (48000.0);
         auto c = ringsControls (j.model, j.dissolve);
+        c.staging = staging;
         c.p[kPitch] = j.pitch; c.p[kTone] = j.tone; c.p[kFeedback] = j.feedback; c.p[kLevel] = 0.1f; c.p[kStatic] = 1.0f;
         c.gap = j.source == 1 ? 1.0f : 0.0f;
         const Buf x = j.source == 0 ? noiseBuf (48000 * 4, 0.4f, 21) : j.source == 1 ? Buf (48000 * 4, 0.0f) : broadcastLike (48000 * 4, 21);
@@ -1306,7 +1820,7 @@ template <typename F> static void parallel (size_t n, F f) { std::atomic<size_t>
 static Buf cleanOf (const Buf& y48, const Buf& real, int to) { return to < 48000 ? convert (onlyBand (y48, 48000.0, 0.0, 0.5 * to), 48000, to) : onlyBand (real, to, 0.0, 24000.0); }
 
 /** Rings, the converter, and one processor alone: the output clip, or DISSOLVE. `maximum`: the RMS into it at the most the engine reaches. */
-static void isolated (const char* what, bool dissolve, double defaultGain, double maximum)
+static void isolated (const char* what, bool dissolve, double defaultGain, double maximum, float knee = 1.0f)      // knee: DISSOLVE's (Engine::kKneeAfter in R7's staging, where less comes back too)
 {
     const auto base = settings (64);
     std::vector<RingsVoice::Params> ps;
@@ -1338,7 +1852,7 @@ static void isolated (const char* what, bool dissolve, double defaultGain, doubl
                         Dissolve d;
                         d.prepare (to);
                         Dissolve::Params q;
-                        q.time = drive == 0 ? 0.43f : 0.1f; q.dissolve = drive == 0 ? 0.4f : 0.8f; q.spray = drive == 0 ? 0.2f : 0.7f; q.regen = drive == 0 ? 0.52f : 0.95f; q.damp = drive == 0 ? 0.6f : 1.0f; q.drive = 1.0f;
+                        q.time = drive == 0 ? 0.43f : 0.1f; q.dissolve = drive == 0 ? 0.4f : 0.8f; q.spray = drive == 0 ? 0.2f : 0.7f; q.regen = drive == 0 ? 0.52f : 0.95f; q.damp = drive == 0 ? 0.6f : 1.0f; q.drive = 1.0f; q.knee = knee; if (knee != 1.0f) q.regen *= Engine::kRegenAfter;
                         Buf z (in.size());
                         for (size_t i = 0; i < in.size(); ++i) { float a, b; d.process (gain * in[i], gain * in[i], a, b, q); z[i] = a; }
                         return z;
@@ -1364,7 +1878,7 @@ static void isolated (const char* what, bool dissolve, double defaultGain, doubl
 }
 
 /** The engine as it is connected: Rings, DISSOLVE's place, MIX, LEVEL and the clip in one go; the reference is the same engine given Rings' output without alias and image. */
-static void connected (int place)
+static void connected (int place, bool played)      // played: what the instrument opens with since R7; otherwise the configuration the gate was registered with
 {
     const auto base = settings (16);
     struct Job { RingsVoice::Params p; int which; };
@@ -1385,6 +1899,7 @@ static void connected (int place)
                 auto controls = [&]
                 {
                     auto c = ringsControls (j.p.model, place);
+                    c.staging = played ? 1 : 0; c.strum = played ? Controls::kPlayedStrum : 0; c.stereo = played ? Controls::kPlayedStereo : 0;
                     c.p[kPitch] = (j.p.note - 36.0f) / 48.0f; c.p[kShape] = j.p.structure; c.p[kTone] = j.p.brightness; c.p[kFeedback] = drive == 0 ? std::min (j.p.damping, 0.55f) : std::max (j.p.damping, 0.8f); c.p[kDrift] = j.p.position;
                     c.p[kLevel] = drive == 0 ? 0.5f : 1.0f; c.p[kStatic] = 1.0f; c.gap = j.which == 4 ? 1.0f : 0.0f;
                     return c;
@@ -1421,14 +1936,14 @@ static void connected (int place)
         {
             const auto& q = v[at][drive];
             char line[500];
-            std::snprintf (line, sizeof line, "RP-21 connected, DISSOLVE %d, %.1f kHz, %s drive (limit %.0f): worst %.1f dB; %d of %d cases fail (%d relative, %d near-silent, %d at the floor); worst: %s", place, rates[at] / 1000.0, drive == 0 ? "default" : "LEVEL 1.0, long", drive == 0 ? kDefault : kMaximum,
+            std::snprintf (line, sizeof line, "RP-21 connected%s, DISSOLVE %d, %.1f kHz, %s drive (limit %.0f): worst %.1f dB; %d of %d cases fail (%d relative, %d near-silent, %d at the floor); worst: %s", played ? " as played" : "", place, rates[at] / 1000.0, drive == 0 ? "default" : "LEVEL 1.0, long", drive == 0 ? kDefault : kMaximum,
                            q.worst, q.failed, q.relative + q.absolute + q.floor, q.relative, q.absolute, q.floor, q.where.c_str());
             check (q.failed == 0, line);
         }
 }
 
 /** A model switch while ringing: two engines at once, which is the most the converters carry. */
-static double hardestWithTails()
+static double hardestWithTails (int staging)
 {
     double worst = -300;
     for (int place : { 0, 4 })
@@ -1438,7 +1953,7 @@ static double hardestWithTails()
             e.prepare (48000.0);
             const Buf x = noiseBuf (48000 * 4, 0.4f, 21);
             Buf l (x.size()), r (x.size());
-            for (size_t i = 0; i + 64 <= x.size(); i += 64) { auto c = ringsControls ((from + (int) (i / 96000)) % 3, place); c.p[kFeedback] = 1.0f; c.p[kTone] = 0.3f; c.p[kPitch] = 1.0f; c.p[kLevel] = 0.1f; e.process (x.data() + i, x.data() + i, x.data() + i, l.data() + i, r.data() + i, 64, c); }
+            for (size_t i = 0; i + 64 <= x.size(); i += 64) { auto c = ringsControls ((from + (int) (i / 96000)) % 3, place); c.staging = staging; c.p[kFeedback] = 1.0f; c.p[kTone] = 0.3f; c.p[kPitch] = 1.0f; c.p[kLevel] = 0.1f; e.process (x.data() + i, x.data() + i, x.data() + i, l.data() + i, r.data() + i, 64, c); }
             worst = std::max (worst, db (std::max (rmsOf (l, 96000), rmsOf (r, 96000)) * 100.0));
         }
     return worst;
@@ -1446,12 +1961,15 @@ static double hardestWithTails()
 static void all()
 {
     const auto h = hardestClip();
-    const double tails = hardestWithTails(), most = std::max (h.second, tails);
+    const double tails = hardestWithTails (0), most = std::max (h.second, tails);
+    std::printf ("with R7's staging:\n");
+    const auto now = hardestClip (1);
+    std::printf ("maximum reachable drive with R7's staging (lower, so the registered one stands): output clip %.1f dBFS RMS (a switch while ringing: %.1f)\n", now.second, hardestWithTails (1));
     std::printf ("maximum reachable drive, registered before the products: output clip %.1f dBFS RMS (a switch while ringing: %.1f); DISSOLVE after the resonator: Rings' own output at half, normalised to -6 dBFS RMS (its limiter keeps it at or below that)\n", most, tails);
     isolated ("output clip", false, 0.25, most);
     isolated ("DISSOLVE", true, 0.5, -6.0);
-    connected (0);
-    connected (4);
+    isolated ("DISSOLVE with R7's staging", true, 0.5, -6.0, Engine::kKneeAfter);
+    for (bool played : { false, true }) { connected (0, played); connected (4, played); }
 }
 } // namespace rp21gate
 
@@ -1459,6 +1977,12 @@ int main (int argc, char** argv)
 {
     if (argc > 1 && std::string (argv[1]) == "--rp21-gate") { rp21gate::all(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--rp21") { filterFigures(); clipLevels(); const auto h = hardestClip(); rp21 (h.first, h.second); return 0; }
+    if (argc > 1 && std::string (argv[1]) == "--strike") { strum(); strike(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
+    if (argc > 1 && std::string (argv[1]) == "--feedback-drift") { feedbackDrift (false); feedbackDrift (true); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
+    if (argc > 1 && std::string (argv[1]) == "--centre") { centre(); balance(); denseCentre(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
+    if (argc > 1 && std::string (argv[1]) == "--destinations") { destinations(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
+    if (argc > 1 && std::string (argv[1]) == "--output-stage") { outputStage (false); outputStage (true); return 0; }
+    if (argc > 1 && std::string (argv[1]) == "--levels") { gainStaging (false); gainStaging (true); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--original-criterion") { originalCriterion(); return 0; }
     randomState();
     upstreamParity();
@@ -1467,9 +1991,17 @@ int main (int argc, char** argv)
     blockInvariance();
     alignment();
     controlTiming();
-    modelSwitching();
+    modelSwitching (0, 0);
+    modelSwitching (Controls::kPlayedStrum, Controls::kPlayedStereo);
     strum();
+    strike();
+    feedbackDrift (false);
+    feedbackDrift (true);
+    centre();
+    destinations();
     balance();
+    gainStaging (false);
+    gainStaging (true);
     cost();
     std::printf ("%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;

@@ -1,0 +1,62 @@
+RP-13 every destination, per model
+  pass  modal, gates' configuration: depth 0 is neutral
+  pass  modal, gates' configuration: COUPLE 0 is neutral
+  pass  modal, gates' configuration: a source that reads zero is neutral at any depth
+  pass  modal, gates' configuration: depths -1, 0, 0.5, 1 act in order
+  pass  modal, gates' configuration: depth flipped every 25 ms: no click
+  pass  sympathetic, gates' configuration: depth 0 is neutral
+  pass  sympathetic, gates' configuration: COUPLE 0 is neutral
+  pass  sympathetic, gates' configuration: a source that reads zero is neutral at any depth
+  pass  sympathetic, gates' configuration: depths -1, 0, 0.5, 1 act in order
+  pass  sympathetic, gates' configuration: depth flipped every 25 ms: no click
+  pass  string, gates' configuration: depth 0 is neutral
+  pass  string, gates' configuration: COUPLE 0 is neutral
+  pass  string, gates' configuration: a source that reads zero is neutral at any depth
+  pass  string, gates' configuration: depths -1, 0, 0.5, 1 act in order
+  pass  string, gates' configuration: depth flipped every 25 ms: no click
+  pass  modal, what is played: depth 0 is neutral
+  pass  modal, what is played: COUPLE 0 is neutral
+  pass  modal, what is played: a source that reads zero is neutral at any depth
+  pass  modal, what is played: depths -1, 0, 0.5, 1 act in order
+  pass  modal, what is played: depth flipped every 25 ms: no click
+  pass  sympathetic, what is played: depth 0 is neutral
+  pass  sympathetic, what is played: COUPLE 0 is neutral
+  pass  sympathetic, what is played: a source that reads zero is neutral at any depth
+  pass  sympathetic, what is played: depths -1, 0, 0.5, 1 act in order
+  pass  sympathetic, what is played: depth flipped every 25 ms: no click
+  pass  string, what is played: depth 0 is neutral
+  pass  string, what is played: COUPLE 0 is neutral
+  pass  string, what is played: a source that reads zero is neutral at any depth
+  pass  string, what is played: depths -1, 0, 0.5, 1 act in order
+  pass  string, what is played: depth flipped every 25 ms: no click
+  pass  modal, R7's alternatives: depth 0 is neutral
+  pass  modal, R7's alternatives: COUPLE 0 is neutral
+  pass  modal, R7's alternatives: a source that reads zero is neutral at any depth
+  pass  modal, R7's alternatives: depths -1, 0, 0.5, 1 act in order
+  pass  modal, R7's alternatives: depth flipped every 25 ms: no click
+  pass  sympathetic, R7's alternatives: depth 0 is neutral
+  pass  sympathetic, R7's alternatives: COUPLE 0 is neutral
+  pass  sympathetic, R7's alternatives: a source that reads zero is neutral at any depth
+  pass  sympathetic, R7's alternatives: depths -1, 0, 0.5, 1 act in order
+  pass  sympathetic, R7's alternatives: depth flipped every 25 ms: no click
+  pass  string, R7's alternatives: depth 0 is neutral
+  pass  string, R7's alternatives: COUPLE 0 is neutral
+  pass  string, R7's alternatives: a source that reads zero is neutral at any depth
+  pass  string, R7's alternatives: depths -1, 0, 0.5, 1 act in order
+  pass  string, R7's alternatives: depth flipped every 25 ms: no click
+  pass  modal, R7's alternatives, DRIFT as movement: depth 0 is neutral
+  pass  modal, R7's alternatives, DRIFT as movement: COUPLE 0 is neutral
+  pass  modal, R7's alternatives, DRIFT as movement: a source that reads zero is neutral at any depth
+  pass  modal, R7's alternatives, DRIFT as movement: depths -1, 0, 0.5, 1 act in order
+  pass  modal, R7's alternatives, DRIFT as movement: depth flipped every 25 ms: no click
+  pass  sympathetic, R7's alternatives, DRIFT as movement: depth 0 is neutral
+  pass  sympathetic, R7's alternatives, DRIFT as movement: COUPLE 0 is neutral
+  pass  sympathetic, R7's alternatives, DRIFT as movement: a source that reads zero is neutral at any depth
+  pass  sympathetic, R7's alternatives, DRIFT as movement: depths -1, 0, 0.5, 1 act in order
+  pass  sympathetic, R7's alternatives, DRIFT as movement: depth flipped every 25 ms: no click
+  pass  string, R7's alternatives, DRIFT as movement: depth 0 is neutral
+  pass  string, R7's alternatives, DRIFT as movement: COUPLE 0 is neutral
+  pass  string, R7's alternatives, DRIFT as movement: a source that reads zero is neutral at any depth
+  pass  string, R7's alternatives, DRIFT as movement: depths -1, 0, 0.5, 1 act in order
+  pass  string, R7's alternatives, DRIFT as movement: depth flipped every 25 ms: no click
+60 checks, 0 failed
