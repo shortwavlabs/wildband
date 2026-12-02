@@ -88,7 +88,7 @@ Run 2026-12-01 on this branch before any product change (product source identica
 - A request for another station (a retune) or a restart at a new sample rate is not a request for no station, so it does not end the silence. A sample-rate restart *with* no station is one: the receiver stays idle.
 - The standalone never arms it.
 
-**Made (commit `85e8382`, 24 lines in `src/`).**
+**First version (commit `85e8382`), superseded by the revision below.**
 
 - `Radio::hush()` records the receiver's current generation as the one to silence.
 - `Radio::read()` then fills its output with zeros and holds the tuner-static gap at zero. When the gain has reached zero and a request for no station has been made at that generation or later, it clears the hush, by compare-exchange, so a newer hush is kept.
@@ -96,24 +96,45 @@ Run 2026-12-01 on this branch before any product change (product source identica
 - The plug-in's `panic()` hushes before it revokes. `processBlock` hushes and sets the engine's PANIC flag when the block's MIDI holds CC 120, before rendering it.
 - Audio thread: atomic loads and stores, one compare-exchange and `std::fill` on the buffers it was given. No allocation, lock or wait.
 
+**Revised after review (commit `b2a7668`; the correction proposed for merging).**
+
+- *Why:* one interleaving ended the first version's silence too early.
+  1. CC 120 arrives while the receiver is idle, so the hush clears in that block.
+  2. A timer pass that is already past taking the MIDI requests then connects. That happens when RECEIVE was just granted, or the host just resumed.
+  3. If the message thread then stalls, the new station can play before the PANIC is applied, and its fade lands after that pass's reset.
+  - The public surface cannot force this interleaving, so it is **closed by construction, not tested**.
+- *Now:*
+  - Each `hush()` is counted.
+  - A PANIC's own revocation answers the hushes counted before it, once it has stopped the receiver (`unhush`): the editor's `panic()` after `revoke()`, and the timer after it applies a CC 120.
+  - The audio thread stays silent until its hushes are answered and what was playing has faded to zero.
+  - Nothing else ends the silence: not a retune, not another revocation, not a restart.
+  - In the plug-in, a station is connected only while RECEIVE is granted. Every PANIC is applied, as a revocation, before any later connection. So once the hush ends, only a station asked for after the PANIC can sound.
+  - `request()` and `setOutputRate()` are unchanged from `main`.
+- *Audio thread:* atomic loads, one integer of its own and `std::fill` on its own buffers. `unhush` runs on the message thread. No allocation, lock or wait.
+
 **Correction to the registration (R6).** The registration said R6 is also checked "by the existing allocation runs". Those (`tests/Tests.cpp`) cover `Engine::process` only: not `Radio::read`, and not the plug-in's `processBlock`. So, after the registration and disclosed here, `wildband_panic_check` gained a count of heap allocations on the plug-in hosts' audio threads inside `processBlock`, over its whole run, with that gate's instrument and a positive control. Reading the change remains the evidence for locks and waits.
 
 ## Results with the correction
 
-Record: [evidence/panic-correction-results.txt](evidence/panic-correction-results.txt). Product source `85e8382`. The in-process set was run twice: at `85e8382`, and again at `0ef3d62` with the R6 count. Both runs gave the same result.
+Record: [evidence/panic-correction-results.txt](evidence/panic-correction-results.txt).
+
+- **Part A:** the revised correction `b2a7668`, on an idle machine. Every group passed.
+- **Part B:** the first version `85e8382`, run twice. It gave the same results before the review found the interleaving above.
+
+The table is part A's.
 
 | Requirement | Cases | Original code | With the correction |
 |---|---|---|---|
 | R3 exact silence, editor (PX-01, PX-03) | 36 | 36 sound | **0**: every sample 0.0 for 1 s from the origin |
 | R3 exact silence, CC 120 (PX-02, PX-03) | 36 | 36 sound | **0** |
-| R3, hosted AU and VST3 as built (PX-07) | 24 | 24 sound (the candidate's bundles) | **0** (the bundles built at `85e8382`) |
+| R3, hosted AU and VST3 as built (PX-07) | 24 | 24 sound (the candidate's bundles) | **0** (the bundles built at `b2a7668`) |
 | R2, R4 transitions: connecting, buffering, just after a retune, both paths (PX-04) | 6 | 2 sound (retune) | **0** for 3 s; RECEIVE off, the receiver IDLE, no connection attempt from 0.2 s on |
 | R4 with the message thread stalled 1 s (PX-09) | 3 | 3 sound | **0** for 1.6 s; then RECEIVE off, the receiver IDLE |
 | R5 repeated PANIC then RECEIVE (PX-05) | 1 | 34.6 ms of sound | **0**; the station heard again |
 | PANIC with RECEIVE already off (PX-06) | 2 | CC 120: 6.6 ms | **0**; IDLE, no connection |
 | R1, R5 RECEIVE off, then back after an explicit RECEIVE | every PX-01..03 case | pass | pass |
-| R6 no allocation, lock or wait | — | — | Reading: atomics, one compare-exchange, `std::fill`. **0** heap allocations on the plug-in's audio threads inside `processBlock` over the whole second run (the counter's positive control: 1) |
-| R7 ordinary playing unchanged (PX-08) | — | — | ctest 6/6 (`wildband_tests` 1,048, `wildband_rings_tests` 568, state 14); plug-in check 104/104 (RP-15's sample identity, RP-11, RP-12); lifecycle 38 + 52 (RX); settings 45. The same counts as main. |
+| R6 no allocation, lock or wait | — | — | Reading: atomic loads, an integer and `std::fill` on the audio thread. **0** heap allocations on the plug-in's audio threads inside `processBlock` over the whole run (the counter's positive control: 1) |
+| R7 ordinary playing unchanged (PX-08) | — | — | **The radio path:** the tuner check, 28/28. That is the real `Radio` and engine on the local server: retunes, stale audio, restarts, dropouts and PANIC during a wait, all un-hushed. With no PANIC, the new branch in `read()` is not taken. **The engine and the plug-in:** ctest 6/6; `wildband_tests` 1,048; `wildband_rings_tests` 568; state 14; plug-in check 104/104, whose RP-15 sample identity uses the injected test input in place of the radio, so it covers the engine path only; lifecycle 38 + 52 (RX); settings 45. The same counts as main, read from each binary. |
 | Unaffected path: the standalone (PX-10) | 1 | pass | pass: its PANIC resets the resonators, and the radio plays on and excites them again, by design |
 
 **The bound.**
@@ -125,6 +146,8 @@ Record: [evidence/panic-correction-results.txt](evidence/panic-correction-result
 **Limitations.**
 
 - PX-07 runs through JUCE's hosting, not Logic or Live. Hosted with the bundles, only CC 120 can be sent, because the editor's button cannot be pressed from a hosting process. The editor path is checked in process.
+- `auval` was not run on the corrected AU: it needs the AU installed, and nothing is installed.
+- The interleaving that the revision closes is closed by construction (reasoned above), not by a test.
 - Logic and Live with the correction have not been tested. Nothing is installed: the candidate `9a1bb13` stays installed, with its known PANIC defect, until a reviewed correction is installed.
 - The standalone path is checked on the shared `Instrument` with its own PANIC flag (PX-10). The app's button was not clicked.
 - Supported conditions measured: 44.1, 48 and 96 kHz; blocks of 32, 64 and 512 samples; FEEDBACK 0.55 and 1.0; the three models; DISSOLVE's five places (at 48 kHz / 64); default settings otherwise.
