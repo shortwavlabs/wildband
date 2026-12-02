@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Stephane P. Pericat
-// WILDBAND P0 engine. No JUCE, no allocation after prepare(), no locks: driven by the audio callback only.
-// Signal path: radio -> "detune" ring modulator -> [patched audio source] -> six tuned, damped delay-line resonators
-// with a saturator in each loop and a shared coupling path -> mix -> safety clip. Which control signal reaches which
-// resonator input is decided by the patch (Patch.h); COUPLE is the depth of all of them.
-// Design notes and the control map: docs/p0/ARCHITECTURE.md
+// The WILDBAND engine. No JUCE, no allocation after prepare(), no locks: driven by the audio callback only.
+// Signal path: radio -> "detune" ring modulator -> [patched audio source] -> resonator (Rings, at 48 kHz: RingsPath.h), with
+// DISSOLVE before it or instead of it -> mix -> safety clip. Which control signal reaches which resonator input is decided by
+// the patch (Patch.h); COUPLE is the depth of all of them. Everything leaves latency() samples after it entered.
+// docs/p1/RINGS-PRODUCTION-PLAN.md; the instrument's history: docs/p0/ARCHITECTURE.md
 #pragma once
 
 #include <algorithm>
@@ -16,9 +16,7 @@
 
 #include "Dissolve.h"
 #include "Patch.h"
-#if WILDBAND_HAS_RINGS
- #include "RingsPath.h"
-#endif
+#include "RingsPath.h"
 
 namespace wildband
 {
@@ -215,37 +213,35 @@ struct Controls
     float detune = 0.0f;   // Dial::offCentre
     float gap = 0.0f;      // Radio::tuneGap: 0 = the station is playing, 1 = the receiver is fetching the one just asked for
     int request = 0;       // Radio::request: changes with every station request, so each one gets its own static
-    // LAB comparison (docs/p0/VOICE-RESEARCH.md, docs/p1/RINGS-EXPERIMENT.md): 0 = Resonator (the instrument),
-    // 1 = Dissolve, 2 = Dissolve -> Resonator, and where Rings is built in: 3 = Rings modal, 4 = sympathetic strings, 5 = string
-    int voice = 0;
+    int model = 0;         // the resonator: 0 = modal, 1 = sympathetic strings, 2 = inharmonic string (RingsVoice::Model)
+    int dissolve = 0;      // where DISSOLVE is: 0 = nowhere, 1 = instead of the resonator, 2 = before it. Anything else counts as nowhere
     int strikeResponse = 0;   // LAB comparison (docs/p0/STRIKE-RESPONSE.md): 0 = Held (the existing behaviour), 1 = Fast, 2 = Organic
     EnvFrame room;         // EnvBus::read
     RoutingPlan plan = RoutingPlan::fromGraph (Graph::defaultPatch());
 };
 
+/** What the standalone's `labVoice` setting (before P1-R: 0 = original resonator, 1 = Dissolve, 2 = Dissolve into it, 3..5 = Rings) means now.
+    The original resonator is gone by decision; what replaces it is the default model. */
+struct SavedVoice { int model, dissolve; };
+inline SavedVoice fromLabVoice (int v) noexcept { return v >= 3 && v <= 5 ? SavedVoice { v - 3, 0 } : v == 1 || v == 2 ? SavedVoice { 0, v } : SavedVoice { 0, 0 }; }
+
 class Engine
 {
 public:
-    static constexpr int kLines = 6;
     static constexpr float kCeiling = 0.89f;   // about -1 dBFS; the output never exceeds it
     static constexpr int kControlInterval = 16;
 
     void prepare (double sampleRate)
     {
         fs = sampleRate;
-        lineSize = 1;
-        while (lineSize < (int) (fs / 18.0) + 8) lineSize <<= 1;
-        for (auto& l : lines) l.assign ((size_t) lineSize, 0.0f);
         refSize = (int) (fs * kRefDelaySeconds) + 4;
         for (auto& d : refDelay) d.assign ((size_t) refSize, 0.0f);
-        aParam = onePoleCoeff (0.015, fs); aFreq = onePoleCoeff (0.025, fs); aMode = onePoleCoeff (0.03, fs);
+        aParam = onePoleCoeff (0.015, fs); aMode = onePoleCoeff (0.03, fs);
         aMod = onePoleCoeff (0.02, fs / kControlInterval);
         tunerStatic.prepare (fs);
         dissolve.prepare (fs);
-       #if WILDBAND_HAS_RINGS
         rings.prepare (fs);
         late = rings.latency();
-       #endif
         waiting.assign ((size_t) late, {});
         gapSeconds = 0.0f;
         staticMuted = false;
@@ -254,7 +250,6 @@ public:
         strikeReleaseOrganic = (float) std::exp (-1.0 / (1.5 * fs / kControlInterval));
         aEaseUp = onePoleCoeff (0.35, fs / kControlInterval);
         aEaseDown = onePoleCoeff (1.2, fs / kControlInterval);
-        aDc = onePoleCoeff (1.0 / (2.0 * kPi * 5.0), fs);
         aFast = onePoleCoeff (0.002, fs); aFastRel = onePoleCoeff (0.06, fs); aSlow = onePoleCoeff (0.3, fs);
         reset();
     }
@@ -273,19 +268,16 @@ public:
         staticGain = 0.0f;
         if (dissolveHeard || dissolveRunning) dissolve.reset();      // (1-2 MB: only if it has been used since it was last cleared)
         dissolveHeard = false;
-       #if WILDBAND_HAS_RINGS
-        if (ringsHeard || ringsRunning) rings.reset();
-        ringsHeard = false;
-       #endif
+        rings.reset();
+        ringsRunning = true;
+        restIn = late;
         std::fill (waiting.begin(), waiting.end(), Waiting {});
         waitAt = 0;
-        for (auto& l : lines) std::fill (l.begin(), l.end(), 0.0f);
         for (auto& d : refDelay) std::fill (d.begin(), d.end(), 0.0f);
-        lp = {}; dc = {}; svfA = {}; svfB = {}; refLp = {};
-        w = refW = 0; tick = 0; ringPhase = refLfo = 0.0f; rFast = rSlow = 0.0f;
+        svfA = {}; svfB = {}; refLp = {};
+        refW = 0; tick = 0; ringPhase = refLfo = 0.0f; rFast = rSlow = 0.0f;
         mod = {};
         strikeSeen = strikeEase = 0.0f;
-        for (int i = 0; i < kLines; ++i) driftPhase[(size_t) i] = 0.7f * (float) i;
         first = true;
     }
 
@@ -326,11 +318,9 @@ public:
             xl = srcW[0] * xl + srcW[1] * loc;
             xr = srcW[0] * xr + srcW[1] * loc;
 
-            // ---- LAB voice experiment: Dissolve, a rolling granular delay on the same excitation. With the resonator
-            // selected (voice 0) none of this runs and every sample below is exactly what it was.
-            const bool lab = dissolveRunning;
+            // ---- DISSOLVE, a rolling granular delay on the same excitation. Where it is nowhere, none of this runs.
             float dl = 0.0f, dr = 0.0f, exL = xl, exR = xr;
-            if (lab)
+            if (dissolveRunning)
             {
                 dissolveHeard = true;
                 dissolveNow.dissolve += aParam * (dissolveP.dissolve - dissolveNow.dissolve);      // smoothed like every other control
@@ -340,39 +330,10 @@ public:
                 dissolveNow.time = dissolveP.time;                                                 // (glides inside Dissolve)
                 dissolveNow.damp = damp;
                 dissolve.process (xl, xr, dl, dr, dissolveNow);
-                exL = xl + voiceW[2] * (dl - xl);                          // voice 2: the grains, not the radio, excite the resonators
+                exL = xl + voiceW[2] * (dl - xl);                          // before the resonator: the grains, not the radio, excite it
                 exR = xr + voiceW[2] * (dr - xr);
             }
 
-            // ---- resonators
-            std::array<float, kLines> v;
-            float sum = 0.0f;
-            for (int i = 0; i < kLines; ++i)
-            {
-                const auto k = (size_t) i;
-                const float delay = std::max (3.0f, (float) fs / freq[k] - (1.0f - damp) / damp); // minus the damping filter's delay
-                lp[k] += damp * (read (lines[k], delay) - lp[k]);          // frequency-dependent damping
-                const float y = lp[k] - dc[k];                            // 5 Hz high-pass: no DC latch-up above unity gain
-                dc[k] += aDc * y;
-                v[k] = y;
-                sum += y;
-            }
-            float wetL = 0.0f, wetR = 0.0f;
-            for (int i = 0; i < kLines; ++i)
-            {
-                const auto k = (size_t) i;
-                // coupling matrix I - couple * (2/N) * ones: eigenvalues 1 and 1 - 2*couple, so it never adds energy
-                const float mixed = v[k] - couple * (2.0f / kLines) * sum;
-                lines[k][(size_t) w] = ((i & 1) ? exR : exL) * excite + std::tanh (gain * mixed);
-                ((i & 1) ? wetR : wetL) += v[k];
-            }
-            w = (w + 1) & (lineSize - 1);
-            wetL *= wetGain; wetR *= wetGain;
-            if (lab)                                                         // voice 1: Dissolve alone takes the resonators' place
-            {
-                wetL = (1.0f - voiceW[1]) * wetL + voiceW[1] * dl;
-                wetR = (1.0f - voiceW[1]) * wetR + voiceW[1] * dr;
-            }
             // ---- reference chain: an ordinary resonant filter into a feedback delay, for A/B listening
             float refL = 0.0f, refR = 0.0f;
             {
@@ -398,33 +359,22 @@ public:
                 refW = (refW + 1) % refSize;
             }
 
-            // ---- Rings hears the signal now and answers `late` samples later; everything else waits for it here, so dry,
-            // wet and every voice stay together whatever is selected
-           #if WILDBAND_HAS_RINGS
+            // ---- the resonator hears the signal now and answers `late` samples later. Everything else waits for it here, the
+            // controls of the mix included, so that dry, wet and what the hands and the host do to them stay together
             float rl = 0.0f, rr = 0.0f;
-            if (ringsRunning) { ringsHeard = true; rings.process (0.5f * (xl + xr), rl, rr, ringsP); }
-           #endif
+            if (ringsRunning) rings.process (0.5f * (exL + exR), rl, rr, ringsP);
+            Waiting now { xl, xr, dl, dr, refL, refR, pc[kMix], pc[kLevel], modeW[0], modeW[1], modeW[2], voiceW[1] };
             if (late > 0)
             {
-                Waiting& slot = waiting[(size_t) waitAt];
-                const Waiting now { xl, xr, wetL, wetR, refL, refR };
-                xl = slot[0]; xr = slot[1]; wetL = slot[2]; wetR = slot[3]; refL = slot[4]; refR = slot[5];
-                slot = now;
+                std::swap (now, waiting[(size_t) waitAt]);
                 if (++waitAt == late) waitAt = 0;
             }
-           #if WILDBAND_HAS_RINGS
-            if (ringsRunning)                                                // voices 3-5: Rings takes the resonators' place
-            {
-                ringsW += aMode * (ringsT - ringsW);
-                wetL = (1.0f - ringsW) * wetL + ringsW * 0.5f * rl;
-                wetR = (1.0f - ringsW) * wetR + ringsW * 0.5f * rr;
-            }
-           #endif
 
             // ---- mix, level, safety clip
-            const float mix = pc[kMix], level = 2.0f * pc[kLevel] * pc[kLevel];
-            const float l = level * (modeW[1] * xl + (1.0f - modeW[1]) * (1.0f - mix) * xl + mix * (modeW[0] * wetL + modeW[2] * refL));
-            const float r = level * (modeW[1] * xr + (1.0f - modeW[1]) * (1.0f - mix) * xr + mix * (modeW[0] * wetR + modeW[2] * refR));
+            const float wetL = (1.0f - now.alone) * 0.5f * rl + now.alone * now.dl, wetR = (1.0f - now.alone) * 0.5f * rr + now.alone * now.dr;
+            const float level = 2.0f * now.level * now.level;
+            const float l = level * (now.dry * now.xl + (1.0f - now.dry) * (1.0f - now.mix) * now.xl + now.mix * (now.engine * wetL + now.reference * now.refL));
+            const float r = level * (now.dry * now.xr + (1.0f - now.dry) * (1.0f - now.mix) * now.xr + now.mix * (now.engine * wetR + now.reference * now.refR));
             outL[s] = kCeiling * std::tanh (l / kCeiling);
             outR[s] = kCeiling * std::tanh (r / kCeiling);
             bad = bad || ! std::isfinite (outL[s]) || ! std::isfinite (outR[s]);
@@ -444,55 +394,32 @@ public:
 
     /** Samples between input and output, in every voice and mode. Depends on the sample rate only. */
     int latency() const noexcept { return late; }
-    float lineFrequency (int i) const noexcept { return freq[(size_t) i]; }
-    float strikeBackoff() const noexcept { return strikePlugged; }
-    size_t dissolveMemoryBytes() const noexcept { return dissolve.memoryBytes(); }     // 0..1: how far the steady excitation is backed off (tests, LAB)
+    /** What the resonator is told at this moment (tests, telemetry). */
+    const RingsPath::Params& resonator() const noexcept { return ringsP; }
+    float strikeBackoff() const noexcept { return strikePlugged; }                     // 0..1: how far the steady excitation is backed off (tests, LAB)
+    size_t dissolveMemoryBytes() const noexcept { return dissolve.memoryBytes(); }
     std::atomic<int> faults { 0 };
     std::atomic<float> meterRadioLevel { 0 }, meterRadioActivity { 0 }, meterOut { 0 }, meterStatic { 0 };
 
 private:
     static constexpr double kRefDelaySeconds = 0.33;
-    // SHAPE morphs the six resonator ratios through these sets (interpolated in log frequency).
-    static constexpr float kRatios[4][kLines] = {
-        { 1.0f, 1.004f, 0.996f, 2.003f, 0.5f, 1.007f },     // near-unison "chorus of strings"
-        { 1.0f, 1.5f, 2.0f, 3.0f, 0.5f, 4.0f },             // fifths and octaves
-        { 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f },             // harmonic series
-        { 1.0f, 2.756f, 5.404f, 8.933f, 1.47f, 3.9f } };    // inharmonic, bar/bell-like
-    static constexpr float kDriftRates[kLines] = { 0.11f, 0.17f, 0.23f, 0.31f, 0.41f, 0.53f };
-
     static float sanitize (float x) noexcept { return std::isfinite (x) ? std::min (4.0f, std::max (-4.0f, x)) : 0.0f; }
     float radioLevel() const noexcept { return clamp01 ((20.0f * std::log10 (rSlow + 1.0e-6f) + 50.0f) / 40.0f); } // -50 .. -10 dBFS
     float radioActivity() const noexcept { return clamp01 ((rFast - rSlow) / (rSlow + 0.01f)); }
-
-    /** 4-point Hermite read `delay` samples behind the write head (delay >= 3). */
-    float read (const std::vector<float>& line, float delay) const noexcept
-    {
-        const float pos = (float) w - delay + (float) lineSize;
-        const int i0 = (int) pos;
-        const float t = pos - (float) i0;
-        const int mask = lineSize - 1;
-        const float ym = line[(size_t) ((i0 - 1) & mask)], y0 = line[(size_t) (i0 & mask)];
-        const float y1 = line[(size_t) ((i0 + 1) & mask)], y2 = line[(size_t) ((i0 + 2) & mask)];
-        const float c1 = 0.5f * (y1 - ym), c2 = ym - 2.5f * y0 + 2.0f * y1 - 0.5f * y2, c3 = 0.5f * (y2 - ym) + 1.5f * (y0 - y1);
-        return ((c3 * t + c2) * t + c1) * t + y0;
-    }
 
     /** Control rate (so it does not depend on the host's blocks): what runs, and what is forgotten. Dissolve's history is
         temporary: once the voice is deselected and has faded out, what it heard is erased (in pieces, so no single callback
         pays for it), and it can never be replayed later. */
     void keepVoices (const Controls& c) noexcept
     {
-        const bool labOn = c.voice == 1 || c.voice == 2, faded = voiceW[1] <= 1.0e-4f && voiceW[2] <= 1.0e-4f;
-        if (! labOn && faded) { if (dissolveHeard) dissolveHeard = ! dissolve.forgetSome (1024); }
-        else if (labOn && dissolveHeard && faded && ! dissolveRunning) dissolve.reset();      // re-selected mid-erase: finish at once
-        dissolveRunning = labOn || ! faded;
-       #if WILDBAND_HAS_RINGS
-        const bool ringsOn = c.voice >= 3 && c.voice <= 5;
-        if (! ringsOn && ringsW <= 1.0e-4f && ringsHeard) { rings.reset(); ringsHeard = false; }      // deselected and faded: forget
-        ringsRunning = ringsOn || ringsW > 1.0e-4f;
-        ringsT = ringsOn ? 1.0f : 0.0f;
-        if (ringsOn) ringsP.model = c.voice - 3;
-       #endif
+        const bool alone = c.dissolve == 1, on = alone || c.dissolve == 2, faded = voiceW[1] <= 1.0e-4f && voiceW[2] <= 1.0e-4f;
+        if (! on && faded) { if (dissolveHeard) dissolveHeard = ! dissolve.forgetSome (1024); }
+        else if (on && dissolveHeard && faded && ! dissolveRunning) dissolve.reset();      // re-selected mid-erase: finish at once
+        dissolveRunning = on || ! faded;
+        // the resonator rests while DISSOLVE stands in for it, once the last of it has been heard, and then starts empty
+        if (! alone || voiceW[1] < 1.0f - 1.0e-4f) { ringsRunning = true; restIn = late; }
+        else if (ringsRunning && (restIn -= kControlInterval) <= 0) { rings.reset(); ringsRunning = false; }
+        ringsP.model = c.model;
     }
 
     /** Control rate: every modulation is computed here from the knobs, the radio followers and the room. */
@@ -561,53 +488,25 @@ private:
         auto cvIn = [this] (int in) { return mod[(size_t) (in - kFirstInput)]; };
         const float cpl = pt[kCouple], drift = pt[kDrift];
 
-        rootHz = 440.0f * std::exp2 ((36.0f + 48.0f * pt[kPitch] - 69.0f) / 12.0f);     // C2 .. C6
-        const float shape = clamp01 (pt[kShape] + 0.35f * cpl * cvIn (kResShapeIn)) * 3.0f;
-        const int set = std::min (2, (int) shape);
-        const float frac = shape - (float) set;
-        const float dt = (float) kControlInterval / (float) fs;
-        // (the positive branch is written exactly as P0 wrote it, so +100 % stays bit-identical)
-        const float driftCv = cvIn (kResDriftIn), driftRate = driftCv >= 0.0f ? (1.0f + 3.0f * cpl * driftCv) : 1.0f / (1.0f - 3.0f * cpl * driftCv);
-        for (int i = 0; i < kLines; ++i)
-        {
-            const auto k = (size_t) i;
-            // DRIFT: six slow phases, each bending its neighbour's; the DRIFT input makes them run up to 4x faster,
-            // or with negative depth up to 4x slower (never backwards).
-            driftPhase[k] += 2.0f * kPi * dt * kDriftRates[k] * (0.05f + 1.5f * drift) * driftRate;
-            if (driftPhase[k] > 2.0f * kPi) driftPhase[k] -= 2.0f * kPi;
-        }
-        for (int i = 0; i < kLines; ++i)
-        {
-            const auto k = (size_t) i;
-            const float ratio = std::exp ((1.0f - frac) * std::log (kRatios[set][k]) + frac * std::log (kRatios[set + 1][k]));
-            const float cents = 200.0f * drift * drift * std::sin (driftPhase[k] + 0.8f * std::sin (driftPhase[(k + 1) % kLines]))
-                              + 100.0f * cpl * cvIn (kResPitchIn);                        // PITCH input: up to a semitone sharp, or flat
-            freqT[k] = std::min (std::min (6000.0f, (float) fs * 0.2f), std::max (20.0f, rootHz * ratio * std::exp2 (cents / 1200.0f)));
-        }
+        rootHz = 440.0f * std::exp2 ((36.0f + 48.0f * pt[kPitch] - 69.0f) / 12.0f);     // C2 .. C6 (REFERENCE)
         const float cutoff = std::max (60.0f, std::min ((float) fs * 0.45f, 200.0f * std::exp2 (6.3f * pt[kTone] + 3.0f * cpl * cvIn (kResDampIn))));   // negative depth closes it
         dampT = 1.0f - std::exp (-2.0f * kPi * cutoff / (float) fs);
-        const float fb = 1.0f - pt[kFeedback];
-        gainT = std::max (0.0f, std::min (1.25f, 1.1f * (1.0f - fb * fb) + 0.2f * cpl * cvIn (kResFeedbackIn))); // unity loop gain near FEEDBACK 0.7
-        coupleT = 0.45f * drift;
         // STRIKE input. Positive depth: while the source is active the steady excitation backs off (in proportion to
         // the depth) and the control signal strikes the resonators. Negative depth: the steady excitation stays and
         // the signal ducks it.
         const float strike = cpl * strikePlugged;
         exciteT = std::max (0.0f, 0.5f * ((1.0f - 0.7f * strike) + 5.0f * cpl * cvIn (kResExciteIn)));
-        const float g2 = gainT * gainT;
-        wetGainT = 1.0f / (1.0f + 2.0f * g2 * g2 * g2);
 
-        // ---- LAB voice: Dissolve borrows the panel. TIME <- PITCH (higher = shorter), DISSOLVE <- SHAPE, SPRAY <- DRIFT,
+        // ---- DISSOLVE borrows the panel. TIME <- PITCH (higher = shorter), DISSOLVE <- SHAPE, SPRAY <- DRIFT,
         // regeneration <- FEEDBACK, damping <- TONE, and the same six control inputs under the same names.
-        for (int m = 1; m < 3; ++m) voiceT[m] = c.voice == m ? 1.0f : 0.0f;
+        for (int m = 1; m < 3; ++m) voiceT[m] = c.dissolve == m ? 1.0f : 0.0f;
         dissolveP.time = 1.6f * std::exp2 (-5.7f * pt[kPitch] - cpl * cvIn (kResPitchIn));
         dissolveP.dissolve = clamp01 (pt[kShape] + 0.5f * cpl * cvIn (kResShapeIn));
         dissolveP.spray = clamp01 (drift + 0.5f * cpl * cvIn (kResDriftIn));
         dissolveP.regen = 0.95f * pt[kFeedback] + 0.3f * cpl * cvIn (kResFeedbackIn);
         dissolveP.damp = dampT;
         dissolveP.drive = std::min (3.0f, 2.0f * exciteT);
-       #if WILDBAND_HAS_RINGS
-        // Rings borrows the panel too: PITCH = note, SHAPE = STRUCTURE, TONE = BRIGHTNESS, FEEDBACK = DAMPING (decay),
+        // ---- the resonator, as auditioned: PITCH = note, SHAPE = STRUCTURE, TONE = BRIGHTNESS, FEEDBACK = DAMPING (decay),
         // DRIFT = POSITION, under the same control inputs. Upstream interpolates these across each 24-sample block.
         // (pc: the smoothed knob values - upstream interpolates only within a block, so jumps must arrive smoothed)
         ringsP.note = 36.0f + 48.0f * pc[kPitch] + pc[kCouple] * cvIn (kResPitchIn);
@@ -616,23 +515,18 @@ private:
         ringsP.damping = clamp01 (pc[kFeedback] + 0.3f * pc[kCouple] * cvIn (kResFeedbackIn));
         ringsP.position = clamp01 (pc[kDrift] + 0.5f * pc[kCouple] * cvIn (kResDriftIn));
         ringsP.drive = std::min (3.0f, 2.0f * excite);
-       #endif                                  // keeps loudness roughly level as the loop closes
     }
 
     void smooth() noexcept
     {
         for (int i = 0; i < kNumParams; ++i) pc[i] += aParam * (pt[i] - pc[i]);
-        for (size_t k = 0; k < kLines; ++k) freq[k] += aFreq * (freqT[k] - freq[k]);
         for (int m = 0; m < 3; ++m) modeW[m] += aMode * (modeT[m] - modeW[m]);
         for (int m = 0; m < 2; ++m) srcW[m] += aMode * (srcT[m] - srcW[m]);
         detune += aParam * (detuneT - detune);
         staticGain += aParam * (staticT - staticGain);
         for (int m = 1; m < 3; ++m) voiceW[m] += aMode * (voiceT[m] - voiceW[m]);
         damp += aParam * (dampT - damp);
-        gain += aParam * (gainT - gain);
-        couple += aParam * (coupleT - couple);
         excite += aFast * (exciteT - excite);
-        wetGain += aParam * (wetGainT - wetGain);
     }
 
     void snapControls (const Controls& c) noexcept
@@ -640,43 +534,38 @@ private:
         updateTargets (c);
         srcW[0] = srcT[0]; srcW[1] = srcT[1];
         for (int i = 0; i < kNumParams; ++i) pc[i] = pt[i];
-        freq = freqT;
         for (int m = 0; m < 3; ++m) modeW[m] = modeT[m];
-        detune = detuneT; damp = dampT; gain = gainT; couple = coupleT; excite = exciteT; wetGain = wetGainT;
+        for (int m = 1; m < 3; ++m) voiceW[m] = voiceT[m];
+        detune = detuneT; damp = dampT; excite = exciteT;
     }
 
     double fs = 48000;
-    int lineSize = 0, refSize = 0, w = 0, refW = 0, tick = 0;
+    int refSize = 0, refW = 0, tick = 0;
     bool first = true;
-    std::array<std::vector<float>, kLines> lines;
     std::array<std::vector<float>, 2> refDelay;
-    std::array<float, kLines> lp {}, dc {}, freq {}, freqT {}, driftPhase {};
     std::array<float, 2> svfA {}, svfB {}, refLp {};
     float pc[kNumParams] = {}, pt[kNumParams] = {}, modeW[3] = {}, modeT[3] = {};
-    float detune = 0, detuneT = 0, damp = 0.5f, dampT = 0.5f, gain = 0, gainT = 0, couple = 0, coupleT = 0;
-    float excite = 0, exciteT = 0, wetGain = 0, wetGainT = 0, rootHz = 110;
+    float detune = 0, detuneT = 0, damp = 0.5f, dampT = 0.5f;
+    float excite = 0, exciteT = 0, rootHz = 110;
     float ringPhase = 0, refLfo = 0, rFast = 0, rSlow = 0;
     std::array<float, kNumInputs> mod {};   // smoothed value at each resonator input (index 0, the audio input, unused)
     StaticSource tunerStatic;
     Dissolve dissolve;
     Dissolve::Params dissolveP, dissolveNow;
     bool dissolveHeard = false, dissolveRunning = false;
-   #if WILDBAND_HAS_RINGS
     RingsPath rings;
     RingsPath::Params ringsP;
-    float ringsW = 0, ringsT = 0;
-    bool ringsHeard = false, ringsRunning = false;
-   #endif
-    using Waiting = std::array<float, 6>;      // dry, wet and reference, left and right, on their way to the mix
+    bool ringsRunning = true;
+    struct Waiting { float xl, xr, dl, dr, refL, refR, mix, level, engine, dry, reference, alone; };      // on its way to the mix
     std::vector<Waiting> waiting;
-    int late = 0, waitAt = 0;
+    int late = 0, waitAt = 0, restIn = 0;
     float voiceW[3] = {}, voiceT[3] = {};
     float staticGain = 0, staticT = 0, gapSeconds = 0;
     int lastRequest = 0;
     bool staticMuted = false;
     float srcW[2] = {}, srcT[2] = {}, strikePlugged = 0, strikeSeen = 0, strikeRelease = 0, aMod = 0;
     float strikeEase = 0, strikeReleaseFast = 0, strikeReleaseOrganic = 0, aEaseUp = 0, aEaseDown = 0;
-    float aParam = 0, aFreq = 0, aMode = 0, aDc = 0, aFast = 0, aFastRel = 0, aSlow = 0;
+    float aParam = 0, aMode = 0, aFast = 0, aFastRel = 0, aSlow = 0;
 };
 
 } // namespace wildband

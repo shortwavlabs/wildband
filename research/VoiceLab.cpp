@@ -155,15 +155,15 @@ void writeWav (const std::string& path, const Stereo& s)
 // ---- voices ---------------------------------------------------------------------------------------------------------
 struct Voice { std::string name, origin, note; size_t memory; std::function<Stereo (const Buf&, const std::vector<EnvFrame>*)> render; };
 
-/** The instrument's engine in one of its modes / LAB voices. WORLD: ROOM LEVEL -> FEEDBACK and ROOM HITS -> STRIKE. */
-Stereo engineRender (const Buf& x, const std::vector<EnvFrame>* world, Mode mode, int voice)
+/** The instrument's engine in one of its modes, with a model and a place for DISSOLVE. WORLD: ROOM LEVEL -> FEEDBACK and ROOM HITS -> STRIKE. */
+Stereo engineRender (const Buf& x, const std::vector<EnvFrame>* world, Mode mode, int model = 0, int dissolve = 0)
 {
     Engine e;
     e.prepare (fs);
     Controls c;
     for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
     c.p[kMix] = 1.0f; c.p[kLevel] = 0.7071f; c.p[kCouple] = 0.8f; c.p[kFeedback] = 0.62f;      // the voice alone, at unity level
-    c.mode = mode; c.voice = voice;
+    c.mode = mode; c.model = model; c.dissolve = dissolve;
     Graph g;
     g.connect (kRadioAudioOut, kResAudioIn);
     g.connect (kRoomLevelOut, kResFeedbackIn);
@@ -265,16 +265,13 @@ int main (int argc, char** argv)
     const auto world = scriptedWorld();
 
     std::vector<Voice> voices = {
-        { "dry", "WILDBAND", "the fixture itself", 0, [] (const Buf& x, const std::vector<EnvFrame>* w) { return engineRender (x, w, Mode::Dry, 0); } },
-        { "reference", "WILDBAND", "ordinary filter + delay", (size_t) (fs * 0.33 * 2 * 4), [] (const Buf& x, const std::vector<EnvFrame>* w) { return engineRender (x, w, Mode::Reference, 0); } },
-        { "resonator", "WILDBAND", "baseline voice", 6 * 4096 * 4, [] (const Buf& x, const std::vector<EnvFrame>* w) { return engineRender (x, w, Mode::Engine, 0); } },
-        { "dissolve", "WILDBAND (new, D2)", "rolling granular delay", [] { Dissolve d; d.prepare (fs); return d.memoryBytes(); }(), [] (const Buf& x, const std::vector<EnvFrame>* w) { return engineRender (x, w, Mode::Engine, 1); } },
-        { "dissolve-into-resonator", "WILDBAND (new, D2)", "grains excite the resonators", 0, [] (const Buf& x, const std::vector<EnvFrame>* w) { return engineRender (x, w, Mode::Engine, 2); } },
-       #if WILDBAND_HAS_RINGS
-        { "rings-modal", "Rings (Emilie Gillet, MIT), upstream in place", "P1-R, external excitation", RingsVoice::memoryBytes(), [] (const Buf& x, const std::vector<EnvFrame>* w) { return engineRender (x, w, Mode::Engine, 3); } },
-        { "rings-sympathetic", "Rings (Emilie Gillet, MIT), upstream in place", "P1-R, external excitation", RingsVoice::memoryBytes(), [] (const Buf& x, const std::vector<EnvFrame>* w) { return engineRender (x, w, Mode::Engine, 4); } },
-        { "rings-string", "Rings (Emilie Gillet, MIT), upstream in place", "P1-R, external excitation", RingsVoice::memoryBytes(), [] (const Buf& x, const std::vector<EnvFrame>* w) { return engineRender (x, w, Mode::Engine, 5); } },
-       #endif
+        { "dry", "WILDBAND", "the fixture itself", 0, [] (const Buf& x, const std::vector<EnvFrame>* w) { return engineRender (x, w, Mode::Dry); } },
+        { "reference", "WILDBAND", "ordinary filter + delay", (size_t) (fs * 0.33 * 2 * 4), [] (const Buf& x, const std::vector<EnvFrame>* w) { return engineRender (x, w, Mode::Reference); } },
+        { "rings-modal", "Rings (Emilie Gillet, MIT), upstream in place", "the resonator, external excitation", RingsVoice::memoryBytes(), [] (const Buf& x, const std::vector<EnvFrame>* w) { return engineRender (x, w, Mode::Engine, 0); } },
+        { "rings-sympathetic", "Rings (Emilie Gillet, MIT), upstream in place", "the resonator, external excitation", RingsVoice::memoryBytes(), [] (const Buf& x, const std::vector<EnvFrame>* w) { return engineRender (x, w, Mode::Engine, 1); } },
+        { "rings-string", "Rings (Emilie Gillet, MIT), upstream in place", "the resonator, external excitation", RingsVoice::memoryBytes(), [] (const Buf& x, const std::vector<EnvFrame>* w) { return engineRender (x, w, Mode::Engine, 2); } },
+        { "dissolve", "WILDBAND (new, D2)", "rolling granular delay, alone", [] { Dissolve d; d.prepare (fs); return d.memoryBytes(); }(), [] (const Buf& x, const std::vector<EnvFrame>* w) { return engineRender (x, w, Mode::Engine, 0, 1); } },
+        { "dissolve-into-modal", "WILDBAND (new, D2) and Rings", "grains excite the resonator", 0, [] (const Buf& x, const std::vector<EnvFrame>* w) { return engineRender (x, w, Mode::Engine, 0, 2); } },
        #if WILDBAND_LAB_RACK
         { "korupt", "vcv-tapestry, in place (D1)", "as written, Rack SDK types", sizeof (ShortwavDSP::KoruptDSP) + sizeof (ShortwavDSP::KoruptInputStage), koruptRender },
        #endif
