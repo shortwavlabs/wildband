@@ -4,7 +4,7 @@
 // with a WORLD cable connected and pulled, level-matched, into WAV files for quick A/B listening, and prints a table
 // of cost, memory, level and how much WORLD changed the result.
 //
-//   wildband_voice_lab [output-directory]          (default: voice-lab)
+//   wildband_voice_lab [output-directory] [voice]  (default: voice-lab, every voice; a voice: only the voices whose name begins with it)
 //
 // Fixtures are generated here; there are no recordings. The WORLD track is a SCRIPTED STAND-IN for a room, not a
 // measurement. Candidates from other repositories are compiled from their own checkout when CMake is given
@@ -256,6 +256,45 @@ Stereo koruptRender (const Buf& x, const std::vector<EnvFrame>* world)
     return out;
 }
 #endif
+/** KORUPT's port (src/Korupt.h, docs/p1/KORUPT.md), driven as koruptRender drives the original: the same input, Schmitt trigger and WORLD (room level ->
+    oscillator mix), so that its as-written renders can be set beside the original's (korupt-unverified/) and its corrected ones beside both. */
+Stereo koruptPortRender (const Buf& x, const std::vector<EnvFrame>* world, korupt::Corrections k)
+{
+    korupt::Channel c;
+    c.prepare ((float) fs);
+    c.corrections = k;
+    c.reset();
+    Stereo out { Buf (N), Buf (N) };
+    for (size_t i = 0; i < N; ++i)
+    {
+        c.params.oscillatorMix = world != nullptr ? std::min (1.0f, 0.15f + (*world)[i / 64].level) : 0.7f;
+        out.l[i] = out.r[i] = c.process (x[i]).mixed;
+    }
+    return out;
+}
+/** The port as written with this lab's own trigger in front of its core instead of the module's: it starts low, so a signal already above +0.18 at the
+    first sample is an edge (the module's first crossing only sets its state). That is how koruptRender drove the original for korupt-unverified/; driven
+    so, the port reproduces those renders (docs/p1/evidence/korupt-reference-renders.txt). A check, not a voice to listen to. */
+Stereo koruptPortLabTrigger (const Buf& x, const std::vector<EnvFrame>* world)
+{
+    korupt::InputStage stage;
+    korupt::Core core;
+    stage.setSampleRate ((float) fs); stage.reset();
+    core.setSampleRate ((float) fs); core.reset();
+    korupt::Params p;
+    Stereo out { Buf (N), Buf (N) };
+    bool high = false;
+    for (size_t i = 0; i < N; ++i)
+    {
+        p.oscillatorMix = world != nullptr ? std::min (1.0f, 0.15f + (*world)[i / 64].level) : 0.7f;
+        const auto conditioned = stage.process (x[i]);
+        bool rising = false;
+        if (! high && conditioned.comparator >= 0.18f) { high = true; rising = true; }
+        else if (high && conditioned.comparator <= -0.18f) high = false;
+        out.l[i] = out.r[i] = core.process (conditioned.audio, rising, high, p).mixed;
+    }
+    return out;
+}
 } // namespace
 
 int main (int argc, char** argv)
@@ -287,6 +326,9 @@ int main (int argc, char** argv)
         { "modal-sweep-0-upstream", "Rings (Emilie Gillet, MIT), upstream in place", "DRIFT 40 to 60 %, SHAPE 80 %", 0, [] (const Buf& x, const std::vector<EnvFrame>* w) { return engineRender (x, w, Mode::Engine, 0, 0, 0, 0.4f, 0.6f); } },
         { "modal-sweep-1-stepped", "Rings (Emilie Gillet, MIT), upstream in place", "DRIFT 40 to 60 %, SHAPE 80 %", 0, [] (const Buf& x, const std::vector<EnvFrame>* w) { return engineRender (x, w, Mode::Engine, 0, 0, 1, 0.4f, 0.6f); } },
         { "modal-sweep-3-at-rest", "Rings (Emilie Gillet, MIT), upstream in place", "DRIFT 40 to 60 %, SHAPE 80 %", 0, [] (const Buf& x, const std::vector<EnvFrame>* w) { return engineRender (x, w, Mode::Engine, 0, 0, 3, 0.4f, 0.6f); } },
+        { "korupt-port-as-written", "WILDBAND's port of vcv-tapestry's Korupt (GPL-3.0-or-later)", "corrections off", sizeof (korupt::Channel), [] (const Buf& x, const std::vector<EnvFrame>* w) { return koruptPortRender (x, w, korupt::Corrections {}); } },
+        { "korupt-port-corrected", "WILDBAND's port of vcv-tapestry's Korupt (GPL-3.0-or-later)", "C1 to C3, as the instrument plays it", sizeof (korupt::Channel), [] (const Buf& x, const std::vector<EnvFrame>* w) { return koruptPortRender (x, w, korupt::Corrections::all()); } },
+        { "korupt-check-lab-trigger", "WILDBAND's port of vcv-tapestry's Korupt (GPL-3.0-or-later)", "as written, this lab's trigger (a check against korupt-unverified/)", sizeof (korupt::Channel), koruptPortLabTrigger },
         { "dissolve-alone", "WILDBAND (D2)", "rolling granular delay, no resonator", [] { Dissolve d; d.prepare (fs); return d.memoryBytes(); }(), [] (const Buf& x, const std::vector<EnvFrame>* w) { return engineRender (x, w, Mode::Engine, 0, 1); } },
        #if WILDBAND_LAB_RACK
         { "korupt", "vcv-tapestry, in place (D1)", "as written, Rack SDK types", sizeof (ShortwavDSP::KoruptDSP) + sizeof (ShortwavDSP::KoruptInputStage), koruptRender },
@@ -300,6 +342,7 @@ int main (int argc, char** argv)
                          "For the WILDBAND voices, ns/sample is the whole engine with that voice selected, not the voice alone.\n"
                          "Cost is one thread, no audio device: a comparison between voices, not a CoreAudio measurement.\n\n"
                          "| voice | origin | fixture | ns/sample | memory kB | level before matching dBFS | crest dB | WORLD on vs off dB | finite | file stem |\n|---|---|---|---|---|---|---|---|---|---|\n";
+    if (argc > 2) voices.erase (std::remove_if (voices.begin(), voices.end(), [&] (const Voice& v) { return v.name.rfind (argv[2], 0) != 0; }), voices.end());
     int bad = 0;
     std::string notes;
     for (auto& v : voices)
