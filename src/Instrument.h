@@ -63,6 +63,40 @@ public:
     Radio radio;
     Engine engine;
 
+    // ---- PANIC for the whole instrument (docs/p1/PANIC-INSTRUMENT.md). Each source it stops stays held until its own
+    // gesture: LOCAL's button (IR4), ROOM's button, RECEIVE in the plug-ins, a station gesture in the standalone (IR7).
+    enum LocalState : int { kLocalPlaying, kLocalHeld, kLocalRestart };
+    std::atomic<int> localState { kLocalPlaying };
+    std::atomic<bool> roomHeld { false }, radioHeld { false }, panicPending { false };      // the last two: the standalone's
+    /** Any thread, the audio and MIDI threads included: atomics only. The holds first, the engine's flag last, so that no
+        block can excite an engine just reset (the callback takes the flag before it reads the holds). */
+    void requestPanic() noexcept { localState = kLocalHeld; roomHeld = true; panic = true; }
+    /** LOCAL's gesture: while PANIC holds LOCAL, it restarts from its initial state on the next block. */
+    bool restartLocal() noexcept { int held = kLocalHeld; return localState.compare_exchange_strong (held, kLocalRestart); }
+    bool localHeld() const noexcept { return localState.load() != kLocalPlaying; }
+    /** The standalone's PANIC, message thread: what requestPanic holds, and the radio stopped and held until a station
+        gesture. A station action still queued is dropped: it came before the PANIC. */
+    void panicStandalone()
+    {
+        radio.hush();
+        requestPanic();
+        radioHeld = true;
+        navSteps = 0;
+        presetRequest = -1;
+        const int hushes = radio.hushCount();
+        radio.resume ({});
+        radio.unhush (hushes);
+    }
+    /** The standalone asks for a station. A gesture (a station, PREVIOUS, NEXT, an address) ends the radio's hold; TUNE's
+        own follow is not one, and asks for nothing while the radio is held. True if the station was asked for. */
+    bool tuneStation (const juce::String& url, bool gesture)
+    {
+        if (gesture) radioHeld = false;
+        if (radioHeld.load()) return false;
+        radio.tune (url);
+        return true;
+    }
+
     // ---- callback timing (the instrument itself; host-time gaps are the dropout evidence, as AFTERIMAGE found
     // JUCE's xrun counter does not move on this macOS)
     struct Perf
@@ -106,6 +140,13 @@ public:
         juce::ScopedNoDenormals noDenormals;
         if (clear.exchange (false)) engine.reset();      // a host's reset: every sound this instance holds, nothing else
         if (panic.exchange (false)) engine.panic();      // also silences tuner static for the rest of the current retune
+        if (localState.load() == kLocalRestart)          // LOCAL's gesture: from its initial state, as a new instance plays it
+        {
+            local.prepare (sampleRate.load());
+            int restart = kLocalRestart;
+            localState.compare_exchange_strong (restart, kLocalPlaying);     // unless a PANIC came meanwhile
+        }
+        const bool localOn = localState.load() == kLocalPlaying, roomOn = ! roomHeld.load();
 
         Controls c;
         for (int i = 0; i < kNumParams; ++i) c.p[i] = params[(size_t) i].load (std::memory_order_relaxed);
@@ -128,8 +169,8 @@ public:
             const int m = juce::jmin (kScratch, n - at);
             if (testInput) for (int i = 0; i < m; ++i) radioL[i] = radioR[i] = injected.next();
             else radio.read (radioL, radioR, m);
-            for (int i = 0; i < m; ++i) localBuf[i] = local.next();
-            c.room = env.read (nowMs);
+            for (int i = 0; i < m; ++i) localBuf[i] = localOn ? local.next() : 0.0f;
+            c.room = roomOn ? env.read (nowMs) : EnvFrame {};
             float* l = numOut > 0 && out[0] != nullptr ? out[0] + at : spare;
             float* r = numOut > 1 && out[1] != nullptr ? out[1] + at : spare;
             engine.process (radioL, radioR, localBuf, l, r, m, c);
@@ -175,6 +216,16 @@ public:
     // ---- MIDI (its own thread): controllers move knobs, notes set PITCH
     void handleIncomingMidiMessage (juce::MidiInput*, const juce::MidiMessage& m) override
     {
+        if (m.isController() && m.getControllerNumber() == 120)      // the standalone's PANIC (IR7); never learnt. The plug-in
+        {                                                               // takes CC 120 before it reaches here.
+            radio.hush();
+            requestPanic();
+            navSteps = 0;
+            presetRequest = -1;
+            panicPending = true;                                        // the UI timer stops and holds the radio, and turns ROOM off
+            midiEvents.fetch_add (1);
+            return;
+        }
         if (m.isController())
         {
             const auto cc = (size_t) m.getControllerNumber();
