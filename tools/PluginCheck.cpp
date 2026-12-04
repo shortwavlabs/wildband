@@ -30,6 +30,7 @@
 #include <cmath>
 #include <cstdio>
 #include <random>
+#include <tuple>
 #include <vector>
 
 int captureWindow (juce::Component&, const juce::String&);      // tools/WindowCapture.mm
@@ -56,13 +57,13 @@ void check (bool ok, const juce::String& what) { ++checks; failures += ! ok; std
 
 bool builtAu = false;
 /** Makes a BUILT audio unit available to this process only, under the subtype Wldt, so the installed one is neither needed nor touched. */
-bool registerBuiltAu (const juce::String& bundlePath)
+bool registerBuiltAu (const juce::String& bundlePath, OSType subtype = 'Wldt')
 {
     const auto url = CFURLCreateWithFileSystemPath (nullptr, bundlePath.toCFString(), kCFURLPOSIXPathStyle, true);
     const auto bundle = CFBundleCreate (nullptr, url);
     const auto factory = bundle != nullptr ? (AudioComponentFactoryFunction) CFBundleGetFunctionPointerForName (bundle, CFSTR ("WILDBANDAUFactory")) : nullptr;
-    const AudioComponentDescription d { kAudioUnitType_MusicDevice, 'Wldt', 'SwLb', 0, 0 };
-    builtAu = true;
+    const AudioComponentDescription d { kAudioUnitType_MusicDevice, subtype, 'SwLb', 0, 0 };
+    builtAu = builtAu || subtype == 'Wldt';
     return factory != nullptr && AudioComponentRegister (&d, CFSTR ("Shortwav Labs: WILDBAND (as built)"), 1, factory) != nullptr;
 }
 
@@ -81,6 +82,7 @@ const char* const kFrozenVst3Ids = "3571704,106677056,109399969,3565938,79290976
 const char* const kFrozenAuIds = "108124,3565938,3571704,95852457,102865796,106677056,109399969,792909760,1255001710,1955982213";
 const char* const kFrozenVst3Defaults = "0.0833 0.3300 0.4000 0.6000 0.4000 0.2000 0.5500 0.7000 0.5000 0.5000";
 const char* const kFrozenAuDefaults = "0.7000 0.6000 0.0833 0.2000 0.5000 0.3300 0.4000 0.4000 0.5000 0.5500";
+const char* const kFrozenAuRoom = "SIZE,TIME,CUTOFF,RESONANCE,REVERB,AGE,DECAY,DELAY,REPEATS";      // ROOM's nine as JUCE orders them for the AU (RM-14: by hashed ID), frozen from the first ROOM build
 
 /** RP-11, RP-15: with the test input (inert unless set), the plugin plays the engine's samples, for automation of every parameter, MODEL included, at block boundaries. */
 void sameSamples (juce::AudioPluginFormatManager& fm, const juce::String& format, const juce::String& id)
@@ -247,7 +249,25 @@ void exercise (juce::AudioPluginFormatManager& fm, const juce::String& format, c
         check (m != nullptr && m->getName (16) == "MODEL" && m->getNumSteps() == 3 && m->getDefaultValue() == 0.0f, "RP-11 MODEL is the eleventh: three steps, the first by default"
                + (m == nullptr ? juce::String() : " (" + m->getName (16) + ", " + juce::String (m->getNumSteps()) + " steps)"));
     }
-    const int extra = p->getParameters().size() - 11;
+    // RM-14 (docs/p1/ROOM.md): ROOM's nine are the 12th to the 20th. VST3: in their declared order. AU: in JUCE's order
+    // (version hint 3, then hashed ID), frozen here as the ten's are, since Logic addresses AU parameters by index
+    {
+        juce::StringArray roomNames, ids;
+        int wrong = 0;
+        for (int i = 11; i < std::min (11 + wildband::kNumSpaceParams, p->getParameters().size()); ++i)
+        {
+            auto* q = p->getParameters()[i];
+            roomNames.add (q->getName (32));
+            if (auto* h = dynamic_cast<juce::HostedAudioProcessorParameter*> (q)) ids.add (h->getParameterID());
+            int k = -1;
+            for (int j = 0; j < wildband::kNumSpaceParams; ++j) if (roomNames[roomNames.size() - 1] == wildband::spaceParamNames[j]) k = j;
+            wrong += k < 0 || std::abs (q->getDefaultValue() - wildband::spaceParamDefaults[k]) > 1.0e-4f || q->getNumSteps() != juce::AudioProcessor::getDefaultNumParameterSteps();
+        }
+        std::printf ("        ROOM %s\n        ROOM ids %s\n", roomNames.joinIntoString (",").toRawUTF8(), ids.joinIntoString (",").toRawUTF8());
+        const auto order = format == "VST3" ? juce::String ("CUTOFF,RESONANCE,TIME,REPEATS,AGE,DELAY,SIZE,DECAY,REVERB") : juce::String (kFrozenAuRoom);
+        check (roomNames.joinIntoString (",") == order && wrong == 0, "RM-14 ROOM's nine are the 12th to the 20th, in the " + juce::String (format == "VST3" ? "declared" : "frozen AU") + " order, with their defaults: " + roomNames.joinIntoString (", ") + " (" + juce::String (wrong) + " wrong)");
+    }
+    const int extra = p->getParameters().size() - 11 - wildband::kNumSpaceParams;
     if (format == "VST3")   // JUCE adds a bypass parameter and, because VST3 has no MIDI CC events, hidden parameters that carry CCs (so MIDI learn works)
         check (extra == 1 + 16 * 130 || extra >= 1, juce::String (extra) + " further parameters added by JUCE's VST3 wrapper (bypass and MIDI CC emulation)");
     else
@@ -321,7 +341,7 @@ void exercise (juce::AudioPluginFormatManager& fm, const juce::String& format, c
     {
         other->setStateInformation (state.getData(), (int) state.getSize());
         bool same = true;
-        for (int i = 0; i < 11 && i < p->getParameters().size(); ++i) same = same && std::abs (other->getParameters()[i]->getValue() - p->getParameters()[i]->getValue()) < 1.0e-4f;
+        for (int i = 0; i < 11 + wildband::kNumSpaceParams && i < p->getParameters().size(); ++i) same = same && std::abs (other->getParameters()[i]->getValue() - p->getParameters()[i]->getValue()) < 1.0e-4f;
         check (same, "state restores every parameter in a second instance");
     }
     // (the hosting layer wraps the plugin's own XML in each format's container - a VST3 state block, an AU class-info
@@ -735,7 +755,7 @@ struct EditorWindow final : juce::DocumentWindow
     void closeButtonPressed() override {}
 };
 juce::File editorShots;
-int expectedWidth = 980, expectedHeight = 672;
+int expectedWidth = 980, expectedHeight = 788;
 void editorHosted (juce::AudioPluginFormatManager& fm, const juce::String& format, const juce::String& id)
 {
     auto p = load (fm, format, id, 48000.0, 512);
@@ -858,6 +878,125 @@ juce::MemoryBlock withState (const juce::String& format, const juce::MemoryBlock
     out.replaceAll (CFDataGetBytePtr (bytes), (size_t) CFDataGetLength (bytes));
     return out;
 }
+// ---- ROOM in the built bundles (docs/p1/ROOM.md): RM-14, RM-16; RQ-01's hosted half and RQ-12 ---------------------
+/** ROOM on (from the state) with its nine automated by the host: the engine's own samples, as RP-15 is with ROOM off. */
+void roomSamples (juce::AudioPluginFormatManager& fm, const juce::String& format, const juce::String& id)
+{
+    setenv ("WILDBAND_TEST_INPUT", "1", 1);
+    const double fs = 48000.0;
+    const int block = 256, blocks = (int) (fs * 6.0 / block);
+    auto p = load (fm, format, id, fs, block);
+    if (p == nullptr) { check (false, "RM-14 " + format + " loads"); return; }
+    p->setRateAndBufferSizeDetails (fs, block);
+    p->prepareToPlay (fs, block);
+    juce::MemoryBlock s0;
+    p->getStateInformation (s0);
+    auto x = stateOf (format, s0);
+    if (x == nullptr) { check (false, "RM-14 " + format + "'s hosted state holds a WILDBAND state"); return; }
+    x->setAttribute ("space", 1);
+    const auto on = withState (format, s0, *x);
+    p->setStateInformation (on.getData(), (int) on.getSize());
+    check (latencyOk (*p, fs), "RM-13 " + format + " with ROOM on: the host is told " + juce::String (p->getLatencySamples()) + " samples, as without it");
+    juce::AudioProcessorParameter* knob[wildband::kNumParams] = {}, *room[wildband::kNumSpaceParams] = {};
+    for (auto* q : p->getParameters())
+    {
+        for (int i = 0; i < wildband::kNumParams; ++i) if (q->getName (16) == wildband::paramNames[i]) knob[i] = q;
+        for (int i = 0; i < wildband::kNumSpaceParams; ++i) if (q->getName (16) == wildband::spaceParamNames[i]) room[i] = q;
+    }
+    for (auto* q : room) if (q == nullptr) { check (false, "RM-14 " + format + " has ROOM's nine"); return; }
+    wildband::Engine engine, off;
+    engine.prepare (fs); off.prepare (fs);
+    wildband::TestSource source;
+    source.prepare (fs);
+    wildband::Controls c;
+    c.stereo = wildband::Controls::kPlayedStereo; c.strum = wildband::Controls::kPlayedStrum; c.strikeResponse = wildband::Controls::kPlayedStrikeResponse; c.dissolve = wildband::Controls::kPlayedDissolve;
+    for (int i = 0; i < wildband::kNumParams; ++i) c.p[i] = knob[i]->getValue();
+    c.space = 1;
+    for (int i = 0; i < wildband::kNumSpaceParams; ++i) c.sp[(size_t) i] = room[i]->getValue();
+    std::mt19937 rng (57);
+    juce::AudioBuffer<float> buffer (2, block);
+    juce::MidiBuffer midi;
+    std::vector<float> in ((size_t) block), local ((size_t) block), l ((size_t) block), r ((size_t) block), ol ((size_t) block), orr ((size_t) block);
+    size_t differ = 0, heard = 0;
+    float peak = 0;
+    for (int b = 0; b < blocks; ++b)
+    {
+        if (b > 4 && b % 12 == 0) { const int k = (int) (rng() % wildband::kNumSpaceParams); const float v = (float) (rng() % 17) / 16.0f; room[k]->setValue (v); c.sp[(size_t) k] = v; }
+        c.detune = wildband::dial (c.p[wildband::kTune], 6).offCentre;
+        auto o = c;
+        o.space = 0;
+        for (auto& v : in) v = source.next();
+        { const juce::ScopedNoDenormals mode; engine.process (in.data(), in.data(), local.data(), l.data(), r.data(), block, c); off.process (in.data(), in.data(), local.data(), ol.data(), orr.data(), block, o); }
+        buffer.clear();
+        p->processBlock (buffer, midi);
+        for (int i = 0; i < block; ++i)
+        {
+            differ += ! juce::exactlyEqual (buffer.getSample (0, i), l[(size_t) i]) || ! juce::exactlyEqual (buffer.getSample (1, i), r[(size_t) i]);
+            heard += ! juce::exactlyEqual (ol[(size_t) i], l[(size_t) i]);
+            peak = std::max (peak, std::abs (l[(size_t) i]));
+        }
+    }
+    check (differ == 0 && heard > 10000 && peak > 0.01f, "RM-14 " + format + " 48.0 kHz: ROOM on from the state, its nine automated by the host: the engine's own samples (" + juce::String ((int) differ)
+           + " differ; ROOM off would in " + juce::String ((int) heard) + ", peak " + juce::String (peak, 3) + ")");
+    unsetenv ("WILDBAND_TEST_INPUT");
+}
+/** The first `n` parameters as a host sees them: NAME=id:default:steps. */
+juce::StringArray hostedList (juce::AudioPluginInstance& p, int n)
+{
+    juce::StringArray w;
+    for (int i = 0; i < std::min (n, p.getParameters().size()); ++i)
+    {
+        auto* q = p.getParameters()[i];
+        auto* h = dynamic_cast<juce::HostedAudioProcessorParameter*> (q);
+        w.add (q->getName (32) + "=" + (h != nullptr ? h->getParameterID() : juce::String ("?")) + ":" + juce::String (q->getDefaultValue(), 4) + ":" + juce::String (q->getNumSteps()));
+    }
+    return w;
+}
+/** RQ-12 against an older build's bundles: the first eleven parameters unchanged, and the older VST3 opening a ROOM state. */
+void roomCompat (juce::AudioPluginFormatManager& fm, const juce::String& newer, const juce::String& older, const juce::String& au, const juce::String& olderAu)
+{
+    for (const auto& [format, a, b] : { std::tuple<juce::String, juce::String, juce::String> { "VST3", newer, older }, { "AudioUnit", au, olderAu } })
+    {
+        if (a.isEmpty() || b.isEmpty()) continue;
+        auto n = load (fm, format, a, 48000.0, 512), o = load (fm, format, b, 48000.0, 512);
+        if (n == nullptr || o == nullptr) { check (false, "RQ-12 both " + format + " bundles load"); continue; }
+        const auto mine = hostedList (*n, 11), theirs = hostedList (*o, 11);
+        std::printf ("        %s older %s\n        %s newer %s\n", format.toRawUTF8(), theirs.joinIntoString (" ").toRawUTF8(), format.toRawUTF8(), mine.joinIntoString (" ").toRawUTF8());
+        check (theirs.size() == 11 && mine == theirs, "RQ-12 " + format + ": the first eleven parameters (name, ID, default, steps, order) are the older build's");
+        check (hostedList (*n, 20).size() == 20 && hostedList (*o, 20)[11] != hostedList (*n, 20)[11], "RQ-12 " + format + ": and ROOM's nine come after them (the older build has " + juce::String (o->getParameters().size()) + " in all, this one " + juce::String (n->getParameters().size()) + ")");
+    }
+    if (newer.isEmpty() || older.isEmpty()) return;
+    auto n = load (fm, "VST3", newer, 48000.0, 512), o = load (fm, "VST3", older, 48000.0, 512);
+    if (n == nullptr || o == nullptr) return;
+    juce::MemoryBlock s0, s1, s2;
+    n->getStateInformation (s0);
+    auto x = wildbandOf (s0);
+    if (x == nullptr) { check (false, "RM-16 the newer build's hosted state holds a WILDBAND state"); return; }
+    wildband::Graph kept = wildband::Graph::defaultPatch();
+    kept.setDepth (kept.cableInto (wildband::kResShapeIn), wildband::kResShapeIn, -0.4f);       // a change the older build knows
+    wildband::Graph sent = kept;
+    const bool cabled = sent.connect (wildband::kRadioLevelOut, wildband::kSpaceTimeIn, 0.5f) == wildband::ConnectError::None;
+    x->setAttribute ("patch", juce::String (wildband::savePatch (sent, true)));
+    x->setAttribute ("midiTargets", "c20=tone c21=space.age n70=next");
+    x->setAttribute ("tone", 0.8);
+    x->setAttribute ("model", 1);
+    x->setAttribute ("space", 1);
+    x->setAttribute ("space.time", 0.9);
+    const auto in = withWildband (s0, *x);
+    n->setStateInformation (in.getData(), (int) in.getSize());
+    n->getStateInformation (s1);                                    // the newer build's own state: ROOM on, a cable into space.time, AGE on CC 21
+    const auto nx = wildbandOf (s1);
+    check (cabled && nx != nullptr && nx->getStringAttribute ("patch") == juce::String (wildband::savePatch (sent, true)) && nx->getIntAttribute ("space") == 1
+           && nx->getStringAttribute ("midiTargets") == "c20=tone c21=space.age n70=next" && nx->getStringAttribute ("midiMap") == "c20=3 n70=11",
+           "RM-16 the newer build's state: ROOM on, a cable into space.time, AGE on CC 21 by name; format 1 has only TONE and NEXT");
+    o->setStateInformation (s1.getData(), (int) s1.getSize());      // a project saved with ROOM, opened by the older build
+    o->getStateInformation (s2);
+    const auto ox = wildbandOf (s2);
+    if (ox == nullptr) { check (false, "RM-16 the older build writes a state back"); return; }
+    check (ox->getStringAttribute ("patch") == juce::String (wildband::savePatch (kept, true)), "RM-16 the older build drops only the cable into space.time, and keeps the others and their depths (" + ox->getStringAttribute ("patch") + ")");
+    check (ox->getStringAttribute ("midiMap") == "c20=3 n70=11", "RM-16 it keeps its MIDI map: TONE on CC 20, NEXT on note 70 (" + ox->getStringAttribute ("midiMap") + ")");
+    check (std::abs (ox->getDoubleAttribute ("tone") - 0.8) < 1.0e-4 && ox->getIntAttribute ("model") == 1, "RM-16 and its eleven parameters (TONE " + juce::String (ox->getDoubleAttribute ("tone"), 3) + ", MODEL " + juce::String (ox->getIntAttribute ("model")) + ")");
+}
 void panicLocalHosted (juce::AudioPluginFormatManager& fm, const juce::String& format, const juce::String& id)
 {
     const double fs = 48000.0;
@@ -866,9 +1005,11 @@ void panicLocalHosted (juce::AudioPluginFormatManager& fm, const juce::String& f
     g.disconnect (wildband::kRadioAudioOut, wildband::kResAudioIn);
     g.connect (wildband::kLocalAudioOut, wildband::kResAudioIn);
     int sounded = 0;
-    for (int m = 0; m < wildband::kNumModels; ++m)
+    for (int run = 0; run < 2 * wildband::kNumModels; ++run)
     {
-        const juce::String what = "PI-06 " + format + " 48.0 kHz / 64, LOCAL into IN, " + wildband::modelNames[m] + ", CC 120";
+        const int m = run % wildband::kNumModels;
+        const bool room = run >= wildband::kNumModels;      // ROOM on and holding (docs/p1/ROOM.md, RM-09): PANIC in the shell empties it too
+        const juce::String what = "PI-06 " + format + " 48.0 kHz / 64, LOCAL into IN, " + wildband::modelNames[m] + (room ? ", ROOM holding (REPEATS and DECAY at the stop)" : "") + ", CC 120";
         auto p = load (fm, format, id, fs, block);
         if (p == nullptr) { check (false, what + ": the bundle loads"); return; }
         p->prepareToPlay (fs, block);
@@ -878,6 +1019,8 @@ void panicLocalHosted (juce::AudioPluginFormatManager& fm, const juce::String& f
         if (x == nullptr) { check (false, what + ": the hosted state holds a WILDBAND state"); return; }
         x->setAttribute ("patch", juce::String (wildband::savePatch (g, true)));
         x->setAttribute ("model", m);
+        if (room) for (const char* a : { "space.repeats", "space.decay", "space.delay", "space.reverb" }) x->setAttribute (a, 1.0);
+        x->setAttribute ("space", room ? 1 : 0);
         const auto in = withState (format, s0, *x);
         p->setStateInformation (in.getData(), (int) in.getSize());
         if (! sounding (*p, fs, block, 3.0)) { check (false, what + ": INCONCLUSIVE, LOCAL not heard within 3 s"); continue; }
@@ -901,14 +1044,14 @@ void panicLocalHosted (juce::AudioPluginFormatManager& fm, const juce::String& f
                                   + (first + then == 0 ? juce::String() : ", peak " + juce::String (peak, 5) + ", the last at " + juce::String (lastMs, 1) + " ms"));
         p->releaseResources();
     }
-    std::printf ("PI-06 %s: %d of %d cases not silent\n", format.toRawUTF8(), sounded, wildband::kNumModels);
+    std::printf ("PI-06 %s: %d of %d cases not silent\n", format.toRawUTF8(), sounded, 2 * wildband::kNumModels);
 }
 } // namespace
 
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
-    juce::String vst3, log, older, au = "AudioUnit:Synths/aumu,Wldb,SwLb";      // the installed one, unless au= names a built bundle
+    juce::String vst3, log, older, olderAu, au = "AudioUnit:Synths/aumu,Wldb,SwLb";      // the installed one, unless au= names a built bundle
     bool control = false, dumpOnly = false, distinct = false, show = false, panicOnly = false, editorOnly = false;
     static const char* const kKnobs[10] = { "TUNE", "PITCH", "SHAPE", "TONE", "COUPLE", "DRIFT", "FEEDBACK", "MIX", "LEVEL", "STATIC" };
     if (const char* cc = std::getenv ("WILDBAND_TEST_RECEIVE_CC")) receiveCc = juce::String (cc).getIntValue();
@@ -923,6 +1066,7 @@ int main (int argc, char** argv)
         if (a == "panic=1") panicOnly = true;
         if (a == "editor=1") editorOnly = true;
         if (a.startsWith ("older=")) older = a.fromFirstOccurrenceOf ("=", false, false);
+        if (a.startsWith ("olderau=")) { if (! registerBuiltAu (a.substring (8), 'Wldo')) { std::printf ("could not register %s\n", a.toRawUTF8()); return 1; } olderAu = "AudioUnit:Synths/aumu,Wldo,SwLb"; }
         if (a.startsWith ("shots=")) editorShots = juce::File (a.fromFirstOccurrenceOf ("=", false, false));
         if (a.startsWith ("expect=")) { expectedWidth = a.fromFirstOccurrenceOf ("=", false, false).upToFirstOccurrenceOf ("x", false, false).getIntValue(); expectedHeight = a.fromLastOccurrenceOf ("x", false, false).getIntValue(); }
         if (a == "distinct=1") distinct = true;
@@ -940,9 +1084,10 @@ int main (int argc, char** argv)
         std::printf ("%d checks, %d failed\n", checks, failures);
         return failures;
     }
-    if (older.isNotEmpty())     // MC-04: the state of vst3= opened by an older VST3 (docs/p1/MIDI-TARGETS.md)
+    if (older.isNotEmpty())     // MC-04: the state of vst3= opened by an older VST3 (docs/p1/MIDI-TARGETS.md); RQ-12 (docs/p1/ROOM.md), with olderau= and au= too
     {
         mapCompat (fm, vst3, older);
+        roomCompat (fm, vst3, older, olderAu.isNotEmpty() ? au : juce::String(), olderAu);
         std::printf ("%d checks, %d failed\n", checks, failures);
         return failures;
     }
@@ -1013,6 +1158,7 @@ int main (int argc, char** argv)
         if (fid.isEmpty()) continue;
         exercise (fm, format, fid);
         sameSamples (fm, format, fid);
+        roomSamples (fm, format, fid);
         if (fixtures != juce::File())
         {
             const auto first = fixture (format);

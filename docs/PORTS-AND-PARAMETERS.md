@@ -1,6 +1,6 @@
 # WILDBAND — Ports and parameters: the inventory
 
-One list, kept through development (owner, 2026-12-01): a change that adds, removes or re-ranges a port, a parameter, a trigger or a saved choice changes this file too. [Requirements](MODULATION-AND-PATCH-FIELD.md). As of `p1/r8-convergence` (P1-R, not merged); checked against the source on 2026-12-01.
+One list, kept through development (owner, 2026-12-01): a change that adds, removes or re-ranges a port, a parameter, a trigger or a saved choice changes this file too. [Requirements](MODULATION-AND-PATCH-FIELD.md). As of `p1/r8-convergence` (P1-R, not merged); checked against the source on 2026-12-01. ROOM's entries ([ROOM.md](p1/ROOM.md)): as of `p1/room`, checked against the source on 2026-12-04.
 
 ## What every entry records (owner, 2026-12-01)
 
@@ -8,7 +8,7 @@ Existing and future modules alike. An entry is complete when it states: a **stab
 
 ## Ports (`src/Patch.h`)
 
-IDs are what saved patches store: never renamed. Types: audio, CV. CV is unipolar, 0 to 1, bounded and smoothed by its source. An input takes one cable; outputs fan out. **No gate/trigger type yet.** Since #43 the plug-ins have the patch bay too (ROOM's sockets neutral there; [PLUGIN-UI.md](p1/PLUGIN-UI.md)).
+IDs are what saved patches store: never renamed. Types: audio, CV. CV is unipolar, 0 to 1, bounded and smoothed by its source. An input takes one cable; outputs fan out. **No gate/trigger type yet.** Since #43 the plug-ins have the patch bay too (MIC's sockets neutral there; [PLUGIN-UI.md](p1/PLUGIN-UI.md)).
 
 | ID | Label | Direction, type | Meaning | Default cable |
 |---|---|---|---|---|
@@ -16,7 +16,7 @@ IDs are what saved patches store: never renamed. Types: audio, CV. CV is unipola
 | `local.audio_out` | LOCAL AUDIO | out, audio, mono | LOCAL, WILDBAND's internal generative source (owner, 2026-12-03); the code still labels it a test source | — |
 | `radio.level_out` | RADIO LEVEL | out, CV | Slow level, −50 to −10 dBFS | to TONE and DRIFT, depth 1 |
 | `radio.activity_out` | RADIO HITS | out, CV | Transient activity | to STRIKE, depth 1 |
-| `room.level_out`, `room.activity_out`, `room.brightness_out` | ROOM (to be EARSHOT) LEVEL, HITS, BRIGHT | out, CV | Microphone features; 0 when off, denied or stale (1.5 s) | to FEEDBACK, PITCH, SHAPE, depth 1 |
+| `room.level_out`, `room.activity_out`, `room.brightness_out` | MIC (to be EARSHOT) LEVEL, HITS, BRIGHT | out, CV | Microphone features; 0 when off, denied or stale (1.5 s). Shown as MIC since ROOM (below) took the name; the IDs keep `room.` | to FEEDBACK, PITCH, SHAPE, depth 1 |
 | `resonator.audio_in` | IN | in, audio | Excites the resonator, DISSOLVE and REFERENCE | from RADIO AUDIO |
 | `resonator.pitch_cv_in` | PITCH | in, CV | table below | |
 | `resonator.shape_cv_in` | SHAPE | in, CV | | |
@@ -24,6 +24,7 @@ IDs are what saved patches store: never renamed. Types: audio, CV. CV is unipola
 | `resonator.excite_cv_in` | STRIKE | in, CV | | |
 | `resonator.drift_cv_in` | DRIFT | in, CV | | |
 | `resonator.feedback_cv_in` | FEEDBACK | in, CV | | |
+| `space.cutoff_cv_in`, `space.resonance_cv_in`, `space.time_cv_in`, `space.repeats_cv_in`, `space.age_cv_in`, `space.delay_cv_in`, `space.size_cv_in`, `space.decay_cv_in`, `space.reverb_cv_in` | ROOM CUTOFF, RES, TIME, REPEATS, AGE, DELAY, SIZE, DECAY, REVERB | in, CV | One per ROOM control (RM-15): the knob plus COUPLE × depth × source, clamped to 0–1 once, then smoothed by ROOM (RM-05). Heard only while ROOM is on | — |
 
 ## What a full-scale source does (`Engine::updateTargets`)
 
@@ -38,7 +39,7 @@ Depth × COUPLE × source, depth −1 to +1 per cable, smoothed over 20 ms; eval
 | DRIFT | Position +0.5, or movement up to 4 times faster (slower when negative) | Spray +0.5 | 0 to 1 |
 | FEEDBACK | Damping +0.3 | Regeneration +0.3 | 0 to 1; 0.95 |
 
-## Parameters (the host's eleven; IDs and order frozen)
+## Parameters (the host's twenty; IDs and order frozen)
 
 **Adding a host parameter (owner, 2026-12-03; [GLUE.md](p2/GLUE.md), GC-1 to GC-4).** These apply to every module, ROOM first:
 - **Saved MIDI targets are stable first (GC-2).** The plug-in's `midiMap` stores target numbers, and PREVIOUS, NEXT and the stations are numbered after the parameters, so any new parameter would re-point them. They are replaced by stable semantic identifiers, or an explicitly versioned migration, before any parameter is added. Existing knob, navigation and station mappings keep their meaning, and an older build never reinterprets a newer mapping as an unrelated action.
@@ -60,6 +61,17 @@ Depth × COUPLE × source, depth −1 to +1 per cable, smoothed over 20 ms; eval
 | `level` | 0–1, 0.50 | Output | none |
 | `static` | 0–1, 0.50 | Tuner static | none |
 | `model` | 3 steps, modal | Rings' model (version hint 2) | none |
+| `space.cutoff` | 0–1, 1.0 | ROOM's low-pass, 20 Hz × 1000^x | CUTOFF |
+| `space.resonance` | 0–1, 0.2 | Its Q, 0.5 × 24^x; above Q 1.9 the output is scaled by 1.9/Q | RES |
+| `space.time` | 0–1, 0.686 | The delay, 5 ms × 490^x (to 2.45 s) | TIME |
+| `space.repeats` | 0–1, 0.35 | The delay's feedback; 1 holds | REPEATS |
+| `space.age` | 0–1, 0.4 | Clean to worn: the delay's absorption and loop filter, the reverb's tone | AGE |
+| `space.delay` | 0–1, 0.3 | The delay's equal-power crossfade | DELAY |
+| `space.size` | 0–1, 0.45 | The reverb's size, 0.34 to 1.35 of Wyrd's lengths | SIZE |
+| `space.decay` | 0–1, 0.45 | The reverb's decay, 1 to 30 s for 80 dB; 1 holds | DECAY |
+| `space.reverb` | 0–1, 0.3 | The reverb's equal-power crossfade | REVERB |
+
+**ROOM's nine** (docs/p1/ROOM.md, RM-14): version hint 3, after `model`; their defaults are also their migration defaults (a state or settings file without them restores these, ROOM off), provisional until the audition. Hosted order: the VST3 as declared above; the AU in JUCE's order (hint, then hashed ID), frozen in `tools/PluginCheck.cpp`: SIZE, TIME, CUTOFF, RESONANCE, REVERB, AGE, DECAY, DELAY, REPEATS. MIDI-learnable, saved by ID (`midiTargets`, `space.cutoff` …); format 1 (`midiMap`) cannot name them, so an older build never sees them.
 
 ## Saved choices (not parameters: not automated, not modulated)
 
@@ -69,12 +81,13 @@ Depth × COUPLE × source, depth −1 to +1 per cable, smoothed over 20 ms; eval
 | FEEDBACK in the sympathetic strings | **as upstream**, damped at the output | `feedbackMode` | `feedbackMode` |
 | DRIFT | **a position**, a movement | `driftMode` | `driftMode` |
 | MIDI maps (standalone), RECEIVE's control (plug-in), stations, patch and depths (standalone) | | various | `receiveCc`, `receiveNote` |
+| ROOM on/off ([ROOM.md](p1/ROOM.md), RM-16) | **off**; off for anything saved before ROOM | `space`; its nine as `paramCUTOFF` … and `ccCUTOFF` … | `space`; its nine as `space.cutoff` … |
 
 Fixed, not choices: STRIKE plucks beside the broadcast, response Organic; the modal centre is stepped over in 5 ms; no output oversampling.
 
 ## Not for modulation
 
-RECEIVE, LEARN, PANIC, ROOM's enable and permission, the station addresses, the audio device, ENGINE / DRY / REFERENCE (a listening comparison).
+RECEIVE, LEARN, PANIC, MIC's enable and permission, ROOM on/off and CLEAR (a panel button; `space.clear_in` waits for the trigger type, P2), the station addresses, the audio device, ENGINE / DRY / REFERENCE (a listening comparison).
 
 ## Planned: DRIFT A and DRIFT B (essential; not implemented; *proposed names and contract*, for the control-contract review)
 
@@ -116,7 +129,7 @@ The master bus compressor after the four-channel mixer ([requirements](p2/GLUE.m
 
 | Requirement | Today | Gap |
 |---|---|---|
-| A destination for every musically meaningful continuous control | PITCH, SHAPE, TONE, STRIKE, DRIFT, FEEDBACK | TUNE, MIX, LEVEL, STATIC; DISSOLVE's own controls (it borrows six knobs); the place's blend |
+| A destination for every musically meaningful continuous control | PITCH, SHAPE, TONE, STRIKE, DRIFT, FEEDBACK; ROOM's nine | TUNE, MIX, LEVEL, STATIC; DISSOLVE's own controls (it borrows six knobs); the place's blend |
 | Two DRIFT generators | None | Both instances, their ports above, the signed CV type |
 | Gate/trigger ports | STRIKE takes a CV and finds hits in it | The type; triggers for the model, station hop and what is to come |
 | Several sources per destination | One cable per input | Fan-in with a combination law |

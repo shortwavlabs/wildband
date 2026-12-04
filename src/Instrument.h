@@ -44,6 +44,7 @@ public:
     {
         for (int i = 0; i < kNumParams; ++i) params[(size_t) i] = paramDefaults[i];
         params[kTune] = dialCentre (0, kNumStations);
+        for (int i = 0; i < kNumSpaceParams; ++i) space[(size_t) i] = spaceParamDefaults[i];
         for (auto& c : ccMap) c = -1;      // no controller is mapped until MIDI LEARN maps one: no guessed defaults
         for (auto& n : noteMap) n = -1;
         plans.publish (RoutingPlan::fromGraph (Graph::defaultPatch()));
@@ -55,11 +56,17 @@ public:
     PlanMailbox plans;                                      // written by the patch bay (message thread), read by the callback
     std::atomic<int> model { 0 };                           // the resonator's model, Controls::model
     std::atomic<int> dissolve { Controls::kPlayedDissolve }, decay { 0 }, drift { 0 };      // selectable in every shell: see Controls
-    std::atomic<bool> roomEnabled { false }, panic { false }, clear { false }, stallOnce { false };   // stallOnce: --measure positive control only
-    // Station navigation can be mapped too. Targets from kNumParams up are actions, not knobs: PREVIOUS, NEXT, then one
-    // per station slot. A controller fires an action when it rises through half way; a mapped note fires it on note-on
-    // (and then no longer sets PITCH). The UI thread performs the action (navSteps / presetRequest).
-    enum Action : int { kActionPrev = kNumParams, kActionNext, kActionPreset, kNumTargets = kActionPreset + kNumStations };
+    std::atomic<bool> roomEnabled { false }, panic { false }, clear { false }, stallOnce { false };   // roomEnabled: the microphone (MIC). stallOnce: --measure positive control only
+    // ROOM, the filter, delay and reverb (docs/p1/ROOM.md): on/off is saved configuration (off in a new or migrated
+    // instrument), the nine are knobs; CLEAR counts presses (ROOM only, never saved)
+    std::array<std::atomic<float>, kNumSpaceParams> space;
+    std::atomic<int> spaceOn { 0 }, spaceClear { 0 };
+    // Station navigation can be mapped too. Targets from kNumParams up to kSpaceTarget are actions, not knobs: PREVIOUS,
+    // NEXT, then one per station slot. A controller fires an action when it rises through half way; a mapped note fires
+    // it on note-on (and then no longer sets PITCH). The UI thread performs the action (navSteps / presetRequest).
+    // From kSpaceTarget, ROOM's nine knobs: a controller moves them as it moves the ten.
+    enum Action : int { kActionPrev = kNumParams, kActionNext, kActionPreset, kSpaceTarget = kActionPreset + kNumStations, kNumTargets = kSpaceTarget + kNumSpaceParams };
+    static constexpr bool isAction (int target) noexcept { return target >= kActionPrev && target < kSpaceTarget; }
     std::array<std::atomic<int8_t>, 128> noteMap;           // note number -> Action, -1 = unmapped
     std::atomic<int> navSteps { 0 }, presetRequest { -1 };
     std::array<std::atomic<int8_t>, 128> ccMap;             // controller number -> Param or Action, -1 = unmapped
@@ -170,6 +177,9 @@ public:
         c.strum = Controls::kPlayedStrum;
         c.decay = decay.load (std::memory_order_relaxed);
         c.drift = drift.load (std::memory_order_relaxed);
+        c.space = spaceOn.load (std::memory_order_relaxed);
+        for (int i = 0; i < kNumSpaceParams; ++i) c.sp[(size_t) i] = space[(size_t) i].load (std::memory_order_relaxed);
+        c.spaceClear = spaceClear.load (std::memory_order_relaxed);
         c.plan = plans.read();                              // whole plan or the previous whole plan, never a mixture
         const auto nowMs = (int64_t) juce::Time::getMillisecondCounter();
 
@@ -247,15 +257,16 @@ public:
                 mapDirty = true;
             }
             const int target = ccMap[cc].load();
-            if (target >= kNumParams) { if (value >= 64 && lastCc[cc] < 64) fire (target); }
-            else if (target >= 0) params[(size_t) target] = (float) value / 127.0f;
+            if (isAction (target)) { if (value >= 64 && lastCc[cc] < 64) fire (target); }
+            else if (target >= kSpaceTarget && target < kNumTargets) space[(size_t) (target - kSpaceTarget)] = (float) value / 127.0f;
+            else if (target >= 0 && target < kNumParams) params[(size_t) target] = (float) value / 127.0f;
             lastCc[cc] = (uint8_t) value;
             midiEvents.fetch_add (1);
         }
         else if (m.isNoteOn())
         {
             const auto note = (size_t) m.getNoteNumber();
-            if (const int target = learnTarget.load(); target >= kNumParams)      // learning an action: a note may be its trigger
+            if (const int target = learnTarget.load(); isAction (target))       // learning an action: a note may be its trigger
             {
                 learnTarget = -1;
                 unmap (target);
@@ -279,7 +290,7 @@ private:
     {
         if (action == kActionPrev) navSteps.fetch_sub (1);
         else if (action == kActionNext) navSteps.fetch_add (1);
-        else if (action >= kActionPreset && action < kNumTargets) presetRequest = action - kActionPreset;
+        else if (action >= kActionPreset && action < kSpaceTarget) presetRequest = action - kActionPreset;
     }
     std::array<uint8_t, 128> lastCc {};      // MIDI thread only
     static constexpr int kScratch = 2048;

@@ -35,7 +35,7 @@ juce::String statusLogPath; // --log=FILE (test aid): one status line every 5 s
  #define WILDBAND_PROFILE "integration"
 #endif
 juce::String settingsProfile = WILDBAND_PROFILE;
-constexpr int kDefaultHeight = 672, kMinHeight = 632;     // of the window's content
+constexpr int kDefaultHeight = 788, kMinHeight = 748;     // of the window's content
 bool navTest = false;       // --nav-test (test aid): NEXT at 12 s, five quick NEXTs at 22 s, PREVIOUS at 32 s
 bool switchTest = false;    // --switch-test (test aid): move the output to the built-in speakers and back while playing
 
@@ -105,7 +105,20 @@ public:
         modes[1].setTooltip ("The source alone, for comparison");
         modes[2].setTooltip ("An ordinary resonant filter and feedback delay on the same knobs, for comparison");
 
-        roomButton.setButtonText ("ROOM (microphone)");
+        roomButton.setButtonText ("MIC (microphone)");
+        // ROOM (docs/p1/ROOM.md, RM-17): the filter, delay and reverb after the voice; not the microphone above
+        for (int i = 0; i < kNumSpaceParams; ++i)
+        {
+            auto& k = room.knobs[(size_t) i];
+            k.setRange (0.0, 1.0);
+            k.setDoubleClickReturnValue (true, (double) spaceParamDefaults[i]);
+            k.setValue (instrument.space[(size_t) i].load(), juce::dontSendNotification);
+            k.onValueChange = [this, i] { instrument.space[(size_t) i] = (float) room.knobs[(size_t) i].getValue(); settingsDirty = true; };
+            k.onDragStart = [this, i] { if (learn.getToggleState()) instrument.learnTarget = Instrument::kSpaceTarget + i; };
+        }
+        room.on.setToggleState (instrument.spaceOn.load() == 1, juce::dontSendNotification);
+        room.on.onClick = [this] { instrument.spaceOn = room.on.getToggleState() ? 1 : 0; settingsDirty = true; room.repaint(); };
+        room.clear.onClick = [this] { instrument.spaceClear.fetch_add (1); };
         roomButton.onClick = [this] { setRoom (roomButton.getToggleState()); };
         learn.setButtonText ("MIDI LEARN");
         learn.onClick = [this] { if (! learn.getToggleState()) instrument.learnTarget = -1; };
@@ -128,7 +141,7 @@ public:
         offer (feedbackModes, "FEEDBACK", feedbackModeNames, kNumModes, instrument.decay, "In the sympathetic strings: they ring about 10 s wherever FEEDBACK is, as upstream; or FEEDBACK damps them. The damping is on their output: the strings' own decay is as it was");
         offer (driftModes, "DRIFT", driftModeNames, kNumModes, instrument.drift, "In the resonator: a position that stays; or a movement around a fixed position, DRIFT being how wide and how fast");
         panicButton.setButtonText ("PANIC");
-        panicButton.setTooltip ("Silences everything at once: the radio until a station is chosen, LOCAL until LOCAL is pressed, ROOM until it is turned on again");
+        panicButton.setTooltip ("Silences everything at once: the radio until a station is chosen, LOCAL until LOCAL is pressed, MIC until it is turned on again. ROOM stays on, emptied");
         panicButton.onClick = [this] { panic(); };
         localButton.setButtonText ("LOCAL");
         localButton.setTooltip ("Restarts LOCAL after PANIC, from the beginning. PANIC holds it until then; nothing else restarts it");
@@ -144,7 +157,7 @@ public:
         setUrl.onClick = [this] { applyUrl(); };
         urlEditor.onReturnKey = [this] { applyUrl(); };
         urlEditor.setTextToShowWhenEmpty ("stream address (http/https, MP3 or AAC)", kText.withAlpha (0.4f));
-        for (auto* c : std::initializer_list<juce::Component*> { &roomButton, &learn, &audioButton, &panicButton, &localButton, &setUrl, &urlEditor, &dialView, &status, &hint, &patch, &title })
+        for (auto* c : std::initializer_list<juce::Component*> { &roomButton, &learn, &audioButton, &panicButton, &localButton, &setUrl, &urlEditor, &dialView, &status, &hint, &patch, &title, &room })
             addAndMakeVisible (c);
         title.setText ("WILDBAND  P0", juce::dontSendNotification);
         title.setTooltip ("Build " WILDBAND_BUILD_COMMIT "\nSettings profile: " + settingsProfile + "  (WILDBAND-" + settingsProfile + ".settings)");
@@ -281,6 +294,9 @@ public:
         roomButton.setBounds (buttons.removeFromLeft (165));
         learn.setBounds (buttons.removeFromLeft (115));
 
+        area.removeFromTop (8);
+        room.setBounds (area.removeFromTop (110));
+
         area.removeFromTop (6);
         auto line = area.removeFromTop (26);            // the hint, or the DEPTH strip in its place while a cable is selected: a row of its own, beside the cables
         hint.setBounds (line);
@@ -328,7 +344,7 @@ private:
             roomAtStart = false;                                                 // ...and switch it off again 10 s after it starts listening
             roomButton.setToggleState (false, juce::dontSendNotification);
             setRoom (false);
-            roomMessage = "ROOM switched off by the --room test.";
+            roomMessage = "MIC switched off by the --room test.";
         }
 
         for (int i = 0; i < kNumParams; ++i)
@@ -341,6 +357,16 @@ private:
             const bool waiting = instrument.learnTarget.load() == i;
             waiting ? (void) s.getProperties().set ("learn", true) : (void) s.getProperties().remove ("learn");
             names[(size_t) i].setText (juce::String (paramNames[i]) + (i == kTune ? "" : "\n") + (waiting ? " move a control" : cc >= 0 ? " cc " + juce::String (cc) : ""), juce::dontSendNotification);
+        }
+
+        for (int i = 0; i < kNumSpaceParams; ++i)      // ROOM's nine: MIDI moves them too
+        {
+            auto& k = room.knobs[(size_t) i];
+            const float v = instrument.space[(size_t) i].load();
+            if (! k.isMouseButtonDown() && std::abs ((float) k.getValue() - v) > 1.0e-4f) { k.setValue (v, juce::dontSendNotification); settingsDirty = true; }
+            int cc = -1;
+            for (int n = 0; n < 128; ++n) if (instrument.ccMap[(size_t) n].load() == Instrument::kSpaceTarget + i) cc = n;
+            room.label (i, cc, instrument.learnTarget.load() == Instrument::kSpaceTarget + i);
         }
 
         // TUNE: the knob lands in a station's arc; once it has rested there for a moment, that station is fetched.
@@ -451,7 +477,7 @@ private:
         selectStation (slot);
     }
 
-    /** PANIC (docs/p1/PANIC-INSTRUMENT.md, IR7): everything silent, each source held until its own gesture; ROOM off. */
+    /** PANIC (docs/p1/PANIC-INSTRUMENT.md, IR7): everything silent, each source held until its own gesture; MIC off. */
     void panic()
     {
         instrument.panicStandalone();
@@ -488,7 +514,7 @@ private:
         {
             roomSocket.reset();
             roomButton.setToggleState (false, juce::dontSendNotification);
-            roomMessage = "ROOM is unavailable (WILDBAND Room.app must sit beside WILDBAND.app). Playback is unaffected.";
+            roomMessage = "MIC is unavailable (WILDBAND Room.app must sit beside WILDBAND.app). Playback is unaffected.";
             return;
         }
         // Started through LaunchServices ("open"), not as a child process, so that macOS holds the helper - not this
@@ -497,7 +523,7 @@ private:
                                                         "--port", juce::String (roomSocket->getBoundPort()), "--parent", juce::String (getpid()),
                                                         "--device", roomInputUid() }, 0);
         roomStarted = roomHeard = juce::Time::getMillisecondCounter();
-        roomMessage = "Starting ROOM...";
+        roomMessage = "Starting MIC...";
     }
 
     void stopRoomHelper()
@@ -534,7 +560,7 @@ private:
             {
                 instrument.publishRoom ({ words[1].getFloatValue(), words[2].getFloatValue(), words[3].getFloatValue() });   // clamped by EnvBus
                 if (roomDevice.isNotEmpty())
-                    roomMessage = "ROOM is listening on " + roomDevice + " (never played or stored).  level " + words[1].substring (0, 4) + "  hits " + words[2].substring (0, 4) + "  bright " + words[3].substring (0, 4) + "  (" + words[4] + " dBFS" + (words[5] == "0" ? ", NO AUDIO ARRIVING" : "") + ")";
+                    roomMessage = "MIC is listening on " + roomDevice + " (never played or stored).  level " + words[1].substring (0, 4) + "  hits " + words[2].substring (0, 4) + "  bright " + words[3].substring (0, 4) + "  (" + words[4] + " dBFS" + (words[5] == "0" ? ", NO AUDIO ARRIVING" : "") + ")";
             }
             else if (words[0] == "asking")
             {
@@ -548,20 +574,20 @@ private:
                 roomListeningSince = now;
                 juce::Process::makeForegroundProcess();      // the helper was launched in front; take the keyboard back
                 roomDevice = words.joinIntoString (" ", 2);
-                roomMessage = "ROOM is listening on " + roomDevice + " (never played or stored).";
+                roomMessage = "MIC is listening on " + roomDevice + " (never played or stored).";
             }
             else if (words[0] == "denied")
             {
                 juce::Process::makeForegroundProcess();
-                roomOff ("Microphone access is off, so ROOM stays neutral. To allow it: System Settings > Privacy & Security > Microphone > WILDBAND Room.");
+                roomOff ("Microphone access is off, so MIC stays neutral. To allow it: System Settings > Privacy & Security > Microphone > WILDBAND Room.");
             }
             else if (words[0] == "error")
-                roomOff ("ROOM could not open the microphone (" + words.joinIntoString (" ", 1) + "). Playback is unaffected.");
+                roomOff ("MIC could not open the microphone (" + words.joinIntoString (" ", 1) + "). Playback is unaffected.");
         }
         // no word from the helper: it never started, or it has gone (a pending macOS prompt keeps it silent, so only
         // give up once it had begun listening, or if it never even reported in)
         if (roomSocket != nullptr && ((instrument.roomEnabled.load() && now - roomHeard > 3000) || (roomPid == 0 && now - roomStarted > 8000)))
-            roomOff ("ROOM stopped (the WILDBAND Room helper is not running). Playback is unaffected.");
+            roomOff ("MIC stopped (the WILDBAND Room helper is not running). Playback is unaffected.");
     }
 
     void openMidiInputs()
@@ -660,7 +686,14 @@ private:
                 if (const int cc = savedMidiNumber (p.getValue (juce::String ("cc") + paramNames[i]), 127, true); cc >= 0) instrument.ccMap[(size_t) cc] = (int8_t) i;     // MT-9
             }
         }
-        for (int target = kNumParams; target < Instrument::kNumTargets; ++target)
+        // ROOM (RM-16): `space` and its nine as `param` and `cc` keys by name, as the ten. Absent (older settings): off, at the migration defaults
+        instrument.spaceOn = p.getIntValue ("space", 0) == 1 ? 1 : 0;
+        for (int i = 0; i < kNumSpaceParams; ++i)
+        {
+            instrument.space[(size_t) i] = clamp01 ((float) p.getDoubleValue (juce::String ("param") + spaceParamNames[i], spaceParamDefaults[i]));
+            if (const int cc = savedMidiNumber (p.getValue (juce::String ("cc") + spaceParamNames[i]), 127, true); cc >= 0) instrument.ccMap[(size_t) cc] = (int8_t) (Instrument::kSpaceTarget + i);
+        }
+        for (int target = kNumParams; target < Instrument::kSpaceTarget; ++target)
         {
             if (const int cc = savedMidiNumber (p.getValue ("ccAction" + juce::String (target - kNumParams)), 127, true); cc >= 0) instrument.ccMap[(size_t) cc] = (int8_t) target;
             if (const int note = savedMidiNumber (p.getValue ("noteAction" + juce::String (target - kNumParams)), 127); note >= 0) instrument.noteMap[(size_t) note] = (int8_t) target;
@@ -693,7 +726,15 @@ private:
             for (int n = 0; n < 128; ++n) if (instrument.ccMap[(size_t) n].load() == i) cc = n;
             p.setValue (juce::String ("cc") + paramNames[i], cc);
         }
-        for (int target = kNumParams; target < Instrument::kNumTargets; ++target)
+        p.setValue ("space", instrument.spaceOn.load() == 1 ? 1 : 0);
+        for (int i = 0; i < kNumSpaceParams; ++i)
+        {
+            p.setValue (juce::String ("param") + spaceParamNames[i], (double) instrument.space[(size_t) i].load());
+            int cc = -1;
+            for (int n = 0; n < 128; ++n) if (instrument.ccMap[(size_t) n].load() == Instrument::kSpaceTarget + i) cc = n;
+            p.setValue (juce::String ("cc") + spaceParamNames[i], cc);
+        }
+        for (int target = kNumParams; target < Instrument::kSpaceTarget; ++target)
         {
             int cc = -1, note = -1;
             for (int n = 0; n < 128; ++n) { if (instrument.ccMap[(size_t) n].load() == target) cc = n; if (instrument.noteMap[(size_t) n].load() == target) note = n; }
@@ -713,7 +754,7 @@ private:
     }
 
     // ---- --measure: real CoreAudio callback timing at several rates and buffer sizes, engine working hard
-    struct MeasureStep { double rate; int buffer, model, dissolve; bool switching; };      // switching: to the next model every second, so that a tail rings all the time (two engines)
+    struct MeasureStep { double rate; int buffer, model, dissolve; bool switching; bool space = false; };      // switching: to the next model every second, so that a tail rings all the time (two engines); space: ROOM on at its heaviest, which is its defaults (RQ-11, RoomSectionTests --cost)
     void beginMeasure()
     {
         instrument.params[kFeedback] = 0.85f; instrument.params[kDrift] = 0.7f; instrument.params[kCouple] = 0.8f;
@@ -722,11 +763,13 @@ private:
         {
             for (int model = 0; model < kNumModels; ++model) for (int dissolve : { 0, 4 }) measureSteps.add ({ rate, 32, model, dissolve, false });
             for (int dissolve : { 0, 4 }) measureSteps.add ({ rate, 32, 0, dissolve, true });
+            for (int model = 0; model < kNumModels; ++model) measureSteps.add ({ rate, 32, model, 4, false, true });      // RM-13 (docs/p1/ROOM.md): ROOM on at its heaviest, against the same rows without it
+            measureSteps.add ({ rate, 32, 0, 4, true, true });
         }
         auto* device = devices.getCurrentAudioDevice();
         measureLog << "Device: " << (device != nullptr ? device->getName() : "none") << ", " << juce::SystemStats::getOperatingSystemName() << ", " << juce::SystemStats::getDeviceDescription()
                    << ", " << juce::Time::getCurrentTime().toISO8601 (true) << "\n\n"
-                   << "| model | DISSOLVE | rate | buffer (asked/got) | period ms | callbacks | mean us | p99.9 us | max us | max % of period | late callbacks | max host-time gap ms | radio underruns | reconnects | engine faults | radio LIVE % of window | mean radio level 0..1 | ROOM on % of window | mean room level 0..1 |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n";
+                   << "| model | DISSOLVE | ROOM | rate | buffer (asked/got) | period ms | callbacks | mean us | p99.9 us | max us | max % of period | late callbacks | max host-time gap ms | radio underruns | reconnects | engine faults | radio LIVE % of window | mean radio level 0..1 | MIC on % of window | mean MIC level 0..1 |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n";
         measureOriginal = devices.getAudioDeviceSetup();
         measureIndex = -1;
         measureNext = juce::Time::getMillisecondCounter() + 6000;      // let the stream start first
@@ -761,7 +804,7 @@ private:
             const auto& step = measureSteps.getReference (measureIndex);
             const auto& perf = instrument.perf;
             const double fs = instrument.sampleRate.load(), period = fs > 0 ? 1000.0 * instrument.blockSize.load() / fs : 0, n = (double) juce::jmax<uint64_t> (1, perf.callbacks.load());
-            measureLog << "| " << (step.switching ? "switched every second" : modelNames[step.model]) << " | " << dissolveNames[step.dissolve] << " | " << step.rate << " (" << fs << ") | " << step.buffer << " / " << instrument.blockSize.load() << " | " << juce::String (period, 3) << " | " << (juce::int64) perf.callbacks.load()
+            measureLog << "| " << (step.switching ? "switched every second" : modelNames[step.model]) << " | " << dissolveNames[step.dissolve] << " | " << (step.space ? "on, its heaviest (defaults)" : "off") << " | " << step.rate << " (" << fs << ") | " << step.buffer << " / " << instrument.blockSize.load() << " | " << juce::String (period, 3) << " | " << (juce::int64) perf.callbacks.load()
                        << " | " << juce::String (perf.sumUs.load() / n, 1) << " | " << juce::roundToInt (perf.percentileUs (0.999)) << " | " << juce::roundToInt (perf.maxUs.load())
                        << " | " << juce::String (period > 0 ? perf.maxUs.load() / (period * 10.0) : 0.0, 1) << " | " << (juce::int64) perf.lateCallbacks.load() << " | " << juce::String (perf.maxGapMs.load(), 2)
                        << " | " << instrument.radio.underruns.load() - underruns0 << " | " << instrument.radio.reconnects.load() - reconnects0 << " | " << instrument.engine.faults.load()
@@ -781,6 +824,11 @@ private:
         setup.bufferSize = measureSteps.getReference (measureIndex).buffer;
         instrument.model = measureSteps.getReference (measureIndex).model;
         instrument.dissolve = measureSteps.getReference (measureIndex).dissolve;
+        {   // ROOM at its heaviest: every control at its end (the stops, the longest delay, the largest room, full resonance)
+            const bool heavy = measureSteps.getReference (measureIndex).space;
+            for (int i = 0; i < kNumSpaceParams; ++i) instrument.space[(size_t) i] = spaceParamDefaults[i];      // the costliest offline (RoomSectionTests --cost)
+            instrument.spaceOn = heavy ? 1 : 0;
+        }
         devices.setAudioDeviceSetup (setup, true);
         measureSettling = true;
         measureNext = now + 5000;                                       // the stream restarts at the new rate; let it settle
@@ -804,6 +852,7 @@ private:
     juce::Label title, status, hint, depthRoute;
     juce::Slider depth;
     StationDial dialView;
+    RoomPanel room;
     PatchBay patch;
 
     std::array<Station, kNumStations> stations;

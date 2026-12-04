@@ -126,22 +126,27 @@ int main (int argc, char** argv)
 
     // ---- UI-01: size, every control there, nothing on top of anything, and rendered
     std::printf ("UI-01 the interface\n");
-    check (e->getWidth() == 980 && e->getHeight() == 672, "the editor is " + juce::String (e->getWidth()) + " x " + juce::String (e->getHeight()) + " (980 x 672, the standalone's)");
+    check (e->getWidth() == 980 && e->getHeight() == 788, "the editor is " + juce::String (e->getWidth()) + " x " + juce::String (e->getHeight()) + " (980 x 788, the standalone's)");
     std::vector<std::pair<juce::String, juce::Component*>> controls = {
         { "title", &e->title }, { "status", &e->status }, { "MODEL", &e->models }, { "PANIC", &e->panicButton }, { "LOCAL", &e->localButton }, { "DISSOLVE", &e->places }, { "FEEDBACK mode", &e->feedbackModes },
         { "DRIFT mode", &e->driftModes }, { "<", &e->nav[0] }, { "dial", &e->dialView }, { ">", &e->nav[1] }, { "RECEIVE", &e->receive }, { "RECEIVE LEARN", &e->receiveLearn },
         { "RECEIVE mapping", &e->receiveMapping }, { "absent note", &e->absent }, { "ENGINE", &e->modes[0] }, { "DRY", &e->modes[1] }, { "REFERENCE", &e->modes[2] },
         { "MIDI LEARN", &e->learn }, { "hint", &e->hint }, { "patch bay", &e->patch } };
     for (int i = 0; i < kNumParams; ++i) { controls.push_back ({ juce::String (paramNames[i]) + " knob", &e->knobs[(size_t) i] }); controls.push_back ({ juce::String (paramNames[i]) + " name", &e->names[(size_t) i] }); }
+    controls.push_back ({ "ROOM section", &e->room });      // RQ-14 (docs/p1/ROOM.md, RM-17): its switch, CLEAR and nine knobs, inside its own section
+    controls.push_back ({ "ROOM on", &e->room.on });
+    controls.push_back ({ "ROOM CLEAR", &e->room.clear });
+    for (int i = 0; i < kNumSpaceParams; ++i) { controls.push_back ({ juce::String (spaceParamNames[i]) + " knob", &e->room.knobs[(size_t) i] }); controls.push_back ({ juce::String (spaceParamNames[i]) + " name", &e->room.names[(size_t) i] }); }
+    auto area = [&] (juce::Component* c) { return e->getLocalArea (c->getParentComponent(), c->getBounds()); };     // in the editor's coordinates
     int missing = 0, outside = 0, overlaps = 0;
     juce::String which;
     for (size_t i = 0; i < controls.size(); ++i)
     {
         auto* c = controls[i].second;
-        if (! c->isVisible() || c->getBounds().isEmpty()) { ++missing; which << controls[i].first << " (missing) "; }
-        if (! e->getLocalBounds().contains (c->getBounds())) { ++outside; which << controls[i].first << " (outside) "; }
+        if (! c->isShowing() || c->getBounds().isEmpty()) { ++missing; which << controls[i].first << " (missing) "; }
+        if (! e->getLocalBounds().contains (area (c)) || (c->getParentComponent() != e && ! c->getParentComponent()->getLocalBounds().contains (c->getBounds()))) { ++outside; which << controls[i].first << " (outside) "; }
         for (size_t j = i + 1; j < controls.size(); ++j)
-            if (c->getBounds().intersects (controls[j].second->getBounds())) { ++overlaps; which << controls[i].first << "/" << controls[j].first << " "; }
+            if (! c->isParentOf (controls[j].second) && ! controls[j].second->isParentOf (c) && area (c).intersects (area (controls[j].second))) { ++overlaps; which << controls[i].first << "/" << controls[j].first << " "; }
     }
     check (missing == 0 && outside == 0 && overlaps == 0, juce::String ((int) controls.size()) + " controls: " + juce::String (missing) + " missing, " + juce::String (outside) + " outside, " + juce::String (overlaps) + " overlapping " + which);
     const int seen = colours (*e);
@@ -196,6 +201,36 @@ int main (int argc, char** argv)
         e->driftModes.setSelectedId (2, juce::sendNotificationSync);
         check (p.modelParameter().getIndex() == 2 && p.instrument.dissolve.load() == 1 && p.instrument.decay.load() == 1 && p.instrument.drift.load() == 1, "MODEL is its host parameter; the three choices are the processor's (selected as the menus do)");
         e->models.setSelectedId (1, juce::sendNotificationSync);
+    }
+    {   // RQ-14 (docs/p1/ROOM.md, RM-17): ROOM on, a ROOM knob and CLEAR by mouse, through the processor
+        Heard heard;
+        p.addListener (&heard);
+        mouse.click (mouse.at (e->room.on));
+        const bool on = p.instrument.spaceOn.load() == 1 && e->room.on.getToggleState() && heard.state >= 1;
+        float before = 0;
+        int attempts = 0;
+        Gestures g;
+        for (; attempts < 3; ++attempts)
+        {
+            g = {};
+            p.spaceParameter (kDecay).setValueNotifyingHost (0.45f);
+            pump (200);
+            p.spaceParameter (kDecay).addListener (&g);
+            before = p.spaceParameter (kDecay).get();
+            mouse.stroke (mouse.at (e->room.knobs[kDecay]), mouse.at (e->room.knobs[kDecay]) + juce::Point<float> (0, -60));
+            p.spaceParameter (kDecay).removeListener (&g);
+            if (g.begun == 1 && g.ended == 1) break;
+            note ("ROOM knob stroke attempt " + juce::String (attempts + 1) + " disturbed (" + juce::String (g.begun) + " gestures): repeated");
+        }
+        const int clears = p.instrument.spaceClear.load();
+        mouse.click (mouse.at (e->room.clear));
+        const bool cleared = p.instrument.spaceClear.load() == clears + 1 && p.instrument.spaceOn.load() == 1;
+        snap (*e, "1b-room-on.png");
+        mouse.click (mouse.at (e->room.on));
+        p.removeListener (&heard);
+        check (on && std::abs (p.spaceParameter (kDecay).get() - before) > 0.05f && g.begun == 1 && g.ended == 1 && cleared && p.instrument.spaceOn.load() == 0,
+               "ROOM on by mouse (the host told there is something to save), DECAY's knob moves its host parameter " + juce::String (before, 3) + " to " + juce::String (p.spaceParameter (kDecay).get(), 3)
+               + " as one gesture, CLEAR asks ROOM once and leaves it on, ROOM off again (" + juce::String ((int) on) + ", " + juce::String (g.begun) + "/" + juce::String (g.ended) + ", " + juce::String ((int) cleared) + "; attempt " + juce::String (attempts + 1) + ")");
     }
     {
         mouse.click (mouse.at (e->learn));

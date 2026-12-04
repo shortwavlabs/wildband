@@ -537,12 +537,6 @@ private:
         else gapSeconds += (float) kControlInterval / (float) fs;
         staticT = staticMuted ? 0.0f : gapIn * pt[kStatic] * clamp01 (2.0f - gapSeconds * 0.25f);
 
-        // ---- ROOM (docs/p1/ROOM.md): on and off fade over 20 ms; it starts from silence; CLEAR acts only while it runs
-        spaceT = c.space == 1 ? 1.0f : 0.0f;
-        if (spaceT > 0.0f && ! spaceRunning) { roomSection.set (c.sp.data()); roomSection.snap(); spaceRunning = true; }
-        if (spaceRunning) roomSection.set (c.sp.data());
-        if (c.spaceClear != lastSpaceClear) { lastSpaceClear = c.spaceClear; if (spaceRunning) roomSection.startClear(); }
-
         // ---- the patch: each input reads the output plugged into it, scaled by that cable's signed depth, or nothing.
         // The plan comes from another thread, so every index and depth is checked here.
         const float cv[kNumCvOuts] = { radioLevel(), radioActivity(), clamp01 (c.room.level), clamp01 (c.room.activity), clamp01 (c.room.brightness) };
@@ -592,6 +586,16 @@ private:
             }
         }
         auto cvIn = [this] (int in) { return mod[(size_t) (in - kFirstInput)]; };
+
+        // ---- ROOM (docs/p1/ROOM.md): on and off fade over 20 ms; it starts from silence; CLEAR acts only while it runs.
+        // Each of its nine is its knob plus what its input brings, COUPLE being the master depth of every cable (RM-15,
+        // the patch field's rule), within 0..1
+        float sp[kNumSpaceParams];
+        for (int i = 0; i < kNumSpaceParams; ++i) sp[i] = clamp01 (c.sp[(size_t) i] + pt[kCouple] * cvIn (kFirstSpaceIn + i));
+        spaceT = c.space == 1 ? 1.0f : 0.0f;
+        if (spaceT > 0.0f && ! spaceRunning) { roomSection.set (sp); roomSection.snap(); spaceRunning = true; }
+        if (spaceRunning) roomSection.set (sp);
+        if (c.spaceClear != lastSpaceClear) { lastSpaceClear = c.spaceClear; if (spaceRunning) roomSection.startClear(); }
         const float cpl = pt[kCouple], drift = pt[kDrift];
 
         rootHz = 440.0f * std::exp2 ((36.0f + 48.0f * pt[kPitch] - 69.0f) / 12.0f);     // C2 .. C6 (REFERENCE)
@@ -668,7 +672,7 @@ private:
     float detune = 0, detuneT = 0, damp = 0.5f, dampT = 0.5f;
     float excite = 0, exciteT = 0, rootHz = 110;
     float ringPhase = 0, refLfo = 0, rFast = 0, rSlow = 0;
-    std::array<float, kNumInputs> mod {};   // smoothed value at each resonator input (index 0, the audio input, unused)
+    std::array<float, kNumInputs> mod {};   // smoothed value at each input (index 0, the audio input, unused)
     StaticSource tunerStatic;
     Dissolve dissolve, after;
     Dissolve::Params dissolveP, dissolveNow;

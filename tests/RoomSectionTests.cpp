@@ -7,6 +7,7 @@
 
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -501,6 +502,36 @@ static void enginePanic()      // RQ-09 in the engine
 }
 
 /** Blocks of at most `block`, cut where `next` says something is due (a host's sample-accurate automation). */
+static void cables()      // RQ-13 (RM-15): a cable into each of ROOM's inputs moves its control, and only that one
+{
+    std::printf ("RQ-13 a cable into each space.* input moves its control\n");
+    const double fs = 48000.0;
+    const Buf silence ((size_t) (fs / 2), 0.0f);
+    for (const float couple : { 0.5f, 0.0f })      // the patch field's rule: COUPLE is the master depth of every cable
+    {
+        int moved = 0;
+        for (int i = 0; i < kNumSpaceParams; ++i)
+        {
+            Space s;
+            s.fill (0.2f);
+            Controls c = withRoom (1, s);
+            c.p[kCouple] = couple;
+            c.room = { 0.5f, 0.0f, 0.0f };      // the microphone's LEVEL at 0.5
+            Graph g = Graph::defaultPatch();
+            const bool patched = g.connect (kRoomLevelOut, kFirstSpaceIn + i, 0.6f) == ConnectError::None;
+            c.plan = RoutingPlan::fromGraph (g);
+            Engine e;
+            e.prepare (fs);
+            Stereo y { Buf (silence.size()), Buf (silence.size()) };
+            e.process (silence.data(), silence.data(), silence.data(), y.l.data(), y.r.data(), (int) silence.size(), c);
+            bool ok = patched;
+            for (int j = 0; j < kNumSpaceParams; ++j) ok = ok && std::abs (e.roomSection.target[j] - (j == i ? 0.2f + 0.6f * couple * 0.5f : 0.2f)) < 0.005f;
+            moved += ok;
+        }
+        check (moved == kNumSpaceParams, std::string ("RQ-13 COUPLE ") + (couple > 0.0f ? "0.5" : "0") + ": " + std::to_string (moved) + " of " + std::to_string (kNumSpaceParams) + " inputs are the knob plus COUPLE x depth x source, the others untouched");
+    }
+}
+
 static Stereo engineScripted (Engine& e, const Buf& radio, int block, const std::function<size_t (size_t, Controls&, Engine&)>& next)
 {
     Stereo y { Buf (radio.size()), Buf (radio.size()) };
@@ -593,8 +624,75 @@ static void invariance()      // RQ-16 (RM-19), RQ-11's allocation part
     }
 }
 
+/** RQ-18, the audition's level match (docs/p1/ROOM.md, section 6): ROOM on at its provisional defaults against ROOM off, the
+    engine as played (each model, DISSOLVE half and half, every knob at its default), 20 s of a broadcast-like programme (RP-21's)
+    and of tuner static; the output's power, both channels, from 2 s to 20 s. Within 1.0 dB, each case. */
+static void levels()
+{
+    const double fs = 48000.0;
+    const size_t n = (size_t) (fs * 20.0);
+    Buf programme (n);
+    {
+        std::mt19937 g (101);
+        std::uniform_real_distribution<float> u (-1.0f, 1.0f);
+        float lp = 0, env = 0;
+        for (size_t i = 0; i < n; ++i)
+        {
+            const double t = (double) i / fs;
+            const float gate = std::fmod (t, 0.45) < 0.28 ? 1.0f : 0.0f;
+            env += (gate > env ? 0.004f : 0.0006f) * (gate - env);
+            lp += 0.2f * (u (g) - lp);
+            programme[i] = env * (0.3f * (float) std::sin (2.0 * 3.14159265358979 * 110.0 * t) + 0.4f * lp);
+        }
+    }
+    const Buf silence (n, 0.0f);
+    for (int model = 0; model < kNumModels; ++model)
+        for (int source = 0; source < 2; ++source)
+        {
+            double db[2];
+            for (int on = 0; on < 2; ++on)
+            {
+                Controls c = played (model, Controls::kPlayedDissolve, Mode::Engine);
+                c.gap = source == 1 ? 1.0f : 0.0f;
+                c.space = on; c.sp = spaceDefaults();
+                const auto y = engineRun (fs, source == 0 ? programme : silence, [] (size_t, Controls&, Engine&) {}, c);
+                db[on] = 0.5 * (std::pow (10.0, energyDb (y.l, (size_t) (2 * fs), n) / 10.0) + std::pow (10.0, energyDb (y.r, (size_t) (2 * fs), n) / 10.0));
+                db[on] = 10.0 * std::log10 (db[on] + 1e-30);
+            }
+            check (std::abs (db[1] - db[0]) <= 1.0, std::string ("RQ-18 ") + modelNames[model] + ", " + (source == 0 ? "broadcast-like" : "tuner static") + ": ROOM on at its defaults " + num (db[1]) + " dBFS, off " + num (db[0]) + " (" + num (db[1] - db[0], 2) + " dB; within 1.0)");
+        }
+}
+
+/** RQ-11's choice of "heaviest" (RM-13), offline and reported only: the engine's time per 32-sample block at 96 kHz with ROOM
+    off, at its defaults, at the stops (every control at 1), just below them (REPEATS and DECAY 0.999, the rest at 1) and with
+    every control moving. */
+static void cost()
+{
+    const double fs = 96000.0;
+    const Buf radio = noise ((size_t) (fs * 20.0), 0.3f, 5);
+    Space ones; ones.fill (1.0f);
+    Space below = ones; below[(size_t) kRepeats] = below[(size_t) kDecay] = 0.999f;
+    const std::pair<const char*, Controls> cases[] = { { "ROOM off", withRoom (0, spaceDefaults()) }, { "ROOM on, defaults", withRoom (1, spaceDefaults()) },
+                                                       { "ROOM on, every control at 1 (the stops)", withRoom (1, ones) }, { "ROOM on, at 1 but REPEATS and DECAY 0.999", withRoom (1, below) },
+                                                       { "ROOM on, every control moving (a new value every 10 ms)", withRoom (1, spaceDefaults()) } };
+    for (const auto& [what, c] : cases)
+    {
+        const bool moving = std::string (what).find ("moving") != std::string::npos;
+        double best = 1.0e30;
+        for (int round = 0; round < 3; ++round)
+        {
+            std::mt19937 g (9);
+            const auto t0 = std::chrono::steady_clock::now();
+            engineRun (fs, radio, [&] (size_t i, Controls& k, Engine&) { if (moving && i % 960 == 0) for (auto& v : k.sp) v = (float) (g() % 1001) / 1000.0f; }, c, 32);
+            best = std::min (best, std::chrono::duration<double, std::micro> (std::chrono::steady_clock::now() - t0).count());
+        }
+        std::printf ("  report  RQ-11 96 kHz / 32: %s: %.2f us per block, the best of 3 (period %.1f us)\n", what, best / (double) (radio.size() / 32), 32.0e6 / fs);
+    }
+}
+
 int main (int argc, char** argv)
 {
+    if (argc > 1 && std::string (argv[1]) == "--cost") { cost(); return 0; }
     const bool print = argc > 1 && std::string (argv[1]) == "--print-digests";
     roomOffIsTheBaseline (print);
     if (print) return 0;
@@ -607,7 +705,9 @@ int main (int argc, char** argv)
     clearing();
     onAndOff();
     enginePanic();
+    cables();
     invariance();
+    levels();
     std::printf ("%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Stephane P. Pericat
 // WILDBAND's prototype interface parts, shared by the standalone (Main.cpp) and the plug-ins' editor (Plugin.cpp): the
-// colours, the look of the knobs and the DEPTH slider, the TUNE dial and the patch bay. Deliberately plain
+// colours, the look of the knobs and the DEPTH slider, the TUNE dial, ROOM's panel and the patch bay. Deliberately plain
 // (docs/UI-AND-BLENDER-DIRECTION.md: interaction first). Nothing here touches an audio device, the microphone or a file.
 #pragma once
 
@@ -12,8 +12,9 @@
 namespace wildband::ui
 {
 
-inline const juce::Colour kOrange (0xffF59E0B), kRadio (0xff38BDF8), kRoom (0xff34D399), kLocal (0xff9CA3AF), kPanel (0xff1C1917), kBack (0xff0C0A09), kText (0xffE7E5E4);
-inline juce::Colour moduleColour (int module) { return module == kModRadio ? kRadio : module == kModRoom ? kRoom : module == kModLocal ? kLocal : kOrange; }
+// kRoom: the microphone (MIC, `room.*`); kSpace: ROOM, the filter, delay and reverb (`space.*`)
+inline const juce::Colour kOrange (0xffF59E0B), kRadio (0xff38BDF8), kRoom (0xff34D399), kSpace (0xffA78BFA), kLocal (0xff9CA3AF), kPanel (0xff1C1917), kBack (0xff0C0A09), kText (0xffE7E5E4);
+inline juce::Colour moduleColour (int module) { return module == kModRadio ? kRadio : module == kModRoom ? kRoom : module == kModSpace ? kSpace : module == kModLocal ? kLocal : kOrange; }
 
 // ---------------------------------------------------------------------------------------------------------------------
 struct Look final : juce::LookAndFeel_V4
@@ -97,13 +98,75 @@ struct StationDial final : juce::Component
     }
 };
 
-/** Outputs along the top, resonator inputs along the bottom, cables in between. Drag from an output to an input to
+/** ROOM (docs/p1/ROOM.md, RM-17): on/off, CLEAR and its nine knobs, the same in every shell. Each shell binds them: the
+    plug-ins to their host parameters, the standalone to the instrument. Nothing here acts by itself. */
+struct RoomPanel final : juce::Component
+{
+    juce::TextButton on, clear;
+    std::array<juce::Slider, kNumSpaceParams> knobs;
+    std::array<juce::Label, kNumSpaceParams> names;
+
+    RoomPanel()
+    {
+        on.setButtonText ("ROOM");
+        on.setClickingTogglesState (true);
+        on.setColour (juce::TextButton::buttonOnColourId, kSpace);
+        on.setColour (juce::TextButton::textColourOnId, kBack);
+        on.setTooltip ("ROOM: a filter, a delay and a reverb after the voice. Off, the instrument sounds exactly as without it. Saved, not automated");
+        clear.setButtonText ("CLEAR");
+        clear.setTooltip ("Empties ROOM's delay and reverb at once (ROOM only: PANIC silences the whole instrument)");
+        addAndMakeVisible (on);
+        addAndMakeVisible (clear);
+        for (int i = 0; i < kNumSpaceParams; ++i)
+        {
+            auto& k = knobs[(size_t) i];
+            k.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+            k.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+            k.setTitle (juce::String ("ROOM ") + spaceParamNames[i]);
+            addAndMakeVisible (k);
+            names[(size_t) i].setJustificationType (juce::Justification::centredTop);
+            names[(size_t) i].setFont (juce::FontOptions (11.0f, juce::Font::bold));
+            names[(size_t) i].setText (spaceParamNames[i], juce::dontSendNotification);
+            addAndMakeVisible (names[(size_t) i]);
+        }
+    }
+    /** A knob's name, with its controller or the LEARN prompt under it, as the ten have. */
+    void label (int i, int cc, bool waiting)
+    {
+        names[(size_t) i].setText (juce::String (spaceParamNames[i]) + "\n" + (waiting ? "move a control" : cc >= 0 ? "cc " + juce::String (cc) : ""), juce::dontSendNotification);
+        waiting ? (void) knobs[(size_t) i].getProperties().set ("learn", true) : (void) knobs[(size_t) i].getProperties().remove ("learn");
+    }
+    void paint (juce::Graphics& g) override
+    {
+        g.setColour (kPanel);
+        g.fillRoundedRectangle (getLocalBounds().toFloat(), 6.0f);
+        g.setColour (kSpace.withAlpha (on.getToggleState() ? 0.9f : 0.3f));
+        g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 6.0f, 1.0f);
+    }
+    void resized() override
+    {
+        auto area = getLocalBounds().reduced (8, 6);
+        auto side = area.removeFromLeft (84);
+        on.setBounds (side.removeFromTop (side.getHeight() / 2).reduced (0, 4));
+        clear.setBounds (side.reduced (0, 4));
+        area.removeFromLeft (8);
+        const int w = area.getWidth() / kNumSpaceParams;
+        for (int i = 0; i < kNumSpaceParams; ++i)
+        {
+            auto cell = area.removeFromLeft (w);
+            names[(size_t) i].setBounds (cell.removeFromBottom (28));
+            knobs[(size_t) i].setBounds (cell);
+        }
+    }
+};
+
+/** Outputs along the top, the resonator's and ROOM's inputs along the bottom, cables in between. Drag from an output to an input to
     patch; drag a cable off its input to move it, or drop it in space to pull it out. All edits go through Graph. */
 struct PatchBay final : juce::Component, juce::SettableTooltipClient
 {
     Graph graph = Graph::defaultPatch();
     int selected = -1;                             // input port of the selected cable (an input has at most one), or -1
-    bool roomNeutral = false;                      // the plug-ins: ROOM (the microphone) is not there, so its sockets are shown dimmed and named so
+    bool roomNeutral = false;                      // the plug-ins: MIC (the microphone) is not there, so its sockets are shown dimmed and named so
     std::function<void()> onChange, onSelect;
     std::function<void (const juce::String&)> onMessage;
     std::function<float (int port)> valueOf;      // live 0..1 value of an output port
@@ -183,7 +246,7 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
             {
                 g.setColour (colour);
                 const bool neutral = roomNeutral && spec.module == kModRoom;
-                g.drawText (neutral ? juce::String ("ROOM: not in the plug-in, neutral") : juce::String (moduleNames[spec.module]),
+                g.drawText (neutral ? juce::String ("MIC: not in the plug-in, neutral") : juce::String (moduleNames[spec.module]),
                             juce::Rectangle<float> (neutral ? 300.0f : 120.0f, 14.0f).withPosition (p.x - 14.0f, out ? 4.0f : (float) getHeight() - 16.0f), juce::Justification::left);
             }
         }

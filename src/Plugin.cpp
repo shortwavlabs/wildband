@@ -3,7 +3,8 @@
 //
 // WILDBAND as a plugin (AU, VST3): docs/p1/PLUGIN-ARCHITECTURE.md. A thin juce::AudioProcessor around the same
 // Instrument the standalone uses. The host owns the audio device, MIDI and state. An instrument: no audio input. No
-// ROOM, no patch bay state. This binary declares no microphone use and contains no capture path.
+// MIC (the standalone's microphone): this binary declares no microphone use and contains no capture path. ROOM, the
+// filter, delay and reverb after the voice (docs/p1/ROOM.md), is here as in the standalone.
 //
 // The radio receiver touches the network only after an explicit RECEIVE - the editor's button, or a MIDI control the
 // user mapped to it - and only while the host processes in real time. RECEIVE is runtime state: off at construction,
@@ -42,6 +43,10 @@ public:
         juce::StringArray names;
         for (auto* n : modelNames) names.add (n);
         addParameter (hostModel = new juce::AudioParameterChoice (juce::ParameterID { "model", 2 }, "MODEL", names, 0));
+        // ROOM's nine (docs/p1/ROOM.md, RM-14): version hint 3, so they come after MODEL. Never reorder, rename or re-hint one.
+        for (int i = 0; i < kNumSpaceParams; ++i)
+            addParameter (hostSpace[(size_t) i] = new juce::AudioParameterFloat (juce::ParameterID { spaceParamIds[i], 3 }, spaceParamNames[i],
+                                                                                 juce::NormalisableRange<float> (0.0f, 1.0f), spaceParamDefaults[i]));
         for (int i = 0; i < kNumStations; ++i) stations[(size_t) i] = kDefaultStations[i];
         // Test aid (inert unless set): WILDBAND_TEST_STATIONS="url1,url2,..." replaces the default stations, so a
         // local server can count connections. It changes only where a station request would go, never when.
@@ -150,6 +155,15 @@ public:
             }
         }
         instrument.model.store (hostModel->getIndex(), std::memory_order_relaxed);
+        for (int i = 0; i < kNumSpaceParams; ++i)
+        {
+            const float v = hostSpace[(size_t) i]->get();
+            if (! juce::exactlyEqual (v, lastSpace[(size_t) i].load (std::memory_order_relaxed)))
+            {
+                lastSpace[(size_t) i].store (v, std::memory_order_relaxed);
+                instrument.space[(size_t) i].store (v, std::memory_order_relaxed);
+            }
+        }
         const bool offline = isNonRealtime();
         uint32_t toggles = 0;
         bool panicSeen = false;
@@ -196,6 +210,9 @@ public:
         xml.setAttribute ("feedbackMode", instrument.decay.load());
         xml.setAttribute ("driftMode", instrument.drift.load());
         for (int i = 0; i < kNumParams; ++i) xml.setAttribute (juce::String (paramNames[i]).toLowerCase(), (double) hostParams[(size_t) i]->get());
+        // ROOM (RM-16): optional attributes of version 3, which an older build ignores
+        xml.setAttribute ("space", instrument.spaceOn.load() == 1 ? 1 : 0);
+        for (int i = 0; i < kNumSpaceParams; ++i) xml.setAttribute (spaceParamIds[i], (double) hostSpace[(size_t) i]->get());
         const auto m = mapping.current();
         xml.setAttribute ("receiveCc", m.cc);
         xml.setAttribute ("receiveNote", m.note);
@@ -237,6 +254,16 @@ public:
             lastHost[(size_t) i] = v;
             hostParams[(size_t) i]->setValueNotifyingHost (v);   // range is 0..1, so normalised = plain
         }
+        // ROOM (RM-16): a state without it, saved before it existed, is the instrument as it was: ROOM off, its nine at
+        // their migration defaults, whatever this instance had before
+        instrument.spaceOn = xml->getIntAttribute ("space", 0) == 1 ? 1 : 0;
+        for (int i = 0; i < kNumSpaceParams; ++i)
+        {
+            const float v = xml->hasAttribute (spaceParamIds[i]) ? clamp01 ((float) xml->getDoubleAttribute (spaceParamIds[i], spaceParamDefaults[i])) : spaceParamDefaults[i];
+            instrument.space[(size_t) i] = v;
+            lastSpace[(size_t) i] = v;
+            hostSpace[(size_t) i]->setValueNotifyingHost (v);
+        }
         // a state without them (saved before they existed) is the instrument as it was: the default patch, no MIDI map
         applyPatch (xml->hasAttribute ("patch") ? loadPatch (xml->getStringAttribute ("patch").toStdString()) : Graph::defaultPatch());
         if (xml->hasAttribute ("midiTargets")) restoreMidiMap (xml->getStringAttribute ("midiTargets"), true);
@@ -250,6 +277,11 @@ public:
         updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true));
     }
     juce::AudioParameterChoice& modelParameter() { return *hostModel; }
+    juce::AudioParameterFloat& spaceParameter (int i) { return *hostSpace[(size_t) i]; }
+    /** ROOM on or off: configuration, saved with the project, not automated. From the editor. */
+    void setSpace (bool on) { choose (instrument.spaceOn, on ? 1 : 0); }
+    /** CLEAR: ROOM's delay and reverb emptied (ROOM only). Never saved. */
+    void clearSpace() noexcept { instrument.spaceClear.fetch_add (1); }
     Instrument instrument;      // public for the headless check
 
 private:
@@ -270,7 +302,8 @@ private:
         if (target >= 0 && target < kNumParams) return juce::String (paramNames[target]).toLowerCase();
         if (target == Instrument::kActionPrev) return "previous";
         if (target == Instrument::kActionNext) return "next";
-        if (target >= Instrument::kActionPreset && target < Instrument::kNumTargets) return "station" + juce::String (target - Instrument::kActionPreset + 1);
+        if (target >= Instrument::kActionPreset && target < Instrument::kSpaceTarget) return "station" + juce::String (target - Instrument::kActionPreset + 1);
+        if (target >= Instrument::kSpaceTarget && target < Instrument::kNumTargets) return spaceParamIds[target - Instrument::kSpaceTarget];
         return {};
     }
     static int targetNamed (const juce::String& name)
@@ -313,7 +346,7 @@ private:
             const auto value = word.fromFirstOccurrenceOf ("=", false, false);
             const int index = savedMidiNumber (value, (int) std::size (kFormat1) - 1);
             const int target = named ? targetNamed (value) : index >= 0 ? targetNamed (kFormat1[index]) : -1;
-            if (number < 0 || target < 0 || (note && target < kNumParams)) continue;
+            if (number < 0 || target < 0 || (note && ! Instrument::isAction (target))) continue;
             (cc ? instrument.ccMap : instrument.noteMap)[(size_t) number] = (int8_t) target;
         }
         ++mapEdits;
@@ -375,6 +408,15 @@ private:
             {
                 lastHost[(size_t) i] = mine;
                 hostParams[(size_t) i]->setValueNotifyingHost (mine);
+            }
+        }
+        for (int i = 0; i < kNumSpaceParams; ++i)      // and ROOM's nine
+        {
+            const float mine = instrument.space[(size_t) i].load(), host = hostSpace[(size_t) i]->get();
+            if (std::abs (mine - host) > 1.0e-5f && juce::exactlyEqual (host, lastSpace[(size_t) i].load()))
+            {
+                lastSpace[(size_t) i] = mine;
+                hostSpace[(size_t) i]->setValueNotifyingHost (mine);
             }
         }
 
@@ -452,7 +494,9 @@ private:
 
     std::array<juce::AudioParameterFloat*, kNumParams> hostParams {};
     juce::AudioParameterChoice* hostModel = nullptr;
+    std::array<juce::AudioParameterFloat*, kNumSpaceParams> hostSpace {};
     std::array<std::atomic<float>, kNumParams> lastHost {};
+    std::array<std::atomic<float>, kNumSpaceParams> lastSpace {};
     std::array<Station, kNumStations> stations;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (WildbandProcessor)
@@ -465,7 +509,7 @@ private:
 class WildbandEditor final : public juce::AudioProcessorEditor, private juce::Timer
 {
 public:
-    static constexpr int kWidth = 980, kHeight = 672;      // the standalone's default window
+    static constexpr int kWidth = 980, kHeight = 788;      // the standalone's default window
 
     explicit WildbandEditor (WildbandProcessor& p) : AudioProcessorEditor (p), owner (p)
     {
@@ -544,12 +588,21 @@ public:
         receiveLearn.setButtonText ("LEARN");
         receiveLearn.setTooltip ("Then press a button or move a control on your MIDI controller to make it toggle RECEIVE");
         receiveLearn.onClick = [this] { owner.armReceiveLearn(); };
-        absent.setText ("Not in the plug-ins: ROOM (microphone), AUDIO settings, station addresses (the standalone has them)", juce::dontSendNotification);
+        absent.setText ("Not in the plug-ins: MIC (microphone), AUDIO settings, station addresses (the standalone has them)", juce::dontSendNotification);
         absent.setFont (juce::FontOptions (11.0f));
         absent.setColour (juce::Label::textColourId, ui::kText.withAlpha (0.5f));
         absent.setJustificationType (juce::Justification::centredRight);
 
-        for (auto* c : std::initializer_list<juce::Component*> { &learn, &models, &panicButton, &localButton, &dialView, &status, &hint, &patch, &title, &receive, &receiveLearn, &receiveMapping, &absent })
+        // ROOM (RM-17): its knobs through their host parameters, as the ten; on/off and CLEAR through the processor
+        for (int i = 0; i < kNumSpaceParams; ++i)
+        {
+            room.knobs[(size_t) i].onDragStart = [this, i] { if (learn.getToggleState()) owner.instrument.learnTarget = Instrument::kSpaceTarget + i; };
+            spaceAttachments[(size_t) i] = std::make_unique<juce::SliderParameterAttachment> (owner.spaceParameter (i), room.knobs[(size_t) i]);
+        }
+        room.on.onClick = [this] { owner.setSpace (room.on.getToggleState()); };
+        room.clear.onClick = [this] { owner.clearSpace(); };
+
+        for (auto* c : std::initializer_list<juce::Component*> { &learn, &models, &panicButton, &localButton, &dialView, &status, &hint, &patch, &title, &receive, &receiveLearn, &receiveMapping, &absent, &room })
             addAndMakeVisible (c);
         title.setText ("WILDBAND  " WILDBAND_BUILD_SHORT, juce::dontSendNotification);
         title.setTooltip ("Build " WILDBAND_BUILD_COMMIT ". Prototype interface (docs/p1/PLUGIN-UI.md), not the instrument's design.");
@@ -667,6 +720,9 @@ private:
         buttons.removeFromLeft (20);
         learn.setBounds (buttons.removeFromLeft (115));
 
+        area.removeFromTop (8);
+        room.setBounds (area.removeFromTop (110));
+
         area.removeFromTop (6);
         auto line = area.removeFromTop (26);
         hint.setBounds (line);
@@ -724,6 +780,13 @@ private:
             for (int n = 0; n < 128; ++n) { if (in.ccMap[(size_t) n].load() == target) cc = n; if (in.noteMap[(size_t) n].load() == target) note = n; }
             nav[(size_t) i].setButtonText (juce::String (i == 0 ? "<" : ">") + (in.learnTarget.load() == target ? " ?" : cc >= 0 ? " cc" + juce::String (cc) : note >= 0 ? " n" + juce::String (note) : ""));
         }
+        for (int i = 0; i < kNumSpaceParams; ++i)
+        {
+            int cc = -1;
+            for (int n = 0; n < 128; ++n) if (in.ccMap[(size_t) n].load() == Instrument::kSpaceTarget + i) cc = n;
+            room.label (i, cc, in.learnTarget.load() == Instrument::kSpaceTarget + i);
+        }
+        if (room.on.getToggleState() != (in.spaceOn.load() == 1)) { room.on.setToggleState (in.spaceOn.load() == 1, juce::dontSendNotification); room.repaint(); }   // a restored state changes it
         if (const int v = owner.midiMapVersion(); v != mapSeen) { mapSeen = v; learn.setToggleState (false, juce::dontSendNotification); }   // a mapping was learnt, or a state restored
 
         const int tuned = owner.tunedStation(), under = currentStation();
@@ -766,7 +829,7 @@ private:
             if (learn.getToggleState()) h = "Touch a knob, < >, or a station, then move a control on your MIDI controller.";
             else if (patch.graph.cableInto (kResAudioIn) < 0) h = "Nothing is patched into RESONATOR IN: drag a cable from an AUDIO output.";
             else if (patch.graph.cableInto (kResAudioIn) == kLocalAudioOut) h = in.localHeld() ? "PANIC holds LOCAL: press LOCAL to restart it." : "LOCAL is playing. It is not live radio.";
-            else h = "Prototype interface. The ten knobs, TUNE and MODEL are host parameters; ROOM's sockets are neutral in the plug-in.";
+            else h = "Prototype interface. The ten knobs, MODEL and ROOM's nine are host parameters; MIC's sockets are neutral in the plug-in.";
             hint.setText (h, juce::dontSendNotification);
         }
     }
@@ -777,6 +840,8 @@ private:
     std::array<juce::Slider, kNumParams> knobs;
     std::array<juce::Label, kNumParams> names;
     std::array<std::unique_ptr<juce::SliderParameterAttachment>, kNumParams> attachments;     // after the knobs: destroyed first
+    ui::RoomPanel room;
+    std::array<std::unique_ptr<juce::SliderParameterAttachment>, kNumSpaceParams> spaceAttachments;      // after the panel: destroyed first
     std::array<juce::TextButton, 3> modes;
     juce::ToggleButton learn;
     juce::TextButton panicButton, localButton, receive, receiveLearn;

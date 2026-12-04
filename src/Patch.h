@@ -36,8 +36,9 @@ struct PortSpec
     int maxConnections;   // inputs 1 (no fan-in), outputs kUnlimited
 };
 
-enum Module : int { kModRadio, kModLocal, kModRoom, kModResonator, kNumModules };
-inline constexpr const char* moduleNames[kNumModules] = { "RADIO", "LOCAL", "ROOM", "RESONATOR" };
+// kModRoom is the microphone (`room.*`, shown as MIC); kModSpace is ROOM, the filter, delay and reverb (`space.*`, docs/p1/ROOM.md)
+enum Module : int { kModRadio, kModLocal, kModRoom, kModResonator, kModSpace, kNumModules };
+inline constexpr const char* moduleNames[kNumModules] = { "RADIO", "LOCAL", "MIC", "RESONATOR", "ROOM" };
 
 enum Port : int
 {
@@ -46,9 +47,12 @@ enum Port : int
     kRadioLevelOut, kRadioActivityOut, kRoomLevelOut, kRoomActivityOut, kRoomBrightnessOut,
     // inputs
     kResAudioIn, kResPitchIn, kResShapeIn, kResDampIn, kResExciteIn, kResDriftIn, kResFeedbackIn,
+    // ROOM's nine, in SpaceParam's order (Room.h): a cable adds its depth times its source to the control
+    kSpaceCutoffIn, kSpaceResonanceIn, kSpaceTimeIn, kSpaceRepeatsIn, kSpaceAgeIn, kSpaceDelayIn, kSpaceSizeIn, kSpaceDecayIn, kSpaceReverbIn,
     kNumPorts
 };
 constexpr int kFirstInput = kResAudioIn, kNumInputs = kNumPorts - kFirstInput;
+constexpr int kResInputsEnd = kResFeedbackIn + 1, kFirstSpaceIn = kSpaceCutoffIn;      // the resonator's inputs end where ROOM's begin
 constexpr int kFirstCvOut = kRadioLevelOut, kNumCvOuts = kFirstInput - kFirstCvOut;
 
 inline constexpr PortSpec ports[kNumPorts] = {
@@ -65,7 +69,16 @@ inline constexpr PortSpec ports[kNumPorts] = {
     { "resonator.damp_cv_in", "TONE", kModResonator, PortDirection::Input, PortType::CV, 1 },
     { "resonator.excite_cv_in", "STRIKE", kModResonator, PortDirection::Input, PortType::CV, 1 },
     { "resonator.drift_cv_in", "DRIFT", kModResonator, PortDirection::Input, PortType::CV, 1 },
-    { "resonator.feedback_cv_in", "FEEDBACK", kModResonator, PortDirection::Input, PortType::CV, 1 } };
+    { "resonator.feedback_cv_in", "FEEDBACK", kModResonator, PortDirection::Input, PortType::CV, 1 },
+    { "space.cutoff_cv_in", "CUTOFF", kModSpace, PortDirection::Input, PortType::CV, 1 },
+    { "space.resonance_cv_in", "RES", kModSpace, PortDirection::Input, PortType::CV, 1 },
+    { "space.time_cv_in", "TIME", kModSpace, PortDirection::Input, PortType::CV, 1 },
+    { "space.repeats_cv_in", "REPEATS", kModSpace, PortDirection::Input, PortType::CV, 1 },
+    { "space.age_cv_in", "AGE", kModSpace, PortDirection::Input, PortType::CV, 1 },
+    { "space.delay_cv_in", "DELAY", kModSpace, PortDirection::Input, PortType::CV, 1 },
+    { "space.size_cv_in", "SIZE", kModSpace, PortDirection::Input, PortType::CV, 1 },
+    { "space.decay_cv_in", "DECAY", kModSpace, PortDirection::Input, PortType::CV, 1 },
+    { "space.reverb_cv_in", "REVERB", kModSpace, PortDirection::Input, PortType::CV, 1 } };
 
 inline int findPort (const char* id) noexcept
 {
@@ -183,8 +196,9 @@ private:
     Plain data, built from a validated Graph off the audio thread. */
 struct RoutingPlan
 {
-    int8_t source[kNumInputs] = { -1, -1, -1, -1, -1, -1, -1 };
-    float depth[kNumInputs] = { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };
+    int8_t source[kNumInputs];
+    float depth[kNumInputs];
+    RoutingPlan() noexcept { for (int i = 0; i < kNumInputs; ++i) { source[i] = -1; depth[i] = 1.0f; } }
 
     static RoutingPlan fromGraph (const Graph& g) noexcept
     {

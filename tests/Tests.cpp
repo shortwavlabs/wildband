@@ -136,7 +136,7 @@ void testBounded()
             else if (trial % 4 == 1)                                                // AT-08: every destination at -1 or +1
             {
                 Graph g = Graph::defaultPatch();
-                for (int in = kResPitchIn; in < kNumPorts; ++in) g.setDepth (g.cableInto (in), in, trial % 8 == 1 ? -1.0f : 1.0f);
+                for (int in = kResPitchIn; in < kResInputsEnd; ++in) g.setDepth (g.cableInto (in), in, trial % 8 == 1 ? -1.0f : 1.0f);
                 c.plan = RoutingPlan::fromGraph (g);
             }
             Engine e;
@@ -157,7 +157,7 @@ void testDeterministicAndBlockInvariant()
     c.p[kDrift] = 0.8f; c.p[kCouple] = 0.9f; c.p[kFeedback] = 0.85f; c.room = { 0.5f, 0.3f, 0.6f }; c.detune = 0.4f;
     Graph depths = Graph::defaultPatch();                                           // AT-08: with mixed signed depths
     const float mixed[] = { -1.0f, 0.4f, -0.6f, 1.0f, -0.25f, 0.8f };
-    for (int in = kResPitchIn; in < kNumPorts; ++in) depths.setDepth (depths.cableInto (in), in, mixed[in - kResPitchIn]);
+    for (int in = kResPitchIn; in < kResInputsEnd; ++in) depths.setDepth (depths.cableInto (in), in, mixed[in - kResPitchIn]);
     c.plan = RoutingPlan::fromGraph (depths);
     c.gap = 1.0f; c.p[kStatic] = 0.8f;                                              // CT-11: with tuner static playing
     Buf ref;
@@ -610,7 +610,7 @@ void zeroCoupleAndAbsentSources()   // AT-03, AT-06, AT-07
     const Graph audio = wire<Graph> (kAudio);
     const auto none = render (plan (audio), loud()).out;
     currentTest = "AT-03 zero is neutral";
-    for (int in = kResPitchIn; in < kNumPorts; ++in)
+    for (int in = kResPitchIn; in < kResInputsEnd; ++in)
         for (int from : { kRoomLevelOut, kRoomActivityOut, kRadioLevelOut })
             CHECK (same (none, render (plan (with (audio, from, in, 0.0f)), loud()).out));
 
@@ -619,7 +619,7 @@ void zeroCoupleAndAbsentSources()   // AT-03, AT-06, AT-07
     off.p[kCouple] = 0.0f;
     Graph busy = Graph::defaultPatch();
     const float d[] = { -1.0f, 0.5f, -0.3f, 1.0f, -0.8f, 0.2f };
-    for (int in = kResPitchIn; in < kNumPorts; ++in) busy.setDepth (busy.cableInto (in), in, d[in - kResPitchIn]);
+    for (int in = kResPitchIn; in < kResInputsEnd; ++in) busy.setDepth (busy.cableInto (in), in, d[in - kResPitchIn]);
     CHECK (same (render (plan (audio), off).out, render (plan (busy), off).out));
     {   // and of what a hit in STRIKE adds (LAB): with COUPLE at 0 a hit does nothing, with COUPLE up it does
         for (int strum = 1; strum < 3; ++strum)
@@ -824,7 +824,7 @@ void clickFree()   // AT-09
     for (int seg = 0; seg < 80; ++seg)
     {
         Graph g = Graph::defaultPatch();
-        for (int in = kResPitchIn; in < kNumPorts; ++in) g.setDepth (g.cableInto (in), in, (seg + in) % 2 ? 1.0f : -1.0f);   // every depth flips end to end
+        for (int in = kResPitchIn; in < kResInputsEnd; ++in) g.setDepth (g.cableInto (in), in, (seg + in) % 2 ? 1.0f : -1.0f);   // every depth flips end to end
         c.plan = RoutingPlan::fromGraph (g);
         Buf l (1200), r (1200);
         e.process (tone.data() + seg * 1200, tone.data() + seg * 1200, tone.data() + seg * 1200, l.data(), r.data(), 1200, c);
@@ -890,7 +890,7 @@ void panic()   // AT-15
     auto c = loud();
     for (auto& p : c.p) p = 1.0f;
     Graph g = Graph::defaultPatch();
-    for (int in = kResPitchIn; in < kNumPorts; ++in) g.setDepth (g.cableInto (in), in, -1.0f);
+    for (int in = kResPitchIn; in < kResInputsEnd; ++in) g.setDepth (g.cableInto (in), in, -1.0f);
     c.plan = RoutingPlan::fromGraph (g);
     Engine e;
     e.prepare (48000.0);

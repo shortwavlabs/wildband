@@ -1,0 +1,46 @@
+ROOM negative controls (docs/p1/ROOM.md, §4): each a scratch build of tests/RoomSectionTests.cpp and src/Room.cpp at
+7c4d4af with one change, linked against that build's libwildband_rings.a; macOS arm64, Apple clang, -O3 (Room.cpp -O2), 2026-12-04.
+Each must fail the check it controls. All four do.
+
+rq01-forced-on:        src/Engine.h   spaceT = c.space == 1 ? 1.0f : 0.0f;  ->  spaceT = 1.0f;
+rq08-gate-from-loop:   src/Room.cpp   if (std::abs (in) > kHeard) ...      ->  if (std::abs (in + fw) > kHeard) ...
+rq08-no-gate:          src/Room.cpp   noise = nextNoise() * noiseAmp * d.gate  ->  nextNoise() * noiseAmp
+rq09-no-invalidation:  src/Room.h     invalidate() { w = 0; fresh = 0; }  ->  invalidate() {}
+
+rq01-forced-on: exit 1 — 10 failing checks
+  FAIL  RQ-01 at 44100 Hz: 1 of 17 renders identical to the baseline's
+  FAIL  RQ-01 at 44100 Hz, ROOM off with its controls moving and CLEAR pressed: 1 of 17 identical
+  FAIL  RQ-01 at 48000 Hz: 1 of 17 renders identical to the baseline's
+  FAIL  RQ-01 at 48000 Hz, ROOM off with its controls moving and CLEAR pressed: 1 of 17 identical
+  FAIL  RQ-01 at 96000 Hz: 1 of 17 renders identical to the baseline's
+  FAIL  RQ-01 at 96000 Hz, ROOM off with its controls moving and CLEAR pressed: 1 of 17 identical
+  FAIL  RQ-01 at 192000 Hz: 1 of 17 renders identical to the baseline's
+  FAIL  RQ-01 at 192000 Hz, ROOM off with its controls moving and CLEAR pressed: 1 of 17 identical
+  FAIL  RQ-02 ROOM on is heard: what it changes is -252.4 dB against the output
+  FAIL  RQ-02 the hold sounds on with the voice gone: -30.5 dB, without ROOM -30.5 dB
+rq08-gate-from-loop: exit 1 — 6 failing checks
+  FAIL  RQ-06 below -90 dBFS within 60 s after 2 s of noise at -10 dBFS: 57 of 72; the longest never (REPEATS 0.75 DECAY 0.75 AGE 0.5 SIZE 0 TIME 0.3)
+  FAIL  RQ-08 REPEATS 0.99, AGE 0: the noise is exactly zero never after its input stopped, and stays so (at most 10 s)
+  FAIL  RQ-08 REPEATS 0.99, AGE 0: below -90 dBFS never after the burst (RM-06's 60 s)
+  FAIL  RQ-08 REPEATS 0.99, AGE 1: the noise is exactly zero never after its input stopped, and stays so (at most 10 s)
+  FAIL  RQ-08 REPEATS 0.99, AGE 1: below -90 dBFS never after the burst (RM-06's 60 s)
+  FAIL  RQ-08 REPEATS at its stop: the noise is exactly zero never after its input stopped, and stays so (at most 10 s)
+rq08-no-gate: exit 1 — 9 failing checks
+  FAIL  RQ-06 below -90 dBFS within 60 s after 2 s of noise at -10 dBFS: 55 of 72; the longest never (REPEATS 0.75 DECAY 0.75 AGE 0.5 SIZE 0 TIME 0.3)
+  FAIL  RQ-08 from silence, silent input, the stops and four random settings: exactly zero for 60 s in 0 of 6
+  FAIL  RQ-08 REPEATS 0.99, AGE 0: below -90 dBFS never after the burst (RM-06's 60 s)
+  FAIL  RQ-08 REPEATS 0.99, AGE 1: below -90 dBFS never after the burst (RM-06's 60 s)
+  FAIL  RQ-09 after clear(), silent input: exactly zero for 30 s (1438024 samples not)
+  FAIL  RQ-10 CLEAR: below -90 dBFS within 50 ms, then exactly zero and nothing returns over 10 s (399659 samples above, 496780 not zero)
+  FAIL  RQ-09 blocks of 64: ROOM holding (-29.6 dB), then PANIC: exactly zero from its block for 4 s (190024 samples not)
+  FAIL  RQ-09 blocks of 1: ROOM holding (-29.6 dB), then PANIC: exactly zero from its block for 4 s (190024 samples not)
+  FAIL  RQ-09 blocks of 511: ROOM holding (-29.6 dB), then PANIC: exactly zero from its block for 4 s (190467 samples not)
+rq09-no-invalidation: exit 1 — 8 failing checks
+  FAIL  RQ-09 after clear(), silent input: exactly zero for 30 s (1440000 samples not)
+  FAIL  RQ-09 after clear(), ROOM is a new ROOM: identical to a new instance, bit for bit, for 3 s
+  FAIL  RQ-10 CLEAR: below -90 dBFS within 50 ms, then exactly zero and nothing returns over 10 s (429429 samples above, 496800 not zero)
+  FAIL  RQ-10 CLEAR during a tone: no click (steepest step 0.0392, the tone's own 0.0072)
+  FAIL  RQ-02 ROOM off, then on again: what it held is gone; identical to a ROOM never on, for 4 s (192000 samples differ)
+  FAIL  RQ-09 blocks of 64: ROOM holding (-29.6 dB), then PANIC: exactly zero from its block for 4 s (191976 samples not)
+  FAIL  RQ-09 blocks of 1: ROOM holding (-29.6 dB), then PANIC: exactly zero from its block for 4 s (191976 samples not)
+  FAIL  RQ-09 blocks of 511: ROOM holding (-29.6 dB), then PANIC: exactly zero from its block for 4 s (191932 samples not)
