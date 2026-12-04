@@ -1,0 +1,478 @@
+PANIC candidate, 2026-12-01 (docs/p1/PANIC-FIX.md, docs/p1/PANIC-HOST-TEST.md). NOT installed: it waits for the owner's authorization.
+Folder: auditions/p1r-panic (outside Git), made by tools/make_candidate.sh from a clean working tree: cmake --build build --clean-first, build/ reused (a clean build of every target, as the owner required for the next sealed candidate).
+Commit: 9a78854feff0d7a282cb31d91fdc2aae2629300b (PR #40 head when built; the owner reviewed 7f19175; since then: the interleaving model 31362fc, the second revision of the correction 6617935, and its documentation and candidate script 9a78854)
+Files: 102 listed in SHA256SUMS; SHA256SUMS itself: 2e7f18a60dc5b189446d8a95c20bb8963d17fb4915a3bd8fb855be1b0421b579
+
+== Binaries (each carries the commit in its BUILD.txt and in the binary; codesign --verify --deep --strict)
+WILDBAND_Plugin_artefacts/Release/AU/WILDBAND.component: commit 9a78854feff0d7a282cb31d91fdc2aae2629300b; sha256 e9f869f4a4147b0604331ad09fa9b13e79a7d143153603f6a295d4ebaab7dd33; sealed
+WILDBAND_Plugin_artefacts/Release/VST3/WILDBAND.vst3: commit 9a78854feff0d7a282cb31d91fdc2aae2629300b; sha256 2fc6dcd25444a6d2a7f85cd18f1f00011080501bcbc29d7f7d70470cd4d25085; sealed
+WILDBAND_artefacts/Release/WILDBAND.app: commit 9a78854feff0d7a282cb31d91fdc2aae2629300b; sha256 fcd20ab788e29a1ac8006d3172b7ca5cdcfd9dcf408a67ac65c46c23c7424906; sealed
+
+== Run from inside the folder, with its own programs, scripts and fixtures; checksums verified before and after
+candidate checksums OK (before)
+model exit 0
+panic in-process exit 0
+panic hosted exit 0
+receive exit 0
+lifecycle exit 0
+tuner exit 0
+wildband_tests exit 0
+state exit 0
+plugin check exit 0
+settings exit 0
+rings exit 0
+ctest (build/, the same clean build) exit 0
+candidate checksums OK (after)
+ALL DONE
+
+
+== The model (tools/panic_interleavings.py)
+protocol b2a7668
+  FAILS  review hypothesis: PANIC, a later toggle, a newer PANIC; three timer passes: 504 states, 19 complete interleavings: heard a station granted at 2 after a hush at 3
+      counterexample: timer lock_take, timer apply, timer count_if_panic, timer cancel_if_panic, timer unhush_if_panic, timer connect_unlock, timer lock_take, timer apply, timer count_if_panic, timer cancel_if_panic, timer unhush_if_panic, timer connect_unlock, audio hush, audio pub_panic, audio read, audio begin, audio pub_toggle, timer lock_take, timer apply, audio read, audio hush, timer count_if_panic, timer cancel_if_panic, timer unhush_if_panic, timer connect_unlock, audio pub_panic, audio read, audio read, audio read, audio read
+  holds  CC 120 while RECEIVE was just granted and the receiver idle: 443 states, 11 complete interleavings
+  holds  a toggle, then CC 120, with the editor PANIC in between: 12150 states, 99 complete interleavings
+  holds  PANIC, then a later toggle that must be heard: 1226 states, 35 complete interleavings
+  holds  CC 120 with RECEIVE off: 303 states, 5 complete interleavings
+  holds  the editor PANIC while a timer pass runs, the radio playing: 427 states, 6 complete interleavings
+protocol bound
+  holds  review hypothesis: PANIC, a later toggle, a newer PANIC; three timer passes: 9822 states, 116 complete interleavings
+  holds  CC 120 while RECEIVE was just granted and the receiver idle: 635 states, 16 complete interleavings
+  holds  a toggle, then CC 120, with the editor PANIC in between: 8425 states, 144 complete interleavings
+  holds  PANIC, then a later toggle that must be heard: 2120 states, 55 complete interleavings
+  holds  CC 120 with RECEIVE off: 459 states, 7 complete interleavings
+  holds  the editor PANIC while a timer pass runs, the radio playing: 330 states, 12 complete interleavings
+result: the bound protocol holds everywhere, and the model finds the counterexample in b2a7668
+
+== PANIC in process
+PANIC in the plug-in (docs/p1/PANIC-FIX.md), build 9a78854feff0d7a282cb31d91fdc2aae2629300b
+  pass  PX-10 standalone PANIC (unaffected path): the receiver LIVE; 1 s from the origin, 47976 non-zero samples, peak 0.05133 (first 0.1 s 0.04102, after it 0.05133), the last at 1000.0 ms
+  pass  PX-06 RECEIVE already off, editor (peak before 0.00120): 1 s from the origin, every sample 0.0
+  pass  PX-06 RECEIVE already off, editor: the receiver IDLE, no connection attempt
+  pass  PX-06 RECEIVE already off, CC 120 (peak before 0.00154): 1 s from the origin, every sample 0.0
+  pass  PX-06 RECEIVE already off, CC 120: the receiver IDLE, no connection attempt
+  pass  PX-01 modal, DISSOLVE off, FEEDBACK 0.55, 48 kHz / 64, editor: 1 s from the origin, every sample 0.0
+  pass  PX-01 modal, DISSOLVE off, FEEDBACK 0.55, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  pass  PX-01 modal, DISSOLVE off, FEEDBACK 1.00, 48 kHz / 64, editor: 1 s from the origin, every sample 0.0
+  pass  PX-01 modal, DISSOLVE off, FEEDBACK 1.00, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  pass  PX-01 modal, DISSOLVE instead of the resonator, FEEDBACK 0.55, 48 kHz / 64, editor: 1 s from the origin, every sample 0.0
+  pass  PX-01 modal, DISSOLVE instead of the resonator, FEEDBACK 0.55, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  pass  PX-01 modal, DISSOLVE instead of the resonator, FEEDBACK 1.00, 48 kHz / 64, editor: 1 s from the origin, every sample 0.0
+  pass  PX-01 modal, DISSOLVE instead of the resonator, FEEDBACK 1.00, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  pass  PX-01 modal, DISSOLVE before the resonator, FEEDBACK 0.55, 48 kHz / 64, editor: 1 s from the origin, every sample 0.0
+  pass  PX-01 modal, DISSOLVE before the resonator, FEEDBACK 0.55, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  pass  PX-01 modal, DISSOLVE before the resonator, FEEDBACK 1.00, 48 kHz / 64, editor: 1 s from the origin, every sample 0.0
+  pass  PX-01 modal, DISSOLVE before the resonator, FEEDBACK 1.00, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  pass  PX-01 modal, DISSOLVE after the resonator, FEEDBACK 0.55, 48 kHz / 64, editor: 1 s from the origin, every sample 0.0
+  pass  PX-01 modal, DISSOLVE after the resonator, FEEDBACK 0.55, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  pass  PX-01 modal, DISSOLVE after the resonator, FEEDBACK 1.00, 48 kHz / 64, editor: 1 s from the origin, every sample 0.0
+  pass  PX-01 modal, DISSOLVE after the resonator, FEEDBACK 1.00, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  pass  PX-01 modal, DISSOLVE half before, half after, FEEDBACK 0.55, 48 kHz / 64, editor: 1 s from the origin, every sample 0.0
+  pass  PX-01 modal, DISSOLVE half before, half after, FEEDBACK 0.55, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  pass  PX-01 modal, DISSOLVE half before, half after, FEEDBACK 1.00, 48 kHz / 64, editor: 1 s from the origin, every sample 0.0
+  pass  PX-01 modal, DISSOLVE half before, half after, FEEDBACK 1.00, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  pass  PX-01 sympathetic strings, DISSOLVE off, FEEDBACK 0.55, 48 kHz / 64, editor: 1 s from the origin, every sample 0.0
+  pass  PX-01 sympathetic strings, DISSOLVE off, FEEDBACK 0.55, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  pass  PX-01 sympathetic strings, DISSOLVE off, FEEDBACK 1.00, 48 kHz / 64, editor: 1 s from the origin, every sample 0.0
+  pass  PX-01 sympathetic strings, DISSOLVE off, FEEDBACK 1.00, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  pass  PX-01 sympathetic strings, DISSOLVE instead of the resonator, FEEDBACK 0.55, 48 kHz / 64, editor: 1 s from the origin, every sample 0.0
+  pass  PX-01 sympathetic strings, DISSOLVE instead of the resonator, FEEDBACK 0.55, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  pass  PX-01 sympathetic strings, DISSOLVE instead of the resonator, FEEDBACK 1.00, 48 kHz / 64, editor: 1 s from the origin, every sample 0.0
+  pass  PX-01 sympathetic strings, DISSOLVE instead of the resonator, FEEDBACK 1.00, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  pass  PX-01 sympathetic strings, DISSOLVE before the resonator, FEEDBACK 0.55, 48 kHz / 64, editor: 1 s from the origin, every sample 0.0
+  pass  PX-01 sympathetic strings, DISSOLVE before the resonator, FEEDBACK 0.55, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  pass  PX-01 sympathetic strings, DISSOLVE before the resonator, FEEDBACK 1.00, 48 kHz / 64, editor: 1 s from the origin, every sample 0.0
+  pass  PX-01 sympathetic strings, DISSOLVE before the resonator, FEEDBACK 1.00, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  pass  PX-01 sympathetic strings, DISSOLVE after the resonator, FEEDBACK 0.55, 48 kHz / 64, editor: 1 s from the origin, every sample 0.0
+  pass  PX-01 sympathetic strings, DISSOLVE after the resonator, FEEDBACK 0.55, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  pass  PX-01 sympathetic strings, DISSOLVE after the resonator, FEEDBACK 1.00, 48 kHz / 64, editor: 1 s from the origin, every sample 0.0
+  pass  PX-01 sympathetic strings, DISSOLVE after the resonator, FEEDBACK 1.00, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  pass  PX-01 sympathetic strings, DISSOLVE half before, half after, FEEDBACK 0.55, 48 kHz / 64, editor: 1 s from the origin, every sample 0.0
+  pass  PX-01 sympathetic strings, DISSOLVE half before, half after, FEEDBACK 0.55, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  pass  PX-01 sympathetic strings, DISSOLVE half before, half after, FEEDBACK 1.00, 48 kHz / 64, editor: 1 s from the origin, every sample 0.0
+  pass  PX-01 sympathetic strings, DISSOLVE half before, half after, FEEDBACK 1.00, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  pass  PX-01 inharmonic string, DISSOLVE off, FEEDBACK 0.55, 48 kHz / 64, editor: 1 s from the origin, every sample 0.0
+  pass  PX-01 inharmonic string, DISSOLVE off, FEEDBACK 0.55, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  pass  PX-01 inharmonic string, DISSOLVE off, FEEDBACK 1.00, 48 kHz / 64, editor: 1 s from the origin, every sample 0.0
+  pass  PX-01 inharmonic string, DISSOLVE off, FEEDBACK 1.00, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  pass  PX-01 inharmonic string, DISSOLVE instead of the resonator, FEEDBACK 0.55, 48 kHz / 64, editor: 1 s from the origin, every sample 0.0
+  pass  PX-01 inharmonic string, DISSOLVE instead of the resonator, FEEDBACK 0.55, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  pass  PX-01 inharmonic string, DISSOLVE instead of the resonator, FEEDBACK 1.00, 48 kHz / 64, editor: 1 s from the origin, every sample 0.0
+  pass  PX-01 inharmonic string, DISSOLVE instead of the resonator, FEEDBACK 1.00, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  pass  PX-01 inharmonic string, DISSOLVE before the resonator, FEEDBACK 0.55, 48 kHz / 64, editor: 1 s from the origin, every sample 0.0
+  pass  PX-01 inharmonic string, DISSOLVE before the resonator, FEEDBACK 0.55, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  pass  PX-01 inharmonic string, DISSOLVE before the resonator, FEEDBACK 1.00, 48 kHz / 64, editor: 1 s from the origin, every sample 0.0
+  pass  PX-01 inharmonic string, DISSOLVE before the resonator, FEEDBACK 1.00, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  pass  PX-01 inharmonic string, DISSOLVE after the resonator, FEEDBACK 0.55, 48 kHz / 64, editor: 1 s from the origin, every sample 0.0
+  pass  PX-01 inharmonic string, DISSOLVE after the resonator, FEEDBACK 0.55, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  pass  PX-01 inharmonic string, DISSOLVE after the resonator, FEEDBACK 1.00, 48 kHz / 64, editor: 1 s from the origin, every sample 0.0
+  pass  PX-01 inharmonic string, DISSOLVE after the resonator, FEEDBACK 1.00, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  pass  PX-01 inharmonic string, DISSOLVE half before, half after, FEEDBACK 0.55, 48 kHz / 64, editor: 1 s from the origin, every sample 0.0
+  pass  PX-01 inharmonic string, DISSOLVE half before, half after, FEEDBACK 0.55, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  pass  PX-01 inharmonic string, DISSOLVE half before, half after, FEEDBACK 1.00, 48 kHz / 64, editor: 1 s from the origin, every sample 0.0
+  pass  PX-01 inharmonic string, DISSOLVE half before, half after, FEEDBACK 1.00, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  pass  PX-02 modal, DISSOLVE off, FEEDBACK 0.55, 48 kHz / 64, CC 120: 1 s from the origin, every sample 0.0
+  pass  PX-02 modal, DISSOLVE off, FEEDBACK 0.55, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  pass  PX-02 modal, DISSOLVE off, FEEDBACK 1.00, 48 kHz / 64, CC 120: 1 s from the origin, every sample 0.0
+  pass  PX-02 modal, DISSOLVE off, FEEDBACK 1.00, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  pass  PX-02 modal, DISSOLVE instead of the resonator, FEEDBACK 0.55, 48 kHz / 64, CC 120: 1 s from the origin, every sample 0.0
+  pass  PX-02 modal, DISSOLVE instead of the resonator, FEEDBACK 0.55, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  pass  PX-02 modal, DISSOLVE instead of the resonator, FEEDBACK 1.00, 48 kHz / 64, CC 120: 1 s from the origin, every sample 0.0
+  pass  PX-02 modal, DISSOLVE instead of the resonator, FEEDBACK 1.00, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  pass  PX-02 modal, DISSOLVE before the resonator, FEEDBACK 0.55, 48 kHz / 64, CC 120: 1 s from the origin, every sample 0.0
+  pass  PX-02 modal, DISSOLVE before the resonator, FEEDBACK 0.55, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  pass  PX-02 modal, DISSOLVE before the resonator, FEEDBACK 1.00, 48 kHz / 64, CC 120: 1 s from the origin, every sample 0.0
+  pass  PX-02 modal, DISSOLVE before the resonator, FEEDBACK 1.00, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  pass  PX-02 modal, DISSOLVE after the resonator, FEEDBACK 0.55, 48 kHz / 64, CC 120: 1 s from the origin, every sample 0.0
+  pass  PX-02 modal, DISSOLVE after the resonator, FEEDBACK 0.55, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  pass  PX-02 modal, DISSOLVE after the resonator, FEEDBACK 1.00, 48 kHz / 64, CC 120: 1 s from the origin, every sample 0.0
+  pass  PX-02 modal, DISSOLVE after the resonator, FEEDBACK 1.00, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  pass  PX-02 modal, DISSOLVE half before, half after, FEEDBACK 0.55, 48 kHz / 64, CC 120: 1 s from the origin, every sample 0.0
+  pass  PX-02 modal, DISSOLVE half before, half after, FEEDBACK 0.55, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  pass  PX-02 modal, DISSOLVE half before, half after, FEEDBACK 1.00, 48 kHz / 64, CC 120: 1 s from the origin, every sample 0.0
+  pass  PX-02 modal, DISSOLVE half before, half after, FEEDBACK 1.00, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  pass  PX-02 sympathetic strings, DISSOLVE off, FEEDBACK 0.55, 48 kHz / 64, CC 120: 1 s from the origin, every sample 0.0
+  pass  PX-02 sympathetic strings, DISSOLVE off, FEEDBACK 0.55, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  pass  PX-02 sympathetic strings, DISSOLVE off, FEEDBACK 1.00, 48 kHz / 64, CC 120: 1 s from the origin, every sample 0.0
+  pass  PX-02 sympathetic strings, DISSOLVE off, FEEDBACK 1.00, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  pass  PX-02 sympathetic strings, DISSOLVE instead of the resonator, FEEDBACK 0.55, 48 kHz / 64, CC 120: 1 s from the origin, every sample 0.0
+  pass  PX-02 sympathetic strings, DISSOLVE instead of the resonator, FEEDBACK 0.55, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  pass  PX-02 sympathetic strings, DISSOLVE instead of the resonator, FEEDBACK 1.00, 48 kHz / 64, CC 120: 1 s from the origin, every sample 0.0
+  pass  PX-02 sympathetic strings, DISSOLVE instead of the resonator, FEEDBACK 1.00, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  pass  PX-02 sympathetic strings, DISSOLVE before the resonator, FEEDBACK 0.55, 48 kHz / 64, CC 120: 1 s from the origin, every sample 0.0
+  pass  PX-02 sympathetic strings, DISSOLVE before the resonator, FEEDBACK 0.55, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  pass  PX-02 sympathetic strings, DISSOLVE before the resonator, FEEDBACK 1.00, 48 kHz / 64, CC 120: 1 s from the origin, every sample 0.0
+  pass  PX-02 sympathetic strings, DISSOLVE before the resonator, FEEDBACK 1.00, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  pass  PX-02 sympathetic strings, DISSOLVE after the resonator, FEEDBACK 0.55, 48 kHz / 64, CC 120: 1 s from the origin, every sample 0.0
+  pass  PX-02 sympathetic strings, DISSOLVE after the resonator, FEEDBACK 0.55, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  pass  PX-02 sympathetic strings, DISSOLVE after the resonator, FEEDBACK 1.00, 48 kHz / 64, CC 120: 1 s from the origin, every sample 0.0
+  pass  PX-02 sympathetic strings, DISSOLVE after the resonator, FEEDBACK 1.00, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  pass  PX-02 sympathetic strings, DISSOLVE half before, half after, FEEDBACK 0.55, 48 kHz / 64, CC 120: 1 s from the origin, every sample 0.0
+  pass  PX-02 sympathetic strings, DISSOLVE half before, half after, FEEDBACK 0.55, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  pass  PX-02 sympathetic strings, DISSOLVE half before, half after, FEEDBACK 1.00, 48 kHz / 64, CC 120: 1 s from the origin, every sample 0.0
+  pass  PX-02 sympathetic strings, DISSOLVE half before, half after, FEEDBACK 1.00, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  pass  PX-02 inharmonic string, DISSOLVE off, FEEDBACK 0.55, 48 kHz / 64, CC 120: 1 s from the origin, every sample 0.0
+  pass  PX-02 inharmonic string, DISSOLVE off, FEEDBACK 0.55, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  pass  PX-02 inharmonic string, DISSOLVE off, FEEDBACK 1.00, 48 kHz / 64, CC 120: 1 s from the origin, every sample 0.0
+  pass  PX-02 inharmonic string, DISSOLVE off, FEEDBACK 1.00, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  pass  PX-02 inharmonic string, DISSOLVE instead of the resonator, FEEDBACK 0.55, 48 kHz / 64, CC 120: 1 s from the origin, every sample 0.0
+  pass  PX-02 inharmonic string, DISSOLVE instead of the resonator, FEEDBACK 0.55, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  pass  PX-02 inharmonic string, DISSOLVE instead of the resonator, FEEDBACK 1.00, 48 kHz / 64, CC 120: 1 s from the origin, every sample 0.0
+  pass  PX-02 inharmonic string, DISSOLVE instead of the resonator, FEEDBACK 1.00, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  pass  PX-02 inharmonic string, DISSOLVE before the resonator, FEEDBACK 0.55, 48 kHz / 64, CC 120: 1 s from the origin, every sample 0.0
+  pass  PX-02 inharmonic string, DISSOLVE before the resonator, FEEDBACK 0.55, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  pass  PX-02 inharmonic string, DISSOLVE before the resonator, FEEDBACK 1.00, 48 kHz / 64, CC 120: 1 s from the origin, every sample 0.0
+  pass  PX-02 inharmonic string, DISSOLVE before the resonator, FEEDBACK 1.00, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  pass  PX-02 inharmonic string, DISSOLVE after the resonator, FEEDBACK 0.55, 48 kHz / 64, CC 120: 1 s from the origin, every sample 0.0
+  pass  PX-02 inharmonic string, DISSOLVE after the resonator, FEEDBACK 0.55, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  pass  PX-02 inharmonic string, DISSOLVE after the resonator, FEEDBACK 1.00, 48 kHz / 64, CC 120: 1 s from the origin, every sample 0.0
+  pass  PX-02 inharmonic string, DISSOLVE after the resonator, FEEDBACK 1.00, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  pass  PX-02 inharmonic string, DISSOLVE half before, half after, FEEDBACK 0.55, 48 kHz / 64, CC 120: 1 s from the origin, every sample 0.0
+  pass  PX-02 inharmonic string, DISSOLVE half before, half after, FEEDBACK 0.55, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  pass  PX-02 inharmonic string, DISSOLVE half before, half after, FEEDBACK 1.00, 48 kHz / 64, CC 120: 1 s from the origin, every sample 0.0
+  pass  PX-02 inharmonic string, DISSOLVE half before, half after, FEEDBACK 1.00, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  pass  PX-04 while CONNECTING, editor: 3.0 s from the origin, every sample 0.0
+  pass  PX-04 while CONNECTING, editor: RECEIVE off, the receiver IDLE, no connection attempt from 0.2 s on
+  pass  PX-04 while CONNECTING, CC 120: 3.0 s from the origin, every sample 0.0
+  pass  PX-04 while CONNECTING, CC 120: RECEIVE off, the receiver IDLE, no connection attempt from 0.2 s on
+  pass  PX-04 while BUFFERING, editor: 3.0 s from the origin, every sample 0.0
+  pass  PX-04 while BUFFERING, editor: RECEIVE off, the receiver IDLE, no connection attempt from 0.2 s on
+  pass  PX-04 while BUFFERING, CC 120: 3.0 s from the origin, every sample 0.0
+  pass  PX-04 while BUFFERING, CC 120: RECEIVE off, the receiver IDLE, no connection attempt from 0.2 s on
+  pass  PX-04 just after a retune, editor: 3.0 s from the origin, every sample 0.0
+  pass  PX-04 just after a retune, editor: RECEIVE off, the receiver IDLE, no connection attempt from 0.2 s on
+  pass  PX-04 just after a retune, CC 120: 3.0 s from the origin, every sample 0.0
+  pass  PX-04 just after a retune, CC 120: RECEIVE off, the receiver IDLE, no connection attempt from 0.2 s on
+  pass  PX-05 editor, CC 120, editor within 70 ms: 1 s from the first origin, every sample 0.0
+  pass  PX-05 then RECEIVE: the station heard again within 6 s
+  pass  PX-09 while playing, CC 120, the message thread stalled 1 s: 1.6 s from the origin, every sample 0.0
+  pass  PX-09 while playing, CC 120, the message thread stalled 1 s: RECEIVE off, the receiver IDLE
+  pass  PX-09 while BUFFERING, CC 120, the message thread stalled 1 s: 1.6 s from the origin, every sample 0.0
+  pass  PX-09 while BUFFERING, CC 120, the message thread stalled 1 s: RECEIVE off, the receiver IDLE
+  pass  PX-09 just after a retune, CC 120, the message thread stalled 1 s: 1.6 s from the origin, every sample 0.0
+  pass  PX-09 just after a retune, CC 120, the message thread stalled 1 s: RECEIVE off, the receiver IDLE
+  pass  PX-03 modal, DISSOLVE half and half, FEEDBACK 1.00, 44.1 kHz / 512, editor: 1 s from the origin, every sample 0.0
+  pass  PX-03 modal, DISSOLVE half and half, FEEDBACK 1.00, 44.1 kHz / 512, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  pass  PX-03 sympathetic strings, DISSOLVE half and half, FEEDBACK 1.00, 44.1 kHz / 512, editor: 1 s from the origin, every sample 0.0
+  pass  PX-03 sympathetic strings, DISSOLVE half and half, FEEDBACK 1.00, 44.1 kHz / 512, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  pass  PX-03 inharmonic string, DISSOLVE half and half, FEEDBACK 1.00, 44.1 kHz / 512, editor: 1 s from the origin, every sample 0.0
+  pass  PX-03 inharmonic string, DISSOLVE half and half, FEEDBACK 1.00, 44.1 kHz / 512, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  pass  PX-03 modal, DISSOLVE half and half, FEEDBACK 1.00, 44.1 kHz / 512, CC 120: 1 s from the origin, every sample 0.0
+  pass  PX-03 modal, DISSOLVE half and half, FEEDBACK 1.00, 44.1 kHz / 512, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  pass  PX-03 sympathetic strings, DISSOLVE half and half, FEEDBACK 1.00, 44.1 kHz / 512, CC 120: 1 s from the origin, every sample 0.0
+  pass  PX-03 sympathetic strings, DISSOLVE half and half, FEEDBACK 1.00, 44.1 kHz / 512, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  pass  PX-03 inharmonic string, DISSOLVE half and half, FEEDBACK 1.00, 44.1 kHz / 512, CC 120: 1 s from the origin, every sample 0.0
+  pass  PX-03 inharmonic string, DISSOLVE half and half, FEEDBACK 1.00, 44.1 kHz / 512, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  pass  PX-03 modal, DISSOLVE half and half, FEEDBACK 1.00, 96.0 kHz / 32, editor: 1 s from the origin, every sample 0.0
+  pass  PX-03 modal, DISSOLVE half and half, FEEDBACK 1.00, 96.0 kHz / 32, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  pass  PX-03 sympathetic strings, DISSOLVE half and half, FEEDBACK 1.00, 96.0 kHz / 32, editor: 1 s from the origin, every sample 0.0
+  pass  PX-03 sympathetic strings, DISSOLVE half and half, FEEDBACK 1.00, 96.0 kHz / 32, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  pass  PX-03 inharmonic string, DISSOLVE half and half, FEEDBACK 1.00, 96.0 kHz / 32, editor: 1 s from the origin, every sample 0.0
+  pass  PX-03 inharmonic string, DISSOLVE half and half, FEEDBACK 1.00, 96.0 kHz / 32, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  pass  PX-03 modal, DISSOLVE half and half, FEEDBACK 1.00, 96.0 kHz / 32, CC 120: 1 s from the origin, every sample 0.0
+  pass  PX-03 modal, DISSOLVE half and half, FEEDBACK 1.00, 96.0 kHz / 32, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  pass  PX-03 sympathetic strings, DISSOLVE half and half, FEEDBACK 1.00, 96.0 kHz / 32, CC 120: 1 s from the origin, every sample 0.0
+  pass  PX-03 sympathetic strings, DISSOLVE half and half, FEEDBACK 1.00, 96.0 kHz / 32, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  pass  PX-03 inharmonic string, DISSOLVE half and half, FEEDBACK 1.00, 96.0 kHz / 32, CC 120: 1 s from the origin, every sample 0.0
+  pass  PX-03 inharmonic string, DISSOLVE half and half, FEEDBACK 1.00, 96.0 kHz / 32, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  pass  R6 (added after the registration) heap allocations on the plug-in hosts' audio threads inside processBlock, over the whole run: 0 (the counter's positive control saw 1)
+PX-01: 30 cases, 0 not silent with the station heard, 0 inconclusive
+PX-02: 30 cases, 0 not silent with the station heard, 0 inconclusive
+PX-03: 12 cases, 0 not silent with the station heard, 0 inconclusive
+PX-04: 6 cases, 0 not silent with the station heard, 0 inconclusive
+PX-05: 1 cases, 0 not silent with the station heard, 0 inconclusive
+PX-06: 2 cases, 0 not silent with the station heard, 0 inconclusive
+PX-09: 3 cases, 0 not silent with the station heard, 0 inconclusive
+PX-10: 1 cases, 0 not silent with the station heard, 0 inconclusive
+170 checks, 0 failed
+
+== PANIC hosted, the candidate's AU and VST3
+  pass  PX-07 VST3 48.0 kHz / 64, modal, DISSOLVE half and half, FEEDBACK 0.55, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 VST3 48.0 kHz / 64, modal, DISSOLVE half and half, FEEDBACK 0.55, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  pass  PX-07 VST3 48.0 kHz / 64, modal, DISSOLVE half and half, FEEDBACK 1.00, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 VST3 48.0 kHz / 64, modal, DISSOLVE half and half, FEEDBACK 1.00, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  pass  PX-07 VST3 48.0 kHz / 64, sympathetic strings, DISSOLVE half and half, FEEDBACK 0.55, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 VST3 48.0 kHz / 64, sympathetic strings, DISSOLVE half and half, FEEDBACK 0.55, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  pass  PX-07 VST3 48.0 kHz / 64, sympathetic strings, DISSOLVE half and half, FEEDBACK 1.00, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 VST3 48.0 kHz / 64, sympathetic strings, DISSOLVE half and half, FEEDBACK 1.00, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  pass  PX-07 VST3 48.0 kHz / 64, inharmonic string, DISSOLVE half and half, FEEDBACK 0.55, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 VST3 48.0 kHz / 64, inharmonic string, DISSOLVE half and half, FEEDBACK 0.55, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  pass  PX-07 VST3 48.0 kHz / 64, inharmonic string, DISSOLVE half and half, FEEDBACK 1.00, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 VST3 48.0 kHz / 64, inharmonic string, DISSOLVE half and half, FEEDBACK 1.00, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+PX-07 VST3 48.0 kHz / 64: 0 of 6 cases not silent
+  pass  PX-07 VST3 44.1 kHz / 512, modal, DISSOLVE half and half, FEEDBACK 0.55, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 VST3 44.1 kHz / 512, modal, DISSOLVE half and half, FEEDBACK 0.55, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  pass  PX-07 VST3 44.1 kHz / 512, modal, DISSOLVE half and half, FEEDBACK 1.00, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 VST3 44.1 kHz / 512, modal, DISSOLVE half and half, FEEDBACK 1.00, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  pass  PX-07 VST3 44.1 kHz / 512, sympathetic strings, DISSOLVE half and half, FEEDBACK 0.55, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 VST3 44.1 kHz / 512, sympathetic strings, DISSOLVE half and half, FEEDBACK 0.55, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  pass  PX-07 VST3 44.1 kHz / 512, sympathetic strings, DISSOLVE half and half, FEEDBACK 1.00, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 VST3 44.1 kHz / 512, sympathetic strings, DISSOLVE half and half, FEEDBACK 1.00, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  pass  PX-07 VST3 44.1 kHz / 512, inharmonic string, DISSOLVE half and half, FEEDBACK 0.55, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 VST3 44.1 kHz / 512, inharmonic string, DISSOLVE half and half, FEEDBACK 0.55, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  pass  PX-07 VST3 44.1 kHz / 512, inharmonic string, DISSOLVE half and half, FEEDBACK 1.00, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 VST3 44.1 kHz / 512, inharmonic string, DISSOLVE half and half, FEEDBACK 1.00, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+PX-07 VST3 44.1 kHz / 512: 0 of 6 cases not silent
+  pass  PX-07 AudioUnit 48.0 kHz / 64, modal, DISSOLVE half and half, FEEDBACK 0.55, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 AudioUnit 48.0 kHz / 64, modal, DISSOLVE half and half, FEEDBACK 0.55, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  pass  PX-07 AudioUnit 48.0 kHz / 64, modal, DISSOLVE half and half, FEEDBACK 1.00, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 AudioUnit 48.0 kHz / 64, modal, DISSOLVE half and half, FEEDBACK 1.00, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  pass  PX-07 AudioUnit 48.0 kHz / 64, sympathetic strings, DISSOLVE half and half, FEEDBACK 0.55, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 AudioUnit 48.0 kHz / 64, sympathetic strings, DISSOLVE half and half, FEEDBACK 0.55, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  pass  PX-07 AudioUnit 48.0 kHz / 64, sympathetic strings, DISSOLVE half and half, FEEDBACK 1.00, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 AudioUnit 48.0 kHz / 64, sympathetic strings, DISSOLVE half and half, FEEDBACK 1.00, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  pass  PX-07 AudioUnit 48.0 kHz / 64, inharmonic string, DISSOLVE half and half, FEEDBACK 0.55, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 AudioUnit 48.0 kHz / 64, inharmonic string, DISSOLVE half and half, FEEDBACK 0.55, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  pass  PX-07 AudioUnit 48.0 kHz / 64, inharmonic string, DISSOLVE half and half, FEEDBACK 1.00, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 AudioUnit 48.0 kHz / 64, inharmonic string, DISSOLVE half and half, FEEDBACK 1.00, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+PX-07 AudioUnit 48.0 kHz / 64: 0 of 6 cases not silent
+  pass  PX-07 AudioUnit 44.1 kHz / 512, modal, DISSOLVE half and half, FEEDBACK 0.55, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 AudioUnit 44.1 kHz / 512, modal, DISSOLVE half and half, FEEDBACK 0.55, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  pass  PX-07 AudioUnit 44.1 kHz / 512, modal, DISSOLVE half and half, FEEDBACK 1.00, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 AudioUnit 44.1 kHz / 512, modal, DISSOLVE half and half, FEEDBACK 1.00, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  pass  PX-07 AudioUnit 44.1 kHz / 512, sympathetic strings, DISSOLVE half and half, FEEDBACK 0.55, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 AudioUnit 44.1 kHz / 512, sympathetic strings, DISSOLVE half and half, FEEDBACK 0.55, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  pass  PX-07 AudioUnit 44.1 kHz / 512, sympathetic strings, DISSOLVE half and half, FEEDBACK 1.00, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 AudioUnit 44.1 kHz / 512, sympathetic strings, DISSOLVE half and half, FEEDBACK 1.00, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  pass  PX-07 AudioUnit 44.1 kHz / 512, inharmonic string, DISSOLVE half and half, FEEDBACK 0.55, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 AudioUnit 44.1 kHz / 512, inharmonic string, DISSOLVE half and half, FEEDBACK 0.55, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  pass  PX-07 AudioUnit 44.1 kHz / 512, inharmonic string, DISSOLVE half and half, FEEDBACK 1.00, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 AudioUnit 44.1 kHz / 512, inharmonic string, DISSOLVE half and half, FEEDBACK 1.00, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+PX-07 AudioUnit 44.1 kHz / 512: 0 of 6 cases not silent
+48 checks, 0 failed
+
+== RECEIVE under concurrency (wildband_receive_check)
+RECEIVE authorisation under concurrency
+  pass  harness: a press turns RECEIVE on, the next turns it off
+  pass  RX-26 press in a block still in progress, then explicit RECEIVE off (RECEIVE was off): RECEIVE is off, wanted off
+  pass  RX-27 a press in the next block still counts after explicit RECEIVE off
+  pass  RX-26 press in a block still in progress, then explicit RECEIVE off (RECEIVE was on): RECEIVE is off, wanted off
+  pass  RX-27 a press in the next block still counts after explicit RECEIVE off
+  pass  RX-26 press in a block still in progress, then PANIC (RECEIVE was off): RECEIVE is off, wanted off
+  pass  RX-27 a press in the next block still counts after PANIC
+  pass  RX-26 press in a block still in progress, then PANIC (RECEIVE was on): RECEIVE is off, wanted off
+  pass  RX-27 a press in the next block still counts after PANIC
+  pass  RX-26 press in a block still in progress, then state restore (RECEIVE was off): RECEIVE is off, wanted off
+  pass  RX-27 a press in the next block still counts after state restore
+  pass  RX-26 press in a block still in progress, then state restore (RECEIVE was on): RECEIVE is off, wanted off
+  pass  RX-27 a press in the next block still counts after state restore
+  pass  RX-26 press in a block still in progress, then explicit RECEIVE on (RECEIVE was off): RECEIVE is on, wanted on
+  pass  RX-27 a press in the next block still counts after explicit RECEIVE on
+  pass  RX-26 press in a block still in progress, then explicit RECEIVE on (RECEIVE was on): RECEIVE is on, wanted on
+  pass  RX-27 a press in the next block still counts after explicit RECEIVE on
+  pass  RX-28 the restored control works after the restore
+  pass  RX-28 the old control pressed in a block during a restore, at ten moments of it: 10 inside the call, 0 left RECEIVE on
+  pass  RX-29 the first press of a newly restored control counts, though the old one was held
+  pass  RX-29 a fader already above 64 when it becomes mapped does not toggle RECEIVE when nudged
+  pass  RX-30 LEARN captures the moved control
+  pass  RX-30 restore during a block: a LEARN move later in that block cannot land (CC 21)
+  pass  RX-30 and it authorises nothing
+  pass  RX-31 press in an offline block; the host returns to real time during it: RECEIVE is off
+  pass  RX-31 a real-time press afterwards still counts
+  pass  RX-32 CC 120 in a block still in progress, then explicit RECEIVE on: PANIC wins
+  pass  RX-32 explicit RECEIVE on afterwards holds
+  pass  RP-09 the model did change (0 to 0)
+  pass  RP-09 reset() during a tail: peak before 0.07482, after 0.00000
+  pass  RP-09 and RECEIVE is still on
+  pass  RP-09 the model did change (0 to 2)
+  pass  RP-09 reset() during a model switch: peak before 0.05250, after 0.00000
+  pass  RP-09 and RECEIVE is still on
+  pass  RP-09 the model did change (2 to 2)
+  pass  RP-09 reset() from another thread: peak before 0.00915, after 0.00000
+  pass  RP-09 and RECEIVE is still on
+  pass  RP-09 PANIC turns RECEIVE off, as before
+38 checks, 0 failed
+
+== RECEIVE lifecycle, the AU as built (run_plugin_lifecycle_check.sh --built; auval needs an installation: not run)
+RECEIVE authorisation under concurrency
+  pass  harness: a press turns RECEIVE on, the next turns it off
+  pass  RX-26 press in a block still in progress, then explicit RECEIVE off (RECEIVE was off): RECEIVE is off, wanted off
+  pass  RX-27 a press in the next block still counts after explicit RECEIVE off
+  pass  RX-26 press in a block still in progress, then explicit RECEIVE off (RECEIVE was on): RECEIVE is off, wanted off
+  pass  RX-27 a press in the next block still counts after explicit RECEIVE off
+  pass  RX-26 press in a block still in progress, then PANIC (RECEIVE was off): RECEIVE is off, wanted off
+  pass  RX-27 a press in the next block still counts after PANIC
+  pass  RX-26 press in a block still in progress, then PANIC (RECEIVE was on): RECEIVE is off, wanted off
+  pass  RX-27 a press in the next block still counts after PANIC
+  pass  RX-26 press in a block still in progress, then state restore (RECEIVE was off): RECEIVE is off, wanted off
+  pass  RX-27 a press in the next block still counts after state restore
+  pass  RX-26 press in a block still in progress, then state restore (RECEIVE was on): RECEIVE is off, wanted off
+  pass  RX-27 a press in the next block still counts after state restore
+  pass  RX-26 press in a block still in progress, then explicit RECEIVE on (RECEIVE was off): RECEIVE is on, wanted on
+  pass  RX-27 a press in the next block still counts after explicit RECEIVE on
+  pass  RX-26 press in a block still in progress, then explicit RECEIVE on (RECEIVE was on): RECEIVE is on, wanted on
+  pass  RX-27 a press in the next block still counts after explicit RECEIVE on
+  pass  RX-28 the restored control works after the restore
+  pass  RX-28 the old control pressed in a block during a restore, at ten moments of it: 10 inside the call, 0 left RECEIVE on
+  pass  RX-29 the first press of a newly restored control counts, though the old one was held
+  pass  RX-29 a fader already above 64 when it becomes mapped does not toggle RECEIVE when nudged
+  pass  RX-30 LEARN captures the moved control
+  pass  RX-30 restore during a block: a LEARN move later in that block cannot land (CC 21)
+  pass  RX-30 and it authorises nothing
+  pass  RX-31 press in an offline block; the host returns to real time during it: RECEIVE is off
+  pass  RX-31 a real-time press afterwards still counts
+  pass  RX-32 CC 120 in a block still in progress, then explicit RECEIVE on: PANIC wins
+  pass  RX-32 explicit RECEIVE on afterwards holds
+  pass  RP-09 the model did change (0 to 0)
+  pass  RP-09 reset() during a tail: peak before 0.07482, after 0.00000
+  pass  RP-09 and RECEIVE is still on
+  pass  RP-09 the model did change (0 to 2)
+  pass  RP-09 reset() during a model switch: peak before 0.05250, after 0.00000
+  pass  RP-09 and RECEIVE is still on
+  pass  RP-09 the model did change (2 to 2)
+  pass  RP-09 reset() from another thread: peak before 0.00915, after 0.00000
+  pass  RP-09 and RECEIVE is still on
+  pass  RP-09 PANIC turns RECEIVE off, as before
+38 checks, 0 failed
+VST3 RECEIVE
+  pass  RX-10 scan-like x3, prepare/release, fast rendering, offline rendering, restore + real time: 0 opened, 0 closed
+  pass  RX-11 monitored project, 10 s in real time with notes played, no RECEIVE: 0 opened, 0 closed
+  pass  RX-12 RECEIVE (mapped CC) while rendering: 1 opened, 0 closed, first 0.04 s after the gesture (limit 0.6); sound (peak 0.011)
+  pass  RX-13 callbacks stop: closed 5.30 s later (1 opened, 1 closed)
+  pass  RX-13 callbacks resume: reconnected without a new gesture (1 opened, 0 closed)
+  pass  RX-14 RECEIVE off: closed, nothing new over 3 s of rendering (0 opened, 1 closed)
+  pass  RX-15 five on/off cycles: 5 opened, 5 closed
+  pass  RX-16 restore while receiving: closed, RECEIVE off, no reconnection over 3 s (0 opened, 1 closed; restore took 0.6 ms)
+  pass  RX-16 after restore, a new gesture connects again (1 opened, 0 closed)
+  pass  RX-20 PANIC (CC 120) while receiving: closed, RECEIVE off, nothing over 3 s (0 opened, 1 closed)
+  pass  RX-17 mid-connect to a silent server, then RECEIVE off: no later connection (1 opened)
+  pass  RX-17 mid-connect to a silent server, then restore: returned in 0.6 ms, no later connection (1 opened)
+  pass  RX-17 mid-connect to a silent server, then destroy: returned in 10.0 ms, no later connection (1 opened)
+  pass  RX-18 RECEIVE during an offline render (paced, 4 s): 0 opened, 0 closed
+  pass  RX-19 two instances, RECEIVE on one: 1 opened, 0 closed
+  pass  RX-19 RECEIVE on the second as well: one more (1 opened, 0 closed)
+  pass  RX-19 destroying the first closes only its own (0 opened, 1 closed)
+  pass  RX-22 toggle then PANIC in one block, from RECEIVE off: RECEIVE stays off (0 opened, 0 closed)
+  pass  RX-22 PANIC then toggle in one block, from RECEIVE off: RECEIVE stays off (0 opened, 0 closed)
+  pass  RX-23 toggle pending, then PANIC in the next block: no connection over 3 s (0 opened, 0 closed)
+  pass  RX-23 toggle pending, then state restore: no connection over 3 s (0 opened, 0 closed)
+  pass  RX-24 RECEIVE pressed during an offline render, then 3 s in real time: 0 opened, 0 closed
+  pass  RX-24 a real-time press afterwards still connects (1 opened, 0 closed)
+  pass  RX-25 after restoring a pre-RECEIVE state, the formerly mapped CC does nothing (0 opened, 0 closed)
+  pass  RX-25 restoring a current state brings the mapping back: one connection (1 opened, 0 closed)
+  pass  no stream connection left open overall (13 opened, 13 closed)
+AudioUnit RECEIVE
+  pass  RX-10 scan-like x3, prepare/release, fast rendering, offline rendering, restore + real time: 0 opened, 0 closed
+  pass  RX-11 monitored project, 10 s in real time with notes played, no RECEIVE: 0 opened, 0 closed
+  pass  RX-12 RECEIVE (mapped CC) while rendering: 1 opened, 0 closed, first 0.02 s after the gesture (limit 0.6); sound (peak 0.011)
+  pass  RX-13 callbacks stop: closed 5.28 s later (1 opened, 1 closed)
+  pass  RX-13 callbacks resume: reconnected without a new gesture (1 opened, 0 closed)
+  pass  RX-14 RECEIVE off: closed, nothing new over 3 s of rendering (0 opened, 1 closed)
+  pass  RX-15 five on/off cycles: 5 opened, 5 closed
+  pass  RX-16 restore while receiving: closed, RECEIVE off, no reconnection over 3 s (0 opened, 1 closed; restore took 0.2 ms)
+  pass  RX-16 after restore, a new gesture connects again (1 opened, 0 closed)
+  pass  RX-20 PANIC (CC 120) while receiving: closed, RECEIVE off, nothing over 3 s (0 opened, 1 closed)
+  pass  RX-17 mid-connect to a silent server, then RECEIVE off: no later connection (1 opened)
+  pass  RX-17 mid-connect to a silent server, then restore: returned in 0.2 ms, no later connection (1 opened)
+  pass  RX-17 mid-connect to a silent server, then destroy: returned in 5.2 ms, no later connection (1 opened)
+  pass  RX-18 RECEIVE during an offline render (paced, 4 s): 0 opened, 0 closed
+  pass  RX-19 two instances, RECEIVE on one: 1 opened, 0 closed
+  pass  RX-19 RECEIVE on the second as well: one more (1 opened, 0 closed)
+  pass  RX-19 destroying the first closes only its own (0 opened, 1 closed)
+  pass  RX-22 toggle then PANIC in one block, from RECEIVE off: RECEIVE stays off (0 opened, 0 closed)
+  pass  RX-22 PANIC then toggle in one block, from RECEIVE off: RECEIVE stays off (0 opened, 0 closed)
+  pass  RX-23 toggle pending, then PANIC in the next block: no connection over 3 s (0 opened, 0 closed)
+  pass  RX-23 toggle pending, then state restore: no connection over 3 s (0 opened, 0 closed)
+  pass  RX-24 RECEIVE pressed during an offline render, then 3 s in real time: 0 opened, 0 closed
+  pass  RX-24 a real-time press afterwards still connects (1 opened, 0 closed)
+  pass  RX-25 after restoring a pre-RECEIVE state, the formerly mapped CC does nothing (0 opened, 0 closed)
+  pass  RX-25 restoring a current state brings the mapping back: one connection (1 opened, 0 closed)
+  pass  no stream connection left open overall (26 opened, 26 closed)
+52 checks, 0 failed
+  (AU as built: auval, RX-21, not run)
+
+== Tuner (the radio path)
+CT-03 static follows the real wait
+  pass  server delay 0 s: LIVE after 0.05 s, static audible for 0.10 s
+  pass    and no static once LIVE (max 0.0000)
+  pass  server delay 1 s: LIVE after 1.02 s, static audible for 1.07 s
+  pass    and no static once LIVE (max 0.0000)
+  pass  server delay 3 s: LIVE after 3.03 s, static audible for 3.08 s
+  pass    and no static once LIVE (max 0.0000)
+CT-04 no added delay
+  pass  STATIC 0: no static at all
+  pass  time to LIVE: 1.03 s with STATIC 0, 1.02 s with STATIC full
+CT-05 failure
+  pass  /missing: FAILED after 0.01 s (HTTP 404); gap closed, static gone within 0.5 s
+  pass  /ogg: FAILED after 0.01 s (unsupported stream type (application/ogg)); gap closed, static gone within 0.5 s
+  pass  refused port: static while trying (max 1.00), ended by 8.5 s (max after: 0.00000); state RECONNECTING, 5 attempts
+CT-06 stall
+  pass  server never answers: static ended by 8.5 s and stayed silent for 10 s of retries (max after: 0.00000); state RECONNECTING, 3 attempts
+CT-17 getting away from a bad station
+  pass  from a server that never answers: LIVE on the next station after 0.03 s
+  pass    with static during that wait (max 0.10)
+  pass  from a refused port: LIVE on the next station after 0.03 s
+  pass    with static during that wait (max 0.10)
+  pass  from a 404: LIVE on the next station after 0.03 s
+  pass    with static during that wait (max 0.08)
+  pass  re-selecting a FAILED station makes one new attempt (1 -> 2), and reports FAILED again
+CT-07 / CT-08 rapid switching and stale audio
+  pass  ends LIVE on the last station (581 blocks of its tone)
+  pass  connection attempts for 51 requests: 2
+  pass  blocks carrying another station's tone after the last request: 0
+CT-10 PANIC during a real wait
+  pass  static rings the engine (peak 0.57), PANIC gives exact silence until the station arrives 2.02 s later, then it plays
+TR-01 / TR-02 audio-configuration restarts are not retunes
+  pass  rate -> 44100 while playing: stream restarted and LIVE again after 0.31 s; gap stayed 0, no static, same request
+  pass  rate -> 48000 while playing: stream restarted and LIVE again after 0.31 s; gap stayed 0, no static, same request
+  pass  rate change 1 s into a station change: static for 4.03 of the 4.03 s until LIVE, none after
+RL-23 resume is not a retune
+  pass  resume (as the plugin does after a suspension): LIVE after 1.02 s, no static, same request
+CT-15 spontaneous dropout
+  pass  2 reconnects of a playing station: gap stayed closed, no static (underruns 0)
+28 checks, 0 failed
+
+== Suites
+wildband_tests: 1048 checks, 0 failed
+wildband_rings_tests: 568 checks, 0 failed
+wildband_state_check: 14 checks, 0 failed
+wildband_plugin_check (fixtures pre-rings-state): 104 checks, 0 failed
+wildband_settings_check (pre-rings-state): 45 checks, 0 failed
+ctest in build/ (the same clean build):
+1/6 Test #1: wildband_tests ...................   Passed    5.98 sec
+2/6 Test #2: wildband_rings_tests .............   Passed  130.60 sec
+3/6 Test #3: wildband_state_check .............   Passed    2.36 sec
+4/6 Test #4: build_identity ...................   Passed    3.05 sec
+5/6 Test #5: pinned_checkout ..................   Passed    0.23 sec
+6/6 Test #6: rings_manifest ...................   Passed    0.08 sec
+100% tests passed out of 6

@@ -3,6 +3,8 @@
 **Branch:** `p0/strike-response`, on `p0/integration`. **Status:** the analysis and acceptance criteria below were
 committed before the candidates were implemented; measured results are added at the bottom.
 
+> **Selected, 2026-12-01: C, Organic** ([owner](../p1/OWNER-R8-REVIEW.md)), in the standalone, the AU and the VST3. The LAB menu this document compares them with no longer exists; A and B remain in the engine as what gates compare with ([P1-R final](../p1/P1R-FINAL.md)).
+
 ## Where the slowness comes from (analysis of the existing code, nothing changed)
 
 A cable into STRIKE does two separate things:

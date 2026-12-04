@@ -1,0 +1,637 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Stephane P. Pericat
+//
+// PANIC in the plug-in (docs/p1/PANIC-FIX.md, PX-01..PX-06, PX-09) and for the whole instrument (docs/p1/PANIC-INSTRUMENT.md,
+// PI-01..PI-05, PI-07, PI-08; PX-10 is retired into PI-07): the real WildbandProcessor in this process, prepared as a host
+// prepares it and called back in real time on an audio thread of its own, playing the local test stations; for PI-07, the
+// bare instrument as the standalone drives it. Run through tools/run_panic_check.sh, which starts the server and sets
+// WILDBAND_TEST_STATIONS. This thread is the message thread: the plug-in's timer runs only while it pumps, so a busy
+// message thread can be imitated. Only what a host, the editor or the standalone reaches is used, and the instrument's
+// new entry points are reached through requires-expressions, so the same source checks the original code.
+// Built with -fno-access-control: the harness's audio thread copies the instrument's LOCAL buffer after each block (PI-05).
+//   wildband_panic_check [PX-NN | PI-NN ...]        the groups named, or all of them
+#include "../src/Plugin.cpp"
+
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <map>
+#include <thread>
+#include <vector>
+
+namespace
+{
+using namespace wildband;
+int failures = 0, checks = 0;
+void check (bool ok, const juce::String& what) { ++checks; failures += ! ok; std::printf ("  %s  %s\n", ok ? "pass" : "FAIL", what.toRawUTF8()); std::fflush (stdout); }
+struct Tally { int cases = 0, sounded = 0, inconclusive = 0; };
+std::map<juce::String, Tally> tally;     // per group: cases, cases that were not silent with the station heard, inconclusive ones
+
+double nowMs() { return juce::Time::getMillisecondCounterHiRes(); }
+
+// R6, added after the registration (disclosed in docs/p1/PANIC-FIX.md): heap allocations on the audio thread inside the
+// plug-in's processBlock, counted over the whole run, with the instrument of tests/Tests.cpp's allocation gate.
+using MallocLogger = void (uint32_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uint32_t);
+extern "C" MallocLogger* malloc_logger;
+std::atomic<int> audioAllocs { 0 }, allocControl { -1 };
+std::atomic<bool> counting { false };
+pthread_t audioThread {};
+void countAllocs (uint32_t type, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uint32_t)
+{
+    if ((type & 2) != 0 && counting.load (std::memory_order_relaxed) && pthread_equal (pthread_self(), audioThread)) ++audioAllocs;
+}
+void pumpOnce() { juce::MessageManager::getInstance()->runDispatchLoopUntil (1); }
+void pump (double seconds) { const double until = nowMs() + seconds * 1000.0; do pumpOnce(); while (nowMs() < until); }
+
+/** What a stretch of the output holds; times from its start. */
+struct Span
+{
+    int64_t nonZero = 0;
+    float peak = 0, early = 0, late = 0;      // all of it; its first 0.1 s; from 0.1 s on
+    double lastMs = -1;
+    bool silent() const { return nonZero == 0; }
+    juce::String str() const
+    {
+        if (silent()) return "every sample 0.0";
+        return juce::String (nonZero) + " non-zero samples, peak " + juce::String (peak, 5) + " (first 0.1 s " + juce::String (early, 5)
+             + ", after it " + juce::String (late, 5) + "), the last at " + juce::String (lastMs, 1) + " ms";
+    }
+};
+
+/** A host: prepares the plug-in and calls it back in real time, `n` samples at a time, on its own thread, keeping every
+    sample. For PX-10, the bare instrument instead, as the standalone's audio device drives it. */
+struct Host
+{
+    WildbandProcessor p;
+    Instrument* const bare;
+    const double fs;
+    const int n;
+    std::vector<float> ringL, ringR, ringLocal;   // the last 20 s, by sample index; ringLocal: LOCAL's own samples (plug-in hosts)
+    std::atomic<int64_t> begun { 0 }, done { 0 }, ccBlock { -1 };
+    std::atomic<bool> sendCc120 { false }, running { true }, hold { false }, holding { false };
+    std::atomic<uint32_t> midiWord { 0 };         // one three-byte message for the next block, on its last sample
+    std::thread audio;
+
+    Host (double rate, int block, Instrument* instrument = nullptr) : bare (instrument), fs (rate), n (block)
+    {
+        ringL.assign ((size_t) (20 * fs), 0.0f);
+        ringR.assign ((size_t) (20 * fs), 0.0f);
+        ringLocal.assign ((size_t) (20 * fs), 0.0f);
+        if (bare != nullptr) bare->prepareForHost (fs, n);
+        else p.prepareToPlay (fs, n);
+        audio = std::thread ([this] { run(); });
+    }
+    ~Host()
+    {
+        running = false;
+        audio.join();
+        if (bare == nullptr) p.releaseResources();
+    }
+    Radio& radio() { return bare != nullptr ? bare->radio : p.instrument.radio; }
+
+    void run()
+    {
+        juce::AudioBuffer<float> buffer (2, n);
+        juce::MidiBuffer midi;
+        if (bare == nullptr) audioThread = pthread_self();   // one plug-in host runs at a time
+        if (bare == nullptr && allocControl.load() < 0)       // the counter's positive control, once
+        {
+            counting = true;
+            { void* volatile q = std::malloc (64); std::free (q); }
+            counting = false;
+            allocControl = audioAllocs.exchange (0);
+        }
+        double t0 = nowMs();
+        for (int64_t b = 0; running.load(); ++b)
+        {
+            if (hold.load())                                                 // a host between blocks: release, prepare, reset
+            {
+                holding = true;
+                while (hold.load() && running.load()) std::this_thread::sleep_for (std::chrono::milliseconds (1));
+                holding = false;
+                t0 = nowMs() - 1000.0 * (double) b * n / fs;
+            }
+            midi.clear();
+            if (sendCc120.exchange (false)) { midi.addEvent (juce::MidiMessage::allSoundOff (1), n - 1); ccBlock = b; }
+            if (const auto w = midiWord.exchange (0); w != 0) midi.addEvent (juce::MidiMessage ((int) (w >> 16) & 0xff, (int) (w >> 8) & 0xff, (int) w & 0xff), n - 1);
+            begun = b + 1;                                                   // block b begins
+            buffer.clear();
+            if (bare != nullptr) bare->renderForHost (buffer.getArrayOfWritePointers(), 2, n);
+            else
+            {
+                counting = true;
+                p.processBlock (buffer, midi);
+                counting = false;
+            }
+            const auto size = (int64_t) ringL.size();
+            for (int i = 0; i < n; ++i)
+            {
+                const auto at = (size_t) ((b * n + i) % size);
+                ringL[at] = buffer.getSample (0, i);
+                ringR[at] = buffer.getSample (1, i);
+                if (bare == nullptr) ringLocal[at] = p.instrument.localBuf[i];      // this block's: one chunk, n <= its 2048
+            }
+            done.store (b + 1, std::memory_order_release);
+            const double due = t0 + 1000.0 * (double) (b + 1) * n / fs;
+            if (nowMs() > due + 20.0) t0 += nowMs() - due;                   // late (the machine was busy): go on in real time, no catch-up burst
+            while (nowMs() < due) std::this_thread::sleep_for (std::chrono::microseconds (100));
+        }
+    }
+
+    int64_t samples (double seconds) const { return (int64_t) std::llround (seconds * fs); }
+    /** Until sample `end` has been produced, pumping the message loop meanwhile, or not (the message thread stalled). */
+    void until (int64_t end, bool pumping = true)
+    {
+        while (done.load (std::memory_order_acquire) * n < end)
+            if (pumping) pumpOnce(); else std::this_thread::sleep_for (std::chrono::milliseconds (1));
+    }
+    Span span (int64_t from, int64_t to) const
+    {
+        Span s;
+        const auto size = (int64_t) ringL.size();
+        const int64_t early = samples (0.1);
+        for (int64_t k = from; k < to; ++k)
+        {
+            const auto at = (size_t) (k % size);
+            const float v = std::max (std::abs (ringL[at]), std::abs (ringR[at]));
+            if (v == 0.0f) continue;
+            ++s.nonZero;
+            s.lastMs = 1000.0 * (double) (k - from) / fs;
+            s.peak = std::max (s.peak, v);
+            float& part = k - from < early ? s.early : s.late;
+            part = std::max (part, v);
+        }
+        return s;
+    }
+    /** The station plays: the receiver LIVE and the last 0.1 s not silent. Waits up to `limit` seconds. */
+    bool heard (double limit)
+    {
+        const double until = nowMs() + limit * 1000.0;
+        do
+        {
+            pump (0.05);
+            const int64_t end = done.load (std::memory_order_acquire) * n;
+            if (radio().state() == Radio::State::Playing && end > samples (0.1) && span (end - samples (0.1), end).peak > 1.0e-3f) return true;
+        }
+        while (nowMs() < until);
+        return false;
+    }
+    /** PANIC as the editor's button makes it. Returns the origin: the first sample of the first block that begins after the call. */
+    int64_t panicEditor()
+    {
+        p.panic();
+        return begun.load() * n;
+    }
+    /** PANIC as MIDI CC 120 on the last sample of the next block. Returns the origin: that block's first sample. */
+    int64_t panicMidi()
+    {
+        ccBlock = -1;
+        sendCc120 = true;
+        while (ccBlock.load() < 0) std::this_thread::yield();
+        return ccBlock.load() * n;
+    }
+    int64_t panic (bool midi) { return midi ? panicMidi() : panicEditor(); }
+    /** A three-byte MIDI message on the last sample of the next block. */
+    void send (const juce::MidiMessage& m)
+    {
+        const auto* d = m.getRawData();
+        while (midiWord.load() != 0) pumpOnce();
+        midiWord = 0x80000000u | ((uint32_t) d[0] << 16) | ((uint32_t) d[1] << 8) | (uint32_t) (m.getRawDataSize() > 2 ? d[2] : 0);
+    }
+    /** The host stops calling back, releases, prepares and resets the plug-in, then calls back again. */
+    void hostCycle()
+    {
+        hold = true;
+        while (! holding.load()) std::this_thread::yield();
+        p.releaseResources();
+        p.prepareToPlay (fs, n);
+        p.reset();
+        hold = false;
+    }
+    /** Sound in the last 0.1 s, whatever its source. Waits up to `limit` seconds. */
+    bool sounding (double limit)
+    {
+        const double until = nowMs() + limit * 1000.0;
+        do
+        {
+            pump (0.05);
+            const int64_t end = done.load (std::memory_order_acquire) * n;
+            if (end > samples (0.1) && span (end - samples (0.1), end).peak > 1.0e-3f) return true;
+        }
+        while (nowMs() < until);
+        return false;
+    }
+
+    void set (const char* name, float value) { for (auto* q : p.getParameters()) if (q->getName (16) == juce::String (name)) q->setValueNotifyingHost (value); }
+    void tune (int slot) { set ("TUNE", ((float) slot + 0.5f) / (float) kNumStations); }
+    void model (int m) { p.modelParameter().setValueNotifyingHost (p.modelParameter().convertTo0to1 ((float) m)); }
+};
+
+juce::String how (bool midi) { return midi ? "CC 120" : "editor"; }
+
+/** PX-01..03: the station heard, 1 s more, PANIC, 1 s recorded; RECEIVE off; then an explicit RECEIVE, and the station
+    heard again within 6 s. */
+void playing (Host& h, const juce::String& group, const juce::String& name, bool midi)
+{
+    auto& t = tally[group];
+    ++t.cases;
+    const juce::String what = group + " " + name + ", " + how (midi);
+    if (! h.heard (8.0)) { ++t.inconclusive; check (false, what + ": INCONCLUSIVE, the station was not heard within 8 s"); h.p.setReceive (true); return; }
+    pump (1.0);
+    const int64_t origin = h.panic (midi);
+    bool off = ! h.p.receiving();                       // the editor: on return
+    h.until (origin + h.samples (0.2));
+    if (midi) off = ! h.p.receiving();                  // CC 120: 0.2 s after the origin
+    h.until (origin + h.samples (1.0));
+    const auto s = h.span (origin, origin + h.samples (1.0));
+    t.sounded += ! s.silent();
+    check (s.silent(), what + ": 1 s from the origin, " + s.str());
+    h.p.setReceive (true);
+    const bool back = h.heard (6.0);
+    check (off && back, what + ": RECEIVE " + (off ? "off" : "NOT off") + (midi ? " 0.2 s after the origin" : " on return")
+                          + "; the station " + (back ? "heard again" : "NOT heard") + " within 6 s of RECEIVE");
+}
+
+enum class When { playing, connecting, buffering, retune };
+const char* name (When w) { return w == When::playing ? "while playing" : w == When::connecting ? "while CONNECTING" : w == When::buffering ? "while BUFFERING" : "just after a retune"; }
+
+/** PX-04, PX-09: PANIC in a receiver transition. `stalled`: the message thread does nothing for 1 s from the origin. */
+void transition (Host& h, const juce::String& group, When when, bool midi, bool stalled)
+{
+    auto& t = tally[group];
+    ++t.cases;
+    const juce::String what = group + " " + name (when) + ", " + how (midi) + (stalled ? ", the message thread stalled 1 s" : "");
+    bool ready = false;
+    if (when == When::connecting || when == When::buffering)
+    {
+        h.p.setReceive (false);
+        h.tune (when == When::connecting ? 2 : 4);      // 2: a station that never answers; 4: one with no burst, so the receiver buffers for 0.75 s
+        pump (0.5);
+        h.p.setReceive (true);
+        const double limit = nowMs() + 3000.0;
+        while (! ready && nowMs() < limit)
+        {
+            const auto st = h.radio().state();
+            ready = st == (when == When::connecting ? Radio::State::Connecting : Radio::State::Buffering);
+            if (! ready) { if (st == Radio::State::Idle) pumpOnce(); else std::this_thread::yield(); }     // the timer connects; then only watch
+        }
+    }
+    else
+    {
+        h.tune (0);
+        h.p.setReceive (true);
+        if (! h.heard (8.0)) { ++t.inconclusive; check (false, what + ": INCONCLUSIVE, the station was not heard within 8 s"); return; }
+        pump (1.0);
+        ready = true;
+        if (when == When::retune)
+        {
+            const int asked = h.radio().request();
+            h.tune (3);                                 // another station; the timer asks for it once TUNE has rested 250 ms
+            const double limit = nowMs() + 2000.0;
+            while (h.radio().request() == asked && nowMs() < limit) pumpOnce();
+            ready = h.radio().request() != asked;
+        }
+    }
+    if (! ready) { ++t.inconclusive; check (false, what + ": INCONCLUSIVE, the transition was not caught"); h.tune (0); return; }
+    const int64_t origin = h.panic (midi);
+    const double length = stalled ? 1.6 : 3.0;
+    int connects = -1;
+    if (stalled) h.until (origin + h.samples (1.0), false);
+    else { h.until (origin + h.samples (0.2)); connects = h.radio().connects.load(); }
+    h.until (origin + h.samples (length));
+    const auto s = h.span (origin, origin + h.samples (length));
+    const auto state = h.radio().state();
+    const bool off = ! h.p.receiving(), idle = state == Radio::State::Idle, none = connects < 0 || h.radio().connects.load() == connects;
+    t.sounded += ! s.silent();
+    check (s.silent(), what + ": " + juce::String (length, 1) + " s from the origin, " + s.str());
+    check (off && idle && none, what + ": RECEIVE " + (off ? "off" : "ON") + ", the receiver " + Radio::name (state)
+                                + (connects < 0 ? juce::String() : none ? juce::String (", no connection attempt from 0.2 s on") : juce::String (", a connection attempt from 0.2 s on")));
+    h.tune (0);
+}
+
+/** PX-05: three PANICs within about 70 ms (editor, CC 120, editor), then RECEIVE. */
+void repeated (Host& h)
+{
+    auto& t = tally["PX-05"];
+    ++t.cases;
+    h.tune (0);
+    h.p.setReceive (true);
+    if (! h.heard (8.0)) { ++t.inconclusive; check (false, "PX-05: INCONCLUSIVE, the station was not heard within 8 s"); return; }
+    pump (1.0);
+    const int64_t origin = h.panicEditor();
+    pump (0.03);
+    h.panicMidi();
+    pump (0.03);
+    h.panicEditor();
+    h.until (origin + h.samples (1.0));
+    const auto s = h.span (origin, origin + h.samples (1.0));
+    t.sounded += ! s.silent();
+    check (s.silent(), "PX-05 editor, CC 120, editor within 70 ms: 1 s from the first origin, " + s.str());
+    h.p.setReceive (true);
+    check (h.heard (6.0), "PX-05 then RECEIVE: the station heard again within 6 s");
+}
+
+/** PX-06: PANIC with RECEIVE already off, the engine still ringing after the fade-out. */
+void alreadyOff (Host& h, bool midi)
+{
+    auto& t = tally["PX-06"];
+    ++t.cases;
+    const juce::String what = "PX-06 RECEIVE already off, " + how (midi);
+    h.tune (0);
+    h.p.setReceive (true);
+    if (! h.heard (8.0)) { ++t.inconclusive; check (false, what + ": INCONCLUSIVE, the station was not heard within 8 s"); return; }
+    pump (1.0);
+    h.p.setReceive (false);
+    pump (1.0);
+    const int64_t end = h.done.load() * h.n;
+    const float ringing = h.span (end - h.samples (0.1), end).peak;
+    const int connects = h.radio().connects.load();
+    const int64_t origin = h.panic (midi);
+    h.until (origin + h.samples (1.0));
+    const auto s = h.span (origin, origin + h.samples (1.0));
+    const bool idle = h.radio().state() == Radio::State::Idle, none = h.radio().connects.load() == connects;
+    t.sounded += ! s.silent();
+    check (s.silent(), what + " (peak before " + juce::String (ringing, 5) + "): 1 s from the origin, " + s.str());
+    check (idle && none && ! h.p.receiving(), what + ": the receiver " + Radio::name (h.radio().state()) + (none ? ", no connection attempt" : ", a connection attempt"));
+}
+
+// ---- PANIC for the whole instrument (docs/p1/PANIC-INSTRUMENT.md), registered before the change. The instrument's new
+// entry points are reached through requires-expressions: on a build without them, the original behaviour is what runs
+// (the standalone's button set instrument.panic; its TUNE tuned the radio), and a hold that cannot be observed is reported.
+template <typename I> bool pressLocal (I& i) { if constexpr (requires (I& x) { x.restartLocal(); }) return i.restartLocal(); else return false; }
+template <typename I> int localHeld (I& i) { if constexpr (requires (I& x) { x.localHeld(); }) return i.localHeld() ? 1 : 0; else return -1; }
+template <typename I> int radioHeld (I& i) { if constexpr (requires (I& x) { x.radioHeld.load(); }) return i.radioHeld.load() ? 1 : 0; else return -1; }
+template <typename I> void panicStandalone (I& i) { if constexpr (requires (I& x) { x.panicStandalone(); }) i.panicStandalone(); else i.panic = true; }
+/** What the standalone's timer does with a PANIC that came by CC 120 on the MIDI thread. */
+template <typename I> void standaloneTimer (I& i) { if constexpr (requires (I& x) { x.panicPending.exchange (false); }) { if (i.panicPending.exchange (false)) i.panicStandalone(); } }
+/** The standalone asks for a station: `gesture` for a station, PREVIOUS, NEXT or an address; not for TUNE's own follow. */
+template <typename I> void tuneStation (I& i, const juce::String& url, bool gesture) { if constexpr (requires (I& x, const juce::String& u, bool g) { x.tuneStation (u, g); }) i.tuneStation (url, gesture); else i.radio.tune (url); }
+juce::String held (int h) { return h < 0 ? "no hold to observe on this build" : h > 0 ? "held" : "NOT held"; }
+
+/** LOCAL into the resonator's IN, the rest of the default patch as it is, or without any radio cable. */
+Graph localIntoIn (bool radioCables = true)
+{
+    Graph g = Graph::defaultPatch();
+    g.disconnect (kRadioAudioOut, kResAudioIn);
+    g.connect (kLocalAudioOut, kResAudioIn);
+    if (! radioCables) { g.disconnect (kRadioActivityOut, kResExciteIn); g.disconnect (kRadioLevelOut, kResDampIn); g.disconnect (kRadioLevelOut, kResDriftIn); }
+    return g;
+}
+/** Everything PANIC must leave as it was (IR5): the patch, the parameters, MODEL, the three choices, both MIDI maps. */
+juce::String settings (WildbandProcessor& p)
+{
+    juce::String s = juce::String (savePatch (p.patch(), true)) + " |";
+    for (auto* q : p.getParameters()) s << " " << q->getName (16) << "=" << juce::String (q->getValue(), 6);
+    s << " | " << p.instrument.dissolve.load() << "/" << p.instrument.decay.load() << "/" << p.instrument.drift.load() << " |";
+    for (int n = 0; n < 128; ++n) { if (p.instrument.ccMap[(size_t) n].load() >= 0) s << " c" << n << "=" << p.instrument.ccMap[(size_t) n].load(); if (p.instrument.noteMap[(size_t) n].load() >= 0) s << " n" << n << "=" << p.instrument.noteMap[(size_t) n].load(); }
+    return s + " | RECEIVE " + p.receiveMapping();
+}
+
+/** PI-01: LOCAL into IN, each model, FEEDBACK 0.55 and 1.0, the default place; R3 for 1 s. */
+void localOnly (bool midi)
+{
+    auto& t = tally["PI-01"];
+    for (int m = 0; m < kNumModels; ++m)
+        for (const float feedback : { 0.55f, 1.0f })
+        {
+            ++t.cases;
+            const juce::String what = "PI-01 LOCAL into IN, " + juce::String (modelNames[m]) + ", FEEDBACK " + juce::String (feedback, 2) + ", " + how (midi);
+            Host h (48000.0, 64);
+            h.p.setPatch (localIntoIn());
+            h.model (m);
+            h.set ("FEEDBACK", feedback);
+            if (! h.sounding (3.0)) { ++t.inconclusive; check (false, what + ": INCONCLUSIVE, LOCAL not heard within 3 s"); continue; }
+            pump (1.0);
+            const int64_t origin = h.panic (midi);
+            h.until (origin + h.samples (1.0));
+            const auto s = h.span (origin, origin + h.samples (1.0));
+            t.sounded += ! s.silent();
+            check (s.silent(), what + ": 1 s from the origin, " + s.str());
+        }
+}
+
+/** PI-02: LOCAL into IN and the radio playing, its HITS into STRIKE; R3 for 1 s, and RECEIVE off. */
+void localAndRadio (bool midi)
+{
+    auto& t = tally["PI-02"];
+    ++t.cases;
+    const juce::String what = "PI-02 LOCAL into IN, the radio playing (HITS into STRIKE), FEEDBACK 1.00, " + how (midi);
+    Host h (48000.0, 64);
+    h.p.setPatch (localIntoIn());
+    h.set ("FEEDBACK", 1.0f);
+    h.tune (0);
+    h.p.setReceive (true);
+    if (! h.heard (8.0)) { ++t.inconclusive; check (false, what + ": INCONCLUSIVE, the station was not heard within 8 s"); return; }
+    pump (1.0);
+    const int64_t origin = h.panic (midi);
+    h.until (origin + h.samples (0.2));
+    const bool off = ! h.p.receiving();
+    h.until (origin + h.samples (1.0));
+    const auto s = h.span (origin, origin + h.samples (1.0));
+    t.sounded += ! s.silent();
+    check (s.silent() && off, what + ": 1 s from the origin, " + s.str() + "; RECEIVE " + (off ? "off" : "NOT off") + " 0.2 s after it");
+}
+
+/** PI-03: after PANIC with LOCAL into IN, nothing re-arms anything for 5 s; and PANIC changed no setting (IR5). */
+void nothingRearms()
+{
+    auto& t = tally["PI-03"];
+    ++t.cases;
+    Host h (48000.0, 64);
+    h.p.setPatch (localIntoIn());
+    h.set ("FEEDBACK", 1.0f);
+    if (! h.sounding (3.0)) { ++t.inconclusive; check (false, "PI-03: INCONCLUSIVE, LOCAL not heard within 3 s"); return; }
+    pump (1.0);
+    juce::MemoryBlock same, plain;
+    h.p.getStateInformation (same);
+    { WildbandProcessor fresh; fresh.getStateInformation (plain); }          // the default patch
+    const auto before = settings (h.p);
+    const int64_t origin = h.panicEditor();
+    h.until (origin + h.samples (0.2));
+    const auto after = settings (h.p);
+    check (after == before, "PI-03 (IR5) PANIC changed no setting" + (after == before ? juce::String() : ": before " + before + "; after " + after));
+    juce::StringArray done;
+    auto step = [&] (const juce::String& name, std::function<void()> f) { f(); done.add (name); pump (0.3); };
+    step ("notes", [&] { for (const int note : { 48, 60, 72 }) { h.send (juce::MidiMessage::noteOn (1, note, (juce::uint8) 100)); pump (0.05); h.send (juce::MidiMessage::noteOff (1, note)); } });
+    step ("controllers 1, 7, 64, 74 and 120", [&] { for (const int cc : { 1, 7, 64, 74, 120 }) h.send (juce::MidiMessage::controllerEvent (1, cc, 127)); });
+    step ("automation of the ten knobs (TUNE across a station) and MODEL", [&]
+          { for (auto* q : h.p.getParameters()) if (q->getName (16) != "MODEL") q->setValueNotifyingHost (q->getName (16) == "TUNE" ? 0.62f : 0.8f);
+            h.model (2); });
+    step ("the same state restored", [&] { h.p.setStateInformation (same.getData(), (int) same.getSize()); });
+    step ("the host's release, prepare and reset", [&] { h.hostCycle(); });
+    step ("a patch edit (a cable into PITCH)", [&] { auto g = localIntoIn(); g.disconnect (kRoomActivityOut, kResPitchIn); g.connect (kRadioLevelOut, kResPitchIn); h.p.setPatch (g); });
+    step ("a state with the default patch restored", [&] { h.p.setStateInformation (plain.getData(), (int) plain.getSize()); });
+    h.until (origin + h.samples (5.0));
+    const auto s = h.span (origin, origin + h.samples (5.0));
+    t.sounded += ! s.silent();
+    check (s.silent(), "PI-03 for 5 s from PANIC (" + done.joinIntoString (", ") + "): " + s.str());
+}
+
+/** PI-04: RECEIVE pressed after PANIC, LOCAL into IN, the radio patched nowhere: it re-arms the radio only. */
+void receiveOnlyRadio()
+{
+    auto& t = tally["PI-04"];
+    ++t.cases;
+    Host h (48000.0, 64);
+    h.p.setPatch (localIntoIn (false));
+    h.set ("FEEDBACK", 1.0f);
+    h.tune (0);
+    if (! h.sounding (3.0)) { ++t.inconclusive; check (false, "PI-04: INCONCLUSIVE, LOCAL not heard within 3 s"); return; }
+    pump (1.0);
+    const int64_t origin = h.panicEditor();
+    h.until (origin + h.samples (0.5));
+    const int connects = h.radio().connects.load();
+    h.p.setReceive (true);
+    const int64_t press = h.begun.load() * h.n;
+    h.until (press + h.samples (3.0));
+    const auto s = h.span (press, press + h.samples (3.0));
+    const bool playing = h.radio().state() == Radio::State::Playing && h.radio().connects.load() > connects;
+    const int local = localHeld (h.p.instrument);
+    t.sounded += ! s.silent();
+    check (s.silent() && playing && local == 1, "PI-04 RECEIVE after PANIC, LOCAL into IN, the radio patched nowhere: 3 s from the press, " + s.str()
+                                                + "; the receiver " + Radio::name (h.radio().state()) + ", " + juce::String (h.radio().connects.load() - connects)
+                                                + " connection(s); LOCAL " + held (local));
+}
+
+/** PI-05: LOCAL's gesture after PANIC: sound within 50 ms, and LOCAL's first second is a new LOCAL's, sample for sample. */
+void localGesture()
+{
+    auto& t = tally["PI-05"];
+    ++t.cases;
+    Host h (48000.0, 64);
+    h.p.setPatch (localIntoIn (false));
+    if (! h.sounding (3.0)) { ++t.inconclusive; check (false, "PI-05: INCONCLUSIVE, LOCAL not heard within 3 s"); return; }
+    pump (1.0);
+    const int64_t origin = h.panicEditor();
+    h.until (origin + h.samples (0.5));
+    const int connects = h.radio().connects.load();
+    if (! pressLocal (h.p.instrument)) { check (false, "PI-05 LOCAL's gesture after PANIC: this build has no LOCAL gesture to press"); return; }
+    const int64_t press = h.begun.load() * h.n;
+    h.until (press + h.samples (1.2));
+    const int64_t from = press - h.n;                  // the block that had begun when LOCAL was pressed may already restart it
+    int64_t first = -1;
+    for (int64_t k = from; k < press + h.samples (0.05) && first < 0; ++k) if (h.ringLocal[(size_t) (k % (int64_t) h.ringLocal.size())] != 0.0f) first = k;
+    const auto heard = h.span (from, press + h.samples (0.05));
+    TestSource fresh;
+    fresh.prepare (48000.0);
+    int64_t differ = first < 0 ? -1 : 0;
+    if (first >= 0) for (int64_t k = 0; k < h.samples (1.0); ++k) differ += ! juce::exactlyEqual (h.ringLocal[(size_t) ((first + k) % (int64_t) h.ringLocal.size())], fresh.next());
+    const bool quiet = ! h.p.receiving() && h.radio().connects.load() == connects;
+    check (! heard.silent() && differ == 0 && quiet, "PI-05 LOCAL's gesture after PANIC: within 50 ms of the press " + (heard.silent() ? juce::String ("SILENT") : "peak " + juce::String (heard.peak, 5))
+                                                     + "; LOCAL's first second against a new LOCAL's: " + (differ < 0 ? juce::String ("LOCAL did not start") : juce::String (differ) + " samples differ")
+                                                     + "; RECEIVE " + (h.p.receiving() ? "ON" : "off") + ", " + juce::String (h.radio().connects.load() - connects) + " connection(s)");
+}
+
+/** PI-07: the standalone (the bare instrument; its PANIC as the button and CC 120 reach it), the radio playing and LOCAL into IN. */
+void standalone (const juce::String& url, const juce::String& other, bool midi)
+{
+    auto& t = tally["PI-07"];
+    ++t.cases;
+    const juce::String what = juce::String ("PI-07 the standalone, ") + (midi ? "CC 120" : "its PANIC button");
+    Instrument instrument;
+    Host h (48000.0, 64, &instrument);
+    instrument.params[kFeedback] = 1.0f;
+    instrument.plans.publish (RoutingPlan::fromGraph (localIntoIn()));
+    auto run = [&] (double seconds)            // the helper keeps sending ROOM's values, and the standalone's timer runs
+    {
+        const double until = nowMs() + seconds * 1000.0;
+        do { instrument.publishRoom ({ 0.5f, 0.5f, 0.5f }); standaloneTimer (instrument); pump (0.03); } while (nowMs() < until);
+    };
+    tuneStation (instrument, url, true);
+    if (! h.heard (8.0)) { ++t.inconclusive; check (false, what + ": INCONCLUSIVE, the station was not heard within 8 s"); return; }
+    run (1.0);
+    if (midi) instrument.handleIncomingMidiMessage (nullptr, juce::MidiMessage::allSoundOff (1));
+    else panicStandalone (instrument);
+    const int64_t origin = h.begun.load() * h.n;
+    run (1.0);
+    h.until (origin + h.samples (1.0));
+    const auto s = h.span (origin, origin + h.samples (1.0));
+    const bool idle = h.radio().state() == Radio::State::Idle;
+    const int radio = radioHeld (instrument);
+    const bool neutral = juce::exactlyEqual (instrument.roomLevel.load(), 0.0f) && juce::exactlyEqual (instrument.roomActivity.load(), 0.0f) && juce::exactlyEqual (instrument.roomBrightness.load(), 0.0f);
+    t.sounded += ! s.silent();
+    check (s.silent() && idle && radio == 1 && neutral, what + ": 1 s from the origin, " + s.str() + "; the receiver " + Radio::name (h.radio().state()) + ", " + held (radio)
+                                                       + "; ROOM's signals " + (neutral ? "neutral" : "NOT neutral (" + juce::String (instrument.roomLevel.load(), 3) + ")"));
+    instrument.plans.publish (RoutingPlan::fromGraph (Graph::defaultPatch()));       // the radio into IN: a patch edit re-arms nothing
+    instrument.params[kTune] = dialCentre (3, kNumStations);                         // TUNE moved to another station, and followed
+    tuneStation (instrument, other, false);
+    const int64_t moved = h.begun.load() * h.n;
+    run (1.5);
+    h.until (moved + h.samples (1.5));
+    const auto m = h.span (moved, moved + h.samples (1.5));
+    check (m.silent(), what + ": then the radio patched into IN and TUNE moved to another station: 1.5 s, " + m.str() + ", the receiver " + Radio::name (h.radio().state()));
+    tuneStation (instrument, url, true);                                             // a station gesture
+    check (h.heard (8.0), what + ": then a station gesture: the station heard again within 8 s");
+}
+} // namespace
+
+int main (int argc, char** argv)
+{
+    juce::ScopedJuceInitialiser_GUI init;
+    juce::StringArray only;
+    for (int i = 1; i < argc; ++i) only.add (argv[i]);
+    auto wanted = [&] (const char* id) { return only.isEmpty() || only.contains (id); };
+    const char* env = std::getenv ("WILDBAND_TEST_STATIONS");
+    const auto stations = juce::StringArray::fromTokens (env != nullptr ? env : "", ",", "");
+    if (stations.size() < 4) { std::printf ("WILDBAND_TEST_STATIONS is not set: run tools/run_panic_check.sh\n"); return 2; }
+    std::printf ("PANIC in the plug-in (docs/p1/PANIC-FIX.md), build " WILDBAND_BUILD_COMMIT "\n");
+    malloc_logger = countAllocs;
+
+    if (wanted ("PI-07")) for (const bool midi : { false, true }) standalone (stations[0], stations[3], midi);
+    if (wanted ("PI-01")) for (const bool midi : { false, true }) localOnly (midi);
+    if (wanted ("PI-02")) for (const bool midi : { false, true }) localAndRadio (midi);
+    if (wanted ("PI-03")) nothingRearms();
+    if (wanted ("PI-04")) receiveOnlyRadio();
+    if (wanted ("PI-05")) localGesture();
+    {
+        Host h (48000.0, 64);
+        h.p.setReceive (true);
+        if (wanted ("PX-06")) for (const bool midi : { false, true }) alreadyOff (h, midi);
+        for (const bool midi : { false, true })
+        {
+            const char* group = midi ? "PX-02" : "PX-01";
+            if (! wanted (group)) continue;
+            h.tune (0);
+            h.p.setReceive (true);
+            for (int m = 0; m < kNumModels; ++m)
+                for (int place = 0; place < kNumDissolves; ++place)
+                    for (const float feedback : { 0.55f, 1.0f })
+                    {
+                        h.model (m);
+                        h.p.instrument.dissolve = place;
+                        h.set ("FEEDBACK", feedback);
+                        playing (h, group, juce::String (modelNames[m]) + ", DISSOLVE " + dissolveNames[place] + ", FEEDBACK " + juce::String (feedback, 2) + ", 48 kHz / 64", midi);
+                    }
+        }
+        h.p.instrument.dissolve = Controls::kPlayedDissolve;
+        h.set ("FEEDBACK", 1.0f);
+        if (wanted ("PX-04"))
+            for (const When w : { When::connecting, When::buffering, When::retune })
+                for (const bool midi : { false, true }) transition (h, "PX-04", w, midi, false);
+        if (wanted ("PX-05")) repeated (h);
+        if (wanted ("PX-09"))
+            for (const When w : { When::playing, When::buffering, When::retune }) transition (h, "PX-09", w, true, true);
+    }
+    if (wanted ("PX-03"))
+        for (const auto& [fs, n] : { std::pair<double, int> { 44100.0, 512 }, std::pair<double, int> { 96000.0, 32 } })
+        {
+            Host h (fs, n);
+            h.p.instrument.dissolve = Controls::kPlayedDissolve;
+            h.set ("FEEDBACK", 1.0f);
+            h.p.setReceive (true);
+            for (const bool midi : { false, true })
+                for (int m = 0; m < kNumModels; ++m)
+                {
+                    h.model (m);
+                    playing (h, "PX-03", juce::String (modelNames[m]) + ", DISSOLVE half and half, FEEDBACK 1.00, " + juce::String (fs / 1000.0, 1) + " kHz / " + juce::String (n), midi);
+                }
+        }
+
+    malloc_logger = nullptr;
+    check (allocControl.load() > 0 && audioAllocs.load() == 0, "PI-08 and R6 (added after the registration) heap allocations on the plug-in hosts' audio threads inside processBlock, over the whole run: "
+                                                              + juce::String (audioAllocs.load()) + " (the counter's positive control saw " + juce::String (allocControl.load()) + ")");
+    for (const auto& [group, t] : tally)
+        std::printf ("%s: %d cases, %d not silent with the station heard, %d inconclusive\n", group.toRawUTF8(), t.cases, t.sounded, t.inconclusive);
+    std::printf ("%d checks, %d failed\n", checks, failures);
+    return failures == 0 ? 0 : 1;
+}

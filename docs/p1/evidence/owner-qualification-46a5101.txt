@@ -1,0 +1,181 @@
+The owner's qualification of candidate 46a5101 in Logic Pro and Live, 2026-12-03: the facts checked here, and one
+measurement made for it (docs/p1/PLUGIN-UI-OWNER-QUALIFICATION.md). Development candidate, not release qualification.
+
+== Identity of the plug-ins the hosts loaded (checked 2026-12-03, after the owner's tests)
+
+Candidate folder auditions/p1r-ui: COMMIT 46a510150e60441f5f6b62b9443cf017ddbde6b2; all 108 files match SHA256SUMS
+(the manifest's own SHA-256 begins f1b29c0e5807a1c5).
+installed_identity.sh against that folder's build:
+  AU   (installed, ~/Library/Audio/Plug-Ins): commit 46a510150e60441f5f6b62b9443cf017ddbde6b2,
+       sha256 76ad68467bac2300abcc600468e1f0823a02e5de5ac08db64d0098f9416d7526, MATCHES the build
+  VST3 (installed, ~/Library/Audio/Plug-Ins): commit 46a510150e60441f5f6b62b9443cf017ddbde6b2,
+       sha256 9bf69b788cfe4c0c169409d8e790188ee14a27862632d17a4cc669aa0fa70d2f, MATCHES the build
+No WILDBAND bundle under /Library/Audio/Plug-Ins (the system-wide folders): 0 found.
+Rollback targets, each checked against its own manifest the same day: p1r-panic (9a78854, 102 files), p1r-candidate
+(9a1bb13, 98 files) and w3-final (W3, 82 files, ../w3-final.sha256): all intact.
+The installation itself, with the hosts closed, is recorded in plugin-ui-46a5101.txt ("Installation").
+Not shown by this: which bundle a given Live or Logic session had loaded. That rests on the window's title, which
+shows the commit (U1), as the owner reads it.
+
+== Measurement: the tail a host sees after the input stops, and PANIC with LOCAL patched into IN
+
+Applies to: the source at c891ebf, whose src/, tools/ and CMakeLists.txt are identical to 46a5101's
+(git diff 46a5101 c891ebf -- src tools CMakeLists.txt is empty). In process, offline: the real WildbandProcessor of
+src/Plugin.cpp driven directly. Not the sealed bundles, and not through a host.
+Built: a scratch console target added to CMakeLists.txt for the run, in build/ (Release, AppleClang 21, arm64),
+then removed; CMakeLists.txt restored, the working tree clean. Not committed. Source below, with its #include path
+written relative to the repository (the run used the same file by its absolute path).
+48 kHz, 512-sample blocks. No network: RECEIVE is never granted, so the radio is silent and LOCAL is the excitation.
+Part 1: LOCAL into the resonator's IN for 2 s, then that cable pulled; the output followed for 60 s.
+  "last block above -90 dBFS": the end time of the last block whose peak exceeds 3.1623e-5.
+  "last non-zero block": the end time of the last block with any non-zero sample. "still at 60 s" means at the end.
+  Values far below -150 dBFS are residues of a few float units near the type's smallest normal values, not audio.
+Part 2: LOCAL into IN for 1 s, then PANIC (the editor's, or CC 120 on the block's last sample); the second after it.
+
+---- source (scratch) ----
+// Scratch, not committed (investigation, 2026-12-03): what WILDBAND gives a host that waits for silence after its input
+// stops (Logic's Realtime bounce with Include Audio Tail), and what PANIC does with LOCAL patched into the resonator.
+// The real processor of src/Plugin.cpp, offline (no network: RECEIVE is never granted), LOCAL as the excitation.
+#include "../src/Plugin.cpp"
+#include <cstdio>
+
+using namespace wildband;
+static const double fs = 48000.0;
+static const int n = 512;
+static float dbfs (float x) { return x > 0.0f ? 20.0f * std::log10 (x) : -999.0f; }
+
+static void prepare (WildbandProcessor& p, int model, float feedback, int place, bool local)
+{
+    p.prepareToPlay (fs, n);
+    p.modelParameter().setValueNotifyingHost (p.modelParameter().convertTo0to1 ((float) model));
+    p.parameter (kFeedback).setValueNotifyingHost (feedback);
+    p.instrument.dissolve = place;
+    Graph g = Graph::defaultPatch();
+    if (local) { g.disconnect (kRadioAudioOut, kResAudioIn); g.connect (kLocalAudioOut, kResAudioIn); }
+    p.setPatch (g);
+}
+static float play (WildbandProcessor& p, double seconds, juce::MidiBuffer first = {})
+{
+    juce::AudioBuffer<float> b (2, n);
+    juce::MidiBuffer none;
+    float peak = 0;
+    for (int k = 0; k < (int) (seconds * fs / n); ++k)
+    {
+        b.clear();
+        p.processBlock (b, k == 0 ? first : none);
+        peak = std::max ({ peak, b.getMagnitude (0, 0, n), b.getMagnitude (1, 0, n) });
+    }
+    return peak;
+}
+
+int main()
+{
+    juce::ScopedJuceInitialiser_GUI init;
+    { WildbandProcessor p; std::printf ("reported tail: getTailLengthSeconds() = %.1f s\n\n", p.getTailLengthSeconds()); }
+
+    std::printf ("1. The tail after the input stops: LOCAL into IN for 2 s, then its cable pulled; up to 60 s after\n");
+    std::printf ("model | DISSOLVE | FEEDBACK | last block above -90 dBFS | last non-zero block | peak in the final second\n");
+    for (const int place : { 4, 0 })
+        for (const float feedback : { 0.3f, 0.55f, 0.8f, 1.0f })
+            for (const int model : { 0, 1, 2 })
+            {
+                WildbandProcessor p;
+                prepare (p, model, feedback, place, true);
+                play (p, 2.0);
+                Graph off = p.patch();
+                off.disconnect (kLocalAudioOut, kResAudioIn);
+                p.setPatch (off);
+                juce::AudioBuffer<float> b (2, n);
+                juce::MidiBuffer none;
+                const double limit = 60.0;
+                double above90 = 0, nonZero = 0;
+                float lastSecond = 0;
+                const int blocks = (int) (limit * fs / n);
+                for (int k = 0; k < blocks; ++k)
+                {
+                    b.clear();
+                    p.processBlock (b, none);
+                    const float pk = std::max (b.getMagnitude (0, 0, n), b.getMagnitude (1, 0, n));
+                    const double t = (k + 1) * n / fs;
+                    if (pk > 3.1623e-5f) above90 = t;
+                    if (pk > 0.0f) nonZero = t;
+                    if (k >= blocks - (int) (fs / n)) lastSecond = std::max (lastSecond, pk);
+                }
+                auto when = [&] (double t) { return t >= limit - 1.0 ? juce::String ("still at 60 s") : juce::String (t, 2) + " s"; };
+                std::printf ("%s | %s | %.2f | %s | %s | %.1f dBFS\n", modelNames[model], dissolveNames[place], (double) feedback, when (above90).toRawUTF8(), when (nonZero).toRawUTF8(), (double) dbfs (lastSecond));
+            }
+
+    std::printf ("\n2. PANIC with LOCAL patched into IN (default place, FEEDBACK 0.55): the second after it\n");
+    for (const bool midi : { false, true })
+    {
+        WildbandProcessor p;
+        prepare (p, 0, 0.55f, 4, true);
+        const float before = play (p, 1.0);
+        juce::MidiBuffer cc;
+        if (midi) cc.addEvent (juce::MidiMessage::allSoundOff (1), n - 1);
+        else p.panic();
+        juce::AudioBuffer<float> b (2, n);
+        juce::MidiBuffer none;
+        int64_t nonZero = 0;
+        float peak = 0;
+        double first = -1;
+        for (int k = 0; k < (int) (fs / n); ++k)
+        {
+            b.clear();
+            p.processBlock (b, k == 0 ? cc : none);
+            for (int i = 0; i < n; ++i)
+            {
+                const float v = std::max (std::abs (b.getSample (0, i)), std::abs (b.getSample (1, i)));
+                if (v > 0.0f) { ++nonZero; if (first < 0) first = 1000.0 * (k * n + i) / fs; }
+                peak = std::max (peak, v);
+            }
+        }
+        std::printf ("%s: before %.1f dBFS; after: %lld non-zero samples of 48000, the first at %.2f ms, peak %.1f dBFS; RECEIVE %s\n",
+                     midi ? "CC 120" : "editor PANIC", (double) dbfs (before), (long long) nonZero, first, (double) dbfs (peak), p.receiving() ? "on" : "off");
+    }
+    return 0;
+}
+---- output ----
+reported tail: getTailLengthSeconds() = 10.0 s
+
+1. The tail after the input stops: LOCAL into IN for 2 s, then its cable pulled; up to 60 s after
+model | DISSOLVE | FEEDBACK | last block above -90 dBFS | last non-zero block | peak in the final second
+modal | half before, half after | 0.30 | 2.65 s | still at 60 s | -745.1 dBFS
+sympathetic strings | half before, half after | 0.30 | 12.86 s | still at 60 s | -288.4 dBFS
+inharmonic string | half before, half after | 0.30 | 2.83 s | still at 60 s | -732.2 dBFS
+modal | half before, half after | 0.55 | 5.01 s | still at 60 s | -733.5 dBFS
+sympathetic strings | half before, half after | 0.55 | 16.28 s | still at 60 s | -272.4 dBFS
+inharmonic string | half before, half after | 0.55 | 6.49 s | still at 60 s | -661.9 dBFS
+modal | half before, half after | 0.80 | 52.13 s | still at 60 s | -103.6 dBFS
+sympathetic strings | half before, half after | 0.80 | 22.10 s | still at 60 s | -224.4 dBFS
+inharmonic string | half before, half after | 0.80 | 17.63 s | still at 60 s | -253.6 dBFS
+modal | half before, half after | 1.00 | still at 60 s | still at 60 s | -19.7 dBFS
+sympathetic strings | half before, half after | 1.00 | still at 60 s | still at 60 s | -16.8 dBFS
+inharmonic string | half before, half after | 1.00 | still at 60 s | still at 60 s | -17.6 dBFS
+modal | off | 0.30 | 0.33 s | still at 60 s | -749.8 dBFS
+sympathetic strings | off | 0.30 | 12.76 s | still at 60 s | -296.3 dBFS
+inharmonic string | off | 0.30 | 0.86 s | still at 60 s | -723.5 dBFS
+modal | off | 0.55 | 3.51 s | still at 60 s | -715.4 dBFS
+sympathetic strings | off | 0.55 | 15.06 s | still at 60 s | -282.8 dBFS
+inharmonic string | off | 0.55 | 3.18 s | still at 60 s | -731.7 dBFS
+modal | off | 0.80 | 47.54 s | still at 60 s | -109.0 dBFS
+sympathetic strings | off | 0.80 | 16.35 s | still at 60 s | -252.5 dBFS
+inharmonic string | off | 0.80 | 10.37 s | still at 60 s | -349.6 dBFS
+modal | off | 1.00 | still at 60 s | still at 60 s | -25.2 dBFS
+sympathetic strings | off | 1.00 | still at 60 s | still at 60 s | -21.2 dBFS
+inharmonic string | off | 1.00 | still at 60 s | still at 60 s | -21.0 dBFS
+
+2. PANIC with LOCAL patched into IN (default place, FEEDBACK 0.55): the second after it
+editor PANIC: before -18.0 dBFS; after: 47592 non-zero samples of 48000, the first at 0.50 ms, peak -19.3 dBFS; RECEIVE off
+CC 120: before -18.0 dBFS; after: 47592 non-zero samples of 48000, the first at 0.50 ms, peak -19.3 dBFS; RECEIVE off
+---- end ----
+
+Reading, as measured (no host involved):
+- getTailLengthSeconds() reports a fixed 10 s. The tail measured above -90 dBFS runs from 0.33 s to 52 s at
+  FEEDBACK 0.3 to 0.8, and never ends at FEEDBACK 1.0 (-16.8 to -25.2 dBFS in the 60th second, every model).
+- No case reaches exact zero within 60 s.
+- With RECEIVE on, the radio is a source without an end; so is LOCAL whenever it is patched.
+- PANIC with LOCAL patched: both paths revoke RECEIVE and reset the engine, and the output is not silent:
+  47,592 of 48,000 samples non-zero in the second after it, the first 0.50 ms after the origin, peak -19.3 dBFS.
+  LOCAL keeps exciting the resonator. PANIC's R3 (exact silence within 25 ms) was registered for the plug-in when
+  it could only play the default patch (radio into IN); it does not hold with LOCAL patched.

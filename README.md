@@ -19,23 +19,26 @@ This repository holds a **development prototype**: a macOS standalone instrument
 | | Standalone | AU / VST3 |
 |---|---|---|
 | Live internet radio (MP3, AAC; http and https), six stations, tuner static while a station really arrives, off-centre tuning | Yes | Yes, **only after an explicit RECEIVE**; plain http inside a host is unverified |
-| Six tuned, coupled resonators excited by the broadcast | Yes (to be replaced by Rings) | Yes (to be replaced by Rings) |
+| Rings (Emilie Gillet, MIT) as the resonator, excited by the broadcast: modal, sympathetic strings, inharmonic string | Yes | Yes |
+| DISSOLVE, a granular delay: off, instead of, before, after, or half before and half after the resonator | Yes | Yes |
 | Patch bay with a signed depth per cable | Yes | Not yet |
 | ROOM (microphone features, through a separate helper app) | Yes, off by default | Not yet |
-| MIDI: learn, notes, station navigation | Yes | Notes and a RECEIVE control; ten host parameters |
-| Comparison voices (Dissolve, Rings) | LAB menu, for listening tests | Not yet |
+| MIDI: learn, notes, station navigation | Yes | Notes and a RECEIVE control; eleven host parameters |
 
 Checked automatically: engine, receiver, tuner, concurrency, build identity, and both plugin bundles headless, with `auval`. **Not
 done:** Logic, Live or any other host; physical and reliability checks; signing and notarisation. The owner's listening results
 are in [`docs/p0/OWNER-FIRST-AUDITION.md`](docs/p0/OWNER-FIRST-AUDITION.md) and
-[`docs/p0/OWNER-SECOND-AUDITION.md`](docs/p0/OWNER-SECOND-AUDITION.md). What comes next, and every open gate:
+[`docs/p0/OWNER-SECOND-AUDITION.md`](docs/p0/OWNER-SECOND-AUDITION.md), the resonator's in [`docs/p1/OWNER-R6-AUDITION.md`](docs/p1/OWNER-R6-AUDITION.md) and
+[`docs/p1/OWNER-R7-AUDITION.md`](docs/p1/OWNER-R7-AUDITION.md) and [`docs/p1/OWNER-R8-REVIEW.md`](docs/p1/OWNER-R8-REVIEW.md). What comes next, and every open gate:
 [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ## Building
 
-Requirements: macOS on Apple Silicon (macOS 12 is the intended minimum; today a build requires the macOS of the
-machine that built it), Xcode command-line tools, CMake 3.22 or later. JUCE 9.0.5 is fetched by CMake at a pinned commit (add `-DFETCHCONTENT_SOURCE_DIR_JUCE=/path/to/JUCE` to use a local checkout of
-that commit). No other dependency: streams are decoded by macOS.
+Requirements: Apple Silicon, Xcode command-line tools, CMake 3.22 or later. Builds are compiled for **macOS 12 or later** (the minimum
+recorded in every binary, with no API used that is newer and unguarded); they have only been **run** on macOS 26, so nothing older is
+qualified. CMake fetches JUCE 9.0.5 and the Rings sources (MIT) at pinned commits and verifies them. Offline, give local checkouts of
+those commits: `-DFETCHCONTENT_SOURCE_DIR_JUCE=/path/to/JUCE` and `-DEURORACK_DIR=/path/to/eurorack`. No other dependency: streams are
+decoded by macOS.
 
 ```bash
 cmake -S . -B build

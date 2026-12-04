@@ -1,0 +1,12 @@
+macOS deployment target (RP-20), 2026-11-30, Apple Silicon, AppleClang 21, SDK 27.2, existing build directory
+
+Before: CMAKE_OSX_DEPLOYMENT_TARGET was set after project(), where the cache already held it empty. Every build required the
+builder's macOS: minos 26.0 in the standalone, the ROOM helper, the AU and the VST3 (and in every earlier audition build checked).
+After (set before project(), also in an existing cache): LC_BUILD_VERSION minos 12.0, sdk 27.2 in all four.
+
+Compiling every WILDBAND source and juce_core, juce_events, juce_gui_basics, juce_audio_devices, juce_audio_processors with
+-mmacosx-version-min=12.0 -Wunguarded-availability: 0 uses of a newer API without a guard (positive control: 1).
+JUCE 9.0.5 documents macOS 10.11 as its minimum. Dynamic libraries: system frameworks, libc++, libSystem and libobjc only.
+Weak imports in the app: CoreMIDI's universal MIDI packet symbols and the availability check itself, resolved at run time.
+
+This is compilation evidence. Nothing has been run on any macOS older than 26.

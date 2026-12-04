@@ -1,0 +1,140 @@
+The plug-ins' prototype interface: candidate 46a5101, its qualification, installation and installed checks, 2026-12-03 (docs/p1/PLUGIN-UI.md).
+Owner-authorized installation on successful qualification. Development candidate, not release qualification.
+
+== Candidate: auditions/p1r-ui (outside Git), tools/make_candidate.sh from a clean tree (--clean-first in build/), commit 46a510150e60441f5f6b62b9443cf017ddbde6b2
+SHA256SUMS: 108 files, manifest f1b29c0e5807a1c53c400646d0908b10d1cfce6b29a38d1e743f3100266f2910; verified before and after every run below
+
+== Bundles, compared with 9a78854 (auditions/p1r-panic)
+AU/WILDBAND.component: commit 46a510150e60441f5f6b62b9443cf017ddbde6b2; binary sha256 76ad68467bac2300abcc600468e1f0823a02e5de5ac08db64d0098f9416d7526; sealed
+  Info.plist identical to 9a78854's
+  linked libraries and frameworks identical to 9a78854's (27)
+  usage descriptions in Info.plist: 0
+VST3/WILDBAND.vst3: commit 46a510150e60441f5f6b62b9443cf017ddbde6b2; binary sha256 9bf69b788cfe4c0c169409d8e790188ee14a27862632d17a4cc669aa0fa70d2f; sealed
+  Info.plist identical to 9a78854's
+  linked libraries and frameworks identical to 9a78854's (26)
+  usage descriptions in Info.plist: 0
+
+== UI-07 (source at 46a5101): nothing in the editor calls the radio
+  pass  3 calls, in cancelLocked, timerCallback; none in the editor
+
+== UI-01..UI-06: wildband_editor_check in a real window, mouse events through the window's peer, from inside the candidate (tools/run_editor_check.sh build)
+UI-07 nothing in the editor calls the radio: tune and resume only in the processor's timer and its cancellation
+  ....  (no source here: UI-07 is read from the source tree, not from a candidate folder)
+the plug-ins' editor (docs/p1/PLUGIN-UI.md), build 46a510150e60441f5f6b62b9443cf017ddbde6b2
+UI-01 the interface
+  pass  the editor is 980 x 672 (980 x 672, the standalone's)
+  pass  40 controls: 0 missing, 0 outside, 0 overlapping 
+  pass  rendered: 2008 distinct colours in the editor's own rendering (a blank one has one or two)
+UI-02 by mouse
+  pass  a knob (TONE) moves its host parameter, 0.600 to 0.840, as one gesture (1/1; attempt 1)
+  pass  the dial strip's fourth station, then >, then < twice, move TUNE (0.5833, 0.7500, 0.4167)
+  pass  ENGINE / DRY / REFERENCE set the engine's mode (1, 2, 0)
+  pass  MODEL is its host parameter; the three choices are the processor's (selected as the menus do)
+  pass  MIDI LEARN, then a touch on PITCH, then CC 30 from the host: mapped, shown ("PITCH  cc 30"), LEARN off again
+  pass  a cable dragged from RADIO HITS to SHAPE is the processor's patch; its DEPTH, dragged, is too (-47 %)
+  pass  RECEIVE by mouse; then PANIC by mouse is the processor's PANIC (the radio hushed, RECEIVE off, shown)
+  pass  RECEIVE's LEARN arms its MIDI mapping
+UI-03 the host's side
+  pass  DRIFT set by the host: its knob follows (0.900)
+  pass  a restored state shows its patch and choices, and nothing is written back (0 notifications)
+UI-04 closed and opened again
+  pass  five times closed and opened again: no crash, each shows the same knobs, patch and choices
+UI-05 two instances
+  pass  the second instance's knob, cable, DRY and RECEIVE act on it alone; the first's MIDI map is its own
+UI-06 no connection without RECEIVE
+  pass  RECEIVE off, the host playing: three station clicks, < >, and TUNE dragged open 0 connections at the server (0 attempts)
+  pass  control: RECEIVE on connects (1 opened), and the station plays
+17 checks, 0 failed
+
+== The editor through hosting, the candidate's bundles (wildband_plugin_check editor=1)
+  pass  VST3 editor through hosting: 980 x 672 (expected 980 x 672)
+  pass  VST3 hosted window drawn into VST3-hosted-editor.png by AppKit (cacheDisplayInRect, this process's window only): 2512 distinct colours
+  pass  VST3 editor closed and opened again three times, the same size each time
+  pass  VST3 two instances, both editors open at once
+  pass  AudioUnit editor through hosting: 980 x 672 (expected 980 x 672)
+  pass  AudioUnit hosted window drawn into AudioUnit-hosted-editor.png by AppKit (cacheDisplayInRect, this process's window only): 2512 distinct colours
+  pass  AudioUnit editor closed and opened again three times, the same size each time
+  pass  AudioUnit two instances, both editors open at once
+8 checks, 0 failed
+== The same, 9a78854's bundles: the negative control (expect=460x216)
+  pass  VST3 editor through hosting: 460 x 216 (expected 460 x 216)
+  pass  VST3 hosted window drawn into VST3-hosted-editor.png by AppKit (cacheDisplayInRect, this process's window only): 406 distinct colours
+  pass  VST3 editor closed and opened again three times, the same size each time
+  pass  VST3 two instances, both editors open at once
+  pass  AudioUnit editor through hosting: 460 x 216 (expected 460 x 216)
+  pass  AudioUnit hosted window drawn into AudioUnit-hosted-editor.png by AppKit (cacheDisplayInRect, this process's window only): 406 distinct colours
+  pass  AudioUnit editor closed and opened again three times, the same size each time
+  pass  AudioUnit two instances, both editors open at once
+8 checks, 0 failed
+
+== State across versions, each bundle in its own process (dumpstate distinct=1, then showstate)
+the new bundles' states: VST3 state: 1214 bytes AudioUnit state: 1090 bytes 
+9a78854 loads them:
+VST3: TUNE=0.0909 PITCH=0.1818 SHAPE=0.2727 TONE=0.3636 COUPLE=0.4545 DRIFT=0.5455 FEEDBACK=0.6364 MIX=0.7273 LEVEL=0.8182 STATIC=0.9091
+AudioUnit: TUNE=0.0909 PITCH=0.1818 SHAPE=0.2727 TONE=0.3636 COUPLE=0.4545 DRIFT=0.5455 FEEDBACK=0.6364 MIX=0.7273 LEVEL=0.8182 STATIC=0.9091
+9a78854's states: VST3 state: 772 bytes AudioUnit state: 759 bytes 
+the new bundles load them:
+VST3: TUNE=0.0909 PITCH=0.1818 SHAPE=0.2727 TONE=0.3636 COUPLE=0.4545 DRIFT=0.5455 FEEDBACK=0.6364 MIX=0.7273 LEVEL=0.8182 STATIC=0.9091
+AudioUnit: TUNE=0.0909 PITCH=0.1818 SHAPE=0.2727 TONE=0.3636 COUPLE=0.4545 DRIFT=0.5455 FEEDBACK=0.6364 MIX=0.7273 LEVEL=0.8182 STATIC=0.9091
+
+== PANIC, RECEIVE and the suites, from inside the candidate
+PANIC in process: 170 checks, 0 failed (8 groups, every one 0 not silent); R6: over the whole run: 0
+PANIC hosted, the candidate's AU and VST3: 48 checks, 0 failed
+RECEIVE under concurrency: 38 checks, 0 failed
+run_plugin_lifecycle_check.sh --built:
+38 checks, 0 failed
+52 checks, 0 failed
+  (AU as built: auval, RX-21, not run)
+tuner (the radio path): 28 checks, 0 failed
+wildband_tests: 1048 checks, 0 failed; wildband_rings_tests: 568 checks, 0 failed; wildband_state_check (PU included): 27 checks, 0 failed
+wildband_plugin_check (fixtures pre-rings-state): 104 checks, 0 failed; wildband_settings_check (pre-rings-state): 45 checks, 0 failed
+ctest in build/ (the same clean build): 100% tests passed out of 6
+
+== Installation (Logic and Live closed), from auditions/p1r-ui only
+== candidate p1r-ui: 46a510150e60441f5f6b62b9443cf017ddbde6b2
+SHA256SUMS: 108 OK, 0 not OK; manifest f1b29c0e5807a1c53c400646d0908b10d1cfce6b29a38d1e743f3100266f2910
+== rollback 1, p1r-panic: 9a78854feff0d7a282cb31d91fdc2aae2629300b
+SHA256SUMS: 102 OK, 0 not OK
+== rollback 2, p1r-candidate: 9a1bb1389d9c7bb1a4322e7e0a6ecc8e4b78ca21
+SHA256SUMS: 98 OK, 0 not OK
+== rollback 3, w3-final
+w3-final.sha256: 82 OK, 0 not OK
+== installed now, against p1r-panic (9a78854)
+Components/WILDBAND.component: identical to p1r-panic (diff -rq)
+VST3/WILDBAND.vst3: identical to p1r-panic (diff -rq)
+The 9a78854 bundles went to the Trash as WILDBAND-9a78854-20261203-192723.component / .vst3; their sealed copy (auditions/p1r-panic) is the rollback target.
+Components/WILDBAND.component: identical to the sealed candidate (diff -rq, whole bundle)
+Components/WILDBAND.component: signature valid (--deep --strict)
+Components/WILDBAND.component: binary sha256 76ad68467bac2300abcc600468e1f0823a02e5de5ac08db64d0098f9416d7526; commit 46a510150e60441f5f6b62b9443cf017ddbde6b2
+VST3/WILDBAND.vst3: identical to the sealed candidate (diff -rq, whole bundle)
+VST3/WILDBAND.vst3: signature valid (--deep --strict)
+VST3/WILDBAND.vst3: binary sha256 9bf69b788cfe4c0c169409d8e790188ee14a27862632d17a4cc669aa0fa70d2f; commit 46a510150e60441f5f6b62b9443cf017ddbde6b2
+the sealed candidate is unchanged after the copy
+installed_identity: exit 0 (2 MATCHES, 0 PROBLEM)
+
+== Installed checks
+auval -strict -v aumu Wldb SwLb: AU VALIDATION SUCCEEDED.; warnings 0, FAIL lines 0
+run_plugin_lifecycle_check.sh build (the installed AU):
+38 checks, 0 failed
+52 checks, 0 failed
+AudioUnit validation (auval), RX-21: it runs no message loop, so the plugin's timer never fires there; zero below proves nothing about the network (PR #17 positive control)
+pass  RX-21 auval: AU VALIDATION SUCCEEDED
+pass  RX-21 auval opened 0 connections to the counting server
+pass  RX-21 no remote TCP connection seen from the auval process (netstat, sampled every 0.2 s)
+PANIC through the installed bundles: 48 checks, 0 failed
+The installed editor through hosting:
+  pass  VST3 editor through hosting: 980 x 672 (expected 980 x 672)
+  pass  VST3 hosted window drawn into VST3-hosted-editor.png by AppKit (cacheDisplayInRect, this process's window only): 2512 distinct colours
+  pass  VST3 editor closed and opened again three times, the same size each time
+  pass  VST3 two instances, both editors open at once
+  pass  AudioUnit editor through hosting: 980 x 672 (expected 980 x 672)
+  pass  AudioUnit hosted window drawn into AudioUnit-hosted-editor.png by AppKit (cacheDisplayInRect, this process's window only): 2512 distinct colours
+  pass  AudioUnit editor closed and opened again three times, the same size each time
+  pass  AudioUnit two instances, both editors open at once
+8 checks, 0 failed
+
+== Screenshots (local, outside Git: auditions/evidence/p1r-ui, with SHA256SUMS)
+installed/ and candidate-hosted/: the hosted window of each bundle, drawn by AppKit into a bitmap (NSView cacheDisplayInRect in the checking process: the plug-in's own view included; no screen recording). AU and VST3 give identical pixels (the same editor code); installed and candidate too (the same bundles).
+negative-control-9a78854/: the same method on 9a78854's bundles: the temporary 460 x 216 panel.
+editor-check/: the in-process editor's own rendering (Component::createComponentSnapshot), at the moments named.
+The receive mapping "CC 102" in the hosted captures is the checks' test aid (WILDBAND_TEST_RECEIVE_CC); a host shows "no MIDI control" until one is learnt.

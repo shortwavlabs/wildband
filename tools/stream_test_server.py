@@ -18,6 +18,7 @@ Serves the clip in a loop at real-time pace on 127.0.0.1. Paths:
   /a /b /c   three different clips (clip, clipB, clipC), for telling stations apart in the tuner tests
   /wait/N    waits N seconds before answering, then streams like /live
   /silent    accepts the connection and never answers
+  /slow      like /live, but no burst: real time from the first byte, so a client buffers for its whole prebuffer
 """
 import socket, sys, threading, time
 
@@ -37,9 +38,8 @@ port = int(sys.argv[2]) if len(sys.argv) > 2 else 8765
 clips = {'/a': clip, '/b': open(sys.argv[3], 'rb').read() if len(sys.argv) > 3 else clip, '/c': open(sys.argv[4], 'rb').read() if len(sys.argv) > 4 else clip}
 BYTERATE = 16000  # 128 kb/s
 
-def stream(conn, seconds=None, stall=False, meta=False, clip=clip):
+def stream(conn, seconds=None, stall=False, meta=False, clip=clip, burst=BYTERATE * 2):   # like Icecast: a burst first, then real time
     start, sent, pos = time.time(), 0, 0
-    burst = BYTERATE * 2                       # like Icecast: a burst first, then real time
     while True:
         chunk = clip[pos:pos + 4000] or clip[:4000]
         pos = (pos + 4000) % len(clip)
@@ -71,6 +71,7 @@ def handle(conn):
         elif path in clips: head(); stream(conn, clip=clips[path])
         elif path.startswith('/wait/'): time.sleep(float(path[6:])); head(); stream(conn)
         elif path == '/silent': time.sleep(3600)
+        elif path == '/slow': head(); stream(conn, burst=0)
         elif path == '/redirect': conn.sendall(f'HTTP/1.0 302 Found\r\nLocation: {base}/live\r\n\r\n'.encode())
         elif path == '/list.m3u': text(f'#EXTM3U\n#EXTINF:-1,Local\n{base}/live\n', 'audio/x-mpegurl')
         elif path == '/list.pls': text(f'[playlist]\nNumberOfEntries=1\nFile1={base}/live\nTitle1=Local\n', 'audio/x-scpls')

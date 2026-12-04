@@ -1,11 +1,15 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright (C) 2026 Stephane P. Pericat
 cmake_minimum_required(VERSION 3.22)
+# The oldest macOS a build runs on. Before project(): afterwards it has no effect, and every build silently required the
+# builder's own macOS. FORCE also corrects an existing build directory that recorded it empty.
+if(NOT CMAKE_OSX_DEPLOYMENT_TARGET)
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "Oldest macOS the build runs on" FORCE)
+endif()
 project(WILDBAND VERSION 0.0.1 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "")
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release)
 endif()
@@ -24,26 +28,28 @@ set(WILDBAND_DEFS
     # stream decoding is done by macOS (AudioToolbox); JUCE's own codecs are not compiled in
     JUCE_USE_FLAC=0 JUCE_USE_OGGVORBIS=0 JUCE_USE_OPUS=0 JUCE_USE_MP3AUDIOFORMAT=0 JUCE_USE_WEBP=0)
 
-# ---- optional: the Rings resonator experiment (docs/p1/RINGS-EXPERIMENT.md). Rings is MIT-licensed upstream code by
-# Emilie Gillet (Mutable Instruments). It is NOT in this repository: give a checkout of pichenettes/eurorack at the
-# pinned commit (with its stmlib submodule) as -DEURORACK_DIR=..., or let CMake fetch it with -DWILDBAND_FETCH_RINGS=ON.
-set(WILDBAND_EURORACK_COMMIT f4cfa7697095a28d292bff758beb51deb49b5a86)   # stmlib submodule: e3bd7c9cc00e4364166f9905c0509b6ffd0535ec
-option(WILDBAND_FETCH_RINGS "Fetch upstream Rings (pichenettes/eurorack) at the pinned commit" OFF)
-if(WILDBAND_FETCH_RINGS AND NOT EURORACK_DIR)
+# ---- Rings: resonator DSP by Emilie Gillet (Mutable Instruments), MIT (docs/p1/RINGS-PRODUCTION-PLAN.md). It is not in this
+# repository: CMake fetches upstream at the pinned commits. Offline: -DEURORACK_DIR=/path/to/eurorack, a checkout of
+# pichenettes/eurorack with its stmlib submodule. Either way configuring stops unless both are at their pins and unmodified.
+include(cmake/PinnedCheckout.cmake)
+set(WILDBAND_EURORACK_COMMIT f4cfa7697095a28d292bff758beb51deb49b5a86)
+set(WILDBAND_STMLIB_COMMIT e3bd7c9cc00e4364166f9905c0509b6ffd0535ec)
+if(NOT EURORACK_DIR)
     FetchContent_Declare(eurorack GIT_REPOSITORY https://github.com/pichenettes/eurorack.git GIT_TAG ${WILDBAND_EURORACK_COMMIT} GIT_SUBMODULES stmlib)
-    FetchContent_Populate(eurorack)
+    FetchContent_MakeAvailable(eurorack)        # no CMakeLists.txt upstream: this only fetches
     set(EURORACK_DIR ${eurorack_SOURCE_DIR})
 endif()
-if(EURORACK_DIR)
-    add_library(wildband_rings STATIC
-        ${EURORACK_DIR}/rings/dsp/part.cc ${EURORACK_DIR}/rings/dsp/resonator.cc ${EURORACK_DIR}/rings/dsp/string.cc
-        ${EURORACK_DIR}/rings/dsp/fm_voice.cc ${EURORACK_DIR}/rings/dsp/string_synth_part.cc ${EURORACK_DIR}/rings/resources.cc
-        ${EURORACK_DIR}/stmlib/dsp/units.cc ${EURORACK_DIR}/stmlib/utils/random.cc)
-    target_include_directories(wildband_rings SYSTEM PUBLIC ${EURORACK_DIR})
-    target_compile_definitions(wildband_rings PUBLIC TEST WILDBAND_HAS_RINGS=1)   # TEST: upstream's own switch for host builds
-    target_compile_options(wildband_rings PRIVATE -w -O2)                        # upstream is compiled unmodified, as it is
-    message(STATUS "WILDBAND: Rings experiment enabled from ${EURORACK_DIR}")
-endif()
+wildband_require_pinned("${EURORACK_DIR}" ${WILDBAND_EURORACK_COMMIT} "Rings (pichenettes/eurorack)")
+wildband_require_pinned("${EURORACK_DIR}/stmlib" ${WILDBAND_STMLIB_COMMIT} "stmlib")
+add_library(wildband_rings STATIC
+    ${EURORACK_DIR}/rings/dsp/part.cc ${EURORACK_DIR}/rings/dsp/resonator.cc ${EURORACK_DIR}/rings/dsp/string.cc
+    ${EURORACK_DIR}/rings/dsp/fm_voice.cc ${EURORACK_DIR}/rings/dsp/string_synth_part.cc ${EURORACK_DIR}/rings/resources.cc
+    ${EURORACK_DIR}/stmlib/dsp/units.cc
+    third_party/overrides/stmlib/utils/random.cc)      # the one recorded override: random state per engine (third_party/overrides/README.md)
+target_include_directories(wildband_rings SYSTEM PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/third_party/overrides ${EURORACK_DIR})
+target_compile_definitions(wildband_rings PUBLIC TEST)   # TEST: upstream's own switch for host builds
+target_compile_options(wildband_rings PRIVATE -w -O2)                        # upstream is compiled as it is, but for the override
+message(STATUS "WILDBAND: Rings from ${EURORACK_DIR}")
 
 # ---- build identity: the exact source commit, in the binaries and in each bundle's Contents/Resources/BUILD.txt
 set(WILDBAND_IDENTITY_DIR ${CMAKE_BINARY_DIR}/identity)
@@ -67,6 +73,10 @@ juce_add_gui_app(WILDBAND
 target_sources(WILDBAND PRIVATE src/Main.cpp src/Radio.cpp src/MicPermission.mm src/AudioIO.cpp)
 wildband_identify(WILDBAND)
 target_compile_definitions(WILDBAND PRIVATE ${WILDBAND_DEFS} JUCE_APPLICATION_NAME_STRING="WILDBAND" JUCE_APPLICATION_VERSION_STRING="${PROJECT_VERSION}")
+set(WILDBAND_PROFILE "" CACHE STRING "Settings profile of an audition build, so that it does not touch the owner's working one")
+if(WILDBAND_PROFILE)
+    target_compile_definitions(WILDBAND PRIVATE WILDBAND_PROFILE="${WILDBAND_PROFILE}")
+endif()
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/assets/knob/knob.png)
     juce_add_binary_data(wildband_assets SOURCES assets/knob/knob.png)
     target_link_libraries(WILDBAND PRIVATE wildband_assets)
@@ -93,6 +103,10 @@ add_custom_command(TARGET WILDBAND POST_BUILD VERBATIM
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/licenses" "$<TARGET_BUNDLE_DIR:WILDBAND>/Contents/Resources/licenses"
     COMMAND codesign --force --sign - "$<TARGET_BUNDLE_DIR:WILDBAND>/../WILDBAND Room.app"
     COMMAND codesign --force --sign - "$<TARGET_BUNDLE_DIR:WILDBAND>")
+# ...and the app once more when the target is complete: JUCE's menu resource is a source of the target with no order against the link,
+# and in a build from nothing make copies it into the bundle after the steps above, which breaks their seal.
+add_custom_target(wildband_app_sealed ALL VERBATIM COMMAND codesign --force --sign - "$<TARGET_BUNDLE_DIR:WILDBAND>")
+add_dependencies(wildband_app_sealed WILDBAND)
 
 # ---- the plugin (AU, VST3): first proof of the shared architecture, docs/p1/PLUGIN-ARCHITECTURE.md.
 # An instrument (no audio input). It declares no microphone use. Not signed for distribution, not installed by the build.
@@ -116,8 +130,10 @@ if(WILDBAND_PLUGIN)
     target_compile_definitions(WILDBAND_Plugin PUBLIC ${WILDBAND_DEFS} JUCE_VST3_CAN_REPLACE_VST2=0)
     target_link_libraries(WILDBAND_Plugin PRIVATE juce::juce_audio_utils "-framework AudioToolbox"
         juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
-    if(TARGET wildband_rings)
-        target_link_libraries(WILDBAND_Plugin PRIVATE wildband_rings)
+    target_link_libraries(WILDBAND_Plugin PRIVATE wildband_rings)
+    if(TARGET wildband_assets)      # the TUNE knob's rendered filmstrip, as in the standalone (docs/p1/PLUGIN-UI.md)
+        target_link_libraries(WILDBAND_Plugin PRIVATE wildband_assets)
+        target_compile_definitions(WILDBAND_Plugin PRIVATE WILDBAND_HAS_KNOB=1)
     endif()
     foreach(format AU VST3)
         add_custom_command(TARGET WILDBAND_Plugin_${format} POST_BUILD VERBATIM
@@ -129,10 +145,10 @@ if(WILDBAND_PLUGIN)
 
     # headless check of the built bundles (loads them through JUCE's hosting code; not a DAW)
     juce_add_console_app(wildband_plugin_check PRODUCT_NAME wildband_plugin_check)
-    target_sources(wildband_plugin_check PRIVATE tools/PluginCheck.cpp)
+    target_sources(wildband_plugin_check PRIVATE tools/PluginCheck.cpp tools/WindowCapture.mm)
     target_compile_definitions(wildband_plugin_check PRIVATE JUCE_PLUGINHOST_AU=1 JUCE_PLUGINHOST_VST3=1 JUCE_MODAL_LOOPS_PERMITTED=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
         JUCE_USE_FLAC=0 JUCE_USE_OGGVORBIS=0 JUCE_USE_OPUS=0 JUCE_USE_MP3AUDIOFORMAT=0 JUCE_USE_WEBP=0)
-    target_link_libraries(wildband_plugin_check PRIVATE juce::juce_audio_utils "-framework AudioToolbox" juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+    target_link_libraries(wildband_plugin_check PRIVATE wildband_rings juce::juce_audio_utils "-framework AudioToolbox" juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
 endif()
 
 # ---- RECEIVE authorisation under concurrency: the real plugin processor, in process (docs/p1/PLUGIN-RECEIVE.md). No network.
@@ -143,8 +159,43 @@ if(WILDBAND_PLUGIN)
     target_compile_definitions(wildband_receive_check PRIVATE ${WILDBAND_DEFS} JUCE_MODAL_LOOPS_PERMITTED=1)
     target_link_libraries(wildband_receive_check PRIVATE juce::juce_audio_utils "-framework AudioToolbox"
         juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
-    if(TARGET wildband_rings)
-        target_link_libraries(wildband_receive_check PRIVATE wildband_rings)
+    target_link_libraries(wildband_receive_check PRIVATE wildband_rings)
+endif()
+
+# ---- PANIC in the plug-in (docs/p1/PANIC-FIX.md): the real processor, in process, on the local test stations. Run through tools/run_panic_check.sh.
+if(WILDBAND_PLUGIN)
+    juce_add_console_app(wildband_panic_check PRODUCT_NAME wildband_panic_check)
+    target_sources(wildband_panic_check PRIVATE tools/PanicCheck.cpp src/Radio.cpp)
+    wildband_identify(wildband_panic_check)
+    target_compile_definitions(wildband_panic_check PRIVATE ${WILDBAND_DEFS} JUCE_MODAL_LOOPS_PERMITTED=1)
+    target_link_libraries(wildband_panic_check PRIVATE juce::juce_audio_utils "-framework AudioToolbox"
+        juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+    target_link_libraries(wildband_panic_check PRIVATE wildband_rings)
+    target_compile_options(wildband_panic_check PRIVATE -fno-access-control)      # PI-05 reads the instrument's LOCAL buffer
+endif()
+
+# ---- the plugin's choices besides its parameters, and its state (docs/p1/RINGS-R8.md): the real processor and editor, in process. No network.
+if(WILDBAND_PLUGIN)
+    juce_add_console_app(wildband_state_check PRODUCT_NAME wildband_state_check)
+    target_sources(wildband_state_check PRIVATE tools/StateCheck.cpp src/Radio.cpp)
+    wildband_identify(wildband_state_check)
+    target_compile_definitions(wildband_state_check PRIVATE ${WILDBAND_DEFS} JUCE_MODAL_LOOPS_PERMITTED=1)
+    set_source_files_properties(tools/StateCheck.cpp PROPERTIES COMPILE_OPTIONS "-fno-access-control;-w")
+    target_link_libraries(wildband_state_check PRIVATE wildband_rings juce::juce_audio_utils "-framework AudioToolbox"
+        juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+endif()
+
+# ---- the plug-ins' editor (docs/p1/PLUGIN-UI.md): the real processor and editor in a real window, driven by mouse events. Run through tools/run_editor_check.sh.
+if(WILDBAND_PLUGIN)
+    juce_add_gui_app(wildband_editor_check PRODUCT_NAME wildband_editor_check)
+    target_sources(wildband_editor_check PRIVATE tools/EditorCheck.cpp src/Radio.cpp)
+    wildband_identify(wildband_editor_check)
+    target_compile_definitions(wildband_editor_check PRIVATE ${WILDBAND_DEFS} JUCE_MODAL_LOOPS_PERMITTED=1 JUCE_APPLICATION_NAME_STRING="wildband_editor_check" JUCE_APPLICATION_VERSION_STRING="${PROJECT_VERSION}")
+    set_source_files_properties(tools/EditorCheck.cpp PROPERTIES COMPILE_OPTIONS "-fno-access-control;-w")
+    target_link_libraries(wildband_editor_check PRIVATE wildband_rings juce::juce_audio_utils "-framework AudioToolbox" juce::juce_recommended_config_flags)
+    if(TARGET wildband_assets)
+        target_link_libraries(wildband_editor_check PRIVATE wildband_assets)
+        target_compile_definitions(wildband_editor_check PRIVATE WILDBAND_HAS_KNOB=1)
     endif()
 endif()
 
@@ -156,6 +207,15 @@ wildband_identify(wildband_depth_check)
 target_compile_definitions(wildband_depth_check PRIVATE ${WILDBAND_DEFS} JUCE_MODAL_LOOPS_PERMITTED=1 JUCE_APPLICATION_NAME_STRING="WILDBAND" JUCE_APPLICATION_VERSION_STRING="${PROJECT_VERSION}")
 set_source_files_properties(tools/DepthCheck.cpp PROPERTIES COMPILE_OPTIONS "-fno-access-control;-w")    # this file only: on JUCE it changes what the text cache compares
 target_link_libraries(wildband_depth_check PRIVATE juce::juce_audio_utils "-framework AudioToolbox" "-framework AVFoundation" "-framework CoreAudio" juce::juce_recommended_config_flags)
+
+# ---- RP-12: the standalone loads settings saved before Rings (docs/p1/RINGS-R5.md). Shows no window; not built by default.
+juce_add_gui_app(wildband_settings_check PRODUCT_NAME wildband_settings_check)
+set_target_properties(wildband_settings_check PROPERTIES EXCLUDE_FROM_ALL TRUE)
+target_sources(wildband_settings_check PRIVATE tools/SettingsCheck.cpp src/Radio.cpp src/MicPermission.mm src/AudioIO.cpp)
+wildband_identify(wildband_settings_check)
+target_compile_definitions(wildband_settings_check PRIVATE ${WILDBAND_DEFS} JUCE_MODAL_LOOPS_PERMITTED=1 JUCE_APPLICATION_NAME_STRING="WILDBAND" JUCE_APPLICATION_VERSION_STRING="${PROJECT_VERSION}")
+set_source_files_properties(tools/SettingsCheck.cpp PROPERTIES COMPILE_OPTIONS "-fno-access-control;-w")
+target_link_libraries(wildband_settings_check PRIVATE juce::juce_audio_utils "-framework AudioToolbox" "-framework AVFoundation" "-framework CoreAudio" juce::juce_recommended_config_flags)
 
 # ---- G1 evidence tool: the real receiver, no audio device
 juce_add_console_app(wildband_radio_probe PRODUCT_NAME wildband_radio_probe)
@@ -188,14 +248,22 @@ endif()
 # ---- engine tests: no JUCE
 add_executable(wildband_tests tests/Tests.cpp)
 target_compile_options(wildband_tests PRIVATE -Wall -Wextra)
-if(TARGET wildband_rings)
-    target_link_libraries(wildband_tests PRIVATE wildband_rings)
-    target_link_libraries(wildband_voice_lab PRIVATE wildband_rings)
-    target_link_libraries(WILDBAND PRIVATE wildband_rings)
-endif()
+foreach(target wildband_tests wildband_voice_lab wildband_tuner_check wildband_depth_check wildband_settings_check wildband_room WILDBAND)      # (the plugin and the RECEIVE check above)
+    target_link_libraries(${target} PRIVATE wildband_rings)
+endforeach()
 enable_testing()
 add_test(NAME wildband_tests COMMAND wildband_tests)
+# ---- P1-R gates without JUCE (docs/p1/RINGS-PRODUCTION-PLAN.md)
+add_executable(wildband_rings_tests tests/RingsTests.cpp)
+target_compile_options(wildband_rings_tests PRIVATE -Wall -Wextra -fno-access-control)
+target_link_libraries(wildband_rings_tests PRIVATE wildband_rings)
+add_test(NAME wildband_rings_tests COMMAND wildband_rings_tests)
+if(WILDBAND_PLUGIN)
+    add_test(NAME wildband_state_check COMMAND wildband_state_check)
+endif()
 add_test(NAME build_identity COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/build_identity_check.sh)
+add_test(NAME pinned_checkout COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/pinned_checkout_check.sh)
+add_test(NAME rings_manifest COMMAND python3 -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/rings_manifest.py ${CMAKE_BINARY_DIR} ${EURORACK_DIR} --check)
 
 # ---- optional: check Patch.h against TALORA's real Graph (private repository; not needed to build WILDBAND)
 if(TALORA_DIR)

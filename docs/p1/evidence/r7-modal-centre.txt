@@ -1,0 +1,81 @@
+R7 modal centre: as upstream in motion, stepped over at rest
+  pass  moving through the centre (0.07 a second): upstream's, sample for sample
+  pass  at rest elsewhere: upstream's, sample for sample
+  pass  sympathetic: not touched
+  pass  string: not touched
+  pass  at rest at 0.50: the nearer edge's balance (-0.5 dB; upstream there 287.4)
+  pass  at rest at 0.47: the nearer edge's balance (-0.5 dB; upstream there 1.0)
+  pass  at rest at 0.53: the nearer edge's balance (-0.5 dB; upstream there 1.0)
+  pass  arriving, resting 3 s and leaving: no step
+  pass  half a second after it moves again it is where upstream is, but for what still rings (0.0000)
+RP-19 balance, mono and character, registered fixture (5 s): as auditioned (0), stepped over (1), filled (2), stepped over at rest (3)
+        (listed for the owner) modal, option 0: structure 1.00 brightness 0.00 damping 0.25 position 0.25: 24.5 dB, loudest channel -63.3 dBFS
+        (listed for the owner) modal, option 0: structure 1.00 brightness 0.00 damping 0.25 position 0.75: 24.5 dB, loudest channel -63.3 dBFS
+        (listed for the owner) modal, option 0: structure 1.00 brightness 0.00 damping 0.50 position 0.25: 26.8 dB, loudest channel -54.0 dBFS
+        (listed for the owner) modal, option 0: structure 1.00 brightness 0.00 damping 0.50 position 0.75: 26.8 dB, loudest channel -54.0 dBFS
+        modal, option 0: worst balance 107.1 dB, 129 of 625 settings beyond 24 (125 of them at position 0.5); mono sum -0.62 dB at worst; width -4.48 dB over 496 settings (+0.00 from as auditioned); largest level step 59.41 dB (structure 0.00 brightness 0.25, to position 0.51)
+  pass  modal, option 0: mono sum not more than 6 dB below the power sum
+  pass  modal, option 0: character within 3 dB of as auditioned
+        RP-19 balance (24 dB) NOT MET; step (6 dB) NOT MET: modal, option 0: open until the listening
+        modal, option 1: worst balance 52.3 dB, 20 of 625 settings beyond 24 (16 of them at position 0.5); mono sum -0.62 dB at worst; width -4.48 dB over 496 settings (+0.00 from as auditioned); largest level step 4.74 dB (structure 0.75 brightness 0.75, to position 0.55)
+  pass  modal, option 1: mono sum not more than 6 dB below the power sum
+  pass  modal, option 1: character within 3 dB of as auditioned
+        RP-19 balance (24 dB) NOT MET; step (6 dB) met: modal, option 1: open until the listening
+        (listed for the owner) modal, option 2: structure 1.00 brightness 0.00 damping 0.25 position 0.25: 24.5 dB, loudest channel -63.3 dBFS
+        (listed for the owner) modal, option 2: structure 1.00 brightness 0.00 damping 0.25 position 0.75: 24.5 dB, loudest channel -63.3 dBFS
+        (listed for the owner) modal, option 2: structure 1.00 brightness 0.00 damping 0.50 position 0.25: 26.8 dB, loudest channel -54.0 dBFS
+        (listed for the owner) modal, option 2: structure 1.00 brightness 0.00 damping 0.50 position 0.75: 26.8 dB, loudest channel -54.0 dBFS
+        modal, option 2: worst balance 26.8 dB, 4 of 625 settings beyond 24 (0 of them at position 0.5); mono sum -0.62 dB at worst; width -4.48 dB over 496 settings (+0.00 from as auditioned); largest level step 12.91 dB (structure 1.00 brightness 0.25, to position 0.47)
+  pass  modal, option 2: mono sum not more than 6 dB below the power sum
+  pass  modal, option 2: character within 3 dB of as auditioned
+        RP-19 balance (24 dB) NOT MET; step (6 dB) NOT MET: modal, option 2: open until the listening
+        (listed for the owner) modal, option 3: structure 0.25 brightness 0.00 damping 0.75 position 0.50: 25.2 dB, loudest channel -47.9 dBFS
+        (listed for the owner) modal, option 3: structure 0.25 brightness 0.00 damping 1.00 position 0.50: 24.6 dB, loudest channel -46.8 dBFS
+        (listed for the owner) modal, option 3: structure 0.50 brightness 0.00 damping 0.75 position 0.50: 28.1 dB, loudest channel -47.9 dBFS
+        (listed for the owner) modal, option 3: structure 0.50 brightness 0.00 damping 1.00 position 0.50: 25.6 dB, loudest channel -46.6 dBFS
+        (listed for the owner) modal, option 3: structure 0.75 brightness 0.00 damping 0.50 position 0.50: 32.3 dB, loudest channel -53.9 dBFS
+        (listed for the owner) modal, option 3: structure 0.75 brightness 0.00 damping 0.75 position 0.50: 36.2 dB, loudest channel -48.0 dBFS
+        (listed for the owner) modal, option 3: structure 0.75 brightness 0.00 damping 1.00 position 0.50: 31.4 dB, loudest channel -47.0 dBFS
+        (listed for the owner) modal, option 3: structure 1.00 brightness 0.00 damping 0.00 position 0.50: 33.7 dB, loudest channel -68.8 dBFS
+        (listed for the owner) modal, option 3: structure 1.00 brightness 0.00 damping 0.25 position 0.25: 24.5 dB, loudest channel -63.3 dBFS
+        (listed for the owner) modal, option 3: structure 1.00 brightness 0.00 damping 0.25 position 0.50: 39.1 dB, loudest channel -63.2 dBFS
+        (listed for the owner) modal, option 3: structure 1.00 brightness 0.00 damping 0.25 position 0.75: 24.5 dB, loudest channel -63.3 dBFS
+        (listed for the owner) modal, option 3: structure 1.00 brightness 0.00 damping 0.50 position 0.25: 26.8 dB, loudest channel -54.0 dBFS
+        (listed for the owner) modal, option 3: structure 1.00 brightness 0.00 damping 0.50 position 0.50: 46.8 dB, loudest channel -53.9 dBFS
+        (listed for the owner) modal, option 3: structure 1.00 brightness 0.00 damping 0.50 position 0.75: 26.8 dB, loudest channel -54.0 dBFS
+        (listed for the owner) modal, option 3: structure 1.00 brightness 0.00 damping 0.75 position 0.50: 45.8 dB, loudest channel -48.0 dBFS
+        (listed for the owner) modal, option 3: structure 1.00 brightness 0.00 damping 1.00 position 0.50: 38.5 dB, loudest channel -47.0 dBFS
+        modal, option 3: worst balance 46.8 dB, 16 of 625 settings beyond 24 (12 of them at position 0.5); mono sum -0.62 dB at worst; width -4.48 dB over 496 settings (+0.00 from as auditioned); largest level step 2.54 dB (structure 1.00 brightness 0.25, to position 0.57)
+  pass  modal, option 3: mono sum not more than 6 dB below the power sum
+  pass  modal, option 3: character within 3 dB of as auditioned
+        RP-19 balance (24 dB) NOT MET; step (6 dB) met: modal, option 3: open until the listening
+        sympathetic, option 0: worst balance 2.6 dB, 0 of 625 settings beyond 24 (0 of them at position 0.5); mono sum -2.01 dB at worst; width -11.89 dB over 625 settings (+0.00 from as auditioned); largest level step 0.25 dB (structure 0.25 brightness 0.75, to position 0.49)
+  pass  sympathetic, option 0: mono sum not more than 6 dB below the power sum
+  pass  sympathetic, option 0: character within 3 dB of as auditioned
+        RP-19 balance (24 dB) met; step (6 dB) met: sympathetic, option 0: open until the listening
+        string, option 0: worst balance 0.7 dB, 0 of 625 settings beyond 24 (0 of them at position 0.5); mono sum -2.62 dB at worst; width -10.78 dB over 625 settings (+0.00 from as auditioned); largest level step 0.02 dB (structure 0.75 brightness 0.75, to position 0.49)
+  pass  string, option 0: mono sum not more than 6 dB below the power sum
+  pass  string, option 0: character within 3 dB of as auditioned
+        RP-19 balance (24 dB) met; step (6 dB) met: string, option 0: open until the listening
+modal at rest, positions 0.40 to 0.60 by 0.0025, 5 structures, damping 0.6: positions and settings beyond 24 dB, worst balance, largest change of either channel per 0.0025
+        option 0, brightness 0.00: 263 of 405 beyond 24 dB, worst  103.5 dB, largest change  51.3 dB
+        option 0, brightness 0.25:  89 of 405 beyond 24 dB, worst   78.2 dB, largest change  40.0 dB
+        option 0, brightness 0.50:  35 of 405 beyond 24 dB, worst   64.6 dB, largest change  28.3 dB
+        option 0, brightness 0.75:  21 of 405 beyond 24 dB, worst   56.4 dB, largest change  25.3 dB
+        option 0, brightness 1.00:  17 of 405 beyond 24 dB, worst   55.2 dB, largest change  28.6 dB
+        option 1, brightness 0.00: 237 of 405 beyond 24 dB, worst   54.0 dB, largest change   1.0 dB
+        option 1, brightness 0.25:  45 of 405 beyond 24 dB, worst   29.5 dB, largest change   1.0 dB
+        option 1, brightness 0.50:   0 of 405 beyond 24 dB, worst   13.2 dB, largest change   1.0 dB
+        option 1, brightness 0.75:   0 of 405 beyond 24 dB, worst   11.5 dB, largest change   1.4 dB
+        option 1, brightness 1.00:   0 of 405 beyond 24 dB, worst   12.8 dB, largest change   2.0 dB
+        option 2, brightness 0.00: 156 of 405 beyond 24 dB, worst   54.0 dB, largest change  13.9 dB
+        option 2, brightness 0.25:  18 of 405 beyond 24 dB, worst   30.2 dB, largest change   5.6 dB
+        option 2, brightness 0.50:   0 of 405 beyond 24 dB, worst   15.7 dB, largest change   2.4 dB
+        option 2, brightness 0.75:   0 of 405 beyond 24 dB, worst   11.5 dB, largest change   3.3 dB
+        option 2, brightness 1.00:   0 of 405 beyond 24 dB, worst   13.0 dB, largest change   4.4 dB
+        option 3, brightness 0.00: 237 of 405 beyond 24 dB, worst   48.1 dB, largest change   0.6 dB
+        option 3, brightness 0.25:   0 of 405 beyond 24 dB, worst   23.0 dB, largest change   0.7 dB
+        option 3, brightness 0.50:   0 of 405 beyond 24 dB, worst    6.6 dB, largest change   0.6 dB
+        option 3, brightness 0.75:   0 of 405 beyond 24 dB, worst   11.5 dB, largest change   0.6 dB
+        option 3, brightness 1.00:   0 of 405 beyond 24 dB, worst   12.8 dB, largest change   0.9 dB
+21 checks, 0 failed

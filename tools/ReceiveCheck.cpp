@@ -228,6 +228,37 @@ int main()
         check (r.p.receiving(), "RX-32 explicit RECEIVE on afterwards holds");
     }
 
+    // RP-09: a host's reset() clears every sound, from any thread, and leaves RECEIVE alone; PANIC does not
+    {
+        Rig r;
+        r.p.instrument.params[wildband::kFeedback] = 0.95f;
+        r.p.instrument.params[wildband::kMix] = 1.0f;
+        wildband::Graph local;
+        local.connect (wildband::kLocalAudioOut, wildband::kResAudioIn);
+        auto play = [&] (int blocks) { float peak = 0; for (int b = 0; b < blocks; ++b) { r.block ({}); for (int c = 0; c < 2; ++c) peak = std::max (peak, r.audio.getMagnitude (c, 0, 512)); } return peak; };
+        for (int round = 0; round < 3; ++round)      // a tail; a tail with a model switch behind it; a host that resets from its own thread
+        {
+            r.p.instrument.plans.publish (wildband::RoutingPlan::fromGraph (local));
+            play (150);
+            r.p.instrument.plans.publish (wildband::RoutingPlan::fromGraph (wildband::Graph()));      // the cable is pulled: only tails remain
+            play (30);
+            const int before = r.p.instrument.engine.resonator().model;
+            if (round == 1) { r.p.modelParameter().setValueNotifyingHost (1.0f); play (1); }          // as a host does; 11 ms into it, the old engine still rings
+            const int during = r.p.instrument.engine.resonator().model;
+            check (round != 1 || (before == 0 && during == 2), "RP-09 the model did change (" + juce::String (before) + " to " + juce::String (during) + ")");
+            const float ringing = play (1);
+            r.p.setReceive (true);
+            if (round == 2) { std::thread host ([&] { r.p.reset(); }); host.join(); } else r.p.reset();
+            const float after = play (40);
+            check (ringing > 1.0e-4f && juce::exactlyEqual (after, 0.0f), "RP-09 reset() " + juce::String (round == 0 ? "during a tail" : round == 1 ? "during a model switch" : "from another thread") + ": peak before " + juce::String (ringing, 5) + ", after " + juce::String (after, 5));
+            check (r.p.receiving(), "RP-09 and RECEIVE is still on");
+            r.p.setReceive (false);
+        }
+        r.p.setReceive (true);
+        r.p.panic();
+        check (! r.p.receiving(), "RP-09 PANIC turns RECEIVE off, as before");
+    }
+
     std::printf ("%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;
 }

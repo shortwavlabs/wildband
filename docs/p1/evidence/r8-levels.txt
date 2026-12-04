@@ -1,0 +1,45 @@
+R8, 7db593d (tests and tools only differ in later commits). wildband_rings_tests --levels: section 1's criteria.
+R8 DISSOLVE's levels, as played
+  pass  L1 off, alone and before: R6's samples
+  pass  L1 and R6's wet levels, every place (the comparison above is within this build; with R6's own sources: docs/p1/RINGS-R8.md)
+  pass  L1 stations, after, FEEDBACK 0.30: -0.00 to 0.01 dB from R6's levels (-0.5 to +0.5)
+  pass  L1 stations, after, FEEDBACK 0.55: -0.03 to 0.03 dB from R6's levels (-0.5 to +0.5)
+  pass  L1 stations, after, FEEDBACK 0.80: -0.22 to 0.02 dB from R6's levels (-0.5 to +0.5)
+  pass  L1 stations, after, FEEDBACK 1.00: -1.20 to -0.06 dB from R6's levels (-2.0 to +0.5)
+  pass  L1 stations, half and half, FEEDBACK 0.30: -0.00 to 0.00 dB from R6's levels (-0.5 to +0.5)
+  pass  L1 stations, half and half, FEEDBACK 0.55: -0.03 to -0.00 dB from R6's levels (-0.5 to +0.5)
+  pass  L1 stations, half and half, FEEDBACK 0.80: -0.40 to -0.02 dB from R6's levels (-0.5 to +0.5)
+  pass  L1 stations, half and half, FEEDBACK 1.00: -1.57 to -0.05 dB from R6's levels (-2.0 to +0.5)
+  pass  L2 after: 1, 3 and 6 s after a station stops, FEEDBACK 0.55, 0.8, 1.0: within 0.47 dB of R6's levels (1.5)
+  pass  L2 after, sympathetic at FEEDBACK 1.0: 1, 3 and 6 s after a station stops, FEEDBACK 0.55, 0.8, 1.0: within 0.35 dB of R6's levels (1.5)
+  pass  L2 half and half: 1, 3 and 6 s after a station stops, FEEDBACK 0.55, 0.8, 1.0: within 1.26 dB of R6's levels (1.5)
+        (NOT MET, listed for the owner) L2 half and half, sympathetic at FEEDBACK 1.0: 1, 3 and 6 s after a station stops, FEEDBACK 0.55, 0.8, 1.0: within 3.68 dB of R6's levels (1.5)
+        (listed, R6's levels) L3 instead, COUPLE 0.4: the clip takes at most 1.52 dB off at LEVEL 0.5 (1.0), 22 % of samples beyond half the ceiling at most
+        (listed, R6's levels) L3 instead, COUPLE 1.0: the clip takes at most 2.97 dB off at LEVEL 0.5 (1.0), 71 % of samples beyond half the ceiling at most
+        (listed, R6's levels) L3 before, COUPLE 0.4: the clip takes at most 0.09 dB off at LEVEL 0.5 (1.0), 0 % of samples beyond half the ceiling at most
+        (listed, R6's levels) L3 before, COUPLE 1.0: the clip takes at most 0.11 dB off at LEVEL 0.5 (1.0), 0 % of samples beyond half the ceiling at most
+        (listed, R6's levels) L3 after, COUPLE 0.4: the clip takes at most 0.34 dB off at LEVEL 0.5 (1.0), 1 % of samples beyond half the ceiling at most
+        (listed, R6's levels) L3 after, COUPLE 1.0: the clip takes at most 2.95 dB off at LEVEL 0.5 (1.0), 96 % of samples beyond half the ceiling at most
+        (listed, R6's levels) L3 half and half, COUPLE 0.4: the clip takes at most 0.30 dB off at LEVEL 0.5 (1.0), 0 % of samples beyond half the ceiling at most
+        (listed, R6's levels) L3 half and half, COUPLE 1.0: the clip takes at most 2.29 dB off at LEVEL 0.5 (1.0), 100 % of samples beyond half the ceiling at most
+        (listed, R6's level, on purpose) L3 instead, COUPLE 0.4: the clip takes at most 1.52 dB off at LEVEL 0.5 (1.0), 22 % of samples beyond half the ceiling at most
+        (listed, R6's level, on purpose) L3 instead, COUPLE 1.0: the clip takes at most 2.97 dB off at LEVEL 0.5 (1.0), 71 % of samples beyond half the ceiling at most
+  pass  L3 before, COUPLE 0.4: the clip takes at most 0.09 dB off at LEVEL 0.5 (1.0), 0 % of samples beyond half the ceiling at most
+  pass  L3 before, COUPLE 1.0: the clip takes at most 0.11 dB off at LEVEL 0.5 (1.0), 0 % of samples beyond half the ceiling at most
+  pass  L3 after, COUPLE 0.4: the clip takes at most 0.10 dB off at LEVEL 0.5 (1.0), 0 % of samples beyond half the ceiling at most
+  pass  L3 after, COUPLE 1.0: the clip takes at most 0.27 dB off at LEVEL 0.5 (1.0), 0 % of samples beyond half the ceiling at most
+  pass  L3 half and half, COUPLE 0.4: the clip takes at most 0.11 dB off at LEVEL 0.5 (1.0), 0 % of samples beyond half the ceiling at most
+  pass  L3 half and half, COUPLE 1.0: the clip takes at most 0.67 dB off at LEVEL 0.5 (1.0), 40 % of samples beyond half the ceiling at most
+        (listed, R6's levels) L4 after, FEEDBACK 0.8: in silence the largest change from one 20 s to the next 0.00 dB, loudest -28.3 dBFS RMS, -48.4 after 120 s
+        (listed, R6's levels) L4 half and half, FEEDBACK 0.8: in silence the largest change from one 20 s to the next 0.00 dB, loudest -26.0 dBFS RMS, -46.3 after 120 s
+        (listed, R6's levels) L4 after, FEEDBACK 1.0: in silence the largest change from one 20 s to the next 10.26 dB, loudest -13.8 dBFS RMS, -13.8 after 120 s
+        (listed, R6's levels) L4 half and half, FEEDBACK 1.0: in silence the largest change from one 20 s to the next 8.38 dB, loudest -4.2 dBFS RMS, -4.2 after 120 s
+  pass  L4 instead, FEEDBACK 0.8: in silence the largest change from one 20 s to the next 0.00 dB, loudest -157.9 dBFS RMS, -172.0 after 120 s (no growth)
+  pass  L4 before, FEEDBACK 0.8: in silence the largest change from one 20 s to the next 0.00 dB, loudest -24.5 dBFS RMS, -50.5 after 120 s (no growth)
+  pass  L4 after, FEEDBACK 0.8: in silence the largest change from one 20 s to the next 0.00 dB, loudest -28.3 dBFS RMS, -48.4 after 120 s (no growth)
+  pass  L4 half and half, FEEDBACK 0.8: in silence the largest change from one 20 s to the next 0.00 dB, loudest -26.0 dBFS RMS, -46.3 after 120 s (no growth)
+  pass  L4 instead, FEEDBACK 1.0: in silence the largest change from one 20 s to the next 8.66 dB, loudest -26.4 dBFS RMS, -27.9 after 120 s (goes on by itself, on purpose: at most -8 dBFS)
+  pass  L4 before, FEEDBACK 1.0: in silence the largest change from one 20 s to the next 2.72 dB, loudest -14.1 dBFS RMS, -14.2 after 120 s (goes on by itself, on purpose: at most -8 dBFS)
+  pass  L4 after, FEEDBACK 1.0: in silence the largest change from one 20 s to the next 10.12 dB, loudest -16.5 dBFS RMS, -16.5 after 120 s (goes on by itself, on purpose: at most -8 dBFS)
+  pass  L4 half and half, FEEDBACK 1.0: in silence the largest change from one 20 s to the next 8.15 dB, loudest -8.5 dBFS RMS, -8.5 after 120 s (goes on by itself, on purpose: at most -8 dBFS)
+27 checks, 0 failed

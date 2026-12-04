@@ -1,0 +1,4 @@
+Scratch comparison of the two source trees, sample by sample (44.1, 48, 96 kHz; places, models with switches, centres, nothing or upstream's own pluck): R8's engine with the LAB at "As at R6" against the engine of 0f2633a (R6 plus the approved resampler change):
+90 cases, 0 differ
+and R8's engine as it plays DISSOLVE off, alone and before the resonator, switching among them, against the same:
+18 cases, 0 differ

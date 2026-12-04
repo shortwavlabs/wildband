@@ -28,6 +28,15 @@ public:
 
     /** Audio thread only: always fills n samples; silence while nothing is playing. Wait-free. */
     void read (float* left, float* right, int n) noexcept;
+    /** The plug-in's PANIC, from any thread, the audio thread included: from now on read() delivers silence, whatever
+        is playing or buffered, and no tuner static, until unhush() answers it after the revocation that stopped the
+        receiver; then whatever is still fading is cut, and only a station asked for after that is heard. Wait-free.
+        The standalone never calls it. docs/p1/PANIC-FIX.md, tools/panic_interleavings.py */
+    void hush() noexcept { hushes.fetch_add (1); }
+    /** How many hush() calls so far: read just before the revocation that answers them. */
+    int hushCount() const noexcept { return hushes.load(); }
+    /** Any non-audio thread, after that revocation: the first `answered` hushes may end, once what was playing has faded. */
+    void unhush (int answered) noexcept { int r = released.load(); while (r < answered && ! released.compare_exchange_weak (r, answered)) {} }
 
     State state() const noexcept;
     juce::String detail() const;                 // codec and station on success, the reason on failure
@@ -66,6 +75,7 @@ private:
     juce::WebInputStream* activeStream = nullptr;
 
     std::atomic<int> gen { 0 };                      // bumped by tune() / setOutputRate()
+    std::atomic<int> hushes { 0 }, released { 0 };   // hush() calls, and how many of them a revocation has answered
     std::atomic<int> sessionGen { -1 };              // generation the receiver thread is now decoding
     std::atomic<int> ackGen { -1 };                  // generation the audio thread has flushed for
     std::atomic<double> rate { 48000.0 };
@@ -83,6 +93,7 @@ private:
     bool playing = false, playedThisGen = false;
     int playedGen = -1;                              // newest generation that has actually played
     float gain = 0.0f;
+    int quietThrough = 0;                            // hushes whose silence has ended
 };
 
 } // namespace wildband

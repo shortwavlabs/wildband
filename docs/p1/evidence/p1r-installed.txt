@@ -1,0 +1,144 @@
+P1-R, part A of the host procedure: the candidate installed for development, 2026-12-01 (owner's authorization of the same day). Every command from inside the candidate's folder, with its own tools and fixtures; nothing was rebuilt.
+
+== Before
+hosts: none running; no process had either installed bundle open; no system-wide copy
+candidate: 98 of 98 digests (SHA256SUMS itself sha256 b347dc8d033798cc81ea0d16bf66e4d7ee13e54bf22c06050a43521f55deea8e), commit 9a1bb1389d9c7bb1a4322e7e0a6ecc8e4b78ca21; AU and VST3: codesign --verify --deep --strict valid (ad hoc), com.shortwavlabs.wildband.plugin 0.0.1, aumu Wldb SwLb, the commit in BUILD.txt and in the executable
+rollback (auditions/w3-final): 82 of 82 digests, signatures valid, identical to what was installed (AU 7168dce850c633be..., VST3 a5ffbce49bf9c82f..., commit 7cb9a55)
+
+== Installed
+the two older bundles moved with the trash command (not looked up there); ditto of the candidate's two; diff -rq against the candidate: no difference; codesign --verify --deep --strict: valid
+AU (installed, ~/Library/Audio/Plug-Ins):
+    commit 9a1bb1389d9c7bb1a4322e7e0a6ecc8e4b78ca21
+    configuration Release
+    toolchain AppleClang 21.0.0.21000401, macOS 12.0, arm64
+    juce d60b7a78030661574a615b586d9325ba7a7fa7dd
+    rings f4cfa7697095a28d292bff758beb51deb49b5a86 stmlib e3bd7c9cc00e4364166f9905c0509b6ffd0535ec
+    sha256 cd137ffb7ddc7e1719140741c301d07f91308ad263bf479beb9fec663bf99a31
+    MATCHES the build
+--
+VST3 (installed, ~/Library/Audio/Plug-Ins):
+    commit 9a1bb1389d9c7bb1a4322e7e0a6ecc8e4b78ca21
+    configuration Release
+    toolchain AppleClang 21.0.0.21000401, macOS 12.0, arm64
+    juce d60b7a78030661574a615b586d9325ba7a7fa7dd
+    rings f4cfa7697095a28d292bff758beb51deb49b5a86 stmlib e3bd7c9cc00e4364166f9905c0509b6ffd0535ec
+    sha256 45bf8c83144ee5c594988ce62191bda3a27e4be7d06837c68650d73f87948b19
+    MATCHES the build
+
+== auval -strict -v aumu Wldb SwLb (the process had ~/Library/Audio/Plug-Ins/Components/WILDBAND.component mapped, not the copy in the Trash)
+  10 * * PASS
+   1 AU VALIDATION SUCCEEDED.
+   1 Component Version: 0.0.1 (0x1)
+
+== RECEIVE against the installed AU (run_plugin_lifecycle_check.sh build)
+38 checks, 0 failed
+52 checks, 0 failed
+AudioUnit validation (auval), RX-21: it runs no message loop, so the plugin's timer never fires there; zero below proves nothing about the network (PR #17 positive control)
+  pass  RX-21 auval: AU VALIDATION SUCCEEDED
+  pass  RX-21 auval opened 0 connections to the counting server
+  pass  RX-21 no remote TCP connection seen from the auval process (netstat, sampled every 0.2 s)
+
+== headless check of the installed plug-ins (AU found through the registry; then both by their installed paths); state; latency tool
+104 checks, 0 failed
+104 checks, 0 failed
+14 checks, 0 failed (state)
+latency_onsets.py --self-test: pass
+  pass  RP-05 at 48.0 kHz, blocks of 32, the host is told 24 samples
+  pass  RP-05 at 48.0 kHz, blocks of 1024, the host is told 24 samples
+  pass  RP-05 at 44.1 kHz, blocks of 32, the host is told 102 samples
+  pass  RP-05 at 44.1 kHz, blocks of 1024, the host is told 102 samples
+  pass  RP-05 at 88.2 kHz, blocks of 32, the host is told 191 samples
+  pass  RP-05 at 88.2 kHz, blocks of 1024, the host is told 191 samples
+  pass  RP-05 at 96.0 kHz, blocks of 32, the host is told 208 samples
+  pass  RP-05 at 96.0 kHz, blocks of 1024, the host is told 208 samples
+  pass  RP-05 at 192.0 kHz, blocks of 32, the host is told 416 samples
+  pass  RP-05 at 192.0 kHz, blocks of 1024, the host is told 416 samples
+  pass  RP-05 at 48.0 kHz, blocks of 32, the host is told 24 samples
+  pass  RP-05 at 48.0 kHz, blocks of 1024, the host is told 24 samples
+  pass  RP-05 after 3 s of automation of every parameter at 44.1 kHz the reported latency has not moved (102 samples)
+  pass  RP-05 after 3 s of automation of every parameter at 48.0 kHz the reported latency has not moved (24 samples)
+  pass  RP-05 after 3 s of automation of every parameter at 96.0 kHz the reported latency has not moved (208 samples)
+  pass  RP-05 at 48.0 kHz, blocks of 32, the host is told 24 samples
+  pass  RP-05 at 48.0 kHz, blocks of 1024, the host is told 24 samples
+  pass  RP-05 at 44.1 kHz, blocks of 32, the host is told 102 samples
+  pass  RP-05 at 44.1 kHz, blocks of 1024, the host is told 102 samples
+  pass  RP-05 at 88.2 kHz, blocks of 32, the host is told 191 samples
+  pass  RP-05 at 88.2 kHz, blocks of 1024, the host is told 191 samples
+  pass  RP-05 at 96.0 kHz, blocks of 32, the host is told 208 samples
+  pass  RP-05 at 96.0 kHz, blocks of 1024, the host is told 208 samples
+  pass  RP-05 at 192.0 kHz, blocks of 32, the host is told 416 samples
+  pass  RP-05 at 192.0 kHz, blocks of 1024, the host is told 416 samples
+  pass  RP-05 at 48.0 kHz, blocks of 32, the host is told 24 samples
+  pass  RP-05 at 48.0 kHz, blocks of 1024, the host is told 24 samples
+  pass  RP-05 after 3 s of automation of every parameter at 44.1 kHz the reported latency has not moved (102 samples)
+  pass  RP-05 after 3 s of automation of every parameter at 48.0 kHz the reported latency has not moved (24 samples)
+  pass  RP-05 after 3 s of automation of every parameter at 96.0 kHz the reported latency has not moved (208 samples)
+
+== the DEPTH strip and the selectors in the final window
+First run, started from a shell (which app was in front was not recorded): 33 checks, 4 failed - the four selectors; the 29 others pass:
+  FAIL  each of DISSOLVE's five places, chosen from its menu (5 wrong)
+  FAIL  FEEDBACK: damps the strings, and back
+  FAIL  DRIFT: a movement, and back
+  FAIL  the model: the third, and back to the first
+Second run, the same unmodified program started as an app (open -n -W), the app in front recorded every half second: wildband_depth_check in 61 of 64 samples, from its start to its end. 33 checks, 0 failed. (JUCE closes a pop-up menu when its app is not in front; that the first run's was not is inferred, not seen.)
+window content 980 x 672, patch bay 12 420 956 240
+control: a button and a knob respond to the harness's mouse
+1. selecting each control cable with the mouse
+  pass  click the cable into PITCH: selected, strip visible: "DEPTH  ROOM HITS > PITCH" at 100 %
+  pass  click the cable into SHAPE: selected, strip visible: "DEPTH  ROOM BRIGHT > SHAPE" at 100 %
+  pass  click the cable into TONE: selected, strip visible: "DEPTH  RADIO LEVEL > TONE" at 100 %
+  pass  click the cable into STRIKE: selected, strip visible: "DEPTH  RADIO HITS > STRIKE" at 100 %
+  pass  click the cable into DRIFT: selected, strip visible: "DEPTH  RADIO LEVEL > DRIFT" at 100 %
+  pass  click the cable into FEEDBACK: selected, strip visible: "DEPTH  ROOM LEVEL > FEEDBACK" at 100 %
+2. the box on the cable (the badge)
+  ....  badge centre is over: patch bay; badge size 46 x 16
+  ....  after clicking the badge: selected the same cable
+  ....  clicking the badge: changes nothing
+  ....  dragging the badge sideways: changes nothing
+  ....  dragging the badge up: changes nothing
+  ....  double-clicking the badge: changes nothing
+  pass  pressing a selected cable's badge keeps that cable selected (0 of 6 selected another:)
+3. the DEPTH strip
+  ....  strip: route label 12 386 250 26, slider 266 386 698 26, of which track 616 px for 200 steps, value box 640 2 58 22
+  ....  distance from the badge to the slider: 226 px; from the click on the cable: 237 px
+  ....  route text width 155 px in a 250 px label
+  ....  hit test at 586, 399: DEPTH slider
+  ....  hit test at 891, 399: DEPTH slider
+  ....  hit test at 281, 399: DEPTH slider
+  pass  drag the thumb from +100 to +50: graph 50 %, published to the audio thread 50 % (aimed at 50)
+  pass  drag on to 0: graph 0 %, published to the audio thread 0 % (aimed at 0)
+  pass  drag on to -75: graph -75 %, published to the audio thread -75 % (aimed at -75)
+  pass  all depths now: IN=100 PITCH=100 SHAPE=100 TONE=-75 STRIKE=100 DRIFT=100 FEEDBACK=100 
+  pass  every other cable still at +100 %
+  pass  a click on the track jumps there: graph 30 %, published to the audio thread 30 % (aimed at 30)
+  pass  a double-click on the slider returns to 0: graph 0 %, published to the audio thread 0 % (aimed at 0)
+  ....  value box hit test: DEPTH value box
+  pass  one click on the value box opens it for typing
+  pass  typing -40: graph -40 %, published to the audio thread -40 % (aimed at -40)
+4. deselecting and switching
+  pass  a click on empty space deselects and hides the strip
+  pass  another cable shows its own value (100 %)
+  pass  back to the first: its value is kept (-40 %)
+  pass  clicking an occupied input socket selects its cable
+  ....  selecting the audio cable: strip hidden, hint "Audio cables have no depth. Select a round (control) cable."
+5. at other window sizes
+  ....  860 x 632: track 496 px, value box 58 px, route label 250 px
+  pass     the DEPTH track is at least 200 px (one per step)
+  pass     the longest route name fits its label
+  pass     drag end to end reaches -100 %
+  ....  980 x 672: track 616 px, value box 58 px, route label 250 px
+  pass     the DEPTH track is at least 200 px (one per step)
+  pass     the longest route name fits its label
+  pass     drag end to end reaches -100 %
+  ....  1600 x 1000: track 1236 px, value box 58 px, route label 250 px
+  pass     the DEPTH track is at least 200 px (one per step)
+  pass     the longest route name fits its label
+  pass     drag end to end reaches -100 %
+6. the selectors (docs/p1/RINGS-R8.md), with the mouse
+  pass  each of DISSOLVE's five places, chosen from its menu (0 wrong)
+  pass  FEEDBACK: damps the strings, and back
+  pass  DRIFT: a movement, and back
+  pass  the model: the third, and back to the first
+33 checks, 0 failed
+
+== After: the candidate's folder whole (98 digests)

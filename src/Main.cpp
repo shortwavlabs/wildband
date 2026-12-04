@@ -12,6 +12,7 @@
 #include "BuildIdentity.h"
 #include "Engine.h"
 #include "Instrument.h"
+#include "InstrumentUI.h"
 #include "MicPermission.h"
 #include "Radio.h"
 
@@ -22,279 +23,22 @@
 namespace
 {
 using namespace wildband;
-
-const juce::Colour kOrange (0xffF59E0B), kRadio (0xff38BDF8), kRoom (0xff34D399), kLocal (0xff9CA3AF), kPanel (0xff1C1917), kBack (0xff0C0A09), kText (0xffE7E5E4);
-juce::Colour moduleColour (int module) { return module == kModRadio ? kRadio : module == kModRoom ? kRoom : module == kModLocal ? kLocal : kOrange; }
+using namespace wildband::ui;
 
 bool roomAtStart = false;   // --room (test aid)
 juce::String statusLogPath; // --log=FILE (test aid): one status line every 5 s
 // Settings profile. This build keeps its settings in "WILDBAND-<profile>.settings", NOT in the "WILDBAND.settings" file
 // the four earlier audition builds share, so playing with one can no longer change what another one starts with.
 // --profile=NAME picks another profile (e.g. one per comparison). A new profile starts as a copy of the shared file.
-juce::String settingsProfile = "integration";
+// An audition build that must not touch the owner's working profile is built with its own name (-DWILDBAND_PROFILE=...).
+#ifndef WILDBAND_PROFILE
+ #define WILDBAND_PROFILE "integration"
+#endif
+juce::String settingsProfile = WILDBAND_PROFILE;
 constexpr int kDefaultHeight = 672, kMinHeight = 632;     // of the window's content
 bool navTest = false;       // --nav-test (test aid): NEXT at 12 s, five quick NEXTs at 22 s, PREVIOUS at 32 s
 bool switchTest = false;    // --switch-test (test aid): move the output to the built-in speakers and back while playing
 
-// ---------------------------------------------------------------------------------------------------------------------
-struct Look final : juce::LookAndFeel_V4
-{
-    /** The DEPTH slider: a track with a centre mark, filled from the centre toward the thumb. */
-    void drawLinearSlider (juce::Graphics& g, int x, int y, int w, int h, float pos, float minPos, float maxPos, juce::Slider::SliderStyle style, juce::Slider& s) override
-    {
-        if (! s.getProperties().contains ("bipolar")) return LookAndFeel_V4::drawLinearSlider (g, x, y, w, h, pos, minPos, maxPos, style, s);
-        const float midY = (float) y + (float) h * 0.5f, centre = (float) x + (float) w * 0.5f;
-        g.setColour (kPanel.brighter (0.5f));
-        g.fillRoundedRectangle ((float) x, midY - 3.0f, (float) w, 6.0f, 3.0f);
-        g.setColour (pos >= centre ? kOrange : kRadio);                       // also told apart by side and by the signed number
-        g.fillRect (juce::Rectangle<float>::leftTopRightBottom (juce::jmin (pos, centre), midY - 3.0f, juce::jmax (pos, centre), midY + 3.0f));
-        g.setColour (kText);
-        g.fillRect (centre - 1.0f, midY - 9.0f, 2.0f, 18.0f);
-        g.fillEllipse (juce::Rectangle<float> (14.0f, 14.0f).withCentre ({ pos, midY }));
-    }
-
-    juce::Image knobStrip;   // optional Blender-rendered filmstrip (vertical, square frames), used by the TUNE knob
-
-    void drawRotarySlider (juce::Graphics& g, int x, int y, int w, int h, float pos, float a0, float a1, juce::Slider& s) override
-    {
-        const auto area = juce::Rectangle<int> (x, y, w, h).toFloat().reduced (6.0f);
-        const float size = juce::jmin (area.getWidth(), area.getHeight()), radius = size * 0.5f, angle = a0 + pos * (a1 - a0);
-        const auto centre = area.getCentre();
-        if (knobStrip.isValid() && s.getProperties().contains ("rendered"))
-        {
-            const int frame = knobStrip.getWidth(), frames = knobStrip.getHeight() / frame;
-            const int index = juce::jlimit (0, frames - 1, juce::roundToInt (pos * (float) (frames - 1)));
-            g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
-            g.drawImage (knobStrip, juce::roundToInt (centre.x - radius), juce::roundToInt (centre.y - radius), juce::roundToInt (size), juce::roundToInt (size),
-                         0, index * frame, frame, frame);
-            return;
-        }
-        g.setColour (kPanel.brighter (0.25f));
-        g.fillEllipse (juce::Rectangle<float> (size, size).withCentre (centre).reduced (5.0f));
-        juce::Path track, value;
-        track.addCentredArc (centre.x, centre.y, radius - 2, radius - 2, 0, a0, a1, true);
-        value.addCentredArc (centre.x, centre.y, radius - 2, radius - 2, 0, a0, angle, true);
-        g.setColour (kPanel.brighter (0.5f));
-        g.strokePath (track, juce::PathStrokeType (3.0f));
-        g.setColour (s.hasKeyboardFocus (false) || s.getProperties().contains ("learn") ? juce::Colours::white : kOrange);
-        g.strokePath (value, juce::PathStrokeType (3.0f));
-        g.drawLine ({ centre.getPointOnCircumference (radius * 0.3f, angle), centre.getPointOnCircumference (radius - 8.0f, angle) }, 3.0f);
-    }
-};
-
-/** The TUNE dial: station arcs, clean zones and the needle. It shows where the knob is, not a radio frequency. */
-struct StationDial final : juce::Component
-{
-    std::function<void (int)> onPick;        // a station's cell was clicked
-    void mouseDown (const juce::MouseEvent& e) override
-    {
-        if (onPick) onPick (juce::jlimit (0, kNumStations - 1, (int) ((float) e.x / (float) juce::jmax (1, getWidth()) * kNumStations)));
-    }
-    std::array<Station, kNumStations> stations;
-    float tune = 0;
-    int tuned = 0;
-    Radio::State state = Radio::State::Idle;
-
-    void paint (juce::Graphics& g) override
-    {
-        const auto area = getLocalBounds().toFloat().reduced (2.0f);
-        g.setColour (kPanel);
-        g.fillRoundedRectangle (area, 6.0f);
-        const float slot = area.getWidth() / kNumStations;
-        for (int i = 0; i < kNumStations; ++i)
-        {
-            const auto cell = juce::Rectangle<float> (area.getX() + slot * (float) i, area.getY(), slot, area.getHeight());
-            const auto clean = cell.withSizeKeepingCentre (slot * 0.4f, cell.getHeight()).removeFromBottom (8.0f);
-            g.setColour (i == tuned ? kRadio.withAlpha (state == Radio::State::Playing ? 1.0f : 0.45f) : kPanel.brighter (0.5f));
-            g.fillRect (clean);                                             // the clean-reception zone of each arc
-            g.setColour (i == tuned ? kText : kText.withAlpha (0.5f));
-            g.setFont (12.0f);
-            g.drawFittedText (stations[(size_t) i].name, cell.reduced (4.0f, 2.0f).withTrimmedBottom (10.0f).toNearestInt(), juce::Justification::centred, 2);
-            g.setColour (kBack);
-            g.drawVerticalLine (juce::roundToInt (cell.getRight()), area.getY(), area.getBottom());
-        }
-        g.setColour (kOrange);
-        g.fillRect (area.getX() + tune * area.getWidth() - 1.5f, area.getY(), 3.0f, area.getHeight());
-    }
-};
-
-/** Outputs along the top, resonator inputs along the bottom, cables in between. Drag from an output to an input to
-    patch; drag a cable off its input to move it, or drop it in space to pull it out. All edits go through Graph. */
-struct PatchBay final : juce::Component, juce::SettableTooltipClient
-{
-    Graph graph = Graph::defaultPatch();
-    int selected = -1;                             // input port of the selected cable (an input has at most one), or -1
-    std::function<void()> onChange, onSelect;
-    std::function<void (const juce::String&)> onMessage;
-    std::function<float (int port)> valueOf;      // live 0..1 value of an output port
-
-    juce::Point<float> socket (int port) const
-    {
-        const bool out = port < kFirstInput;
-        const int index = out ? port : port - kFirstInput, count = out ? kFirstInput : kNumInputs;
-        return { (float) getWidth() * ((float) index + 0.5f) / (float) count, out ? 52.0f : (float) getHeight() - 44.0f };
-    }
-    int socketAt (juce::Point<float> p) const
-    {
-        for (int i = 0; i < kNumPorts; ++i) if (socket (i).getDistanceFrom (p) < 22.0f) return i;
-        return -1;
-    }
-    /** Where a cable's signed amount is drawn, if it is: on the selected control cable, and on any not at the default. */
-    juce::Rectangle<float> badge (int input) const
-    {
-        const int from = graph.cableInto (input);
-        if (from < 0 || ports[from].type == PortType::Audio || (input != selected && std::abs (graph.depthInto (input) - 1.0f) <= 0.005f)) return {};
-        const auto path = cable (socket (from), socket (input));
-        return juce::Rectangle<float> (46.0f, 16.0f).withCentre (path.getPointAlongPath (path.getLength() * 0.55f));
-    }
-    /** The cable under `p` (as its input port), or -1. A badge belongs to its own cable, whatever crosses under it. */
-    int cableAt (juce::Point<float> p) const
-    {
-        if (selected >= 0 && badge (selected).contains (p)) return selected;
-        for (int i = graph.size(); --i >= 0;) if (badge (graph[i].to).contains (p)) return graph[i].to;
-        for (int i = graph.size(); --i >= 0;)
-        {
-            juce::Point<float> nearest;
-            cable (socket (graph[i].from), socket (graph[i].to)).getNearestPoint (p, nearest);
-            if (nearest.getDistanceFrom (p) < 10.0f) return graph[i].to;
-        }
-        return -1;
-    }
-    void select (int input)
-    {
-        if (input >= 0 && graph.cableInto (input) < 0) input = -1;
-        selected = input;
-        if (onSelect) onSelect();
-        repaint();
-    }
-    static juce::Path cable (juce::Point<float> a, juce::Point<float> b)
-    {
-        juce::Path p;
-        const float sag = 30.0f + 0.12f * std::abs (a.x - b.x);
-        p.startNewSubPath (a);
-        p.cubicTo (a.x, a.y + sag, b.x, b.y - sag * 0.4f, b.x, b.y);
-        return p;
-    }
-
-    void paint (juce::Graphics& g) override
-    {
-        g.setColour (kPanel);
-        g.fillRoundedRectangle (getLocalBounds().toFloat(), 6.0f);
-        g.setFont (11.0f);
-        for (int i = 0; i < kNumPorts; ++i)
-        {
-            const auto& spec = ports[i];
-            const auto p = socket (i);
-            const auto colour = moduleColour (spec.module);
-            const bool out = i < kFirstInput;
-            ConnectError verdict = ConnectError::None;
-            if (dragFrom >= 0 && ! out) verdict = graph.check (dragFrom, i);
-            const bool offered = dragFrom >= 0 && ! out && (verdict == ConnectError::None || verdict == ConnectError::FanIn);
-            const float dim = dragFrom >= 0 && ! out && ! offered ? 0.25f : 1.0f;
-            const auto ring = juce::Rectangle<float> (26.0f, 26.0f).withCentre (p);
-            if (out) { g.setColour (colour.withAlpha (0.15f + 0.6f * valueOf (i))); spec.type == PortType::Audio ? g.fillRect (ring.expanded (4.0f)) : g.fillEllipse (ring.expanded (4.0f)); }
-            g.setColour (kBack);
-            spec.type == PortType::Audio ? g.fillRect (ring) : g.fillEllipse (ring);                   // audio sockets are square, control round
-            g.setColour ((offered ? juce::Colours::white : colour).withAlpha (dim));
-            spec.type == PortType::Audio ? g.drawRect (ring, offered && i == hover ? 4.0f : 2.0f) : g.drawEllipse (ring, offered && i == hover ? 4.0f : 2.0f);
-            g.setColour (kText.withAlpha (dim));
-            g.drawText (spec.label, juce::Rectangle<float> (80.0f, 14.0f).withCentre ({ p.x, out ? p.y - 24.0f : p.y + 24.0f }), juce::Justification::centred);
-            if (i == 0 || ports[i - 1].module != spec.module)
-            {
-                g.setColour (colour);
-                g.drawText (moduleNames[spec.module], juce::Rectangle<float> (120.0f, 14.0f).withPosition (p.x - 14.0f, out ? 4.0f : (float) getHeight() - 16.0f), juce::Justification::left);
-            }
-        }
-        for (int i = 0; i < graph.size(); ++i)
-        {
-            const auto c = graph[i];
-            const bool audio = ports[c.from].type == PortType::Audio;
-            const float amount = std::abs (c.depth), v = valueOf (c.from) * amount;          // a cable at depth 0 carries nothing and looks it
-            const auto path = cable (socket (c.from), socket (c.to));
-            const juce::PathStrokeType stroke ((audio ? 5.0f : 2.0f + 1.5f * amount) + 3.0f * v, juce::PathStrokeType::curved, juce::PathStrokeType::rounded);
-            juce::Path drawn;
-            if (c.depth < 0.0f) { const float dashes[] = { 9.0f, 7.0f }; stroke.createDashedStroke (drawn, path, dashes, 2); }   // inverted cables are dashed
-            else stroke.createStrokedPath (drawn, path);
-            if (c.to == selected)
-            {
-                g.setColour (juce::Colours::white.withAlpha (0.9f));
-                g.strokePath (path, juce::PathStrokeType (stroke.getStrokeThickness() + 5.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-            }
-            g.setColour (moduleColour (ports[c.from].module).withAlpha (0.3f + 0.25f * amount + 0.45f * v));
-            g.fillPath (drawn);
-            if (const auto box = badge (c.to); ! box.isEmpty())                  // signed amount
-            {
-                const auto text = (c.depth > 0.0f ? "+" : "") + juce::String (juce::roundToInt (c.depth * 100.0f)) + " %";
-                g.setColour (kBack.withAlpha (0.85f));
-                g.fillRoundedRectangle (box, 4.0f);
-                g.setColour (c.to == selected ? juce::Colours::white : kText.withAlpha (0.8f));
-                g.setFont (11.0f);
-                g.drawText (text, box, juce::Justification::centred);
-            }
-        }
-        if (dragFrom >= 0)
-        {
-            g.setColour (juce::Colours::white.withAlpha (0.8f));
-            g.strokePath (cable (socket (dragFrom), dragAt), juce::PathStrokeType (3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-        }
-    }
-
-    // Click a cable (or an occupied input) to select it for the DEPTH control. Drag from an output to patch. Drag a
-    // cable off its input to move it - it keeps its depth - or drop it in space to pull it out.
-    void mouseDown (const juce::MouseEvent& e) override
-    {
-        pressAt = dragAt = e.position;
-        pendingInput = -1;
-        const int port = socketAt (e.position);
-        if (port < 0) return select (cableAt (e.position));                    // a cable, or empty space (deselects)
-        if (port < kFirstInput) { dragFrom = port; dragDepth = 1.0f; }
-        else if (graph.cableInto (port) >= 0) pendingInput = port;             // decided on release: click selects, drag picks up
-        repaint();
-    }
-    void mouseDrag (const juce::MouseEvent& e) override
-    {
-        if (pendingInput >= 0 && e.position.getDistanceFrom (pressAt) > 6.0f)  // it is a drag: pick the cable up by its input end
-        {
-            dragFrom = graph.cableInto (pendingInput);
-            dragDepth = graph.depthInto (pendingInput);
-            graph.disconnect (dragFrom, pendingInput);
-            pendingInput = -1;
-            select (-1);
-            changed();
-        }
-        dragAt = e.position;
-        hover = socketAt (e.position);
-        repaint();
-    }
-    void mouseUp (const juce::MouseEvent& e) override
-    {
-        if (pendingInput >= 0) { const int input = pendingInput; pendingInput = -1; return select (input); }
-        if (dragFrom < 0) return;
-        if (const int to = socketAt (e.position); to >= 0 && to != dragFrom)
-        {
-            auto error = graph.check (dragFrom, to);
-            if (error == ConnectError::FanIn)                                  // the input is taken: the new cable replaces the old one
-            {
-                graph.disconnect (graph.cableInto (to), to);
-                error = graph.check (dragFrom, to);
-            }
-            if (error == ConnectError::None) graph.connect (dragFrom, to, dragDepth);
-            if (onMessage) onMessage (error == ConnectError::None ? juce::String (ports[dragFrom].id) + " -> " + ports[to].id : juce::String ("Not patched: ") + describe (error));
-            changed();
-            dragFrom = hover = -1;
-            return select (error == ConnectError::None ? to : -1);             // a new cable is selected, ready for DEPTH
-        }
-        dragFrom = hover = -1;
-        if (selected >= 0 && graph.cableInto (selected) < 0) select (-1);
-        repaint();
-    }
-
-private:
-    void changed() { if (onChange) onChange(); }
-    int dragFrom = -1, hover = -1, pendingInput = -1;
-    float dragDepth = 1.0f;
-    juce::Point<float> dragAt, pressAt;
-};
 
 // ---------------------------------------------------------------------------------------------------------------------
 class MainComponent final : public juce::Component, private juce::Timer
@@ -309,8 +53,9 @@ public:
         options.filenameSuffix = "settings";
         options.osxLibrarySubFolder = "Application Support";
         {
-            const auto mine = options.getDefaultFile(), shared = mine.getSiblingFile ("WILDBAND.settings");
-            if (! mine.existsAsFile() && shared.existsAsFile()) shared.copyFileTo (mine);    // first run: start from the owner's existing setup; the shared file itself is never written
+            const auto mine = options.getDefaultFile(), working = mine.getSiblingFile ("WILDBAND-integration.settings"), shared = mine.getSiblingFile ("WILDBAND.settings");
+            if (! mine.existsAsFile() && working.existsAsFile()) working.copyFileTo (mine);       // first run: start from the owner's existing setup; those files themselves are never written
+            else if (! mine.existsAsFile() && shared.existsAsFile()) shared.copyFileTo (mine);
         }
         settings.setStorageParameters (options);
         setLookAndFeel (&look);
@@ -324,7 +69,7 @@ public:
         {
             instrument.params[kTune] = dialCentre (station, kNumStations);
             wanted = tuned = station;
-            instrument.radio.tune (stations[(size_t) tuned].url);
+            instrument.tuneStation (stations[(size_t) tuned].url, true);
             urlEditor.setText (stations[(size_t) tuned].url, false);
         }
         for (int i = 0; i < kNumParams; ++i)
@@ -366,13 +111,28 @@ public:
         learn.onClick = [this] { if (! learn.getToggleState()) instrument.learnTarget = -1; };
         audioButton.setButtonText ("AUDIO...");
         audioButton.onClick = [this] { showAudioSettings(); };
-        labButton.setButtonText ("LAB");
-        labButton.setTooltip ("Temporary comparisons for listening tests. Not part of the instrument's panel.");
-        labButton.onClick = [this] { showLab(); };
-        addAndMakeVisible (labButton);
+        for (int i = 0; i < kNumModels; ++i) models.addItem (juce::String (modelNames[i]).toUpperCase(), i + 1);      // (names provisional)
+        models.setTooltip ("The resonator's model: PITCH = note, SHAPE = structure, TONE = brightness, FEEDBACK = decay, DRIFT = position");
+        models.setSelectedId (instrument.model.load() + 1, juce::dontSendNotification);
+        models.onChange = [this] { instrument.model = models.getSelectedId() - 1; settingsDirty = true; };
+        addAndMakeVisible (models);
+        auto offer = [this] (juce::ComboBox& box, const juce::String& what, const char* const* texts, int count, std::atomic<int>& value, const juce::String& tip)      // temporary controls (docs/p1/RINGS-R8.md)
+        {
+            for (int k = 0; k < count; ++k) box.addItem (what + ": " + texts[k], k + 1);
+            box.setSelectedId (value.load() + 1, juce::dontSendNotification);
+            box.onChange = [this, &box, &value] { value = box.getSelectedId() - 1; settingsDirty = true; };
+            box.setTooltip (tip);
+            addAndMakeVisible (box);
+        };
+        offer (places, "DISSOLVE", dissolveNames, kNumDissolves, instrument.dissolve, "Where DISSOLVE is (PITCH = time, SHAPE = echo to cloud, DRIFT = spray, FEEDBACK = regeneration, TONE = damping)");
+        offer (feedbackModes, "FEEDBACK", feedbackModeNames, kNumModes, instrument.decay, "In the sympathetic strings: they ring about 10 s wherever FEEDBACK is, as upstream; or FEEDBACK damps them. The damping is on their output: the strings' own decay is as it was");
+        offer (driftModes, "DRIFT", driftModeNames, kNumModes, instrument.drift, "In the resonator: a position that stays; or a movement around a fixed position, DRIFT being how wide and how fast");
         panicButton.setButtonText ("PANIC");
-        panicButton.setTooltip ("Silences the resonators at once");
-        panicButton.onClick = [this] { instrument.panic = true; };
+        panicButton.setTooltip ("Silences everything at once: the radio until a station is chosen, LOCAL until LOCAL is pressed, ROOM until it is turned on again");
+        panicButton.onClick = [this] { panic(); };
+        localButton.setButtonText ("LOCAL");
+        localButton.setTooltip ("Restarts LOCAL after PANIC, from the beginning. PANIC holds it until then; nothing else restarts it");
+        localButton.onClick = [this] { instrument.restartLocal(); };
         for (int i = 0; i < 2; ++i)
         {
             nav[(size_t) i].setTooltip (i == 0 ? "Previous station" : "Next station");
@@ -384,7 +144,7 @@ public:
         setUrl.onClick = [this] { applyUrl(); };
         urlEditor.onReturnKey = [this] { applyUrl(); };
         urlEditor.setTextToShowWhenEmpty ("stream address (http/https, MP3 or AAC)", kText.withAlpha (0.4f));
-        for (auto* c : std::initializer_list<juce::Component*> { &roomButton, &learn, &audioButton, &panicButton, &setUrl, &urlEditor, &dialView, &status, &hint, &patch, &title })
+        for (auto* c : std::initializer_list<juce::Component*> { &roomButton, &learn, &audioButton, &panicButton, &localButton, &setUrl, &urlEditor, &dialView, &status, &hint, &patch, &title })
             addAndMakeVisible (c);
         title.setText ("WILDBAND  P0", juce::dontSendNotification);
         title.setTooltip ("Build " WILDBAND_BUILD_COMMIT "\nSettings profile: " + settingsProfile + "  (WILDBAND-" + settingsProfile + ".settings)");
@@ -475,12 +235,21 @@ public:
         title.setBounds (top.removeFromLeft (170));
         panicButton.setBounds (top.removeFromRight (70));
         top.removeFromRight (6);
+        localButton.setBounds (top.removeFromRight (60));
+        top.removeFromRight (6);
         audioButton.setBounds (top.removeFromRight (80));
         top.removeFromRight (6);
-        labButton.setBounds (top.removeFromRight (56));
+        models.setBounds (top.removeFromRight (190));
         status.setBounds (top.reduced (8, 0));
 
-        area.removeFromTop (8);
+        area.removeFromTop (4);
+        auto choices = area.removeFromTop (24);
+        places.setBounds (choices.removeFromLeft (300));
+        choices.removeFromLeft (6);
+        feedbackModes.setBounds (choices.removeFromLeft (250));
+        choices.removeFromLeft (6);
+        driftModes.setBounds (choices.removeFromLeft (170));
+        area.removeFromTop (4);
         auto row = area.removeFromTop (190);
         auto tuneArea = row.removeFromLeft (190);
         names[kTune].setBounds (tuneArea.removeFromBottom (20));
@@ -526,6 +295,8 @@ private:
     // ---- periodic UI work: follow MIDI, drive the tuner, show state. Nothing here touches the audio thread.
     void timerCallback() override
     {
+        if (instrument.panicPending.exchange (false)) panic();      // CC 120, on the MIDI thread: before any station request
+        localButton.setEnabled (instrument.localHeld());
         pollRoom();
         if (++ticks == 4 && snapshotPath.isNotEmpty())   // --snapshot=FILE (test aid): draw the UI to a PNG and quit; audio is never opened
         {
@@ -576,7 +347,7 @@ private:
         const auto d = dial (instrument.params[kTune].load(), kNumStations);
         const auto now = juce::Time::getMillisecondCounter();
         if (d.station != wanted) { wanted = d.station; wantedSince = now; }
-        if (wanted != tuned && now - wantedSince > 250) { tuned = wanted; instrument.radio.tune (stations[(size_t) tuned].url); urlEditor.setText (stations[(size_t) tuned].url, false); settingsDirty = true; }
+        if (wanted != tuned && now - wantedSince > 250 && instrument.tuneStation (stations[(size_t) wanted].url, false)) { tuned = wanted; urlEditor.setText (stations[(size_t) tuned].url, false); settingsDirty = true; }
 
         // PREVIOUS / NEXT / presets from MIDI (the buttons and the dial strip call selectStation directly)
         if (const int steps = instrument.navSteps.exchange (0); steps != 0) selectStation (((tuned + steps) % kNumStations + kNumStations) % kNumStations);
@@ -599,8 +370,6 @@ private:
 
         juce::String text = juce::String (wanted != tuned ? "TUNING" : Radio::name (state)) + "  " + stations[(size_t) (wanted != tuned ? wanted : tuned)].name;
         if (instrument.engine.meterStatic.load() > 0.01f) text << "  |  static (synthesized)";
-        if (instrument.voice.load() != 0) text << "  |  LAB voice: " << labVoiceName (instrument.voice.load());
-        if (instrument.strikeResponse.load() != 0) text << "  |  LAB strike: " << (instrument.strikeResponse.load() == 1 ? "B Fast" : "C Organic");
         if (state == Radio::State::Playing || state == Radio::State::Buffering) text << "  |  " << instrument.radio.detail().upToFirstOccurrenceOf (" - ", false, false) << "  |  buffer " << juce::String (instrument.radio.bufferedSeconds(), 1) << " s";
         else if (instrument.radio.detail().isNotEmpty()) text << "  |  " << instrument.radio.detail();
         if (d.offCentre > 0.0f) text << "  |  off-centre " << juce::roundToInt (d.offCentre * 100.0f) << " %";
@@ -615,7 +384,7 @@ private:
             juce::String h;
             if (learn.getToggleState()) h = "Touch a knob on screen, then move a control on your controller.";
             else if (patch.graph.cableInto (kResAudioIn) < 0) h = "Nothing is patched into RESONATOR IN: drag a cable from an AUDIO output.";
-            else if (patch.graph.cableInto (kResAudioIn) == kLocalAudioOut) h = "LOCAL TEST SOURCE is playing. It is not live radio.";
+            else if (patch.graph.cableInto (kResAudioIn) == kLocalAudioOut) h = instrument.localHeld() ? "PANIC holds LOCAL: press LOCAL to restart it." : "LOCAL is playing. It is not live radio.";
             else if (roomMessage.isNotEmpty()) h = roomMessage;
             else h = "MIDI: " + juce::String (midiInputs) + " input(s), " + juce::String (instrument.midiEvents.load()) + " events";
             hint.setText (h, juce::dontSendNotification);
@@ -672,7 +441,7 @@ private:
     {
         instrument.params[kTune] = dialCentre (slot, kNumStations);
         wanted = tuned = slot;
-        instrument.radio.tune (stations[(size_t) slot].url);
+        instrument.tuneStation (stations[(size_t) slot].url, true);
         urlEditor.setText (stations[(size_t) slot].url, false);
         settingsDirty = true;
     }
@@ -682,39 +451,13 @@ private:
         selectStation (slot);
     }
 
-   #if WILDBAND_HAS_RINGS
-    static constexpr int kLabVoices = 6;
-   #else
-    static constexpr int kLabVoices = 3;
-   #endif
-    static juce::String labVoiceName (int voice)
+    /** PANIC (docs/p1/PANIC-INSTRUMENT.md, IR7): everything silent, each source held until its own gesture; ROOM off. */
+    void panic()
     {
-        static const char* names[] = { "Resonator", "Dissolve", "Dissolve > Resonator", "Rings modal", "Rings sympathetic", "Rings string" };
-        return names[juce::jlimit (0, 5, voice)];
+        instrument.panicStandalone();
+        roomButton.setToggleState (false, juce::dontSendNotification);
+        setRoom (false);
     }
-
-    /** LAB: alternatives the owner is comparing by ear. A menu, on purpose: nothing here has earned a place on the panel. */
-    void showLab()
-    {
-        juce::PopupMenu menu;
-        menu.addSectionHeader ("STRIKE response (how long the steady excitation stays backed off)");
-        static const char* responses[] = { "A  Held - existing: full for ~4.6 s, gone by ~14 s", "B  Fast - breathes between hits, gone in ~1.5 s", "C  Organic - swells in over ~0.6 s, eases out over ~8 s" };
-        for (int i = 0; i < 3; ++i) menu.addItem (100 + i, responses[i], true, instrument.strikeResponse.load() == i);
-        menu.addSeparator();
-        menu.addSectionHeader ("Voice experiment (same knobs and cables; see docs/p0/VOICE-RESEARCH.md)");
-        static const char* voices[] = { "Resonator - the instrument as it is", "Dissolve - rolling granular delay: PITCH = time, SHAPE = echo..cloud, DRIFT = spray, FEEDBACK = regeneration", "Dissolve -> Resonator - the grains strike the resonators" };
-        for (int i = 0; i < 3; ++i) menu.addItem (200 + i, voices[i], true, instrument.voice.load() == i);
-       #if WILDBAND_HAS_RINGS
-        static const char* ringsVoices[] = { "Rings: modal resonator - PITCH = note, SHAPE = structure, TONE = brightness, FEEDBACK = damping, DRIFT = position", "Rings: sympathetic strings", "Rings: inharmonic string" };
-        for (int i = 0; i < 3; ++i) menu.addItem (203 + i, ringsVoices[i], true, instrument.voice.load() == 3 + i);
-       #endif
-        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (labButton), [this] (int result)
-        {
-            if (result >= 200 && result < 206) { instrument.voice = result - 200; settingsDirty = true; flash (juce::String ("LAB voice: ") + labVoiceName (result - 200) + (result == 200 ? "" : " (experimental)")); }
-            if (result >= 100 && result < 103) { instrument.strikeResponse = result - 100; settingsDirty = true; flash (juce::String ("LAB: STRIKE response ") + "ABC"[result - 100]); }
-        });
-    }
-
     void flash (const juce::String& m) { hint.setText (m, juce::dontSendNotification); flashUntil = juce::Time::getMillisecondCounter() + 3000; }
 
     void applyUrl()
@@ -722,7 +465,7 @@ private:
         const auto url = urlEditor.getText().trim();
         if (! (url.startsWithIgnoreCase ("http://") || url.startsWithIgnoreCase ("https://"))) return flash ("A stream address starts with http:// or https://");
         stations[(size_t) tuned] = { juce::URL (url).getDomain(), url };
-        instrument.radio.tune (url);
+        instrument.tuneStation (url, true);
         settingsDirty = true;
     }
 
@@ -737,6 +480,7 @@ private:
         roomMessage.clear();
         roomDevice.clear();
         if (! on) return;
+        instrument.roomHeld = false;        // ROOM's own gesture ends PANIC's hold on it
 
         const auto helper = juce::File::getSpecialLocation (juce::File::currentApplicationFile).getSiblingFile ("WILDBAND Room.app");   // beside this app, not inside it
         roomSocket = std::make_unique<juce::DatagramSocket>();
@@ -913,22 +657,27 @@ private:
             if (p.containsKey (juce::String ("cc") + paramNames[i]))
             {
                 for (auto& c : instrument.ccMap) if (c.load() == i) c = -1;
-                if (const int cc = p.getIntValue (juce::String ("cc") + paramNames[i]); cc >= 0 && cc < 128) instrument.ccMap[(size_t) cc] = (int8_t) i;
+                if (const int cc = savedMidiNumber (p.getValue (juce::String ("cc") + paramNames[i]), 127, true); cc >= 0) instrument.ccMap[(size_t) cc] = (int8_t) i;     // MT-9
             }
         }
         for (int target = kNumParams; target < Instrument::kNumTargets; ++target)
         {
-            if (const int cc = p.getIntValue ("ccAction" + juce::String (target - kNumParams), -1); cc >= 0 && cc < 128) instrument.ccMap[(size_t) cc] = (int8_t) target;
-            if (const int note = p.getIntValue ("noteAction" + juce::String (target - kNumParams), -1); note >= 0 && note < 128) instrument.noteMap[(size_t) note] = (int8_t) target;
+            if (const int cc = savedMidiNumber (p.getValue ("ccAction" + juce::String (target - kNumParams)), 127, true); cc >= 0) instrument.ccMap[(size_t) cc] = (int8_t) target;
+            if (const int note = savedMidiNumber (p.getValue ("noteAction" + juce::String (target - kNumParams)), 127); note >= 0) instrument.noteMap[(size_t) note] = (int8_t) target;
         }
-        instrument.strikeResponse = juce::jlimit (0, 2, p.getIntValue ("labStrikeResponse", 0));
-        instrument.voice = p.getIntValue ("labVoice", 0);
-        if (instrument.voice.load() < 0 || instrument.voice.load() >= kLabVoices) instrument.voice = 0;   // e.g. a Rings voice saved by a build that had Rings
+        // Settings from before P1-R name the model and DISSOLVE's place in labVoice, which is left as it is, so that an older build still reads it. A file with
+        // nothing in it is a new instrument. FEEDBACK's and DRIFT's modes absent: as they always were. the LAB's keys (STRIKE's response among them) were comparisons: not read, and left as they are (docs/p1/RINGS-R8.md)
+        const auto before = fromLabVoice (p.getIntValue ("labVoice", 0));
+        const bool fresh = p.getAllProperties().size() == 0;
+        instrument.model = choiceOr (0, p.getIntValue ("model", before.model), kNumModels);
+        instrument.dissolve = choiceOr (0, p.getIntValue ("dissolve", fresh ? Controls::kPlayedDissolve : before.dissolve), kNumDissolves);
+        instrument.decay = choiceOr (0, p.getIntValue ("feedbackMode", 0), kNumModes);
+        instrument.drift = choiceOr (0, p.getIntValue ("driftMode", 0), kNumModes);
         instrument.params[kLevel] = juce::jmin (instrument.params[kLevel].load(), paramDefaults[kLevel]);   // never start loud
         // "cables" stays in P0's format so both builds can share one settings file; depths live under their own key
         if (p.containsKey ("cables")) patch.graph = loadPatch (p.getValue ("cables").toStdString(), p.getValue ("cableDepths").toStdString());
         wanted = tuned = dial (instrument.params[kTune].load(), kNumStations).station;
-        instrument.radio.tune (stations[(size_t) tuned].url);
+        instrument.tuneStation (stations[(size_t) tuned].url, true);
         urlEditor.setText (stations[(size_t) tuned].url, false);
     }
 
@@ -951,8 +700,10 @@ private:
             p.setValue ("ccAction" + juce::String (target - kNumParams), cc);
             p.setValue ("noteAction" + juce::String (target - kNumParams), note);
         }
-        p.setValue ("labStrikeResponse", instrument.strikeResponse.load());
-        p.setValue ("labVoice", instrument.voice.load());
+        p.setValue ("model", instrument.model.load());
+        p.setValue ("dissolve", instrument.dissolve.load());
+        p.setValue ("feedbackMode", instrument.decay.load());
+        p.setValue ("driftMode", instrument.drift.load());
         p.setValue ("cables", juce::String (savePatch (patch.graph)));
         p.setValue ("cableDepths", juce::String (savePatch (patch.graph, true)));
         if (auto xml = devices.createStateXml()) p.setValue ("audio", xml.get());
@@ -962,15 +713,20 @@ private:
     }
 
     // ---- --measure: real CoreAudio callback timing at several rates and buffer sizes, engine working hard
-    struct MeasureStep { double rate; int buffer; };
+    struct MeasureStep { double rate; int buffer, model, dissolve; bool switching; };      // switching: to the next model every second, so that a tail rings all the time (two engines)
     void beginMeasure()
     {
         instrument.params[kFeedback] = 0.85f; instrument.params[kDrift] = 0.7f; instrument.params[kCouple] = 0.8f;
-        for (double rate : { 44100.0, 48000.0, 96000.0 }) for (int buffer : { 32, 64, 128, 512 }) measureSteps.add ({ rate, buffer });
+        for (double rate : { 44100.0, 48000.0, 96000.0 }) for (int buffer : { 32, 64, 128, 512 }) measureSteps.add ({ rate, buffer, 1, 0, false });
+        for (double rate : { 48000.0, 96000.0 })      // RP-16
+        {
+            for (int model = 0; model < kNumModels; ++model) for (int dissolve : { 0, 4 }) measureSteps.add ({ rate, 32, model, dissolve, false });
+            for (int dissolve : { 0, 4 }) measureSteps.add ({ rate, 32, 0, dissolve, true });
+        }
         auto* device = devices.getCurrentAudioDevice();
         measureLog << "Device: " << (device != nullptr ? device->getName() : "none") << ", " << juce::SystemStats::getOperatingSystemName() << ", " << juce::SystemStats::getDeviceDescription()
                    << ", " << juce::Time::getCurrentTime().toISO8601 (true) << "\n\n"
-                   << "| rate | buffer (asked/got) | period ms | callbacks | mean us | p99.9 us | max us | max % of period | late callbacks | max host-time gap ms | radio underruns | reconnects | engine faults | radio LIVE % of window | mean radio level 0..1 | ROOM on % of window | mean room level 0..1 |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n";
+                   << "| model | DISSOLVE | rate | buffer (asked/got) | period ms | callbacks | mean us | p99.9 us | max us | max % of period | late callbacks | max host-time gap ms | radio underruns | reconnects | engine faults | radio LIVE % of window | mean radio level 0..1 | ROOM on % of window | mean room level 0..1 |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n";
         measureOriginal = devices.getAudioDeviceSetup();
         measureIndex = -1;
         measureNext = juce::Time::getMillisecondCounter() + 6000;      // let the stream start first
@@ -978,6 +734,7 @@ private:
     void stepMeasure()
     {
         const auto now = juce::Time::getMillisecondCounter();
+        if (measureIndex >= 0 && measureIndex < measureSteps.size() && measureSteps.getReference (measureIndex).switching) instrument.model = (int) (now / 1000) % kNumModels;
         if (! measureSettling)      // what the engine was actually fed during the window, sampled 30 times a second
         {
             ++measureTicks;
@@ -1004,7 +761,7 @@ private:
             const auto& step = measureSteps.getReference (measureIndex);
             const auto& perf = instrument.perf;
             const double fs = instrument.sampleRate.load(), period = fs > 0 ? 1000.0 * instrument.blockSize.load() / fs : 0, n = (double) juce::jmax<uint64_t> (1, perf.callbacks.load());
-            measureLog << "| " << step.rate << " (" << fs << ") | " << step.buffer << " / " << instrument.blockSize.load() << " | " << juce::String (period, 3) << " | " << (juce::int64) perf.callbacks.load()
+            measureLog << "| " << (step.switching ? "switched every second" : modelNames[step.model]) << " | " << dissolveNames[step.dissolve] << " | " << step.rate << " (" << fs << ") | " << step.buffer << " / " << instrument.blockSize.load() << " | " << juce::String (period, 3) << " | " << (juce::int64) perf.callbacks.load()
                        << " | " << juce::String (perf.sumUs.load() / n, 1) << " | " << juce::roundToInt (perf.percentileUs (0.999)) << " | " << juce::roundToInt (perf.maxUs.load())
                        << " | " << juce::String (period > 0 ? perf.maxUs.load() / (period * 10.0) : 0.0, 1) << " | " << (juce::int64) perf.lateCallbacks.load() << " | " << juce::String (perf.maxGapMs.load(), 2)
                        << " | " << instrument.radio.underruns.load() - underruns0 << " | " << instrument.radio.reconnects.load() - reconnects0 << " | " << instrument.engine.faults.load()
@@ -1022,6 +779,8 @@ private:
         auto setup = devices.getAudioDeviceSetup();
         setup.sampleRate = measureSteps.getReference (measureIndex).rate;
         setup.bufferSize = measureSteps.getReference (measureIndex).buffer;
+        instrument.model = measureSteps.getReference (measureIndex).model;
+        instrument.dissolve = measureSteps.getReference (measureIndex).dissolve;
         devices.setAudioDeviceSetup (setup, true);
         measureSettling = true;
         measureNext = now + 5000;                                       // the stream restarts at the new rate; let it settle
@@ -1038,7 +797,8 @@ private:
     std::array<juce::Label, kNumParams> names;
     std::array<juce::TextButton, 3> modes;
     juce::ToggleButton roomButton, learn;
-    juce::TextButton audioButton, panicButton, setUrl, labButton;
+    juce::TextButton audioButton, panicButton, localButton, setUrl;
+    juce::ComboBox models, places, feedbackModes, driftModes;
     std::array<juce::TextButton, 2> nav;
     juce::TextEditor urlEditor;
     juce::Label title, status, hint, depthRoute;

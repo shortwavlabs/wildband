@@ -1,0 +1,267 @@
+PANIC negative control, 2026-12-01 (docs/p1/PANIC-FIX.md). The original code: product source identical to 9a1bb13 (main e713ab0); no src/ change on this branch at these commits.
+Machine: this Mac, local test server tools/stream_test_server.py on 127.0.0.1:8766 (a 440 Hz clip, 0.5 amplitude). Real-time callbacks on the check's own audio thread.
+
+== 1. In process, all groups: wildband_panic_check built at e852f7f (the registration commit). Runner exit status not meaningful in this run (143: the runner defect corrected in 0ddbbce).
+PANIC in the plug-in (docs/p1/PANIC-FIX.md), build e852f7f923d6cf11eaca5ac5091f98842af3d7f3
+  pass  PX-10 standalone PANIC (unaffected path): the receiver LIVE; 1 s from the origin, 47976 non-zero samples, peak 0.05096 (first 0.1 s 0.04095, after it 0.05096), the last at 1000.0 ms
+  pass  PX-06 RECEIVE already off, editor (peak before 0.00120): 1 s from the origin, every sample 0.0
+  pass  PX-06 RECEIVE already off, editor: the receiver IDLE, no connection attempt
+  FAIL  PX-06 RECEIVE already off, CC 120 (peak before 0.00157): 1 s from the origin, 320 non-zero samples, peak 0.00101 (first 0.1 s 0.00101, after it 0.00000), the last at 6.6 ms
+  pass  PX-06 RECEIVE already off, CC 120: the receiver IDLE, no connection attempt
+  FAIL  PX-01 modal, DISSOLVE off, FEEDBACK 0.55, 48 kHz / 64, editor: 1 s from the origin, 47976 non-zero samples, peak 0.03625 (first 0.1 s 0.03625, after it 0.01167), the last at 1000.0 ms
+  pass  PX-01 modal, DISSOLVE off, FEEDBACK 0.55, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  FAIL  PX-01 modal, DISSOLVE off, FEEDBACK 1.00, 48 kHz / 64, editor: 1 s from the origin, 47976 non-zero samples, peak 0.04670 (first 0.1 s 0.04539, after it 0.04670), the last at 1000.0 ms
+  pass  PX-01 modal, DISSOLVE off, FEEDBACK 1.00, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  FAIL  PX-01 modal, DISSOLVE instead of the resonator, FEEDBACK 0.55, 48 kHz / 64, editor: 1 s from the origin, 11861 non-zero samples, peak 0.01195 (first 0.1 s 0.00627, after it 0.01195), the last at 998.8 ms
+  pass  PX-01 modal, DISSOLVE instead of the resonator, FEEDBACK 0.55, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  FAIL  PX-01 modal, DISSOLVE instead of the resonator, FEEDBACK 1.00, 48 kHz / 64, editor: 1 s from the origin, 11871 non-zero samples, peak 0.01175 (first 0.1 s 0.00612, after it 0.01175), the last at 998.9 ms
+  pass  PX-01 modal, DISSOLVE instead of the resonator, FEEDBACK 1.00, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  FAIL  PX-01 modal, DISSOLVE before the resonator, FEEDBACK 0.55, 48 kHz / 64, editor: 1 s from the origin, 47976 non-zero samples, peak 0.04325 (first 0.1 s 0.04325, after it 0.01338), the last at 1000.0 ms
+  pass  PX-01 modal, DISSOLVE before the resonator, FEEDBACK 0.55, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  FAIL  PX-01 modal, DISSOLVE before the resonator, FEEDBACK 1.00, 48 kHz / 64, editor: 1 s from the origin, 47976 non-zero samples, peak 0.05415 (first 0.1 s 0.05366, after it 0.05415), the last at 1000.0 ms
+  pass  PX-01 modal, DISSOLVE before the resonator, FEEDBACK 1.00, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  FAIL  PX-01 modal, DISSOLVE after the resonator, FEEDBACK 0.55, 48 kHz / 64, editor: 1 s from the origin, 29680 non-zero samples, peak 0.03315 (first 0.1 s 0.00598, after it 0.03315), the last at 1000.0 ms
+  pass  PX-01 modal, DISSOLVE after the resonator, FEEDBACK 0.55, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  FAIL  PX-01 modal, DISSOLVE after the resonator, FEEDBACK 1.00, 48 kHz / 64, editor: 1 s from the origin, 29680 non-zero samples, peak 0.04787 (first 0.1 s 0.00625, after it 0.04787), the last at 1000.0 ms
+  pass  PX-01 modal, DISSOLVE after the resonator, FEEDBACK 1.00, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  FAIL  PX-01 modal, DISSOLVE half before, half after, FEEDBACK 0.55, 48 kHz / 64, editor: 1 s from the origin, 47976 non-zero samples, peak 0.03014 (first 0.1 s 0.03014, after it 0.01864), the last at 1000.0 ms
+  pass  PX-01 modal, DISSOLVE half before, half after, FEEDBACK 0.55, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  FAIL  PX-01 modal, DISSOLVE half before, half after, FEEDBACK 1.00, 48 kHz / 64, editor: 1 s from the origin, 47976 non-zero samples, peak 0.04103 (first 0.1 s 0.03677, after it 0.04103), the last at 1000.0 ms
+  pass  PX-01 modal, DISSOLVE half before, half after, FEEDBACK 1.00, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  FAIL  PX-01 sympathetic strings, DISSOLVE off, FEEDBACK 0.55, 48 kHz / 64, editor: 1 s from the origin, 47976 non-zero samples, peak 0.06703 (first 0.1 s 0.06703, after it 0.02817), the last at 1000.0 ms
+  pass  PX-01 sympathetic strings, DISSOLVE off, FEEDBACK 0.55, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  FAIL  PX-01 sympathetic strings, DISSOLVE off, FEEDBACK 1.00, 48 kHz / 64, editor: 1 s from the origin, 47976 non-zero samples, peak 0.07994 (first 0.1 s 0.07994, after it 0.03911), the last at 1000.0 ms
+  pass  PX-01 sympathetic strings, DISSOLVE off, FEEDBACK 1.00, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  FAIL  PX-01 sympathetic strings, DISSOLVE instead of the resonator, FEEDBACK 0.55, 48 kHz / 64, editor: 1 s from the origin, 11868 non-zero samples, peak 0.01169 (first 0.1 s 0.00608, after it 0.01169), the last at 998.8 ms
+  pass  PX-01 sympathetic strings, DISSOLVE instead of the resonator, FEEDBACK 0.55, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  FAIL  PX-01 sympathetic strings, DISSOLVE instead of the resonator, FEEDBACK 1.00, 48 kHz / 64, editor: 1 s from the origin, 11871 non-zero samples, peak 0.01171 (first 0.1 s 0.00609, after it 0.01171), the last at 998.9 ms
+  pass  PX-01 sympathetic strings, DISSOLVE instead of the resonator, FEEDBACK 1.00, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  FAIL  PX-01 sympathetic strings, DISSOLVE before the resonator, FEEDBACK 0.55, 48 kHz / 64, editor: 1 s from the origin, 47976 non-zero samples, peak 0.06868 (first 0.1 s 0.06868, after it 0.02683), the last at 1000.0 ms
+  pass  PX-01 sympathetic strings, DISSOLVE before the resonator, FEEDBACK 0.55, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  FAIL  PX-01 sympathetic strings, DISSOLVE before the resonator, FEEDBACK 1.00, 48 kHz / 64, editor: 1 s from the origin, 47976 non-zero samples, peak 0.08601 (first 0.1 s 0.08601, after it 0.05229), the last at 1000.0 ms
+  pass  PX-01 sympathetic strings, DISSOLVE before the resonator, FEEDBACK 1.00, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  FAIL  PX-01 sympathetic strings, DISSOLVE after the resonator, FEEDBACK 0.55, 48 kHz / 64, editor: 1 s from the origin, 29680 non-zero samples, peak 0.04120 (first 0.1 s 0.00616, after it 0.04120), the last at 1000.0 ms
+  pass  PX-01 sympathetic strings, DISSOLVE after the resonator, FEEDBACK 0.55, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  FAIL  PX-01 sympathetic strings, DISSOLVE after the resonator, FEEDBACK 1.00, 48 kHz / 64, editor: 1 s from the origin, 29680 non-zero samples, peak 0.07611 (first 0.1 s 0.00603, after it 0.07611), the last at 1000.0 ms
+  pass  PX-01 sympathetic strings, DISSOLVE after the resonator, FEEDBACK 1.00, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  FAIL  PX-01 sympathetic strings, DISSOLVE half before, half after, FEEDBACK 0.55, 48 kHz / 64, editor: 1 s from the origin, 47976 non-zero samples, peak 0.04654 (first 0.1 s 0.04654, after it 0.03289), the last at 1000.0 ms
+  pass  PX-01 sympathetic strings, DISSOLVE half before, half after, FEEDBACK 0.55, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  FAIL  PX-01 sympathetic strings, DISSOLVE half before, half after, FEEDBACK 1.00, 48 kHz / 64, editor: 1 s from the origin, 47976 non-zero samples, peak 0.06731 (first 0.1 s 0.06731, after it 0.04663), the last at 1000.0 ms
+  pass  PX-01 sympathetic strings, DISSOLVE half before, half after, FEEDBACK 1.00, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  FAIL  PX-01 inharmonic string, DISSOLVE off, FEEDBACK 0.55, 48 kHz / 64, editor: 1 s from the origin, 47976 non-zero samples, peak 0.02833 (first 0.1 s 0.02833, after it 0.00674), the last at 1000.0 ms
+  pass  PX-01 inharmonic string, DISSOLVE off, FEEDBACK 0.55, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  FAIL  PX-01 inharmonic string, DISSOLVE off, FEEDBACK 1.00, 48 kHz / 64, editor: 1 s from the origin, 47976 non-zero samples, peak 0.05975 (first 0.1 s 0.05975, after it 0.03752), the last at 1000.0 ms
+  pass  PX-01 inharmonic string, DISSOLVE off, FEEDBACK 1.00, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  FAIL  PX-01 inharmonic string, DISSOLVE instead of the resonator, FEEDBACK 0.55, 48 kHz / 64, editor: 1 s from the origin, 11865 non-zero samples, peak 0.01190 (first 0.1 s 0.00623, after it 0.01190), the last at 998.8 ms
+  pass  PX-01 inharmonic string, DISSOLVE instead of the resonator, FEEDBACK 0.55, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  FAIL  PX-01 inharmonic string, DISSOLVE instead of the resonator, FEEDBACK 1.00, 48 kHz / 64, editor: 1 s from the origin, 11867 non-zero samples, peak 0.01193 (first 0.1 s 0.00625, after it 0.01193), the last at 998.8 ms
+  pass  PX-01 inharmonic string, DISSOLVE instead of the resonator, FEEDBACK 1.00, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  FAIL  PX-01 inharmonic string, DISSOLVE before the resonator, FEEDBACK 0.55, 48 kHz / 64, editor: 1 s from the origin, 47976 non-zero samples, peak 0.03740 (first 0.1 s 0.03740, after it 0.00732), the last at 1000.0 ms
+  pass  PX-01 inharmonic string, DISSOLVE before the resonator, FEEDBACK 0.55, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  FAIL  PX-01 inharmonic string, DISSOLVE before the resonator, FEEDBACK 1.00, 48 kHz / 64, editor: 1 s from the origin, 47976 non-zero samples, peak 0.07477 (first 0.1 s 0.07477, after it 0.05773), the last at 1000.0 ms
+  pass  PX-01 inharmonic string, DISSOLVE before the resonator, FEEDBACK 1.00, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  FAIL  PX-01 inharmonic string, DISSOLVE after the resonator, FEEDBACK 0.55, 48 kHz / 64, editor: 1 s from the origin, 29680 non-zero samples, peak 0.02905 (first 0.1 s 0.00620, after it 0.02905), the last at 1000.0 ms
+  pass  PX-01 inharmonic string, DISSOLVE after the resonator, FEEDBACK 0.55, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  FAIL  PX-01 inharmonic string, DISSOLVE after the resonator, FEEDBACK 1.00, 48 kHz / 64, editor: 1 s from the origin, 29680 non-zero samples, peak 0.06226 (first 0.1 s 0.00629, after it 0.06226), the last at 1000.0 ms
+  pass  PX-01 inharmonic string, DISSOLVE after the resonator, FEEDBACK 1.00, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  FAIL  PX-01 inharmonic string, DISSOLVE half before, half after, FEEDBACK 0.55, 48 kHz / 64, editor: 1 s from the origin, 47976 non-zero samples, peak 0.02995 (first 0.1 s 0.02995, after it 0.01576), the last at 1000.0 ms
+  pass  PX-01 inharmonic string, DISSOLVE half before, half after, FEEDBACK 0.55, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  FAIL  PX-01 inharmonic string, DISSOLVE half before, half after, FEEDBACK 1.00, 48 kHz / 64, editor: 1 s from the origin, 47976 non-zero samples, peak 0.04640 (first 0.1 s 0.04640, after it 0.03613), the last at 1000.0 ms
+  pass  PX-01 inharmonic string, DISSOLVE half before, half after, FEEDBACK 1.00, 48 kHz / 64, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  FAIL  PX-02 modal, DISSOLVE off, FEEDBACK 0.55, 48 kHz / 64, CC 120: 1 s from the origin, 47976 non-zero samples, peak 0.03801 (first 0.1 s 0.03801, after it 0.01538), the last at 1000.0 ms
+  pass  PX-02 modal, DISSOLVE off, FEEDBACK 0.55, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  FAIL  PX-02 modal, DISSOLVE off, FEEDBACK 1.00, 48 kHz / 64, CC 120: 1 s from the origin, 47976 non-zero samples, peak 0.04750 (first 0.1 s 0.04750, after it 0.04661), the last at 1000.0 ms
+  pass  PX-02 modal, DISSOLVE off, FEEDBACK 1.00, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  FAIL  PX-02 modal, DISSOLVE instead of the resonator, FEEDBACK 0.55, 48 kHz / 64, CC 120: 1 s from the origin, 12177 non-zero samples, peak 0.03097 (first 0.1 s 0.03097, after it 0.01163), the last at 994.2 ms
+  pass  PX-02 modal, DISSOLVE instead of the resonator, FEEDBACK 0.55, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  FAIL  PX-02 modal, DISSOLVE instead of the resonator, FEEDBACK 1.00, 48 kHz / 64, CC 120: 1 s from the origin, 11925 non-zero samples, peak 0.04294 (first 0.1 s 0.04294, after it 0.01179), the last at 1000.0 ms
+  pass  PX-02 modal, DISSOLVE instead of the resonator, FEEDBACK 1.00, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  FAIL  PX-02 modal, DISSOLVE before the resonator, FEEDBACK 0.55, 48 kHz / 64, CC 120: 1 s from the origin, 47976 non-zero samples, peak 0.04277 (first 0.1 s 0.04277, after it 0.01804), the last at 1000.0 ms
+  pass  PX-02 modal, DISSOLVE before the resonator, FEEDBACK 0.55, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  FAIL  PX-02 modal, DISSOLVE before the resonator, FEEDBACK 1.00, 48 kHz / 64, CC 120: 1 s from the origin, 47976 non-zero samples, peak 0.05415 (first 0.1 s 0.05366, after it 0.05415), the last at 1000.0 ms
+  pass  PX-02 modal, DISSOLVE before the resonator, FEEDBACK 1.00, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  FAIL  PX-02 modal, DISSOLVE after the resonator, FEEDBACK 0.55, 48 kHz / 64, CC 120: 1 s from the origin, 29680 non-zero samples, peak 0.03315 (first 0.1 s 0.00957, after it 0.03315), the last at 1000.0 ms
+  pass  PX-02 modal, DISSOLVE after the resonator, FEEDBACK 0.55, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  FAIL  PX-02 modal, DISSOLVE after the resonator, FEEDBACK 1.00, 48 kHz / 64, CC 120: 1 s from the origin, 29680 non-zero samples, peak 0.04856 (first 0.1 s 0.03977, after it 0.04856), the last at 1000.0 ms
+  pass  PX-02 modal, DISSOLVE after the resonator, FEEDBACK 1.00, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  FAIL  PX-02 modal, DISSOLVE half before, half after, FEEDBACK 0.55, 48 kHz / 64, CC 120: 1 s from the origin, 47976 non-zero samples, peak 0.02996 (first 0.1 s 0.02996, after it 0.01589), the last at 1000.0 ms
+  pass  PX-02 modal, DISSOLVE half before, half after, FEEDBACK 0.55, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  FAIL  PX-02 modal, DISSOLVE half before, half after, FEEDBACK 1.00, 48 kHz / 64, CC 120: 1 s from the origin, 47976 non-zero samples, peak 0.04062 (first 0.1 s 0.03611, after it 0.04062), the last at 1000.0 ms
+  pass  PX-02 modal, DISSOLVE half before, half after, FEEDBACK 1.00, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  FAIL  PX-02 sympathetic strings, DISSOLVE off, FEEDBACK 0.55, 48 kHz / 64, CC 120: 1 s from the origin, 47976 non-zero samples, peak 0.07014 (first 0.1 s 0.07014, after it 0.02957), the last at 1000.0 ms
+  pass  PX-02 sympathetic strings, DISSOLVE off, FEEDBACK 0.55, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  FAIL  PX-02 sympathetic strings, DISSOLVE off, FEEDBACK 1.00, 48 kHz / 64, CC 120: 1 s from the origin, 47976 non-zero samples, peak 0.08088 (first 0.1 s 0.08088, after it 0.05343), the last at 1000.0 ms
+  pass  PX-02 sympathetic strings, DISSOLVE off, FEEDBACK 1.00, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  FAIL  PX-02 sympathetic strings, DISSOLVE instead of the resonator, FEEDBACK 0.55, 48 kHz / 64, CC 120: 1 s from the origin, 11923 non-zero samples, peak 0.03081 (first 0.1 s 0.03081, after it 0.01167), the last at 1000.0 ms
+  pass  PX-02 sympathetic strings, DISSOLVE instead of the resonator, FEEDBACK 0.55, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  FAIL  PX-02 sympathetic strings, DISSOLVE instead of the resonator, FEEDBACK 1.00, 48 kHz / 64, CC 120: 1 s from the origin, 11925 non-zero samples, peak 0.05265 (first 0.1 s 0.05265, after it 0.01177), the last at 1000.0 ms
+  pass  PX-02 sympathetic strings, DISSOLVE instead of the resonator, FEEDBACK 1.00, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  FAIL  PX-02 sympathetic strings, DISSOLVE before the resonator, FEEDBACK 0.55, 48 kHz / 64, CC 120: 1 s from the origin, 47976 non-zero samples, peak 0.06083 (first 0.1 s 0.06083, after it 0.03286), the last at 1000.0 ms
+  pass  PX-02 sympathetic strings, DISSOLVE before the resonator, FEEDBACK 0.55, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  FAIL  PX-02 sympathetic strings, DISSOLVE before the resonator, FEEDBACK 1.00, 48 kHz / 64, CC 120: 1 s from the origin, 47976 non-zero samples, peak 0.08614 (first 0.1 s 0.08614, after it 0.05868), the last at 1000.0 ms
+  pass  PX-02 sympathetic strings, DISSOLVE before the resonator, FEEDBACK 1.00, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  FAIL  PX-02 sympathetic strings, DISSOLVE after the resonator, FEEDBACK 0.55, 48 kHz / 64, CC 120: 1 s from the origin, 29680 non-zero samples, peak 0.05575 (first 0.1 s 0.02072, after it 0.05575), the last at 1000.0 ms
+  pass  PX-02 sympathetic strings, DISSOLVE after the resonator, FEEDBACK 0.55, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  FAIL  PX-02 sympathetic strings, DISSOLVE after the resonator, FEEDBACK 1.00, 48 kHz / 64, CC 120: 1 s from the origin, 29680 non-zero samples, peak 0.06561 (first 0.1 s 0.04281, after it 0.06561), the last at 1000.0 ms
+  pass  PX-02 sympathetic strings, DISSOLVE after the resonator, FEEDBACK 1.00, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  FAIL  PX-02 sympathetic strings, DISSOLVE half before, half after, FEEDBACK 0.55, 48 kHz / 64, CC 120: 1 s from the origin, 47976 non-zero samples, peak 0.03932 (first 0.1 s 0.03932, after it 0.02606), the last at 1000.0 ms
+  pass  PX-02 sympathetic strings, DISSOLVE half before, half after, FEEDBACK 0.55, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  FAIL  PX-02 sympathetic strings, DISSOLVE half before, half after, FEEDBACK 1.00, 48 kHz / 64, CC 120: 1 s from the origin, 47976 non-zero samples, peak 0.06734 (first 0.1 s 0.06734, after it 0.04687), the last at 1000.0 ms
+  pass  PX-02 sympathetic strings, DISSOLVE half before, half after, FEEDBACK 1.00, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  FAIL  PX-02 inharmonic string, DISSOLVE off, FEEDBACK 0.55, 48 kHz / 64, CC 120: 1 s from the origin, 47976 non-zero samples, peak 0.03974 (first 0.1 s 0.03974, after it 0.00801), the last at 1000.0 ms
+  pass  PX-02 inharmonic string, DISSOLVE off, FEEDBACK 0.55, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  FAIL  PX-02 inharmonic string, DISSOLVE off, FEEDBACK 1.00, 48 kHz / 64, CC 120: 1 s from the origin, 47976 non-zero samples, peak 0.05975 (first 0.1 s 0.05975, after it 0.03978), the last at 1000.0 ms
+  pass  PX-02 inharmonic string, DISSOLVE off, FEEDBACK 1.00, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  FAIL  PX-02 inharmonic string, DISSOLVE instead of the resonator, FEEDBACK 0.55, 48 kHz / 64, CC 120: 1 s from the origin, 11923 non-zero samples, peak 0.02916 (first 0.1 s 0.02916, after it 0.01183), the last at 1000.0 ms
+  pass  PX-02 inharmonic string, DISSOLVE instead of the resonator, FEEDBACK 0.55, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  FAIL  PX-02 inharmonic string, DISSOLVE instead of the resonator, FEEDBACK 1.00, 48 kHz / 64, CC 120: 1 s from the origin, 11922 non-zero samples, peak 0.04748 (first 0.1 s 0.04748, after it 0.01195), the last at 1000.0 ms
+  pass  PX-02 inharmonic string, DISSOLVE instead of the resonator, FEEDBACK 1.00, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  FAIL  PX-02 inharmonic string, DISSOLVE before the resonator, FEEDBACK 0.55, 48 kHz / 64, CC 120: 1 s from the origin, 47976 non-zero samples, peak 0.02795 (first 0.1 s 0.02795, after it 0.00465), the last at 1000.0 ms
+  pass  PX-02 inharmonic string, DISSOLVE before the resonator, FEEDBACK 0.55, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  FAIL  PX-02 inharmonic string, DISSOLVE before the resonator, FEEDBACK 1.00, 48 kHz / 64, CC 120: 1 s from the origin, 47976 non-zero samples, peak 0.07477 (first 0.1 s 0.07477, after it 0.05773), the last at 1000.0 ms
+  pass  PX-02 inharmonic string, DISSOLVE before the resonator, FEEDBACK 1.00, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  FAIL  PX-02 inharmonic string, DISSOLVE after the resonator, FEEDBACK 0.55, 48 kHz / 64, CC 120: 1 s from the origin, 29680 non-zero samples, peak 0.02942 (first 0.1 s 0.01252, after it 0.02942), the last at 1000.0 ms
+  pass  PX-02 inharmonic string, DISSOLVE after the resonator, FEEDBACK 0.55, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  FAIL  PX-02 inharmonic string, DISSOLVE after the resonator, FEEDBACK 1.00, 48 kHz / 64, CC 120: 1 s from the origin, 29680 non-zero samples, peak 0.06289 (first 0.1 s 0.04274, after it 0.06289), the last at 1000.0 ms
+  pass  PX-02 inharmonic string, DISSOLVE after the resonator, FEEDBACK 1.00, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  FAIL  PX-02 inharmonic string, DISSOLVE half before, half after, FEEDBACK 0.55, 48 kHz / 64, CC 120: 1 s from the origin, 47976 non-zero samples, peak 0.01709 (first 0.1 s 0.01709, after it 0.00884), the last at 1000.0 ms
+  pass  PX-02 inharmonic string, DISSOLVE half before, half after, FEEDBACK 0.55, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  FAIL  PX-02 inharmonic string, DISSOLVE half before, half after, FEEDBACK 1.00, 48 kHz / 64, CC 120: 1 s from the origin, 47976 non-zero samples, peak 0.05096 (first 0.1 s 0.05096, after it 0.04459), the last at 1000.0 ms
+  pass  PX-02 inharmonic string, DISSOLVE half before, half after, FEEDBACK 1.00, 48 kHz / 64, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  pass  PX-04 while CONNECTING, editor: 3.0 s from the origin, every sample 0.0
+  pass  PX-04 while CONNECTING, editor: RECEIVE off, the receiver IDLE, no connection attempt from 0.2 s on
+  pass  PX-04 while CONNECTING, CC 120: 3.0 s from the origin, every sample 0.0
+  pass  PX-04 while CONNECTING, CC 120: RECEIVE off, the receiver IDLE, no connection attempt from 0.2 s on
+  FAIL  PX-04 while BUFFERING, editor: INCONCLUSIVE, the transition was not caught
+  FAIL  PX-04 while BUFFERING, CC 120: INCONCLUSIVE, the transition was not caught
+  FAIL  PX-04 just after a retune, editor: 3.0 s from the origin, 143976 non-zero samples, peak 0.04200 (first 0.1 s 0.04200, after it 0.03547), the last at 3000.0 ms
+  pass  PX-04 just after a retune, editor: RECEIVE off, the receiver IDLE, no connection attempt from 0.2 s on
+  FAIL  PX-04 just after a retune, CC 120: 3.0 s from the origin, 143976 non-zero samples, peak 0.15553 (first 0.1 s 0.15553, after it 0.00001), the last at 3000.0 ms
+  pass  PX-04 just after a retune, CC 120: RECEIVE off, the receiver IDLE, no connection attempt from 0.2 s on
+  FAIL  PX-05 editor, CC 120, editor within 70 ms: 1 s from the first origin, 1640 non-zero samples, peak 0.04784 (first 0.1 s 0.04784, after it 0.00000), the last at 34.6 ms
+  pass  PX-05 then RECEIVE: the station heard again within 6 s
+  FAIL  PX-09 while playing, CC 120, the message thread stalled 1 s: 1.6 s from the origin, 76776 non-zero samples, peak 0.05718 (first 0.1 s 0.05718, after it 0.05360), the last at 1600.0 ms
+  pass  PX-09 while playing, CC 120, the message thread stalled 1 s: RECEIVE off, the receiver IDLE
+  FAIL  PX-09 while BUFFERING, CC 120, the message thread stalled 1 s: INCONCLUSIVE, the transition was not caught
+  FAIL  PX-09 just after a retune, CC 120, the message thread stalled 1 s: 1.6 s from the origin, 76776 non-zero samples, peak 0.08322 (first 0.1 s 0.06740, after it 0.08322), the last at 1600.0 ms
+  pass  PX-09 just after a retune, CC 120, the message thread stalled 1 s: RECEIVE off, the receiver IDLE
+  FAIL  PX-03 modal, DISSOLVE half and half, FEEDBACK 1.00, 44.1 kHz / 512, editor: 1 s from the origin, 43998 non-zero samples, peak 0.04079 (first 0.1 s 0.03646, after it 0.04079), the last at 1000.0 ms
+  pass  PX-03 modal, DISSOLVE half and half, FEEDBACK 1.00, 44.1 kHz / 512, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  FAIL  PX-03 sympathetic strings, DISSOLVE half and half, FEEDBACK 1.00, 44.1 kHz / 512, editor: 1 s from the origin, 43998 non-zero samples, peak 0.05988 (first 0.1 s 0.05988, after it 0.04534), the last at 1000.0 ms
+  pass  PX-03 sympathetic strings, DISSOLVE half and half, FEEDBACK 1.00, 44.1 kHz / 512, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  FAIL  PX-03 inharmonic string, DISSOLVE half and half, FEEDBACK 1.00, 44.1 kHz / 512, editor: 1 s from the origin, 43998 non-zero samples, peak 0.04316 (first 0.1 s 0.04316, after it 0.03205), the last at 1000.0 ms
+  pass  PX-03 inharmonic string, DISSOLVE half and half, FEEDBACK 1.00, 44.1 kHz / 512, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  FAIL  PX-03 modal, DISSOLVE half and half, FEEDBACK 1.00, 44.1 kHz / 512, CC 120: 1 s from the origin, 43998 non-zero samples, peak 0.04075 (first 0.1 s 0.04014, after it 0.04075), the last at 1000.0 ms
+  pass  PX-03 modal, DISSOLVE half and half, FEEDBACK 1.00, 44.1 kHz / 512, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  FAIL  PX-03 sympathetic strings, DISSOLVE half and half, FEEDBACK 1.00, 44.1 kHz / 512, CC 120: 1 s from the origin, 43998 non-zero samples, peak 0.06741 (first 0.1 s 0.06741, after it 0.04534), the last at 1000.0 ms
+  pass  PX-03 sympathetic strings, DISSOLVE half and half, FEEDBACK 1.00, 44.1 kHz / 512, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  FAIL  PX-03 inharmonic string, DISSOLVE half and half, FEEDBACK 1.00, 44.1 kHz / 512, CC 120: 1 s from the origin, 43998 non-zero samples, peak 0.04379 (first 0.1 s 0.04379, after it 0.03601), the last at 1000.0 ms
+  pass  PX-03 inharmonic string, DISSOLVE half and half, FEEDBACK 1.00, 44.1 kHz / 512, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  FAIL  PX-03 modal, DISSOLVE half and half, FEEDBACK 1.00, 96.0 kHz / 32, editor: 1 s from the origin, 95792 non-zero samples, peak 0.04249 (first 0.1 s 0.03733, after it 0.04249), the last at 1000.0 ms
+  pass  PX-03 modal, DISSOLVE half and half, FEEDBACK 1.00, 96.0 kHz / 32, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  FAIL  PX-03 sympathetic strings, DISSOLVE half and half, FEEDBACK 1.00, 96.0 kHz / 32, editor: 1 s from the origin, 95792 non-zero samples, peak 0.06052 (first 0.1 s 0.06052, after it 0.04570), the last at 1000.0 ms
+  pass  PX-03 sympathetic strings, DISSOLVE half and half, FEEDBACK 1.00, 96.0 kHz / 32, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  FAIL  PX-03 inharmonic string, DISSOLVE half and half, FEEDBACK 1.00, 96.0 kHz / 32, editor: 1 s from the origin, 95792 non-zero samples, peak 0.05262 (first 0.1 s 0.05262, after it 0.04441), the last at 1000.0 ms
+  pass  PX-03 inharmonic string, DISSOLVE half and half, FEEDBACK 1.00, 96.0 kHz / 32, editor: RECEIVE off on return; the station heard again within 6 s of RECEIVE
+  FAIL  PX-03 modal, DISSOLVE half and half, FEEDBACK 1.00, 96.0 kHz / 32, CC 120: 1 s from the origin, 95792 non-zero samples, peak 0.04114 (first 0.1 s 0.03660, after it 0.04114), the last at 1000.0 ms
+  pass  PX-03 modal, DISSOLVE half and half, FEEDBACK 1.00, 96.0 kHz / 32, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  FAIL  PX-03 sympathetic strings, DISSOLVE half and half, FEEDBACK 1.00, 96.0 kHz / 32, CC 120: 1 s from the origin, 95792 non-zero samples, peak 0.06904 (first 0.1 s 0.06904, after it 0.04693), the last at 1000.0 ms
+  pass  PX-03 sympathetic strings, DISSOLVE half and half, FEEDBACK 1.00, 96.0 kHz / 32, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+  FAIL  PX-03 inharmonic string, DISSOLVE half and half, FEEDBACK 1.00, 96.0 kHz / 32, CC 120: 1 s from the origin, 95792 non-zero samples, peak 0.04830 (first 0.1 s 0.04830, after it 0.03451), the last at 1000.0 ms
+  pass  PX-03 inharmonic string, DISSOLVE half and half, FEEDBACK 1.00, 96.0 kHz / 32, CC 120: RECEIVE off 0.2 s after the origin; the station heard again within 6 s of RECEIVE
+PX-01: 30 cases, 30 not silent with the station heard, 0 inconclusive
+PX-02: 30 cases, 30 not silent with the station heard, 0 inconclusive
+PX-03: 12 cases, 12 not silent with the station heard, 0 inconclusive
+PX-04: 6 cases, 2 not silent with the station heard, 2 inconclusive
+PX-05: 1 cases, 1 not silent with the station heard, 0 inconclusive
+PX-06: 2 cases, 1 not silent with the station heard, 0 inconclusive
+PX-09: 3 cases, 2 not silent with the station heard, 1 inconclusive
+PX-10: 1 cases, 0 not silent with the station heard, 0 inconclusive
+166 checks, 81 failed
+
+== 2. In process, PX-04 and PX-09 again after the harness correction (BUFFERING now caught): built at ca8d251. ca8d251 and 0ddbbce differ only in the runner's trap line (exit status).
+PANIC in the plug-in (docs/p1/PANIC-FIX.md), build ca8d25176c3b243fe6a4128fbe271b43d24137b2
+  pass  PX-04 while CONNECTING, editor: 3.0 s from the origin, every sample 0.0
+  pass  PX-04 while CONNECTING, editor: RECEIVE off, the receiver IDLE, no connection attempt from 0.2 s on
+  pass  PX-04 while CONNECTING, CC 120: 3.0 s from the origin, every sample 0.0
+  pass  PX-04 while CONNECTING, CC 120: RECEIVE off, the receiver IDLE, no connection attempt from 0.2 s on
+  pass  PX-04 while BUFFERING, editor: 3.0 s from the origin, every sample 0.0
+  pass  PX-04 while BUFFERING, editor: RECEIVE off, the receiver IDLE, no connection attempt from 0.2 s on
+  pass  PX-04 while BUFFERING, CC 120: 3.0 s from the origin, every sample 0.0
+  pass  PX-04 while BUFFERING, CC 120: RECEIVE off, the receiver IDLE, no connection attempt from 0.2 s on
+  FAIL  PX-04 just after a retune, editor: 3.0 s from the origin, 143976 non-zero samples, peak 0.04101 (first 0.1 s 0.03683, after it 0.04101), the last at 3000.0 ms
+  pass  PX-04 just after a retune, editor: RECEIVE off, the receiver IDLE, no connection attempt from 0.2 s on
+  FAIL  PX-04 just after a retune, CC 120: 3.0 s from the origin, 143976 non-zero samples, peak 0.12237 (first 0.1 s 0.12237, after it 0.00020), the last at 3000.0 ms
+  pass  PX-04 just after a retune, CC 120: RECEIVE off, the receiver IDLE, no connection attempt from 0.2 s on
+  FAIL  PX-09 while playing, CC 120, the message thread stalled 1 s: 1.6 s from the origin, 76776 non-zero samples, peak 0.12773 (first 0.1 s 0.12055, after it 0.12773), the last at 1600.0 ms
+  pass  PX-09 while playing, CC 120, the message thread stalled 1 s: RECEIVE off, the receiver IDLE
+  FAIL  PX-09 while BUFFERING, CC 120, the message thread stalled 1 s: 1.6 s from the origin, 76776 non-zero samples, peak 0.05407 (first 0.1 s 0.02149, after it 0.05407), the last at 1600.0 ms
+  pass  PX-09 while BUFFERING, CC 120, the message thread stalled 1 s: RECEIVE off, the receiver IDLE
+  FAIL  PX-09 just after a retune, CC 120, the message thread stalled 1 s: 1.6 s from the origin, 76776 non-zero samples, peak 0.13659 (first 0.1 s 0.10709, after it 0.13659), the last at 1600.0 ms
+  pass  PX-09 just after a retune, CC 120, the message thread stalled 1 s: RECEIVE off, the receiver IDLE
+PX-04: 6 cases, 2 not silent with the station heard, 0 inconclusive
+PX-09: 3 cases, 3 not silent with the station heard, 0 inconclusive
+18 checks, 5 failed
+
+== 3. Runner exit status at 0ddbbce: PX-10 alone exit 0; PX-05 alone on the original exit 1:
+PANIC in the plug-in (docs/p1/PANIC-FIX.md), build ca8d25176c3b243fe6a4128fbe271b43d24137b2
+  FAIL  PX-05 editor, CC 120, editor within 70 ms: 1 s from the first origin, 2280 non-zero samples, peak 0.03550 (first 0.1 s 0.03550, after it 0.00000), the last at 48.0 ms
+  pass  PX-05 then RECEIVE: the station heard again within 6 s
+PX-05: 1 cases, 1 not silent with the station heard, 0 inconclusive
+2 checks, 1 failed
+
+== 4. Hosted, PX-07: the installed candidate's own bundles (auditions/p1r-candidate, 9a1bb13), wildband_plugin_check panic=1 built at e852f7f. AU registered for the check's process only (subtype Wldt); nothing installed.
+Candidate checksums (shasum -a 256 -c SHA256SUMS in auditions/p1r-candidate): before 98 OK, 0 not OK; after 98 OK, 0 not OK.
+  FAIL  PX-07 VST3 48.0 kHz / 64, modal, DISSOLVE half and half, FEEDBACK 0.55, CC 120: 1 s from the CC 120 block, 47976 non-zero samples, first 0.1 s peak 0.02981, after it 0.01605, the last at 1000.0 ms
+  pass  PX-07 VST3 48.0 kHz / 64, modal, DISSOLVE half and half, FEEDBACK 0.55, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  FAIL  PX-07 VST3 48.0 kHz / 64, modal, DISSOLVE half and half, FEEDBACK 1.00, CC 120: 1 s from the CC 120 block, 47976 non-zero samples, first 0.1 s peak 0.03634, after it 0.04061, the last at 1000.0 ms
+  pass  PX-07 VST3 48.0 kHz / 64, modal, DISSOLVE half and half, FEEDBACK 1.00, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  FAIL  PX-07 VST3 48.0 kHz / 64, sympathetic strings, DISSOLVE half and half, FEEDBACK 0.55, CC 120: 1 s from the CC 120 block, 47976 non-zero samples, first 0.1 s peak 0.04170, after it 0.02880, the last at 1000.0 ms
+  pass  PX-07 VST3 48.0 kHz / 64, sympathetic strings, DISSOLVE half and half, FEEDBACK 0.55, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  FAIL  PX-07 VST3 48.0 kHz / 64, sympathetic strings, DISSOLVE half and half, FEEDBACK 1.00, CC 120: 1 s from the CC 120 block, 47976 non-zero samples, first 0.1 s peak 0.06656, after it 0.04614, the last at 1000.0 ms
+  pass  PX-07 VST3 48.0 kHz / 64, sympathetic strings, DISSOLVE half and half, FEEDBACK 1.00, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  FAIL  PX-07 VST3 48.0 kHz / 64, inharmonic string, DISSOLVE half and half, FEEDBACK 0.55, CC 120: 1 s from the CC 120 block, 47976 non-zero samples, first 0.1 s peak 0.02323, after it 0.01224, the last at 1000.0 ms
+  pass  PX-07 VST3 48.0 kHz / 64, inharmonic string, DISSOLVE half and half, FEEDBACK 0.55, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  FAIL  PX-07 VST3 48.0 kHz / 64, inharmonic string, DISSOLVE half and half, FEEDBACK 1.00, CC 120: 1 s from the CC 120 block, 47976 non-zero samples, first 0.1 s peak 0.05015, after it 0.04400, the last at 1000.0 ms
+  pass  PX-07 VST3 48.0 kHz / 64, inharmonic string, DISSOLVE half and half, FEEDBACK 1.00, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+PX-07 VST3 48.0 kHz / 64: 6 of 6 cases not silent
+  FAIL  PX-07 VST3 44.1 kHz / 512, modal, DISSOLVE half and half, FEEDBACK 0.55, CC 120: 1 s from the CC 120 block, 44442 non-zero samples, first 0.1 s peak 0.02875, after it 0.01648, the last at 1010.0 ms
+  pass  PX-07 VST3 44.1 kHz / 512, modal, DISSOLVE half and half, FEEDBACK 0.55, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  FAIL  PX-07 VST3 44.1 kHz / 512, modal, DISSOLVE half and half, FEEDBACK 1.00, CC 120: 1 s from the CC 120 block, 44442 non-zero samples, first 0.1 s peak 0.03714, after it 0.04072, the last at 1010.0 ms
+  pass  PX-07 VST3 44.1 kHz / 512, modal, DISSOLVE half and half, FEEDBACK 1.00, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  FAIL  PX-07 VST3 44.1 kHz / 512, sympathetic strings, DISSOLVE half and half, FEEDBACK 0.55, CC 120: 1 s from the CC 120 block, 44442 non-zero samples, first 0.1 s peak 0.04372, after it 0.03000, the last at 1010.0 ms
+  pass  PX-07 VST3 44.1 kHz / 512, sympathetic strings, DISSOLVE half and half, FEEDBACK 0.55, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  FAIL  PX-07 VST3 44.1 kHz / 512, sympathetic strings, DISSOLVE half and half, FEEDBACK 1.00, CC 120: 1 s from the CC 120 block, 44442 non-zero samples, first 0.1 s peak 0.05929, after it 0.04561, the last at 1010.0 ms
+  pass  PX-07 VST3 44.1 kHz / 512, sympathetic strings, DISSOLVE half and half, FEEDBACK 1.00, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  FAIL  PX-07 VST3 44.1 kHz / 512, inharmonic string, DISSOLVE half and half, FEEDBACK 0.55, CC 120: 1 s from the CC 120 block, 44442 non-zero samples, first 0.1 s peak 0.02628, after it 0.01529, the last at 1010.0 ms
+  pass  PX-07 VST3 44.1 kHz / 512, inharmonic string, DISSOLVE half and half, FEEDBACK 0.55, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  FAIL  PX-07 VST3 44.1 kHz / 512, inharmonic string, DISSOLVE half and half, FEEDBACK 1.00, CC 120: 1 s from the CC 120 block, 44442 non-zero samples, first 0.1 s peak 0.04516, after it 0.04579, the last at 1010.0 ms
+  pass  PX-07 VST3 44.1 kHz / 512, inharmonic string, DISSOLVE half and half, FEEDBACK 1.00, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+PX-07 VST3 44.1 kHz / 512: 6 of 6 cases not silent
+  FAIL  PX-07 AudioUnit 48.0 kHz / 64, modal, DISSOLVE half and half, FEEDBACK 0.55, CC 120: 1 s from the CC 120 block, 47976 non-zero samples, first 0.1 s peak 0.03046, after it 0.01792, the last at 1000.0 ms
+  pass  PX-07 AudioUnit 48.0 kHz / 64, modal, DISSOLVE half and half, FEEDBACK 0.55, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  FAIL  PX-07 AudioUnit 48.0 kHz / 64, modal, DISSOLVE half and half, FEEDBACK 1.00, CC 120: 1 s from the CC 120 block, 47976 non-zero samples, first 0.1 s peak 0.03634, after it 0.04061, the last at 1000.0 ms
+  pass  PX-07 AudioUnit 48.0 kHz / 64, modal, DISSOLVE half and half, FEEDBACK 1.00, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  FAIL  PX-07 AudioUnit 48.0 kHz / 64, sympathetic strings, DISSOLVE half and half, FEEDBACK 0.55, CC 120: 1 s from the CC 120 block, 47976 non-zero samples, first 0.1 s peak 0.04175, after it 0.02808, the last at 1000.0 ms
+  pass  PX-07 AudioUnit 48.0 kHz / 64, sympathetic strings, DISSOLVE half and half, FEEDBACK 0.55, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  FAIL  PX-07 AudioUnit 48.0 kHz / 64, sympathetic strings, DISSOLVE half and half, FEEDBACK 1.00, CC 120: 1 s from the CC 120 block, 47976 non-zero samples, first 0.1 s peak 0.06326, after it 0.04608, the last at 1000.0 ms
+  pass  PX-07 AudioUnit 48.0 kHz / 64, sympathetic strings, DISSOLVE half and half, FEEDBACK 1.00, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  FAIL  PX-07 AudioUnit 48.0 kHz / 64, inharmonic string, DISSOLVE half and half, FEEDBACK 0.55, CC 120: 1 s from the CC 120 block, 47976 non-zero samples, first 0.1 s peak 0.02690, after it 0.01397, the last at 1000.0 ms
+  pass  PX-07 AudioUnit 48.0 kHz / 64, inharmonic string, DISSOLVE half and half, FEEDBACK 0.55, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  FAIL  PX-07 AudioUnit 48.0 kHz / 64, inharmonic string, DISSOLVE half and half, FEEDBACK 1.00, CC 120: 1 s from the CC 120 block, 47976 non-zero samples, first 0.1 s peak 0.04053, after it 0.03435, the last at 1000.0 ms
+  pass  PX-07 AudioUnit 48.0 kHz / 64, inharmonic string, DISSOLVE half and half, FEEDBACK 1.00, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+PX-07 AudioUnit 48.0 kHz / 64: 6 of 6 cases not silent
+  FAIL  PX-07 AudioUnit 44.1 kHz / 512, modal, DISSOLVE half and half, FEEDBACK 0.55, CC 120: 1 s from the CC 120 block, 44442 non-zero samples, first 0.1 s peak 0.02875, after it 0.01648, the last at 1010.0 ms
+  pass  PX-07 AudioUnit 44.1 kHz / 512, modal, DISSOLVE half and half, FEEDBACK 0.55, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  FAIL  PX-07 AudioUnit 44.1 kHz / 512, modal, DISSOLVE half and half, FEEDBACK 1.00, CC 120: 1 s from the CC 120 block, 44442 non-zero samples, first 0.1 s peak 0.03705, after it 0.04064, the last at 1010.0 ms
+  pass  PX-07 AudioUnit 44.1 kHz / 512, modal, DISSOLVE half and half, FEEDBACK 1.00, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  FAIL  PX-07 AudioUnit 44.1 kHz / 512, sympathetic strings, DISSOLVE half and half, FEEDBACK 0.55, CC 120: 1 s from the CC 120 block, 44442 non-zero samples, first 0.1 s peak 0.04383, after it 0.02990, the last at 1010.0 ms
+  pass  PX-07 AudioUnit 44.1 kHz / 512, sympathetic strings, DISSOLVE half and half, FEEDBACK 0.55, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  FAIL  PX-07 AudioUnit 44.1 kHz / 512, sympathetic strings, DISSOLVE half and half, FEEDBACK 1.00, CC 120: 1 s from the CC 120 block, 44442 non-zero samples, first 0.1 s peak 0.05781, after it 0.04268, the last at 1010.0 ms
+  pass  PX-07 AudioUnit 44.1 kHz / 512, sympathetic strings, DISSOLVE half and half, FEEDBACK 1.00, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  FAIL  PX-07 AudioUnit 44.1 kHz / 512, inharmonic string, DISSOLVE half and half, FEEDBACK 0.55, CC 120: 1 s from the CC 120 block, 44442 non-zero samples, first 0.1 s peak 0.02077, after it 0.01017, the last at 1010.0 ms
+  pass  PX-07 AudioUnit 44.1 kHz / 512, inharmonic string, DISSOLVE half and half, FEEDBACK 0.55, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  FAIL  PX-07 AudioUnit 44.1 kHz / 512, inharmonic string, DISSOLVE half and half, FEEDBACK 1.00, CC 120: 1 s from the CC 120 block, 44442 non-zero samples, first 0.1 s peak 0.04516, after it 0.04579, the last at 1010.0 ms
+  pass  PX-07 AudioUnit 44.1 kHz / 512, inharmonic string, DISSOLVE half and half, FEEDBACK 1.00, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+PX-07 AudioUnit 44.1 kHz / 512: 6 of 6 cases not silent
+48 checks, 24 failed

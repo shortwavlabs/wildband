@@ -1,0 +1,337 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Stephane P. Pericat
+//
+// What the plugin offers besides its parameters - DISSOLVE's place, FEEDBACK's mode, DRIFT's mode (docs/p1/RINGS-R8.md) - in this process: defaults,
+// state version 3, states of versions 1 and 2, nonsense, the editor's selectors, and that each choice is what is heard (RP-12, RP-15);
+// the patch and the MIDI map, and saved MIDI targets by name (docs/p1/MIDI-TARGETS.md). No host, no network.
+//   wildband_state_check          (built with -fno-access-control: it operates the editor's own members)
+#include "../src/Plugin.cpp"
+
+#include <cstdio>
+#include <cstdlib>
+
+using namespace wildband;
+static int failures = 0, checks = 0;
+static void check (bool ok, const juce::String& what) { ++checks; failures += ! ok; std::printf ("  %s  %s\n", ok ? "pass" : "FAIL", what.toRawUTF8()); }
+
+static juce::MemoryBlock stateOf (int version, std::initializer_list<std::pair<const char*, int>> fields)
+{
+    juce::XmlElement xml ("WILDBAND");
+    xml.setAttribute ("version", version);
+    for (int i = 0; i < kNumParams; ++i) xml.setAttribute (juce::String (paramNames[i]).toLowerCase(), i == kTune ? (double) dialCentre (0, kNumStations) : (double) paramDefaults[i]);
+    for (const auto& [name, value] : fields) xml.setAttribute (name, value);
+    juce::MemoryBlock mb;
+    juce::AudioProcessor::copyXmlToBinary (xml, mb);
+    return mb;
+}
+static juce::String choices (WildbandProcessor& p) { return juce::String (p.instrument.dissolve.load()) + "/" + juce::String (p.instrument.decay.load()) + "/" + juce::String (p.instrument.drift.load()); }
+
+/** How many of two seconds' samples the plugin and an engine given these choices differ in, with the same injected audio. */
+static size_t differ (WildbandProcessor& p, int model, int place, int decay, int drift)
+{
+    p.setRateAndBufferSizeDetails (48000.0, 256);
+    p.prepareToPlay (48000.0, 256);
+    Engine engine;
+    engine.prepare (48000.0);
+    TestSource source;
+    source.prepare (48000.0);
+    Controls c;
+    for (int i = 0; i < kNumParams; ++i) c.p[i] = i == kTune ? dialCentre (0, kNumStations) : paramDefaults[i];
+    c.model = model; c.dissolve = place; c.decay = decay; c.drift = drift; c.stereo = Controls::kPlayedStereo; c.strum = Controls::kPlayedStrum; c.strikeResponse = Controls::kPlayedStrikeResponse;
+    c.detune = dial (c.p[kTune], kNumStations).offCentre;
+    juce::AudioBuffer<float> buffer (2, 256);
+    juce::MidiBuffer midi;
+    std::vector<float> x (256), none (256), l (256), r (256);
+    size_t wrong = 0;
+    for (int b = 0; b < 375; ++b)
+    {
+        for (auto& v : x) v = source.next();
+        { const juce::ScopedNoDenormals mode; engine.process (x.data(), x.data(), none.data(), l.data(), r.data(), 256, c); }      // as the shells do (Instrument): flush-to-zero, or the reference differs by rounding where something has decayed
+        p.processBlock (buffer, midi);
+        for (int i = 0; i < 256; ++i) wrong += ! juce::exactlyEqual (buffer.getSample (0, i), l[(size_t) i]) || ! juce::exactlyEqual (buffer.getSample (1, i), r[(size_t) i]);
+    }
+    return wrong;
+}
+struct Listener final : juce::AudioProcessorListener
+{
+    int state = 0;
+    void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override {}
+    void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails& d) override { state += d.nonParameterStateChanged; }
+};
+
+int main()
+{
+    setenv ("WILDBAND_TEST_INPUT", "1", 1);
+    juce::ScopedJuceInitialiser_GUI init;
+    auto pump = [] (int ms) { juce::MessageManager::getInstance()->runDispatchLoopUntil (ms); };
+    std::printf ("the plugin's choices: DISSOLVE's place / FEEDBACK's mode / DRIFT's mode\n");
+    {
+        WildbandProcessor p;
+        check (choices (p) == "4/0/0", "a new instance: half and half, as upstream, a position (" + choices (p) + ")");
+        check (p.getParameters().size() == kNumParams + 1, "they are not host parameters: " + juce::String (p.getParameters().size()) + " of those, as before");
+    }
+    struct Old { const char* name; juce::MemoryBlock state; const char* want; int model; };
+    const Old olds[] = { { "version 1, before Rings", stateOf (1, {}), "0/0/0", 0 }, { "version 2, with the model", stateOf (2, { { "model", 2 } }), "0/0/0", 2 },
+                         { "version 3", stateOf (3, { { "model", 1 }, { "dissolvePlace", 3 }, { "feedbackMode", 1 }, { "driftMode", 1 } }), "3/1/1", 1 },
+                         { "nonsense", stateOf (3, { { "model", -4 }, { "dissolvePlace", 5 }, { "feedbackMode", -1 }, { "driftMode", 7 } }), "0/0/0", 0 } };
+    for (const auto& k : olds)
+    {
+        WildbandProcessor p;
+        p.instrument.dissolve = 1; p.instrument.decay = 1; p.instrument.drift = 1;
+        p.setStateInformation (k.state.getData(), (int) k.state.getSize());
+        check (choices (p) == k.want && p.modelParameter().getIndex() == k.model, juce::String (k.name) + " opens as " + choices (p) + ", model " + juce::String (p.modelParameter().getIndex()) + " (" + k.want + ", " + juce::String (k.model) + ")");
+    }
+    int wrong = 0;
+    for (int place = 0; place < kNumDissolves; ++place) for (int decay = 0; decay < kNumModes; ++decay) for (int drift = 0; drift < kNumModes; ++drift)
+    {
+        WildbandProcessor p, q;
+        p.instrument.dissolve = place; p.instrument.decay = decay; p.instrument.drift = drift;
+        juce::MemoryBlock mb;
+        p.getStateInformation (mb);
+        q.setStateInformation (mb.getData(), (int) mb.getSize());
+        wrong += choices (q) != choices (p);
+        const auto xml = juce::AudioProcessor::getXmlFromBinary (mb.getData(), (int) mb.getSize());
+        wrong += xml == nullptr || xml->getIntAttribute ("version") != 3;
+    }
+    check (wrong == 0, "state version 3 carries every combination (" + juce::String (wrong) + " wrong)");
+    {
+        size_t most = 0;
+        for (int model = 0; model < kNumModels; ++model) for (int place = 0; place < kNumDissolves; ++place) for (int decay = 0; decay < kNumModes; ++decay) for (int drift = 0; drift < kNumModes; ++drift)
+        {
+            WildbandProcessor p;
+            const auto s = stateOf (3, { { "model", model }, { "dissolvePlace", place }, { "feedbackMode", decay }, { "driftMode", drift } });
+            p.setStateInformation (s.getData(), (int) s.getSize());
+            most = std::max (most, differ (p, model, place, decay, drift));
+        }
+        check (most == 0, "RP-15 each of the 60 combinations, with the model, is what is heard: the engine's own samples (" + juce::String ((int) most) + " differ at most)");
+        WildbandProcessor p, q, r;
+        const auto s = stateOf (3, { { "model", 1 }, { "dissolvePlace", 0 } });
+        for (auto* w : { &p, &q, &r }) w->setStateInformation (s.getData(), (int) s.getSize());
+        check (differ (p, 1, 3, 0, 0) > 10000 && differ (q, 1, 0, 1, 0) > 10000 && differ (r, 1, 0, 0, 1) > 10000, "(control: another choice of any of the three is heard)");
+    }
+    {
+        WildbandProcessor p;
+        Listener listener;
+        p.addListener (&listener);
+        std::unique_ptr<juce::AudioProcessorEditor> e (p.createEditor());
+        auto& editor = dynamic_cast<WildbandEditor&> (*e);
+        check (editor.places.getSelectedId() == 5 && editor.feedbackModes.getSelectedId() == 1 && editor.driftModes.getSelectedId() == 1, "the editor shows them");
+        editor.places.setSelectedId (2, juce::sendNotificationSync);
+        editor.feedbackModes.setSelectedId (2, juce::sendNotificationSync);
+        editor.driftModes.setSelectedId (2, juce::sendNotificationSync);
+        check (choices (p) == "1/1/1", "its selectors act (" + choices (p) + ")");
+        check (listener.state == 3, "and tell the host that there is something to save (" + juce::String (listener.state) + " times)");
+        const auto s = stateOf (3, { { "dissolvePlace", 3 } });
+        p.setStateInformation (s.getData(), (int) s.getSize());
+        pump (400);
+        check (editor.places.getSelectedId() == 4 && editor.feedbackModes.getSelectedId() == 1 && editor.driftModes.getSelectedId() == 1 && choices (p) == "3/0/0", "a state restored under it is shown, and nothing is written back (" + choices (p) + ")");
+        check (listener.state == 3, "nor is the host told of it");
+        p.removeListener (&listener);
+    }
+    // ---- the patch and the MIDI map, saved with the plug-in's state (docs/p1/PLUGIN-UI.md, PU-01..PU-08): optional
+    // attributes of version 3, so an older build ignores them and a state without them is the instrument as it was
+    std::printf ("the plug-in's patch and MIDI map\n");
+    auto patchText = [] (const Graph& g) { return juce::String (savePatch (g, true)); };
+    auto mapText = [] (WildbandProcessor& p) { juce::String s; for (int n = 0; n < 128; ++n) { if (p.instrument.ccMap[(size_t) n].load() >= 0) s << "c" << n << "=" << p.instrument.ccMap[(size_t) n].load() << " "; if (p.instrument.noteMap[(size_t) n].load() >= 0) s << "n" << n << "=" << p.instrument.noteMap[(size_t) n].load() << " "; } return s.trim(); };
+    auto samePlan = [] (WildbandProcessor& p, const Graph& g) { const auto want = RoutingPlan::fromGraph (g); const auto got = p.instrument.plans.read(); for (int i = 0; i < kNumInputs; ++i) if (got.source[i] != want.source[i] || ! juce::exactlyEqual (got.depth[i], want.depth[i])) return false; return true; };
+    auto block = [] (WildbandProcessor& p, juce::MidiBuffer m) { if (p.instrument.sampleRate.load() <= 0) p.prepareToPlay (48000.0, 256); juce::AudioBuffer<float> b (2, 256); p.processBlock (b, m); };   // prepared first, as a host does
+    Graph mine = Graph::defaultPatch();
+    mine.disconnect (kRoomBrightnessOut, kResShapeIn);
+    mine.setDepth (kRadioLevelOut, kResDampIn, -0.4f);
+    mine.connect (kRadioActivityOut, kResShapeIn, 0.25f);
+    {
+        WildbandProcessor p;
+        check (patchText (p.patch()) == patchText (Graph::defaultPatch()) && samePlan (p, Graph::defaultPatch()) && mapText (p).isEmpty(), "PU-01 a new instance plays the default patch, with no MIDI map");
+    }
+    {
+        WildbandProcessor p;
+        Listener listener;
+        p.addListener (&listener);
+        p.setPatch (mine);
+        check (patchText (p.patch()) == patchText (mine) && samePlan (p, mine), "PU-03 a patch set by the editor is what the engine plays");
+        check (listener.state == 1, "PU-04 and the host is told there is something to save (" + juce::String (listener.state) + ")");
+        juce::MemoryBlock mb;
+        p.getStateInformation (mb);
+        WildbandProcessor q;
+        Listener heard;
+        q.addListener (&heard);
+        q.setStateInformation (mb.getData(), (int) mb.getSize());
+        check (patchText (q.patch()) == patchText (mine) && samePlan (q, mine), "PU-03 the patch, its depths included, comes back with the state (" + patchText (q.patch()) + ")");
+        check (heard.state == 0, "PU-04 a restore tells the host nothing (" + juce::String (heard.state) + ")");
+        const auto xml = juce::AudioProcessor::getXmlFromBinary (mb.getData(), (int) mb.getSize());
+        check (xml != nullptr && xml->getIntAttribute ("version") == 3 && xml->hasAttribute ("patch"), "PU-08 still version 3, the patch an optional attribute");
+        const auto old = stateOf (3, { { "model", 1 } });       // as 9a78854 writes it: no patch, no map
+        q.instrument.ccMap[5] = (int8_t) kTone;
+        q.setStateInformation (old.getData(), (int) old.getSize());
+        check (patchText (q.patch()) == patchText (Graph::defaultPatch()) && samePlan (q, Graph::defaultPatch()) && mapText (q).isEmpty(), "PU-02 a state without them (9a78854's) restores the default patch and no MIDI map, whatever was there");
+        p.removeListener (&listener);
+        q.removeListener (&heard);
+    }
+    {
+        WildbandProcessor p;
+        Listener listener;
+        p.addListener (&listener);
+        juce::MidiBuffer m;
+        p.instrument.learnTarget = kTone;
+        m.addEvent (juce::MidiMessage::controllerEvent (1, 21, 10), 0);
+        block (p, m);
+        m.clear();
+        p.instrument.learnTarget = Instrument::kActionNext;
+        m.addEvent (juce::MidiMessage::controllerEvent (1, 22, 10), 0);
+        block (p, m);
+        m.clear();
+        p.instrument.learnTarget = Instrument::kActionPreset + 3;
+        m.addEvent (juce::MidiMessage::noteOn (1, 60, (juce::uint8) 100), 0);
+        block (p, m);
+        pump (200);
+        const auto learnt = mapText (p);
+        check (learnt == "c21=" + juce::String ((int) kTone) + " c22=" + juce::String ((int) Instrument::kActionNext) + " n60=" + juce::String ((int) Instrument::kActionPreset + 3), "PU-05 MIDI learn in the plug-in: TONE on CC 21, NEXT on CC 22, the fourth station on note 60 (" + learnt + ")");
+        check (listener.state >= 1, "PU-06 a learnt mapping tells the host there is something to save (" + juce::String (listener.state) + ")");
+        juce::MemoryBlock mb;
+        p.getStateInformation (mb);
+        WildbandProcessor q;
+        q.setStateInformation (mb.getData(), (int) mb.getSize());
+        check (mapText (q) == learnt, "PU-05 the MIDI map comes back with the state (" + mapText (q) + ")");
+        // PU-07: what a mapped NEXT or station does, in the plug-in: TUNE moves, as the host can see; the radio is never asked directly
+        const int connects = q.instrument.radio.connects.load(), asked = q.instrument.radio.request();
+        auto* tune = dynamic_cast<juce::AudioParameterFloat*> (q.getParameters()[kTune]);
+        m.clear();
+        m.addEvent (juce::MidiMessage::controllerEvent (1, 22, 0), 0);
+        m.addEvent (juce::MidiMessage::controllerEvent (1, 22, 127), 1);
+        block (q, m);
+        pump (200);
+        const float afterNext = tune->get();
+        m.clear();
+        m.addEvent (juce::MidiMessage::noteOn (1, 60, (juce::uint8) 100), 0);
+        block (q, m);
+        pump (200);
+        check (std::abs (afterNext - dialCentre (1, kNumStations)) < 1.0e-6f && std::abs (tune->get() - dialCentre (3, kNumStations)) < 1.0e-6f,
+               "PU-07 a mapped NEXT moves TUNE to the next station, a mapped station to that one (" + juce::String (afterNext, 4) + ", " + juce::String (tune->get(), 4) + ")");
+        check (q.instrument.radio.connects.load() == connects && q.instrument.radio.request() == asked, "PU-07 and the radio is not asked: with RECEIVE off, nothing connects");
+        juce::MemoryBlock full;
+        q.setPatch (mine);
+        q.getStateInformation (full);
+        check (full.getSize() < 2048, "PU-08 with a patch and a map, the state is " + juce::String ((int) full.getSize()) + " bytes (settings only)");
+        p.removeListener (&listener);
+    }
+    // ---- saved MIDI targets by name (docs/p1/MIDI-TARGETS.md, MC-01..MC-03, MC-05, MC-06; MC-04 hosts an older bundle in
+    // wildband_plugin_check). Registered before the change, and written against what a host reaches (the state) and the
+    // instrument's maps, so the same source checks the original code. The expected targets are worked out here from the
+    // names, independently of the plug-in's own table.
+    std::printf ("saved MIDI targets by name\n");
+    {
+        static const char* format1[18] = { "tune", "pitch", "shape", "tone", "couple", "drift", "feedback", "mix", "level", "static",
+                                           "previous", "next", "station1", "station2", "station3", "station4", "station5", "station6" };
+        auto targetOf = [] (const juce::String& name)
+        {
+            for (int i = 0; i < kNumParams; ++i) if (name == juce::String (paramNames[i]).toLowerCase()) return i;
+            if (name == "previous") return (int) Instrument::kActionPrev;
+            if (name == "next") return (int) Instrument::kActionNext;
+            if (name.startsWith ("station")) { const int k = name.substring (7).getIntValue(); if (k >= 1 && k <= kNumStations) return (int) Instrument::kActionPreset + k - 1; }
+            return -1;
+        };
+        auto xmlOf = [] (WildbandProcessor& p) { juce::MemoryBlock mb; p.getStateInformation (mb); return juce::AudioProcessor::getXmlFromBinary (mb.getData(), (int) mb.getSize()); };
+        auto restoreXml = [] (WildbandProcessor& p, const juce::XmlElement& x) { juce::MemoryBlock mb; juce::AudioProcessor::copyXmlToBinary (x, mb); p.setStateInformation (mb.getData(), (int) mb.getSize()); };
+        auto withMap = [&] (const juce::String& attribute, const juce::String& text, const juce::String& other = {}, const juce::String& otherText = {})
+        {
+            WildbandProcessor blank;
+            auto x = xmlOf (blank);
+            x->setAttribute (attribute, text);
+            if (other.isNotEmpty()) x->setAttribute (other, otherText);
+            return x;
+        };
+        // every target by a controller (20 + its format-1 number), and the actions also by a note (60 + it)
+        juce::StringArray named, numbered;
+        for (int k = 0; k < 18; ++k) { named.add ("c" + juce::String (20 + k) + "=" + format1[k]); numbered.add ("c" + juce::String (20 + k) + "=" + juce::String (k)); }
+        for (int k = 10; k < 18; ++k) { named.add ("n" + juce::String (60 + k) + "=" + format1[k]); numbered.add ("n" + juce::String (60 + k) + "=" + juce::String (k)); }
+        auto expectAll = [&] (WildbandProcessor& p)
+        {
+            int wrong = 0;
+            for (int k = 0; k < 18; ++k) wrong += p.instrument.ccMap[(size_t) (20 + k)].load() != targetOf (format1[k]);
+            for (int k = 10; k < 18; ++k) wrong += p.instrument.noteMap[(size_t) (60 + k)].load() != targetOf (format1[k]);
+            int stray = 0;
+            for (int n = 0; n < 128; ++n) { stray += (n < 20 || n >= 38) && p.instrument.ccMap[(size_t) n].load() >= 0; stray += (n < 70 || n >= 78) && p.instrument.noteMap[(size_t) n].load() >= 0; }
+            return wrong + stray;
+        };
+        {
+            WildbandProcessor p;
+            for (int k = 0; k < 18; ++k) p.instrument.ccMap[(size_t) (20 + k)] = (int8_t) targetOf (format1[k]);
+            for (int k = 10; k < 18; ++k) p.instrument.noteMap[(size_t) (60 + k)] = (int8_t) targetOf (format1[k]);
+            const auto x = xmlOf (p);
+            WildbandProcessor q;
+            restoreXml (q, *x);
+            check (expectAll (q) == 0, "MC-01 every target (ten knobs, PREVIOUS, NEXT, six stations; the actions by note too) comes back with the state (" + juce::String (expectAll (q)) + " wrong)");
+            check (x->getStringAttribute ("midiTargets") == named.joinIntoString (" "), "MC-03 the state names them: midiTargets=\"" + x->getStringAttribute ("midiTargets").substring (0, 60) + "...\"");
+            // 46a5101 writes controllers and notes in one pass over 0..127: c20..c37, then n70..n77
+            check (x->getStringAttribute ("midiMap") == numbered.joinIntoString (" "), "MC-03 and midiMap is format 1, word for word as 46a5101 writes it: \"" + x->getStringAttribute ("midiMap").substring (0, 60) + "...\"");
+        }
+        {
+            WildbandProcessor p;
+            restoreXml (p, *withMap ("midiMap", numbered.joinIntoString (" ")));
+            check (expectAll (p) == 0, "MC-02 a format-1 state as 46a5101 writes it: each of the 18 numbers restores to the target of the same name (" + juce::String (expectAll (p)) + " wrong)");
+        }
+        {
+            WildbandProcessor p;
+            restoreXml (p, *withMap ("midiTargets", "c30=glue c31 c999=tone c32=next c33= c34=7 x35=pitch", "midiMap", "c32=0 c36=1"));
+            int others = 0;
+            for (int n = 0; n < 128; ++n) others += (n != 32 && p.instrument.ccMap[(size_t) n].load() >= 0) + (p.instrument.noteMap[(size_t) n].load() >= 0);
+            check (p.instrument.ccMap[32].load() == (int) Instrument::kActionNext && others == 0,
+                   "MC-05 midiTargets wins over midiMap; an unknown name (glue), a number and malformed words are skipped: CC 32 is NEXT and nothing else is mapped (CC 32: " + juce::String (p.instrument.ccMap[32].load()) + ", " + juce::String (others) + " others)");
+        }
+        {
+            WildbandProcessor p;
+            restoreXml (p, *withMap ("midiTargets", named.joinIntoString (" ")));
+            WildbandProcessor blank;
+            restoreXml (p, *xmlOf (blank));
+            int left = 0;
+            for (int n = 0; n < 128; ++n) left += (p.instrument.ccMap[(size_t) n].load() >= 0) + (p.instrument.noteMap[(size_t) n].load() >= 0);
+            check (left == 0, "MC-06 restoring a state without a map leaves none (" + juce::String (left) + " left)");
+        }
+        // ---- strict parsing (MT-7..MT-9, MC-07..MC-09): what is mapped, listed as "c25=9 n62=10"
+        auto mapped = [] (WildbandProcessor& p)
+        {
+            juce::StringArray w;
+            for (int n = 0; n < 128; ++n)
+            {
+                if (const int t = p.instrument.ccMap[(size_t) n].load(); t >= 0) w.add ("c" + juce::String (n) + "=" + juce::String (t));
+                if (const int t = p.instrument.noteMap[(size_t) n].load(); t >= 0) w.add ("n" + juce::String (n) + "=" + juce::String (t));
+            }
+            return w.joinIntoString (" ");
+        };
+        {
+            WildbandProcessor p;
+            restoreXml (p, *withMap ("midiTargets", "cx=tone c=pitch cc21=shape c21x=couple c+22=drift c-1=feedback c023=mix c128=level n128=next n61=tone c25=static n62=previous"));
+            const auto expected = "c25=" + juce::String (targetOf ("static")) + " n62=" + juce::String (targetOf ("previous"));
+            check (mapped (p) == expected, "MC-07 malformed words in midiTargets are skipped, the valid ones read: " + mapped (p) + " (expected " + expected + ")");
+            WildbandProcessor q;
+            restoreXml (q, *withMap ("midiMap", "cx=3 c=4 cc21=5 c21x=6 c026=5 c27=03 c28=4294967299 c29=18 c30=-1 c128=1 n63=3 c31=7"));
+            const auto expected1 = "c31=" + juce::String (targetOf ("mix"));
+            check (mapped (q) == expected1, "MC-07 and in midiMap (format 1): " + mapped (q) + " (expected " + expected1 + ")");
+        }
+        {
+            WildbandProcessor p;
+            restoreXml (p, *withMap ("midiTargets", "c120=tone c121=pitch n120=next"));
+            const auto expected = "n120=" + juce::String (targetOf ("next")) + " c121=" + juce::String (targetOf ("pitch"));
+            check (mapped (p) == expected, "MC-08 CC 120 (PANIC) is never restored as a mapping; CC 121 and note 120 are: " + mapped (p) + " (expected " + expected + ")");
+            WildbandProcessor q;
+            restoreXml (q, *withMap ("midiMap", "c120=3 c121=1"));
+            const auto expected1 = "c121=" + juce::String (targetOf ("pitch"));
+            check (mapped (q) == expected1, "MC-08 and in midiMap: " + mapped (q) + " (expected " + expected1 + ")");
+        }
+        {
+            auto receive = [&] (const juce::String& cc, const juce::String& note)
+            {
+                WildbandProcessor p;
+                restoreXml (p, *withMap ("receiveCc", cc, "receiveNote", note));
+                const auto x = xmlOf (p);
+                return x->getStringAttribute ("receiveCc") + "/" + x->getStringAttribute ("receiveNote");
+            };
+            for (const auto& [cc, note] : { std::pair<const char*, const char*> { "x", "y" }, { "", "" }, { "07", "060" } })
+                check (receive (cc, note) == "-1/-1", juce::String ("MC-09 RECEIVE's saved controller and note \"") + cc + "\", \"" + note + "\" restore no mapping: " + receive (cc, note));
+            check (receive ("120", "-1") == "-1/-1", "MC-09 RECEIVE on CC 120 restores no mapping: " + receive ("120", "-1"));
+            check (receive ("64", "60") == "64/60", "MC-09 and a valid pair restores: " + receive ("64", "60"));
+        }
+    }
+    std::printf ("%d checks, %d failed\n", checks, failures);
+    return failures;
+}

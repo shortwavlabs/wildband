@@ -1,0 +1,50 @@
+R6 strum: one pluck per hit, none from a model switch, none in a tail
+  pass  modal: silent before the hit, plucked by it (peak 0.5672)
+  pass  modal: without the option a hit plucks nothing
+  pass  modal: neither a start nor a switch plucks, whatever the count of hits
+  pass  modal: a hit after a switch plucks the new model only (0.0000 from the new one plucked plus the old one ringing on)
+  pass  sympathetic: silent before the hit, plucked by it (peak 0.3422)
+  pass  sympathetic: without the option a hit plucks nothing
+  pass  sympathetic: neither a start nor a switch plucks, whatever the count of hits
+  pass  sympathetic: a hit after a switch plucks the new model only (0.0000 from the new one plucked plus the old one ringing on)
+  pass  string: silent before the hit, plucked by it (peak 0.3140)
+  pass  string: without the option a hit plucks nothing
+  pass  string: neither a start nor a switch plucks, whatever the count of hits
+  pass  string: a hit after a switch plucks the new model only (0.0000 from the new one plucked plus the old one ringing on)
+  pass  modal: silent before the hit, plucked by it (peak 0.5782)
+  pass  modal: without the option a hit plucks nothing
+  pass  modal: neither a start nor a switch plucks, whatever the count of hits
+  pass  modal: a hit after a switch plucks the new model only (0.0000 from the new one plucked plus the old one ringing on)
+  pass  sympathetic: silent before the hit, plucked by it (peak 0.5987)
+  pass  sympathetic: without the option a hit plucks nothing
+  pass  sympathetic: neither a start nor a switch plucks, whatever the count of hits
+  pass  sympathetic: a hit after a switch plucks the new model only (0.0000 from the new one plucked plus the old one ringing on)
+  pass  string: silent before the hit, plucked by it (peak 0.3115)
+  pass  string: without the option a hit plucks nothing
+  pass  string: neither a start nor a switch plucks, whatever the count of hits
+  pass  string: a hit after a switch plucks the new model only (0.0000 from the new one plucked plus the old one ringing on)
+R7 strike: the pluck beside the broadcast
+  pass  modal: a harder hit is louder, 0.1, 0.25, 0.5, 1.0, at 3 notes, 3 brightnesses, 2 positions (smallest rise 3.1 dB, at least 2)
+  pass  modal: at full strength within 6 dB of upstream's own pluck (-0.0 to 0.2)
+  pass  modal: between hits the broadcast sounds as without it, sample for sample
+  pass  modal: a pluck into a ringing tail adds no step of its own (0.0000)
+  pass  modal: reset in the middle of a pluck leaves silence
+  pass  sympathetic: a harder hit is louder, 0.1, 0.25, 0.5, 1.0, at 3 notes, 3 brightnesses, 2 positions (smallest rise 3.6 dB, at least 2)
+        (listed for the owner) sympathetic: all strings are struck, upstream's own strikes one: -16.3 to 0.0 dB from its level
+  pass  sympathetic: between hits the broadcast sounds as without it, sample for sample
+  pass  sympathetic: a pluck into a ringing tail adds no step of its own (0.0023)
+  pass  sympathetic: reset in the middle of a pluck leaves silence
+  pass  string: a harder hit is louder, 0.1, 0.25, 0.5, 1.0, at 3 notes, 3 brightnesses, 2 positions (smallest rise 5.2 dB, at least 2)
+  pass  string: at full strength within 6 dB of upstream's own pluck (-2.8 to 1.7)
+  pass  string: between hits the broadcast sounds as without it, sample for sample
+  pass  string: a pluck into a ringing tail adds no step of its own (0.0006)
+  pass  string: reset in the middle of a pluck leaves silence
+  pass  strum 1: a hit plucks (-44.8 dBFS)
+  pass  strum 1: nothing with COUPLE 0, DEPTH 0, a negative DEPTH (it ducks) or too small a hit
+  pass  strum 2: a hit plucks (-46.7 dBFS)
+  pass  strum 2: nothing with COUPLE 0, DEPTH 0, a negative DEPTH (it ducks) or too small a hit
+  pass  strum 2: DEPTH 0.25, 0.5, 1.0: each louder (smallest rise 6.0 dB)
+  pass  strum 2: COUPLE 0.25, 0.5, 1.0: each louder (smallest rise 5.9 dB)
+  pass  strum 2: a hit's strength is its peak in its first 4 ms, times COUPLE (0.80, 0.40)
+  pass  strum 2: a hit of 1.0 is louder than one of 0.5 (6.0 dB)
+46 checks, 0 failed

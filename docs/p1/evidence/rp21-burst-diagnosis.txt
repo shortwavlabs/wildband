@@ -1,0 +1,430 @@
+RP-21, the feedback burst: diagnosis of the six named cases (44.1 kHz, tuner static, LEVEL 1.0, COUPLE 1.0, every radio cable). Scratch copies of src/ and tests/ at b898ebf, instrumented; production code unchanged.
+Two of my scratch runs were wrong and are not used: the first perturbation run wrote past the end of Rings' recorded output (it is 102 samples shorter than the record), and the first comparison of converter centres changed the centre for the mono converter only, so its reference used another converter than its product. Both were rerun; only the reruns are below.
+
+1. Where and when: the difference between the two runs at DISSOLVE's input, at its output and at the engine's output, per quarter second from the onset; DISSOLVE's output level; an estimate of its loop's small-signal gain (regeneration x tanh slope x the grains' coherent sum, mean and largest in the quarter second); the same run twice.
+
+== after, modal note 60 shape 0.98 tone 0.96 feedback 0.80 drift 0.71, tuner static
+the same run twice: identical, sample for sample; DISSOLVE's input in the two runs differs by -117.3 dB of it (whole record)
+ t (s) | diff at DISSOLVE's input | at its output | at the engine's output | DISSOLVE out (dBFS) | loop gain est. mean / max | tanh slope x regen mean
+  0.00 | -101.8 |  -98.0 |  -98.3 |  -24.1 |  1.82 /  2.54 |  0.83
+  0.25 | -125.9 | -104.4 | -104.2 |  -19.4 |  1.85 /  2.43 |  0.84
+  0.50 | -128.3 | -110.2 | -110.3 |  -17.8 |  1.73 /  2.57 |  0.80
+  0.75 | -125.1 | -113.7 | -113.5 |  -18.7 |  1.77 /  2.36 |  0.82
+  1.00 | -133.3 | -119.8 | -119.9 |  -16.2 |  1.58 /  2.41 |  0.74
+  1.25 | -134.2 | -122.6 | -122.6 |  -19.0 |  1.65 /  2.19 |  0.83
+  1.50 | -131.1 | -116.4 | -116.4 |  -19.1 |  2.07 /  2.85 |  0.83
+  1.75 | -129.1 | -112.1 | -112.0 |  -18.0 |  1.62 /  2.49 |  0.80
+  2.00 | -131.6 | -105.1 | -105.2 |  -16.8 |  1.80 /  2.57 |  0.77
+  2.25 | -130.7 |  -97.4 |  -97.2 |  -18.6 |  1.76 /  2.38 |  0.82
+  2.50 | -130.4 |  -89.7 |  -89.7 |  -18.5 |  1.90 /  2.55 |  0.82
+  2.75 | -135.3 |  -83.9 |  -83.4 |  -17.6 |  1.79 /  2.44 |  0.81
+  3.00 | -130.0 |  -73.6 |  -73.6 |  -22.0 |  1.82 /  2.16 |  0.88
+  3.25 | -132.5 |  -70.7 |  -70.6 |  -19.1 |  1.63 /  2.22 |  0.83
+  3.50 | -132.6 |  -67.6 |  -67.7 |  -16.8 |  1.47 /  2.16 |  0.77
+  3.75 | -133.5 |  -65.7 |  -65.8 |  -13.4 |  1.40 /  2.64 |  0.64
+  4.00 | -135.1 |  -66.1 |  -66.9 |  -10.7 |  0.93 /  2.31 |  0.47
+  4.25 | -134.4 |  -69.3 |  -71.9 |   -8.0 |  0.53 /  2.07 |  0.26
+  4.50 | -136.1 |  -76.8 |  -81.4 |   -6.2 |  0.33 /  1.59 |  0.17
+  4.75 | -135.8 |  -86.4 |  -91.2 |   -6.3 |  0.32 /  1.75 |  0.16
+  5.00 | -136.0 |  -97.1 | -105.4 |   -6.3 |  0.27 /  1.22 |  0.14
+  5.25 | -136.8 | -111.2 | -115.0 |   -5.5 |  0.21 /  1.11 |  0.10
+  5.50 | -136.2 | -125.6 | -115.4 |   -5.6 |  0.20 /  1.02 |  0.09
+  5.75 | -135.9 | -138.1 | -129.1 |   -5.5 |  0.21 /  1.05 |  0.10
+  6.00 | -135.6 | -143.2 | -133.6 |   -5.4 |  0.23 /  1.25 |  0.11
+  6.25 | -135.2 | -143.1 | -137.9 |   -5.4 |  0.23 /  1.34 |  0.10
+  6.50 | -136.5 | -143.4 | -122.1 |   -5.1 |  0.21 /  1.47 |  0.10
+  6.75 | -132.9 | -144.2 | -114.1 |   -5.2 |  0.20 /  1.15 |  0.09
+  7.00 | -136.7 | -141.7 | -114.0 |   -6.1 |  0.26 /  1.12 |  0.13
+  7.25 | -136.0 | -144.9 | -125.8 |   -6.2 |  0.25 /  1.03 |  0.12
+  7.50 | -136.2 | -146.3 | -140.1 |   -6.8 |  0.27 /  0.52 |  0.14
+  7.75 | -136.5 | -143.5 | -137.8 |   -6.9 |  0.32 /  1.20 |  0.17
+  8.00 | -111.5 | -143.3 | -147.1 |   -7.3 |  0.39 /  1.00 |  0.21
+  8.25 | -129.7 | -128.6 | -132.9 |   -8.3 |  0.48 /  1.18 |  0.28
+  8.50 | -129.2 | -129.9 | -133.6 |   -8.0 |  0.53 /  1.39 |  0.29
+  8.75 | -128.3 | -135.8 | -138.7 |   -9.2 |  0.57 /  1.09 |  0.33
+
+== after, modal note 60 shape 0.98 tone 0.96 feedback 0.90 drift 0.71, tuner static
+the same run twice: identical, sample for sample; DISSOLVE's input in the two runs differs by -117.2 dB of it (whole record)
+ t (s) | diff at DISSOLVE's input | at its output | at the engine's output | DISSOLVE out (dBFS) | loop gain est. mean / max | tanh slope x regen mean
+  0.00 | -101.8 |  -98.0 |  -98.3 |  -24.1 |  1.93 /  2.59 |  0.89
+  0.25 | -125.9 | -104.4 | -104.2 |  -19.4 |  1.85 /  2.43 |  0.84
+  0.50 | -128.2 | -110.2 | -110.3 |  -17.8 |  1.73 /  2.57 |  0.79
+  0.75 | -125.1 | -113.7 | -113.4 |  -18.7 |  1.77 /  2.36 |  0.82
+  1.00 | -133.4 | -119.6 | -119.7 |  -16.3 |  1.58 /  2.41 |  0.74
+  1.25 | -134.3 | -120.8 | -120.8 |  -19.0 |  1.65 /  2.19 |  0.83
+  1.50 | -131.1 | -113.2 | -113.2 |  -19.1 |  2.07 /  2.85 |  0.83
+  1.75 | -129.1 | -108.7 | -108.7 |  -18.0 |  1.62 /  2.49 |  0.80
+  2.00 | -131.7 | -101.7 | -101.7 |  -16.8 |  1.80 /  2.57 |  0.77
+  2.25 | -130.6 |  -94.0 |  -93.8 |  -18.6 |  1.76 /  2.38 |  0.82
+  2.50 | -130.4 |  -86.3 |  -86.3 |  -18.5 |  1.90 /  2.55 |  0.82
+  2.75 | -135.3 |  -80.4 |  -80.0 |  -17.6 |  1.79 /  2.44 |  0.81
+  3.00 | -130.0 |  -70.1 |  -70.1 |  -22.1 |  1.83 /  2.16 |  0.88
+  3.25 | -132.4 |  -67.2 |  -67.1 |  -19.2 |  1.64 /  2.22 |  0.83
+  3.50 | -132.6 |  -64.0 |  -64.0 |  -16.9 |  1.48 /  2.17 |  0.77
+  3.75 | -133.6 |  -61.9 |  -61.9 |  -13.6 |  1.43 /  2.64 |  0.65
+  4.00 | -135.1 |  -62.0 |  -62.7 |  -11.0 |  0.97 /  2.34 |  0.49
+  4.25 | -134.3 |  -64.9 |  -67.3 |   -8.2 |  0.56 /  2.07 |  0.28
+  4.50 | -136.0 |  -72.0 |  -76.4 |   -6.3 |  0.34 /  1.61 |  0.17
+  4.75 | -135.6 |  -81.3 |  -86.0 |   -6.3 |  0.32 /  1.76 |  0.16
+  5.00 | -135.9 |  -91.9 | -100.2 |   -6.3 |  0.27 /  1.22 |  0.14
+  5.25 | -136.9 | -106.0 | -113.2 |   -5.5 |  0.21 /  1.12 |  0.10
+  5.50 | -136.1 | -120.5 | -115.4 |   -5.6 |  0.20 /  1.02 |  0.09
+  5.75 | -135.9 | -134.0 | -129.2 |   -5.5 |  0.20 /  1.04 |  0.10
+  6.00 | -135.4 | -142.8 | -133.6 |   -5.4 |  0.22 /  1.25 |  0.11
+  6.25 | -135.1 | -143.2 | -138.0 |   -5.3 |  0.22 /  1.33 |  0.10
+  6.50 | -136.4 | -143.4 | -122.2 |   -5.0 |  0.20 /  1.46 |  0.09
+  6.75 | -133.0 | -144.1 | -114.2 |   -5.1 |  0.18 /  1.13 |  0.08
+  7.00 | -136.8 | -141.8 | -114.2 |   -6.0 |  0.23 /  1.12 |  0.12
+  7.25 | -135.8 | -145.1 | -126.1 |   -6.0 |  0.21 /  1.00 |  0.10
+  7.50 | -135.8 | -146.3 | -140.8 |   -6.6 |  0.21 /  0.45 |  0.11
+  7.75 | -136.4 | -143.6 | -138.0 |   -6.7 |  0.25 /  1.19 |  0.13
+  8.00 | -110.9 | -143.4 | -147.5 |   -7.0 |  0.31 /  0.98 |  0.17
+  8.25 | -129.2 | -128.2 | -133.1 |   -7.9 |  0.40 /  1.20 |  0.23
+  8.50 | -128.3 | -129.8 | -134.1 |   -7.5 |  0.44 /  1.43 |  0.24
+  8.75 | -128.0 | -135.6 | -139.2 |   -8.5 |  0.47 /  1.10 |  0.27
+
+== after, modal note 60 shape 0.98 tone 0.96 feedback 1.00 drift 0.71, tuner static
+the same run twice: identical, sample for sample; DISSOLVE's input in the two runs differs by -117.2 dB of it (whole record)
+ t (s) | diff at DISSOLVE's input | at its output | at the engine's output | DISSOLVE out (dBFS) | loop gain est. mean / max | tanh slope x regen mean
+  0.00 | -101.8 |  -98.0 |  -98.4 |  -24.1 |  1.98 /  2.59 |  0.91
+  0.25 | -125.9 | -104.4 | -104.2 |  -19.4 |  1.85 /  2.43 |  0.84
+  0.50 | -128.2 | -110.2 | -110.3 |  -17.8 |  1.73 /  2.57 |  0.79
+  0.75 | -125.1 | -113.7 | -113.4 |  -18.7 |  1.77 /  2.36 |  0.82
+  1.00 | -133.2 | -119.6 | -119.7 |  -16.3 |  1.58 /  2.41 |  0.74
+  1.25 | -134.2 | -121.9 | -121.9 |  -19.0 |  1.65 /  2.19 |  0.83
+  1.50 | -131.0 | -115.1 | -115.1 |  -19.1 |  2.07 /  2.85 |  0.83
+  1.75 | -129.1 | -110.7 | -110.7 |  -18.0 |  1.62 /  2.49 |  0.80
+  2.00 | -131.6 | -103.7 | -103.8 |  -16.8 |  1.80 /  2.57 |  0.77
+  2.25 | -130.7 |  -96.0 |  -95.8 |  -18.6 |  1.76 /  2.38 |  0.82
+  2.50 | -130.4 |  -88.3 |  -88.3 |  -18.5 |  1.90 /  2.55 |  0.82
+  2.75 | -135.4 |  -82.4 |  -82.0 |  -17.6 |  1.79 /  2.44 |  0.81
+  3.00 | -130.1 |  -72.1 |  -72.2 |  -22.1 |  1.83 /  2.16 |  0.88
+  3.25 | -132.5 |  -69.2 |  -69.2 |  -19.2 |  1.64 /  2.22 |  0.83
+  3.50 | -132.6 |  -66.0 |  -66.0 |  -16.9 |  1.48 /  2.17 |  0.77
+  3.75 | -133.6 |  -63.9 |  -63.9 |  -13.7 |  1.43 /  2.64 |  0.66
+  4.00 | -135.1 |  -63.9 |  -64.6 |  -11.1 |  0.97 /  2.34 |  0.49
+  4.25 | -134.3 |  -66.8 |  -69.1 |   -8.2 |  0.57 /  2.09 |  0.28
+  4.50 | -136.1 |  -73.9 |  -78.2 |   -6.3 |  0.35 /  1.62 |  0.17
+  4.75 | -135.7 |  -83.1 |  -87.8 |   -6.3 |  0.32 /  1.76 |  0.16
+  5.00 | -136.0 |  -93.7 | -101.9 |   -6.3 |  0.27 /  1.23 |  0.14
+  5.25 | -136.8 | -107.8 | -115.0 |   -5.5 |  0.21 /  1.12 |  0.10
+  5.50 | -136.2 | -122.2 | -115.4 |   -5.6 |  0.20 /  1.02 |  0.09
+  5.75 | -136.0 | -135.5 | -129.1 |   -5.5 |  0.20 /  1.04 |  0.10
+  6.00 | -135.5 | -143.1 | -133.7 |   -5.4 |  0.22 /  1.25 |  0.11
+  6.25 | -135.1 | -143.2 | -138.0 |   -5.3 |  0.22 /  1.33 |  0.10
+  6.50 | -136.5 | -143.3 | -122.2 |   -5.0 |  0.20 /  1.46 |  0.09
+  6.75 | -133.0 | -144.0 | -114.2 |   -5.1 |  0.18 /  1.13 |  0.08
+  7.00 | -136.7 | -141.8 | -114.2 |   -6.0 |  0.23 /  1.12 |  0.12
+  7.25 | -135.7 | -145.0 | -126.1 |   -6.0 |  0.21 /  1.00 |  0.10
+  7.50 | -135.9 | -146.3 | -140.8 |   -6.6 |  0.21 /  0.45 |  0.11
+  7.75 | -136.3 | -143.4 | -138.0 |   -6.7 |  0.25 /  1.19 |  0.13
+  8.00 | -110.8 | -143.3 | -147.6 |   -7.0 |  0.28 /  0.98 |  0.15
+  8.25 | -129.0 | -128.3 | -133.4 |   -7.7 |  0.34 /  1.25 |  0.20
+  8.50 | -128.1 | -130.0 | -134.6 |   -7.2 |  0.36 /  1.48 |  0.20
+  8.75 | -127.9 | -135.8 | -139.9 |   -8.1 |  0.38 /  1.11 |  0.22
+
+== after, modal note 78 shape 0.98 tone 0.96 feedback 0.80 drift 0.71, tuner static
+the same run twice: identical, sample for sample; DISSOLVE's input in the two runs differs by -99.6 dB of it (whole record)
+ t (s) | diff at DISSOLVE's input | at its output | at the engine's output | DISSOLVE out (dBFS) | loop gain est. mean / max | tanh slope x regen mean
+  0.00 | -112.2 | -114.5 | -111.1 |  -22.2 |  1.77 /  2.53 |  0.81
+  0.25 | -127.0 | -114.6 | -114.5 |  -21.8 |  1.95 /  2.43 |  0.88
+  0.50 | -127.5 | -117.8 | -117.7 |  -25.3 |  2.00 /  2.57 |  0.92
+  0.75 | -127.6 | -114.0 | -113.9 |  -20.6 |  1.85 /  2.36 |  0.86
+  1.00 | -128.5 |  -92.3 |  -92.3 |  -27.2 |  2.00 /  2.41 |  0.93
+  1.25 | -130.5 |  -74.1 |  -74.1 |  -29.8 |  1.87 /  2.19 |  0.94
+  1.50 | -128.5 |  -60.4 |  -60.5 |  -24.2 |  2.27 /  2.83 |  0.90
+  1.75 | -129.0 |  -61.5 |  -63.4 |  -13.1 |  1.16 /  2.01 |  0.60
+  2.00 | -127.9 |  -71.6 |  -79.1 |   -5.8 |  0.21 /  0.62 |  0.09
+  2.25 | -127.7 | -105.5 |  -94.7 |   -5.6 |  0.16 /  0.29 |  0.08
+  2.50 | -128.5 | -138.8 |  -92.5 |   -5.0 |  0.13 /  0.28 |  0.06
+  2.75 | -130.2 | -143.4 |  -90.8 |   -5.3 |  0.14 /  0.28 |  0.07
+  3.00 | -131.8 | -143.5 |  -81.4 |   -5.9 |  0.19 /  0.51 |  0.09
+  3.25 | -130.3 | -143.4 |  -73.4 |   -6.7 |  0.25 /  0.65 |  0.13
+  3.50 | -128.1 | -141.2 |  -65.1 |   -6.9 |  0.26 /  0.70 |  0.14
+  3.75 | -116.8 | -135.3 |  -62.1 |   -5.4 |  0.19 /  0.60 |  0.10
+  4.00 | -108.5 | -129.1 |  -65.4 |   -6.1 |  0.22 /  0.92 |  0.12
+  4.25 |  -98.6 | -116.8 |  -79.3 |   -5.9 |  0.21 /  0.82 |  0.11
+  4.50 |  -94.6 | -110.2 | -102.9 |   -5.8 |  0.20 /  0.71 |  0.10
+  4.75 |  -93.0 | -107.7 | -117.5 |   -6.2 |  0.22 /  0.92 |  0.11
+  5.00 |  -98.5 | -112.5 | -122.5 |   -6.2 |  0.22 /  0.81 |  0.11
+  5.25 |  -97.9 | -112.1 | -123.1 |   -5.5 |  0.18 /  0.77 |  0.08
+  5.50 | -103.0 | -117.8 | -128.7 |   -5.6 |  0.17 /  0.77 |  0.08
+  5.75 | -104.3 | -119.2 | -130.2 |   -5.6 |  0.18 /  0.58 |  0.09
+  6.00 |  -99.2 | -118.4 | -127.9 |   -5.5 |  0.19 /  0.78 |  0.09
+  6.25 |  -98.0 | -114.5 | -124.9 |   -5.4 |  0.18 /  0.65 |  0.08
+  6.50 |  -89.8 | -110.3 | -122.6 |   -5.1 |  0.16 /  0.84 |  0.08
+  6.75 |  -91.6 | -105.3 | -116.3 |   -5.2 |  0.18 /  0.93 |  0.08
+  7.00 | -127.3 | -116.8 | -123.5 |   -6.2 |  0.26 /  1.03 |  0.13
+  7.25 | -131.8 | -142.2 | -146.5 |   -6.1 |  0.24 /  0.76 |  0.12
+  7.50 | -132.5 | -142.9 | -147.1 |   -6.9 |  0.29 /  0.72 |  0.15
+  7.75 | -134.0 | -144.6 | -147.0 |   -7.0 |  0.31 /  0.56 |  0.16
+  8.00 | -127.6 | -143.5 | -146.5 |   -7.7 |  0.40 /  0.75 |  0.21
+  8.25 | -138.3 | -141.7 | -130.2 |   -8.9 |  0.52 /  1.04 |  0.30
+  8.50 | -138.2 | -144.1 | -144.3 |   -8.8 |  0.56 /  1.15 |  0.30
+  8.75 | -138.3 | -144.0 | -144.3 |   -9.5 |  0.55 /  0.89 |  0.32
+
+== after, modal note 78 shape 0.98 tone 0.96 feedback 1.00 drift 0.71, tuner static
+the same run twice: identical, sample for sample; DISSOLVE's input in the two runs differs by -99.7 dB of it (whole record)
+ t (s) | diff at DISSOLVE's input | at its output | at the engine's output | DISSOLVE out (dBFS) | loop gain est. mean / max | tanh slope x regen mean
+  0.00 | -112.2 | -114.4 | -111.1 |  -22.2 |  1.93 /  2.59 |  0.89
+  0.25 | -126.9 | -114.4 | -114.3 |  -21.8 |  1.95 /  2.43 |  0.88
+  0.50 | -127.5 | -113.1 | -113.2 |  -25.3 |  2.00 /  2.57 |  0.92
+  0.75 | -127.5 | -105.7 | -105.5 |  -20.6 |  1.85 /  2.36 |  0.86
+  1.00 | -128.5 |  -83.8 |  -83.8 |  -27.2 |  2.00 /  2.41 |  0.93
+  1.25 | -130.5 |  -65.5 |  -65.5 |  -29.9 |  1.87 /  2.19 |  0.94
+  1.50 | -128.6 |  -47.8 |  -47.8 |  -28.0 |  2.34 /  2.85 |  0.93
+  1.75 | -129.0 |  -33.7 |  -33.8 |  -26.9 |  1.87 /  2.49 |  0.93
+  2.00 | -127.9 |  -28.9 |  -30.7 |  -15.7 |  1.68 /  2.57 |  0.72
+  2.25 | -127.8 |  -36.9 |  -43.7 |   -7.2 |  0.32 /  1.11 |  0.15
+  2.50 | -128.6 |  -60.3 |  -70.6 |   -5.1 |  0.13 /  0.30 |  0.06
+  2.75 | -130.2 |  -93.2 |  -92.0 |   -5.3 |  0.14 /  0.28 |  0.07
+  3.00 | -131.8 | -128.3 |  -82.6 |   -5.9 |  0.19 /  0.51 |  0.09
+  3.25 | -130.2 | -143.1 |  -74.7 |   -6.7 |  0.25 /  0.66 |  0.13
+  3.50 | -128.1 | -141.0 |  -67.6 |   -7.0 |  0.26 /  0.71 |  0.14
+  3.75 | -116.8 | -135.3 |  -66.4 |   -5.4 |  0.19 /  0.61 |  0.10
+  4.00 | -108.5 | -129.1 |  -72.4 |   -6.1 |  0.22 /  0.91 |  0.12
+  4.25 |  -98.6 | -116.8 |  -90.1 |   -5.9 |  0.21 /  0.81 |  0.11
+  4.50 |  -94.6 | -110.2 | -114.3 |   -5.8 |  0.20 /  0.71 |  0.10
+  4.75 |  -93.0 | -107.7 | -117.5 |   -6.2 |  0.22 /  0.92 |  0.11
+  5.00 |  -98.5 | -112.5 | -122.5 |   -6.2 |  0.22 /  0.80 |  0.11
+  5.25 |  -97.9 | -112.1 | -123.1 |   -5.5 |  0.18 /  0.78 |  0.08
+  5.50 | -103.0 | -117.8 | -128.7 |   -5.6 |  0.17 /  0.73 |  0.08
+  5.75 | -104.3 | -119.2 | -130.2 |   -5.6 |  0.18 /  0.61 |  0.08
+  6.00 |  -99.2 | -118.4 | -127.9 |   -5.5 |  0.18 /  0.78 |  0.09
+  6.25 |  -98.0 | -114.6 | -125.1 |   -5.4 |  0.17 /  0.61 |  0.08
+  6.50 |  -89.8 | -110.3 | -122.7 |   -5.1 |  0.15 /  0.82 |  0.07
+  6.75 |  -91.6 | -105.4 | -116.5 |   -5.2 |  0.16 /  0.91 |  0.07
+  7.00 | -127.4 | -116.9 | -123.6 |   -6.2 |  0.23 /  0.96 |  0.12
+  7.25 | -131.8 | -142.1 | -146.8 |   -6.0 |  0.20 /  0.68 |  0.10
+  7.50 | -132.6 | -143.2 | -147.6 |   -6.7 |  0.22 /  0.63 |  0.12
+  7.75 | -134.2 | -144.8 | -147.5 |   -6.7 |  0.22 /  0.45 |  0.12
+  8.00 | -127.2 | -143.9 | -147.2 |   -7.1 |  0.27 /  0.63 |  0.14
+  8.25 | -138.4 | -142.1 | -131.7 |   -8.0 |  0.34 /  0.90 |  0.20
+  8.50 | -138.3 | -144.8 | -145.8 |   -7.5 |  0.33 /  1.08 |  0.18
+  8.75 | -136.7 | -144.1 | -145.6 |   -8.2 |  0.33 /  0.85 |  0.19
+
+== half and half, modal note 78 shape 0.22 tone 0.77 feedback 1.00 drift 0.96, tuner static
+the same run twice: identical, sample for sample; DISSOLVE's input in the two runs differs by -102.0 dB of it (whole record)
+ t (s) | diff at DISSOLVE's input | at its output | at the engine's output | DISSOLVE out (dBFS) | loop gain est. mean / max | tanh slope x regen mean
+  0.00 |  -94.5 |  -96.4 |  -95.4 |  -22.0 |  1.14 /  1.48 |  0.89
+  0.25 | -100.4 |  -97.1 |  -98.2 |  -21.4 |  1.37 /  1.65 |  0.87
+  0.50 | -104.5 | -104.1 |  -98.0 |  -21.3 |  1.33 /  1.71 |  0.87
+  0.75 | -110.1 | -107.6 |  -98.0 |  -21.5 |  1.29 /  1.76 |  0.87
+  1.00 | -107.6 | -108.5 | -101.0 |  -23.1 |  1.31 /  1.66 |  0.89
+  1.25 | -107.3 | -104.9 |  -98.1 |  -21.0 |  1.40 /  1.74 |  0.86
+  1.50 | -106.9 |  -97.5 |  -97.2 |  -24.2 |  1.26 /  1.63 |  0.90
+  1.75 | -102.2 |  -89.9 |  -92.5 |  -21.9 |  1.39 /  1.65 |  0.88
+  2.00 | -103.9 |  -81.6 |  -84.6 |  -20.4 |  1.39 /  1.73 |  0.85
+  2.25 | -100.2 |  -72.0 |  -75.5 |  -22.9 |  1.37 /  1.73 |  0.89
+  2.50 | -109.9 |  -65.3 |  -68.8 |  -24.2 |  1.24 /  1.51 |  0.91
+  2.75 | -102.1 |  -58.6 |  -61.4 |  -22.0 |  1.41 /  1.69 |  0.88
+  3.00 |  -96.9 |  -54.7 |  -59.0 |  -19.5 |  1.21 /  1.71 |  0.83
+  3.25 | -100.4 |  -52.9 |  -54.8 |  -16.3 |  1.13 /  1.74 |  0.74
+  3.50 | -107.7 |  -53.6 |  -55.0 |  -13.9 |  0.90 /  1.63 |  0.60
+  3.75 | -105.9 |  -61.4 |  -62.6 |  -13.0 |  0.74 /  1.36 |  0.57
+  4.00 |  -96.5 |  -65.9 |  -66.8 |  -12.4 |  0.81 /  1.51 |  0.54
+  4.25 | -101.7 |  -72.1 |  -73.0 |  -10.9 |  0.65 /  1.63 |  0.42
+  4.50 | -105.9 |  -86.2 |  -87.7 |   -9.1 |  0.45 /  1.50 |  0.28
+  4.75 | -109.1 | -103.3 | -105.4 |   -9.9 |  0.46 /  1.19 |  0.34
+  5.00 | -101.0 | -115.5 | -107.6 |  -12.4 |  0.64 /  1.38 |  0.51
+  5.25 |  -98.4 | -110.4 | -104.4 |  -12.6 |  0.73 /  1.59 |  0.53
+  5.50 |  -99.3 | -110.1 | -106.4 |  -11.6 |  0.66 /  1.57 |  0.45
+  5.75 |  -97.7 | -109.6 | -105.0 |  -11.6 |  0.63 /  1.39 |  0.46
+  6.00 |  -99.2 | -110.3 | -106.4 |  -11.1 |  0.65 /  1.44 |  0.44
+  6.25 |  -99.0 | -111.9 | -106.6 |  -11.3 |  0.68 /  1.44 |  0.47
+  6.50 | -114.0 | -118.2 | -116.1 |  -12.3 |  0.70 /  1.50 |  0.53
+  6.75 | -103.6 | -115.5 | -109.4 |  -13.7 |  0.77 /  1.38 |  0.60
+  7.00 |  -99.4 | -110.9 | -104.5 |  -13.9 |  0.78 /  1.40 |  0.61
+  7.25 | -105.0 | -109.5 | -108.0 |  -13.6 |  0.78 /  1.39 |  0.59
+  7.50 | -104.3 | -121.0 | -111.4 |  -12.8 |  0.74 /  1.41 |  0.54
+  7.75 | -112.0 | -116.5 | -115.7 |  -13.8 |  0.74 /  1.27 |  0.60
+  8.00 | -123.9 | -132.1 | -128.2 |  -14.6 |  0.76 /  1.19 |  0.67
+  8.25 | -126.6 | -130.9 | -126.1 |  -17.4 |  0.86 /  1.13 |  0.79
+  8.50 | -126.1 | -127.8 | -123.8 |  -21.0 |  0.93 /  1.12 |  0.87
+  8.75 | -126.2 | -128.9 | -123.7 |  -20.6 |  0.97 /  1.12 |  0.86
+
+2. Which stage: the in-band product of the burst (2 to 7 s after the onset) and settled (the last 3 s of 10), each part switched off in both runs (diagnostic only; 'without the CLOUD' leaves the after place almost silent at SHAPE 0.98, so its -400 says nothing).
+
+== after, modal note 60 shape 0.98 tone 0.96 feedback 0.80 drift 0.71, tuner static
+  as it is                                                burst -66.9 dB, settled -122.3 dB
+  DISSOLVE's time held (no glide, no modulation of it)    burst -98.4 dB, settled -122.0 dB
+  TRACE read without fractional interpolation             burst -65.6 dB, settled -122.2 dB
+  without the CLOUD (grains)                              burst -400.0 dB, settled -120.5 dB
+  without the TRACE                                       burst -66.1 dB, settled -122.4 dB
+  without the output clip                                 burst -75.4 dB, settled -124.4 dB
+
+== after, modal note 60 shape 0.98 tone 0.96 feedback 0.90 drift 0.71, tuner static
+  as it is                                                burst -63.0 dB, settled -122.0 dB
+  DISSOLVE's time held (no glide, no modulation of it)    burst -97.8 dB, settled -121.7 dB
+  TRACE read without fractional interpolation             burst -63.0 dB, settled -122.0 dB
+  without the CLOUD (grains)                              burst -400.0 dB, settled -119.8 dB
+  without the TRACE                                       burst -63.4 dB, settled -122.1 dB
+  without the output clip                                 burst -71.4 dB, settled -124.3 dB
+
+== after, modal note 60 shape 0.98 tone 0.96 feedback 1.00 drift 0.71, tuner static
+  as it is                                                burst -65.0 dB, settled -121.8 dB
+  DISSOLVE's time held (no glide, no modulation of it)    burst -97.7 dB, settled -121.6 dB
+  TRACE read without fractional interpolation             burst -64.8 dB, settled -121.8 dB
+  without the CLOUD (grains)                              burst -400.0 dB, settled -119.9 dB
+  without the TRACE                                       burst -64.8 dB, settled -121.8 dB
+  without the output clip                                 burst -73.3 dB, settled -124.3 dB
+
+== after, modal note 78 shape 0.98 tone 0.96 feedback 0.80 drift 0.71, tuner static
+  as it is                                                burst -63.8 dB, settled -121.6 dB
+  DISSOLVE's time held (no glide, no modulation of it)    burst -80.7 dB, settled -121.1 dB
+  TRACE read without fractional interpolation             burst -57.0 dB, settled -121.6 dB
+  without the CLOUD (grains)                              burst -400.0 dB, settled -122.9 dB
+  without the TRACE                                       burst -62.3 dB, settled -121.6 dB
+  without the output clip                                 burst -72.6 dB, settled -126.9 dB
+
+== after, modal note 78 shape 0.98 tone 0.96 feedback 1.00 drift 0.71, tuner static
+  as it is                                                burst -67.0 dB, settled -120.5 dB
+  DISSOLVE's time held (no glide, no modulation of it)    burst -80.0 dB, settled -120.1 dB
+  TRACE read without fractional interpolation             burst -46.7 dB, settled -120.5 dB
+  without the CLOUD (grains)                              burst -400.0 dB, settled -123.0 dB
+  without the TRACE                                       burst -68.3 dB, settled -120.6 dB
+  without the output clip                                 burst -76.0 dB, settled -126.6 dB
+
+== half and half, modal note 78 shape 0.22 tone 0.77 feedback 1.00 drift 0.96, tuner static
+  as it is                                                burst -70.3 dB, settled -134.3 dB
+  DISSOLVE's time held (no glide, no modulation of it)    burst -118.4 dB, settled -135.2 dB
+  TRACE read without fractional interpolation             burst -117.3 dB, settled -131.8 dB
+  without the CLOUD (grains)                              burst -127.0 dB, settled -135.6 dB
+  without the TRACE                                       burst -125.1 dB, settled -137.1 dB
+  without the output clip                                 burst -73.0 dB, settled -135.6 dB
+
+3. Matched perturbations at DISSOLVE's input (Rings' output as the engine has it), against the same run unperturbed.
+modal note 60 shape 0.98 tone 0.96 feedback 0.80 drift 0.71, tuner static: record 462976, Rings' output as the tap has it 462874 (from 22016)
+modal note 60 shape 0.98 tone 0.96 feedback 0.90 drift 0.71, tuner static: record 462976, Rings' output as the tap has it 462874 (from 22016)
+modal note 60 shape 0.98 tone 0.96 feedback 1.00 drift 0.71, tuner static: record 462976, Rings' output as the tap has it 462874 (from 22016)
+modal note 78 shape 0.98 tone 0.96 feedback 0.80 drift 0.71, tuner static: record 462976, Rings' output as the tap has it 462874 (from 22016)
+modal note 78 shape 0.98 tone 0.96 feedback 1.00 drift 0.71, tuner static: record 462976, Rings' output as the tap has it 462874 (from 22016)
+modal note 78 shape 0.22 tone 0.77 feedback 1.00 drift 0.96, tuner static: record 462976, Rings' output as the tap has it 462874 (from 22016)
+
+== after, modal note 60 shape 0.98 tone 0.96 feedback 0.80 drift 0.71, tuner static
+  nothing added (control: the same run through the tap)                                           burst -400.0 dB, settled -400.0 dB
+  the conversion difference taken away (= the reference)                                          burst  -66.9 dB, settled -122.3 dB
+  white noise, as large as the conversion difference (-117.3 dB of Rings' output)                 burst  -68.2 dB, settled -110.0 dB
+  100 Hz to 5 kHz noise, as large as the conversion difference (-117.3 dB of Rings' output)       burst  -82.5 dB, settled -109.6 dB
+  100 Hz to 5 kHz noise at -150 dB of Rings' output (float rounding's size)                       burst  -94.1 dB, settled -125.2 dB
+  the conversion difference's energy in 50 ms of 100 Hz to 5 kHz noise, at 0.5 s                  burst  -62.9 dB, settled -400.0 dB
+  the conversion difference's energy in 50 ms of 100 Hz to 5 kHz noise, at 1.5 s                  burst  -97.1 dB, settled -400.0 dB
+  the conversion difference's energy in 50 ms of 100 Hz to 5 kHz noise, at 2.5 s                  burst -110.4 dB, settled -400.0 dB
+  the conversion difference's energy in 50 ms of 100 Hz to 5 kHz noise, at 3.5 s                  burst -103.4 dB, settled -400.0 dB
+
+== after, modal note 60 shape 0.98 tone 0.96 feedback 0.90 drift 0.71, tuner static
+  nothing added (control: the same run through the tap)                                           burst -400.0 dB, settled -400.0 dB
+  the conversion difference taken away (= the reference)                                          burst  -63.0 dB, settled -122.0 dB
+  white noise, as large as the conversion difference (-117.2 dB of Rings' output)                 burst  -63.0 dB, settled -110.3 dB
+  100 Hz to 5 kHz noise, as large as the conversion difference (-117.2 dB of Rings' output)       burst  -81.8 dB, settled -109.8 dB
+  100 Hz to 5 kHz noise at -150 dB of Rings' output (float rounding's size)                       burst  -99.4 dB, settled -125.2 dB
+  the conversion difference's energy in 50 ms of 100 Hz to 5 kHz noise, at 0.5 s                  burst  -70.3 dB, settled -400.0 dB
+  the conversion difference's energy in 50 ms of 100 Hz to 5 kHz noise, at 1.5 s                  burst  -97.7 dB, settled -400.0 dB
+  the conversion difference's energy in 50 ms of 100 Hz to 5 kHz noise, at 2.5 s                  burst -114.2 dB, settled -400.0 dB
+  the conversion difference's energy in 50 ms of 100 Hz to 5 kHz noise, at 3.5 s                  burst -102.9 dB, settled -400.0 dB
+
+== after, modal note 60 shape 0.98 tone 0.96 feedback 1.00 drift 0.71, tuner static
+  nothing added (control: the same run through the tap)                                           burst -400.0 dB, settled -400.0 dB
+  the conversion difference taken away (= the reference)                                          burst  -65.0 dB, settled -121.8 dB
+  white noise, as large as the conversion difference (-117.2 dB of Rings' output)                 burst  -48.9 dB, settled -110.2 dB
+  100 Hz to 5 kHz noise, as large as the conversion difference (-117.2 dB of Rings' output)       burst  -99.6 dB, settled -109.8 dB
+  100 Hz to 5 kHz noise at -150 dB of Rings' output (float rounding's size)                       burst  -90.5 dB, settled -125.1 dB
+  the conversion difference's energy in 50 ms of 100 Hz to 5 kHz noise, at 0.5 s                  burst  -72.2 dB, settled -400.0 dB
+  the conversion difference's energy in 50 ms of 100 Hz to 5 kHz noise, at 1.5 s                  burst  -90.7 dB, settled -400.0 dB
+  the conversion difference's energy in 50 ms of 100 Hz to 5 kHz noise, at 2.5 s                  burst -113.6 dB, settled -400.0 dB
+  the conversion difference's energy in 50 ms of 100 Hz to 5 kHz noise, at 3.5 s                  burst -103.0 dB, settled -400.0 dB
+
+== after, modal note 78 shape 0.98 tone 0.96 feedback 0.80 drift 0.71, tuner static
+  nothing added (control: the same run through the tap)                                           burst -400.0 dB, settled -400.0 dB
+  the conversion difference taken away (= the reference)                                          burst  -63.8 dB, settled -121.6 dB
+  white noise, as large as the conversion difference (-99.6 dB of Rings' output)                  burst  -43.1 dB, settled -101.5 dB
+  100 Hz to 5 kHz noise, as large as the conversion difference (-99.6 dB of Rings' output)        burst  -78.8 dB, settled -100.9 dB
+  100 Hz to 5 kHz noise at -150 dB of Rings' output (float rounding's size)                       burst  -92.2 dB, settled -133.2 dB
+  the conversion difference's energy in 50 ms of 100 Hz to 5 kHz noise, at 0.5 s                  burst  -48.8 dB, settled -400.0 dB
+  the conversion difference's energy in 50 ms of 100 Hz to 5 kHz noise, at 1.5 s                  burst  -68.6 dB, settled -400.0 dB
+  the conversion difference's energy in 50 ms of 100 Hz to 5 kHz noise, at 2.5 s                  burst -109.2 dB, settled -400.0 dB
+  the conversion difference's energy in 50 ms of 100 Hz to 5 kHz noise, at 3.5 s                  burst  -96.4 dB, settled -400.0 dB
+
+== after, modal note 78 shape 0.98 tone 0.96 feedback 1.00 drift 0.71, tuner static
+  nothing added (control: the same run through the tap)                                           burst -400.0 dB, settled -400.0 dB
+  the conversion difference taken away (= the reference)                                          burst  -67.1 dB, settled -120.5 dB
+  white noise, as large as the conversion difference (-99.7 dB of Rings' output)                  burst  -46.0 dB, settled -101.8 dB
+  100 Hz to 5 kHz noise, as large as the conversion difference (-99.7 dB of Rings' output)        burst  -69.0 dB, settled -101.1 dB
+  100 Hz to 5 kHz noise at -150 dB of Rings' output (float rounding's size)                       burst  -92.3 dB, settled -133.5 dB
+  the conversion difference's energy in 50 ms of 100 Hz to 5 kHz noise, at 0.5 s                  burst  -55.8 dB, settled -400.0 dB
+  the conversion difference's energy in 50 ms of 100 Hz to 5 kHz noise, at 1.5 s                  burst  -83.5 dB, settled -400.0 dB
+  the conversion difference's energy in 50 ms of 100 Hz to 5 kHz noise, at 2.5 s                  burst -103.0 dB, settled -400.0 dB
+  the conversion difference's energy in 50 ms of 100 Hz to 5 kHz noise, at 3.5 s                  burst  -96.4 dB, settled -400.0 dB
+
+== half and half, modal note 78 shape 0.22 tone 0.77 feedback 1.00 drift 0.96, tuner static
+  nothing added (control: the same run through the tap)                                           burst -400.0 dB, settled -400.0 dB
+  the conversion difference taken away (= the reference)                                          burst  -70.3 dB, settled -134.3 dB
+  white noise, as large as the conversion difference (-102.0 dB of Rings' output)                 burst  -53.6 dB, settled -102.2 dB
+  100 Hz to 5 kHz noise, as large as the conversion difference (-102.0 dB of Rings' output)       burst  -68.0 dB, settled -100.8 dB
+  100 Hz to 5 kHz noise at -150 dB of Rings' output (float rounding's size)                       burst  -91.3 dB, settled -142.1 dB
+  the conversion difference's energy in 50 ms of 100 Hz to 5 kHz noise, at 0.5 s                  burst  -60.8 dB, settled -400.0 dB
+  the conversion difference's energy in 50 ms of 100 Hz to 5 kHz noise, at 1.5 s                  burst  -85.2 dB, settled -400.0 dB
+  the conversion difference's energy in 50 ms of 100 Hz to 5 kHz noise, at 2.5 s                  burst -121.6 dB, settled -400.0 dB
+  the conversion difference's energy in 50 ms of 100 Hz to 5 kHz noise, at 3.5 s                  burst  -97.5 dB, settled -400.0 dB
+
+4. The converter's filter centre at 44.1 kHz (scratch only; 0.485 was R6's, 0.475 is the product's, 0.4652 is the other rates'), burst/settled for the six; and the converter's response at 19.5 and 20 kHz.
+centre 0.4850 (21.39 kHz): response at 19.5 / 20 kHz -0.00 / -0.01 dB; the six (burst/settled):  -40.1/ -96.6  -39.6/ -95.3  -39.6/ -94.9  -55.3/-101.3  -58.4/-100.2  -44.0/-119.2
+centre 0.4750 (20.95 kHz): response at 19.5 / 20 kHz -0.00 / -0.24 dB; the six (burst/settled):  -66.9/-122.3  -63.0/-122.0  -65.0/-121.8  -63.8/-121.6  -67.0/-120.5  -70.3/-134.3
+centre 0.4652 (20.52 kHz): response at 19.5 / 20 kHz -0.16 / -1.49 dB; the six (burst/settled):  -89.4/-123.7  -89.3/-123.4  -79.6/-123.2  -74.9/-126.4  -75.2/-125.5  -95.9/-135.9
+centre 0.4550 (20.07 kHz): response at 19.5 / 20 kHz -1.26 / -5.19 dB; the six (burst/settled):  -82.8/-123.7  -80.0/-123.4  -89.2/-123.2  -60.1/-126.6  -74.4/-125.7  -94.9/-136.0
+
+5. A candidate correction, scratch only: an 8th-order low-pass before DISSOLVE after the resonator, at 44.1 kHz only. The six, then the whole 44.1 kHz sustained set with it at 19 kHz.
+as it is:  -66.9/-122.3  -63.0/-122.0  -65.0/-121.8  -63.8/-121.6  -67.0/-120.5  -70.3/-134.3
+8th-order low-pass at 19 kHz before DISSOLVE after the resonator: -112.9/-123.3  -99.2/-123.0  -91.7/-122.9  -99.4/-126.4  -88.5/-125.8 -131.8/-134.9
+the same at 18 kHz:  -98.3/-123.3  -81.2/-123.1  -89.2/-122.8  -73.2/-126.4  -78.4/-125.7 -131.9/-134.9
+  pass  RP-21, sustained, 19 kHz before DISSOLVE after, before, 44.1 kHz, FEEDBACK 0.55, default drive (limit -90): worst -102.1 dB; 0 of 108 cases fail (100 relative, 0 near-silent, 8 at the floor); worst: sympathetic note 78 shape 0.98 tone 0.96 feedback 0.55 drift 0.71, pink
+  pass  RP-21, sustained, 19 kHz before DISSOLVE after, before, 44.1 kHz, FEEDBACK 0.80, LEVEL 1.0, every cable drive (limit -80): worst -94.2 dB; 0 of 108 cases fail (108 relative, 0 near-silent, 0 at the floor); worst: string note 78 shape 0.98 tone 0.96 feedback 0.80 drift 0.71, pink
+  pass  RP-21, sustained, 19 kHz before DISSOLVE after, before, 44.1 kHz, FEEDBACK 0.90, LEVEL 1.0, every cable drive (limit -80): worst -94.2 dB; 0 of 108 cases fail (108 relative, 0 near-silent, 0 at the floor); worst: string note 78 shape 0.98 tone 0.96 feedback 0.90 drift 0.71, pink
+  pass  RP-21, sustained, 19 kHz before DISSOLVE after, before, 44.1 kHz, FEEDBACK 1.00, LEVEL 1.0, every cable drive (limit -80): worst -94.1 dB; 0 of 108 cases fail (108 relative, 0 near-silent, 0 at the floor); worst: string note 78 shape 0.98 tone 0.96 feedback 1.00 drift 0.71, pink
+  pass  RP-21, sustained, 19 kHz before DISSOLVE after, after, 44.1 kHz, FEEDBACK 0.55, default drive (limit -90): worst -122.0 dB; 0 of 108 cases fail (104 relative, 0 near-silent, 4 at the floor); worst: sympathetic note 60 shape 0.98 tone 0.96 feedback 0.55 drift 0.71, pink
+  pass  RP-21, sustained, 19 kHz before DISSOLVE after, after, 44.1 kHz, FEEDBACK 0.80, LEVEL 1.0, every cable drive (limit -80): worst -94.7 dB; 0 of 108 cases fail (108 relative, 0 near-silent, 0 at the floor); worst: modal note 60 shape 0.98 tone 0.96 feedback 0.80 drift 0.71, tuner static
+  pass  RP-21, sustained, 19 kHz before DISSOLVE after, after, 44.1 kHz, FEEDBACK 0.90, LEVEL 1.0, every cable drive (limit -80): worst -81.6 dB; 0 of 108 cases fail (108 relative, 0 near-silent, 0 at the floor); worst: modal note 60 shape 0.98 tone 0.96 feedback 0.90 drift 0.71, broadcast-like
+  pass  RP-21, sustained, 19 kHz before DISSOLVE after, after, 44.1 kHz, FEEDBACK 1.00, LEVEL 1.0, every cable drive (limit -80): worst -88.5 dB; 0 of 108 cases fail (108 relative, 0 near-silent, 0 at the floor); worst: modal note 60 shape 0.98 tone 0.96 feedback 1.00 drift 0.71, tuner static
+  pass  RP-21, sustained, 19 kHz before DISSOLVE after, half and half, 44.1 kHz, FEEDBACK 0.55, default drive (limit -90): worst -102.4 dB; 0 of 108 cases fail (101 relative, 0 near-silent, 7 at the floor); worst: sympathetic note 78 shape 0.98 tone 0.96 feedback 0.55 drift 0.71, pink
+  pass  RP-21, sustained, 19 kHz before DISSOLVE after, half and half, 44.1 kHz, FEEDBACK 0.80, LEVEL 1.0, every cable drive (limit -80): worst -94.8 dB; 0 of 108 cases fail (102 relative, 6 near-silent, 0 at the floor); worst: modal note 60 shape 0.98 tone 0.96 feedback 0.80 drift 0.71, broadcast-like
+  pass  RP-21, sustained, 19 kHz before DISSOLVE after, half and half, 44.1 kHz, FEEDBACK 0.90, LEVEL 1.0, every cable drive (limit -80): worst -97.1 dB; 0 of 108 cases fail (102 relative, 6 near-silent, 0 at the floor); worst: string note 78 shape 0.48 tone 0.02 feedback 0.90 drift 0.62, broadcast-like (near-silent)
+  pass  RP-21, sustained, 19 kHz before DISSOLVE after, half and half, 44.1 kHz, FEEDBACK 1.00, LEVEL 1.0, every cable drive (limit -80): worst -94.9 dB; 0 of 108 cases fail (102 relative, 6 near-silent, 0 at the floor); worst: modal note 60 shape 0.98 tone 0.96 feedback 1.00 drift 0.71, broadcast-like
+  pass  RP-21, sustained, 19 kHz before DISSOLVE after, what is carried on, before, 44.1 kHz, FEEDBACK 0.55, default drive (limit -90): worst -98.0 dB; 0 of 108 cases fail (40 relative, 7 near-silent, 61 at the floor); worst: sympathetic note 78 shape 0.98 tone 0.96 feedback 0.55 drift 0.71, pink (near-silent)
+  pass  RP-21, sustained, 19 kHz before DISSOLVE after, what is carried on, before, 44.1 kHz, FEEDBACK 0.80, LEVEL 1.0, every cable drive (limit -80): worst -87.1 dB; 0 of 108 cases fail (95 relative, 7 near-silent, 6 at the floor); worst: sympathetic note 78 shape 0.48 tone 0.02 feedback 0.80 drift 0.62, tuner static (near-silent)
+  pass  RP-21, sustained, 19 kHz before DISSOLVE after, what is carried on, before, 44.1 kHz, FEEDBACK 0.90, LEVEL 1.0, every cable drive (limit -80): worst -87.2 dB; 0 of 108 cases fail (102 relative, 3 near-silent, 3 at the floor); worst: sympathetic note 78 shape 0.98 tone 0.96 feedback 0.90 drift 0.71, pink (near-silent)
+  pass  RP-21, sustained, 19 kHz before DISSOLVE after, what is carried on, before, 44.1 kHz, FEEDBACK 1.00, LEVEL 1.0, every cable drive (limit -80): worst -87.6 dB; 0 of 108 cases fail (107 relative, 0 near-silent, 1 at the floor); worst: sympathetic note 78 shape 0.98 tone 0.96 feedback 1.00 drift 0.71, pink
+  pass  RP-21, sustained, 19 kHz before DISSOLVE after, what is carried on, after, 44.1 kHz, FEEDBACK 0.55, default drive (limit -90): worst -104.9 dB; 0 of 108 cases fail (61 relative, 4 near-silent, 43 at the floor); worst: sympathetic note 78 shape 0.48 tone 0.02 feedback 0.55 drift 0.62, broadcast-like (near-silent)
+  pass  RP-21, sustained, 19 kHz before DISSOLVE after, what is carried on, after, 44.1 kHz, FEEDBACK 0.80, LEVEL 1.0, every cable drive (limit -80): worst -97.8 dB; 0 of 108 cases fail (107 relative, 1 near-silent, 0 at the floor); worst: string note 78 shape 0.98 tone 0.96 feedback 0.80 drift 0.71, pink (near-silent)
+  pass  RP-21, sustained, 19 kHz before DISSOLVE after, what is carried on, after, 44.1 kHz, FEEDBACK 0.90, LEVEL 1.0, every cable drive (limit -80): worst -98.5 dB; 0 of 108 cases fail (106 relative, 2 near-silent, 0 at the floor); worst: string note 78 shape 0.98 tone 0.96 feedback 0.90 drift 0.71, pink (near-silent)
+  pass  RP-21, sustained, 19 kHz before DISSOLVE after, what is carried on, after, 44.1 kHz, FEEDBACK 1.00, LEVEL 1.0, every cable drive (limit -80): worst -94.7 dB; 0 of 108 cases fail (105 relative, 3 near-silent, 0 at the floor); worst: modal note 60 shape 0.22 tone 0.77 feedback 1.00 drift 0.96, broadcast-like
+  pass  RP-21, sustained, 19 kHz before DISSOLVE after, what is carried on, half and half, 44.1 kHz, FEEDBACK 0.55, default drive (limit -90): worst -99.1 dB; 0 of 108 cases fail (60 relative, 5 near-silent, 43 at the floor); worst: sympathetic note 78 shape 0.48 tone 0.02 feedback 0.55 drift 0.62, broadcast-like (near-silent)
+  pass  RP-21, sustained, 19 kHz before DISSOLVE after, what is carried on, half and half, 44.1 kHz, FEEDBACK 0.80, LEVEL 1.0, every cable drive (limit -80): worst -95.1 dB; 0 of 108 cases fail (106 relative, 1 near-silent, 1 at the floor); worst: sympathetic note 78 shape 0.22 tone 0.77 feedback 0.80 drift 0.96, tuner static
+  pass  RP-21, sustained, 19 kHz before DISSOLVE after, what is carried on, half and half, 44.1 kHz, FEEDBACK 0.90, LEVEL 1.0, every cable drive (limit -80): worst -95.7 dB; 0 of 108 cases fail (107 relative, 0 near-silent, 1 at the floor); worst: sympathetic note 78 shape 0.22 tone 0.77 feedback 0.90 drift 0.96, tuner static
+  pass  RP-21, sustained, 19 kHz before DISSOLVE after, what is carried on, half and half, 44.1 kHz, FEEDBACK 1.00, LEVEL 1.0, every cable drive (limit -80): worst -95.6 dB; 0 of 108 cases fail (106 relative, 2 near-silent, 0 at the floor); worst: string note 78 shape 0.98 tone 0.96 feedback 1.00 drift 0.71, tuner static (near-silent)
+24 checks, 0 failed
+$D/r --sustained44 19000  508.06s user 0.95s system 1748% cpu 29.103 total
+
+6. The two invalid scratch runs, kept with their causes. Their figures are not used anywhere; the reruns above (parts 3 and 4) replace them.
+
+6a. The first run of the matched perturbations (part 3). Cause: Rings' output as the tap records it is 102 samples shorter than the record (462874 against 462976 here); the perturbation loops ran to the record's end, wrote past the end of that buffer and read past it, so the runs corrupted each other's memory. Visible in the run itself: perturbations meant to be "as large as the conversion difference" printed as -39.9, -31.9, -37.9 and even +662.9 dB of Rings' output, and their results scattered (+18 dB to -114 dB). Fixed by bounding every loop by the recorded length; the rerun prints the same size for every perturbation of a case (-117.3, -117.2, -99.6, -99.7, -102.0 dB). Only the first two lines of each case ("nothing added", "the conversion difference taken away") were unaffected, and they are identical in the rerun (-400 and -66.9, -63.0, -65.0, -63.8, -67.1, -70.3 dB). As printed then (first case, as an example):
+  nothing added (control: the same run through the tap)                                           burst -400.0 dB, settled -400.0 dB
+  the conversion difference taken away (= the reference)                                          burst  -66.9 dB, settled -122.3 dB
+  white noise, as large as the conversion difference (-117.3 dB of Rings' output)                 burst  -68.2 dB, settled -110.0 dB
+  100 Hz to 5 kHz noise, as large as the conversion difference (-39.9 dB of Rings' output)        burst    2.5 dB, settled  -32.8 dB
+  100 Hz to 5 kHz noise at -150 dB of Rings' output (float rounding's size)                       burst  -94.1 dB, settled -125.3 dB
+  the conversion difference's energy in 50 ms of 100 Hz to 5 kHz noise, at 0.5 s                  burst  -62.9 dB, settled -400.0 dB
+  the conversion difference's energy in 50 ms of 100 Hz to 5 kHz noise, at 1.5 s                  burst  -20.5 dB, settled -400.0 dB
+  the conversion difference's energy in 50 ms of 100 Hz to 5 kHz noise, at 2.5 s                  burst  -24.4 dB, settled -400.0 dB
+  the conversion difference's energy in 50 ms of 100 Hz to 5 kHz noise, at 3.5 s                  burst  -19.1 dB, settled -400.0 dB
+  (third case: "100 Hz to 5 kHz noise, as large as the conversion difference (662.9 dB of Rings' output): burst 18.0 dB, settled 29.2 dB")
+
+6b. The first comparison of converter centres (part 4). Cause: the scratch override was a static member of the class template, so it changed the centre of Resampler<1> (Rings' input, and the test's own converter for the reference) and not of Resampler<2> (Rings' output in the engine): the product and its reference were made with different converters. Fixed by one variable that every instantiation reads. As printed then:
+  centre 0.4850 (21.39 kHz): response at 19.5 / 20 kHz -0.00 / -0.01 dB; the six (burst/settled):  -27.5/ -75.3  -27.9/ -75.0  -27.8/ -74.7  -64.3/ -81.6  -66.2/ -80.6  -33.8/ -96.4
+  centre 0.4750 (20.95 kHz): response at 19.5 / 20 kHz -0.00 / -0.24 dB; the six (burst/settled):  -66.9/-122.3  -63.0/-122.0  -65.0/-121.8  -63.8/-121.6  -67.0/-120.5  -70.3/-134.3
+  centre 0.4652 (20.52 kHz): response at 19.5 / 20 kHz -0.16 / -1.49 dB; the six (burst/settled):  -29.4/ -67.6  -31.6/ -67.5  -31.6/ -67.2  -23.5/ -80.5   -8.2/  -8.5  -28.6/ -97.1
+  centre 0.4550 (20.07 kHz): response at 19.5 / 20 kHz -1.26 / -5.19 dB; the six (burst/settled):  -28.1/ -56.0  -34.4/ -55.7  -34.3/ -55.6  -12.0/ -69.3  -14.7/ -68.8  -22.8/ -86.5
+  (Its 0.475 line, where the two converters agree, is identical to the rerun.)
+
+7. The candidate correction is NOT implemented (review, 2026-12-01): its margin (-81.6 dB at worst against -80) is narrow and its results are not monotonic in the cutoff (at 18 kHz two of the six fail again).
+
+Reproduction: the scratch programs are the gate's tests/RingsTests.cpp at b898ebf with the functions burst(), switches(), perturb(), centres(), lowpassed() and sustained44() added, and src/Dissolve.h, src/Engine.h and src/Resampler.h instrumented as described in each part (probes and switches that act only when set; nothing else changed), built against the project's libwildband_rings.a. They were not committed: they change the product's source.

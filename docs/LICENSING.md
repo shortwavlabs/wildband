@@ -53,7 +53,7 @@ and every external source it pulled in:
 | JUCE | always | commit `d60b7a78030661574a615b586d9325ba7a7fa7dd` (pinned in `CMakeLists.txt`) |
 | Third-party code inside JUCE (zlib, HarfBuzz, SheenBidi, LunaSVG/PlutoVG, libpng, IJG jpeglib) | always, via JUCE | covered by the JUCE commit; licence texts in `licenses/` |
 | VST3 SDK, AudioUnitSDK | plugin builds | covered by the JUCE commit; licence texts in `licenses/` |
-| **Rings** (`pichenettes/eurorack` at `f4cfa7697095a28d292bff758beb51deb49b5a86`) and **stmlib** (`pichenettes/stmlib` at `e3bd7c9cc00e4364166f9905c0509b6ffd0535ec`), MIT | only with `-DEURORACK_DIR` or `-DWILDBAND_FETCH_RINGS=ON` | both repositories and commits; `licenses/Rings-stmlib-MIT.txt` in the bundle |
+| **Rings** (`pichenettes/eurorack` at `f4cfa7697095a28d292bff758beb51deb49b5a86`) and **stmlib** (`pichenettes/stmlib` at `e3bd7c9cc00e4364166f9905c0509b6ffd0535ec`), MIT | always | both repositories and commits (pinned and verified in `CMakeLists.txt`), and the files themselves in the source archive: a link to another server is not enough; `licenses/Rings-stmlib-MIT.txt` in the bundle; the files compiled are `licenses/rings-manifest.csv` |
 | Any other optional upstream enabled at configure time | **only if enabled** | the upstream repositories and exact commits, and their licence texts in the bundle. A build that enables an optional upstream ships that upstream's source obligations too |
 
 A release built from a configuration not listed here is not ready to ship.
@@ -61,6 +61,8 @@ A release built from a configuration not listed here is not ready to ship.
 ### Release checklist
 
 - [ ] Tag the commit; build from a clean checkout of the tag.
+- [ ] The source archive contains WILDBAND's tagged source **and** the pinned JUCE, Rings and stmlib sources (and any recorded override of
+      them), so that it builds without the network: `-DFETCHCONTENT_SOURCE_DIR_JUCE` and `-DEURORACK_DIR`. `ctest -R rings_manifest` passes.
 - [ ] Record the exact configure command; list every optional upstream it enables, with repository and commit.
 - [ ] Regenerate `THIRD-PARTY-NOTICES.md` from `JUCE.spdx.json` and the release build's dependency files
       (the AU/VST3 targets add the VST3 SDK and AudioUnit SDK).
@@ -83,7 +85,7 @@ code and third-party material. **As of this commit:**
 | Test-harness and measurement patterns (plain `CHECK` macro, allocation gate, host-time late-callback counting, pinned-JUCE CMake layout) | **AFTERIMAGE** (`shortwavlabs/after-image`, AGPL-3.0-only, same author) | AGPL-3.0-only | Patterns re-typed; no AFTERIMAGE file is included. Its Freesound test recordings are **not** used |
 | "Dissolve" voice experiment (`src/Dissolve.h`) | New for WILDBAND, after the TRACE → CLOUD idea described for AFTERIMAGE | AGPL-3.0-only | Shares no code with AFTERIMAGE |
 | Research harness candidates (Korupt, Wyrd, Drift) | `shortwavlabs/vcv-tapestry` (GPL-3.0-or-later, same author); Korupt also uses VCV Rack SDK headers (GPL-3.0-or-later with a plugin exception); Drift and Wyrd use the Vult runtime (MIT, © 2015 Leonardo Laguna Ruiz) | as stated | **Compiled from their own repository when its path is given to CMake; none of their code is in this repository** |
-| Rings resonator DSP and `stmlib` (**optional LAB experiment**, `docs/p1/RINGS-EXPERIMENT.md`) | Émilie Gillet, Mutable Instruments — upstream `pichenettes/eurorack` at `f4cfa76`, `stmlib` at `e3bd7c9` | MIT | Compiled **unmodified from an upstream checkout** when the build is configured for it; not in this repository. `src/RingsVoice.h` is WILDBAND's own adapter around upstream's public interface. Notice in `licenses/Rings-stmlib-MIT.txt` |
+| Rings resonator DSP and `stmlib` (LAB voice today; the production resonator in P1-R, `docs/p1/RINGS-PRODUCTION-PLAN.md`) | Émilie Gillet, Mutable Instruments — upstream `pichenettes/eurorack` at `f4cfa76`, `stmlib` at `e3bd7c9` | MIT | Fetched by CMake at the pinned commits and compiled unmodified but for one recorded override, `third_party/overrides` (MIT, marked as modified); otherwise not in this repository. `src/RingsVoice.h` is WILDBAND's own adapter around upstream's public interface. Notice in `licenses/Rings-stmlib-MIT.txt` |
 | AI assistance | Claude (Anthropic) | — | Much of this repository's code and documentation was written with AI assistance under the owner's direction; commits carry `Co-Authored-By` trailers. The owner is the copyright holder |
 | Knob image | Rendered with Blender from `assets/blender/knob.py` | AGPL-3.0-only | Placeholder asset |
 | Radio stations | Third-party broadcasters | — | Only public stream addresses are in the source; no audio is stored or distributed. Use of broadcast audio in the contest film needs separate rights |
@@ -92,7 +94,7 @@ code and third-party material. **As of this commit:**
 
 | Planned | Origin | Licence | Constraint |
 |---|---|---|---|
-| Rings, if chosen as the voice | as in the table above | MIT | Decide then whether to keep fetching upstream at the pinned commit or to vendor the used files (headers intact). Never the hardware design files (CC BY-SA), AVR code (GPL-3.0), the "Mutable Instruments" name as branding, or TALORA's private adapters beyond concepts |
+| Rings as the resonator (chosen 2026-11-30) | as in the table above | MIT | Fetched at the pinned commit, not vendored (owner's decision). Never the hardware design files (CC BY-SA), AVR code (GPL-3.0), the "Mutable Instruments" name as branding, or TALORA's private adapters beyond concepts |
 | LOOP, from Tapestry | `shortwavlabs/vcv-tapestry` (same author) | GPL-3.0-or-later | Combined with AGPL-3.0 code under GPLv3 §13; the Tapestry-derived files keep a GPL-3.0-or-later header and notice. No Rack SDK types; no file import/export |
 | Korupt | `vcv-tapestry` | GPL-3.0-or-later | As above, and the Rack SDK types are replaced, not copied |
 | Wyrd, Drift | `vcv-tapestry`, generated from the owner's Vult sources (reproduced byte for byte with `vultc` 0.4.15) | GPL-3.0-or-later; Vult runtime MIT | Keep the Vult runtime's MIT notice; keep the `.vult` sources and the exact generator command with the generated files |

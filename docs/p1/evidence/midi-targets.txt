@@ -1,0 +1,110 @@
+Saved MIDI targets by name (docs/p1/MIDI-TARGETS.md, GC-2), 2026-12-03: the negative control and the results.
+
+== Negative control: the tests (cef8d84) on the source of 46a5101, before the change
+  pass  MC-01 every target (ten knobs, PREVIOUS, NEXT, six stations; the actions by note too) comes back with the state (0 wrong)
+  FAIL  MC-03 the state names them: midiTargets="..."
+  pass  MC-03 and midiMap is format 1, word for word as 46a5101 writes it: "c20=0 c21=1 c22=2 c23=3 c24=4 c25=5 c26=6 c27=7 c28=8 c29=9 ..."
+  pass  MC-02 a format-1 state as 46a5101 writes it: each of the 18 numbers restores to the target of the same name (0 wrong)
+  FAIL  MC-05 midiTargets wins over midiMap; an unknown name (glue), a number and malformed words are skipped: CC 32 is NEXT and nothing else is mapped (CC 32: 0, 1 others)
+  pass  MC-06 restoring a state without a map leaves none (0 left)
+33 checks, 2 failed
+  pass  MC-04 the newer build (WILDBAND.vst3) writes every target; midiTargets absent
+  pass  MC-04 the older build reads it and writes back the same map in format 1, nothing reinterpreted (c20=0 c21=1 c22=2 c23=3 c24=4 c25=5 c26=6 c27=7 c28=8 c29=9 ...)
+2 checks, 0 failed
+As registered: MC-03's midiTargets check and MC-05 fail; the rest pass.
+
+== After the change (aedb8ce; MC-04 with its post-hoc assertion)
+  pass  MC-01 every target (ten knobs, PREVIOUS, NEXT, six stations; the actions by note too) comes back with the state (0 wrong)
+  pass  MC-03 the state names them: midiTargets="c20=tune c21=pitch c22=shape c23=tone c24=couple c25=drift c..."
+  pass  MC-03 and midiMap is format 1, word for word as 46a5101 writes it: "c20=0 c21=1 c22=2 c23=3 c24=4 c25=5 c26=6 c27=7 c28=8 c29=9 ..."
+  pass  MC-02 a format-1 state as 46a5101 writes it: each of the 18 numbers restores to the target of the same name (0 wrong)
+  pass  MC-05 midiTargets wins over midiMap; an unknown name (glue), a number and malformed words are skipped: CC 32 is NEXT and nothing else is mapped (CC 32: 11, 0 others)
+  pass  MC-06 restoring a state without a map leaves none (0 left)
+33 checks, 0 failed
+  pass  MC-04 the newer build (WILDBAND.vst3) writes every target; midiTargets present
+  pass  MC-04 the older build reads it and writes back the same map in format 1, nothing reinterpreted (c20=0 c21=1 c22=2 c23=3 c24=4 c25=5 c26=6 c27=7 c28=8 c29=9 ...)
+  pass  MC-04 and its state has no midiTargets, so a map it re-saves is the one a newer build reads back
+3 checks, 0 failed
+MC-04's third assertion (the older build's state has no midiTargets) was added after the change, on review: post-hoc, not part of the registration or its negative control.
+MC-04's older build: the sealed 46a5101 VST3 (auditions/p1r-ui), loaded in this process. auditions/p1r-ui/SHA256SUMS verified before and after each MC-04 run.
+
+== Focused regression on aedb8ce (HEAD aedb8ced8805b93cc4f3d25258ad22c1696be9f3). build/ reused incrementally
+build exit=0 build_extra exit=0 ctest exit=0 tests exit=0 rings exit=0 state exit=0 settings exit=0 plugin exit=0 panic exit=0 panic_hosted exit=0 receive exit=0 lifecycle exit=0 tuner exit=0
+ctest:
+1/6 Test #1: wildband_tests ...................   Passed    5.76 sec
+2/6 Test #2: wildband_rings_tests .............   Passed  139.69 sec
+3/6 Test #3: wildband_state_check .............   Passed    3.14 sec
+4/6 Test #4: build_identity ...................   Passed    3.10 sec
+5/6 Test #5: pinned_checkout ..................   Passed    0.25 sec
+6/6 Test #6: rings_manifest ...................   Passed    0.08 sec
+100% tests passed out of 6
+wildband_tests: 1048 checks, 0 failed
+wildband_rings_tests: 568 checks, 0 failed
+wildband_state_check: 33 checks, 0 failed
+wildband_settings_check tests/fixtures/pre-rings-state/standalone.settings: 45 checks, 0 failed
+wildband_plugin_check (built AU and VST3, fixtures pre-rings-state): 104 checks, 0 failed
+PANIC in process (run_panic_check.sh):
+  pass  R6 (added after the registration) heap allocations on the plug-in hosts' audio threads inside processBlock, over the whole run: 0 (the counter's positive control saw 1)
+PX-01: 30 cases, 0 not silent with the station heard, 0 inconclusive
+PX-02: 30 cases, 0 not silent with the station heard, 0 inconclusive
+PX-03: 12 cases, 0 not silent with the station heard, 0 inconclusive
+PX-04: 6 cases, 0 not silent with the station heard, 0 inconclusive
+PX-05: 1 cases, 0 not silent with the station heard, 0 inconclusive
+PX-06: 2 cases, 0 not silent with the station heard, 0 inconclusive
+PX-09: 3 cases, 0 not silent with the station heard, 0 inconclusive
+PX-10: 1 cases, 0 not silent with the station heard, 0 inconclusive
+170 checks, 0 failed
+PANIC hosted, the AU and VST3 as built:
+PX-07 VST3 48.0 kHz / 64: 0 of 6 cases not silent
+PX-07 VST3 44.1 kHz / 512: 0 of 6 cases not silent
+PX-07 AudioUnit 48.0 kHz / 64: 0 of 6 cases not silent
+PX-07 AudioUnit 44.1 kHz / 512: 0 of 6 cases not silent
+48 checks, 0 failed
+RECEIVE under concurrency: 38 checks, 0 failed
+run_plugin_lifecycle_check.sh --built:
+38 checks, 0 failed
+52 checks, 0 failed
+  (AU as built: auval, RX-21, not run)
+tuner (the radio path): 28 checks, 0 failed
+
+== Not run here
+The editor check (UI-01..UI-06): no editor code changed. Host qualification: none claimed. Nothing was installed.
+
+== Strict parsing (MT-7..MT-9, MC-07..MC-10), 2026-12-04
+Registered in MIDI-TARGETS.md before the change. Tests 47c6fe3; change 1c4effe. build/ reused incrementally.
+
+Negative control: the tests on 47c6fe3, before the change
+wildband_state_check: 42 checks, 7 failed
+  FAIL  MC-07 malformed words in midiTargets are skipped, the valid ones read: c0=2 c21=4 c22=5 c23=7 c25=9 n61=3 n62=10 (expected c25=9 n62=10)
+  FAIL  MC-07 and in midiMap (format 1): c0=5 c21=6 c26=5 c27=3 c28=3 c31=7 n63=3 (expected c31=7)
+  FAIL  MC-08 CC 120 (PANIC) is never restored as a mapping; CC 121 and note 120 are: c120=3 n120=11 c121=1 (expected n120=11 c121=1)
+  FAIL  MC-08 and in midiMap: c120=3 c121=1 (expected c121=1)
+  FAIL  MC-09 RECEIVE's saved controller and note "x", "y" restore no mapping: 0/0
+  FAIL  MC-09 RECEIVE's saved controller and note "", "" restore no mapping: 0/0
+  FAIL  MC-09 RECEIVE's saved controller and note "07", "060" restore no mapping: 7/60
+  pass  MC-09 RECEIVE on CC 120 restores no mapping: -1/-1
+  pass  MC-09 and a valid pair restores: 64/60
+wildband_settings_check: 46 checks, 1 failed
+  FAIL  MC-10 the standalone's settings: malformed, out-of-range and CC 120 values map nothing; CC 0 and note 0 still map when saved: c0=10 n0=13 c5=7 c7=2 c23=14 c31=11 c120=4 (expected c0=8 n0=12 c23=5 c31=11)
+As registered: MC-07, MC-08 and MC-10 fail; MC-09 fails on its malformed values and passes its CC 120 and valid cases.
+One detail differs from the registered wording ("RECEIVE on CC 0"): the leading-zero pair "07"/"060" was read as
+CC 7 and note 60, not CC 0. It is still a malformed pair restored as a mapping, which is the defect.
+
+After the change, 1c4effe
+wildband_state_check: 42 checks, 0 failed
+  pass  MC-07 malformed words in midiTargets are skipped, the valid ones read: c25=9 n62=10 (expected c25=9 n62=10)
+  pass  MC-07 and in midiMap (format 1): c31=7 (expected c31=7)
+  pass  MC-08 CC 120 (PANIC) is never restored as a mapping; CC 121 and note 120 are: n120=11 c121=1 (expected n120=11 c121=1)
+  pass  MC-08 and in midiMap: c121=1 (expected c121=1)
+  pass  MC-09 RECEIVE's saved controller and note "x", "y" restore no mapping: -1/-1
+  pass  MC-09 RECEIVE's saved controller and note "", "" restore no mapping: -1/-1
+  pass  MC-09 RECEIVE's saved controller and note "07", "060" restore no mapping: -1/-1
+  pass  MC-09 RECEIVE on CC 120 restores no mapping: -1/-1
+  pass  MC-09 and a valid pair restores: 64/60
+wildband_settings_check (tests/fixtures/pre-rings-state/standalone.settings, then MC-10's own file): 46 checks, 0 failed
+  pass  MC-10 the standalone's settings: malformed, out-of-range and CC 120 values map nothing; CC 0 and note 0 still map when saved: c0=8 n0=12 c23=5 c31=11 (expected c0=8 n0=12 c23=5 c31=11)
+
+The full regression was run on #48's head 00c3999, which contains 1c4effe (merged at 21e6e78) with #48's own change
+on top: see panic-instrument.txt, "Full regression on 00c3999". MC-01..MC-10, and MC-04 against the sealed 46a5101
+VST3, pass there. #47's head alone (with #46) was not put through the full regression: main passes through it only
+between the two merges.

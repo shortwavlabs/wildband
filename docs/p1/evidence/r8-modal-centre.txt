@@ -1,0 +1,146 @@
+R7 modal centre: as upstream in motion, stepped over at rest
+  pass  anything else (FILL, as it was) is upstream's, sample for sample
+  pass  moving through the centre (0.07 a second): upstream's, sample for sample
+  pass  at rest elsewhere: upstream's, sample for sample
+  pass  sympathetic: not touched
+  pass  string: not touched
+  pass  at rest at 0.50: the nearer edge's balance (-0.5 dB; upstream there 287.4)
+  pass  at rest at 0.47: the nearer edge's balance (-0.5 dB; upstream there 1.0)
+  pass  at rest at 0.53: the nearer edge's balance (-0.5 dB; upstream there 1.0)
+  pass  arriving, resting 3 s and leaving: no step
+  pass  half a second after it moves again it is where upstream is, but for what still rings (0.0000)
+RP-19 balance, mono and character, registered fixture (5 s): as auditioned (0), stepped over, as played (1), stepped over at rest (3)
+        (listed for the owner) modal, option 0: structure 1.00 brightness 0.00 damping 0.25 position 0.25: 24.5 dB, loudest channel -63.3 dBFS
+        (listed for the owner) modal, option 0: structure 1.00 brightness 0.00 damping 0.25 position 0.75: 24.5 dB, loudest channel -63.3 dBFS
+        (listed for the owner) modal, option 0: structure 1.00 brightness 0.00 damping 0.50 position 0.25: 26.8 dB, loudest channel -54.0 dBFS
+        (listed for the owner) modal, option 0: structure 1.00 brightness 0.00 damping 0.50 position 0.75: 26.8 dB, loudest channel -54.0 dBFS
+        modal, option 0: worst balance 107.1 dB, 129 of 625 settings beyond 24 (125 of them at position 0.5); mono sum -0.62 dB at worst; width -4.48 dB over 496 settings (+0.00 from as auditioned); largest level step 59.41 dB (structure 0.00 brightness 0.25, to position 0.51)
+  pass  modal, option 0: mono sum not more than 6 dB below the power sum
+  pass  modal, option 0: character within 3 dB of as auditioned
+        RP-19 balance (24 dB) NOT MET; step (6 dB) NOT MET: modal, option 0: open until the listening
+        (listed for the owner) modal, option 1: structure 0.25 brightness 0.00 damping 0.75 position 0.50: 26.1 dB, loudest channel -47.9 dBFS
+        (listed for the owner) modal, option 1: structure 0.25 brightness 0.00 damping 1.00 position 0.50: 26.6 dB, loudest channel -46.8 dBFS
+        (listed for the owner) modal, option 1: structure 0.50 brightness 0.00 damping 0.75 position 0.50: 29.5 dB, loudest channel -47.9 dBFS
+        (listed for the owner) modal, option 1: structure 0.50 brightness 0.00 damping 1.00 position 0.50: 29.1 dB, loudest channel -46.6 dBFS
+        (listed for the owner) modal, option 1: structure 0.75 brightness 0.00 damping 0.25 position 0.50: 25.7 dB, loudest channel -62.8 dBFS
+        (listed for the owner) modal, option 1: structure 0.75 brightness 0.00 damping 0.50 position 0.50: 34.4 dB, loudest channel -53.9 dBFS
+        (listed for the owner) modal, option 1: structure 0.75 brightness 0.00 damping 0.75 position 0.50: 39.4 dB, loudest channel -48.0 dBFS
+        (listed for the owner) modal, option 1: structure 0.75 brightness 0.00 damping 1.00 position 0.50: 36.5 dB, loudest channel -47.0 dBFS
+        (listed for the owner) modal, option 1: structure 1.00 brightness 0.00 damping 0.00 position 0.50: 38.9 dB, loudest channel -68.7 dBFS
+        (listed for the owner) modal, option 1: structure 1.00 brightness 0.00 damping 0.25 position 0.25: 24.5 dB, loudest channel -63.3 dBFS
+        (listed for the owner) modal, option 1: structure 1.00 brightness 0.00 damping 0.25 position 0.50: 44.3 dB, loudest channel -63.2 dBFS
+        (listed for the owner) modal, option 1: structure 1.00 brightness 0.00 damping 0.25 position 0.75: 24.5 dB, loudest channel -63.3 dBFS
+        (listed for the owner) modal, option 1: structure 1.00 brightness 0.00 damping 0.50 position 0.25: 26.8 dB, loudest channel -54.0 dBFS
+        (listed for the owner) modal, option 1: structure 1.00 brightness 0.00 damping 0.50 position 0.50: 52.3 dB, loudest channel -53.9 dBFS
+        (listed for the owner) modal, option 1: structure 1.00 brightness 0.00 damping 0.50 position 0.75: 26.8 dB, loudest channel -54.0 dBFS
+        (listed for the owner) modal, option 1: structure 1.00 brightness 0.00 damping 0.75 position 0.50: 52.2 dB, loudest channel -48.0 dBFS
+        (listed for the owner) modal, option 1: structure 1.00 brightness 0.00 damping 1.00 position 0.50: 45.3 dB, loudest channel -47.0 dBFS
+        (listed for the owner) modal, option 1: structure 1.00 brightness 0.25 damping 0.25 position 0.50: 28.1 dB, loudest channel -41.5 dBFS
+        (listed for the owner) modal, option 1: structure 1.00 brightness 0.25 damping 0.50 position 0.50: 30.1 dB, loudest channel -31.7 dBFS
+        (listed for the owner) modal, option 1: structure 1.00 brightness 0.25 damping 0.75 position 0.50: 26.7 dB, loudest channel -24.9 dBFS
+        modal, option 1: worst balance 52.3 dB, 20 of 625 settings beyond 24 (16 of them at position 0.5); mono sum -0.62 dB at worst; width -4.48 dB over 496 settings (+0.00 from as auditioned); largest level step 4.74 dB (structure 0.75 brightness 0.75, to position 0.55)
+  pass  modal, option 1: mono sum not more than 6 dB below the power sum
+  pass  modal, option 1: character within 3 dB of as auditioned
+        RP-19 balance (24 dB) NOT MET; step (6 dB) met: modal, option 1: open until the listening
+        (listed for the owner) modal, option 3: structure 0.25 brightness 0.00 damping 0.75 position 0.50: 25.2 dB, loudest channel -47.9 dBFS
+        (listed for the owner) modal, option 3: structure 0.25 brightness 0.00 damping 1.00 position 0.50: 24.6 dB, loudest channel -46.8 dBFS
+        (listed for the owner) modal, option 3: structure 0.50 brightness 0.00 damping 0.75 position 0.50: 28.1 dB, loudest channel -47.9 dBFS
+        (listed for the owner) modal, option 3: structure 0.50 brightness 0.00 damping 1.00 position 0.50: 25.6 dB, loudest channel -46.6 dBFS
+        (listed for the owner) modal, option 3: structure 0.75 brightness 0.00 damping 0.50 position 0.50: 32.3 dB, loudest channel -53.9 dBFS
+        (listed for the owner) modal, option 3: structure 0.75 brightness 0.00 damping 0.75 position 0.50: 36.2 dB, loudest channel -48.0 dBFS
+        (listed for the owner) modal, option 3: structure 0.75 brightness 0.00 damping 1.00 position 0.50: 31.4 dB, loudest channel -47.0 dBFS
+        (listed for the owner) modal, option 3: structure 1.00 brightness 0.00 damping 0.00 position 0.50: 33.7 dB, loudest channel -68.8 dBFS
+        (listed for the owner) modal, option 3: structure 1.00 brightness 0.00 damping 0.25 position 0.25: 24.5 dB, loudest channel -63.3 dBFS
+        (listed for the owner) modal, option 3: structure 1.00 brightness 0.00 damping 0.25 position 0.50: 39.1 dB, loudest channel -63.2 dBFS
+        (listed for the owner) modal, option 3: structure 1.00 brightness 0.00 damping 0.25 position 0.75: 24.5 dB, loudest channel -63.3 dBFS
+        (listed for the owner) modal, option 3: structure 1.00 brightness 0.00 damping 0.50 position 0.25: 26.8 dB, loudest channel -54.0 dBFS
+        (listed for the owner) modal, option 3: structure 1.00 brightness 0.00 damping 0.50 position 0.50: 46.8 dB, loudest channel -53.9 dBFS
+        (listed for the owner) modal, option 3: structure 1.00 brightness 0.00 damping 0.50 position 0.75: 26.8 dB, loudest channel -54.0 dBFS
+        (listed for the owner) modal, option 3: structure 1.00 brightness 0.00 damping 0.75 position 0.50: 45.8 dB, loudest channel -48.0 dBFS
+        (listed for the owner) modal, option 3: structure 1.00 brightness 0.00 damping 1.00 position 0.50: 38.5 dB, loudest channel -47.0 dBFS
+        modal, option 3: worst balance 46.8 dB, 16 of 625 settings beyond 24 (12 of them at position 0.5); mono sum -0.62 dB at worst; width -4.48 dB over 496 settings (+0.00 from as auditioned); largest level step 2.54 dB (structure 1.00 brightness 0.25, to position 0.57)
+  pass  modal, option 3: mono sum not more than 6 dB below the power sum
+  pass  modal, option 3: character within 3 dB of as auditioned
+        RP-19 balance (24 dB) NOT MET; step (6 dB) met: modal, option 3: open until the listening
+        sympathetic, option 0: worst balance 2.6 dB, 0 of 625 settings beyond 24 (0 of them at position 0.5); mono sum -2.01 dB at worst; width -11.89 dB over 625 settings (+0.00 from as auditioned); largest level step 0.25 dB (structure 0.25 brightness 0.75, to position 0.49)
+  pass  sympathetic, option 0: mono sum not more than 6 dB below the power sum
+  pass  sympathetic, option 0: character within 3 dB of as auditioned
+        RP-19 balance (24 dB) met; step (6 dB) met: sympathetic, option 0: open until the listening
+        string, option 0: worst balance 0.7 dB, 0 of 625 settings beyond 24 (0 of them at position 0.5); mono sum -2.62 dB at worst; width -10.78 dB over 625 settings (+0.00 from as auditioned); largest level step 0.02 dB (structure 0.75 brightness 0.75, to position 0.49)
+  pass  string, option 0: mono sum not more than 6 dB below the power sum
+  pass  string, option 0: character within 3 dB of as auditioned
+        RP-19 balance (24 dB) met; step (6 dB) met: string, option 0: open until the listening
+modal at rest, positions 0.40 to 0.60 by 0.0025, 5 structures, damping 0.6: positions and settings beyond 24 dB, worst balance, largest change of either channel per 0.0025
+        option 0, brightness 0.00: 263 of 405 beyond 24 dB, worst  103.5 dB, largest change  51.3 dB
+        option 0, brightness 0.25:  89 of 405 beyond 24 dB, worst   78.2 dB, largest change  40.0 dB
+        option 0, brightness 0.50:  35 of 405 beyond 24 dB, worst   64.6 dB, largest change  28.3 dB
+        option 0, brightness 0.75:  21 of 405 beyond 24 dB, worst   56.4 dB, largest change  25.3 dB
+        option 0, brightness 1.00:  17 of 405 beyond 24 dB, worst   55.2 dB, largest change  28.6 dB
+        option 1, brightness 0.00: 237 of 405 beyond 24 dB, worst   54.0 dB, largest change   1.0 dB
+        option 1, brightness 0.25:  45 of 405 beyond 24 dB, worst   29.5 dB, largest change   1.0 dB
+        option 1, brightness 0.50:   0 of 405 beyond 24 dB, worst   13.2 dB, largest change   1.0 dB
+        option 1, brightness 0.75:   0 of 405 beyond 24 dB, worst   11.5 dB, largest change   1.4 dB
+        option 1, brightness 1.00:   0 of 405 beyond 24 dB, worst   12.8 dB, largest change   2.0 dB
+        option 3, brightness 0.00: 237 of 405 beyond 24 dB, worst   48.1 dB, largest change   0.6 dB
+        option 3, brightness 0.25:   0 of 405 beyond 24 dB, worst   23.0 dB, largest change   0.7 dB
+        option 3, brightness 0.50:   0 of 405 beyond 24 dB, worst    6.6 dB, largest change   0.6 dB
+        option 3, brightness 0.75:   0 of 405 beyond 24 dB, worst   11.5 dB, largest change   0.6 dB
+        option 3, brightness 1.00:   0 of 405 beyond 24 dB, worst   12.8 dB, largest change   0.9 dB
+RP-19 modal, position moving through the middle: five structures, TONE 0 to 1, two damping, noise; levels over 50 ms windows; steps of Rings' own output with a 220 Hz tone
+        by hand, 0.3 to 0.7 in 0.25 s                as upstream  | TONE 0.00: one side 24 dB down 84.5 % of the time at most, worst  66.5 dB, largest change per 50 ms 20.9 dB, step over elsewhere +0.0000 | TONE 0.25: one side 24 dB down  0.5 % of the time at most, worst  42.0 dB, largest change per 50 ms 21.1 dB, step over elsewhere +0.0001 | TONE 0.50: one side 24 dB down  0.0 % of the time at most, worst  20.7 dB, largest change per 50 ms 19.1 dB, step over elsewhere +0.0001 | TONE 0.75: one side 24 dB down  0.0 % of the time at most, worst  16.0 dB, largest change per 50 ms 14.7 dB, step over elsewhere +0.0000 | TONE 1.00: one side 24 dB down  0.0 % of the time at most, worst  13.7 dB, largest change per 50 ms 13.7 dB, step over elsewhere +0.0005
+        by hand, 0.3 to 0.7 in 0.25 s                stepped over | TONE 0.00: one side 24 dB down 84.5 % of the time at most, worst  58.7 dB, largest change per 50 ms 14.1 dB, step over elsewhere +0.0019 | TONE 0.25: one side 24 dB down  0.5 % of the time at most, worst  34.2 dB, largest change per 50 ms 14.4 dB, step over elsewhere +0.0607 | TONE 0.50: one side 24 dB down  0.0 % of the time at most, worst  20.7 dB, largest change per 50 ms 12.6 dB, step over elsewhere +0.0648 | TONE 0.75: one side 24 dB down  0.0 % of the time at most, worst  16.0 dB, largest change per 50 ms 10.0 dB, step over elsewhere +0.0642 | TONE 1.00: one side 24 dB down  0.0 % of the time at most, worst  13.7 dB, largest change per 50 ms  8.6 dB, step over elsewhere +0.0633
+  pass  RP-19 by hand, 0.3 to 0.7 in 0.25 s, stepped over: what crossing the middle adds to a tone's steepest sample step, DISSOLVE off, MIX 1, LEVEL 0.5: 0.0162 (0.03); at LEVEL 1.0 0.0648
+        by hand, in 2 s                              as upstream  | TONE 0.00: one side 24 dB down 84.5 % of the time at most, worst  89.3 dB, largest change per 50 ms 15.2 dB, step over elsewhere +0.0000 | TONE 0.25: one side 24 dB down  7.5 % of the time at most, worst  69.3 dB, largest change per 50 ms 15.9 dB, step over elsewhere +0.0001 | TONE 0.50: one side 24 dB down  3.0 % of the time at most, worst  54.4 dB, largest change per 50 ms 17.3 dB, step over elsewhere +0.0001 | TONE 0.75: one side 24 dB down  1.0 % of the time at most, worst  36.1 dB, largest change per 50 ms 15.5 dB, step over elsewhere +0.0000 | TONE 1.00: one side 24 dB down  1.0 % of the time at most, worst  34.9 dB, largest change per 50 ms 15.1 dB, step over elsewhere +0.0004
+        by hand, in 2 s                              stepped over | TONE 0.00: one side 24 dB down 84.5 % of the time at most, worst  60.0 dB, largest change per 50 ms  7.6 dB, step over elsewhere +0.0019 | TONE 0.25: one side 24 dB down  7.5 % of the time at most, worst  38.3 dB, largest change per 50 ms 10.1 dB, step over elsewhere +0.0607 | TONE 0.50: one side 24 dB down  0.0 % of the time at most, worst  23.4 dB, largest change per 50 ms  7.3 dB, step over elsewhere +0.0648 | TONE 0.75: one side 24 dB down  0.0 % of the time at most, worst  18.1 dB, largest change per 50 ms  5.1 dB, step over elsewhere +0.0642 | TONE 1.00: one side 24 dB down  0.0 % of the time at most, worst  17.4 dB, largest change per 50 ms  8.6 dB, step over elsewhere +0.0633
+  pass  RP-19 by hand, in 2 s, stepped over: what crossing the middle adds to a tone's steepest sample step, DISSOLVE off, MIX 1, LEVEL 0.5: 0.0162 (0.03); at LEVEL 1.0 0.0648
+        by hand, in 8 s                              as upstream  | TONE 0.00: one side 24 dB down 96.0 % of the time at most, worst 103.8 dB, largest change per 50 ms 19.7 dB, step over elsewhere +0.0000 | TONE 0.25: one side 24 dB down 27.0 % of the time at most, worst  81.8 dB, largest change per 50 ms 18.3 dB, step over elsewhere +0.0001 | TONE 0.50: one side 24 dB down  9.0 % of the time at most, worst  71.5 dB, largest change per 50 ms 16.5 dB, step over elsewhere +0.0001 | TONE 0.75: one side 24 dB down  6.5 % of the time at most, worst  66.8 dB, largest change per 50 ms 17.0 dB, step over elsewhere +0.0000 | TONE 1.00: one side 24 dB down  6.0 % of the time at most, worst  64.7 dB, largest change per 50 ms 18.3 dB, step over elsewhere +0.0001
+        by hand, in 8 s                              stepped over | TONE 0.00: one side 24 dB down 96.0 % of the time at most, worst  60.2 dB, largest change per 50 ms  7.6 dB, step over elsewhere +0.0019 | TONE 0.25: one side 24 dB down 24.5 % of the time at most, worst  36.7 dB, largest change per 50 ms  9.9 dB, step over elsewhere +0.0607 | TONE 0.50: one side 24 dB down  0.0 % of the time at most, worst  21.6 dB, largest change per 50 ms  7.6 dB, step over elsewhere +0.0648 | TONE 0.75: one side 24 dB down  0.0 % of the time at most, worst  22.2 dB, largest change per 50 ms  8.7 dB, step over elsewhere +0.0642 | TONE 1.00: one side 24 dB down  0.0 % of the time at most, worst  21.1 dB, largest change per 50 ms  7.6 dB, step over elsewhere +0.0633
+  pass  RP-19 by hand, in 8 s, stepped over: what crossing the middle adds to a tone's steepest sample step, DISSOLVE off, MIX 1, LEVEL 0.5: 0.0162 (0.03); at LEVEL 1.0 0.0648
+        DRIFT as movement, knob 0.6 (0.13 to 0.47)   as upstream  | TONE 0.00: one side 24 dB down 80.5 % of the time at most, worst  62.4 dB, largest change per 50 ms  8.9 dB, step over elsewhere +0.0000 | TONE 0.25: one side 24 dB down  9.5 % of the time at most, worst  41.9 dB, largest change per 50 ms 11.4 dB, step over elsewhere +0.0000 | TONE 0.50: one side 24 dB down  1.0 % of the time at most, worst  26.1 dB, largest change per 50 ms  7.4 dB, step over elsewhere +0.0005 | TONE 0.75: one side 24 dB down  1.0 % of the time at most, worst  26.5 dB, largest change per 50 ms  7.5 dB, step over elsewhere +0.0001 | TONE 1.00: one side 24 dB down  0.0 % of the time at most, worst  21.2 dB, largest change per 50 ms  7.2 dB, step over elsewhere +0.0002
+        DRIFT as movement, knob 0.6 (0.13 to 0.47)   stepped over | TONE 0.00: one side 24 dB down 80.5 % of the time at most, worst  60.5 dB, largest change per 50 ms  8.9 dB, step over elsewhere +0.0000 | TONE 0.25: one side 24 dB down  9.5 % of the time at most, worst  38.8 dB, largest change per 50 ms 11.4 dB, step over elsewhere +0.0000 | TONE 0.50: one side 24 dB down  1.0 % of the time at most, worst  26.1 dB, largest change per 50 ms  7.4 dB, step over elsewhere +0.0005 | TONE 0.75: one side 24 dB down  1.0 % of the time at most, worst  26.5 dB, largest change per 50 ms  7.5 dB, step over elsewhere +0.0001 | TONE 1.00: one side 24 dB down  0.0 % of the time at most, worst  21.2 dB, largest change per 50 ms  7.2 dB, step over elsewhere +0.0002
+  pass  RP-19 DRIFT as movement, knob 0.6 (0.13 to 0.47), stepped over: what crossing the middle adds to a tone's steepest sample step, DISSOLVE off, MIX 1, LEVEL 0.5: 0.0001 (0.03); at LEVEL 1.0 0.0005
+        DRIFT as movement, knob 1 (0.02 to 0.58)     as upstream  | TONE 0.00: one side 24 dB down 75.5 % of the time at most, worst  95.0 dB, largest change per 50 ms 26.3 dB, step over elsewhere +0.0000 | TONE 0.25: one side 24 dB down 17.5 % of the time at most, worst  70.7 dB, largest change per 50 ms 23.3 dB, step over elsewhere +0.0000 | TONE 0.50: one side 24 dB down  7.5 % of the time at most, worst  62.6 dB, largest change per 50 ms 22.9 dB, step over elsewhere +0.0004 | TONE 0.75: one side 24 dB down  4.5 % of the time at most, worst  51.2 dB, largest change per 50 ms 23.0 dB, step over elsewhere +0.0003 | TONE 1.00: one side 24 dB down  4.5 % of the time at most, worst  49.8 dB, largest change per 50 ms 23.4 dB, step over elsewhere +0.0002
+        DRIFT as movement, knob 1 (0.02 to 0.58)     stepped over | TONE 0.00: one side 24 dB down 75.5 % of the time at most, worst  57.4 dB, largest change per 50 ms  9.0 dB, step over elsewhere +0.0017 | TONE 0.25: one side 24 dB down 15.5 % of the time at most, worst  34.9 dB, largest change per 50 ms 11.1 dB, step over elsewhere +0.0608 | TONE 0.50: one side 24 dB down  1.0 % of the time at most, worst  24.9 dB, largest change per 50 ms  9.9 dB, step over elsewhere +0.0597 | TONE 0.75: one side 24 dB down  0.0 % of the time at most, worst  21.2 dB, largest change per 50 ms  8.5 dB, step over elsewhere +0.0599 | TONE 1.00: one side 24 dB down  0.5 % of the time at most, worst  25.6 dB, largest change per 50 ms  8.1 dB, step over elsewhere +0.0598
+  pass  RP-19 DRIFT as movement, knob 1 (0.02 to 0.58), stepped over: what crossing the middle adds to a tone's steepest sample step, DISSOLVE off, MIX 1, LEVEL 0.5: 0.0152 (0.03); at LEVEL 1.0 0.0608
+        a cable, 0.35 to 0.65 twice a second         as upstream  | TONE 0.00: one side 24 dB down 99.5 % of the time at most, worst  53.8 dB, largest change per 50 ms 15.5 dB, step over elsewhere +0.0000 | TONE 0.25: one side 24 dB down 18.0 % of the time at most, worst  32.1 dB, largest change per 50 ms 15.5 dB, step over elsewhere +0.0000 | TONE 0.50: one side 24 dB down  1.5 % of the time at most, worst  26.9 dB, largest change per 50 ms 16.6 dB, step over elsewhere +0.0005 | TONE 0.75: one side 24 dB down  0.0 % of the time at most, worst  17.9 dB, largest change per 50 ms 13.5 dB, step over elsewhere +0.0013 | TONE 1.00: one side 24 dB down  0.0 % of the time at most, worst  16.0 dB, largest change per 50 ms 10.0 dB, step over elsewhere +0.0014
+        a cable, 0.35 to 0.65 twice a second         stepped over | TONE 0.00: one side 24 dB down 99.5 % of the time at most, worst  53.3 dB, largest change per 50 ms 15.0 dB, step over elsewhere +0.0019 | TONE 0.25: one side 24 dB down 17.5 % of the time at most, worst  31.2 dB, largest change per 50 ms 15.2 dB, step over elsewhere +0.0613 | TONE 0.50: one side 24 dB down  1.5 % of the time at most, worst  26.9 dB, largest change per 50 ms 16.0 dB, step over elsewhere +0.0654 | TONE 0.75: one side 24 dB down  0.0 % of the time at most, worst  17.9 dB, largest change per 50 ms 12.7 dB, step over elsewhere +0.0652 | TONE 1.00: one side 24 dB down  0.0 % of the time at most, worst  15.9 dB, largest change per 50 ms 10.0 dB, step over elsewhere +0.0787
+  pass  RP-19 a cable, 0.35 to 0.65 twice a second, stepped over: what crossing the middle adds to a tone's steepest sample step, DISSOLVE off, MIX 1, LEVEL 0.5: 0.0197 (0.03); at LEVEL 1.0 0.0787
+26 checks, 0 failed
+
+Crossing the middle at the engine's output (scratch program): as played but for the centre (0 as upstream, 1 stepped over, 3 stepped over at rest), DISSOLVE off (place 0) and half and half (4), DRIFT by hand in 0.25 s (move 0), in 4 s (1), to and fro (2), a tone into it: steepest sample step, over the same movement elsewhere, worst of SHAPE, TONE, FEEDBACK and two tones
+stereo 0 place 0 LEVEL 0.5 move 0: step over elsewhere +0.0003 (0.0015 vs 0.0012; SHAPE 0.8 TONE 1.0 FB 0.90 220 Hz)
+stereo 0 place 0 LEVEL 0.5 move 1: step over elsewhere +0.0004 (0.0016 vs 0.0012; SHAPE 0.8 TONE 1.0 FB 0.90 220 Hz)
+stereo 0 place 0 LEVEL 0.5 move 2: step over elsewhere +0.0012 (0.0036 vs 0.0023; SHAPE 0.4 TONE 1.0 FB 0.90 220 Hz)
+stereo 0 place 0 LEVEL 1.0 move 0: step over elsewhere +0.0013 (0.0061 vs 0.0048; SHAPE 0.8 TONE 1.0 FB 0.90 220 Hz)
+stereo 0 place 0 LEVEL 1.0 move 1: step over elsewhere +0.0015 (0.0063 vs 0.0048; SHAPE 0.8 TONE 1.0 FB 0.90 220 Hz)
+stereo 0 place 0 LEVEL 1.0 move 2: step over elsewhere +0.0049 (0.0143 vs 0.0094; SHAPE 0.4 TONE 1.0 FB 0.90 220 Hz)
+stereo 0 place 4 LEVEL 0.5 move 0: step over elsewhere +0.0008 (0.0016 vs 0.0008; SHAPE 1.0 TONE 0.3 FB 0.90 110 Hz)
+stereo 0 place 4 LEVEL 0.5 move 1: step over elsewhere +0.0012 (0.0017 vs 0.0005; SHAPE 1.0 TONE 0.3 FB 0.90 110 Hz)
+stereo 0 place 4 LEVEL 0.5 move 2: step over elsewhere +0.0009 (0.0020 vs 0.0011; SHAPE 1.0 TONE 1.0 FB 0.90 220 Hz)
+stereo 0 place 4 LEVEL 1.0 move 0: step over elsewhere +0.0033 (0.0064 vs 0.0031; SHAPE 1.0 TONE 0.3 FB 0.90 110 Hz)
+stereo 0 place 4 LEVEL 1.0 move 1: step over elsewhere +0.0048 (0.0066 vs 0.0019; SHAPE 1.0 TONE 0.3 FB 0.90 110 Hz)
+stereo 0 place 4 LEVEL 1.0 move 2: step over elsewhere +0.0034 (0.0079 vs 0.0045; SHAPE 1.0 TONE 1.0 FB 0.90 220 Hz)
+stereo 1 place 0 LEVEL 0.5 move 0: step over elsewhere +0.0127 (0.0140 vs 0.0014; SHAPE 0.0 TONE 1.0 FB 0.55 220 Hz)
+stereo 1 place 0 LEVEL 0.5 move 1: step over elsewhere +0.0126 (0.0140 vs 0.0014; SHAPE 0.0 TONE 1.0 FB 0.55 220 Hz)
+stereo 1 place 0 LEVEL 0.5 move 2: step over elsewhere +0.0127 (0.0140 vs 0.0013; SHAPE 0.0 TONE 1.0 FB 0.55 220 Hz)
+stereo 1 place 0 LEVEL 1.0 move 0: step over elsewhere +0.0504 (0.0559 vs 0.0055; SHAPE 0.0 TONE 1.0 FB 0.55 220 Hz)
+stereo 1 place 0 LEVEL 1.0 move 1: step over elsewhere +0.0504 (0.0559 vs 0.0055; SHAPE 0.0 TONE 1.0 FB 0.55 220 Hz)
+stereo 1 place 0 LEVEL 1.0 move 2: step over elsewhere +0.0507 (0.0559 vs 0.0052; SHAPE 0.0 TONE 1.0 FB 0.55 220 Hz)
+stereo 1 place 4 LEVEL 0.5 move 0: step over elsewhere +0.0025 (0.0029 vs 0.0004; SHAPE 0.0 TONE 0.3 FB 0.55 110 Hz)
+stereo 1 place 4 LEVEL 0.5 move 1: step over elsewhere +0.0018 (0.0022 vs 0.0004; SHAPE 0.0 TONE 0.6 FB 0.55 110 Hz)
+stereo 1 place 4 LEVEL 0.5 move 2: step over elsewhere +0.0018 (0.0022 vs 0.0003; SHAPE 0.0 TONE 0.6 FB 0.55 110 Hz)
+stereo 1 place 4 LEVEL 1.0 move 0: step over elsewhere +0.0101 (0.0115 vs 0.0014; SHAPE 0.0 TONE 0.3 FB 0.55 110 Hz)
+stereo 1 place 4 LEVEL 1.0 move 1: step over elsewhere +0.0072 (0.0086 vs 0.0014; SHAPE 0.0 TONE 0.6 FB 0.55 110 Hz)
+stereo 1 place 4 LEVEL 1.0 move 2: step over elsewhere +0.0074 (0.0087 vs 0.0014; SHAPE 0.0 TONE 0.6 FB 0.55 110 Hz)
+stereo 3 place 0 LEVEL 0.5 move 0: step over elsewhere +0.0003 (0.0015 vs 0.0012; SHAPE 0.8 TONE 1.0 FB 0.90 220 Hz)
+stereo 3 place 0 LEVEL 0.5 move 1: step over elsewhere +0.0004 (0.0016 vs 0.0012; SHAPE 0.8 TONE 1.0 FB 0.90 220 Hz)
+stereo 3 place 0 LEVEL 0.5 move 2: step over elsewhere +0.0012 (0.0036 vs 0.0023; SHAPE 0.4 TONE 1.0 FB 0.90 220 Hz)
+stereo 3 place 0 LEVEL 1.0 move 0: step over elsewhere +0.0013 (0.0061 vs 0.0048; SHAPE 0.8 TONE 1.0 FB 0.90 220 Hz)
+stereo 3 place 0 LEVEL 1.0 move 1: step over elsewhere +0.0015 (0.0063 vs 0.0048; SHAPE 0.8 TONE 1.0 FB 0.90 220 Hz)
+stereo 3 place 0 LEVEL 1.0 move 2: step over elsewhere +0.0049 (0.0143 vs 0.0094; SHAPE 0.4 TONE 1.0 FB 0.90 220 Hz)
+stereo 3 place 4 LEVEL 0.5 move 0: step over elsewhere +0.0008 (0.0016 vs 0.0008; SHAPE 1.0 TONE 0.3 FB 0.90 110 Hz)
+stereo 3 place 4 LEVEL 0.5 move 1: step over elsewhere +0.0012 (0.0017 vs 0.0005; SHAPE 1.0 TONE 0.3 FB 0.90 110 Hz)
+stereo 3 place 4 LEVEL 0.5 move 2: step over elsewhere +0.0009 (0.0020 vs 0.0011; SHAPE 1.0 TONE 1.0 FB 0.90 220 Hz)
+stereo 3 place 4 LEVEL 1.0 move 0: step over elsewhere +0.0033 (0.0064 vs 0.0031; SHAPE 1.0 TONE 0.3 FB 0.90 110 Hz)
+stereo 3 place 4 LEVEL 1.0 move 1: step over elsewhere +0.0048 (0.0066 vs 0.0019; SHAPE 1.0 TONE 0.3 FB 0.90 110 Hz)
+stereo 3 place 4 LEVEL 1.0 move 2: step over elsewhere +0.0034 (0.0079 vs 0.0045; SHAPE 1.0 TONE 1.0 FB 0.90 220 Hz)

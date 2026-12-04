@@ -2,12 +2,13 @@
 // Copyright (C) 2026 Stephane P. Pericat
 //
 // WILDBAND voice experiment P1-R: an adapter around the Rings resonator DSP by Emilie Gillet (Mutable Instruments),
-// which is MIT-licensed and is NOT part of this repository: it is compiled, unmodified, from upstream
-// (pichenettes/eurorack at f4cfa76, stmlib at e3bd7c9). This file is WILDBAND's own and uses only upstream's public
+// which is MIT-licensed and is NOT part of this repository: it is compiled from upstream (pichenettes/eurorack at f4cfa76,
+// stmlib at e3bd7c9), unmodified but for one recorded override (third_party/overrides). This file is WILDBAND's own and uses only upstream's public
 // interface, rings::Part. Provenance, the upstream assumptions handled here, and the tests: docs/p1/RINGS-EXPERIMENT.md
 //
 // Upstream works at 48 kHz in blocks of at most 24 samples, so this adapter collects 24 samples, processes them and
-// plays them out: 24 samples of latency whatever the host block size. No allocation after construction.
+// plays them out: 24 samples of latency whatever the host block size. It knows no other rate: RingsPath.h does. No
+// allocation after construction.
 #pragma once
 
 #include <algorithm>
@@ -16,6 +17,10 @@
 #include <memory>
 
 #include "rings/dsp/part.h"
+#include "rings/dsp/plucker.h"
+#include "stmlib/dsp/filter.h"
+#include "stmlib/dsp/units.h"
+#include "stmlib/utils/random.h"      // WILDBAND's override: random state per engine
 
 namespace wildband
 {
@@ -32,12 +37,15 @@ public:
         float structure = 0.4f, brightness = 0.6f, damping = 0.6f, position = 0.3f;   // 0..1, upstream's four macros
         float drive = 1.0f;          // input gain
         int model = kModal;
+        // 0: upstream's own sound, which the gates were registered with
+        int stereo = 0;              // modal near position 0.5: 1 = step over the place where its even partials vanish; anything else = as upstream
+        int strum = 0;               // a hit plucks: 2 = upstream's pluck added to the input, which keeps its own character (what is played); 0 = nothing, and 1 = upstream's internal exciter, are what the gates compare it with
+        int hits = 0;                // counts; a new value plucks once
+        float velocity = 1.0f;       // of that pluck (strum 2), 0..1
+        float damp = 0.0f;           // (sympathetic model only) the strings: how fast what they ring with dies away after the input, in units of 60 dB per second (0: as upstream's, about 10 s)
     };
 
     RingsVoice() : part (std::make_unique<rings::Part>()), reverb (std::make_unique<uint16_t[]> (kReverbSize)) { reset(); }
-
-    /** `sampleRate` only sets the pitch correction: upstream itself always runs as if at 48 kHz. */
-    void prepare (double sampleRate) noexcept { pitchOffset = 12.0f * (float) std::log2 (48000.0 / sampleRate); reset(); }
 
     void reset() noexcept
     {
@@ -46,6 +54,14 @@ public:
         part->Init (reverb.get());
         part->set_polyphony (1);
         model = -1;
+        hits = -1;
+        std::memset (static_cast<void*> (&plucker), 0, sizeof plucker);      // (Init leaves its comb's memory as it was)
+        plucker.Init();
+        pulseFilter.Init();
+        strength = 0.0f;
+        edge = 0.0f;
+        heard = wanted60 = natural60 = 0.0f; damped = 1.0f;
+        random = stmlib::Random::kSeed;
         std::fill (std::begin (in), std::end (in), 0.0f);
         std::fill (std::begin (outL), std::end (outL), 0.0f);
         std::fill (std::begin (outR), std::end (outR), 0.0f);
@@ -72,16 +88,37 @@ public:
         patch.brightness = clamp01 (p.brightness);
         patch.damping = clamp01 (p.damping);
         patch.position = clamp01 (p.position);
+        const float off = patch.position - 0.5f, distance = std::abs (off);
+        if (distance >= kHole || edge == 0.0f) edge = off < 0.0f ? -1.0f : 1.0f;
+        else edge += std::min (2.0f / kCrossing, std::max (-2.0f / kCrossing, (off < 0.0f ? -1.0f : 1.0f) - edge));      // from one edge to the other in 5 ms, not in half a millisecond
+        if (edge == 0.0f) edge = 1.0e-6f;                           // (0 is: nothing yet)
+        if (model == kModal && p.stereo == 1 && distance < kHole) patch.position = 0.5f + kHole * edge;
         rings::PerformanceState state;
-        state.strum = false;                  // the broadcast is the exciter: nothing is strummed internally
-        state.internal_exciter = false;
+        const bool struck = p.strum != 0 && hits >= 0 && p.hits != hits;
+        state.strum = p.strum == 1 && struck;                      // the broadcast is the exciter: nothing is strummed internally, but for upstream's own pluck
+        hits = p.hits;
+        state.internal_exciter = p.strum == 1;
         state.internal_strum = false;
         state.internal_note = false;
         state.tonic = 0.0f;
-        state.note = std::min (108.0f, std::max (12.0f, p.note + pitchOffset));
+        state.note = std::min (108.0f, std::max (12.0f, p.note));
         state.fm = 0.0f;
         state.chord = 0;
-        part->Process (state, patch, in, outL, outR, (size_t) kBlock);
+        {
+            const stmlib::Random::Binding mine (&random);      // this engine's own noise, whichever thread is running it
+            if (p.strum == 2) pluck (struck ? clamp01 (p.velocity) : 0.0f, patch, state.note);
+            for (float v : in) heard += 0.0021f * (v * v - heard);              // (10 ms)
+            if (state.strum) heard = std::max (heard, 0.04f);                   // upstream's own pluck is not in the input
+            part->Process (state, patch, in, outL, outR, (size_t) kBlock);
+        }
+        {   // the strings' energy as it is, and as it would be if they died away as asked: the difference is an output gain
+            const bool on = model == kSympathetic && p.damp > 0.0f;
+            natural60 = std::max (heard, natural60 * fall (kNatural));
+            wanted60 = on ? std::max (heard, wanted60 * fall (std::max (kNatural, p.damp))) : natural60;
+            const float target = ! on ? std::min (1.0f, damped + 0.0025f) : natural60 > 1.0e-14f ? std::sqrt (std::min (1.0f, wanted60 / natural60)) : 1.0f;      // (off: back over 0.2 s)
+            if (target < 1.0f || damped < 1.0f)
+                for (int i = 0; i < kBlock; ++i) { damped += (target - damped) / (float) (kBlock - i); outL[i] *= damped; outR[i] *= damped; }
+        }
         for (int i = 0; i < kBlock; ++i)      // never let a non-finite sample out of the adapter
         {
             if (! std::isfinite (outL[i])) outL[i] = 0.0f;
@@ -97,8 +134,42 @@ private:
     std::unique_ptr<rings::Part> part;
     std::unique_ptr<uint16_t[]> reverb;
     float in[kBlock], outL[kBlock], outR[kBlock];
-    float pitchOffset = 0.0f;
-    int fill = 0, model = -1;
+    uint32_t random = stmlib::Random::kSeed;
+    /** Upstream's pluck (its Plucker, or in the modal model its filtered pulse) into the external input, so that the input keeps its own
+        excitation filter and routing: a hit is as strong as it is, and the broadcast sounds as it does without hits. The gains undo what upstream
+        divides its external input by, and what that input's filter takes from the fundamental where TONE is low and PITCH high. In the sympathetic
+        model all strings are struck, where upstream's own strikes the first and lets the others answer: its gain keeps that below Rings' limiter. */
+    void pluck (float velocity, const rings::Patch& patch, float note) noexcept
+    {
+        const float cutoff = patch.brightness * (2.0f - patch.brightness), frequency = stmlib::SemitonesToRatio (note - 69.0f) * 440.0f / 48000.0f;
+        const float filter = std::min (frequency * stmlib::SemitonesToRatio ((cutoff - 0.5f) * 96.0f), 0.499f);      // upstream's, for its internal exciter
+        const float above = std::max (1.0f, frequency / (0.4f * stmlib::SemitonesToRatio ((cutoff - 1.0f) * 108.0f)));       // the fundamental over the input filter's cutoff
+        if (velocity > 0.0f) strength = velocity;
+        float burst[kBlock];
+        if (model == kModal)
+        {
+            std::fill (std::begin (burst), std::end (burst), 0.0f);
+            if (velocity > 0.0f) burst[0] = std::min (8.0f, above * above) * velocity * 0.25f * stmlib::SemitonesToRatio (filter * filter * 24.0f) / filter;
+            pulseFilter.set_f_q<stmlib::FREQUENCY_DIRTY> (filter, 1.5f);
+            pulseFilter.Process<stmlib::FILTER_MODE_LOW_PASS> (burst, burst, (size_t) kBlock);
+            for (int i = 0; i < kBlock; ++i) in[i] += burst[i];
+            return;
+        }
+        if (velocity > 0.0f) plucker.Trigger (frequency, filter * 8.0f * (0.4f + 0.6f * velocity), patch.position);
+        plucker.Process (burst, (size_t) kBlock);
+        const float gain = strength * (model == kString ? 1.41421356f * std::min (8.0f, above) : 0.8f);
+        for (int i = 0; i < kBlock; ++i) in[i] += gain * burst[i];
+    }
+    static float fall (float rate) noexcept { return std::exp2 (-19.9316f * rate * (float) kBlock / 48000.0f); }      // the energy left after a block, at `rate` times 60 dB per second
+    static constexpr float kNatural = 0.1f;    // 60 dB in 10 s
+    float heard = 0.0f, wanted60 = 0.0f, natural60 = 0.0f, damped = 1.0f;
+    rings::Plucker plucker;
+    stmlib::Svf pulseFilter;
+    float strength = 0.0f;
+    static constexpr float kHole = 0.04f;      // half the width of position's dead centre in the modal model, as auditioned
+    static constexpr float kCrossing = 10.0f;  // blocks of 0.5 ms: how long it takes to cross it. Shorter ticks; longer dips (docs/p1/RINGS-R8.md)
+    float edge = 0.0f;                         // which side of it position stands on while it is inside: -1, 1, between them while it crosses
+    int fill = 0, model = -1, hits = -1;      // hits: -1 until the first block has seen the count
 };
 
 } // namespace wildband

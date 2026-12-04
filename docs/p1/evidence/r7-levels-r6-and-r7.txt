@@ -1,0 +1,33 @@
+Scratch comparison, 2026-11-30, engine a8aab7f: R6's levels (staging 0) and R7's (1), in the gates' configuration (strum 0, centre 0) and as played (1, 1); the fixtures of --levels, sustained. Program not in the repository.
+staging 0 strum 0 FB 0.55 loudest off -21.9
+  before  loudest -19.4; above off by TONE .1/.4/1: 6.0 5.6 4.6; worst: [tone modal T0.1 P0.6 S0.0 off -46.4 on -40.4] [tone string T0.1 P0.6 S0.0 off -43.4 on -37.4] [tone sympathetic T0.1 P0.6 S0.0 off -42.2 on -36.2] 
+  after   loudest -14.2; above off by TONE .1/.4/1: 7.9 7.5 6.5; worst: [tone sympathetic T0.1 P0.6 S0.0 off -42.2 on -34.3] [tone modal T0.1 P0.6 S0.0 off -46.4 on -38.5] [tone string T0.1 P0.6 S0.0 off -43.4 on -35.5] 
+  both    loudest -13.5; above off by TONE .1/.4/1: 8.4 8.1 6.1; worst: [white sympathetic T0.1 P1.0 S0.4 off -21.9 on -13.5] [white string T0.1 P1.0 S0.4 off -27.0 on -18.7] [tone modal T0.1 P0.6 S0.0 off -46.4 on -38.2] 
+staging 0 strum 0 FB 1.00 loudest off -22.1
+  before  loudest -15.5; above off by TONE .1/.4/1: 12.5 8.1 7.8; worst: [white string T0.1 P0.6 S0.0 off -33.5 on -21.0] [white sympathetic T0.1 P0.6 S0.4 off -27.7 on -16.4] [tone modal T0.1 P0.6 S0.0 off -46.3 on -35.0] 
+  after   loudest -7.3; above off by TONE .1/.4/1: 17.1 14.0 15.3; worst: [white string T0.1 P1.0 S0.4 off -26.0 on -8.8] [tone string T0.1 P1.0 S0.4 off -39.3 on -23.4] [white sympathetic T0.1 P0.6 S0.4 off -27.7 on -12.0] 
+  both    loudest -5.2; above off by TONE .1/.4/1: 22.3 18.0 18.6; worst: [tone string T0.1 P1.0 S0.4 off -39.3 on -16.9] [tone string T0.1 P0.6 S0.4 off -43.7 on -21.9] [white sympathetic T0.1 P0.6 S0.4 off -27.7 on -6.9] 
+staging 0 strum 1 FB 0.55 loudest off -23.7
+  before  loudest -21.6; above off by TONE .1/.4/1: 10.8 5.6 9.4; worst: [tone sympathetic T0.1 P0.2 S0.4 off -72.9 on -62.1] [tone sympathetic T1.0 P0.2 S0.4 off -31.1 on -21.7] [tone sympathetic T0.1 P0.6 S0.0 off -66.6 on -60.6] 
+  after   loudest -19.4; above off by TONE .1/.4/1: 7.9 7.5 6.5; worst: [tone sympathetic T0.1 P0.6 S0.0 off -66.6 on -58.8] [tone modal T0.1 P0.6 S0.0 off -57.9 on -50.0] [tone string T0.1 P0.6 S0.0 off -54.9 on -47.0] 
+  both    loudest -18.5; above off by TONE .1/.4/1: 8.2 6.2 5.2; worst: [white string T0.1 P1.0 S0.4 off -26.9 on -18.7] [tone sympathetic T0.1 P0.6 S0.0 off -66.6 on -58.5] [tone modal T0.1 P0.6 S0.0 off -57.9 on -49.7] 
+staging 0 strum 1 FB 1.00 loudest off -22.0
+  before  loudest -15.5; above off by TONE .1/.4/1: 18.7 8.8 7.2; worst: [white sympathetic T0.1 P1.0 S0.0 off -37.2 on -18.5] [white sympathetic T0.1 P1.0 S0.4 off -33.0 on -15.9] [white string T0.1 P0.6 S0.4 off -34.1 on -17.3] 
+  after   loudest -8.8; above off by TONE .1/.4/1: 20.1 20.1 21.8; worst: [tone sympathetic T1.0 P1.0 S0.4 off -40.4 on -18.6] [white sympathetic T0.1 P1.0 S0.0 off -37.2 on -17.1] [tone sympathetic T0.4 P1.0 S0.4 off -40.4 on -20.3] 
+  both    loudest -5.3; above off by TONE .1/.4/1: 33.3 19.4 20.1; worst: [tone string T0.1 P0.6 S0.4 off -55.2 on -21.9] [tone sympathetic T0.1 P0.6 S0.4 off -61.2 on -32.4] [white sympathetic T0.1 P1.0 S0.4 off -33.0 on -6.0] 
+staging 1 strum 0 FB 0.55 loudest off -21.9
+  before  loudest -19.9; above off by TONE .1/.4/1: 5.3 4.8 4.0; worst: [tone modal T0.1 P0.6 S0.0 off -46.4 on -41.1] [tone string T0.1 P0.6 S0.0 off -43.4 on -38.1] [tone sympathetic T0.1 P0.6 S0.0 off -42.2 on -36.9] 
+  after   loudest -16.2; above off by TONE .1/.4/1: 6.4 6.2 5.5; worst: [tone modal T0.1 P0.6 S0.0 off -46.4 on -39.9] [tone string T0.1 P0.6 S0.0 off -43.4 on -36.9] [tone sympathetic T0.1 P0.6 S0.0 off -42.2 on -35.8] 
+  both    loudest -15.6; above off by TONE .1/.4/1: 6.5 6.0 4.4; worst: [tone modal T0.1 P0.6 S0.0 off -46.4 on -39.9] [tone string T0.1 P0.6 S0.0 off -43.4 on -36.9] [tone sympathetic T0.1 P0.6 S0.0 off -42.2 on -35.7] 
+staging 1 strum 0 FB 1.00 loudest off -22.1
+  before  loudest -19.7; above off by TONE .1/.4/1: 8.3 4.1 2.6; worst: [white string T0.1 P0.6 S0.0 off -33.5 on -25.2] [white sympathetic T0.1 P0.6 S0.4 off -27.7 on -20.4] [white sympathetic T0.1 P0.6 S0.0 off -30.7 on -23.6] 
+  after   loudest -17.7; above off by TONE .1/.4/1: 8.1 4.9 4.7; worst: [tone modal T0.1 P0.6 S0.0 off -46.3 on -38.2] [tone sympathetic T0.1 P0.6 S0.0 off -36.6 on -29.0] [tone string T0.1 P0.6 S0.0 off -42.7 on -35.1] 
+  both    loudest -14.3; above off by TONE .1/.4/1: 12.0 8.2 7.5; worst: [white sympathetic T0.1 P0.6 S0.4 off -27.7 on -15.8] [white string T0.1 P1.0 S0.4 off -26.0 on -14.3] [white string T0.1 P0.6 S0.0 off -33.5 on -23.2] 
+staging 1 strum 1 FB 0.55 loudest off -23.7
+  before  loudest -22.2; above off by TONE .1/.4/1: 10.3 4.9 8.9; worst: [tone sympathetic T0.1 P0.2 S0.4 off -72.9 on -62.7] [tone sympathetic T1.0 P0.2 S0.4 off -31.1 on -22.2] [tone sympathetic T0.1 P0.6 S0.0 off -66.6 on -61.4] 
+  after   loudest -20.2; above off by TONE .1/.4/1: 6.4 6.2 5.5; worst: [tone sympathetic T0.1 P0.6 S0.0 off -66.6 on -60.2] [tone modal T0.1 P0.6 S0.0 off -57.9 on -51.5] [tone string T0.1 P0.6 S0.0 off -54.9 on -48.5] 
+  both    loudest -20.1; above off by TONE .1/.4/1: 6.5 4.8 3.6; worst: [tone sympathetic T0.1 P0.6 S0.0 off -66.6 on -60.2] [tone modal T0.1 P0.6 S0.0 off -57.9 on -51.4] [tone string T0.1 P0.6 S0.0 off -54.9 on -48.4] 
+staging 1 strum 1 FB 1.00 loudest off -22.0
+  before  loudest -19.7; above off by TONE .1/.4/1: 14.2 5.1 2.3; worst: [white sympathetic T0.1 P1.0 S0.0 off -37.2 on -23.0] [white sympathetic T0.1 P1.0 S0.4 off -33.0 on -20.0] [white string T0.1 P0.6 S0.4 off -34.1 on -21.3] 
+  after   loudest -20.1; above off by TONE .1/.4/1: 8.2 4.8 4.7; worst: [tone modal T0.1 P0.6 S0.0 off -57.8 on -49.7] [white sympathetic T0.1 P1.0 S0.0 off -37.2 on -29.3] [tone string T0.1 P0.6 S0.0 off -54.3 on -46.6] 
+  both    loudest -14.3; above off by TONE .1/.4/1: 17.6 6.2 6.0; worst: [white sympathetic T0.1 P1.0 S0.4 off -33.0 on -15.4] [white sympathetic T0.1 P1.0 S0.0 off -37.2 on -20.8] [white string T0.1 P0.6 S0.4 off -34.1 on -19.0] 

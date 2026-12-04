@@ -43,14 +43,14 @@ JUCE modules linked by the app: `juce_audio_utils`, `juce_audio_processors`, `ju
 VST is a trademark of Steinberg Media Technologies GmbH. Audio Unit is a trademark of Apple Inc.
 The plugin bundles carry `LICENSE`, this file and `licenses/` in `Contents/Resources`, as the app does.
 
-### Only in builds configured with the Rings experiment (`-DEURORACK_DIR` or `-DWILDBAND_FETCH_RINGS=ON`)
+### Rings (compiled into every build)
 
 | Component | Version | Licence | Source | Licence text |
 |---|---|---|---|---|
-| Rings resonator DSP (`rings/dsp`, `rings/resources`) by Émilie Gillet, Mutable Instruments | `pichenettes/eurorack` at `f4cfa7697095a28d292bff758beb51deb49b5a86` | MIT | **not in this repository**; compiled unmodified from an upstream checkout | [`licenses/Rings-stmlib-MIT.txt`](licenses/Rings-stmlib-MIT.txt) |
+| Rings resonator DSP (`rings/dsp`, `rings/resources`) by Émilie Gillet, Mutable Instruments | `pichenettes/eurorack` at `f4cfa7697095a28d292bff758beb51deb49b5a86` | MIT | **not in this repository**; fetched by CMake at the pinned commit and compiled unmodified but for one recorded override ([`third_party/overrides`](third_party/overrides/README.md), MIT); the files used, with SHA-256: [`licenses/rings-manifest.csv`](licenses/rings-manifest.csv) | [`licenses/Rings-stmlib-MIT.txt`](licenses/Rings-stmlib-MIT.txt) |
 | stmlib (DSP and utility files Rings includes) by Émilie Gillet | `pichenettes/stmlib` at `e3bd7c9cc00e4364166f9905c0509b6ffd0535ec` | MIT | as above | same file |
 
-The default build does not include Rings. "Mutable Instruments" and "Rings" are named here to credit the origin;
+"Mutable Instruments" and "Rings" are named here to credit the origin;
 WILDBAND is not a Mutable Instruments product.
 
 The licence texts above are copied unmodified from the JUCE checkout at the pinned commit, and are placed in the

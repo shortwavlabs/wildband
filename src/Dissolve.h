@@ -32,6 +32,7 @@ public:
         float regen = 0.4f;      // how much of the output is written back into the history (0 .. 0.95)
         float damp = 0.5f;       // one-pole coefficient of the low-pass in that feedback path (1 = open)
         float drive = 1.0f;      // input gain
+        float knee = 1.0f;       // what comes back never exceeds 1 / knee: the level from which the loop saturates
     };
 
     void prepare (double sampleRate)
@@ -81,7 +82,7 @@ public:
         for (size_t ch = 0; ch < 2; ++ch)
         {
             lowpassed[ch] += damp * (last[ch] - lowpassed[ch]);
-            history[ch][(size_t) w] = in[ch] + std::tanh (regen * lowpassed[ch]);
+            history[ch][(size_t) w] = in[ch] + std::tanh (p.knee * regen * lowpassed[ch]) / p.knee;
         }
 
         // ---- TRACE: one coherent tap

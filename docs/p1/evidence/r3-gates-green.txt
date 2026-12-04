@@ -1,0 +1,292 @@
+P1-R R3, green: wildband_rings_tests as built by CMake on this branch. 2026-11-30, Apple clang, arm64.
+
+RP-06 random state
+  pass  a fresh instance is deterministic, whatever ran before it in the process
+  pass  reset() restores the same stream
+  pass  two instances interleaved on one thread: each as if alone
+  pass  two instances on two threads at once: each as if alone
+  pass  an instance moved between threads mid-stream: as if it had stayed
+  pass  control: the output depends on the settings under which the noise is heard
+RP-07 first use on a fresh thread
+  pass  no allocation when a thread that never ran Rings processes an instance (0)
+  pass  control: the counter sees an allocation on a fresh thread
+  pass  no draw was ever made outside a binding
+  pass  upstream's generator and seed; an inner binding does not disturb the outer
+RP-02 at 48 kHz the output is upstream's
+  pass  modal: 60 s with moving controls, 0 of 2880000 samples differ from rings::Part (control: shifted by one, 2879972)
+  pass  sympathetic: 60 s with moving controls, 0 of 2880000 samples differ from rings::Part (control: shifted by one, 2879975)
+  pass  string: 60 s with moving controls, 0 of 2880000 samples differ from rings::Part (control: shifted by one, 2879971)
+RP-03 the same instrument at every rate (reference: 48 kHz)
+        modal A, 48.0 kHz: 2 peaks within 30 dB (130.8 Hz strongest), decay 4.06 / 3.69 / 4.06 s
+  pass  modal A, 48.0 kHz: the reference can be measured
+  pass  modal A, 44.1 kHz: third octaves within 0.102 dB (41 bands)
+  pass  modal A, 44.1 kHz: 1 of 1 peaks, pitch within 0.000 cents
+  pass  modal A, 44.1 kHz: decay within 0.001 % (4.06 / 3.69 / 4.06 s)
+  pass  modal A, 88.2 kHz: third octaves within 0.103 dB (41 bands)
+  pass  modal A, 88.2 kHz: 1 of 1 peaks, pitch within 0.000 cents
+  pass  modal A, 88.2 kHz: decay within 0.006 % (4.06 / 3.69 / 4.06 s)
+  pass  modal A, 96.0 kHz: third octaves within 0.036 dB (41 bands)
+  pass  modal A, 96.0 kHz: 1 of 1 peaks, pitch within 0.000 cents
+  pass  modal A, 96.0 kHz: decay within 0.002 % (4.06 / 3.69 / 4.06 s)
+  pass  modal A, 192.0 kHz: third octaves within 0.036 dB (41 bands)
+  pass  modal A, 192.0 kHz: 1 of 1 peaks, pitch within 0.000 cents
+  pass  modal A, 192.0 kHz: decay within 0.019 % (4.05 / 3.69 / 4.05 s)
+        modal B, 48.0 kHz: 2 peaks within 30 dB (1418.3 Hz strongest), decay 8.62 / 9.08 / 8.62 s
+  pass  modal B, 48.0 kHz: the reference can be measured
+  pass  modal B, 44.1 kHz: third octaves within 0.089 dB (20 bands)
+  pass  modal B, 44.1 kHz: 1 of 1 peaks, pitch within 0.000 cents
+  pass  modal B, 44.1 kHz: decay within 0.007 % (8.62 / 9.08 / 8.62 s)
+  pass  modal B, 88.2 kHz: third octaves within 0.068 dB (20 bands)
+  pass  modal B, 88.2 kHz: 1 of 1 peaks, pitch within 0.000 cents
+  pass  modal B, 88.2 kHz: decay within 0.007 % (8.62 / 9.08 / 8.62 s)
+  pass  modal B, 96.0 kHz: third octaves within 0.059 dB (20 bands)
+  pass  modal B, 96.0 kHz: 1 of 1 peaks, pitch within 0.000 cents
+  pass  modal B, 96.0 kHz: decay within 0.007 % (8.62 / 9.08 / 8.62 s)
+  pass  modal B, 192.0 kHz: third octaves within 0.095 dB (20 bands)
+  pass  modal B, 192.0 kHz: 1 of 1 peaks, pitch within 0.000 cents
+  pass  modal B, 192.0 kHz: decay within 0.007 % (8.62 / 9.08 / 8.62 s)
+        sympathetic A, 48.0 kHz: 11 peaks within 30 dB (261.8 Hz strongest), decay 11.45 / 11.40 / 10.37 s
+  pass  sympathetic A, 48.0 kHz: the reference can be measured
+  pass  sympathetic A, 44.1 kHz: third octaves within 0.218 dB (37 bands)
+  pass  sympathetic A, 44.1 kHz: 11 of 11 peaks, pitch within 0.001 cents
+  pass  sympathetic A, 44.1 kHz: decay within 0.025 % (11.45 / 11.40 / 10.37 s)
+  pass  sympathetic A, 88.2 kHz: third octaves within 0.193 dB (37 bands)
+  pass  sympathetic A, 88.2 kHz: 11 of 11 peaks, pitch within 0.001 cents
+  pass  sympathetic A, 88.2 kHz: decay within 0.025 % (11.45 / 11.40 / 10.37 s)
+  pass  sympathetic A, 96.0 kHz: third octaves within 0.190 dB (37 bands)
+  pass  sympathetic A, 96.0 kHz: 11 of 11 peaks, pitch within 0.001 cents
+  pass  sympathetic A, 96.0 kHz: decay within 0.023 % (11.45 / 11.40 / 10.37 s)
+  pass  sympathetic A, 192.0 kHz: third octaves within 0.189 dB (37 bands)
+  pass  sympathetic A, 192.0 kHz: 11 of 11 peaks, pitch within 0.001 cents
+  pass  sympathetic A, 192.0 kHz: decay within 0.023 % (11.45 / 11.40 / 10.37 s)
+        sympathetic B, 48.0 kHz: 10 peaks within 30 dB (294.8 Hz strongest), decay 10.89 / 10.53 / 9.01 s
+  pass  sympathetic B, 48.0 kHz: the reference can be measured
+  pass  sympathetic B, 44.1 kHz: third octaves within 0.159 dB (42 bands)
+  pass  sympathetic B, 44.1 kHz: 10 of 10 peaks, pitch within 0.007 cents
+  pass  sympathetic B, 44.1 kHz: decay within 0.036 % (10.89 / 10.53 / 9.00 s)
+  pass  sympathetic B, 88.2 kHz: third octaves within 0.160 dB (42 bands)
+  pass  sympathetic B, 88.2 kHz: 10 of 10 peaks, pitch within 0.006 cents
+  pass  sympathetic B, 88.2 kHz: decay within 0.034 % (10.89 / 10.53 / 9.00 s)
+  pass  sympathetic B, 96.0 kHz: third octaves within 0.014 dB (42 bands)
+  pass  sympathetic B, 96.0 kHz: 10 of 10 peaks, pitch within 0.006 cents
+  pass  sympathetic B, 96.0 kHz: decay within 0.028 % (10.89 / 10.53 / 9.01 s)
+  pass  sympathetic B, 192.0 kHz: third octaves within 0.014 dB (42 bands)
+  pass  sympathetic B, 192.0 kHz: 10 of 10 peaks, pitch within 0.006 cents
+  pass  sympathetic B, 192.0 kHz: decay within 0.028 % (10.89 / 10.53 / 9.01 s)
+        string A, 48.0 kHz: 3 peaks within 30 dB (130.8 Hz strongest), decay 3.85 / 3.74 / 2.12 s
+  pass  string A, 48.0 kHz: the reference can be measured
+  pass  string A, 44.1 kHz: third octaves within 0.080 dB (32 bands)
+  pass  string A, 44.1 kHz: 3 of 3 peaks, pitch within 0.000 cents
+  pass  string A, 44.1 kHz: decay within 0.105 % (3.85 / 3.74 / 2.12 s)
+  pass  string A, 88.2 kHz: third octaves within 0.062 dB (32 bands)
+  pass  string A, 88.2 kHz: 3 of 3 peaks, pitch within 0.000 cents
+  pass  string A, 88.2 kHz: decay within 0.105 % (3.85 / 3.74 / 2.12 s)
+  pass  string A, 96.0 kHz: third octaves within 0.062 dB (32 bands)
+  pass  string A, 96.0 kHz: 3 of 3 peaks, pitch within 0.000 cents
+  pass  string A, 96.0 kHz: decay within 0.001 % (3.85 / 3.74 / 2.12 s)
+  pass  string A, 192.0 kHz: third octaves within 0.062 dB (32 bands)
+  pass  string A, 192.0 kHz: 3 of 3 peaks, pitch within 0.000 cents
+  pass  string A, 192.0 kHz: decay within 0.001 % (3.85 / 3.74 / 2.12 s)
+        string B, 48.0 kHz: 4 peaks within 30 dB (322.4 Hz strongest), decay 9.77 / 9.73 / 2.53 s
+  pass  string B, 48.0 kHz: the reference can be measured
+  pass  string B, 44.1 kHz: third octaves within 0.096 dB (41 bands)
+  pass  string B, 44.1 kHz: 3 of 3 peaks, pitch within 0.000 cents
+  pass  string B, 44.1 kHz: decay within 0.038 % (9.77 / 9.73 / 2.53 s)
+  pass  string B, 88.2 kHz: third octaves within 0.064 dB (41 bands)
+  pass  string B, 88.2 kHz: 3 of 3 peaks, pitch within 0.000 cents
+  pass  string B, 88.2 kHz: decay within 0.036 % (9.77 / 9.73 / 2.53 s)
+  pass  string B, 96.0 kHz: third octaves within 0.038 dB (41 bands)
+  pass  string B, 96.0 kHz: 3 of 3 peaks, pitch within 0.000 cents
+  pass  string B, 96.0 kHz: decay within 0.003 % (9.77 / 9.73 / 2.53 s)
+  pass  string B, 192.0 kHz: third octaves within 0.037 dB (41 bands)
+  pass  string B, 192.0 kHz: 3 of 3 peaks, pitch within 0.000 cents
+  pass  string B, 192.0 kHz: decay within 0.003 % (9.77 / 9.73 / 2.53 s)
+RP-03 images and aliases
+  pass  44.100 kHz: everything but the sine itself, 60 Hz to 20.0 kHz: -98.5 dB (worst at 17000 Hz)
+  pass  44.1 kHz: path flat within 0.0002 dB to 19.0 kHz
+  pass  44.100 kHz, any input up to 22.0 kHz: nothing above -98.5 dB lands at or below 20.0 kHz (16000 -> 19899 Hz)
+        (above it, in the transition band: at most -98.6 dB, 17000 -> 20901 Hz)
+  pass  88.200 kHz: everything but the sine itself, 60 Hz to 20.0 kHz: -100.8 dB (worst at 15000 Hz)
+  pass  88.2 kHz: path flat within 0.0003 dB to 19.0 kHz
+  pass  88.200 kHz, any input up to 44.1 kHz: nothing above -98.2 dB lands at or below 20.0 kHz (28250 -> 19751 Hz)
+        (above it, in the transition band: at most -42.3 dB, 23750 -> 24252 Hz)
+  pass  96.000 kHz: everything but the sine itself, 60 Hz to 20.0 kHz: -94.8 dB (worst at 15000 Hz)
+  pass  96.0 kHz: path flat within 0.0002 dB to 19.0 kHz
+  pass  96.000 kHz, any input up to 48.0 kHz: nothing above -96.8 dB lands at or below 20.0 kHz (28250 -> 19752 Hz)
+        (above it, in the transition band: at most -42.3 dB, 23750 -> 24252 Hz)
+  pass  192.000 kHz: everything but the sine itself, 60 Hz to 20.0 kHz: -97.0 dB (worst at 15000 Hz)
+  pass  192.0 kHz: path flat within 0.0002 dB to 19.0 kHz
+  pass  192.000 kHz, any input up to 95.9 kHz: nothing above -98.6 dB lands at or below 20.0 kHz (28250 -> 19746 Hz)
+        (above it, in the transition band: at most -42.3 dB, 24250 -> 23754 Hz)
+  pass  32.000 kHz: everything but the sine itself, 60 Hz to 14.5 kHz: -96.1 dB (worst at 10000 Hz)
+  pass  32.0 kHz: path flat within 0.0003 dB to 13.8 kHz
+        (not an agreed rate, reported) 32.000 kHz, any input up to 16.0 kHz: at most -95.9 dB at or below 14.5 kHz
+        (above it, in the transition band: at most -96.5 dB, 1250 -> 14750 Hz)
+  pass  44.056 kHz: everything but the sine itself, 60 Hz to 20.0 kHz: -98.3 dB (worst at 20000 Hz)
+  pass  44.1 kHz: path flat within 0.0002 dB to 19.0 kHz
+        (not an agreed rate, reported) 44.056 kHz, any input up to 22.0 kHz: at most -98.7 dB at or below 20.0 kHz
+        (above it, in the transition band: at most -98.9 dB, 17000 -> 20944 Hz)
+  pass  47.952 kHz: everything but the sine itself, 60 Hz to 20.0 kHz: -97.8 dB (worst at 19000 Hz)
+  pass  48.0 kHz: path flat within 0.0001 dB to 19.0 kHz
+        (not an agreed rate, reported) 47.952 kHz, any input up to 24.0 kHz: at most -97.4 dB at or below 20.0 kHz
+        (above it, in the transition band: at most -43.3 dB, 23750 -> 23797 Hz)
+  pass  Rings at 48 kHz into 44.100 kHz, any output of Rings up to 24 kHz: nothing above -93.2 dB lands at or below 20.0 kHz (23500 -> 19601 Hz)
+        (above it, in the transition band: at most -27.6 dB, 22250 -> 21851 Hz)
+        (not an agreed rate, reported) Rings at 48 kHz into 44.056 kHz, any output of Rings up to 24 kHz: at most -93.2 dB at or below 20.0 kHz
+        (above it, in the transition band: at most -28.5 dB, 22250 -> 21805 Hz)
+        (not an agreed rate, reported) Rings at 48 kHz into 32.000 kHz, any output of Rings up to 24 kHz: at most -93.3 dB at or below 14.5 kHz
+        (above it, in the transition band: at most -33.6 dB, 16250 -> 15750 Hz)
+RP-03 (review) what the three models put above 20 kHz, at 48 kHz: the loudest of 180 settings each, dB below that setting's own output up to 20 kHz
+        modal        white noise  20-24 kHz  -13.6 dB, 22.05-24 kHz  -34.1 dB (mean  -72.6; at level -10.4 dB; structure 0.50 brightness 0.6 damping 0.95 position 0.6)
+          at 44.1 kHz its alias: -66.7 dB at 20-22.05 kHz, -131.8 dB up to 20 kHz; at 96 kHz its image above 24 kHz: -100.5 dB; through the safety clip at full scale, below 19.5 kHz: -75.4 dB from alias and image, -47.9 dB from everything above 20 kHz
+  pass  modal, white noise: the alias of Rings' real output at or below 20 kHz is -131.8 dB of its output
+        modal        tuner static 20-24 kHz  -26.7 dB, 22.05-24 kHz  -37.8 dB (mean  -81.3; at level -13.2 dB; structure 0.75 brightness 1.0 damping 0.30 position 0.3)
+          at 44.1 kHz its alias: -92.7 dB at 20-22.05 kHz, -144.6 dB up to 20 kHz; at 96 kHz its image above 24 kHz: -59.6 dB; through the safety clip at full scale, below 19.5 kHz: -70.3 dB from alias and image, -42.0 dB from everything above 20 kHz
+  pass  modal, tuner static: the alias of Rings' real output at or below 20 kHz is -144.6 dB of its output
+        sympathetic  white noise  20-24 kHz  -34.8 dB, 22.05-24 kHz  -45.7 dB (mean  -79.6; at level -13.0 dB; structure 0.95 brightness 1.0 damping 0.60 position 0.9)
+          at 44.1 kHz its alias: -79.9 dB at 20-22.05 kHz, -143.0 dB up to 20 kHz; at 96 kHz its image above 24 kHz: -77.9 dB; through the safety clip at full scale, below 19.5 kHz: -87.4 dB from alias and image, -45.2 dB from everything above 20 kHz
+  pass  sympathetic, white noise: the alias of Rings' real output at or below 20 kHz is -143.0 dB of its output
+        sympathetic  tuner static 20-24 kHz  -50.0 dB, 22.05-24 kHz  -59.9 dB (mean  -95.2; at level -12.4 dB; structure 0.95 brightness 1.0 damping 0.30 position 0.9)
+          at 44.1 kHz its alias: -92.5 dB at 20-22.05 kHz, -157.5 dB up to 20 kHz; at 96 kHz its image above 24 kHz: -91.3 dB; through the safety clip at full scale, below 19.5 kHz: -101.7 dB from alias and image, -61.2 dB from everything above 20 kHz
+  pass  sympathetic, tuner static: the alias of Rings' real output at or below 20 kHz is -157.5 dB of its output
+        string       white noise  20-24 kHz  -28.2 dB, 22.05-24 kHz  -37.6 dB (mean  -84.0; at level -13.0 dB; structure 0.95 brightness 1.0 damping 0.60 position 0.9)
+          at 44.1 kHz its alias: -64.5 dB at 20-22.05 kHz, -136.2 dB up to 20 kHz; at 96 kHz its image above 24 kHz: -80.3 dB; through the safety clip at full scale, below 19.5 kHz: -74.8 dB from alias and image, -40.3 dB from everything above 20 kHz
+  pass  string, white noise: the alias of Rings' real output at or below 20 kHz is -136.2 dB of its output
+        string       tuner static 20-24 kHz  -30.7 dB, 22.05-24 kHz  -40.3 dB (mean  -92.3; at level -16.4 dB; structure 0.95 brightness 1.0 damping 0.60 position 0.1)
+          at 44.1 kHz its alias: -67.7 dB at 20-22.05 kHz, -139.3 dB up to 20 kHz; at 96 kHz its image above 24 kHz: -87.1 dB; through the safety clip at full scale, below 19.5 kHz: -76.6 dB from alias and image, -41.0 dB from everything above 20 kHz
+  pass  string, tuner static: the alias of Rings' real output at or below 20 kHz is -139.3 dB of its output
+  pass  88.2 kHz: tuner static above 24 kHz folds into Rings' input at -58.4 dB above 20 kHz and -123.7 dB at or below it
+  pass  96.0 kHz: tuner static above 24 kHz folds into Rings' input at -57.2 dB above 20 kHz and -120.0 dB at or below it
+  pass  192.0 kHz: tuner static above 24 kHz folds into Rings' input at -56.9 dB above 20 kHz and -122.0 dB at or below it
+RP-04 host blocks: identical sample-positioned controls, voices, modes, PANIC
+  pass  44.1 kHz: it sounds
+  pass  44.1 kHz, blocks of 64: the resampler always has its next sample
+  pass  44.1 kHz, blocks of 1: 0 samples differ from blocks of 64
+  pass  44.1 kHz, blocks of 1: the resampler always has its next sample
+  pass  44.1 kHz, blocks of 16: 0 samples differ from blocks of 64
+  pass  44.1 kHz, blocks of 16: the resampler always has its next sample
+  pass  44.1 kHz, blocks of 24: 0 samples differ from blocks of 64
+  pass  44.1 kHz, blocks of 24: the resampler always has its next sample
+  pass  44.1 kHz, blocks of 511: 0 samples differ from blocks of 64
+  pass  44.1 kHz, blocks of 511: the resampler always has its next sample
+  pass  44.1 kHz, blocks of 1024: 0 samples differ from blocks of 64
+  pass  44.1 kHz, blocks of 1024: the resampler always has its next sample
+  pass  48.0 kHz: it sounds
+  pass  48.0 kHz, blocks of 64: the resampler always has its next sample
+  pass  48.0 kHz, blocks of 1: 0 samples differ from blocks of 64
+  pass  48.0 kHz, blocks of 1: the resampler always has its next sample
+  pass  48.0 kHz, blocks of 16: 0 samples differ from blocks of 64
+  pass  48.0 kHz, blocks of 16: the resampler always has its next sample
+  pass  48.0 kHz, blocks of 24: 0 samples differ from blocks of 64
+  pass  48.0 kHz, blocks of 24: the resampler always has its next sample
+  pass  48.0 kHz, blocks of 511: 0 samples differ from blocks of 64
+  pass  48.0 kHz, blocks of 511: the resampler always has its next sample
+  pass  48.0 kHz, blocks of 1024: 0 samples differ from blocks of 64
+  pass  48.0 kHz, blocks of 1024: the resampler always has its next sample
+  pass  88.2 kHz: it sounds
+  pass  88.2 kHz, blocks of 64: the resampler always has its next sample
+  pass  88.2 kHz, blocks of 1: 0 samples differ from blocks of 64
+  pass  88.2 kHz, blocks of 1: the resampler always has its next sample
+  pass  88.2 kHz, blocks of 16: 0 samples differ from blocks of 64
+  pass  88.2 kHz, blocks of 16: the resampler always has its next sample
+  pass  88.2 kHz, blocks of 24: 0 samples differ from blocks of 64
+  pass  88.2 kHz, blocks of 24: the resampler always has its next sample
+  pass  88.2 kHz, blocks of 511: 0 samples differ from blocks of 64
+  pass  88.2 kHz, blocks of 511: the resampler always has its next sample
+  pass  88.2 kHz, blocks of 1024: 0 samples differ from blocks of 64
+  pass  88.2 kHz, blocks of 1024: the resampler always has its next sample
+  pass  96.0 kHz: it sounds
+  pass  96.0 kHz, blocks of 64: the resampler always has its next sample
+  pass  96.0 kHz, blocks of 1: 0 samples differ from blocks of 64
+  pass  96.0 kHz, blocks of 1: the resampler always has its next sample
+  pass  96.0 kHz, blocks of 16: 0 samples differ from blocks of 64
+  pass  96.0 kHz, blocks of 16: the resampler always has its next sample
+  pass  96.0 kHz, blocks of 24: 0 samples differ from blocks of 64
+  pass  96.0 kHz, blocks of 24: the resampler always has its next sample
+  pass  96.0 kHz, blocks of 511: 0 samples differ from blocks of 64
+  pass  96.0 kHz, blocks of 511: the resampler always has its next sample
+  pass  96.0 kHz, blocks of 1024: 0 samples differ from blocks of 64
+  pass  96.0 kHz, blocks of 1024: the resampler always has its next sample
+  pass  192.0 kHz: it sounds
+  pass  192.0 kHz, blocks of 64: the resampler always has its next sample
+  pass  192.0 kHz, blocks of 1: 0 samples differ from blocks of 64
+  pass  192.0 kHz, blocks of 1: the resampler always has its next sample
+  pass  192.0 kHz, blocks of 16: 0 samples differ from blocks of 64
+  pass  192.0 kHz, blocks of 16: the resampler always has its next sample
+  pass  192.0 kHz, blocks of 24: 0 samples differ from blocks of 64
+  pass  192.0 kHz, blocks of 24: the resampler always has its next sample
+  pass  192.0 kHz, blocks of 511: 0 samples differ from blocks of 64
+  pass  192.0 kHz, blocks of 511: the resampler always has its next sample
+  pass  192.0 kHz, blocks of 1024: 0 samples differ from blocks of 64
+  pass  192.0 kHz, blocks of 1024: the resampler always has its next sample
+RP-05 alignment and latency
+  pass  44.1 kHz: latency 102 samples, 2.313 ms
+  pass  44.1 kHz: resonators, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (0 samples differ)
+  pass  44.1 kHz: DISSOLVE, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (0 samples differ)
+  pass  44.1 kHz: DISSOLVE into the resonators, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (0 samples differ)
+  pass  44.1 kHz: moving between those, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (0 samples differ)
+  pass  44.1 kHz: dry under Rings, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (0 samples differ)
+  pass  44.1 kHz: Rings' path is the reported latency within 0.0013 samples
+  pass  44.1 kHz: MIX 50 %: flat within 0.0001 dB from 100 Hz to 10 kHz (no comb)
+  pass  44.1 kHz: through 18 voice changes: -97.3 dB from the aligned sum (largest difference 0.00000)
+  pass  44.1 kHz: the latency is set in prepare only (400 blocks of random voices, modes and parameters, and PANIC)
+  pass  44.1 kHz: PANIC in the middle of each of the 36 voice changes, silence in: exact silence out
+  pass  44.1 kHz: a reset path is a new path, bit for bit
+  pass  48.0 kHz: latency 24 samples, 0.500 ms
+  pass  48.0 kHz: resonators, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (0 samples differ)
+  pass  48.0 kHz: DISSOLVE, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (0 samples differ)
+  pass  48.0 kHz: DISSOLVE into the resonators, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (0 samples differ)
+  pass  48.0 kHz: moving between those, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (0 samples differ)
+  pass  48.0 kHz: dry under Rings, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (0 samples differ)
+  pass  48.0 kHz: Rings' path is the reported latency within 0.0015 samples
+  pass  48.0 kHz: MIX 50 %: flat within 0.0001 dB from 100 Hz to 10 kHz (no comb)
+  pass  48.0 kHz: through 18 voice changes: -143.9 dB from the aligned sum (largest difference 0.00000)
+  pass  48.0 kHz: the latency is set in prepare only (400 blocks of random voices, modes and parameters, and PANIC)
+  pass  48.0 kHz: PANIC in the middle of each of the 36 voice changes, silence in: exact silence out
+  pass  48.0 kHz: a reset path is a new path, bit for bit
+  pass  88.2 kHz: latency 191 samples, 2.166 ms
+  pass  88.2 kHz: resonators, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (0 samples differ)
+  pass  88.2 kHz: DISSOLVE, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (0 samples differ)
+  pass  88.2 kHz: DISSOLVE into the resonators, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (0 samples differ)
+  pass  88.2 kHz: moving between those, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (0 samples differ)
+  pass  88.2 kHz: dry under Rings, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (0 samples differ)
+  pass  88.2 kHz: Rings' path is the reported latency within 0.0051 samples
+  pass  88.2 kHz: MIX 50 %: flat within 0.0002 dB from 100 Hz to 10 kHz (no comb)
+  pass  88.2 kHz: through 18 voice changes: -95.4 dB from the aligned sum (largest difference 0.00002)
+  pass  88.2 kHz: the latency is set in prepare only (400 blocks of random voices, modes and parameters, and PANIC)
+  pass  88.2 kHz: PANIC in the middle of each of the 36 voice changes, silence in: exact silence out
+  pass  88.2 kHz: a reset path is a new path, bit for bit
+  pass  96.0 kHz: latency 208 samples, 2.167 ms
+  pass  96.0 kHz: resonators, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (0 samples differ)
+  pass  96.0 kHz: DISSOLVE, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (0 samples differ)
+  pass  96.0 kHz: DISSOLVE into the resonators, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (0 samples differ)
+  pass  96.0 kHz: moving between those, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (0 samples differ)
+  pass  96.0 kHz: dry under Rings, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (0 samples differ)
+  pass  96.0 kHz: Rings' path is the reported latency within 0.0060 samples
+  pass  96.0 kHz: MIX 50 %: flat within 0.0002 dB from 100 Hz to 10 kHz (no comb)
+  pass  96.0 kHz: through 18 voice changes: -96.0 dB from the aligned sum (largest difference 0.00002)
+  pass  96.0 kHz: the latency is set in prepare only (400 blocks of random voices, modes and parameters, and PANIC)
+  pass  96.0 kHz: PANIC in the middle of each of the 36 voice changes, silence in: exact silence out
+  pass  96.0 kHz: a reset path is a new path, bit for bit
+  pass  192.0 kHz: latency 416 samples, 2.167 ms
+  pass  192.0 kHz: resonators, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (0 samples differ)
+  pass  192.0 kHz: DISSOLVE, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (0 samples differ)
+  pass  192.0 kHz: DISSOLVE into the resonators, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (0 samples differ)
+  pass  192.0 kHz: moving between those, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (0 samples differ)
+  pass  192.0 kHz: dry under Rings, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (0 samples differ)
+  pass  192.0 kHz: Rings' path is the reported latency within 0.0241 samples
+  pass  192.0 kHz: MIX 50 %: flat within 0.0004 dB from 100 Hz to 10 kHz (no comb)
+  pass  192.0 kHz: through 18 voice changes: -95.3 dB from the aligned sum (largest difference 0.00002)
+  pass  192.0 kHz: the latency is set in prepare only (400 blocks of random voices, modes and parameters, and PANIC)
+  pass  192.0 kHz: PANIC in the middle of each of the 36 voice changes, silence in: exact silence out
+  pass  192.0 kHz: a reset path is a new path, bit for bit
+RP-07 no allocation with the resamplers, on a thread that has never run the engine
+  pass  44.1 kHz: 0 allocations in 3000 blocks with voice changes and PANIC
+  pass  96.0 kHz: 0 allocations in 3000 blocks with voice changes and PANIC
+cost of the Rings path alone, ns per device sample (modal / sympathetic / string), synthetic
+         44.1 kHz:   84.5  103.2   70.8
+         48.0 kHz:   42.8   57.5   30.7
+         88.2 kHz:   60.4   68.9   53.8
+         96.0 kHz:   59.6   67.9   54.1
+        192.0 kHz:   48.8   53.0   45.6
+241 checks, 0 failed

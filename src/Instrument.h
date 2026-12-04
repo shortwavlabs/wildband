@@ -13,6 +13,15 @@
 
 namespace wildband
 {
+/** A saved controller or note number, read strictly (docs/p1/MIDI-TARGETS.md, MT-7..MT-9): decimal digits as this build
+    writes them (no sign, no leading zero), at most `highest`; -1 for anything else, never a guessed 0. A controller is
+    never 120: CC 120 is PANIC (MT-8). */
+inline int savedMidiNumber (const juce::String& text, int highest, bool controller = false)
+{
+    if (text.isEmpty() || text.length() > 3 || ! text.containsOnly ("0123456789")) return -1;
+    const int n = text.getIntValue();
+    return juce::String (n) == text && n <= highest && ! (controller && n == 120) ? n : -1;
+}
 
 struct Station { juce::String name, url; };
 // Starting points only: public stream addresses of independent broadcasters. Nothing of theirs is bundled, and a
@@ -44,9 +53,9 @@ public:
     std::array<std::atomic<float>, kNumParams> params;
     std::atomic<int> mode { 0 };
     PlanMailbox plans;                                      // written by the patch bay (message thread), read by the callback
-    std::atomic<int> strikeResponse { 0 };                  // LAB: 0 Held (existing), 1 Fast, 2 Organic
-    std::atomic<int> voice { 0 };                           // LAB: 0 Resonator (the instrument), 1 Dissolve, 2 Dissolve -> Resonator
-    std::atomic<bool> roomEnabled { false }, panic { false }, stallOnce { false };   // stallOnce: --measure positive control only
+    std::atomic<int> model { 0 };                           // the resonator's model, Controls::model
+    std::atomic<int> dissolve { Controls::kPlayedDissolve }, decay { 0 }, drift { 0 };      // selectable in every shell: see Controls
+    std::atomic<bool> roomEnabled { false }, panic { false }, clear { false }, stallOnce { false };   // stallOnce: --measure positive control only
     // Station navigation can be mapped too. Targets from kNumParams up are actions, not knobs: PREVIOUS, NEXT, then one
     // per station slot. A controller fires an action when it rises through half way; a mapped note fires it on note-on
     // (and then no longer sets PITCH). The UI thread performs the action (navSteps / presetRequest).
@@ -62,6 +71,40 @@ public:
 
     Radio radio;
     Engine engine;
+
+    // ---- PANIC for the whole instrument (docs/p1/PANIC-INSTRUMENT.md). Each source it stops stays held until its own
+    // gesture: LOCAL's button (IR4), ROOM's button, RECEIVE in the plug-ins, a station gesture in the standalone (IR7).
+    enum LocalState : int { kLocalPlaying, kLocalHeld, kLocalRestart };
+    std::atomic<int> localState { kLocalPlaying };
+    std::atomic<bool> roomHeld { false }, radioHeld { false }, panicPending { false };      // the last two: the standalone's
+    /** Any thread, the audio and MIDI threads included: atomics only. The holds first, the engine's flag last, so that no
+        block can excite an engine just reset (the callback takes the flag before it reads the holds). */
+    void requestPanic() noexcept { localState = kLocalHeld; roomHeld = true; panic = true; }
+    /** LOCAL's gesture: while PANIC holds LOCAL, it restarts from its initial state on the next block. */
+    bool restartLocal() noexcept { int held = kLocalHeld; return localState.compare_exchange_strong (held, kLocalRestart); }
+    bool localHeld() const noexcept { return localState.load() != kLocalPlaying; }
+    /** The standalone's PANIC, message thread: what requestPanic holds, and the radio stopped and held until a station
+        gesture. A station action still queued is dropped: it came before the PANIC. */
+    void panicStandalone()
+    {
+        radio.hush();
+        requestPanic();
+        radioHeld = true;
+        navSteps = 0;
+        presetRequest = -1;
+        const int hushes = radio.hushCount();
+        radio.resume ({});
+        radio.unhush (hushes);
+    }
+    /** The standalone asks for a station. A gesture (a station, PREVIOUS, NEXT, an address) ends the radio's hold; TUNE's
+        own follow is not one, and asks for nothing while the radio is held. True if the station was asked for. */
+    bool tuneStation (const juce::String& url, bool gesture)
+    {
+        if (gesture) radioHeld = false;
+        if (radioHeld.load()) return false;
+        radio.tune (url);
+        return true;
+    }
 
     // ---- callback timing (the instrument itself; host-time gaps are the dropout evidence, as AFTERIMAGE found
     // JUCE's xrun counter does not move on this macOS)
@@ -87,6 +130,7 @@ public:
         const double fs = device->getCurrentSampleRate();
         engine.prepare (fs);
         local.prepare (fs);
+        injected.prepare (fs);
         radio.setOutputRate (fs);
         sampleRate = fs;
         blockSize = device->getCurrentBufferSizeSamples();
@@ -103,7 +147,15 @@ public:
     {
         const auto t0 = juce::Time::getHighResolutionTicks();
         juce::ScopedNoDenormals noDenormals;
+        if (clear.exchange (false)) engine.reset();      // a host's reset: every sound this instance holds, nothing else
         if (panic.exchange (false)) engine.panic();      // also silences tuner static for the rest of the current retune
+        if (localState.load() == kLocalRestart)          // LOCAL's gesture: from its initial state, as a new instance plays it
+        {
+            local.prepare (sampleRate.load());
+            int restart = kLocalRestart;
+            localState.compare_exchange_strong (restart, kLocalPlaying);     // unless a PANIC came meanwhile
+        }
+        const bool localOn = localState.load() == kLocalPlaying, roomOn = ! roomHeld.load();
 
         Controls c;
         for (int i = 0; i < kNumParams; ++i) c.p[i] = params[(size_t) i].load (std::memory_order_relaxed);
@@ -111,17 +163,23 @@ public:
         c.detune = dial (c.p[kTune], kNumStations).offCentre;
         c.gap = radio.tuneGap.load (std::memory_order_relaxed);   // written by radio.read in the previous block
         c.request = radio.request();
-        c.strikeResponse = strikeResponse.load (std::memory_order_relaxed);
-        c.voice = voice.load (std::memory_order_relaxed);
+        c.strikeResponse = Controls::kPlayedStrikeResponse;
+        c.model = model.load (std::memory_order_relaxed);
+        c.dissolve = dissolve.load (std::memory_order_relaxed);
+        c.stereo = Controls::kPlayedStereo;
+        c.strum = Controls::kPlayedStrum;
+        c.decay = decay.load (std::memory_order_relaxed);
+        c.drift = drift.load (std::memory_order_relaxed);
         c.plan = plans.read();                              // whole plan or the previous whole plan, never a mixture
         const auto nowMs = (int64_t) juce::Time::getMillisecondCounter();
 
         for (int at = 0; at < n; at += kScratch)
         {
             const int m = juce::jmin (kScratch, n - at);
-            radio.read (radioL, radioR, m);
-            for (int i = 0; i < m; ++i) localBuf[i] = local.next();
-            c.room = env.read (nowMs);
+            if (testInput) for (int i = 0; i < m; ++i) radioL[i] = radioR[i] = injected.next();
+            else radio.read (radioL, radioR, m);
+            for (int i = 0; i < m; ++i) localBuf[i] = localOn ? local.next() : 0.0f;
+            c.room = roomOn ? env.read (nowMs) : EnvFrame {};
             float* l = numOut > 0 && out[0] != nullptr ? out[0] + at : spare;
             float* r = numOut > 1 && out[1] != nullptr ? out[1] + at : spare;
             engine.process (radioL, radioR, localBuf, l, r, m, c);
@@ -155,6 +213,7 @@ public:
     {
         engine.prepare (fs);
         local.prepare (fs);
+        injected.prepare (fs);
         radio.setOutputRate (fs);
         sampleRate = fs;
         blockSize = block;
@@ -166,6 +225,16 @@ public:
     // ---- MIDI (its own thread): controllers move knobs, notes set PITCH
     void handleIncomingMidiMessage (juce::MidiInput*, const juce::MidiMessage& m) override
     {
+        if (m.isController() && m.getControllerNumber() == 120)      // the standalone's PANIC (IR7); never learnt. The plug-in
+        {                                                               // takes CC 120 before it reaches here.
+            radio.hush();
+            requestPanic();
+            navSteps = 0;
+            presetRequest = -1;
+            panicPending = true;                                        // the UI timer stops and holds the radio, and turns ROOM off
+            midiEvents.fetch_add (1);
+            return;
+        }
         if (m.isController())
         {
             const auto cc = (size_t) m.getControllerNumber();
@@ -215,7 +284,8 @@ private:
     std::array<uint8_t, 128> lastCc {};      // MIDI thread only
     static constexpr int kScratch = 2048;
     EnvBus env;
-    TestSource local;
+    TestSource local, injected;
+    const bool testInput = std::getenv ("WILDBAND_TEST_INPUT") != nullptr;      // test aid, inert unless set: a fixed signal takes the radio's place (RP-15)
     float radioL[kScratch], radioR[kScratch], localBuf[kScratch], spare[kScratch];
     uint64_t lastHostNs = 0;
     int lastN = 0;

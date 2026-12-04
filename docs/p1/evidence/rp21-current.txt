@@ -1,0 +1,58 @@
+RP-21: the converters as they are (centre 0.485 of the lower rate, Kaiser 88 dB). 2026-11-30, p1/r6-dissolve, Apple clang, arm64. Regenerate: wildband_rings_tests --rp21
+(-300.0 in the clip's own aliasing: not computed at that rate.)
+
+ 44.1 kHz, in and out: 10.0k -0.00 15.0k 0.00 18.0k -0.00 18.5k -0.00 19.0k 0.00 19.5k -0.00 20.0k -0.01 20.5k -0.67 21.0k -4.48 dB | strongest product at or below 20 kHz -93.2, above -22.8 dB | latency 102
+ 88.2 kHz, in and out: 10.0k -0.00 15.0k -0.00 18.0k -0.00 18.5k -0.00 19.0k -0.00 19.5k -0.00 20.0k 0.00 20.5k -0.00 21.0k 0.00 dB | strongest product at or below 20 kHz -98.2, above -42.3 dB | latency 191
+ 96.0 kHz, in and out: 10.0k -0.00 15.0k 0.00 18.0k -0.00 18.5k 0.00 19.0k 0.00 19.5k -0.00 20.0k 0.00 20.5k -0.00 21.0k 0.00 dB | strongest product at or below 20 kHz -96.8, above -42.3 dB | latency 208
+192.0 kHz, in and out: 10.0k -0.00 15.0k -0.00 18.0k -0.00 18.5k 0.00 19.0k -0.00 19.5k -0.00 20.0k 0.00 20.5k -0.00 21.0k 0.00 dB | strongest product at or below 20 kHz -98.6, above -42.3 dB | latency 416
+RMS into the output clip, dBFS (ceiling 0.89 = -1.0), worse channel, at LEVEL 0.5 (default) / 1.0 (maximum)
+ordinary (defaults), modal         white noise, -12.7 dBFS  -26.5 /  -14.5
+ordinary (defaults), modal         tuner static, full      -26.5 /  -14.5
+ordinary (defaults), modal         broadcast-like, -12.3   -27.8 /  -15.8
+ordinary (defaults), sympathetic   white noise, -12.7 dBFS  -25.5 /  -13.4
+ordinary (defaults), sympathetic   tuner static, full      -25.8 /  -13.7
+ordinary (defaults), sympathetic   broadcast-like, -12.3   -25.8 /  -13.8
+ordinary (defaults), string        white noise, -12.7 dBFS  -28.5 /  -16.5
+ordinary (defaults), string        tuner static, full      -31.9 /  -19.8
+ordinary (defaults), string        broadcast-like, -12.3   -29.1 /  -17.0
+modal, the reviewed case           white noise, -12.7 dBFS  -26.1 /  -14.1
+modal, the reviewed case           tuner static, full      -25.2 /  -13.1
+modal, the reviewed case           broadcast-like, -12.3   -30.2 /  -18.2
+modal, worst of the search         white noise, -12.7 dBFS  -24.7 /  -12.7
+modal, worst of the search         tuner static, full      -27.7 /  -15.6
+modal, worst of the search         broadcast-like, -12.3   -33.1 /  -21.1
+string, worst of the search        white noise, -12.7 dBFS  -25.8 /  -13.7
+string, worst of the search        tuner static, full      -25.8 /  -13.8
+string, worst of the search        broadcast-like, -12.3   -24.6 /  -12.6
+modal, loudest decay               white noise, -12.7 dBFS  -26.0 /  -13.9
+modal, loudest decay               tuner static, full      -25.7 /  -13.7
+modal, loudest decay               broadcast-like, -12.3   -26.1 /  -14.1
+hardest, DISSOLVE 0: -8.8 dBFS RMS at LEVEL 1.0 (with FEEDBACK at 0.6 at most: -10.2)
+hardest, DISSOLVE 1: -6.8 dBFS RMS at LEVEL 1.0 (with FEEDBACK at 0.6 at most: -8.1)
+hardest, DISSOLVE 2: -4.5 dBFS RMS at LEVEL 1.0 (with FEEDBACK at 0.6 at most: -7.4)
+hardest, DISSOLVE 3: 2.0 dBFS RMS at LEVEL 1.0 (with FEEDBACK at 0.6 at most: -2.7)
+hardest, DISSOLVE 4: 5.6 dBFS RMS at LEVEL 1.0 (with FEEDBACK at 0.6 at most: -1.8)
+modal        white   44.1 kHz: conversion products at -25.0/-8.8/5.6/-3.0 dBFS RMS: -109.7  -81.2  -66.6  -73.7 dB (0 of 360 settings above -80 at the second); the clip's own aliasing, worst:  -54.2  -24.6  -11.3  -17.3, mean at the third:  -28.9; worst setting: note 48 structure 0.75 brightness 1.0 damping 0.60 position 0.3
+modal        white   88.2 kHz: conversion products at -25.0/-8.8/5.6/-3.0 dBFS RMS: -104.0  -75.2  -64.2  -69.2 dB (3 of 360 settings above -80 at the second); the clip's own aliasing, worst: -300.0 -300.0 -300.0 -300.0, mean at the third:    0.0; worst setting: note 84 structure 0.75 brightness 0.6 damping 0.30 position 0.3
+modal        white   96.0 kHz: conversion products at -25.0/-8.8/5.6/-3.0 dBFS RMS: -104.0  -75.2  -66.5  -69.4 dB (3 of 360 settings above -80 at the second); the clip's own aliasing, worst: -113.0  -52.0  -20.9  -35.5, mean at the third:  -63.9; worst setting: note 84 structure 0.75 brightness 0.6 damping 0.30 position 0.3
+modal        white  192.0 kHz: conversion products at -25.0/-8.8/5.6/-3.0 dBFS RMS: -104.0  -75.2  -65.2  -69.2 dB (3 of 360 settings above -80 at the second); the clip's own aliasing, worst: -300.0 -300.0 -300.0 -300.0, mean at the third:    0.0; worst setting: note 84 structure 0.75 brightness 0.6 damping 0.30 position 0.3
+sympathetic  white   44.1 kHz: conversion products at -25.0/-8.8/5.6/-3.0 dBFS RMS: -119.4  -91.1  -78.1  -84.7 dB (0 of 360 settings above -80 at the second); the clip's own aliasing, worst:  -65.2  -35.5  -18.3  -27.3, mean at the third:  -54.0; worst setting: note 84 structure 0.75 brightness 1.0 damping 0.30 position 0.9
+sympathetic  white   88.2 kHz: conversion products at -25.0/-8.8/5.6/-3.0 dBFS RMS: -124.0  -95.0  -80.7  -88.0 dB (0 of 360 settings above -80 at the second); the clip's own aliasing, worst: -300.0 -300.0 -300.0 -300.0, mean at the third:    0.0; worst setting: note 84 structure 0.75 brightness 1.0 damping 0.60 position 0.9
+sympathetic  white   96.0 kHz: conversion products at -25.0/-8.8/5.6/-3.0 dBFS RMS: -124.0  -95.0  -80.8  -88.0 dB (0 of 360 settings above -80 at the second); the clip's own aliasing, worst: -139.1  -98.3  -41.3  -70.6, mean at the third:  -99.4; worst setting: note 84 structure 0.75 brightness 1.0 damping 0.60 position 0.1
+sympathetic  white  192.0 kHz: conversion products at -25.0/-8.8/5.6/-3.0 dBFS RMS: -124.0  -95.0  -80.9  -88.0 dB (0 of 360 settings above -80 at the second); the clip's own aliasing, worst: -300.0 -300.0 -300.0 -300.0, mean at the third:    0.0; worst setting: note 84 structure 0.75 brightness 1.0 damping 0.60 position 0.1
+string       white   44.1 kHz: conversion products at -25.0/-8.8/5.6/-3.0 dBFS RMS: -111.3  -81.9  -66.7  -74.6 dB (0 of 360 settings above -80 at the second); the clip's own aliasing, worst:  -70.5  -40.1  -20.9  -31.3, mean at the third:  -64.6; worst setting: note 84 structure 0.95 brightness 1.0 damping 0.60 position 0.6
+string       white   88.2 kHz: conversion products at -25.0/-8.8/5.6/-3.0 dBFS RMS: -130.2 -101.4  -86.7  -94.4 dB (0 of 360 settings above -80 at the second); the clip's own aliasing, worst: -300.0 -300.0 -300.0 -300.0, mean at the third:    0.0; worst setting: note 84 structure 0.95 brightness 1.0 damping 0.95 position 0.9
+string       white   96.0 kHz: conversion products at -25.0/-8.8/5.6/-3.0 dBFS RMS: -130.2 -101.4  -86.7  -94.4 dB (0 of 360 settings above -80 at the second); the clip's own aliasing, worst: -140.8  -99.9  -46.7  -75.1, mean at the third: -117.9; worst setting: note 84 structure 0.95 brightness 1.0 damping 0.95 position 0.9
+string       white  192.0 kHz: conversion products at -25.0/-8.8/5.6/-3.0 dBFS RMS: -130.3 -101.4  -86.7  -94.4 dB (0 of 360 settings above -80 at the second); the clip's own aliasing, worst: -300.0 -300.0 -300.0 -300.0, mean at the third:    0.0; worst setting: note 84 structure 0.95 brightness 1.0 damping 0.95 position 0.9
+modal        static  44.1 kHz: conversion products at -25.0/-8.8/5.6/-3.0 dBFS RMS: -113.2  -83.8  -70.8  -77.0 dB (0 of 360 settings above -80 at the second); the clip's own aliasing, worst:  -56.5  -27.6  -12.9  -20.4, mean at the third:  -31.9; worst setting: note 84 structure 0.50 brightness 1.0 damping 0.60 position 0.6
+modal        static  88.2 kHz: conversion products at -25.0/-8.8/5.6/-3.0 dBFS RMS: -104.6  -75.8  -65.4  -70.0 dB (1 of 360 settings above -80 at the second); the clip's own aliasing, worst: -300.0 -300.0 -300.0 -300.0, mean at the third:    0.0; worst setting: note 84 structure 0.75 brightness 1.0 damping 0.30 position 0.3
+modal        static  96.0 kHz: conversion products at -25.0/-8.8/5.6/-3.0 dBFS RMS: -104.6  -75.9  -67.8  -70.3 dB (1 of 360 settings above -80 at the second); the clip's own aliasing, worst: -129.6  -67.4  -29.1  -48.8, mean at the third:  -73.0; worst setting: note 84 structure 0.75 brightness 1.0 damping 0.30 position 0.3
+modal        static 192.0 kHz: conversion products at -25.0/-8.8/5.6/-3.0 dBFS RMS: -104.6  -75.8  -66.4  -70.0 dB (1 of 360 settings above -80 at the second); the clip's own aliasing, worst: -300.0 -300.0 -300.0 -300.0, mean at the third:    0.0; worst setting: note 84 structure 0.75 brightness 1.0 damping 0.30 position 0.3
+sympathetic  static  44.1 kHz: conversion products at -25.0/-8.8/5.6/-3.0 dBFS RMS: -132.6 -108.7  -94.5 -101.6 dB (0 of 360 settings above -80 at the second); the clip's own aliasing, worst:  -85.4  -53.4  -27.0  -41.8, mean at the third:  -48.6; worst setting: note 84 structure 0.95 brightness 1.0 damping 0.30 position 0.9
+sympathetic  static  88.2 kHz: conversion products at -25.0/-8.8/5.6/-3.0 dBFS RMS: -140.0 -113.6  -98.0 -105.9 dB (0 of 360 settings above -80 at the second); the clip's own aliasing, worst: -300.0 -300.0 -300.0 -300.0, mean at the third:    0.0; worst setting: note 84 structure 0.95 brightness 1.0 damping 0.30 position 0.9
+sympathetic  static  96.0 kHz: conversion products at -25.0/-8.8/5.6/-3.0 dBFS RMS: -140.2 -113.7  -98.0 -106.0 dB (0 of 360 settings above -80 at the second); the clip's own aliasing, worst: -143.1 -137.9  -58.0  -99.6, mean at the third: -107.1; worst setting: note 84 structure 0.95 brightness 1.0 damping 0.30 position 0.9
+sympathetic  static 192.0 kHz: conversion products at -25.0/-8.8/5.6/-3.0 dBFS RMS: -142.6 -113.7  -98.1 -106.0 dB (0 of 360 settings above -80 at the second); the clip's own aliasing, worst: -300.0 -300.0 -300.0 -300.0, mean at the third:    0.0; worst setting: note 84 structure 0.95 brightness 1.0 damping 0.30 position 0.1
+string       static  44.1 kHz: conversion products at -25.0/-8.8/5.6/-3.0 dBFS RMS: -111.0  -83.0  -69.1  -76.4 dB (0 of 360 settings above -80 at the second); the clip's own aliasing, worst:  -73.3  -43.0  -26.1  -34.7, mean at the third:  -54.9; worst setting: note 84 structure 0.95 brightness 1.0 damping 0.60 position 0.3
+string       static  88.2 kHz: conversion products at -25.0/-8.8/5.6/-3.0 dBFS RMS: -136.6 -108.8  -92.8 -101.6 dB (0 of 360 settings above -80 at the second); the clip's own aliasing, worst: -300.0 -300.0 -300.0 -300.0, mean at the third:    0.0; worst setting: note 84 structure 0.05 brightness 1.0 damping 0.60 position 0.3
+string       static  96.0 kHz: conversion products at -25.0/-8.8/5.6/-3.0 dBFS RMS: -136.7 -108.7  -93.0 -101.6 dB (0 of 360 settings above -80 at the second); the clip's own aliasing, worst: -148.2  -98.9  -45.8  -72.7, mean at the third: -114.3; worst setting: note 84 structure 0.05 brightness 1.0 damping 0.60 position 0.3
+string       static 192.0 kHz: conversion products at -25.0/-8.8/5.6/-3.0 dBFS RMS: -137.1 -108.7  -92.9 -101.6 dB (0 of 360 settings above -80 at the second); the clip's own aliasing, worst: -300.0 -300.0 -300.0 -300.0, mean at the third:    0.0; worst setting: note 84 structure 0.05 brightness 1.0 damping 0.60 position 0.3

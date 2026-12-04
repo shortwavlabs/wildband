@@ -1,0 +1,41 @@
+P1-R integration into main, 2026-12-01: merge commits and the post-integration regression (docs/p1/P1R-INTEGRATION-PLAN.md).
+Authorized by the owner the same day as development integration, not release qualification or distribution. Merge commits only; no squash, rebase, force-push or branch deletion. PR #39 (ROOM) stays separate.
+PANIC: main (e713ab0) contains the PANIC defect recorded in docs/p1/HOST-OWNER-TEST.md. Its correction is implemented in draft PR #40: not merged, not installed, not qualified in a host.
+
+== Merge commits on main (first parent: main before; second parent: the pinned head)
+82a730e  parents 7cb9a55 19fd630  Merge pull request #28 from shortwavlabs/p1/rings-plan
+a30fec7  parents 82a730e 3644ebe  Merge pull request #29 from shortwavlabs/p1/r1-dependency
+b7cd22b  parents a30fec7 bb4e21d  Merge pull request #30 from shortwavlabs/p1/r2-random
+ac21e4b  parents b7cd22b ca29aaa  Merge pull request #31 from shortwavlabs/p1/r3-48k
+feb098f  parents ac21e4b 82eee54  Merge pull request #33 from shortwavlabs/p1/r4-engine
+1e38290  parents feb098f e3b859e  Merge pull request #34 from shortwavlabs/p1/r5-model
+c8aa7df  parents 1e38290 9f75b5b  Merge pull request #35 from shortwavlabs/p1/r6-dissolve
+b5772f4  parents c8aa7df 0f2633a  Merge pull request #36 from shortwavlabs/p1/r7a-resampler
+9de5325  parents b5772f4 2e86efa  Merge pull request #37 from shortwavlabs/p1/r7-ranges
+00c6406  parents 9de5325 550c3ec  Merge pull request #38 from shortwavlabs/p1/r8-convergence
+e713ab0  parents 00c6406 4a4dc4a  Merge pull request #32 from shortwavlabs/docs/room-section
+
+== Source identity: git diff 9a1bb13 main -- src third_party tools cmake CMakeLists.txt: no difference (section 7's command; the installed candidate's product source, build files and tools)
+
+== Regression on main (e713ab0). build/ reused incrementally (created 2026-12-01 11:15), NOT the build from nothing that section 7 of the plan named: a deviation, disclosed. Its inputs are identical to 9a1bb13's, whose candidate was built with --clean-first.
+wildband_tests: 1048 checks, 0 failed
+wildband_rings_tests: 568 checks, 0 failed
+ctest:
+1/6 Test #1: wildband_tests ...................   Passed    5.97 sec
+2/6 Test #2: wildband_rings_tests .............   Passed  135.75 sec
+3/6 Test #3: wildband_state_check .............   Passed    2.46 sec
+4/6 Test #4: build_identity ...................   Passed    3.08 sec
+5/6 Test #5: pinned_checkout ..................   Passed    0.24 sec
+6/6 Test #6: rings_manifest ...................   Passed    0.08 sec
+100% tests passed out of 6
+wildband_state_check: 14 checks, 0 failed
+wildband_settings_check tests/fixtures/pre-rings-state/standalone.settings: 45 checks, 0 failed
+wildband_plugin_check (built AU and VST3, fixtures pre-rings-state): 104 checks, 0 failed
+run_plugin_lifecycle_check.sh --built:
+38 checks, 0 failed
+52 checks, 0 failed
+  (AU as built: auval, RX-21, not run)
+
+== RP-21 registered set on main (wildband_rings_tests --rp21-gate), compared with docs/p1/evidence/rp21-gate-final.txt
+RP-21 lines: 108 here, 108 in the record; diff of the RP-21 lines: identical, line for line
+Summary line here: 108 checks, 3 failed  (the record's three failures, unchanged; nothing relaxed). Run time 37 min 52 s.
