@@ -599,7 +599,7 @@ private:
         midiInputs = inputs.size();
     }
 
-    /** The input ROOM listens to: the saved choice if it is connected; otherwise the interface being played through, if
+    /** The input MIC listens to (saved as "roomInput", RM-17): the saved choice if it is connected; otherwise the interface being played through, if
         it has inputs; otherwise the system default input (an empty UID). */
     juce::String roomInputUid()
     {
@@ -612,7 +612,7 @@ private:
         return {};
     }
 
-    /** Audio settings dialog: the output device (JUCE's selector) and, below it, which input ROOM listens to. */
+    /** Audio settings dialog: the output device (JUCE's selector) and, below it, which input MIC listens to. */
     struct AudioSettings final : juce::Component
     {
         AudioSettings (MainComponent& m) : owner (m), selector (m.devices, 0, 0, 2, 2, false, false, true, false)
@@ -621,8 +621,8 @@ private:
             addAndMakeVisible (label);
             addAndMakeVisible (input);
             addAndMakeVisible (note);
-            label.setText ("ROOM input", juce::dontSendNotification);
-            note.setText ("Used only while ROOM is on. It is analysed, never played or recorded.", juce::dontSendNotification);
+            label.setText ("MIC input", juce::dontSendNotification);
+            note.setText ("Used only while MIC is on. It is analysed, never played or recorded.", juce::dontSendNotification);
             note.setFont (juce::FontOptions (12.0f));
             const auto current = owner.roomInputUid();
             input.addItem ("System default input", 1);

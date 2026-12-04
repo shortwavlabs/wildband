@@ -165,6 +165,11 @@ int main (int argc, char** argv)
             {
                 m.places.setSelectedId (4, juce::sendNotificationSync); m.feedbackModes.setSelectedId (2, juce::sendNotificationSync); m.driftModes.setSelectedId (2, juce::sendNotificationSync);
                 check (m.settingsDirty, "operating a selector marks the settings for saving");
+                {
+                    MainComponent::AudioSettings dialog (m);      // RM-17: the audio settings name the microphone MIC, never ROOM
+                    check (dialog.label.getText() == "MIC input" && ! dialog.note.getText().contains ("ROOM") && dialog.note.getText().contains ("MIC"),
+                           "RM-17 the audio settings call the microphone's input MIC: \"" + dialog.label.getText() + "\", \"" + dialog.note.getText() + "\"");
+                }
                 m.settingsDirty = false;      // ROOM (RM-16): its switch and a knob operated, a controller mapped to SIZE
                 m.room.on.setToggleState (true, juce::dontSendNotification);
                 m.room.on.onClick();
