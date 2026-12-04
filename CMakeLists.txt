@@ -171,6 +171,7 @@ if(WILDBAND_PLUGIN)
     target_link_libraries(wildband_panic_check PRIVATE juce::juce_audio_utils "-framework AudioToolbox"
         juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
     target_link_libraries(wildband_panic_check PRIVATE wildband_rings)
+    target_compile_options(wildband_panic_check PRIVATE -fno-access-control)      # PI-05 reads the instrument's LOCAL buffer
 endif()
 
 # ---- the plugin's choices besides its parameters, and its state (docs/p1/RINGS-R8.md): the real processor and editor, in process. No network.
