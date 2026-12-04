@@ -1,6 +1,6 @@
 # WILDBAND — GLUE: the master bus compressor (P2, with the mixer)
 
-**Status:** registered 2026-12-03, before any code.
+**Status:** registered 2026-12-03, before any code. **Accepted by the owner the same day** (the integration review): the musical requirements and the proposed lightweight compressor; GC-1 to GC-4 with the broader scope of section 6. Implementation stays in P2, with the mixer; no compressor code starts before it.
 - **What it is:** an owner-approved enhancement, built with P2's four-channel mixer ([roadmap](../ROADMAP.md), P2).
 - **What it is not:** a separate DSP milestone. It does not interrupt ROOM, Korupt, LOOP or DRIFT, and adds no date to the schedule.
 - **What is done now:** these documents only. Nothing is implemented until the mixer is.
@@ -31,9 +31,10 @@ The four-channel mixer → **GLUE** → the existing output safety stage → the
 - GLUE does not replace or weaken the output protection. The safety clip (`kCeiling`, about −1 dBFS, `tanh`) stays the last stage, unchanged.
 - GLUE has no audio sockets of its own: it sits on the fixed master path.
 
-**Open, for P2's design review (not decided here):**
+**Open, for P2's design review (not decided here).** The owner directed that these be settled against the mixer as it is actually built, not before:
 - **Where LEVEL sits** relative to GLUE. Today the engine runs mix, then LEVEL, then the safety clip; the owner named only mixer → GLUE → safety stage.
-- **Whether a P2 path can take the signal after GLUE:** a feedback send, LOOP's capture, resampling. This decides whether GLUE is inside a loop, and so its RP-21 scope.
+- **Feedback routing: whether a P2 path can take the signal after GLUE:** a feedback send, LOOP's capture, resampling. This decides whether GLUE is inside a loop, and so its RP-21 scope.
+- **COUPLE on GLUE's cable** (section 5) and **the qualification thresholds** (section 8).
 - **Makeup gain drives the `tanh` clip harder,** and that clip is the tape-like saturation the owner accepted. How much this matters is heard in the audition.
 
 ## 3. DSP requirements (owner)
@@ -81,17 +82,19 @@ JUCE's compressor stays acceptable if, at implementation, it proves simpler for 
 |---|---|
 | **Destination** | GLUE is a patchable modulation destination: one CV input (proposed ID `glue.amount_cv_in`, label GLUE). Its cable has a bipolar DEPTH, as every cable does. The amount is the knob plus depth × CV, clamped to 0–100 % and smoothed (GR-6). **Open:** whether COUPLE scales this cable as it scales the resonator's |
 | **Indicator** | A small gain-reduction indicator beside the knob |
-| **Host parameter** | `glue`, 0–1, default 0. Automatable, and MIDI-learnable like the other knobs |
+| **Host parameter** | `glue`, 0–1, default 0, which is also its migration default (GC-3). Appended after every host parameter established when it is built (GC-1). Automatable, and MIDI-learnable like the other knobs once saved MIDI targets are stable (GC-2) |
 | **Where it appears** | The functional knob and the indicator, in the shared prototype interface (`src/InstrumentUI.h`) of the standalone, the AU and the VST3. Production styling and Blender wait for P4 |
 | **Saved** | With the project: the plug-in's state, and the standalone's settings |
 
 ## 6. Compatibility: requirements from the source as it is
 
+Accepted by the owner (2026-12-03) with a broader scope: they apply to every host parameter added from now on, not to GLUE alone, and the [inventory](../PORTS-AND-PARAMETERS.md) carries them as rules.
+
 | | Requirement | Why (the source today) |
 |---|---|---|
-| GC-1 | **Declared last.** `glue` is declared after `model`, with a version hint above every hint shipped so far (`model` is 2). The hosted AU parameter list keeps the eleven in their positions with GLUE twelfth; the VST3 IDs are unchanged. Checked on the hosted list, as the juce-plugin skill prescribes | The ten floats are declared in one loop over `kNumParams` and `model` after them (`src/Plugin.cpp`). Extending that loop's enum would declare `glue` before `model` |
-| GC-2 | **Saved MIDI maps keep their meaning.** A target is saved by a stable name, or a saved map is translated by its version | The plug-in's `midiMap` stores raw target numbers, and actions (PREVIOUS, NEXT, the stations) are numbered from `kNumParams` (`src/Instrument.h`). One more parameter would re-point every saved action. The standalone saves by name and is not affected. The same holds for every parameter P2 adds |
-| GC-3 | **A state without `glue` sets GLUE to 0 %,** even when restored into an instance set otherwise | Restore skips a missing attribute (`if (! xml->hasAttribute (id)) continue;`), so the instance would keep its current value |
+| GC-1 | **Appended last, when it is built.** `glue` is declared after every host parameter established at that time, ROOM's and other modules' included, with a version hint above every hint shipped by then. No position is reserved for it and no hint is fixed now: twelfth place and hint 3 are only today's arithmetic (`model` is 2). The hosted AU list keeps every established parameter in its place, and the VST3 IDs are unchanged. Checked on the hosted list, as the juce-plugin skill prescribes | The ten floats are declared in one loop over `kNumParams` and `model` after them (`src/Plugin.cpp`). Extending that loop's enum would declare a new parameter before `model` |
+| GC-2 | **Saved MIDI targets are stable. A prerequisite for adding any host parameter, ROOM's included** (owner, 2026-12-03). Targets are saved by stable semantic identifiers, or through an explicitly versioned migration. Every existing knob, navigation and station mapping keeps its meaning; states saved by earlier builds are tested against the new implementation; an older build never reinterprets a newer mapping as an unrelated action | The plug-in's `midiMap` stores raw target numbers, and actions (PREVIOUS, NEXT, the stations) are numbered from `kNumParams` (`src/Instrument.h`). One more parameter would re-point every saved action. The standalone saves by name and is not affected |
+| GC-3 | **Every new parameter has an explicit migration default.** A state saved without `glue` sets GLUE to 0 %, even when restored into an instance set otherwise. The same holds for every parameter added later: restoring an older project into a configured instance never keeps the new parameter's previous value | Restore skips a missing attribute (`if (! xml->hasAttribute (id)) continue;`), so the instance would keep its current value |
 | GC-4 | **Both directions between versions.** An older build ignores `glue`, and the new build loads `9a78854`'s and `46a5101`'s states, checked as #43 checked them | Optional attributes of state version 3 |
 
 ## 7. PANIC
