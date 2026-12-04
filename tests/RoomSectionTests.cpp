@@ -139,7 +139,7 @@ static void roomOffIsTheBaseline (bool print)      // RQ-01
 // ---- ROOM alone ------------------------------------------------------------------------------------------------------------
 struct Stereo { Buf l, r; };
 using Space = std::array<float, kNumSpaceParams>;
-static Space space (std::initializer_list<std::pair<int, float>> set) { Space s = spaceDefaults(); for (auto& kv : set) s[(size_t) kv.first] = kv.second; return s; }
+static Space knobs (std::initializer_list<std::pair<int, float>> set) { Space s = spaceDefaults(); for (auto& kv : set) s[(size_t) kv.first] = kv.second; return s; }
 static Buf noise (size_t n, float a, unsigned seed) { Buf x (n); std::mt19937 g (seed); std::uniform_real_distribution<float> u (-a, a); for (auto& v : x) v = u (g); return x; }
 static Buf tone (size_t n, double fs, double hz, float a) { Buf x (n); for (size_t i = 0; i < n; ++i) x[i] = a * (float) std::sin (2.0 * 3.14159265358979 * hz * (double) i / fs); return x; }
 static Buf then (Buf x, size_t silence) { x.resize (x.size() + silence, 0.0f); return x; }
@@ -170,15 +170,15 @@ static void stereo()      // RQ-03 (RM-03)
     const double fs = 48000.0;
     const size_t n = (size_t) fs;
     const Buf in = then (noise (n, 0.3f, 1), 3 * n), zero (in.size(), 0.0f);
-    const auto mono = runSettled (fs, space ({ { kDelay, 0.5f }, { kReverb, 0.5f } }), in, in);
+    const auto mono = runSettled (fs, knobs ({ { kDelay, 0.5f }, { kReverb, 0.5f } }), in, in);
     check (energyDb (mono.l, n + n / 5, 4 * n) > -60.0, "RQ-03 ROOM has a tail once its input stops: " + num (energyDb (mono.l, n + n / 5, 4 * n)) + " dB");
     const double dl = energyDb (mono.l, 0, 4 * n), dr = energyDb (mono.r, 0, 4 * n);
     check (std::abs (dl - dr) <= 1.0, "RQ-03 a mono input: L and R within 1 dB (" + num (dl) + ", " + num (dr) + " dB)");
-    const auto left = runSettled (fs, space ({ { kDelay, 0.5f }, { kReverb, 0.0f } }), in, zero);
+    const auto left = runSettled (fs, knobs ({ { kDelay, 0.5f }, { kReverb, 0.0f } }), in, zero);
     const double ll = energyDb (left.l, 0, 4 * n), lr = energyDb (left.r, 0, 4 * n);
     check (ll > -40.0 && lr <= ll - 40.0, "RQ-03 a hard-left input, REVERB 0: its dry and delayed sound stays left (L " + num (ll) + ", R " + num (lr) + " dB)");
     const Buf shortIn = then (noise (n / 2, 0.3f, 2), 3 * n);
-    const auto rev = runSettled (fs, space ({ { kDelay, 0.0f }, { kReverb, 1.0f }, { kDecay, 0.6f } }), shortIn, shortIn);
+    const auto rev = runSettled (fs, knobs ({ { kDelay, 0.0f }, { kReverb, 1.0f }, { kDecay, 0.6f } }), shortIn, shortIn);
     double lr2 = 0, l2 = 0, r2 = 0;
     for (size_t i = n / 2 + n / 5; i < n / 2 + n / 5 + 2 * n; ++i) { lr2 += (double) rev.l[i] * rev.r[i]; l2 += (double) rev.l[i] * rev.l[i]; r2 += (double) rev.r[i] * rev.r[i]; }
     const double rho = l2 > 1e-12 && r2 > 1e-12 ? lr2 / std::sqrt (l2 * r2) : 1.0;
@@ -186,7 +186,7 @@ static void stereo()      // RQ-03 (RM-03)
     double sum = 0, mean = 0;
     for (size_t i = 0; i < mono.l.size(); ++i) { const double m = ((double) mono.l[i] + mono.r[i]) / std::sqrt (2.0); sum += m * m; mean += 0.5 * ((double) mono.l[i] * mono.l[i] + (double) mono.r[i] * mono.r[i]); }
     const double fold = 10.0 * std::log10 ((sum + 1e-30) / (mean + 1e-30));
-    check (std::abs (fold) <= 3.0, "RQ-03 mono compatibility: (L+R)/sqrt 2 within 3 dB of the mean of L and R (" + num (fold) + " dB)");
+    check (fold >= -3.0, "RQ-03 mono compatibility: (L+R)/sqrt 2 no more than 3 dB below the mean of L and R, no cancellation (" + num (fold) + " dB; a mono signal is +3.0)");
 }
 
 static void bounds()      // RQ-04 (RM-04, RM-12)
@@ -209,8 +209,19 @@ static void bounds()      // RQ-04 (RM-04, RM-12)
             const auto y = runSettled (fs, s, x, x);
             for (size_t i = 0; i < y.l.size(); ++i) { finite = finite && std::isfinite (y.l[i]) && std::isfinite (y.r[i]); worst = std::max (worst, (double) std::max (std::abs (y.l[i]), std::abs (y.r[i]))); }
         }
-        check (finite && worst <= 64.0, "RQ-04 at " + std::to_string ((int) fs) + " Hz: finite and bounded; the loudest sample " + num (worst, 2) + " for an input of 4.0");
+        check (finite && worst <= 4.0 * 2.0, "RQ-04 at " + std::to_string ((int) fs) + " Hz: finite, and within 6 dB of the input's peak (RM-04); the loudest sample " + num (worst, 2) + " for an input of 4.0");
     }
+    // the resonance where it rises most: a tone at the cutoff, RESONANCE at its end, the filter alone
+    double rise = -300;
+    for (float cutoff : { 0.3f, 0.5f, 0.7f, 0.9f })
+    {
+        const double fs = 48000.0, hz = 20.0 * std::pow (1000.0, (double) cutoff);
+        const auto y = runSettled (fs, knobs ({ { kCutoff, cutoff }, { kResonance, 1.0f }, { kDelay, 0.0f }, { kReverb, 0.0f } }), tone ((size_t) fs, fs, hz, 0.25f), tone ((size_t) fs, fs, hz, 0.25f));
+        double peak = 0;
+        for (float v : y.l) peak = std::max (peak, (double) std::abs (v));
+        rise = std::max (rise, 20.0 * std::log10 (peak / 0.25));
+    }
+    check (rise <= 6.0, "RQ-04 a tone at the cutoff, RESONANCE at its end: at most 6 dB above the input's peak (RM-04; " + num (rise) + " dB)");
 }
 
 static void decays()      // RQ-06 (RM-06)
@@ -228,7 +239,7 @@ static void decays()      // RQ-06 (RM-06)
                 {
                     RoomSection room;
                     room.prepare (fs);
-                    const Space s = space ({ { kRepeats, repeats }, { kDecay, decay }, { kAge, age }, { kSize, size }, { kTime, time }, { kDelay, 1.0f }, { kReverb, 1.0f } });
+                    const Space s = knobs ({ { kRepeats, repeats }, { kDecay, decay }, { kAge, age }, { kSize, size }, { kTime, time }, { kDelay, 1.0f }, { kReverb, 1.0f } });
                     room.set (s.data()); room.snap();
                     const Buf burst = noise ((size_t) (2 * fs), 0.548f, 3);
                     double quietSince = -1, t = 0;
@@ -263,8 +274,8 @@ static void holds()      // RQ-07 (RM-07)
     const size_t n = (size_t) fs;
     const Buf in = then (tone (n, fs, 220.0, 0.3f), 32 * n);
     const std::pair<const char*, Space> stops[] = {
-        { "REPEATS at its stop", space ({ { kRepeats, 1.0f }, { kDelay, 1.0f }, { kReverb, 0.0f }, { kTime, 0.5f } }) },
-        { "DECAY at its stop", space ({ { kDecay, 1.0f }, { kReverb, 1.0f }, { kDelay, 0.0f }, { kSize, 0.5f } }) } };
+        { "REPEATS at its stop", knobs ({ { kRepeats, 1.0f }, { kDelay, 1.0f }, { kReverb, 0.0f }, { kTime, 0.5f } }) },
+        { "DECAY at its stop", knobs ({ { kDecay, 1.0f }, { kReverb, 1.0f }, { kDelay, 0.0f }, { kSize, 0.5f } }) } };
     for (auto& [what, s] : stops)
     {
         RoomSection room;
@@ -291,7 +302,7 @@ static void holds()      // RQ-07 (RM-07)
     {   // leaving the stop decays again
         RoomSection room;
         room.prepare (fs);
-        const Space s = space ({ { kRepeats, 1.0f }, { kDelay, 1.0f }, { kReverb, 0.0f }, { kTime, 0.5f } }), below = space ({ { kRepeats, 0.9f }, { kDelay, 1.0f }, { kReverb, 0.0f }, { kTime, 0.5f } });
+        const Space s = knobs ({ { kRepeats, 1.0f }, { kDelay, 1.0f }, { kReverb, 0.0f }, { kTime, 0.5f } }), below = knobs ({ { kRepeats, 0.9f }, { kDelay, 1.0f }, { kReverb, 0.0f }, { kTime, 0.5f } });
         room.set (s.data()); room.snap();
         const auto y = run (room, then (tone (n, fs, 220.0, 0.3f), 40 * n), Buf (41 * n, 0.0f), [&] (size_t i, RoomSection& r) { if (i == 11 * n) r.set (below.data()); });
         const double held = energyDb (y.l, 10 * n, 11 * n), later = energyDb (y.l, 40 * n, 41 * n);
@@ -305,7 +316,7 @@ static void noiseGate()      // RQ-08 (RM-08)
     const double fs = 48000.0;
     const size_t n = (size_t) fs;
     std::mt19937 g (21);
-    std::vector<Space> settings = { space ({ { kRepeats, 1.0f }, { kDecay, 1.0f }, { kDelay, 1.0f }, { kReverb, 1.0f } }), space ({ { kRepeats, 1.0f }, { kAge, 1.0f }, { kDelay, 1.0f } }) };
+    std::vector<Space> settings = { knobs ({ { kRepeats, 1.0f }, { kDecay, 1.0f }, { kDelay, 1.0f }, { kReverb, 1.0f } }), knobs ({ { kRepeats, 1.0f }, { kAge, 1.0f }, { kDelay, 1.0f } }) };
     for (int k = 0; k < 4; ++k) { Space s; for (auto& v : s) v = (float) (g() % 1000) / 999.0f; settings.push_back (s); }
     int silent = 0;
     for (auto& s : settings)
@@ -318,9 +329,9 @@ static void noiseGate()      // RQ-08 (RM-08)
     }
     check (silent == (int) settings.size(), "RQ-08 from silence, silent input, the stops and four random settings: exactly zero for 60 s in " + std::to_string (silent) + " of " + std::to_string (settings.size()));
     const std::pair<const char*, Space> bursts[] = {
-        { "REPEATS 0.99, AGE 0", space ({ { kRepeats, 0.99f }, { kAge, 0.0f }, { kDelay, 1.0f }, { kReverb, 0.0f } }) },
-        { "REPEATS 0.99, AGE 1", space ({ { kRepeats, 0.99f }, { kAge, 1.0f }, { kDelay, 1.0f }, { kReverb, 0.0f } }) },
-        { "REPEATS at its stop", space ({ { kRepeats, 1.0f }, { kDelay, 1.0f }, { kReverb, 0.0f } }) } };
+        { "REPEATS 0.99, AGE 0", knobs ({ { kRepeats, 0.99f }, { kAge, 0.0f }, { kDelay, 1.0f }, { kReverb, 0.0f } }) },
+        { "REPEATS 0.99, AGE 1", knobs ({ { kRepeats, 0.99f }, { kAge, 1.0f }, { kDelay, 1.0f }, { kReverb, 0.0f } }) },
+        { "REPEATS at its stop", knobs ({ { kRepeats, 1.0f }, { kDelay, 1.0f }, { kReverb, 0.0f } }) } };
     for (auto& [what, s] : bursts)
     {
         RoomSection room;
@@ -349,7 +360,7 @@ static void clearing()      // RQ-09, RQ-10 (RM-09, RM-10, RM-11)
     std::printf ("RQ-09 PANIC and a reset; RQ-10 CLEAR\n");
     const double fs = 48000.0;
     const size_t n = (size_t) fs;
-    const Space stops = space ({ { kRepeats, 1.0f }, { kDecay, 1.0f }, { kDelay, 1.0f }, { kReverb, 1.0f }, { kTime, 0.5f } });
+    const Space stops = knobs ({ { kRepeats, 1.0f }, { kDecay, 1.0f }, { kDelay, 1.0f }, { kReverb, 1.0f }, { kTime, 0.5f } });
     {
         RoomSection room;
         room.prepare (fs);
@@ -377,7 +388,7 @@ static void clearing()      // RQ-09, RQ-10 (RM-09, RM-10, RM-11)
         check (a.l == b.l && a.r == b.r, "RQ-09 after clear(), ROOM is a new ROOM: identical to a new instance, bit for bit, for 3 s");
     }
     {
-        const Space s = space ({ { kDelay, 0.5f }, { kReverb, 0.5f }, { kRepeats, 0.9f }, { kDecay, 0.9f } });
+        const Space s = knobs ({ { kDelay, 0.5f }, { kReverb, 0.5f }, { kRepeats, 0.9f }, { kDecay, 0.9f } });
         RoomSection room;
         room.prepare (fs);
         room.set (s.data()); room.snap();
@@ -392,8 +403,8 @@ static void clearing()      // RQ-09, RQ-10 (RM-09, RM-10, RM-11)
         for (size_t i = by + n / 10; i < y.l.size(); ++i) nonzero += y.l[i] != 0.0f || y.r[i] != 0.0f;
         check (loud == 0 && nonzero == 0, "RQ-10 CLEAR: below -90 dBFS within 50 ms, then exactly zero and nothing returns over 10 s (" + std::to_string (loud) + " samples above, " + std::to_string (nonzero) + " not zero)");
         const Buf t = tone (4 * n, fs, 220.0, 0.25f);
-        const auto with = runSettled (fs, space ({ { kDelay, 0.0f }, { kReverb, 0.0f } }), t, t, [&] (size_t i, RoomSection& r) { if (i == 2 * n) r.startClear(); });
-        const auto without = runSettled (fs, space ({ { kDelay, 0.0f }, { kReverb, 0.0f } }), t, t);
+        const auto with = runSettled (fs, knobs ({ { kDelay, 0.0f }, { kReverb, 0.0f } }), t, t, [&] (size_t i, RoomSection& r) { if (i == 2 * n) r.startClear(); });
+        const auto without = runSettled (fs, knobs ({ { kDelay, 0.0f }, { kReverb, 0.0f } }), t, t);
         check (with.l == without.l && with.r == without.r, "RQ-10 CLEAR leaves the filtered signal itself untouched (DELAY and REVERB at 0: identical output)");
         const auto wet = runSettled (fs, s, t, t, [&] (size_t i, RoomSection& r) { if (i == 2 * n) r.startClear(); });
         const float own = steepest (t, 0, t.size()), step = steepest (wet.l, 2 * n - n / 10, 2 * n + n / 5);
@@ -411,7 +422,7 @@ static void smoothControls()      // RQ-05 (RM-05)
     for (int k = 0; k < kNumSpaceParams; ++k)
     {
         if (k == kTime) continue;      // TIME glides as on tape: a pitch sweep, measured below, not a step
-        Space s = space ({ { kDelay, 0.5f }, { kReverb, 0.5f } });
+        Space s = knobs ({ { kDelay, 0.5f }, { kReverb, 0.5f } });
         s[(size_t) k] = 0.0f;
         Space up = s;
         up[(size_t) k] = 1.0f;
@@ -420,14 +431,15 @@ static void smoothControls()      // RQ-05 (RM-05)
         const float step = std::max (steepest (y.l, n - n / 20, n + n / 5), steepest (y.l, 2 * n - n / 20, 2 * n + n / 5));
         check (step <= 3.0f * own, std::string ("RQ-05 ") + spaceParamNames[k] + " 0 to its end and back: no click (steepest step " + num (step, 4) + ", the tone's own " + num (own, 4) + ")");
     }
-    Space s = space ({ { kDelay, 0.5f }, { kReverb, 0.0f }, { kTime, 0.0f } }), up = s;
+    Space s = knobs ({ { kDelay, 0.5f }, { kReverb, 0.0f }, { kTime, 0.0f } }), up = s;
     up[(size_t) kTime] = 1.0f;
     const auto y = runSettled (fs, s, t, t, [&] (size_t i, RoomSection& r) { if (i == n) r.set (up.data()); });
     std::printf ("  (TIME 0 to 1 during the tone: its glide's steepest step %.4f, the tone's own %.4f; a tape-like sweep, heard at the audition)\n", steepest (y.l, n, 2 * n), own);
 }
 
 // ---- ROOM in the engine ------------------------------------------------------------------------------------------------------
-static Controls withRoom (int on, const Space& s) { Controls c = played (0, Controls::kPlayedDissolve, Mode::Engine); c.space = on; c.sp = s; return c; }
+/** The voice alone in the output (MIX 1), so that what ROOM does to it is not diluted by the dry radio. */
+static Controls withRoom (int on, const Space& s) { Controls c = played (0, Controls::kPlayedDissolve, Mode::Engine); c.p[kMix] = 1.0f; c.space = on; c.sp = s; return c; }
 static Stereo engineRun (double fs, const Buf& radio, const std::function<void (size_t, Controls&, Engine&)>& at, Controls c, int block = 64)
 {
     Engine e;
@@ -450,7 +462,7 @@ static void onAndOff()      // RQ-02 (RM-02)
     const double fs = 48000.0;
     const size_t n = (size_t) fs;
     const Buf radio = tone (3 * n, fs, 220.0, 0.3f);
-    const Space s = space ({ { kDelay, 0.5f }, { kReverb, 0.5f } });
+    const Space s = knobs ({ { kDelay, 0.5f }, { kReverb, 0.5f } });
     const auto off = engineRun (fs, radio, [] (size_t, Controls&, Engine&) {}, withRoom (0, s));
     const auto on = engineRun (fs, radio, [] (size_t, Controls&, Engine&) {}, withRoom (1, s));
     Buf diff (on.l.size());
@@ -461,7 +473,7 @@ static void onAndOff()      // RQ-02 (RM-02)
     check (step <= 1.5f * own, "RQ-02 switched on and off during a tone: no step above the tone's own (" + num (step, 4) + ", without switching " + num (own, 4) + ")");
     // the old tails never return: a hold, the voice gone (DRY, nothing on the radio), ROOM off, then on again: from then on,
     // exactly what a ROOM that was never on plays (the engine's own output is not silent in DRY, so this compares, not counts zeros)
-    const Space hold = space ({ { kRepeats, 1.0f }, { kDelay, 1.0f }, { kReverb, 1.0f }, { kDecay, 1.0f }, { kTime, 0.5f } });
+    const Space hold = knobs ({ { kRepeats, 1.0f }, { kDelay, 1.0f }, { kReverb, 1.0f }, { kDecay, 1.0f }, { kTime, 0.5f } });
     const Buf burst = then (tone (n, fs, 220.0, 0.3f), 5 * n);
     const auto y = engineRun (fs, burst, [&] (size_t i, Controls& c, Engine&) { c.mode = i < n ? Mode::Engine : Mode::Dry; c.space = i < 3 * n / 2 || i >= 2 * n ? 1 : 0; }, withRoom (1, hold));
     const auto never = engineRun (fs, burst, [&] (size_t i, Controls& c, Engine&) { c.mode = i < n ? Mode::Engine : Mode::Dry; c.space = i >= 2 * n ? 1 : 0; }, withRoom (0, hold));
@@ -476,7 +488,7 @@ static void enginePanic()      // RQ-09 in the engine
     std::printf ("RQ-09 PANIC in the engine silences ROOM\n");
     const double fs = 48000.0;
     const size_t n = (size_t) fs;
-    const Space hold = space ({ { kRepeats, 1.0f }, { kDelay, 1.0f }, { kReverb, 1.0f }, { kDecay, 1.0f }, { kTime, 0.5f } });
+    const Space hold = knobs ({ { kRepeats, 1.0f }, { kDelay, 1.0f }, { kReverb, 1.0f }, { kDecay, 1.0f }, { kTime, 0.5f } });
     const Buf burst = then (tone (n, fs, 220.0, 0.3f), 5 * n);
     for (int block : { 64, 1, 511 })
     {

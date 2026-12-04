@@ -271,6 +271,8 @@ public:
         dissolve.prepare (fs);
         after.prepare (fs);
         rings.prepare (fs);
+        roomSection.prepare (fs);
+        spaceStep = (float) (1.0 / (kSpaceFadeSeconds * fs));
         late = rings.latency();
         waiting.assign ((size_t) late, {});
         gapSeconds = 0.0f;
@@ -301,6 +303,8 @@ public:
         dissolveHeard = afterHeard = false;
         rings.reset();
         ringsRunning = true;
+        roomSection.clear();      // ROOM: exact silence at once (RM-09, RM-11); on or off is snapped at the next block
+        spaceW = spaceT = 0.0f; spaceRunning = false;
         restIn = afterIn = late;
         hitSince = 1.0f; hitArmed = true; hitScan = hitPeak = 0.0f; wander[0] = 0.0f; wander[1] = 1.7f;
         std::fill (waiting.begin(), waiting.end(), Waiting {});
@@ -422,8 +426,23 @@ public:
             }
             const float wetL = now.trim * ((1.0f - now.alone) * rl + now.alone * now.dl), wetR = now.trim * ((1.0f - now.alone) * rr + now.alone * now.dr);
             const float level = 2.0f * now.level * now.level;
-            const float l = level * (now.dry * now.xl + (1.0f - now.dry) * (1.0f - now.mix) * now.xl + now.mix * (now.engine * wetL + now.reference * now.refL));
-            const float r = level * (now.dry * now.xr + (1.0f - now.dry) * (1.0f - now.mix) * now.xr + now.mix * (now.engine * wetR + now.reference * now.refR));
+            float l, r;
+            if (! spaceRunning)      // ROOM off: exactly the expressions of before ROOM (RM-01)
+            {
+                l = level * (now.dry * now.xl + (1.0f - now.dry) * (1.0f - now.mix) * now.xl + now.mix * (now.engine * wetL + now.reference * now.refL));
+                r = level * (now.dry * now.xr + (1.0f - now.dry) * (1.0f - now.mix) * now.xr + now.mix * (now.engine * wetR + now.reference * now.refR));
+            }
+            else      // ROOM: the voice (ENGINE, REFERENCE; nothing in DRY) through FILTER, DELAY and REVERB, before MIX
+            {
+                float vl = now.engine * wetL + now.reference * now.refL, vr = now.engine * wetR + now.reference * now.refR;
+                float pl = vl, pr = vr;
+                roomSection.process (pl, pr);
+                spaceW = spaceT > spaceW ? std::min (spaceT, spaceW + spaceStep) : std::max (spaceT, spaceW - spaceStep);
+                vl += spaceW * (pl - vl); vr += spaceW * (pr - vr);
+                if (spaceW == 0.0f && spaceT == 0.0f) { spaceRunning = false; roomSection.clear(); }      // off: its tails are gone (RM-02)
+                l = level * (now.dry * now.xl + (1.0f - now.dry) * (1.0f - now.mix) * now.xl + now.mix * vl);
+                r = level * (now.dry * now.xr + (1.0f - now.dry) * (1.0f - now.mix) * now.xr + now.mix * vr);
+            }
             outL[s] = kCeiling * std::tanh (l / kCeiling);
             outR[s] = kCeiling * std::tanh (r / kCeiling);
             bad = bad || ! std::isfinite (outL[s]) || ! std::isfinite (outR[s]);
@@ -517,6 +536,12 @@ private:
         if (gapIn < 0.01f || c.request != lastRequest) { gapSeconds = 0.0f; staticMuted = false; lastRequest = c.request; }
         else gapSeconds += (float) kControlInterval / (float) fs;
         staticT = staticMuted ? 0.0f : gapIn * pt[kStatic] * clamp01 (2.0f - gapSeconds * 0.25f);
+
+        // ---- ROOM (docs/p1/ROOM.md): on and off fade over 20 ms; it starts from silence; CLEAR acts only while it runs
+        spaceT = c.space == 1 ? 1.0f : 0.0f;
+        if (spaceT > 0.0f && ! spaceRunning) { roomSection.set (c.sp.data()); roomSection.snap(); spaceRunning = true; }
+        if (spaceRunning) roomSection.set (c.sp.data());
+        if (c.spaceClear != lastSpaceClear) { lastSpaceClear = c.spaceClear; if (spaceRunning) roomSection.startClear(); }
 
         // ---- the patch: each input reads the output plugged into it, scaled by that cable's signed depth, or nothing.
         // The plan comes from another thread, so every index and depth is checked here.
@@ -622,6 +647,7 @@ private:
     void snapControls (const Controls& c) noexcept
     {
         for (int i = 0; i < kNumParams; ++i) pc[i] = clamp01 (c.p[i]);      // first: what follows must not see the values of before
+        lastSpaceClear = c.spaceClear;      // CLEAR: a press counts from here on, not the count a state or a host brings with it
         updateTargets (c);
         srcW[0] = srcT[0]; srcW[1] = srcT[1];
         for (int m = 0; m < 3; ++m) modeW[m] = modeT[m];
@@ -629,6 +655,7 @@ private:
         detune = detuneT; damp = dampT; excite = exciteT;
         dissolveNow = dissolveP;
         stagingW = stagingT;
+        spaceW = spaceT;
         for (auto& f : waiting) { f.dissolve = dissolveNow; f.staging = stagingW; }      // DISSOLVE after the resonator starts where its controls are, not where they were built
     }
 
@@ -651,6 +678,10 @@ private:
     RingsPath rings;
     RingsPath::Params ringsP;
     RoomSection roomSection;      // ROOM (docs/p1/ROOM.md)
+    static constexpr double kSpaceFadeSeconds = 0.02;
+    float spaceW = 0, spaceT = 0, spaceStep = 0;
+    bool spaceRunning = false;
+    int lastSpaceClear = 0;
     bool ringsRunning = true;
     struct Waiting { float xl, xr, dl, dr, refL, refR, mix, level, engine, dry, reference, alone, after, trim, staging; Dissolve::Params dissolve; };      // on its way to the mix
     std::vector<Waiting> waiting;

@@ -50,6 +50,10 @@ target_include_directories(wildband_rings SYSTEM PUBLIC ${CMAKE_CURRENT_SOURCE_D
 target_compile_definitions(wildband_rings PUBLIC TEST)   # TEST: upstream's own switch for host builds
 target_compile_options(wildband_rings PRIVATE -w -O2)                        # upstream is compiled as it is, but for the override
 message(STATUS "WILDBAND: Rings from ${EURORACK_DIR}")
+# ROOM's DSP (docs/p1/ROOM.md): optimised everywhere, the tests included, and with every warning
+add_library(wildband_space STATIC src/Room.cpp)
+target_compile_options(wildband_space PRIVATE -Wall -Wextra -O2)
+target_link_libraries(wildband_rings PUBLIC wildband_space)
 
 # ---- build identity: the exact source commit, in the binaries and in each bundle's Contents/Resources/BUILD.txt
 set(WILDBAND_IDENTITY_DIR ${CMAKE_BINARY_DIR}/identity)
