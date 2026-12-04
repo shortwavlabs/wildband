@@ -196,6 +196,42 @@ So KORUPT raises two of RP-21's maximum reachable drives: the output clip's (6.2
 
 **Thresholds unchanged.** The run is made from a committed, clean tree; its revision and the evidence ([korupt-rp21.txt](evidence/korupt-rp21.txt)) are recorded with the results. A pilot at 44.1 kHz only comes first, for the run's cost; its lines are not results.
 
+### RP-21 with KORUPT, KQ-11 and KQ-12: the results (2026-12-04)
+
+Evidence: [korupt-rp21.txt](evidence/korupt-rp21.txt), every line. Built from `d68decd`, a clean tree (no product or test code changed since the registration, `2e2041c`): `wildband_rings_tests --rp21-korupt`, 45 minutes elapsed, 12 hours of CPU; the pilot at 44.1 kHz before it, 11 minutes (not a result). Thresholds as registered. **382 checks, 28 fail.**
+
+| Part | Lines | Fail | What fails, or the worst |
+|---|---|---|---|
+| The method, M1 to M5 and M7 (KORUPT off) | 13 | 1 | M4, connected at hold: −123.4 and −104.4 dB, the case and figures on record ([RP-21-INVESTIGATION.md](RP-21-INVESTIGATION.md), "M4"). Not KORUPT's |
+| M1 for KORUPT | 4 | 0 | KORUPT alone twice, at both drives, and the engine with KORUPT's knobs at 1 played twice, ROOM off and on: the difference at the floor |
+| **KQ-11**, KORUPT alone, fed Rings' converted output | 24, and M4 | **24** | **Every line** (below). M4 on its worst case passes (3.4 and 3.4 dB): the length of the silence does not change it |
+| **KQ-12**, connected, ROOM off | 144, and the premise | 0 | Default drive −106.8 (limit −90); maximum −87.2 (limit −80; as played with hits and cables, DISSOLVE 4, silence first) |
+| **KQ-12**, connected, ROOM on | 144, and the premise | 0 | Default −104.1; maximum −86.4 (as played, DISSOLVE 4, silence first) |
+| KQ-12, the premise | 2 | 0 | Rings' own output identical in each run and its reference in **0 differing of 31,176 pairs** per ROOM setting: every connected, sustained and held case with a converter (44.1, 88.2, 96 and 192 kHz; at 48 kHz Rings runs at its own rate and nothing is put in) |
+| **KQ-12**, the output clip alone at 8.2 dBFS RMS | 24 | 0 | −81.8 (onset, maximum drive, 44.1 kHz): 1.8 dB in hand |
+| **KQ-12**, the output clip alone at 16.4 dBFS RMS | 24 | **2** | 44.1 kHz, maximum drive: **onset −77.5** (5 of 6144 cases) and **output onset −75.5** (4 of 6144); the other windows and rates pass (silence first −81.0) |
+| M4 on KQ-12's worst connected case | 2 | **1** | The case (DISSOLVE 4, as played, 44.1 kHz, maximum drive) came from ROOM on: **ROOM on −86.4 and −87.7 dB** (both under the limit, but 1.3 dB apart; the criterion is within 1 dB, or both 30 under); the same case with ROOM off −98.9 and −98.9, pass |
+
+KQ-12's lines in full: connected as played, and with hits and cables; DISSOLVE off and half and half; silence first, onset and output onset; five rates; both drives (240 lines over ROOM off and on, 0 fail). Sustained (settled and what is carried on, 32 lines) and held 30 s (16 lines): 0 fail, worst −87.4 (settled, maximum drive, ROOM on) and −108.1.
+
+**KQ-11, every line, cases failing of 6144 (worst, dB):**
+
+| Rate | Default drive (−90): silence first | onset | output onset | Maximum (−80): silence first | onset | output onset |
+|---|---|---|---|---|---|---|
+| 44.1 kHz | 8 (−0.3) | 3 (−48.5) | 5 (−17.4) | 11 (−0.0) | 2 (−35.8) | 3 (−36.1) |
+| 88.2 kHz | 80 (+3.4) | 89 (−21.3) | 101 (+0.8) | 92 (+3.4) | 45 (−27.6) | 40 (+0.8) |
+| 96 kHz | 78 (+2.7) | 89 (−41.5) | 125 (−4.4) | 115 (+3.3) | 55 (−13.9) | 49 (−0.9) |
+| 192 kHz | 290 (+2.2) | 167 (−24.1) | 275 (−3.0) | 257 (+3.7) | 101 (+1.3) | 119 (+3.0) |
+
+In the settled window 71 to 98 % of the cases are at the floor (KORUPT's two outputs the same to RP-21's floor), and the worst cases differ by about as much as the output itself (0 dB and above). That is what KQ-10 (c) measured of the corrected loop (a one-sample change in its input changes its output completely); that each failure begins with one edge moved by the input's difference is **inferred, not checked**. The failures grow with the rate (8 to 11 cases at 44.1 kHz, 40 to 290 at 88.2 to 192 kHz): **observed, not explained**.
+
+**Beside the records without KORUPT** (context, not a control: they are other revisions, `9a1bb13` for RP-21's amended run and `302f7a7` for ROOM's, and KORUPT changes what drives the resonator, so the cases are not the same sounds): KQ-12's connected lines are within a few dB of the records, at worst 5.6 dB higher (hits and cables, DISSOLVE 4, maximum drive, ROOM off: −87.2 against −92.8), elsewhere lower. The two sustained lines that fail on record without KORUPT (ROOM off −74.6, in the registered set, which is larger than the one run here; ROOM on −75.1, in the same reduced set) pass with KORUPT on (−92.8 and −87.4): another excitation, **not an improvement**. KORUPT is off by default, and those failures stand. The output clip at DISSOLVE alone's level fails on record at 11.7 dBFS RMS without KORUPT, in the same two windows, by one case each (−79.9 and −79.3); with KORUPT it reaches 16.4 and fails by more. At KORUPT's defaults that level is 13.4 dBFS RMS, which was not run.
+
+**What this means, for the owner.**
+- **KQ-12, what the candidate plays (KORUPT before the resonator):** every connected, sustained and held line passes, ROOM off and on, and the premise holds in every case with a converter. **Three lines fail:** the output clip at 16.4 dBFS RMS in two onset windows (a level only DISSOLVE alone reaches, the line that already fails without KORUPT at 11.7), and M4's margin on the worst connected case with ROOM on.
+- **KQ-11 (KORUPT after the resonator, which only P2 can patch; no shell plays it in P1) fails in every line**, as stated before any run. It is reported as failing; whether it is deferred to P2 or answered by a change in the design is the owner's decision.
+- **ROOM off's own worst connected case (−87.2) has no M4 of its own:** the registered "M4 on KQ-12's worst connected case (ROOM off and on)" was built as one case, the worst over both, played with ROOM off and on.
+
 ## 8. What the owner's decisions require (registered 2026-12-04, before the code they govern)
 
 **Character (owner).** KORUPT is an experimental CMOS/PLL-inspired processor, not a precision pitch detector or a guitar synthesizer. The PLL is **not** redesigned for stable pitch tracking. The corrected loop's hunting, unstable tracking, octave jumps and glitches may be musically desirable, particularly with complex radio material: they are **measured and documented** (KQ-09, and the pilot below), and the owner judges them. No abrupt noise gate is added to meet a provisional settling target: thresholds are set by the pilot amendment, before qualification. PANIC and reset still give immediate silence (KQ-05).
