@@ -2,6 +2,8 @@
 
 **Status:** for review, 2026-12-01. Read-only research and planning: **no code is written, ported or integrated**, nothing is heard, nothing is qualified, and no production DSP enters the P1-R branches. Direction: [ROOM-SECTION.md](ROOM-SECTION.md) (owner, 2026-11-30). Earlier reading of the source: [WYRD-REUSE-RESEARCH.md](WYRD-REUSE-RESEARCH.md). It stops here, at this review.
 
+**The owner's decisions, 2026-12-04:** all eight below are approved, with refinements (section 3). The implementation contract that replaces section 2's proposal is `docs/p1/ROOM.md`, registered before any code on ROOM's own branch, stacked on this one; it lists what differs from this proposal and why. Its baseline is `main` after #46, #47 and #48 (GC-2 with strict parsing, instrument-wide PANIC), not `9a1bb13`. Sections 1 and 2 stay as written: the audit and the proposal as reviewed.
+
 ROOM is **essential**: three distinguishable parts, a **filter**, a **delay** and an **atmospheric reverb**, after the voice and before the output. Wyrd is the preferred start, not a requirement to transplant the VCV module. Wyrd's activation/excitation and TOUCH stay separate desirable features and are not prerequisites.
 
 ## 1. Source audit
@@ -140,6 +142,21 @@ With the accepted defaults of Rings and DISSOLVE, at matched levels, live radio 
 | 6 | Host parameters | The nine appended after MODEL with new stable IDs; older sessions open with ROOM off |
 | 7 | The branch | ROOM's code on a new branch from `main` after P1-R's integration (or, if that waits, stacked on #38 as its own draft PR); never on the P1-R branches |
 | 8 | What a new instrument opens with | ROOM off (the accepted sound unchanged) until the listening session decides whether a new instrument opens with ROOM audible, and how |
+
+### The owner's decisions (2026-12-04)
+
+| # | Decided |
+|---|---|
+| 1 | As proposed, and limited: the portions of Tapestry's delay and reverb for which the owner holds the copyright are incorporated into WILDBAND under AGPL-3.0-only. The provenance findings are verified again; the source repository, commit, files and modifications are recorded in `LICENSING.md`. Tapestry's own licence is unchanged; no third-party code is relicensed |
+| 2 | WILDBAND's TPT state-variable filter; no ladder unless the audition establishes a need |
+| 3 | Serial, voice → FILTER → DELAY → REVERB → the output path, the three keeping their own boundaries for P2's routing. No parallel variant is built for comparison. The stereo image is kept throughout and qualified explicitly: stereo input, channel balance, mono compatibility, decorrelation |
+| 4 | Bounded, progressively longer decay below the stop; an intentional sustained hold at the stop, musically expressive, bounded and stable, never uncontrolled growth into saturation; the hold is inside the registered operating range and its qualification |
+| 5 | Wyrd's aged character and its noise are kept while the delay is active; the noise decays to exact silence once its activity has ended, never excites the loop on its own and never prevents silence after PANIC |
+| 6 | The nine controls, each host-automatable and a patchable modulation destination, appended after every established host parameter (IDs, order, automation and MIDI mappings of the established ones unchanged), with explicit migration defaults, also for a state restored into an instance already configured. ROOM on/off is saved configuration; CLEAR stays a panel trigger until P2's trigger ports. IDs in `space.*`, kept apart from the microphone's `room.*` |
+| 7 | A new branch from `main` after #46–#48 (stacked on this one, which is first brought up to that `main`); never on a baseline without GC-2 and instrument-wide PANIC |
+| 8 | ROOM off for new instances and migrated projects, sample for sample the accepted sound of the newly integrated baseline (not `9a1bb13`); the defaults of a new instrument are decided at the audition; older projects keep opening with ROOM off |
+
+Also decided: Wyrd's character kept, only its Rack-independent DSP extracted; memory allocated at `prepare()`, nothing allocated or blocking on the audio thread; bounded incremental clearing with immediate invalidation, so that old tails never return; CLEAR acts on ROOM only, PANIC on the whole instrument; bypass transitions and tails defined; no added latency; no unsafe feedback at any combination of REPEATS, AGE and DECAY; the nine in the complete shared prototype interface of the standalone, the AU and the VST3 (the temporary plug-in panel above is obsolete), distinguished from the microphone; production UI and Blender work deferred. RP-21 is kept, not weakened, and does not replace P2's connected-path exit gate. One sealed, playable development candidate (standalone, AU, VST3) for the owner's audition; technical qualification is not musical acceptance.
 
 **Not measured by this audit:** the delay with Wyrd's core feeding it (not used in ROOM); anything heard.
 
