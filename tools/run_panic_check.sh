@@ -5,9 +5,9 @@
 # use 8765), points the plug-in's stations at it (WILDBAND_TEST_STATIONS), maps a MIDI controller to RECEIVE
 # (WILDBAND_TEST_RECEIVE_CC: a mapping, not an activation), and runs
 #   tools/run_panic_check.sh [build-dir] [PX-NN ...]
-#       the in-process check: PX-01..PX-06, PX-09, PX-10, or the groups named
+#       the in-process check: PX-01..PX-06, PX-09, PI-01..PI-05, PI-07, PI-08, or the groups named
 #   tools/run_panic_check.sh --hosted VST3-BUNDLE AU-BUNDLE [build-dir]
-#       the hosted check, PX-07, on these bundles (the built ones, or a candidate's), loaded in process; the AU is
+#       the hosted check, PX-07 and PI-06, on these bundles (the built ones, or a candidate's), loaded in process; the AU is
 #       registered for this process only, so nothing installed is needed or touched
 set -e
 cd "$(dirname "$0")/.."

@@ -69,7 +69,7 @@ public:
         {
             instrument.params[kTune] = dialCentre (station, kNumStations);
             wanted = tuned = station;
-            instrument.radio.tune (stations[(size_t) tuned].url);
+            instrument.tuneStation (stations[(size_t) tuned].url, true);
             urlEditor.setText (stations[(size_t) tuned].url, false);
         }
         for (int i = 0; i < kNumParams; ++i)
@@ -128,8 +128,11 @@ public:
         offer (feedbackModes, "FEEDBACK", feedbackModeNames, kNumModes, instrument.decay, "In the sympathetic strings: they ring about 10 s wherever FEEDBACK is, as upstream; or FEEDBACK damps them. The damping is on their output: the strings' own decay is as it was");
         offer (driftModes, "DRIFT", driftModeNames, kNumModes, instrument.drift, "In the resonator: a position that stays; or a movement around a fixed position, DRIFT being how wide and how fast");
         panicButton.setButtonText ("PANIC");
-        panicButton.setTooltip ("Silences the resonators at once");
-        panicButton.onClick = [this] { instrument.panic = true; };
+        panicButton.setTooltip ("Silences everything at once: the radio until a station is chosen, LOCAL until LOCAL is pressed, ROOM until it is turned on again");
+        panicButton.onClick = [this] { panic(); };
+        localButton.setButtonText ("LOCAL");
+        localButton.setTooltip ("Restarts LOCAL after PANIC, from the beginning. PANIC holds it until then; nothing else restarts it");
+        localButton.onClick = [this] { instrument.restartLocal(); };
         for (int i = 0; i < 2; ++i)
         {
             nav[(size_t) i].setTooltip (i == 0 ? "Previous station" : "Next station");
@@ -141,7 +144,7 @@ public:
         setUrl.onClick = [this] { applyUrl(); };
         urlEditor.onReturnKey = [this] { applyUrl(); };
         urlEditor.setTextToShowWhenEmpty ("stream address (http/https, MP3 or AAC)", kText.withAlpha (0.4f));
-        for (auto* c : std::initializer_list<juce::Component*> { &roomButton, &learn, &audioButton, &panicButton, &setUrl, &urlEditor, &dialView, &status, &hint, &patch, &title })
+        for (auto* c : std::initializer_list<juce::Component*> { &roomButton, &learn, &audioButton, &panicButton, &localButton, &setUrl, &urlEditor, &dialView, &status, &hint, &patch, &title })
             addAndMakeVisible (c);
         title.setText ("WILDBAND  P0", juce::dontSendNotification);
         title.setTooltip ("Build " WILDBAND_BUILD_COMMIT "\nSettings profile: " + settingsProfile + "  (WILDBAND-" + settingsProfile + ".settings)");
@@ -232,6 +235,8 @@ public:
         title.setBounds (top.removeFromLeft (170));
         panicButton.setBounds (top.removeFromRight (70));
         top.removeFromRight (6);
+        localButton.setBounds (top.removeFromRight (60));
+        top.removeFromRight (6);
         audioButton.setBounds (top.removeFromRight (80));
         top.removeFromRight (6);
         models.setBounds (top.removeFromRight (190));
@@ -290,6 +295,8 @@ private:
     // ---- periodic UI work: follow MIDI, drive the tuner, show state. Nothing here touches the audio thread.
     void timerCallback() override
     {
+        if (instrument.panicPending.exchange (false)) panic();      // CC 120, on the MIDI thread: before any station request
+        localButton.setEnabled (instrument.localHeld());
         pollRoom();
         if (++ticks == 4 && snapshotPath.isNotEmpty())   // --snapshot=FILE (test aid): draw the UI to a PNG and quit; audio is never opened
         {
@@ -340,7 +347,7 @@ private:
         const auto d = dial (instrument.params[kTune].load(), kNumStations);
         const auto now = juce::Time::getMillisecondCounter();
         if (d.station != wanted) { wanted = d.station; wantedSince = now; }
-        if (wanted != tuned && now - wantedSince > 250) { tuned = wanted; instrument.radio.tune (stations[(size_t) tuned].url); urlEditor.setText (stations[(size_t) tuned].url, false); settingsDirty = true; }
+        if (wanted != tuned && now - wantedSince > 250 && instrument.tuneStation (stations[(size_t) wanted].url, false)) { tuned = wanted; urlEditor.setText (stations[(size_t) tuned].url, false); settingsDirty = true; }
 
         // PREVIOUS / NEXT / presets from MIDI (the buttons and the dial strip call selectStation directly)
         if (const int steps = instrument.navSteps.exchange (0); steps != 0) selectStation (((tuned + steps) % kNumStations + kNumStations) % kNumStations);
@@ -377,7 +384,7 @@ private:
             juce::String h;
             if (learn.getToggleState()) h = "Touch a knob on screen, then move a control on your controller.";
             else if (patch.graph.cableInto (kResAudioIn) < 0) h = "Nothing is patched into RESONATOR IN: drag a cable from an AUDIO output.";
-            else if (patch.graph.cableInto (kResAudioIn) == kLocalAudioOut) h = "LOCAL TEST SOURCE is playing. It is not live radio.";
+            else if (patch.graph.cableInto (kResAudioIn) == kLocalAudioOut) h = instrument.localHeld() ? "PANIC holds LOCAL: press LOCAL to restart it." : "LOCAL is playing. It is not live radio.";
             else if (roomMessage.isNotEmpty()) h = roomMessage;
             else h = "MIDI: " + juce::String (midiInputs) + " input(s), " + juce::String (instrument.midiEvents.load()) + " events";
             hint.setText (h, juce::dontSendNotification);
@@ -434,7 +441,7 @@ private:
     {
         instrument.params[kTune] = dialCentre (slot, kNumStations);
         wanted = tuned = slot;
-        instrument.radio.tune (stations[(size_t) slot].url);
+        instrument.tuneStation (stations[(size_t) slot].url, true);
         urlEditor.setText (stations[(size_t) slot].url, false);
         settingsDirty = true;
     }
@@ -444,6 +451,13 @@ private:
         selectStation (slot);
     }
 
+    /** PANIC (docs/p1/PANIC-INSTRUMENT.md, IR7): everything silent, each source held until its own gesture; ROOM off. */
+    void panic()
+    {
+        instrument.panicStandalone();
+        roomButton.setToggleState (false, juce::dontSendNotification);
+        setRoom (false);
+    }
     void flash (const juce::String& m) { hint.setText (m, juce::dontSendNotification); flashUntil = juce::Time::getMillisecondCounter() + 3000; }
 
     void applyUrl()
@@ -451,7 +465,7 @@ private:
         const auto url = urlEditor.getText().trim();
         if (! (url.startsWithIgnoreCase ("http://") || url.startsWithIgnoreCase ("https://"))) return flash ("A stream address starts with http:// or https://");
         stations[(size_t) tuned] = { juce::URL (url).getDomain(), url };
-        instrument.radio.tune (url);
+        instrument.tuneStation (url, true);
         settingsDirty = true;
     }
 
@@ -466,6 +480,7 @@ private:
         roomMessage.clear();
         roomDevice.clear();
         if (! on) return;
+        instrument.roomHeld = false;        // ROOM's own gesture ends PANIC's hold on it
 
         const auto helper = juce::File::getSpecialLocation (juce::File::currentApplicationFile).getSiblingFile ("WILDBAND Room.app");   // beside this app, not inside it
         roomSocket = std::make_unique<juce::DatagramSocket>();
@@ -662,7 +677,7 @@ private:
         // "cables" stays in P0's format so both builds can share one settings file; depths live under their own key
         if (p.containsKey ("cables")) patch.graph = loadPatch (p.getValue ("cables").toStdString(), p.getValue ("cableDepths").toStdString());
         wanted = tuned = dial (instrument.params[kTune].load(), kNumStations).station;
-        instrument.radio.tune (stations[(size_t) tuned].url);
+        instrument.tuneStation (stations[(size_t) tuned].url, true);
         urlEditor.setText (stations[(size_t) tuned].url, false);
     }
 
@@ -782,7 +797,7 @@ private:
     std::array<juce::Label, kNumParams> names;
     std::array<juce::TextButton, 3> modes;
     juce::ToggleButton roomButton, learn;
-    juce::TextButton audioButton, panicButton, setUrl;
+    juce::TextButton audioButton, panicButton, localButton, setUrl;
     juce::ComboBox models, places, feedbackModes, driftModes;
     std::array<juce::TextButton, 2> nav;
     juce::TextEditor urlEditor;

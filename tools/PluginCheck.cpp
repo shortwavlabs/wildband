@@ -835,6 +835,74 @@ void mapCompat (juce::AudioPluginFormatManager& fm, const juce::String& newer, c
     check (back == numbered.joinIntoString (" "), "MC-04 the older build reads it and writes back the same map in format 1, nothing reinterpreted (" + back.substring (0, 60) + "...)");
     check (ox != nullptr && ! ox->hasAttribute ("midiTargets"), "MC-04 and its state has no midiTargets, so a map it re-saves is the one a newer build reads back");
 }
+// ---- PI-06 (docs/p1/PANIC-INSTRUMENT.md): CC 120 with LOCAL patched into IN, through the bundles as built ---------------
+/** The plug-in's own state inside a hosted one: JUCE's VST3PluginState (IComponent, base64), or the AU's class info (jucePluginState). */
+std::unique_ptr<juce::XmlElement> stateOf (const juce::String& format, const juce::MemoryBlock& hosted)
+{
+    if (format == "VST3") return wildbandOf (hosted);
+    const auto data = CFDataCreate (nullptr, static_cast<const UInt8*> (hosted.getData()), (CFIndex) hosted.getSize());
+    const auto dict = (CFDictionaryRef) CFPropertyListCreateWithData (nullptr, data, kCFPropertyListImmutable, nullptr, nullptr);
+    const auto inner = dict != nullptr ? (CFDataRef) CFDictionaryGetValue (dict, CFSTR ("jucePluginState")) : nullptr;
+    return inner != nullptr ? juce::AudioProcessor::getXmlFromBinary (CFDataGetBytePtr (inner), (int) CFDataGetLength (inner)) : nullptr;
+}
+juce::MemoryBlock withState (const juce::String& format, const juce::MemoryBlock& hosted, const juce::XmlElement& x)
+{
+    if (format == "VST3") return withWildband (hosted, x);
+    juce::MemoryBlock inner, out;
+    juce::AudioProcessor::copyXmlToBinary (x, inner);
+    const auto data = CFDataCreate (nullptr, static_cast<const UInt8*> (hosted.getData()), (CFIndex) hosted.getSize());
+    const auto dict = (CFMutableDictionaryRef) CFPropertyListCreateWithData (nullptr, data, kCFPropertyListMutableContainers, nullptr, nullptr);
+    if (dict == nullptr) return {};
+    CFDictionarySetValue (dict, CFSTR ("jucePluginState"), CFDataCreate (nullptr, static_cast<const UInt8*> (inner.getData()), (CFIndex) inner.getSize()));
+    const auto bytes = CFPropertyListCreateData (nullptr, dict, kCFPropertyListBinaryFormat_v1_0, 0, nullptr);
+    out.replaceAll (CFDataGetBytePtr (bytes), (size_t) CFDataGetLength (bytes));
+    return out;
+}
+void panicLocalHosted (juce::AudioPluginFormatManager& fm, const juce::String& format, const juce::String& id)
+{
+    const double fs = 48000.0;
+    const int block = 64;
+    wildband::Graph g = wildband::Graph::defaultPatch();
+    g.disconnect (wildband::kRadioAudioOut, wildband::kResAudioIn);
+    g.connect (wildband::kLocalAudioOut, wildband::kResAudioIn);
+    int sounded = 0;
+    for (int m = 0; m < wildband::kNumModels; ++m)
+    {
+        const juce::String what = "PI-06 " + format + " 48.0 kHz / 64, LOCAL into IN, " + wildband::modelNames[m] + ", CC 120";
+        auto p = load (fm, format, id, fs, block);
+        if (p == nullptr) { check (false, what + ": the bundle loads"); return; }
+        p->prepareToPlay (fs, block);
+        juce::MemoryBlock s0;
+        p->getStateInformation (s0);
+        auto x = stateOf (format, s0);
+        if (x == nullptr) { check (false, what + ": the hosted state holds a WILDBAND state"); return; }
+        x->setAttribute ("patch", juce::String (wildband::savePatch (g, true)));
+        x->setAttribute ("model", m);
+        const auto in = withState (format, s0, *x);
+        p->setStateInformation (in.getData(), (int) in.getSize());
+        if (! sounding (*p, fs, block, 3.0)) { check (false, what + ": INCONCLUSIVE, LOCAL not heard within 3 s"); continue; }
+        play (*p, fs, block, 1.0);
+        juce::MidiBuffer cc;
+        cc.addEvent (juce::MidiMessage::allSoundOff (1), block - 1);       // on the block's last sample: the whole block must be silent
+        std::vector<float> out;
+        play (*p, fs, block, 4.0, cc, &out);
+        int64_t first = 0, then = 0;
+        float peak = 0;
+        double lastMs = -1;
+        for (size_t k = 0; k < out.size(); ++k)
+            if (out[k] != 0.0f)
+            {
+                ((double) k < fs ? first : then) += 1;
+                peak = std::max (peak, out[k]);
+                lastMs = 1000.0 * (double) k / fs;
+            }
+        sounded += first + then > 0;
+        check (first + then == 0, what + ": 1 s from the CC 120 block " + juce::String (first) + " non-zero samples, the 3 s after it " + juce::String (then)
+                                  + (first + then == 0 ? juce::String() : ", peak " + juce::String (peak, 5) + ", the last at " + juce::String (lastMs, 1) + " ms"));
+        p->releaseResources();
+    }
+    std::printf ("PI-06 %s: %d of %d cases not silent\n", format.toRawUTF8(), sounded, wildband::kNumModels);
+}
 } // namespace
 
 int main (int argc, char** argv)
@@ -917,10 +985,10 @@ int main (int argc, char** argv)
     if (log.isNotEmpty())
     {
         serverLog = juce::File (log);
-        if (panicOnly)      // PX-07: CC 120 through the bundles given (docs/p1/PANIC-FIX.md)
+        if (panicOnly)      // PX-07 and PI-06: CC 120 through the bundles given (docs/p1/PANIC-FIX.md, PANIC-INSTRUMENT.md)
         {
             for (const auto& [format, fid] : { std::pair<juce::String, juce::String> { "VST3", vst3 }, { "AudioUnit", au } })
-                if (fid.isNotEmpty()) panicHosted (fm, format, fid);
+                if (fid.isNotEmpty()) { panicHosted (fm, format, fid); panicLocalHosted (fm, format, fid); }
             std::printf ("%d checks, %d failed\n", checks, failures);
             return failures;
         }

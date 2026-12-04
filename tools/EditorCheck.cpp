@@ -128,7 +128,7 @@ int main (int argc, char** argv)
     std::printf ("UI-01 the interface\n");
     check (e->getWidth() == 980 && e->getHeight() == 672, "the editor is " + juce::String (e->getWidth()) + " x " + juce::String (e->getHeight()) + " (980 x 672, the standalone's)");
     std::vector<std::pair<juce::String, juce::Component*>> controls = {
-        { "title", &e->title }, { "status", &e->status }, { "MODEL", &e->models }, { "PANIC", &e->panicButton }, { "DISSOLVE", &e->places }, { "FEEDBACK mode", &e->feedbackModes },
+        { "title", &e->title }, { "status", &e->status }, { "MODEL", &e->models }, { "PANIC", &e->panicButton }, { "LOCAL", &e->localButton }, { "DISSOLVE", &e->places }, { "FEEDBACK mode", &e->feedbackModes },
         { "DRIFT mode", &e->driftModes }, { "<", &e->nav[0] }, { "dial", &e->dialView }, { ">", &e->nav[1] }, { "RECEIVE", &e->receive }, { "RECEIVE LEARN", &e->receiveLearn },
         { "RECEIVE mapping", &e->receiveMapping }, { "absent note", &e->absent }, { "ENGINE", &e->modes[0] }, { "DRY", &e->modes[1] }, { "REFERENCE", &e->modes[2] },
         { "MIDI LEARN", &e->learn }, { "hint", &e->hint }, { "patch bay", &e->patch } };
@@ -234,6 +234,20 @@ int main (int argc, char** argv)
         mouse.click (mouse.at (e->receiveLearn));
         check (p.learningReceive(), "RECEIVE's LEARN arms its MIDI mapping");
         p.mapping.restore (-1, -1);
+    }
+    {   // LOCAL's button (docs/p1/PANIC-INSTRUMENT.md, IR4): the PANIC above holds LOCAL and enables it; pressed, LOCAL restarts
+        // on the next block and the button greys out again. Added with #48's qualification, after its implementation.
+        pump (150);
+        const bool held = p.instrument.localHeld() && e->localButton.isEnabled();
+        mouse.click (mouse.at (e->localButton));
+        const bool asked = p.instrument.localState.load() == Instrument::kLocalRestart;
+        juce::MidiBuffer none;
+        juce::AudioBuffer<float> b (2, 512);
+        p.processBlock (b, none);
+        pump (150);
+        check (held && asked && ! p.instrument.localHeld() && ! e->localButton.isEnabled(),
+               "PANIC by mouse holds LOCAL and enables its button; LOCAL by mouse restarts it on the next block, and the button greys out (held " + juce::String ((int) held) + ", asked " + juce::String ((int) asked) + ")");
+        snap (*e, "2b-local.png");
     }
 
     // ---- UI-03: the host's side

@@ -75,7 +75,7 @@ public:
     {
         const juce::ScopedLock sl (receiverLock);     // one step for the timer, which counts hushes under this lock
         instrument.radio.hush();        // silent from now on, until this PANIC's own revocation has stopped the radio (docs/p1/PANIC-FIX.md)
-        instrument.panic = true;        // the engine silences itself on the next audio block
+        instrument.requestPanic();      // LOCAL and ROOM held, and the engine silences itself on the next audio block
         const int hushes = instrument.radio.hushCount();
         revoke();
         instrument.radio.unhush (hushes);
@@ -163,7 +163,7 @@ public:
         if (panicSeen)                  // CC 120: silent from this block's first sample, whenever the timer revokes. Hushed AFTER
         {                               // publishing, so a hush the timer counts always has its PANIC published (docs/p1/PANIC-FIX.md)
             instrument.radio.hush();
-            instrument.panic = true;
+            instrument.requestPanic();
         }
         instrument.renderForHost (buffer.getArrayOfWritePointers(), buffer.getNumChannels(), buffer.getNumSamples());
         offlineNow.store (offline, std::memory_order_relaxed);      // before the time below: whoever sees this block's time sees its flag too
@@ -523,6 +523,9 @@ public:
         panicButton.setButtonText ("PANIC");
         panicButton.setTooltip ("Silences everything at once and turns RECEIVE off");
         panicButton.onClick = [this] { owner.panic(); };
+        localButton.setButtonText ("LOCAL");
+        localButton.setTooltip ("Restarts LOCAL after PANIC, from the beginning. PANIC holds it until then; nothing else restarts it");
+        localButton.onClick = [this] { owner.instrument.restartLocal(); };
         for (int i = 0; i < 2; ++i)
         {
             nav[(size_t) i].setTooltip (i == 0 ? "Previous station (moves TUNE)" : "Next station (moves TUNE)");
@@ -546,7 +549,7 @@ public:
         absent.setColour (juce::Label::textColourId, ui::kText.withAlpha (0.5f));
         absent.setJustificationType (juce::Justification::centredRight);
 
-        for (auto* c : std::initializer_list<juce::Component*> { &learn, &models, &panicButton, &dialView, &status, &hint, &patch, &title, &receive, &receiveLearn, &receiveMapping, &absent })
+        for (auto* c : std::initializer_list<juce::Component*> { &learn, &models, &panicButton, &localButton, &dialView, &status, &hint, &patch, &title, &receive, &receiveLearn, &receiveMapping, &absent })
             addAndMakeVisible (c);
         title.setText ("WILDBAND  " WILDBAND_BUILD_SHORT, juce::dontSendNotification);
         title.setTooltip ("Build " WILDBAND_BUILD_COMMIT ". Prototype interface (docs/p1/PLUGIN-UI.md), not the instrument's design.");
@@ -617,6 +620,8 @@ private:
         auto top = area.removeFromTop (30);
         title.setBounds (top.removeFromLeft (250));
         panicButton.setBounds (top.removeFromRight (70));
+        top.removeFromRight (6);
+        localButton.setBounds (top.removeFromRight (60));
         top.removeFromRight (6);
         models.setBounds (top.removeFromRight (190));
         status.setBounds (top.reduced (8, 0));
@@ -753,13 +758,14 @@ private:
             showDepthFor (-1);
         }
         patch.repaint();
+        localButton.setEnabled (in.localHeld());
 
         if (juce::Time::getMillisecondCounter() > flashUntil)
         {
             juce::String h;
             if (learn.getToggleState()) h = "Touch a knob, < >, or a station, then move a control on your MIDI controller.";
             else if (patch.graph.cableInto (kResAudioIn) < 0) h = "Nothing is patched into RESONATOR IN: drag a cable from an AUDIO output.";
-            else if (patch.graph.cableInto (kResAudioIn) == kLocalAudioOut) h = "LOCAL TEST SOURCE is playing. It is not live radio.";
+            else if (patch.graph.cableInto (kResAudioIn) == kLocalAudioOut) h = in.localHeld() ? "PANIC holds LOCAL: press LOCAL to restart it." : "LOCAL is playing. It is not live radio.";
             else h = "Prototype interface. The ten knobs, TUNE and MODEL are host parameters; ROOM's sockets are neutral in the plug-in.";
             hint.setText (h, juce::dontSendNotification);
         }
@@ -773,7 +779,7 @@ private:
     std::array<std::unique_ptr<juce::SliderParameterAttachment>, kNumParams> attachments;     // after the knobs: destroyed first
     std::array<juce::TextButton, 3> modes;
     juce::ToggleButton learn;
-    juce::TextButton panicButton, receive, receiveLearn;
+    juce::TextButton panicButton, localButton, receive, receiveLearn;
     juce::ComboBox models, places, feedbackModes, driftModes;
     std::unique_ptr<juce::ComboBoxParameterAttachment> modelAttachment;
     std::array<juce::TextButton, 2> nav;
