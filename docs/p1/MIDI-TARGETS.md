@@ -3,6 +3,8 @@
 **Status:** registered 2026-12-03, before any code.
 - **The owner's direction (same day):** GC-2 of [GLUE.md](../p2/GLUE.md) is a prerequisite for adding **any** host parameter, ROOM's included.
 - **Where the rules live:** the [inventory](../PORTS-AND-PARAMETERS.md) carries them for every future parameter.
+- **Implemented the same day,** tests first (tests `cef8d84`, change `aedb8ce`); the negative control and regression are in [the evidence](evidence/midi-targets.txt).
+- **Strict parsing (the owner's review, 2026-12-04):** MT-7 to MT-9 registered below before the change; tests `47c6fe3`, change `1c4effe`; the negative control failed as registered, then MC-01 to MC-10 pass, and the full regression passes on #48's head `00c3999`, which contains it ([evidence](evidence/midi-targets.txt)). Development integration authorized by the owner (2026-12-04). Not installed; no host qualification claimed.
 
 ## The defect, in the source as it is
 
