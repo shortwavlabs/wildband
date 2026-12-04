@@ -1,6 +1,6 @@
 # WILDBAND — P1-R: integration review and merge plan
 
-**Status, 2026-12-01:** host tests done for the AU (Logic) and the VST3 (Live); latency compensation in a host not tested. **The recommendation is in section 8. Not merged; merging needs the owner's explicit authorization.** Record of the work: [P1R-FINAL.md](P1R-FINAL.md); decisions: [OWNER-P1R-REVIEW.md](OWNER-P1R-REVIEW.md).
+**Status, 2026-12-01:** host tests done for the AU (Logic) and the VST3 (Live); latency compensation in a host not tested. **Integrated 2026-12-01, as authorized by the owner** (merge commits, in the order of section 5, at the pinned heads; development integration, not release qualification): `main` is `e713ab0`. **PANIC:** the defect of section 2 is in `main` as integrated. Its correction is implemented in draft PR #40, which is not merged and not qualified in a host. Merge commits and the regression: [evidence/p1r-integration-regression.txt](evidence/p1r-integration-regression.txt). The recommendation that led to it is in section 8. Record of the work: [P1R-FINAL.md](P1R-FINAL.md); decisions: [OWNER-P1R-REVIEW.md](OWNER-P1R-REVIEW.md).
 
 ## 1. Baseline
 
@@ -98,6 +98,8 @@ If #32 is merged after the stack, `main`'s tree after #38 equals #38's head tree
 | Plug-in check on the built AU and VST3; state check; settings check; RECEIVE `--built` | 104, 14, 45, 38 + 52 |
 | `--rp21-gate` (registered set) | 108 lines, 3 failing, line for line as [on record](evidence/rp21-gate-final.txt) (about 50 minutes; can run unattended) |
 | Product source against the candidate | `git diff 9a1bb13 main -- src third_party tools cmake CMakeLists.txt` empty |
+
+**Done, 2026-12-01:** every row as expected: ctest 6 of 6; 1,048 and 568; 104, 14, 45, 38 + 52; the registered RP-21 set identical to the record line for line (108 lines, 3 failing; 38 minutes); the product source identical to `9a1bb13`. **Deviation, disclosed:** `build/` was reused incrementally, not built from nothing. Its inputs are identical to `9a1bb13`'s, whose candidate was built with `--clean-first`. [Record](evidence/p1r-integration-regression.txt).
 
 A build of `main` is **not** the candidate: its build record names another commit, so its bytes differ. The installed plug-ins stay `9a1bb13` until a build of `main` is made a candidate and qualified in its own right.
 

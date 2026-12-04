@@ -55,6 +55,19 @@ The two Bounce in Place files in the project agree: one is all zeros, the other 
 
 **Latency compensation in a host: NOT TESTED in either host.** Headless RP-05 stands (reported and real latency agree, 5 rates). **Proposed:** the host measurement moves into P2's qualification, with the expanded routing and the output stage's latency contract. It is not claimed verified.
 
+
+### The owner's dispositions (2026-12-01, with the merge authorization)
+
+| Finding | Disposition |
+|---|---|
+| Offline bounces and exports give the tail, then silence | Consistent with the RECEIVE contract. Explicit authorization is kept; nothing connects offline. The limitation is documented with the offline-rendering contract ([RECORDING-AND-RENDERING.md](../RECORDING-AND-RENDERING.md)). |
+| Real-time recording | Must be demonstrated in Logic and in Live before release qualification, with the hosts' own routing and resampling, never an internal recorder: **a release gate** (roadmap P5, P7). |
+| MODEL in Live | Recorded. Live interpolates MODEL's automation; stepped automation is the workaround, for the field guide. Whether a VST3 list flag changes it is deferred. |
+| Latency compensation in a host | **Deferred to P2's exit gate, approved, unverified.** |
+| PANIC | A confirmed defect. **A correction is implemented** in its own draft pull request ([#40](https://github.com/shortwavlabs/wildband/pull/40)), and a candidate is prepared from it. Its tests were registered first and failed on this candidate. The correction was revised twice after review. **Not merged, not installed, not qualified in a host:** the integrated `main` and the installed `9a1bb13` still have the defect. The gentle, decaying stop the owner liked is a separate future performance control, not part of PANIC. |
+| RP-21 | The deferral to P2's exit gate, its thresholds and its failures are kept as they are. |
+| The standalone's PANIC | Different by design: it silences the resonators and leaves the radio playing, because it has no RECEIVE. Kept visible for cross-format consistency later (P2's parity); the narrow correction does not change it. |
+
 ### Logic's first results (the owner, 2026-12-01)
 
 Logic Pro 13.0, 48 kHz, 64-sample buffer, Arturia MiniFuse 1; the installed candidate `9a1bb13`. **Build identity: PASS** (the panel showed the candidate's commit). Latency compensation (section 3) and Live (section 2) are still to be done.
