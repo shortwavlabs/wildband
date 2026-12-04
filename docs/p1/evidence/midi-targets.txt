@@ -69,3 +69,42 @@ tuner (the radio path): 28 checks, 0 failed
 
 == Not run here
 The editor check (UI-01..UI-06): no editor code changed. Host qualification: none claimed. Nothing was installed.
+
+== Strict parsing (MT-7..MT-9, MC-07..MC-10), 2026-12-04
+Registered in MIDI-TARGETS.md before the change. Tests 47c6fe3; change 1c4effe. build/ reused incrementally.
+
+Negative control: the tests on 47c6fe3, before the change
+wildband_state_check: 42 checks, 7 failed
+  FAIL  MC-07 malformed words in midiTargets are skipped, the valid ones read: c0=2 c21=4 c22=5 c23=7 c25=9 n61=3 n62=10 (expected c25=9 n62=10)
+  FAIL  MC-07 and in midiMap (format 1): c0=5 c21=6 c26=5 c27=3 c28=3 c31=7 n63=3 (expected c31=7)
+  FAIL  MC-08 CC 120 (PANIC) is never restored as a mapping; CC 121 and note 120 are: c120=3 n120=11 c121=1 (expected n120=11 c121=1)
+  FAIL  MC-08 and in midiMap: c120=3 c121=1 (expected c121=1)
+  FAIL  MC-09 RECEIVE's saved controller and note "x", "y" restore no mapping: 0/0
+  FAIL  MC-09 RECEIVE's saved controller and note "", "" restore no mapping: 0/0
+  FAIL  MC-09 RECEIVE's saved controller and note "07", "060" restore no mapping: 7/60
+  pass  MC-09 RECEIVE on CC 120 restores no mapping: -1/-1
+  pass  MC-09 and a valid pair restores: 64/60
+wildband_settings_check: 46 checks, 1 failed
+  FAIL  MC-10 the standalone's settings: malformed, out-of-range and CC 120 values map nothing; CC 0 and note 0 still map when saved: c0=10 n0=13 c5=7 c7=2 c23=14 c31=11 c120=4 (expected c0=8 n0=12 c23=5 c31=11)
+As registered: MC-07, MC-08 and MC-10 fail; MC-09 fails on its malformed values and passes its CC 120 and valid cases.
+One detail differs from the registered wording ("RECEIVE on CC 0"): the leading-zero pair "07"/"060" was read as
+CC 7 and note 60, not CC 0. It is still a malformed pair restored as a mapping, which is the defect.
+
+After the change, 1c4effe
+wildband_state_check: 42 checks, 0 failed
+  pass  MC-07 malformed words in midiTargets are skipped, the valid ones read: c25=9 n62=10 (expected c25=9 n62=10)
+  pass  MC-07 and in midiMap (format 1): c31=7 (expected c31=7)
+  pass  MC-08 CC 120 (PANIC) is never restored as a mapping; CC 121 and note 120 are: n120=11 c121=1 (expected n120=11 c121=1)
+  pass  MC-08 and in midiMap: c121=1 (expected c121=1)
+  pass  MC-09 RECEIVE's saved controller and note "x", "y" restore no mapping: -1/-1
+  pass  MC-09 RECEIVE's saved controller and note "", "" restore no mapping: -1/-1
+  pass  MC-09 RECEIVE's saved controller and note "07", "060" restore no mapping: -1/-1
+  pass  MC-09 RECEIVE on CC 120 restores no mapping: -1/-1
+  pass  MC-09 and a valid pair restores: 64/60
+wildband_settings_check (tests/fixtures/pre-rings-state/standalone.settings, then MC-10's own file): 46 checks, 0 failed
+  pass  MC-10 the standalone's settings: malformed, out-of-range and CC 120 values map nothing; CC 0 and note 0 still map when saved: c0=8 n0=12 c23=5 c31=11 (expected c0=8 n0=12 c23=5 c31=11)
+
+The full regression was run on #48's head 00c3999, which contains 1c4effe (merged at 21e6e78) with #48's own change
+on top: see panic-instrument.txt, "Full regression on 00c3999". MC-01..MC-10, and MC-04 against the sealed 46a5101
+VST3, pass there. #47's head alone (with #46) was not put through the full regression: main passes through it only
+between the two merges.
