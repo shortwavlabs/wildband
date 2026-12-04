@@ -24,7 +24,7 @@ for d in WILDBAND_artefacts/$R/WILDBAND.app "WILDBAND_artefacts/$R/WILDBAND Room
          wildband_plugin_check_artefacts/$R/wildband_plugin_check wildband_receive_check_artefacts/$R/wildband_receive_check wildband_state_check_artefacts/$R/wildband_state_check \
          wildband_tuner_check_artefacts/$R/wildband_tuner_check wildband_settings_check_artefacts/$R/wildband_settings_check.app wildband_depth_check_artefacts/$R/wildband_depth_check.app \
          wildband_panic_check_artefacts/$R/wildband_panic_check wildband_editor_check_artefacts/$R/wildband_editor_check.app \
-         wildband_tests wildband_rings_tests wildband_room_section_tests; do
+         wildband_tests wildband_rings_tests wildband_room_section_tests wildband_korupt_tests wildband_korupt_integration_tests; do
     mkdir -p "$DEST/build/$(dirname "$d")"
     ditto "build/$d" "$DEST/build/$d"
 done
@@ -32,6 +32,8 @@ ditto tests/fixtures "$DEST/tests/fixtures"
 cp tools/run_plugin_lifecycle_check.sh tools/run_tuner_check.sh tools/run_panic_check.sh tools/run_editor_check.sh tools/panic_interleavings.py tools/stream_test_server.py tools/installed_identity.sh tools/latency_onsets.py "$DEST/tools/"
 cp docs/p1/LOGIC-OWNER-CHECKLIST.md docs/p1/PANIC-HOST-TEST.md docs/p1/PLUGIN-UI-HOST-TEST.md "$DEST/"
 [ -f docs/p1/ROOM-AUDITION.md ] && cp docs/p1/ROOM-AUDITION.md "$DEST/"      # ROOM's candidate (docs/p1/ROOM.md)
+[ -f docs/p1/KORUPT-AUDITION.md ] && cp docs/p1/KORUPT-AUDITION.md "$DEST/"      # KORUPT's candidate (docs/p1/KORUPT.md)
+build/wildband_voice_lab "$DEST/renders" korupt-port > /dev/null      # the port's renders, beside the original's preserved ones (KORUPT-AUDITION.md, K15)
 echo "$COMMIT" > "$DEST/COMMIT"
 (cd "$DEST" && find . -type f ! -name SHA256SUMS ! -name .DS_Store | LC_ALL=C sort | tr '\n' '\0' | xargs -0 shasum -a 256 > SHA256SUMS && shasum -a 256 -c --quiet SHA256SUMS)
 echo "candidate $COMMIT in $DEST, $(wc -l < "$DEST/SHA256SUMS" | tr -d ' ') files"
