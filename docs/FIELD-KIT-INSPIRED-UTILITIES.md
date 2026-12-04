@@ -23,8 +23,9 @@ WILDBAND uses live radio and local/remote environment signals to drive performan
 | Internal headroom | Four full channels do not clip inside the mixer; the output's safety clip is a last protection, not the mixer's gain structure |
 | Anti-click routing | Plugging, pulling and level jumps make no step |
 | PANIC | Clears every path, sends and returns included |
+| Master compressor | GLUE follows the mixer, before the output's safety clip: one knob, 0 % true bypass (owner, 2026-12-03; [requirements](p2/GLUE.md)) |
 
-To settle at its own design review: port and parameter IDs, level law, one or two auxiliary paths, mono or stereo channels, what the mixer's output is normalled to (Rings' input, DISSOLVE, ROOM). Nothing of it starts before P1-R's qualification.
+To settle at its own design review: port and parameter IDs, level law, one or two auxiliary paths, mono or stereo channels, what the mixer's output is normalled to (Rings' input, DISSOLVE, ROOM); where LEVEL, the sends and those normals sit relative to GLUE. Nothing of it starts before P1-R's qualification.
 
 **Reference concept:** Field Kit mixer and auxiliary sends.
 

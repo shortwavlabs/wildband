@@ -4,16 +4,16 @@ One list, kept through development (owner, 2026-12-01): a change that adds, remo
 
 ## What every entry records (owner, 2026-12-01)
 
-Existing and future modules alike. An entry is complete when it states: a **stable identifier** (never renamed or reused) and the **module** that owns it; the **signal type** (audio, CV, gate/trigger) and **direction**; for a parameter, its **range and default**; **modulation polarity** and the **combination rule** when several sources meet (with bipolar depth per cable and fan-out of outputs); **smoothing and clamping**; the **modulation rates** it supports; the **audio channel configuration**; whether it is **saved** and whether a host may **automate** it; and what it is **normalled** to. Discrete musical actions have trigger inputs where they mean something. Network authorization, permissions and safety-critical configuration are never open to unrestricted modulation. The tables below are today's entries; the columns grow with them at the control-contract review.
+Existing and future modules alike. An entry is complete when it states: a **stable identifier** (never renamed or reused) and the **module** that owns it; the **signal type** (audio, CV, gate/trigger) and **direction**; for a parameter, its **range and default**, its **migration default** (what a state saved without it restores) and its **host order**; **modulation polarity** and the **combination rule** when several sources meet (with bipolar depth per cable and fan-out of outputs); **smoothing and clamping**; the **modulation rates** it supports; the **audio channel configuration**; whether it is **saved** and whether a host may **automate** it; and what it is **normalled** to. Discrete musical actions have trigger inputs where they mean something. Network authorization, permissions and safety-critical configuration are never open to unrestricted modulation. The tables below are today's entries; the columns grow with them at the control-contract review.
 
 ## Ports (`src/Patch.h`)
 
-IDs are what saved patches store: never renamed. Types: audio, CV. CV is unipolar, 0 to 1, bounded and smoothed by its source. An input takes one cable; outputs fan out. **No gate/trigger type yet.** The plug-ins have no patch bay: they play the default patch.
+IDs are what saved patches store: never renamed. Types: audio, CV. CV is unipolar, 0 to 1, bounded and smoothed by its source. An input takes one cable; outputs fan out. **No gate/trigger type yet.** Since #43 the plug-ins have the patch bay too (ROOM's sockets neutral there; [PLUGIN-UI.md](p1/PLUGIN-UI.md)).
 
 | ID | Label | Direction, type | Meaning | Default cable |
 |---|---|---|---|---|
 | `radio.audio_out` | RADIO AUDIO | out, audio, stereo | The station, detuned; tuner static while it is being fetched | to `resonator.audio_in` |
-| `local.audio_out` | LOCAL AUDIO | out, audio, mono | The local test source, labelled as such | — |
+| `local.audio_out` | LOCAL AUDIO | out, audio, mono | LOCAL, WILDBAND's internal generative source (owner, 2026-12-03); the code still labels it a test source | — |
 | `radio.level_out` | RADIO LEVEL | out, CV | Slow level, −50 to −10 dBFS | to TONE and DRIFT, depth 1 |
 | `radio.activity_out` | RADIO HITS | out, CV | Transient activity | to STRIKE, depth 1 |
 | `room.level_out`, `room.activity_out`, `room.brightness_out` | ROOM (to be EARSHOT) LEVEL, HITS, BRIGHT | out, CV | Microphone features; 0 when off, denied or stale (1.5 s) | to FEEDBACK, PITCH, SHAPE, depth 1 |
@@ -39,6 +39,13 @@ Depth × COUPLE × source, depth −1 to +1 per cable, smoothed over 20 ms; eval
 | FEEDBACK | Damping +0.3 | Regeneration +0.3 | 0 to 1; 0.95 |
 
 ## Parameters (the host's eleven; IDs and order frozen)
+
+**Adding a host parameter (owner, 2026-12-03; [GLUE.md](p2/GLUE.md), GC-1 to GC-4).** These apply to every module, ROOM first:
+- **Saved MIDI targets are stable first (GC-2).** The plug-in's `midiMap` stores target numbers, and PREVIOUS, NEXT and the stations are numbered after the parameters, so any new parameter would re-point them. They are replaced by stable semantic identifiers, or an explicitly versioned migration, before any parameter is added. Existing knob, navigation and station mappings keep their meaning, and an older build never reinterprets a newer mapping as an unrelated action.
+- **Appended last (GC-1):** after every parameter established at the time, with a version hint above every hint shipped. No position or hint is reserved in advance.
+- **An explicit migration default (GC-3):** restoring a state saved without the parameter sets it to that default, even in an instance set otherwise.
+- **Both directions between versions (GC-4):** an older build ignores what it does not know.
+
 
 | ID | Range, default | What it is | Modulation input |
 |---|---|---|---|
@@ -84,6 +91,26 @@ Two instances of one implementation, derived from Tapestry's Drift; nothing shar
 | `drift_X.reseed_in` | in, trigger | A new trajectory, rate limited *(proposed; the source has none)* |
 
 Open: bipolar outputs need the CV type to carry sign (today's is unipolar, 0 to 1); which rate it is evaluated at; one generator modulating the other, and itself only through a delayed, bounded path; how a seed is saved so that a session comes back as it was; what reset, PANIC and an offline bounce do to the trajectory. Parameters (SPEED, RANGE, OFFSET, MIX, per instance): ranges and laws after the Vult audit. Excluded: nothing of it reaches RECEIVE, permissions or the output protections.
+
+## Planned: GLUE (owner-approved, 2026-12-03; built with the mixer; *proposed IDs*, final when built)
+
+The master bus compressor after the four-channel mixer ([requirements](p2/GLUE.md)). One knob; nothing else is user-facing.
+
+| Field | GLUE |
+|---|---|
+| Identifiers, module | Parameter `glue`; CV input `glue.amount_cv_in` (label GLUE); module GLUE. Never renamed after they are built |
+| Signal | Stereo audio in from the mixer, stereo out to the output stage (safety clip). No audio sockets: a fixed place on the master path |
+| Range, default | 0–1 (0 to 100 %), default **0, true bypass**; migration default 0, for states saved without it (GC-3) |
+| Modulation | One destination; bipolar depth per cable; the amount is the knob plus the connections, clamped to 0–1 once |
+| Combination | As every destination at the P2 review (several connections add); whether COUPLE scales it is open |
+| Smoothing, clamping | Smoothed at the destination (no step from a knob, a cable or a CV jump); clamped to 0–1 |
+| Rates | Control rate, as the other destinations; audio-rate CV is not declared |
+| Channels | Linked stereo: one gain for both channels |
+| Saved, automated | Saved with the project (plug-in state, standalone settings); host-automatable; MIDI-learnable |
+| Host order | Appended after every host parameter established when it is built, with a version hint above every hint shipped by then; no position reserved (GC-1). Added only after saved MIDI targets are stable (GC-2) |
+| Normalled | Always in the path; at 0 % it is bypassed exactly |
+| Indicator | Gain reduction, read-only; not a modulation source (not requested) |
+| Not for modulation | Its bypass at 0 % stays exact; it never replaces or moves the output's protections |
 
 ## Against the requirements, today
 
