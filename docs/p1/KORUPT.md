@@ -69,7 +69,7 @@
 | KQ-11 | **RP-21, Korupt alone (E):** the criterion and the amended method as registered (½ s of silence first, M1 to M4, both outputs where there are two, 20 Hz to 19.5 kHz). Korupt is fed RP-21's registered set (Rings' output as converted, and the same without alias and image), with the corrections the candidate will have | **−90 dB at default drive, −80 dB at the maximum reachable drive** (unchanged). The drives are registered before any run |
 | KQ-12 | **RP-21, connected:** in the place KD2 chooses, the same criterion and method | As KQ-11 |
 
-**Stated before any RP-21 run.** RP-21's product is the difference between two runs of the same processor. Korupt is driven by edges: an input difference smaller than one sample's timing can move an edge, and with it a whole square. So Korupt may fail RP-21 through that timing sensitivity, however little alias the input carries. If it fails, it is reported as failing. The thresholds do not change. A deferral or a design change is the owner's decision.
+**Stated before any RP-21 run.** RP-21's product is the difference between two runs of the same processor. Korupt is driven by edges: an input difference smaller than one sample's timing can move an edge, and with it a whole square. So Korupt may fail RP-21 through that timing sensitivity, however little alias the input carries. If it fails, it is reported as failing. The thresholds do not change. A deferral or a design change is the owner's decision. *(Corrected for KQ-12, 2026-12-04, before any RP-21 run: in KD2's place the converters' products enter after KORUPT, so KORUPT cannot amplify them there; see §7, "RP-21 with KORUPT". The statement stands for KQ-11.)*
 
 ## 5. Decisions (asked 2026-12-04; decided by the owner the same day)
 
@@ -161,6 +161,40 @@ Evidence: [korupt-integration-kr.txt](evidence/korupt-integration-kr.txt) (built
 | KR-12 | **Built; partly checked.** Both shells have KORUPT's panel (ON, ORIGINAL, five knobs with their MIDI LEARN labels, five choices) between the buttons and ROOM; both windows grew from 788 to 838 points (the standalone's minimum from 748 to 798) and the patch bay gave up 50. `wildband_editor_check`: 980 × 838, 80 controls placed, none outside or overlapping, rendered. Its mouse-driven cases, KORUPT's among them, did not run: the screen was locked, so macOS delivered no mouse events, and the cases of before KORUPT failed the same way. To be repeated before the candidate is sealed |
 
 **What this means for the audition.** At its defaults KORUPT is far louder than the radio it replaces: about +9 dB at the output in ENGINE and +17 dB in DRY on the stand-in, and the resonator is driven about 18 dB harder. That is upstream's LEVEL (0.8 → gain 1.40) on a ±1 signal. The candidate keeps upstream's default; the owner judges whether a lower default LEVEL or a trim is wanted (not decided here). The original's matched trim (+0.06 dB) compares the two versions with each other, not KORUPT with the radio.
+
+### RP-21 with KORUPT, KQ-11 and KQ-12: the run, registered (2026-12-04, before any product is measured)
+
+**KQ-11 runs as registered.** Its input set is not amended. In P1, KORUPT is on the excitation (KD2), so nothing converted reaches it and no shell plays KQ-11's configuration; P2's patch field may put KORUPT after the resonator, and this is the line that covers it. A failure is reported as a failure, whatever the class; a deferral is the owner's decision.
+
+**A correction to the expectation, written before the run.** The statement above ("Stated before any RP-21 run") and §7's note say that KORUPT's chaotic loop may amplify the input difference. That holds for **KQ-11**. For **KQ-12** it does not: RP-21's product is put in where Rings' output leaves its converter (the test tap in `RingsPath.h`), which is after KORUPT in KD2's place. KORUPT's input is the radio or LOCAL, the cable into IN and the tuner static, and the control voltages that reach the excitation come from the radio's followers and the room's inputs, none from the resonator. So in KQ-12 KORUPT cannot amplify the product: it changes what drives the resonator and everything after it. This premise is **checked in every case, not assumed**: Rings' own output must be identical, sample for sample, in each run and its reference.
+
+**Drives.**
+| | Default drive (limit −90 dB) | Maximum reachable drive (limit −80 dB) |
+|---|---|---|
+| KQ-11, KORUPT alone | Rings' output at half; KORUPT at its defaults (LEVEL 0.8, SQUARE 0.7, OSC 0.7, SUB 0.7, RATE 0.35; x1, every cycle, /2, the input, glide) | Rings' output normalised to −6 dBFS RMS (the most of the voice, as DISSOLVE's and ROOM's lines); KORUPT's five knobs at 1, its choices as at the default |
+| KQ-12, connected | RP-21's default drive (each harness's), KORUPT at its defaults | RP-21's maximum (LEVEL 1.0, FEEDBACK 0.8 and up, every radio control cabled, as each harness has it), KORUPT's five knobs at 1 |
+
+Both corrected (C1 to C3), as KORUPT plays when it is turned on. KQ-11 puts one KORUPT on each of Rings' two outputs (KORUPT has one input and one output). **The levels KORUPT brings** (RP-21's own surveys, `wildband_rings_tests --rp21-korupt-levels`, run before any product; dBFS RMS into the output clip at LEVEL 1.0, as RP-21's registered figures, which the survey with KORUPT off reproduces exactly):
+
+| | KORUPT off (registered) | At its defaults | Knobs at 1 |
+|---|---|---|---|
+| DISSOLVE nowhere | −8.8 | −7.9 | −8.6 |
+| Anywhere | 5.6 | 5.5 | **8.2** (DISSOLVE instead of the resonator) |
+| A model switch while ringing | 6.2 | 5.7 | 6.9 |
+| As played (hits, COUPLE, cables), the resonator in the path | 5.8 | 3.2 | 4.8 |
+| As played, DISSOLVE alone | 11.7 | 13.4 | **16.4** |
+
+So KORUPT raises two of RP-21's maximum reachable drives: the output clip's (6.2 → **8.2**) and the clip at DISSOLVE alone's level (11.7 → **16.4**). As played with the resonator in the path it stays under its figure (4.8 against 5.8). The registered isolated clip lines were qualified below the new figures, so **KQ-12 adds the registered isolated set at 8.2 and at 16.4 dBFS RMS into the clip** (the second, like the registered 11.7 line, is production in level and synthetic in signal: with DISSOLVE alone the resonator rests and nothing is converted). These are the highest figures over the two KORUPT settings surveyed, not over every setting (its programs and vibrato were not surveyed), and knobs at 1 is not the hottest everywhere (with DISSOLVE off, its defaults give 0.7 dB more).
+
+**The voice into ROOM.** By the engine's code (MIX 1, DRY 0: the clip's input is 2 × LEVEL² times the voice ROOM takes; inferred from the code, not measured), the voice into ROOM is 6.0 dB under these figures: up to +0.2 dBFS RMS without KORUPT and +0.9 with it, the resonator in the path (+2.2 with DISSOLVE alone). ROOM alone (RQ-15) was qualified with the voice normalised to −6 dBFS RMS, below both. ROOM in the engine, at whatever the engine reaches, is in KQ-12's connected lines with ROOM on. ROOM alone is not run again at the higher figure here; that its line stands below what the engine reaches even without KORUPT is a finding for the owner, not a KORUPT result.
+
+**The parts** (`wildband_rings_tests --rp21-korupt`, RP-21's amended method: ½ s of silence first; the settled, onset and output-onset windows; both channels; 20 Hz to 19.5 kHz):
+- **The method:** M1 to M5 and M7 as `--rp21-method` runs them (the measuring code, unchanged); **M1 for KORUPT**: KORUPT alone twice at both drives, and the engine with KORUPT on (ROOM off and on) played twice, at the floor; **M4** (½ s and 1 s of silence) on KQ-11's worst case and on KQ-12's worst connected case (ROOM off and on).
+- **KQ-11:** RP-21's registered isolated set (3 models; notes 41, 60, 72, 90; 64 settings; pink, sweep, impulses, broadcast-like), 44.1, 88.2, 96 and 192 kHz.
+- **KQ-12**, with ROOM off, and with ROOM on (its default drive at the default; its longest decays below the stop at the maximum): connected as played, and as played with hits and cables, DISSOLVE off and half and half, 44.1, 48, 88.2, 96 and 192 kHz; the sustained runs as RQ-15's (half and half; 3 models; notes 41, 60, 78; 2 settings; pink, broadcast-like, tuner static; FEEDBACK 0.55 and 1.0; four rates; settled and what is carried on); and 30 s of input, after and half and half, FEEDBACK 1.0, four rates; the output clip alone at 8.2 and 16.4 dBFS RMS (above). The premise above, counted.
+- **Not run:** the original version (KD1: an audition comparison only, never the default); ROOM holding (RQ-15's own); the sustained set's other places and FEEDBACK 0.8 and 0.9 (RQ-15's reduced set, as for ROOM).
+
+**Thresholds unchanged.** The run is made from a committed, clean tree; its revision and the evidence ([korupt-rp21.txt](evidence/korupt-rp21.txt)) are recorded with the results. A pilot at 44.1 kHz only comes first, for the run's cost; its lines are not results.
 
 ## 8. What the owner's decisions require (registered 2026-12-04, before the code they govern)
 
