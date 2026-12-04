@@ -1,6 +1,14 @@
 # WILDBAND — PANIC for the whole instrument: requirements and regression (registered before the change)
 
 **Status:** registered 2026-12-03, before any code. It builds on [PANIC-FIX.md](PANIC-FIX.md): R1 to R7 stand unchanged, and this adds IR1 to IR8.
+- **Implemented the same day,** tests first:
+  - tests `89e51a7`, change `8d91658`, on `p1/panic-instrument`;
+  - every PI case passes in process and hosted;
+  - the focused regression is in [the evidence](evidence/panic-instrument.txt);
+  - not integrated, not installed, not qualified by the owner.
+- **The negative control on `46a5101`'s PANIC is as registered.**
+  - PI-03 also failed there. That was observed, not registered.
+- **Not run:** the editor check, which needs a real window. The LOCAL button is new in both editors.
 - **The owner's decision:** G1 to G4 of [the qualification record](PLUGIN-UI-OWNER-QUALIFICATION.md) approved, with refinements (2026-12-03).
 - **Timing:** qualified before the next playable candidate, and before ROOM adds any parameter.
 - **Scope:** a focused correction, not a research campaign.
@@ -65,3 +73,8 @@ Every case runs at 48 kHz with a 64-sample block, against the local test station
 - PI-04 and PI-05 have no LOCAL gesture to press on the original. They report that, and fail.
 
 **Not changed:** R1 to R7 and PX-01 to PX-09 stay as registered, and are run again after the change.
+
+**How the tests reach the code** (`tools/PanicCheck.cpp`, `tools/PluginCheck.cpp`):
+- **The instrument's new entry points** (`restartLocal`, `localHeld`, `radioHeld`, `panicStandalone`, `tuneStation`) are reached through requires-expressions. The same source therefore builds against `46a5101`, where the original behaviour runs.
+- **PI-07 calls what the standalone's button, CC 120 and timer call.** The app itself and ROOM's helper are not driven. ROOM's values keep arriving throughout, so the hold is tested while the helper is still sending.
+- **PI-06 places the patch inside the hosted state:** the VST3's `IComponent`, or the AU's `jucePluginState`.
