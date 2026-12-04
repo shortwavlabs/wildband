@@ -47,7 +47,7 @@ int main (int argc, char** argv)
                 check (m.instrument.ccMap[30].load() == Instrument::kActionNext && m.instrument.noteMap[40].load() == Instrument::kActionPreset + 2, who + "CC 30 is NEXT, note 40 is preset 3");
                 check (m.patch.graph.size() == 7, who + juce::String (m.patch.graph.size()) + " cables");
                 juce::String depths;
-                for (int in = kFirstInput; in < kNumPorts; ++in) if (ports[in].type == PortType::CV) depths << juce::roundToInt (100.0f * m.patch.graph.depthInto (in)) << " ";
+                for (int in = kFirstInput; in < kResInputsEnd; ++in) if (ports[in].type == PortType::CV) depths << juce::roundToInt (100.0f * m.patch.graph.depthInto (in)) << " ";
                 check (depths.trim() == "75 50 25 -50 0 -100", who + "depths (PITCH, SHAPE, TONE, STRIKE, DRIFT, FEEDBACK) " + depths.trim());
                 for (int i = 0; i < kNumStations; ++i) check (m.stations[(size_t) i].url == "http://127.0.0.1:8765/" + juce::String (i + 1), who + "station " + juce::String (i + 1));
             }
@@ -115,6 +115,11 @@ int main (int argc, char** argv)
             const juce::String who = juce::String (k.name) + ": ";
             check (i.model.load() == k.model && i.dissolve.load() == k.dissolve && i.decay.load() == k.decay && i.drift.load() == k.drift, who + "model " + juce::String (i.model.load()) + ", DISSOLVE " + juce::String (i.dissolve.load()) + ", FEEDBACK " + juce::String (i.decay.load()) + ", DRIFT " + juce::String (i.drift.load()));
             check (m.places.getSelectedId() == k.dissolve + 1 && m.feedbackModes.getSelectedId() == k.decay + 1 && m.driftModes.getSelectedId() == k.drift + 1, who + "the selectors show it");
+            {   // RM-16: settings from before ROOM open with it off and its nine at their migration defaults
+                int wrong = i.spaceOn.load() != 0 || m.room.on.getToggleState();
+                for (int q = 0; q < kNumSpaceParams; ++q) wrong += ! juce::exactlyEqual (i.space[(size_t) q].load(), spaceParamDefaults[q]) || std::abs (m.room.knobs[(size_t) q].getValue() - spaceParamDefaults[q]) > 1.0e-6;
+                check (wrong == 0, who + "RM-16 ROOM off, its nine at their defaults, as its panel shows (" + juce::String (wrong) + " wrong)");
+            }
             {   // cross-format: the standalone plays the engine's own samples, with the centre, the loop and STRIKE's response that are played, whatever a LAB had saved
                 auto& instrument = m.instrument;
                 instrument.prepareForHost (48000.0, 256);
@@ -160,11 +165,25 @@ int main (int argc, char** argv)
             {
                 m.places.setSelectedId (4, juce::sendNotificationSync); m.feedbackModes.setSelectedId (2, juce::sendNotificationSync); m.driftModes.setSelectedId (2, juce::sendNotificationSync);
                 check (m.settingsDirty, "operating a selector marks the settings for saving");
+                {
+                    MainComponent::AudioSettings dialog (m);      // RM-17: the audio settings name the microphone MIC, never ROOM
+                    check (dialog.label.getText() == "MIC input" && ! dialog.note.getText().contains ("ROOM") && dialog.note.getText().contains ("MIC"),
+                           "RM-17 the audio settings call the microphone's input MIC: \"" + dialog.label.getText() + "\", \"" + dialog.note.getText() + "\"");
+                }
+                m.settingsDirty = false;      // ROOM (RM-16): its switch and a knob operated, a controller mapped to SIZE
+                m.room.on.setToggleState (true, juce::dontSendNotification);
+                m.room.on.onClick();
+                m.room.knobs[kTime].setValue (0.9, juce::sendNotificationSync);
+                m.instrument.ccMap[44] = (int8_t) (Instrument::kSpaceTarget + kSize);
+                check (m.settingsDirty && m.instrument.spaceOn.load() == 1 && juce::exactlyEqual (m.instrument.space[kTime].load(), 0.9f), "RM-16 ROOM's switch and knobs act on the instrument and mark the settings for saving");
                 const_cast<bool&> (m.transient) = false;
                 m.saveSettings();
                 const_cast<bool&> (m.transient) = true;
             }
             check (m.instrument.dissolve.load() == 3 && m.instrument.decay.load() == 1 && m.instrument.drift.load() == 1, round == 0 ? "the selectors act on the instrument" : "and are there again when it opens");
+            if (round == 1)
+                check (m.instrument.spaceOn.load() == 1 && m.room.on.getToggleState() && juce::exactlyEqual (m.instrument.space[kTime].load(), 0.9f) && std::abs (m.room.knobs[kTime].getValue() - 0.9) < 1.0e-6
+                       && m.instrument.ccMap[44].load() == Instrument::kSpaceTarget + kSize, "RM-16 and ROOM on, TIME at 0.9 and CC 44 on SIZE are there again, as its panel shows");
         }
         path.deleteFile();
     }

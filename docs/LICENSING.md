@@ -86,6 +86,7 @@ code and third-party material. **As of this commit:**
 | "Dissolve" voice experiment (`src/Dissolve.h`) | New for WILDBAND, after the TRACE → CLOUD idea described for AFTERIMAGE | AGPL-3.0-only | Shares no code with AFTERIMAGE |
 | Research harness candidates (Korupt, Wyrd, Drift) | `shortwavlabs/vcv-tapestry` (GPL-3.0-or-later, same author); Korupt also uses VCV Rack SDK headers (GPL-3.0-or-later with a plugin exception); Drift and Wyrd use the Vult runtime (MIT, © 2015 Leonardo Laguna Ruiz) | as stated | **Compiled from their own repository when its path is given to CMake; none of their code is in this repository** |
 | Rings resonator DSP and `stmlib` (LAB voice today; the production resonator in P1-R, `docs/p1/RINGS-PRODUCTION-PLAN.md`) | Émilie Gillet, Mutable Instruments — upstream `pichenettes/eurorack` at `f4cfa76`, `stmlib` at `e3bd7c9` | MIT | Fetched by CMake at the pinned commits and compiled unmodified but for one recorded override, `third_party/overrides` (MIT, marked as modified); otherwise not in this repository. `src/RingsVoice.h` is WILDBAND's own adapter around upstream's public interface. Notice in `licenses/Rings-stmlib-MIT.txt` |
+| ROOM's delay and reverb (`src/Room.h`, on ROOM's branch with its code) | **Wyrd**, in `shortwavlabs/vcv-tapestry` at `48517c8`, `src/dsp/wyrd-dsp.h`: `TimeFilterExperiment`, `WyrdAmbientReverb` and the helpers they use. The owner's own code (below) | **AGPL-3.0-only**, by the owner's decision of 2026-12-04; in Tapestry the same code stays GPL-3.0-or-later | Extracted and modified for WILDBAND (below); no Vult code, no Rack SDK code |
 | AI assistance | Claude (Anthropic) | — | Much of this repository's code and documentation was written with AI assistance under the owner's direction; commits carry `Co-Authored-By` trailers. The owner is the copyright holder |
 | Knob image | Rendered with Blender from `assets/blender/knob.py` | AGPL-3.0-only | Placeholder asset |
 | Radio stations | Third-party broadcasters | — | Only public stream addresses are in the source; no audio is stored or distributed. Use of broadcast audio in the contest film needs separate rights |
@@ -100,12 +101,19 @@ code and third-party material. **As of this commit:**
 | Wyrd, Drift | `vcv-tapestry`, generated from the owner's Vult sources (reproduced byte for byte with `vultc` 0.4.15) | GPL-3.0-or-later; Vult runtime MIT | Keep the Vult runtime's MIT notice; keep the `.vult` sources and the exact generator command with the generated files |
 | AU / VST3 wrappers | JUCE; VST3 SDK 3.8.0 (MIT); AudioUnitSDK 1.1.0 (Apache-2.0) | as stated | **Present** on the plugin-proof branch; texts in `licenses/`, rows in the notices |
 
+## ROOM's delay and reverb: provenance (the owner's decision 1, 2026-12-04)
+
+- **Source:** `shortwavlabs/vcv-tapestry` (public) at `48517c80c8adfeb5c53b724c880807466ed10cc0`, file `src/dsp/wyrd-dsp.h`. Used: `TimeFilterExperiment` (the delay), `WyrdAmbientReverb` (the reverb) and the helpers they need (`DcBlocker`, `OnePoleLowpass`, `ControlSmoother`, `DelayAllpass`, `ReverbDelayLine`, `clampf`, `lerpf`, `smoothstep`, `normalizedKnobToFrequency`). Not used: the Vult core (`generated/wyrd_core.h`, which the header includes), `WyrdCoreProcessor`, `StrengthProcessor`, `AgitationGenerator`, `WyrdEngine`, and the VCV module's files.
+- **Authorship, verified again on 2026-12-04:** both commits that touch the file at `48517c8` are the owner's, with no co-author trailer; the file names no other source or author. The automated-agent commits in that repository do not touch it.
+- **Licence:** the owner, as the copyright holder, incorporates these portions into WILDBAND under AGPL-3.0-only. This covers only them: Tapestry's own licence (GPL-3.0-or-later) is not changed, and no third-party code is relicensed by it.
+- **Modifications** (each also listed in `src/Room.h`'s header): extracted without the Vult include; Rack's ±5 V scaling and the colored feedback of Wyrd's core removed; memory sized at `prepare()` for the rate instead of fixed for 384 kHz; coefficients at control rate; the allpasses read with linear interpolation; ROOM's control mapping (AGE, REPEATS, DECAY, SIZE, TIME); the loops' gains remapped to decay below the stop within a bounded time; at the stop, the loops hold what they have losslessly (the delay's tape recirculated unchanged, the reverb's tank undamped), under a ceiling on what they feed back; a DC blocker inside each loop below the stop; the delay's noise gated by its input's activity; delay lines invalidated by a count of samples written (PANIC, CLEAR, reset) and read by age; the `1e-24` offsets removed and small values flushed so that silence reaches zero; two delays, one per channel, for stereo, the reverb fed their mid.
+
 ## Combining GPL-3.0 and AGPL-3.0 code
 
 GPLv3 §13 and AGPLv3 §13 each allow a work under one to be combined with a work under the other; each part stays
 under its own licence, and the AGPL's network clause applies to the combination. So GPL-3.0-or-later files from
 `vcv-tapestry` can live in WILDBAND **as GPL-3.0-or-later files**. As their sole author the owner could also
-relicense them; that is not assumed. (An engineer's reading; see the open questions.)
+relicense them; that is not assumed, except where the owner has decided it: ROOM's delay and reverb (above). (An engineer's reading; see the open questions.)
 
 ## Still open (owner or lawyer)
 

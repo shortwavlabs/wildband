@@ -68,7 +68,7 @@ int main()
     {
         WildbandProcessor p;
         check (choices (p) == "4/0/0", "a new instance: half and half, as upstream, a position (" + choices (p) + ")");
-        check (p.getParameters().size() == kNumParams + 1, "they are not host parameters: " + juce::String (p.getParameters().size()) + " of those, as before");
+        check (p.getParameters().size() == kNumParams + 1 + kNumSpaceParams, "they are not host parameters: " + juce::String (p.getParameters().size()) + " of those (the ten, MODEL, ROOM's nine)");
     }
     struct Old { const char* name; juce::MemoryBlock state; const char* want; int model; };
     const Old olds[] = { { "version 1, before Rings", stateOf (1, {}), "0/0/0", 0 }, { "version 2, with the model", stateOf (2, { { "model", 2 } }), "0/0/0", 2 },
@@ -330,6 +330,84 @@ int main()
                 check (receive (cc, note) == "-1/-1", juce::String ("MC-09 RECEIVE's saved controller and note \"") + cc + "\", \"" + note + "\" restore no mapping: " + receive (cc, note));
             check (receive ("120", "-1") == "-1/-1", "MC-09 RECEIVE on CC 120 restores no mapping: " + receive ("120", "-1"));
             check (receive ("64", "60") == "64/60", "MC-09 and a valid pair restores: " + receive ("64", "60"));
+        }
+    }
+    // ---- ROOM (docs/p1/ROOM.md): its nine host parameters (RM-14), its state (RM-16) and its MIDI targets (RM-15): RQ-12, RQ-13
+    std::printf ("ROOM's parameters, state and MIDI targets\n");
+    {
+        auto room = [] (WildbandProcessor& p) { juce::String s (p.instrument.spaceOn.load()); for (int i = 0; i < kNumSpaceParams; ++i) s << " " << juce::String (p.instrument.space[(size_t) i].load(), 3); return s; };
+        auto hosted = [] (WildbandProcessor& p) { juce::String s; for (int i = 0; i < kNumSpaceParams; ++i) s << " " << juce::String (p.spaceParameter (i).get(), 3); return s; };
+        auto xmlOf = [] (WildbandProcessor& p) { juce::MemoryBlock mb; p.getStateInformation (mb); return juce::AudioProcessor::getXmlFromBinary (mb.getData(), (int) mb.getSize()); };
+        auto restoreXml = [] (WildbandProcessor& p, const juce::XmlElement& x) { juce::MemoryBlock mb; juce::AudioProcessor::copyXmlToBinary (x, mb); p.setStateInformation (mb.getData(), (int) mb.getSize()); };
+        auto moved = [] (int i) { return 0.05f + 0.1f * (float) i; };
+        auto configure = [&] (WildbandProcessor& p) { p.setSpace (true); for (int i = 0; i < kNumSpaceParams; ++i) p.spaceParameter (i).setValueNotifyingHost (moved (i)); };
+        juce::String defaults, configured;
+        for (int i = 0; i < kNumSpaceParams; ++i) { defaults << " " << juce::String (spaceParamDefaults[i], 3); configured << " " << juce::String (moved (i), 3); }
+        {
+            WildbandProcessor p;
+            int wrong = 0;
+            for (int i = 0; i < kNumSpaceParams; ++i)
+            {
+                auto* q = dynamic_cast<juce::AudioParameterFloat*> (p.getParameters()[kNumParams + 1 + i]);
+                wrong += q == nullptr || q->getParameterID() != spaceParamIds[i] || q->getVersionHint() != 3 || q->getName (64) != spaceParamNames[i] || ! juce::exactlyEqual (q->get(), spaceParamDefaults[i]);
+            }
+            check (wrong == 0, "RM-14 the nine after MODEL, in order: IDs space.*, version hint 3, their names and defaults (" + juce::String (wrong) + " wrong)");
+            check (room (p) == "0" + defaults && hosted (p) == defaults, "RM-16 a new instance: ROOM off, the nine at their defaults (" + room (p) + ")");
+        }
+        {
+            WildbandProcessor p, q;
+            configure (p);
+            const auto x = xmlOf (p);
+            restoreXml (q, *x);
+            check (room (q) == "1" + configured && hosted (q) == configured, "RM-16 ROOM on and its nine come back with the state, in the host's parameters too (" + room (q) + ")");
+            check (x->getIntAttribute ("version") == 3 && x->getIntAttribute ("space", -1) == 1 && x->hasAttribute ("space.cutoff") && x->hasAttribute ("space.reverb"), "RM-16 still version 3: space and the nine by ID are attributes");
+        }
+        {
+            WildbandProcessor p;
+            configure (p);
+            const auto old = stateOf (3, { { "model", 1 } });      // as 46a5101 writes it: no ROOM
+            p.setStateInformation (old.getData(), (int) old.getSize());
+            check (room (p) == "0" + defaults && hosted (p) == defaults, "RM-16 a state without ROOM (46a5101's), restored into an instance with ROOM on and its knobs moved: off, the nine at their defaults (" + room (p) + ")");
+        }
+        {
+            WildbandProcessor p, blank;
+            configure (p);
+            auto x = xmlOf (blank);
+            x->setAttribute ("space", 7);
+            x->setAttribute ("space.cutoff", -3.0);
+            x->setAttribute ("space.decay", 5.0);
+            x->setAttribute ("space.age", "nan");
+            x->setAttribute ("space.size", "inf");
+            restoreXml (p, *x);
+            const bool ok = p.instrument.spaceOn.load() == 0 && juce::exactlyEqual (p.instrument.space[kCutoff].load(), 0.0f) && juce::exactlyEqual (p.instrument.space[kDecay].load(), 1.0f)
+                         && std::isfinite (p.instrument.space[kAge].load()) && p.instrument.space[kAge].load() >= 0.0f && p.instrument.space[kAge].load() <= 1.0f && juce::exactlyEqual (p.instrument.space[kSize].load(), 1.0f);
+            check (ok, "RM-16 nonsense (space 7, cutoff -3, decay 5, age nan, size inf) restores ROOM off and every control inside 0..1 (" + room (p) + ")");
+        }
+        {
+            WildbandProcessor p;
+            juce::MidiBuffer m;
+            p.instrument.learnTarget = Instrument::kSpaceTarget + kAge;
+            m.addEvent (juce::MidiMessage::controllerEvent (1, 40, 10), 0);
+            block (p, m);
+            pump (200);
+            const auto x = xmlOf (p);
+            check (p.instrument.ccMap[40].load() == Instrument::kSpaceTarget + kAge && x->getStringAttribute ("midiTargets") == "c40=space.age" && ! x->hasAttribute ("midiMap"),
+                   "RM-15 MIDI learn on AGE: CC 40, saved by its ID, and not in format 1 (midiTargets=\"" + x->getStringAttribute ("midiTargets") + "\", midiMap=\"" + x->getStringAttribute ("midiMap") + "\")");
+            WildbandProcessor q;
+            restoreXml (q, *x);
+            m.clear();
+            m.addEvent (juce::MidiMessage::controllerEvent (1, 40, 127), 0);
+            block (q, m);
+            pump (200);
+            check (q.instrument.ccMap[40].load() == Instrument::kSpaceTarget + kAge && juce::exactlyEqual (q.instrument.space[kAge].load(), 1.0f) && juce::exactlyEqual (q.spaceParameter (kAge).get(), 1.0f),
+                   "RM-15 it comes back with the state; CC 40 at 127 moves AGE to 1, and its host parameter follows (" + juce::String (q.spaceParameter (kAge).get(), 3) + ")");
+            WildbandProcessor r, blank;
+            auto y = xmlOf (blank);
+            y->setAttribute ("midiTargets", "n61=space.age c41=space.reverb c42=space.nothing c43=SPACE.AGE");
+            restoreXml (r, *y);
+            int others = 0;
+            for (int n = 0; n < 128; ++n) others += (n != 41 && r.instrument.ccMap[(size_t) n].load() >= 0) + (r.instrument.noteMap[(size_t) n].load() >= 0);
+            check (r.instrument.ccMap[41].load() == Instrument::kSpaceTarget + kReverb && others == 0, "RM-15 a ROOM knob by note, an unknown space.* name and another spelling are skipped: CC 41 is REVERB and nothing else (" + juce::String (others) + " others)");
         }
     }
     std::printf ("%d checks, %d failed\n", checks, failures);

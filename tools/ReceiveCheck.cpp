@@ -236,8 +236,9 @@ int main()
         wildband::Graph local;
         local.connect (wildband::kLocalAudioOut, wildband::kResAudioIn);
         auto play = [&] (int blocks) { float peak = 0; for (int b = 0; b < blocks; ++b) { r.block ({}); for (int c = 0; c < 2; ++c) peak = std::max (peak, r.audio.getMagnitude (c, 0, 512)); } return peak; };
-        for (int round = 0; round < 3; ++round)      // a tail; a tail with a model switch behind it; a host that resets from its own thread
+        for (int round = 0; round < 4; ++round)      // a tail; a tail with a model switch behind it; a host that resets from its own thread; ROOM holding (docs/p1/ROOM.md, RM-11)
         {
+            if (round == 3) { for (int i : { wildband::kRepeats, wildband::kDecay, wildband::kDelay, wildband::kReverb }) r.p.instrument.space[(size_t) i] = 1.0f; r.p.instrument.spaceOn = 1; }
             r.p.instrument.plans.publish (wildband::RoutingPlan::fromGraph (local));
             play (150);
             r.p.instrument.plans.publish (wildband::RoutingPlan::fromGraph (wildband::Graph()));      // the cable is pulled: only tails remain
@@ -250,7 +251,7 @@ int main()
             r.p.setReceive (true);
             if (round == 2) { std::thread host ([&] { r.p.reset(); }); host.join(); } else r.p.reset();
             const float after = play (40);
-            check (ringing > 1.0e-4f && juce::exactlyEqual (after, 0.0f), "RP-09 reset() " + juce::String (round == 0 ? "during a tail" : round == 1 ? "during a model switch" : "from another thread") + ": peak before " + juce::String (ringing, 5) + ", after " + juce::String (after, 5));
+            check (ringing > 1.0e-4f && juce::exactlyEqual (after, 0.0f), "RP-09 reset() " + juce::String (round == 0 ? "during a tail" : round == 1 ? "during a model switch" : round == 2 ? "from another thread" : "with ROOM holding (REPEATS and DECAY at the stop)") + ": peak before " + juce::String (ringing, 5) + ", after " + juce::String (after, 5));
             check (r.p.receiving(), "RP-09 and RECEIVE is still on");
             r.p.setReceive (false);
         }

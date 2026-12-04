@@ -2132,6 +2132,21 @@ struct Verdict { double worst = -400; int failed = 0, relative = 0, absolute = 0
 static double lead = 0.0;
 static size_t leadSamples (double fs) { return (size_t) (lead * fs) / 64 * 64; }
 static Buf led (Buf x, double fs) { x.insert (x.begin(), leadSamples (fs), 0.0f); return x; }
+/** ROOM in the path (docs/p1/ROOM.md, RM-18, RQ-15). 0: off, as registered. Otherwise ROOM on, at its default drive (DELAY, REPEATS, REVERB and DECAY 0.5) where the
+    harness drives by default; at its maximum where the harness drives to its maximum: 1, its longest decays below the stop (REPEATS and DECAY 0.999); 2, the hold
+    (REPEATS and DECAY 1). Both with RESONANCE, DELAY, REVERB and SIZE at 1. */
+static int roomDrive = 0;
+static int onlyRate = 0;      // the pilot (--rp21-room-pilot): one rate, for the run's cost; its lines are not results
+static const char* roomNamed() { return roomDrive == 1 ? ", ROOM at its longest decays below the stop" : roomDrive == 2 ? ", ROOM holding" : ""; }
+static const char* roomLabel (bool maximum) { return roomDrive == 0 ? "" : maximum ? roomNamed() : ", ROOM at its default drive"; }
+static std::array<float, kNumSpaceParams> roomControls (bool maximum)
+{
+    auto sp = spaceDefaults();
+    for (int i : { kDelay, kRepeats, kReverb, kDecay }) sp[(size_t) i] = 0.5f;
+    if (maximum) { for (int i : { kResonance, kDelay, kReverb, kSize }) sp[(size_t) i] = 1.0f; sp[(size_t) kRepeats] = sp[(size_t) kDecay] = roomDrive == 2 ? 1.0f : 0.999f; }
+    return sp;
+}
+static void withRoom (Controls& c, bool maximum) { if (roomDrive != 0) { c.space = 1; c.sp = roomControls (maximum); } }
 struct Window { size_t from, to; };      // of the record, in samples; bandPower leaves an eighth of it out at either end, and a Hann window the rest
 /** The registered one: the sound's first half second left out. `first`: where in the record the sound begins. */
 static Window settled (size_t size, size_t first, double fs) { return { first + std::min ((size - first) / 2, (size_t) (0.5 * fs)), size }; }
@@ -2309,6 +2324,7 @@ static void connected (int place, int played)      // 1: as played. 2: and with 
         for (int at = 0; at < 5; ++at)
             for (int drive = 0; drive < 2; ++drive)
             {
+                if (onlyRate != 0 && rates[at] != onlyRate) continue;
                 const double fs = rates[at];
                 const size_t sounding = (size_t) (fs * (j.which == 1 ? 4.0 : 2.0)) / 64 * 64;
                 const Buf x = led (j.which == 4 ? Buf (sounding, 0.0f) : signal (j.which, sounding, fs), fs);      // 4: tuner static, made by the engine at the device's rate
@@ -2321,6 +2337,7 @@ static void connected (int place, int played)      // 1: as played. 2: and with 
                     c.p[kPitch] = (j.p.note - 36.0f) / 48.0f; c.p[kShape] = j.p.structure; c.p[kTone] = j.p.brightness; c.p[kFeedback] = drive == 0 ? std::min (j.p.damping, 0.55f) : std::max (j.p.damping, 0.8f); c.p[kDrift] = j.p.position;
                     c.p[kLevel] = drive == 0 ? 0.5f : 1.0f; c.p[kStatic] = 1.0f; c.gap = j.which == 4 ? 1.0f : 0.0f;
                     if (played == 2) { c.p[kCouple] = drive == 0 ? paramDefaults[kCouple] : 1.0f; c.plan = RoutingPlan::fromGraph (cables (drive)); c.room = { 0.5f, 0.0f, 0.5f }; }
+                    withRoom (c, drive != 0);
                     return c;
                 };
                 auto run = [&] (Tap& tap, Buf& l, Buf& r) { play (controls(), x, first, n, j.which == 4, played == 2, fs, tap, l, r); };
@@ -2351,15 +2368,15 @@ static void connected (int place, int played)      // 1: as played. 2: and with 
         for (int drive = 0; drive < 2; ++drive)
         {
             const auto& q = which == 0 ? v[at][drive] : which == 1 ? edge[at][drive] : out[at][drive];
-            char line[500];
-            std::snprintf (line, sizeof line, "RP-21%s connected%s, DISSOLVE %d, %.1f kHz, %s drive (limit %.0f): worst %.1f dB; %d of %d cases fail (%d relative, %d near-silent, %d at the floor); worst: %s", lead > 0.0 ? which == 0 ? ", silence first," : which == 1 ? ", onset," : ", output onset," : "", played == 2 ? " as played, hits and cables" : played ? " as played" : "", place, rates[at] / 1000.0, drive == 0 ? "default" : "LEVEL 1.0, long", drive == 0 ? kDefault : kMaximum,
+            char line[700];
+            std::snprintf (line, sizeof line, "RP-21%s connected%s%s, DISSOLVE %d, %.1f kHz, %s drive (limit %.0f): worst %.1f dB; %d of %d cases fail (%d relative, %d near-silent, %d at the floor); worst: %s", lead > 0.0 ? which == 0 ? ", silence first," : which == 1 ? ", onset," : ", output onset," : "", played == 2 ? " as played, hits and cables" : played ? " as played" : "", roomLabel (drive != 0), place, rates[at] / 1000.0, drive == 0 ? "default" : "LEVEL 1.0, long", drive == 0 ? kDefault : kMaximum,
                            q.worst, q.failed, q.relative + q.absolute + q.floor, q.relative, q.absolute, q.floor, q.where.c_str());
             check (q.failed == 0, line);
         }
     if (lead > 0.0) for (int at = 0; at < 5; ++at) for (int drive = 0; drive < 2; ++drive)
-        std::printf ("  report  RP-21, reference pre-ringing before the output's onset, connected%s, DISSOLVE %d, %.1f kHz, %s drive: the reference's own, at most %.1f dB of it in the window (%s); the difference there, at most %.1f dBFS (reported, not judged)\n", played == 2 ? " as played, hits and cables" : played ? " as played" : "", place, rates[at] / 1000.0, drive == 0 ? "default" : "LEVEL 1.0, long", pre[at][drive].worstReference, pre[at][drive].where.c_str(), pre[at][drive].worstProduct);
+        std::printf ("  report  RP-21, reference pre-ringing before the output's onset, connected%s%s, DISSOLVE %d, %.1f kHz, %s drive: the reference's own, at most %.1f dB of it in the window (%s); the difference there, at most %.1f dBFS (reported, not judged)\n", played == 2 ? " as played, hits and cables" : played ? " as played" : "", roomLabel (drive != 0), place, rates[at] / 1000.0, drive == 0 ? "default" : "LEVEL 1.0, long", pre[at][drive].worstReference, pre[at][drive].where.c_str(), pre[at][drive].worstProduct);
     if (lead > 0.0) for (int at = 0; at < 5; ++at) for (int drive = 0; drive < 2; ++drive)
-        std::printf ("  report  RP-21, reference pre-ringing from 0.5 s before the sound to the window (added after OC4 failed), connected%s, DISSOLVE %d, %.1f kHz, %s drive: the reference at most %.1f dBFS (%s); the difference there at most %.1f dBFS (reported, not judged)\n", played == 2 ? " as played, hits and cables" : played ? " as played" : "", place, rates[at] / 1000.0, drive == 0 ? "default" : "LEVEL 1.0, long", pre[at][drive].wideReference, pre[at][drive].wideWhere.c_str(), pre[at][drive].wideProduct);
+        std::printf ("  report  RP-21, reference pre-ringing from 0.5 s before the sound to the window (added after OC4 failed), connected%s%s, DISSOLVE %d, %.1f kHz, %s drive: the reference at most %.1f dBFS (%s); the difference there at most %.1f dBFS (reported, not judged)\n", played == 2 ? " as played, hits and cables" : played ? " as played" : "", roomLabel (drive != 0), place, rates[at] / 1000.0, drive == 0 ? "default" : "LEVEL 1.0, long", pre[at][drive].wideReference, pre[at][drive].wideWhere.c_str(), pre[at][drive].wideProduct);
 }
 
 /** A model switch while ringing: two engines at once, which is the most the converters carry. */
@@ -2476,6 +2493,7 @@ static Controls longControls (const Long& j)
     c.p[kPitch] = (j.note - 36.0f) / 48.0f; c.p[kShape] = j.p.structure; c.p[kTone] = j.p.brightness; c.p[kDrift] = j.p.position; c.p[kFeedback] = j.feedback; c.p[kStatic] = 1.0f;
     c.p[kLevel] = j.full ? 1.0f : 0.5f; c.p[kCouple] = j.full ? 1.0f : paramDefaults[kCouple];
     c.plan = RoutingPlan::fromGraph (cables (j.full ? 1 : 0)); c.room = { 0.5f, 0.0f, 0.5f };
+    withRoom (c, j.full);
     return c;
 }
 static void longRun (Long& j)
@@ -2513,8 +2531,8 @@ static void report (const char* what, const std::vector<Long>& jobs, int place, 
 {
     Verdict v;
     for (const auto& j : jobs) if (j.place == place && j.rate == rate && j.feedback == feedback && j.full == full) judge (v, tail ? j.tailCase : j.settledCase, full ? kMaximum : kDefault, named (j));
-    char line[500];
-    std::snprintf (line, sizeof line, "RP-21, %s%s, %s, %.1f kHz, FEEDBACK %.2f, %s drive (limit %.0f): worst %.1f dB; %d of %d cases fail (%d relative, %d near-silent, %d at the floor); worst: %s", what, tail ? ", what is carried on" : "", kPlaces[place], rate / 1000.0, (double) feedback,
+    char line[700];
+    std::snprintf (line, sizeof line, "RP-21, %s%s%s, %s, %.1f kHz, FEEDBACK %.2f, %s drive (limit %.0f): worst %.1f dB; %d of %d cases fail (%d relative, %d near-silent, %d at the floor); worst: %s", what, roomLabel (full), tail ? ", what is carried on" : "", kPlaces[place], rate / 1000.0, (double) feedback,
                    full ? "LEVEL 1.0, every cable" : "default", full ? kMaximum : kDefault, v.worst, v.failed, v.relative + v.absolute + v.floor, v.relative, v.absolute, v.floor, v.where.c_str());
     check (v.failed == 0, line);
 }
@@ -2798,6 +2816,137 @@ static void boundaryMatched()
     lead = 0.0;
 }
 /** The whole registered set with half a second of silence first (the method as amended), the onsets of the same records, and sustained feedback. */
+/** ROOM alone (RM-18): Rings, the converter, and ROOM, both channels as the engine feeds them, with 3 s after the sound. The
+    registered windows over the sound (silence first; onset; output onset) and what ROOM carries on after it, from 0.5 s after the
+    sound to the end. Default drive: Rings at half, ROOM at its default drive; maximum: Rings normalised to -6 dBFS RMS (the most of
+    the voice; DISSOLVE's limiter holds it there) with ROOM at its maximum (roomDrive). */
+static void roomAlone()
+{
+    const auto base = settings (16);
+    std::vector<RingsVoice::Params> ps;
+    for (int model = 0; model < 3; ++model) for (float note : { 41.0f, 60.0f, 72.0f, 90.0f }) for (auto p : base) { p.model = model; p.note = note; ps.push_back (p); }
+    const int rates[] = { 44100, 88200, 96000, 192000 };
+    Verdict v[4][4][2];      // [window: settled, onset, output onset, carried on][rate][drive]
+    std::mutex lock;
+    parallel (ps.size() * 4, [&] (size_t k)
+    {
+        const auto& p = ps[k / 4];
+        const int which = (int) (k % 4);
+        Buf x = led (signal (which, which == 1 ? 48000 * 4 : 48000 * 2, 48000.0), 48000.0);
+        const size_t sound = x.size();
+        x.resize (sound + 48000 * 3, 0.0f);
+        RingsVoice voice;
+        Buf y[2] = { Buf (x.size()), Buf (x.size()) };
+        for (size_t i = 0; i < x.size(); ++i) voice.process (x[i], y[0][i], y[1][i], p);
+        for (int at = 0; at < 4; ++at)
+        {
+            const int to = rates[at];
+            if (onlyRate != 0 && to != onlyRate) continue;
+            Buf real[2], clean[2];
+            for (int ch = 0; ch < 2; ++ch) { real[ch] = convert (y[ch], 48000, to); clean[ch] = cleanOf (y[ch], real[ch], to); }
+            const size_t first = (size_t) (lead * to), end = (size_t) ((double) sound * to / 48000.0);
+            const double rmsNow = std::max (rmsOf (Buf (clean[0].begin(), clean[0].begin() + (long) end), first + (size_t) (0.5 * to)), rmsOf (Buf (clean[1].begin(), clean[1].begin() + (long) end), first + (size_t) (0.5 * to)));
+            for (int drive = 0; drive < 2; ++drive)
+            {
+                const float gain = (float) (drive == 0 ? 0.5 : rmsNow > 1.0e-5 ? std::pow (10.0, -6.0 / 20.0) / rmsNow : 0.5);
+                const auto sp = roomControls (drive != 0);
+                auto run = [&] (const Buf* in, Buf* out)
+                {
+                    auto r = std::make_unique<RoomSection>();
+                    r->prepare (to);
+                    r->set (sp.data());
+                    r->snap();
+                    for (size_t i = 0; i < in[0].size(); ++i) { float l = gain * in[0][i], q = gain * in[1][i]; r->process (l, q); out[0][i] = l; out[1][i] = q; }
+                };
+                Buf a[2] = { Buf (real[0].size()), Buf (real[0].size()) }, b[2] = { Buf (clean[0].size()), Buf (clean[0].size()) };
+                run (real, a);
+                run (clean, b);
+                char where[200];
+                std::snprintf (where, sizeof where, "%s note %.0f structure %.2f brightness %.2f damping %.2f position %.2f, %s", kModels[p.model], (double) p.note, (double) p.structure, (double) p.brightness, (double) p.damping, (double) p.position, kSignals[which]);
+                Case c[4][2];
+                for (int ch = 0; ch < 2; ++ch)
+                {
+                    const Buf ac (a[ch].begin(), a[ch].begin() + (long) end), bc (b[ch].begin(), b[ch].begin() + (long) end);
+                    c[0][ch] = measured (ac, bc, to, settled (end, first, to));
+                    c[1][ch] = measured (ac, bc, to, onset (first, to));
+                    c[2][ch] = outputOnsetCase (ac, bc, to, first).transient;
+                    c[3][ch] = measured (a[ch], b[ch], to, { end + (size_t) (0.5 * to), a[ch].size() });
+                }
+                const std::lock_guard<std::mutex> g (lock);
+                for (int w = 0; w < 4; ++w) for (int ch = 0; ch < 2; ++ch) judge (v[w][at][drive], c[w][ch], drive == 0 ? kDefault : kMaximum, std::string (where) + (ch == 0 ? ", left" : ", right"));
+            }
+        }
+    });
+    static const char* const kWindows[] = { ", silence first,", ", onset,", ", output onset,", ", what is carried on," };
+    for (int w = 0; w < 4; ++w) for (int at = 0; at < 4; ++at)
+        for (int drive = 0; drive < 2; ++drive)
+        {
+            const auto& q = v[w][at][drive];
+            char line[700];
+            std::snprintf (line, sizeof line, "RP-21%s ROOM alone%s, %.1f kHz, %s drive (limit %.0f): worst %.1f dB; %d of %d cases fail (%d relative, %d near-silent, %d at the floor); worst: %s", kWindows[w], roomLabel (drive != 0), rates[at] / 1000.0,
+                           drive == 0 ? "default" : "maximum reachable", drive == 0 ? kDefault : kMaximum, q.worst, q.failed, q.relative + q.absolute + q.floor, q.relative, q.absolute, q.floor, q.where.c_str());
+            check (q.failed == 0, line);
+        }
+}
+/** The null control (RQ-15): the same input twice gives the same output, in ROOM alone and in the engine with ROOM on, at each
+    ROOM maximum, so that what RP-21 measures through ROOM is the converters' products and nothing of ROOM's own. */
+static void roomNull()
+{
+    for (int d : { 1, 2 })
+    {
+        roomDrive = d;
+        const double fs = 44100.0;
+        const Buf x = led (signal (3, 44100 * 2 / 64 * 64, fs), fs);
+        Buf out[2][2];
+        for (int k = 0; k < 2; ++k)
+        {
+            auto r = std::make_unique<RoomSection>();
+            r->prepare (fs); r->set (roomControls (true).data()); r->snap();
+            out[k][0] = out[k][1] = Buf (x.size());
+            for (size_t i = 0; i < x.size(); ++i) { float l = x[i], q = 0.7f * x[i]; r->process (l, q); out[k][0][i] = l; out[k][1][i] = q; }
+        }
+        Case worst { -400, -400 };
+        for (int ch = 0; ch < 2; ++ch) { const auto c = measured (out[0][ch], out[1][ch], fs, settled (x.size(), leadSamples (fs), fs)); if (ch == 0 || c.product > worst.product) worst = c; }
+        check (worst.product < kFloor && worst.reference > kQuiet, std::string ("RP-21 null control, ROOM alone") + roomNamed() + ", 44.1 kHz, broadcast-like, twice: the output at " + std::to_string (worst.reference) + " dBFS, the difference " + (worst.product < kFloor ? "at the floor" : std::to_string (worst.product) + " dBFS"));
+        Long j { 0, 4, 60.0f, settings (64)[0], 3, 44100, 1.0f, true };
+        const size_t first = leadSamples (fs), n = x.size();
+        Tap t1, t2;
+        Buf a[2] = { Buf (n), Buf (n) }, b[2] = { Buf (n), Buf (n) };
+        play (longControls (j), x, first, n, false, true, fs, t1, a[0], a[1]);
+        play (longControls (j), x, first, n, false, true, fs, t2, b[0], b[1]);
+        Case e { -400, -400 };
+        for (int ch = 0; ch < 2; ++ch) { const auto c = measured (a[ch], b[ch], fs, settled (n, first, fs)); if (ch == 0 || c.product > e.product) e = c; }
+        check (e.product < kFloor && e.reference > kQuiet, std::string ("RP-21 null control, the engine") + roomNamed() + ", 44.1 kHz, broadcast-like, played twice: the output at " + std::to_string (e.reference) + " dBFS, the difference " + (e.product < kFloor ? "at the floor" : std::to_string (e.product) + " dBFS"));
+    }
+    roomDrive = 0;
+}
+/** RQ-15 (docs/p1/ROOM.md, RM-18): RP-21's amended method with ROOM in the path. The null control first; then, for each of
+    ROOM's maxima, ROOM alone, the connected path as played (half and half; with hits and cables), and the sustained runs, whose
+    hold at the stop is measured while it builds up (the sound's second half) and settled (what is carried on after it). */
+static void room()
+{
+    lead = 0.5;
+    roomNull();
+    auto base = settings (64);
+    for (int d : { 1, 2 })
+    {
+        roomDrive = d;
+        std::printf ("RP-21 with ROOM%s\n", roomNamed());
+        roomAlone();
+        connected (4, 1);
+        connected (4, 2);
+        std::vector<Long> jobs;
+        for (int model = 0; model < 3; ++model) for (float note : { 41.0f, 60.0f, 78.0f }) for (int k = 0; k < 2; ++k) for (int which : { 0, 3, 4 }) for (int rate : { 44100, 88200, 96000, 192000 })
+            for (float f : { 0.55f, 1.0f }) if (onlyRate == 0 || rate == onlyRate) jobs.push_back ({ model, 4, note, base[(size_t) k], which, rate, f, f > 0.6f });
+        if (d == 2) for (int model = 0; model < 3; ++model) for (int rate : { 44100, 88200, 96000, 192000 }) if (onlyRate == 0 || rate == onlyRate) { Long j { model, 4, 60.0f, base[0], 0, rate, 1.0f, true }; j.sound = 30.0; jobs.push_back (j); }
+        parallel (jobs.size(), [&] (size_t k) { longRun (jobs[k]); });
+        std::vector<Long> held, rest;
+        for (const auto& j : jobs) (j.sound > 6.0 ? held : rest).push_back (j);
+        for (bool tail : { false, true }) for (int rate : { 44100, 88200, 96000, 192000 }) for (float f : { 0.55f, 1.0f }) report ("sustained", rest, 4, rate, f, f > 0.6f, tail);
+        if (d == 2) for (bool tail : { false, true }) for (int rate : { 44100, 88200, 96000, 192000 }) report ("held for 30 s", held, 4, rate, 1.0f, true, tail);
+    }
+    roomDrive = 0;
+}
 static void amended()
 {
     method();
@@ -2814,6 +2963,8 @@ int main (int argc, char** argv)
     if (argc > 1 && std::string (argv[1]) == "--rp21-revised-controls") { rp21gate::onsetControls(); rp21gate::boundaryMatched(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--rp21-method") { rp21gate::method(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--rp21-sustained") { rp21gate::lead = 0.5; rp21gate::sustained(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
+    if (argc > 1 && std::string (argv[1]) == "--rp21-room-pilot") { rp21gate::onlyRate = 44100; rp21gate::room(); std::printf ("PILOT, 44.1 kHz only: for the run's cost, not a result\n"); return 0; }
+    if (argc > 1 && std::string (argv[1]) == "--rp21-room") { rp21gate::room(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--rp21-amended") { rp21gate::amended(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--rp21") { filterFigures(); clipLevels(); const auto h = hardestClip(); rp21 (h.first, h.second); return 0; }
     if (argc > 1 && std::string (argv[1]) == "--like-new") { likeNew(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }

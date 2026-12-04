@@ -50,6 +50,10 @@ target_include_directories(wildband_rings SYSTEM PUBLIC ${CMAKE_CURRENT_SOURCE_D
 target_compile_definitions(wildband_rings PUBLIC TEST)   # TEST: upstream's own switch for host builds
 target_compile_options(wildband_rings PRIVATE -w -O2)                        # upstream is compiled as it is, but for the override
 message(STATUS "WILDBAND: Rings from ${EURORACK_DIR}")
+# ROOM's DSP (docs/p1/ROOM.md): optimised everywhere, the tests included, and with every warning
+add_library(wildband_space STATIC src/Room.cpp)
+target_compile_options(wildband_space PRIVATE -Wall -Wextra -O2)
+target_link_libraries(wildband_rings PUBLIC wildband_space)
 
 # ---- build identity: the exact source commit, in the binaries and in each bundle's Contents/Resources/BUILD.txt
 set(WILDBAND_IDENTITY_DIR ${CMAKE_BINARY_DIR}/identity)
@@ -258,6 +262,11 @@ add_executable(wildband_rings_tests tests/RingsTests.cpp)
 target_compile_options(wildband_rings_tests PRIVATE -Wall -Wextra -fno-access-control)
 target_link_libraries(wildband_rings_tests PRIVATE wildband_rings)
 add_test(NAME wildband_rings_tests COMMAND wildband_rings_tests)
+# ---- ROOM, the filter, delay and reverb section (docs/p1/ROOM.md); not the microphone helper above
+add_executable(wildband_room_section_tests tests/RoomSectionTests.cpp)
+target_compile_options(wildband_room_section_tests PRIVATE -Wall -Wextra -fno-access-control)      # the tests read ROOM's gate and loop level
+target_link_libraries(wildband_room_section_tests PRIVATE wildband_rings)
+add_test(NAME wildband_room_section_tests COMMAND wildband_room_section_tests)
 if(WILDBAND_PLUGIN)
     add_test(NAME wildband_state_check COMMAND wildband_state_check)
 endif()
