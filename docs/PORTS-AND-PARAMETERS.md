@@ -85,6 +85,26 @@ Two instances of one implementation, derived from Tapestry's Drift; nothing shar
 
 Open: bipolar outputs need the CV type to carry sign (today's is unipolar, 0 to 1); which rate it is evaluated at; one generator modulating the other, and itself only through a delayed, bounded path; how a seed is saved so that a session comes back as it was; what reset, PANIC and an offline bounce do to the trajectory. Parameters (SPEED, RANGE, OFFSET, MIX, per instance): ranges and laws after the Vult audit. Excluded: nothing of it reaches RECEIVE, permissions or the output protections.
 
+## Planned: GLUE (owner-approved, 2026-12-03; built with the mixer; *proposed IDs*, final when built)
+
+The master bus compressor after the four-channel mixer ([requirements](p2/GLUE.md)). One knob; nothing else is user-facing.
+
+| Field | GLUE |
+|---|---|
+| Identifiers, module | Parameter `glue`; CV input `glue.amount_cv_in` (label GLUE); module GLUE. Never renamed after they are built |
+| Signal | Stereo audio in from the mixer, stereo out to the output stage (safety clip). No audio sockets: a fixed place on the master path |
+| Range, default | 0–1 (0 to 100 %), default **0, true bypass**, for new instances and for states saved without it (GC-3) |
+| Modulation | One destination; bipolar depth per cable; the amount is the knob plus the connections, clamped to 0–1 once |
+| Combination | As every destination at the P2 review (several connections add); whether COUPLE scales it is open |
+| Smoothing, clamping | Smoothed at the destination (no step from a knob, a cable or a CV jump); clamped to 0–1 |
+| Rates | Control rate, as the other destinations; audio-rate CV is not declared |
+| Channels | Linked stereo: one gain for both channels |
+| Saved, automated | Saved with the project (plug-in state, standalone settings); host-automatable; MIDI-learnable |
+| Host order | Declared after `model`, version hint 3 (above every shipped hint); the eleven keep their places (GC-1) |
+| Normalled | Always in the path; at 0 % it is bypassed exactly |
+| Indicator | Gain reduction, read-only; not a modulation source (not requested) |
+| Not for modulation | Its bypass at 0 % stays exact; it never replaces or moves the output's protections |
+
 ## Against the requirements, today
 
 | Requirement | Today | Gap |
