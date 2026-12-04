@@ -67,7 +67,7 @@ Every case runs at 48 kHz with a 64-sample block, against the local test station
 | PI-04 | **RECEIVE re-arms only the radio:** RECEIVE pressed after PANIC, LOCAL patched into IN, the radio patched nowhere | Exact silence for 3 s after the press. The radio connects (R5), and LOCAL stays held |
 | PI-05 | **LOCAL's gesture:** LOCAL pressed after PANIC | Sound within 50 ms, and LOCAL's first second equals a newly prepared LOCAL's, sample for sample (IR4). RECEIVE stays off, and no connection is made |
 | PI-06 | **Hosted, the AU and VST3 as built:**<br>• a state with LOCAL patched into IN, 3 models;<br>• CC 120 | R3 for 1 s, then 3 s of exact silence |
-| PI-07 | **The standalone path** (the bare instrument and the standalone's PANIC function, as its button and CC 120 reach them):<br>• the radio playing, LOCAL into IN | R3 for 1 s; the receiver idle and held; ROOM's control signals neutral. Sound again after a station gesture, and not after a TUNE move |
+| PI-07 | **The standalone path** (the bare instrument and the standalone's PANIC function, as its button and CC 120 reach them):<br>• the radio playing, LOCAL into IN | R3 for 1 s; the receiver idle and held; ROOM's control signals neutral. ~~Sound again after a station gesture, and not after a TUNE move~~ Amended 2026-12-04 to SR-07 ([STANDALONE-RECEIVE.md](STANDALONE-RECEIVE.md)): RECEIVE off; silent with no connection after a TUNE move and a station gesture; sound again after RECEIVE |
 | PI-08 | **R6:** heap allocations on the audio thread inside processBlock, counted over the whole run | 0 (the counter's positive control: 1) |
 
 **The negative control** is run before the change:

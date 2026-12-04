@@ -1,7 +1,7 @@
 Standalone RECEIVE (docs/p1/STANDALONE-RECEIVE.md): its registered tests, red then green. Machine: macOS (Apple silicon), Release build.
 Excerpts: the SRT and PI-07 lines and each run's totals; the rest of each run's output is the existing checks, all passing.
 
-== RED: wildband_settings_check on be257cb (the tests registered, the standalone unchanged). SRT-02 and SRT-04 to SRT-07 need RECEIVE, which that standalone does not have: they are compiled out there (__has_include)
+== RED: wildband_settings_check built from be257cb's source plus the SRT tests in tools/SettingsCheck.cpp, then uncommitted (committed in db4cef6); the standalone unchanged. SRT-02 and SRT-04 to SRT-07 need RECEIVE, which that standalone does not have: they are compiled out there (__has_include)
 SRT, RECEIVE in the standalone (docs/p1/STANDALONE-RECEIVE.md): the build before the change, only what it can be asked
   FAIL  SRT-01 start-up, nothing saved but the stations: 1 connections in 1.5 s (/1)
   FAIL  SRT-01 start-up, saved before Rings: 1 connections in 1.5 s (/1)
@@ -12,7 +12,7 @@ SRT, RECEIVE in the standalone (docs/p1/STANDALONE-RECEIVE.md): the build before
   FAIL  SRT-08 LOCAL into IN, ROOM on, RECEIVE off: the output at -20.8 dB RMS; 1 connections
 63 checks, 6 failed
 
-== GREEN: wildband_settings_check after the change (be257cb plus the working tree that this file is committed with)
+== GREEN: wildband_settings_check after the change (be257cb plus the working tree committed as db4cef6)
 SRT, RECEIVE in the standalone (docs/p1/STANDALONE-RECEIVE.md)
   pass  SRT-01 start-up, nothing saved but the stations: RECEIVE off, 0 connections in 1.5 s with audio running
   pass  SRT-01 positive control: RECEIVE on, a connection within 1 s (/1)

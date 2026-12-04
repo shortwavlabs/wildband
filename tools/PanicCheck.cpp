@@ -6,8 +6,9 @@
 // prepares it and called back in real time on an audio thread of its own, playing the local test stations; for PI-07, the
 // bare instrument and the standalone's receiver (src/StandaloneReceiver.h), as its window drives them. Run through tools/run_panic_check.sh, which starts the server and sets
 // WILDBAND_TEST_STATIONS. This thread is the message thread: the plug-in's timer runs only while it pumps, so a busy
-// message thread can be imitated. Only what a host, the editor or the standalone reaches is used, and the instrument's
-// new entry points are reached through requires-expressions, so the same source checks the original code.
+// message thread can be imitated. Only what a host, the editor or the standalone reaches is used. The instrument's entry
+// points were reached through requires-expressions so that this source could check the code before PANIC-INSTRUMENT; PI-07
+// now drives StandaloneReceiver (SR-07), which that code does not have.
 // Built with -fno-access-control: the harness's audio thread copies the instrument's LOCAL buffer after each block (PI-05).
 //   wildband_panic_check [PX-NN | PI-NN ...]        the groups named, or all of them
 #include "../src/Plugin.cpp"

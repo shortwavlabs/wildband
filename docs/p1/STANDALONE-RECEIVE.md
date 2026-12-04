@@ -46,7 +46,7 @@ Evidence: [evidence/standalone-receive-srt.txt](evidence/standalone-receive-srt.
 
 | Run | Result |
 |---|---|
-| `wildband_settings_check` on `be257cb` (the tests, the old standalone) | **6 of 63 fail**: SRT-01 (4 of 4, one connection at start-up each), SRT-03 (8 connections over 7 gestures), SRT-08 (1 connection). SRT-02 and SRT-04 to SRT-07 need RECEIVE and are compiled out on that source |
+| `wildband_settings_check` on `be257cb`'s source with the SRT tests added (then uncommitted; committed in `db4cef6`): the old standalone | **6 of 63 fail**: SRT-01 (4 of 4, one connection at start-up each), SRT-03 (8 connections over 7 gestures), SRT-08 (1 connection). SRT-02 and SRT-04 to SRT-07 need RECEIVE and are compiled out on that source |
 | `wildband_settings_check` after | 79 of 79 |
 | `tools/run_panic_check.sh` (PI-07 amended to SR-07; every group) | 193 of 193. After PANIC, by its button and by CC 120: silent and idle, RECEIVE off; then the radio patched into IN, TUNE moved and a station gesture: silent, 0 connections; then RECEIVE: the station heard |
 | `wildband_receive_check`, `ctest` (RX-07 to RX-09 in `wildband_tests`) | 41 of 41; 10 of 10 |

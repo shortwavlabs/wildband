@@ -112,14 +112,6 @@ public:
         const auto m = mapping.current();
         return m.cc >= 0 ? "CC " + juce::String (m.cc) : m.note >= 0 ? "note " + juce::String (m.note) : juce::String ("no MIDI control");
     }
-    /** What the receiver is doing, in one line, for the status. */
-    juce::String status() const
-    {
-        const juce::ScopedLock sl (lock);
-        if (! control.receiving (0)) return "RECEIVE off - no network";
-        if (! connected) return "RECEIVE on - waiting for audio (no connection)";
-        return Radio::name (instrument.radio.state());
-    }
 
     ReceiveMapping mapping;         // read by the MIDI thread; written by LEARN (MIDI thread) and restoreMapping
 
