@@ -8,12 +8,12 @@ Existing and future modules alike. An entry is complete when it states: a **stab
 
 ## Ports (`src/Patch.h`)
 
-IDs are what saved patches store: never renamed. Types: audio, CV. CV is unipolar, 0 to 1, bounded and smoothed by its source. An input takes one cable; outputs fan out. **No gate/trigger type yet.** The plug-ins have no patch bay: they play the default patch.
+IDs are what saved patches store: never renamed. Types: audio, CV. CV is unipolar, 0 to 1, bounded and smoothed by its source. An input takes one cable; outputs fan out. **No gate/trigger type yet.** Since #43 the plug-ins have the patch bay too (ROOM's sockets neutral there; [PLUGIN-UI.md](p1/PLUGIN-UI.md)).
 
 | ID | Label | Direction, type | Meaning | Default cable |
 |---|---|---|---|---|
 | `radio.audio_out` | RADIO AUDIO | out, audio, stereo | The station, detuned; tuner static while it is being fetched | to `resonator.audio_in` |
-| `local.audio_out` | LOCAL AUDIO | out, audio, mono | The local test source, labelled as such | — |
+| `local.audio_out` | LOCAL AUDIO | out, audio, mono | LOCAL, WILDBAND's internal generative source (owner, 2026-12-03); the code still labels it a test source | — |
 | `radio.level_out` | RADIO LEVEL | out, CV | Slow level, −50 to −10 dBFS | to TONE and DRIFT, depth 1 |
 | `radio.activity_out` | RADIO HITS | out, CV | Transient activity | to STRIKE, depth 1 |
 | `room.level_out`, `room.activity_out`, `room.brightness_out` | ROOM (to be EARSHOT) LEVEL, HITS, BRIGHT | out, CV | Microphone features; 0 when off, denied or stale (1.5 s) | to FEEDBACK, PITCH, SHAPE, depth 1 |
