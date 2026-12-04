@@ -833,6 +833,7 @@ void mapCompat (juce::AudioPluginFormatManager& fm, const juce::String& newer, c
     const auto ox = wildbandOf (s2);
     const auto back = ox != nullptr ? ox->getStringAttribute ("midiMap") : juce::String ("(no state)");
     check (back == numbered.joinIntoString (" "), "MC-04 the older build reads it and writes back the same map in format 1, nothing reinterpreted (" + back.substring (0, 60) + "...)");
+    check (ox != nullptr && ! ox->hasAttribute ("midiTargets"), "MC-04 and its state has no midiTargets, so a map it re-saves is the one a newer build reads back");
 }
 } // namespace
 
