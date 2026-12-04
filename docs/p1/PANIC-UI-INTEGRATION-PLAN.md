@@ -131,3 +131,29 @@ The merges, in order:
 | RP-21 in the connected path | Unresolved, not relaxed | P2's exit gate | No |
 | Freqlab cloud build (FQ-0, FQ-1) | Route confirmed, feasibility open (1.10) | Parallel to ROOM and Korupt (December 10) | No (development); yes (submission) |
 | The editor check on `main` | Run on the candidate (17/17) | The candidate's result stands for identical code; run again when the desktop is free | No |
+
+## 8. Done (2026-12-03)
+
+**Authorized by the owner the same day:** option A, as development integration only. No host or release qualification is claimed by it.
+
+| Order | PR | Pinned head | Merge commit | Tree, equal to the trial's |
+|---|---|---|---|---|
+| 1 | #40 | `68a5f8c` | `170d682` | `c28913b` |
+| 2 | #43 | `d7eebaa` | `8b9819d` | `356ea2a` |
+| 3 | #41 | `02435f4` | `61fe6cd` | `fc532cb` |
+| 4 | #44, carrying #42 at `7f18382` | `0b7d245` | `49fbe31` | `abd4f2c` |
+| 5 | #45 | `5b35dee` | `4a5e298` | `a8725a3` |
+
+- **#45 joined the series after this plan was written:** GLUE's requirements.
+  - It was amended before its merge with the owner's compatibility clarifications. The reviewed head was `8497e59`; the merged one is `5b35dee`.
+  - Every trial was run again on the final heads.
+- **#42 was not retargeted,** because that would have modified it, and the owner said it needs no modification.
+  - GitHub left it open, so it is closed with a comment naming `49fbe31`. That is this plan's fallback, authorized by the owner.
+  - Its four commits are ancestors of `main`, and its release plan is on `main` unchanged.
+- **The source:** `git diff 46a5101 main -- src third_party tools cmake CMakeLists.txt` is empty.
+- **The regression on `main`** matches the candidate's counts in every suite ([evidence](evidence/panic-ui-integration-regression.txt)).
+- **The editor check** was not run again: the candidate's result stands for identical code.
+- **Section 6's statements are corrected:**
+  - `HOST-OWNER-TEST.md`'s PANIC and standalone rows;
+  - the qualification record, with the owner's dispositions and its four overstatements.
+  - LOCAL's status text in the code changes with the next code change.
