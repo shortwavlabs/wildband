@@ -201,6 +201,9 @@ public:
         xml.setAttribute ("receiveNote", m.note);
         // optional attributes of version 3 (docs/p1/PLUGIN-UI.md): an older build ignores them
         xml.setAttribute ("patch", juce::String (savePatch (patch(), true)));
+        // the MIDI map by name (docs/p1/MIDI-TARGETS.md): midiTargets for this build and later ones; midiMap in format 1
+        // for older builds, with only the targets format 1 can name, so that none of them is ever read as another
+        if (const auto map = midiTargetsText(); map.isNotEmpty()) xml.setAttribute ("midiTargets", map);
         if (const auto map = midiMapText(); map.isNotEmpty()) xml.setAttribute ("midiMap", map);
         copyXmlToBinary (xml, destination);
     }
@@ -215,7 +218,8 @@ public:
         const bool ours = xml != nullptr && xml->hasTagName ("WILDBAND");
         {
             const juce::ScopedLock sl (receiverLock);
-            mapping.restore (ours ? xml->getIntAttribute ("receiveCc", -1) : -1, ours ? xml->getIntAttribute ("receiveNote", -1) : -1);
+            mapping.restore (ours ? savedMidiNumber (xml->getStringAttribute ("receiveCc"), 127, true) : -1,       // MT-9: no guessed 0
+                             ours ? savedMidiNumber (xml->getStringAttribute ("receiveNote"), 127) : -1);
             revoke();
         }
         if (! ours) return;
@@ -235,7 +239,8 @@ public:
         }
         // a state without them (saved before they existed) is the instrument as it was: the default patch, no MIDI map
         applyPatch (xml->hasAttribute ("patch") ? loadPatch (xml->getStringAttribute ("patch").toStdString()) : Graph::defaultPatch());
-        restoreMidiMap (xml->getStringAttribute ("midiMap"));
+        if (xml->hasAttribute ("midiTargets")) restoreMidiMap (xml->getStringAttribute ("midiTargets"), true);
+        else restoreMidiMap (xml->getStringAttribute ("midiMap"), false);
     }
 
     /** A choice that is configuration, not a parameter (DISSOLVE's place, FEEDBACK's and DRIFT's modes): saved with the project, not automated. From the editor. */
@@ -255,28 +260,61 @@ private:
         instrument.plans.publish (RoutingPlan::fromGraph (graph));
         ++patchEdits;
     }
-    /** The instrument's controller and note map, as "c21=3 n60=14": controller or note number, then its target. */
-    juce::String midiMapText() const
+    // ---- saved MIDI targets (docs/p1/MIDI-TARGETS.md). A target is saved by its name, never by its position (MT-1).
+    // Format 1, the `midiMap` of earlier builds, numbered them: these 18 names, frozen in that order (MT-2, MT-6).
+    static constexpr const char* kFormat1[] = { "tune", "pitch", "shape", "tone", "couple", "drift", "feedback", "mix", "level", "static",
+                                                "previous", "next", "station1", "station2", "station3", "station4", "station5", "station6" };
+    static_assert (std::size (kFormat1) == 18, "format 1 is frozen: a new target gets a name, never a number");
+    static juce::String targetName (int target)
+    {
+        if (target >= 0 && target < kNumParams) return juce::String (paramNames[target]).toLowerCase();
+        if (target == Instrument::kActionPrev) return "previous";
+        if (target == Instrument::kActionNext) return "next";
+        if (target >= Instrument::kActionPreset && target < Instrument::kNumTargets) return "station" + juce::String (target - Instrument::kActionPreset + 1);
+        return {};
+    }
+    static int targetNamed (const juce::String& name)
+    {
+        for (int t = 0; t < Instrument::kNumTargets; ++t) if (name.isNotEmpty() && targetName (t) == name) return t;
+        return -1;      // unknown: a newer build's target, or nothing (MT-4)
+    }
+    /** The controller and note map, as "c21=tone n60=station4" (`named`), or in format 1 as "c21=3 n60=15" with only
+        the targets format 1 can name: controller or note number, then its target. */
+    juce::String mapText (bool named) const
     {
         juce::StringArray words;
+        auto word = [&] (char kind, int n, int t)
+        {
+            const auto name = targetName (t);
+            int number = -1;
+            for (int k = 0; k < (int) std::size (kFormat1); ++k) if (name == kFormat1[k]) number = k;
+            if (named ? name.isNotEmpty() : number >= 0) words.add (juce::String::charToString (kind) + juce::String (n) + "=" + (named ? name : juce::String (number)));
+        };
         for (int n = 0; n < 128; ++n)
         {
-            if (const int t = instrument.ccMap[(size_t) n].load(); t >= 0) words.add ("c" + juce::String (n) + "=" + juce::String (t));
-            if (const int t = instrument.noteMap[(size_t) n].load(); t >= 0) words.add ("n" + juce::String (n) + "=" + juce::String (t));
+            if (const int t = instrument.ccMap[(size_t) n].load(); t >= 0) word ('c', n, t);
+            if (const int t = instrument.noteMap[(size_t) n].load(); t >= 0) word ('n', n, t);
         }
         return words.joinIntoString (" ");
     }
-    void restoreMidiMap (const juce::String& text)
+    juce::String midiMapText() const { return mapText (false); }
+    juce::String midiTargetsText() const { return mapText (true); }
+    void restoreMidiMap (const juce::String& text, bool named)
     {
         instrument.learnTarget = -1;
         for (auto& c : instrument.ccMap) c = -1;
         for (auto& n : instrument.noteMap) n = -1;
         for (const auto& word : juce::StringArray::fromTokens (text, " ", ""))
         {
-            const int number = word.substring (1).upToFirstOccurrenceOf ("=", false, false).getIntValue(), target = word.fromFirstOccurrenceOf ("=", false, false).getIntValue();
-            if (number < 0 || number > 127 || target < 0 || target >= Instrument::kNumTargets || ! word.contains ("=")) continue;
-            if (word.startsWithChar ('c')) instrument.ccMap[(size_t) number] = (int8_t) target;
-            else if (word.startsWithChar ('n')) instrument.noteMap[(size_t) number] = (int8_t) target;
+            // MT-7, MT-8: "c" or "n", a strict number (never CC 120), "=", a target; a note maps only an action, as LEARN does
+            const bool cc = word.startsWithChar ('c'), note = word.startsWithChar ('n');
+            if (! word.contains ("=") || ! (cc || note)) continue;
+            const int number = savedMidiNumber (word.substring (1).upToFirstOccurrenceOf ("=", false, false), 127, cc);
+            const auto value = word.fromFirstOccurrenceOf ("=", false, false);
+            const int index = savedMidiNumber (value, (int) std::size (kFormat1) - 1);
+            const int target = named ? targetNamed (value) : index >= 0 ? targetNamed (kFormat1[index]) : -1;
+            if (number < 0 || target < 0 || (note && target < kNumParams)) continue;
+            (cc ? instrument.ccMap : instrument.noteMap)[(size_t) number] = (int8_t) target;
         }
         ++mapEdits;
     }

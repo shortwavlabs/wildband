@@ -642,13 +642,13 @@ private:
             if (p.containsKey (juce::String ("cc") + paramNames[i]))
             {
                 for (auto& c : instrument.ccMap) if (c.load() == i) c = -1;
-                if (const int cc = p.getIntValue (juce::String ("cc") + paramNames[i]); cc >= 0 && cc < 128) instrument.ccMap[(size_t) cc] = (int8_t) i;
+                if (const int cc = savedMidiNumber (p.getValue (juce::String ("cc") + paramNames[i]), 127, true); cc >= 0) instrument.ccMap[(size_t) cc] = (int8_t) i;     // MT-9
             }
         }
         for (int target = kNumParams; target < Instrument::kNumTargets; ++target)
         {
-            if (const int cc = p.getIntValue ("ccAction" + juce::String (target - kNumParams), -1); cc >= 0 && cc < 128) instrument.ccMap[(size_t) cc] = (int8_t) target;
-            if (const int note = p.getIntValue ("noteAction" + juce::String (target - kNumParams), -1); note >= 0 && note < 128) instrument.noteMap[(size_t) note] = (int8_t) target;
+            if (const int cc = savedMidiNumber (p.getValue ("ccAction" + juce::String (target - kNumParams)), 127, true); cc >= 0) instrument.ccMap[(size_t) cc] = (int8_t) target;
+            if (const int note = savedMidiNumber (p.getValue ("noteAction" + juce::String (target - kNumParams)), 127); note >= 0) instrument.noteMap[(size_t) note] = (int8_t) target;
         }
         // Settings from before P1-R name the model and DISSOLVE's place in labVoice, which is left as it is, so that an older build still reads it. A file with
         // nothing in it is a new instrument. FEEDBACK's and DRIFT's modes absent: as they always were. the LAB's keys (STRIKE's response among them) were comparisons: not read, and left as they are (docs/p1/RINGS-R8.md)
