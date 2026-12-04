@@ -62,6 +62,27 @@ loopCapacitor_ = rack::math::clamp(loopCapacitor_ + (0.12f - loopCapacitor_) * (
 | 96.0 kHz | vibrato | 0.65 | 220 Hz | 34.8 to 472.3 Hz | 0.0000 to 0.0938 | 0.232 | 0.397 | 0.000 | 1.00 | -2.6 dBFS |
 | 96.0 kHz | vibrato | 1.00 | 220 Hz | 18.0 to 699.5 Hz | 0.0000 to 0.1118 | 0.156 | 0.410 | 0.000 | 1.00 | -2.6 dBFS |
 
+## With the flags Rack builds its plug-ins with
+
+Rack's `compile.mk` builds plug-ins with `-O3 -funsafe-math-optimizations` (and `-march=armv8-a+fp+simd -D_USE_MATH_DEFINES` here), not with the strict flags above. The same probe, built that way, at RATE 0.35 and 1:
+
+| rate | mode | RATE | sine | VCO, last 2 s | loop capacitor, last 2 s | mean lock | highest lock | input stage's `envelope` on silence (max) | tracking on silence (mean) | output on silence, RMS |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 44.1 kHz | glide | 0.35 | 220 Hz | 754.3 to 754.3 Hz | 0.1200 to 0.1200 | 0.000 | 0.000 | 0.000 | 1.00 | -2.5 dBFS |
+| 44.1 kHz | glide | 1.00 | 220 Hz | 754.3 to 754.3 Hz | 0.1200 to 0.1200 | 0.000 | 0.000 | 0.000 | 1.00 | -2.5 dBFS |
+| 44.1 kHz | vibrato | 0.35 | 220 Hz | 87.0 to 389.1 Hz | 0.0000 to 0.0855 | 0.292 | 0.494 | 0.000 | 1.00 | -2.6 dBFS |
+| 44.1 kHz | vibrato | 1.00 | 220 Hz | 18.0 to 728.8 Hz | 0.0000 to 0.1113 | 0.176 | 0.427 | 0.000 | 1.00 | -2.6 dBFS |
+| 48.0 kHz | glide | 0.35 | 220 Hz | 754.3 to 754.3 Hz | 0.1200 to 0.1200 | 0.000 | 0.000 | 0.000 | 1.00 | -2.5 dBFS |
+| 48.0 kHz | glide | 1.00 | 220 Hz | 754.3 to 754.3 Hz | 0.1200 to 0.1200 | 0.000 | 0.000 | 0.000 | 1.00 | -2.5 dBFS |
+| 48.0 kHz | vibrato | 0.35 | 220 Hz | 551.3 to 968.0 Hz | 0.1200 to 0.1200 | 0.000 | 0.000 | 0.000 | 1.00 | -2.5 dBFS |
+| 48.0 kHz | vibrato | 1.00 | 220 Hz | 18.0 to 705.6 Hz | 0.0000 to 0.1145 | 0.164 | 0.383 | 0.000 | 1.00 | -2.6 dBFS |
+| 96.0 kHz | glide | 0.35 | 220 Hz | 754.3 to 754.3 Hz | 0.1200 to 0.1200 | 0.000 | 0.000 | 0.000 | 1.00 | -2.5 dBFS |
+| 96.0 kHz | glide | 1.00 | 220 Hz | 754.3 to 754.3 Hz | 0.1200 to 0.1200 | 0.000 | 0.000 | 0.000 | 1.00 | -2.5 dBFS |
+| 96.0 kHz | vibrato | 0.35 | 220 Hz | 551.3 to 967.9 Hz | 0.1200 to 0.1200 | 0.000 | 0.000 | 0.000 | 1.00 | -2.5 dBFS |
+| 96.0 kHz | vibrato | 1.00 | 220 Hz | 18.0 to 699.5 Hz | 0.0000 to 0.1118 | 0.156 | 0.410 | 0.000 | 1.00 | -2.6 dBFS |
+
+The same picture: glide frozen at every rate, vibrato escaping at the same settings; the hunting's figures differ a little (so the original's sound in VCV is not bit for bit what KQ-01 compares, which is the source compiled without contraction).
+
 ## Reading
 
 - **In glide, the default, the loop never moves,** at every RATE and rate run: the capacitor is 0.1200 throughout, so the master oscillator sits at 754.3 Hz whatever the input, and lock is 0. **Cause:** Rack's `ExponentialFilter` sets its output to its input when a step does not change it (`out = ifelse(out == y, in, y)`). Each sample the charge pump moves the capacitor by about 6e-5 (RATE 0.35, 48 kHz); the leak's step back towards 0.12 is then about 3.5e-10, below half the float spacing near 0.12 (3.7e-9), so the step is lost and the filter "snaps" the capacitor to 0.12, discarding the pump's work. The arithmetic is mine; the frozen capacitor is measured.

@@ -85,3 +85,13 @@ None blocks §3's port and KQ-01 to KQ-10. Each is asked on 2026-12-04, with a r
 1. KQ-02, KQ-03 and KQ-01 with the as-written port. Then C1 to C3 with KQ-04 and KQ-05. Then KQ-06 to KQ-10. Pilot values set by an amendment here before any qualification run.
 2. After KD1 and KD2: an amendment for the integration (controls appended after every existing host parameter, state, interface), KQ-11 and KQ-12, and one sealed candidate for the owner's dedicated audition. Nothing is installed.
 3. **Licence:** the port's files carry `SPDX-License-Identifier: GPL-3.0-or-later` and a notice naming their origin. They are combined with WILDBAND's AGPL-3.0 code under GPLv3 §13 ([LICENSING.md](../LICENSING.md), which gets Korupt's provenance and modifications when the code lands). The Rack types are replaced, not copied. LICENSING.md's open question, whether reimplementing them leaves any Rack-licence question, stays open.
+
+## 7. Results: the as-written port (2026-12-04)
+
+Evidence: [korupt-port-kq01-03.txt](evidence/korupt-port-kq01-03.txt). `src/Korupt.h`, corrections not yet built (C1 to C3 come next, each red then green).
+
+| | Result |
+|---|---|
+| KQ-01 | **Pass.** 2160 runs (the grid of 432 settings on the burst, and 8 fixtures × 9 settings × 4 ways of starting: fresh, reset first, prepare twice, reset in the middle), 135.4 million samples at 44.1, 48 and 96 kHz: every output and the stage's three bit-identical. **Negative control:** the same test built with the compiler's default contraction fails in all 2160 runs from sample 2 (one ulp in the comparator), which is why the port turns contraction off itself. The original as VCV builds it (`-O3 -funsafe-math-optimizations`) is therefore not bit for bit what is compared; F1 holds there too (evidence of §2) |
+| KQ-02 | **Pass.** Negative control: a planted Tapestry include in `src/` and a Rack include directory on the product target are both reported |
+| KQ-03 | **Pass:** upstream's 11 tests, 65 checks |
