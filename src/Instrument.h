@@ -80,39 +80,16 @@ public:
     Engine engine;
 
     // ---- PANIC for the whole instrument (docs/p1/PANIC-INSTRUMENT.md). Each source it stops stays held until its own
-    // gesture: LOCAL's button (IR4), ROOM's button, RECEIVE in the plug-ins, a station gesture in the standalone (IR7).
+    // gesture: LOCAL's button (IR4), ROOM's button, RECEIVE (in every format since 2026-12-04: docs/p1/STANDALONE-RECEIVE.md).
     enum LocalState : int { kLocalPlaying, kLocalHeld, kLocalRestart };
     std::atomic<int> localState { kLocalPlaying };
-    std::atomic<bool> roomHeld { false }, radioHeld { false }, panicPending { false };      // the last two: the standalone's
+    std::atomic<bool> roomHeld { false }, panicPending { false };      // panicPending: the standalone's (its window turns MIC off)
     /** Any thread, the audio and MIDI threads included: atomics only. The holds first, the engine's flag last, so that no
         block can excite an engine just reset (the callback takes the flag before it reads the holds). */
     void requestPanic() noexcept { localState = kLocalHeld; roomHeld = true; panic = true; }
     /** LOCAL's gesture: while PANIC holds LOCAL, it restarts from its initial state on the next block. */
     bool restartLocal() noexcept { int held = kLocalHeld; return localState.compare_exchange_strong (held, kLocalRestart); }
     bool localHeld() const noexcept { return localState.load() != kLocalPlaying; }
-    /** The standalone's PANIC, message thread: what requestPanic holds, and the radio stopped and held until a station
-        gesture. A station action still queued is dropped: it came before the PANIC. */
-    void panicStandalone()
-    {
-        radio.hush();
-        requestPanic();
-        radioHeld = true;
-        navSteps = 0;
-        presetRequest = -1;
-        const int hushes = radio.hushCount();
-        radio.resume ({});
-        radio.unhush (hushes);
-    }
-    /** The standalone asks for a station. A gesture (a station, PREVIOUS, NEXT, an address) ends the radio's hold; TUNE's
-        own follow is not one, and asks for nothing while the radio is held. True if the station was asked for. */
-    bool tuneStation (const juce::String& url, bool gesture)
-    {
-        if (gesture) radioHeld = false;
-        if (radioHeld.load()) return false;
-        radio.tune (url);
-        return true;
-    }
-
     // ---- callback timing (the instrument itself; host-time gaps are the dropout evidence, as AFTERIMAGE found
     // JUCE's xrun counter does not move on this macOS)
     struct Perf
@@ -235,13 +212,13 @@ public:
     // ---- MIDI (its own thread): controllers move knobs, notes set PITCH
     void handleIncomingMidiMessage (juce::MidiInput*, const juce::MidiMessage& m) override
     {
-        if (m.isController() && m.getControllerNumber() == 120)      // the standalone's PANIC (IR7); never learnt. The plug-in
-        {                                                               // takes CC 120 before it reaches here.
+        if (m.isController() && m.getControllerNumber() == 120)      // PANIC; never learnt. Both shells take CC 120 before it
+        {                                                               // reaches here (ReceiveMidi); this stays as a backstop.
             radio.hush();
             requestPanic();
             navSteps = 0;
             presetRequest = -1;
-            panicPending = true;                                        // the UI timer stops and holds the radio, and turns ROOM off
+            panicPending = true;                                        // the standalone's window carries out its PANIC (RECEIVE revoked, MIC off)
             midiEvents.fetch_add (1);
             return;
         }

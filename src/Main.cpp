@@ -15,6 +15,7 @@
 #include "InstrumentUI.h"
 #include "MicPermission.h"
 #include "Radio.h"
+#include "StandaloneReceiver.h"
 
 #if WILDBAND_HAS_KNOB
  #include <BinaryData.h>
@@ -26,6 +27,7 @@ using namespace wildband;
 using namespace wildband::ui;
 
 bool roomAtStart = false;   // --room (test aid)
+bool receiveAtStart = false; // --receive (test aid): RECEIVE on at start-up, for --measure, --log and --nav-test. An explicit grant by whoever launches it, never a setting
 juce::String statusLogPath; // --log=FILE (test aid): one status line every 5 s
 // Settings profile. This build keeps its settings in "WILDBAND-<profile>.settings", NOT in the "WILDBAND.settings" file
 // the four earlier audition builds share, so playing with one can no longer change what another one starts with.
@@ -69,9 +71,10 @@ public:
         {
             instrument.params[kTune] = dialCentre (station, kNumStations);
             wanted = tuned = station;
-            instrument.tuneStation (stations[(size_t) tuned].url, true);
+            receiver.select (stations[(size_t) tuned].url);
             urlEditor.setText (stations[(size_t) tuned].url, false);
         }
+        if (receiveAtStart) receiver.setReceive (true);
         for (int i = 0; i < kNumParams; ++i)
         {
             auto& s = knobs[(size_t) i];
@@ -141,7 +144,7 @@ public:
         offer (feedbackModes, "FEEDBACK", feedbackModeNames, kNumModes, instrument.decay, "In the sympathetic strings: they ring about 10 s wherever FEEDBACK is, as upstream; or FEEDBACK damps them. The damping is on their output: the strings' own decay is as it was");
         offer (driftModes, "DRIFT", driftModeNames, kNumModes, instrument.drift, "In the resonator: a position that stays; or a movement around a fixed position, DRIFT being how wide and how fast");
         panicButton.setButtonText ("PANIC");
-        panicButton.setTooltip ("Silences everything at once: the radio until a station is chosen, LOCAL until LOCAL is pressed, MIC until it is turned on again. ROOM stays on, emptied");
+        panicButton.setTooltip ("Silences everything at once and turns RECEIVE off: the radio until RECEIVE, LOCAL until LOCAL is pressed, MIC until it is turned on again. ROOM stays on, emptied");
         panicButton.onClick = [this] { panic(); };
         localButton.setButtonText ("LOCAL");
         localButton.setTooltip ("Restarts LOCAL after PANIC, from the beginning. PANIC holds it until then; nothing else restarts it");
@@ -153,11 +156,21 @@ public:
             addAndMakeVisible (nav[(size_t) i]);
         }
         dialView.onPick = [this] (int slot) { navigate (Instrument::kActionPreset + slot, slot); };
+        receiveButton.setButtonText ("RECEIVE");      // docs/p1/STANDALONE-RECEIVE.md: as in the plug-ins
+        receiveButton.setClickingTogglesState (true);
+        receiveButton.setColour (juce::TextButton::buttonOnColourId, kOrange);
+        receiveButton.setColour (juce::TextButton::textColourOnId, kBack);
+        receiveButton.setTooltip ("Connect to the selected station. Off whenever WILDBAND opens and after PANIC; never saved. Choosing a station never connects by itself");
+        receiveButton.onClick = [this] { receiver.setReceive (receiveButton.getToggleState()); };
+        receiveLearn.setButtonText ("LEARN");
+        receiveLearn.setTooltip ("Then press a button or move a control on your MIDI controller to make it toggle RECEIVE");
+        receiveLearn.onClick = [this] { receiver.armLearn(); };
+        receiveMapping.setFont (juce::FontOptions (12.0f));
         setUrl.setButtonText ("SET");
         setUrl.onClick = [this] { applyUrl(); };
         urlEditor.onReturnKey = [this] { applyUrl(); };
         urlEditor.setTextToShowWhenEmpty ("stream address (http/https, MP3 or AAC)", kText.withAlpha (0.4f));
-        for (auto* c : std::initializer_list<juce::Component*> { &roomButton, &learn, &audioButton, &panicButton, &localButton, &setUrl, &urlEditor, &dialView, &status, &hint, &patch, &title, &room })
+        for (auto* c : std::initializer_list<juce::Component*> { &roomButton, &learn, &audioButton, &panicButton, &localButton, &receiveButton, &receiveLearn, &receiveMapping, &setUrl, &urlEditor, &dialView, &status, &hint, &patch, &title, &room })
             addAndMakeVisible (c);
         title.setText ("WILDBAND  P0", juce::dontSendNotification);
         title.setTooltip ("Build " WILDBAND_BUILD_COMMIT "\nSettings profile: " + settingsProfile + "  (WILDBAND-" + settingsProfile + ".settings)");
@@ -234,7 +247,7 @@ public:
         saveSettings();
         stopRoomHelper();
         devices.removeAudioCallback (&instrument);
-        devices.removeMidiInputDeviceCallback ({}, &instrument);
+        devices.removeMidiInputDeviceCallback ({}, &receiver);
         devices.closeAudioDevice();
         setLookAndFeel (nullptr);
     }
@@ -283,6 +296,11 @@ public:
         dialView.setBounds (strip.reduced (4, 0));
         area.removeFromTop (6);
         auto urlRow = area.removeFromTop (26);
+        receiveButton.setBounds (urlRow.removeFromLeft (110));
+        urlRow.removeFromLeft (6);
+        receiveLearn.setBounds (urlRow.removeFromLeft (64));
+        urlRow.removeFromLeft (6);
+        receiveMapping.setBounds (urlRow.removeFromLeft (150));
         setUrl.setBounds (urlRow.removeFromRight (60));
         urlRow.removeFromRight (6);
         urlEditor.setBounds (urlRow);
@@ -373,11 +391,16 @@ private:
         const auto d = dial (instrument.params[kTune].load(), kNumStations);
         const auto now = juce::Time::getMillisecondCounter();
         if (d.station != wanted) { wanted = d.station; wantedSince = now; }
-        if (wanted != tuned && now - wantedSince > 250 && instrument.tuneStation (stations[(size_t) wanted].url, false)) { tuned = wanted; urlEditor.setText (stations[(size_t) tuned].url, false); settingsDirty = true; }
+        if (wanted != tuned && now - wantedSince > 250) { tuned = wanted; receiver.select (stations[(size_t) tuned].url); urlEditor.setText (stations[(size_t) tuned].url, false); settingsDirty = true; }
 
         // PREVIOUS / NEXT / presets from MIDI (the buttons and the dial strip call selectStation directly)
         if (const int steps = instrument.navSteps.exchange (0); steps != 0) selectStation (((tuned + steps) % kNumStations + kNumStations) % kNumStations);
         if (const int slot = instrument.presetRequest.exchange (-1); slot >= 0) selectStation (slot);
+        receiver.step (instrument.sampleRate.load() > 0.0);      // RECEIVE: MIDI presses and PANIC, then connect or not (never without RECEIVE)
+        const bool receiving = receiver.receiving();
+        receiveButton.setToggleState (receiving, juce::dontSendNotification);       // MIDI and PANIC change it too
+        receiveMapping.setText (receiver.learning() ? "move a control..." : "RECEIVE: " + receiver.mappingText(), juce::dontSendNotification);
+        if (receiver.mappingText() != savedMapping) { savedMapping = receiver.mappingText(); settingsDirty = true; }
         for (int i = 0; i < 2; ++i)
         {
             const int target = Instrument::kActionPrev + i;
@@ -394,7 +417,7 @@ private:
         dialView.repaint();
         patch.repaint();
 
-        juce::String text = juce::String (wanted != tuned ? "TUNING" : Radio::name (state)) + "  " + stations[(size_t) (wanted != tuned ? wanted : tuned)].name;
+        juce::String text = juce::String (! receiving ? "RECEIVE OFF" : wanted != tuned ? "TUNING" : Radio::name (state)) + "  " + stations[(size_t) (wanted != tuned ? wanted : tuned)].name;
         if (instrument.engine.meterStatic.load() > 0.01f) text << "  |  static (synthesized)";
         if (state == Radio::State::Playing || state == Radio::State::Buffering) text << "  |  " << instrument.radio.detail().upToFirstOccurrenceOf (" - ", false, false) << "  |  buffer " << juce::String (instrument.radio.bufferedSeconds(), 1) << " s";
         else if (instrument.radio.detail().isNotEmpty()) text << "  |  " << instrument.radio.detail();
@@ -410,6 +433,7 @@ private:
             juce::String h;
             if (learn.getToggleState()) h = "Touch a knob on screen, then move a control on your controller.";
             else if (patch.graph.cableInto (kResAudioIn) < 0) h = "Nothing is patched into RESONATOR IN: drag a cable from an AUDIO output.";
+            else if (patch.graph.cableInto (kResAudioIn) == kRadioAudioOut && ! receiving) h = "RECEIVE is off: press RECEIVE to hear the station. LOCAL and everything else play without it.";
             else if (patch.graph.cableInto (kResAudioIn) == kLocalAudioOut) h = instrument.localHeld() ? "PANIC holds LOCAL: press LOCAL to restart it." : "LOCAL is playing. It is not live radio.";
             else if (roomMessage.isNotEmpty()) h = roomMessage;
             else h = "MIDI: " + juce::String (midiInputs) + " input(s), " + juce::String (instrument.midiEvents.load()) + " events";
@@ -467,7 +491,7 @@ private:
     {
         instrument.params[kTune] = dialCentre (slot, kNumStations);
         wanted = tuned = slot;
-        instrument.tuneStation (stations[(size_t) slot].url, true);
+        receiver.select (stations[(size_t) slot].url);
         urlEditor.setText (stations[(size_t) slot].url, false);
         settingsDirty = true;
     }
@@ -477,10 +501,11 @@ private:
         selectStation (slot);
     }
 
-    /** PANIC (docs/p1/PANIC-INSTRUMENT.md, IR7): everything silent, each source held until its own gesture; MIC off. */
+    /** PANIC (docs/p1/PANIC-INSTRUMENT.md, IR7; STANDALONE-RECEIVE.md, SR-07): everything silent, each source held until
+        its own gesture; RECEIVE revoked; MIC off. */
     void panic()
     {
-        instrument.panicStandalone();
+        receiver.panic();
         roomButton.setToggleState (false, juce::dontSendNotification);
         setRoom (false);
     }
@@ -491,7 +516,7 @@ private:
         const auto url = urlEditor.getText().trim();
         if (! (url.startsWithIgnoreCase ("http://") || url.startsWithIgnoreCase ("https://"))) return flash ("A stream address starts with http:// or https://");
         stations[(size_t) tuned] = { juce::URL (url).getDomain(), url };
-        instrument.tuneStation (url, true);
+        receiver.select (url);
         settingsDirty = true;
     }
 
@@ -594,8 +619,8 @@ private:
     {
         const auto inputs = juce::MidiInput::getAvailableDevices();
         for (const auto& d : inputs) devices.setMidiInputDeviceEnabled (d.identifier, true);
-        devices.removeMidiInputDeviceCallback ({}, &instrument);
-        devices.addMidiInputDeviceCallback ({}, &instrument);
+        devices.removeMidiInputDeviceCallback ({}, &receiver);
+        devices.addMidiInputDeviceCallback ({}, &receiver);      // RECEIVE's control and CC 120 first; the rest goes to the instrument
         midiInputs = inputs.size();
     }
 
@@ -710,8 +735,10 @@ private:
         // "cables" stays in P0's format so both builds can share one settings file; depths live under their own key
         if (p.containsKey ("cables")) patch.graph = loadPatch (p.getValue ("cables").toStdString(), p.getValue ("cableDepths").toStdString());
         wanted = tuned = dial (instrument.params[kTune].load(), kNumStations).station;
-        instrument.tuneStation (stations[(size_t) tuned].url, true);
+        receiver.select (stations[(size_t) tuned].url);          // selected, not connected: RECEIVE is off at start-up whatever is saved (SR-02)
         urlEditor.setText (stations[(size_t) tuned].url, false);
+        receiver.restoreMapping (savedMidiNumber (p.getValue ("receiveCc"), 127, true), savedMidiNumber (p.getValue ("receiveNote"), 127));      // MT-7..MT-9, as the plug-ins
+        savedMapping = receiver.mappingText();
     }
 
     void saveSettings()
@@ -741,6 +768,9 @@ private:
             p.setValue ("ccAction" + juce::String (target - kNumParams), cc);
             p.setValue ("noteAction" + juce::String (target - kNumParams), note);
         }
+        const auto mapped = receiver.mapping.current();      // RECEIVE's control: configuration. RECEIVE itself is never saved
+        p.setValue ("receiveCc", mapped.cc);
+        p.setValue ("receiveNote", mapped.note);
         p.setValue ("model", instrument.model.load());
         p.setValue ("dissolve", instrument.dissolve.load());
         p.setValue ("feedbackMode", instrument.decay.load());
@@ -835,6 +865,7 @@ private:
     }
 
     Instrument instrument;
+    StandaloneReceiver receiver { instrument };      // after the instrument: destroyed (RECEIVE revoked) before it
     juce::AudioDeviceManager devices;
     juce::ApplicationProperties settings;
     juce::MidiDeviceListConnection midiList;
@@ -845,7 +876,9 @@ private:
     std::array<juce::Label, kNumParams> names;
     std::array<juce::TextButton, 3> modes;
     juce::ToggleButton roomButton, learn;
-    juce::TextButton audioButton, panicButton, localButton, setUrl;
+    juce::TextButton audioButton, panicButton, localButton, setUrl, receiveButton, receiveLearn;
+    juce::Label receiveMapping;
+    juce::String savedMapping;
     juce::ComboBox models, places, feedbackModes, driftModes;
     std::array<juce::TextButton, 2> nav;
     juce::TextEditor urlEditor;
@@ -903,6 +936,7 @@ public:
             if (arg.startsWith ("--profile=")) settingsProfile = juce::File::createLegalFileName (arg.fromFirstOccurrenceOf ("=", false, false).unquoted()).replaceCharacter (' ', '-');
         switchTest = commandLine.contains ("--switch-test");
         navTest = commandLine.contains ("--nav-test");
+        receiveAtStart = commandLine.contains ("--receive");
         for (const auto& arg : juce::StringArray::fromTokens (commandLine, true))
             if (arg.startsWith ("--log=")) statusLogPath = arg.fromFirstOccurrenceOf ("=", false, false).unquoted();
         juce::String measure;

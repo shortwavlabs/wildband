@@ -36,6 +36,19 @@ In `tools/SettingsCheck.cpp`, which runs the real `MainComponent` on a settings 
 | SRT-05 | **Disconnection:** RECEIVE off | The receiver idle at once; no connection over 1.5 s |
 | SRT-06 | **PANIC** (button, then CC 120 through the MIDI input) while receiving; then NEXT, a dial pick, TUNE moved | RECEIVE off, idle, no connection over 1.5 s; then RECEIVE on connects |
 | SRT-07 | **MIDI:** RECEIVE's LEARN, then the learnt control; notes, other controllers and a controller mapped to NEXT while off | The teaching message toggles nothing; each press toggles RECEIVE (and connects or disconnects); the rest connects nothing |
-| SRT-08 | **Offline LOCAL:** LOCAL patched into IN, RECEIVE off, no listener | The instrument's output is audible; no connection |
+| SRT-08 | **Offline LOCAL:** LOCAL patched into IN, ROOM on, RECEIVE off; the stations point at the test's listener, which counts any attempt | The instrument's output is audible; no connection |
 
 The plug-ins' RECEIVE and PANIC checks (`wildband_receive_check`, `wildband_panic_check`, RX-07 to RX-09) run again on the candidate. PI-07 (the standalone's PANIC path) is updated to SR-07: after PANIC a station gesture stays silent and idle, RECEIVE brings the radio back.
+
+## Results (2026-12-04)
+
+Evidence: [evidence/standalone-receive-srt.txt](evidence/standalone-receive-srt.txt).
+
+| Run | Result |
+|---|---|
+| `wildband_settings_check` on `be257cb` (the tests, the old standalone) | **6 of 63 fail**: SRT-01 (4 of 4, one connection at start-up each), SRT-03 (8 connections over 7 gestures), SRT-08 (1 connection). SRT-02 and SRT-04 to SRT-07 need RECEIVE and are compiled out on that source |
+| `wildband_settings_check` after | 79 of 79 |
+| `tools/run_panic_check.sh` (PI-07 amended to SR-07; every group) | 193 of 193. After PANIC, by its button and by CC 120: silent and idle, RECEIVE off; then the radio patched into IN, TUNE moved and a station gesture: silent, 0 connections; then RECEIVE: the station heard |
+| `wildband_receive_check`, `ctest` (RX-07 to RX-09 in `wildband_tests`) | 41 of 41; 10 of 10 |
+
+**What changed.** `ReceiveMidi` (in `src/ReceiverControl.h`) is the MIDI scan both formats call; the plug-in's own copy is gone. `src/StandaloneReceiver.h` gives the standalone the plug-ins' `ReceiverControl`, `ReceiveRequests` and `ReceiveMapping`: it takes RECEIVE's messages and CC 120 on the MIDI thread (counting and publishing only) and decides on the message thread, at 30 Hz, whether to hold a connection. Every station gesture, TUNE's follow and the settings restore now only select. The window has RECEIVE, its LEARN and its mapping beside the address row; the status says RECEIVE OFF, and the hint says so when the radio is patched into IN. `Instrument` lost `radioHeld`, `panicStandalone()` and `tuneStation()`.

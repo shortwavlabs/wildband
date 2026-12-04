@@ -80,7 +80,7 @@ Depth × COUPLE × source, depth −1 to +1 per cable, smoothed over 20 ms; eval
 | DISSOLVE's place | off, instead, before, after, **half and half** | `dissolve` | `dissolvePlace` |
 | FEEDBACK in the sympathetic strings | **as upstream**, damped at the output | `feedbackMode` | `feedbackMode` |
 | DRIFT | **a position**, a movement | `driftMode` | `driftMode` |
-| MIDI maps (standalone), RECEIVE's control (plug-in), stations, patch and depths (standalone) | | various | `receiveCc`, `receiveNote` |
+| MIDI maps (standalone), RECEIVE's control (plug-ins and, since 2026-12-04, the standalone), stations, patch and depths (standalone) | | various | `receiveCc`, `receiveNote` (both formats; RECEIVE itself is never saved) |
 | ROOM on/off ([ROOM.md](p1/ROOM.md), RM-16) | **off**; off for anything saved before ROOM | `space`; its nine as `paramCUTOFF` … and `ccCUTOFF` … | `space`; its nine as `space.cutoff` … |
 
 Fixed, not choices: STRIKE plucks beside the broadcast, response Organic; the modal centre is stepped over in 5 ms; no output oversampling.

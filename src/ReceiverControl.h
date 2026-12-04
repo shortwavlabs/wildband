@@ -11,6 +11,7 @@
 #include <array>
 #include <atomic>
 #include <cstdint>
+#include <utility>
 
 namespace wildband
 {
@@ -163,6 +164,39 @@ private:
     static uint32_t field (int v, int max) noexcept { return v >= 0 && v <= max ? (uint32_t) (v + 1) : 0u; }
     static uint32_t pack (int cc, int note, bool learn) noexcept { return field (cc, 119) | (field (note, 127) << 8) | (learn ? kLearn : 0u); }
     std::atomic<uint32_t> word { 0 };
+};
+
+/** One MIDI message against RECEIVE's mapping, for both formats: the plug-ins scan each audio block with it, the
+    standalone each message from its MIDI inputs (docs/p1/STANDALONE-RECEIVE.md, SR-01). It only counts: the caller
+    publishes once (ReceiveRequests::publishBlock). Returns true if the message was RECEIVE's or PANIC's, which the
+    instrument must then not see. cc: the controller number or -1; noteOn / noteOff: the note or -1.
+    While offline (a plug-in rendering faster than real time) the mapped control is consumed but never counts and LEARN
+    does not capture, so offline MIDI can neither grant RECEIVE nor leave an authorisation behind. PANIC (CC 120) counts
+    offline too: it only ever takes RECEIVE away. One thread only (the audio thread, or the standalone's MIDI thread). */
+class ReceiveMidi
+{
+public:
+    bool scan (ReceiveMapping& mapping, int cc, int value, int noteOn, int noteOff, bool offline, uint32_t& toggles, bool& panicSeen) noexcept
+    {
+        const int previous = cc >= 0 ? std::exchange (lastCc[(size_t) cc], (uint8_t) value) : 0;   // every controller, mapped or not
+        if (cc == 120) { panicSeen = true; return true; }
+        if (! offline && (cc >= 0 || noteOn >= 0) && mapping.captureLearn (cc, noteOn))
+        {
+            if (cc >= 0) lastCc[(size_t) cc] = 127;     // the message that taught it does not also toggle it
+            return true;
+        }
+        if (cc >= 0 && cc == mapping.cc())
+        {
+            if (! offline && value >= 64 && previous < 64) ++toggles;
+            return true;
+        }
+        if (noteOn >= 0 && noteOn == mapping.note()) { if (! offline) ++toggles; return true; }
+        if (noteOff >= 0 && noteOff == mapping.note()) return true;
+        return false;
+    }
+
+private:
+    std::array<uint8_t, 128> lastCc {};      // each controller's last value, so a new mapping never inherits another control's
 };
 
 } // namespace wildband

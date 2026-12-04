@@ -4,13 +4,14 @@
 // PANIC in the plug-in (docs/p1/PANIC-FIX.md, PX-01..PX-06, PX-09) and for the whole instrument (docs/p1/PANIC-INSTRUMENT.md,
 // PI-01..PI-05, PI-07, PI-08; PX-10 is retired into PI-07): the real WildbandProcessor in this process, prepared as a host
 // prepares it and called back in real time on an audio thread of its own, playing the local test stations; for PI-07, the
-// bare instrument as the standalone drives it. Run through tools/run_panic_check.sh, which starts the server and sets
+// bare instrument and the standalone's receiver (src/StandaloneReceiver.h), as its window drives them. Run through tools/run_panic_check.sh, which starts the server and sets
 // WILDBAND_TEST_STATIONS. This thread is the message thread: the plug-in's timer runs only while it pumps, so a busy
 // message thread can be imitated. Only what a host, the editor or the standalone reaches is used, and the instrument's
 // new entry points are reached through requires-expressions, so the same source checks the original code.
 // Built with -fno-access-control: the harness's audio thread copies the instrument's LOCAL buffer after each block (PI-05).
 //   wildband_panic_check [PX-NN | PI-NN ...]        the groups named, or all of them
 #include "../src/Plugin.cpp"
+#include "../src/StandaloneReceiver.h"
 
 #include <chrono>
 #include <cmath>
@@ -360,12 +361,6 @@ void alreadyOff (Host& h, bool midi)
 // (the standalone's button set instrument.panic; its TUNE tuned the radio), and a hold that cannot be observed is reported.
 template <typename I> bool pressLocal (I& i) { if constexpr (requires (I& x) { x.restartLocal(); }) return i.restartLocal(); else return false; }
 template <typename I> int localHeld (I& i) { if constexpr (requires (I& x) { x.localHeld(); }) return i.localHeld() ? 1 : 0; else return -1; }
-template <typename I> int radioHeld (I& i) { if constexpr (requires (I& x) { x.radioHeld.load(); }) return i.radioHeld.load() ? 1 : 0; else return -1; }
-template <typename I> void panicStandalone (I& i) { if constexpr (requires (I& x) { x.panicStandalone(); }) i.panicStandalone(); else i.panic = true; }
-/** What the standalone's timer does with a PANIC that came by CC 120 on the MIDI thread. */
-template <typename I> void standaloneTimer (I& i) { if constexpr (requires (I& x) { x.panicPending.exchange (false); }) { if (i.panicPending.exchange (false)) i.panicStandalone(); } }
-/** The standalone asks for a station: `gesture` for a station, PREVIOUS, NEXT or an address; not for TUNE's own follow. */
-template <typename I> void tuneStation (I& i, const juce::String& url, bool gesture) { if constexpr (requires (I& x, const juce::String& u, bool g) { x.tuneStation (u, g); }) i.tuneStation (url, gesture); else i.radio.tune (url); }
 juce::String held (int h) { return h < 0 ? "no hold to observe on this build" : h > 0 ? "held" : "NOT held"; }
 
 /** LOCAL into the resonator's IN, the rest of the default patch as it is, or without any radio cable. */
@@ -522,7 +517,9 @@ void localGesture()
                                                      + "; RECEIVE " + (h.p.receiving() ? "ON" : "off") + ", " + juce::String (h.radio().connects.load() - connects) + " connection(s)");
 }
 
-/** PI-07: the standalone (the bare instrument; its PANIC as the button and CC 120 reach it), the radio playing and LOCAL into IN. */
+/** PI-07, amended to SR-07 (docs/p1/STANDALONE-RECEIVE.md): the standalone (the bare instrument and its receiver; its PANIC as
+    the button and CC 120 reach them), RECEIVE on, the radio playing and LOCAL into IN. After PANIC, RECEIVE is off; neither TUNE
+    nor a station gesture brings the radio back; RECEIVE does. */
 void standalone (const juce::String& url, const juce::String& other, bool midi)
 {
     auto& t = tally["PI-07"];
@@ -530,38 +527,46 @@ void standalone (const juce::String& url, const juce::String& other, bool midi)
     const juce::String what = juce::String ("PI-07 the standalone, ") + (midi ? "CC 120" : "its PANIC button");
     Instrument instrument;
     Host h (48000.0, 64, &instrument);
+    StandaloneReceiver receiver { instrument };
     instrument.params[kFeedback] = 1.0f;
     instrument.plans.publish (RoutingPlan::fromGraph (localIntoIn()));
-    auto run = [&] (double seconds)            // the helper keeps sending ROOM's values, and the standalone's timer runs
+    auto run = [&] (double seconds)            // the helper keeps sending ROOM's values, and the window's timer runs
     {
         const double until = nowMs() + seconds * 1000.0;
-        do { instrument.publishRoom ({ 0.5f, 0.5f, 0.5f }); standaloneTimer (instrument); pump (0.03); } while (nowMs() < until);
+        do { instrument.publishRoom ({ 0.5f, 0.5f, 0.5f }); if (instrument.panicPending.exchange (false)) receiver.panic(); receiver.step (true); pump (0.03); } while (nowMs() < until);
     };
-    tuneStation (instrument, url, true);
+    receiver.select (url);
+    receiver.setReceive (true);
+    receiver.step (true);
     if (! h.heard (8.0)) { ++t.inconclusive; check (false, what + ": INCONCLUSIVE, the station was not heard within 8 s"); return; }
     run (1.0);
-    if (midi) instrument.handleIncomingMidiMessage (nullptr, juce::MidiMessage::allSoundOff (1));
-    else panicStandalone (instrument);
+    if (midi) receiver.handleIncomingMidiMessage (nullptr, juce::MidiMessage::allSoundOff (1));
+    else receiver.panic();
     const int64_t origin = h.begun.load() * h.n;
     run (1.0);
     h.until (origin + h.samples (1.0));
     const auto s = h.span (origin, origin + h.samples (1.0));
     const bool idle = h.radio().state() == Radio::State::Idle;
-    const int radio = radioHeld (instrument);
+    const bool off = ! receiver.receiving();
     const bool neutral = juce::exactlyEqual (instrument.roomLevel.load(), 0.0f) && juce::exactlyEqual (instrument.roomActivity.load(), 0.0f) && juce::exactlyEqual (instrument.roomBrightness.load(), 0.0f);
     t.sounded += ! s.silent();
-    check (s.silent() && idle && radio == 1 && neutral, what + ": 1 s from the origin, " + s.str() + "; the receiver " + Radio::name (h.radio().state()) + ", " + held (radio)
-                                                       + "; ROOM's signals " + (neutral ? "neutral" : "NOT neutral (" + juce::String (instrument.roomLevel.load(), 3) + ")"));
+    check (s.silent() && idle && off && neutral, what + ": 1 s from the origin, " + s.str() + "; the receiver " + Radio::name (h.radio().state()) + ", RECEIVE " + (off ? "off" : "ON")
+                                                 + "; ROOM's signals " + (neutral ? "neutral" : "NOT neutral (" + juce::String (instrument.roomLevel.load(), 3) + ")"));
+    const int connects = h.radio().connects.load();
     instrument.plans.publish (RoutingPlan::fromGraph (Graph::defaultPatch()));       // the radio into IN: a patch edit re-arms nothing
     instrument.params[kTune] = dialCentre (3, kNumStations);                         // TUNE moved to another station, and followed
-    tuneStation (instrument, other, false);
+    receiver.select (other);
+    receiver.select (url);                                                           // then a station gesture
     const int64_t moved = h.begun.load() * h.n;
     run (1.5);
     h.until (moved + h.samples (1.5));
     const auto m = h.span (moved, moved + h.samples (1.5));
-    check (m.silent(), what + ": then the radio patched into IN and TUNE moved to another station: 1.5 s, " + m.str() + ", the receiver " + Radio::name (h.radio().state()));
-    tuneStation (instrument, url, true);                                             // a station gesture
-    check (h.heard (8.0), what + ": then a station gesture: the station heard again within 8 s");
+    const int made = h.radio().connects.load() - connects;
+    check (m.silent() && made == 0 && ! receiver.receiving(), what + ": then the radio patched into IN, TUNE moved and a station gesture: 1.5 s, " + m.str() + ", the receiver "
+                                                              + Radio::name (h.radio().state()) + ", " + juce::String (made) + " connection(s), RECEIVE " + (receiver.receiving() ? "ON" : "off"));
+    receiver.setReceive (true);                                                      // RECEIVE: the only way back
+    receiver.step (true);
+    check (h.heard (8.0), what + ": then RECEIVE: the station heard again within 8 s");
 }
 } // namespace
 
