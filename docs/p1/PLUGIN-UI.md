@@ -105,7 +105,7 @@ Record: [evidence/plugin-ui-46a5101.txt](evidence/plugin-ui-46a5101.txt).
 Both are kept outside Git, in `auditions/evidence/p1r-ui`.
 
 **Not checked by these:**
-- the owner's hands-on use in Logic and Live ([checklist](PLUGIN-UI-HOST-TEST.md));
+- the owner's hands-on use in Logic and Live ([checklist](PLUGIN-UI-HOST-TEST.md); **results, 2026-12-03:** [PLUGIN-UI-OWNER-QUALIFICATION.md](PLUGIN-UI-OWNER-QUALIFICATION.md));
 - the hosts' own automation lanes;
 - MIDI from a real controller through a host. The checks inject MIDI into the processor.
 
