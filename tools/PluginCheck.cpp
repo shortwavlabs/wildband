@@ -29,6 +29,8 @@
 #include <random>
 #include <vector>
 
+int captureWindow (juce::Component&, const juce::String&);      // tools/WindowCapture.mm
+
 namespace
 {
 int failures = 0, checks = 0;
@@ -717,13 +719,78 @@ void panicHosted (juce::AudioPluginFormatManager& fm, const juce::String& format
         p->releaseResources();
     }
 }
+// ---- the editor through hosting (docs/p1/PLUGIN-UI.md): its size, closing and reopening, two at once, and its pixels
+struct EditorWindow final : juce::DocumentWindow
+{
+    explicit EditorWindow (juce::Component& c, int x) : DocumentWindow ("WILDBAND hosted editor", juce::Colours::black, 0)
+    {
+        setUsingNativeTitleBar (true);
+        setContentNonOwned (&c, true);
+        setTopLeftPosition (x, 80);
+        setVisible (true);
+    }
+    void closeButtonPressed() override {}
+};
+juce::File editorShots;
+int expectedWidth = 980, expectedHeight = 672;
+void editorHosted (juce::AudioPluginFormatManager& fm, const juce::String& format, const juce::String& id)
+{
+    auto p = load (fm, format, id, 48000.0, 512);
+    if (p == nullptr) { check (false, format + " loads"); return; }
+    p->prepareToPlay (48000.0, 512);
+    auto* editor = p->createEditorAndMakeActive();
+    if (editor == nullptr) { check (false, format + " has an editor"); return; }
+    {
+        EditorWindow w (*editor, 60);
+        pump (1.5);
+        const int width = editor->getWidth(), height = editor->getHeight();
+        check (width == expectedWidth && height == expectedHeight, format + " editor through hosting: " + juce::String (width) + " x " + juce::String (height) + " (expected " + juce::String (expectedWidth) + " x " + juce::String (expectedHeight) + ")");
+        if (editorShots != juce::File())
+        {
+            const auto file = editorShots.getChildFile (format + "-hosted-editor.png");
+            const int colours = captureWindow (*editor, file.getFullPathName());
+            check (colours > 100, format + " hosted window drawn into " + file.getFileName() + " by AppKit (cacheDisplayInRect, this process's window only): " + juce::String (colours) + " distinct colours");
+        }
+        w.clearContentComponent();
+    }
+    delete editor;
+    bool reopened = true;
+    for (int k = 0; k < 3; ++k)
+    {
+        auto* again = p->createEditorAndMakeActive();
+        if (again == nullptr) { reopened = false; break; }
+        EditorWindow w (*again, 60);
+        pump (0.4);
+        reopened = reopened && again->getWidth() == expectedWidth && again->getHeight() == expectedHeight;
+        w.clearContentComponent();
+        delete again;
+        pump (0.2);
+    }
+    check (reopened, format + " editor closed and opened again three times, the same size each time");
+    auto q = load (fm, format, id, 48000.0, 512);
+    if (q != nullptr)
+    {
+        q->prepareToPlay (48000.0, 512);
+        auto* first = p->createEditorAndMakeActive();
+        auto* second = q->createEditorAndMakeActive();
+        EditorWindow w1 (*first, 40), w2 (*second, 1100);
+        pump (1.0);
+        check (first->getWidth() == expectedWidth && second->getWidth() == expectedWidth, format + " two instances, both editors open at once");
+        w1.clearContentComponent();
+        w2.clearContentComponent();
+        delete first;
+        delete second;
+        q->releaseResources();
+    }
+    p->releaseResources();
+}
 } // namespace
 
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
     juce::String vst3, log, au = "AudioUnit:Synths/aumu,Wldb,SwLb";      // the installed one, unless au= names a built bundle
-    bool control = false, dumpOnly = false, distinct = false, show = false, panicOnly = false;
+    bool control = false, dumpOnly = false, distinct = false, show = false, panicOnly = false, editorOnly = false;
     static const char* const kKnobs[10] = { "TUNE", "PITCH", "SHAPE", "TONE", "COUPLE", "DRIFT", "FEEDBACK", "MIX", "LEVEL", "STATIC" };
     if (const char* cc = std::getenv ("WILDBAND_TEST_RECEIVE_CC")) receiveCc = juce::String (cc).getIntValue();
     else setenv ("WILDBAND_TEST_RECEIVE_CC", juce::String (receiveCc).toRawUTF8(), 1);   // read by the plugin when constructed
@@ -735,6 +802,9 @@ int main (int argc, char** argv)
         if (a.startsWith ("lifecycle=")) log = a.fromFirstOccurrenceOf ("=", false, false);
         if (a == "control=1") control = true;
         if (a == "panic=1") panicOnly = true;
+        if (a == "editor=1") editorOnly = true;
+        if (a.startsWith ("shots=")) editorShots = juce::File (a.fromFirstOccurrenceOf ("=", false, false));
+        if (a.startsWith ("expect=")) { expectedWidth = a.fromFirstOccurrenceOf ("=", false, false).upToFirstOccurrenceOf ("x", false, false).getIntValue(); expectedHeight = a.fromLastOccurrenceOf ("x", false, false).getIntValue(); }
         if (a == "distinct=1") distinct = true;
         if (a.startsWith ("showstate=")) fixtures = juce::File (a.fromFirstOccurrenceOf ("=", false, false)), show = true;
         if (a.startsWith ("fixtures=")) fixtures = juce::File (a.fromFirstOccurrenceOf ("=", false, false));
@@ -742,6 +812,14 @@ int main (int argc, char** argv)
     }
     juce::AudioPluginFormatManager fm;
     juce::addDefaultFormatsToManager (fm);
+    if (editorOnly)     // the editor through hosting (docs/p1/PLUGIN-UI.md)
+    {
+        if (editorShots != juce::File()) editorShots.createDirectory();
+        for (const auto& [format, fid] : { std::pair<juce::String, juce::String> { "VST3", vst3 }, { "AudioUnit", au } })
+            if (fid.isNotEmpty()) editorHosted (fm, format, fid);
+        std::printf ("%d checks, %d failed\n", checks, failures);
+        return failures;
+    }
     if (show)       // loads the two states in a folder into the given build and prints every knob
     {
         for (const auto& [format, fid] : { std::pair<juce::String, juce::String> { "VST3", vst3 }, { "AudioUnit", au } })

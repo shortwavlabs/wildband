@@ -131,6 +131,10 @@ if(WILDBAND_PLUGIN)
     target_link_libraries(WILDBAND_Plugin PRIVATE juce::juce_audio_utils "-framework AudioToolbox"
         juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
     target_link_libraries(WILDBAND_Plugin PRIVATE wildband_rings)
+    if(TARGET wildband_assets)      # the TUNE knob's rendered filmstrip, as in the standalone (docs/p1/PLUGIN-UI.md)
+        target_link_libraries(WILDBAND_Plugin PRIVATE wildband_assets)
+        target_compile_definitions(WILDBAND_Plugin PRIVATE WILDBAND_HAS_KNOB=1)
+    endif()
     foreach(format AU VST3)
         add_custom_command(TARGET WILDBAND_Plugin_${format} POST_BUILD VERBATIM
             COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_BUNDLE_DIR:WILDBAND_Plugin_${format}>/Contents/Resources"
@@ -141,7 +145,7 @@ if(WILDBAND_PLUGIN)
 
     # headless check of the built bundles (loads them through JUCE's hosting code; not a DAW)
     juce_add_console_app(wildband_plugin_check PRODUCT_NAME wildband_plugin_check)
-    target_sources(wildband_plugin_check PRIVATE tools/PluginCheck.cpp)
+    target_sources(wildband_plugin_check PRIVATE tools/PluginCheck.cpp tools/WindowCapture.mm)
     target_compile_definitions(wildband_plugin_check PRIVATE JUCE_PLUGINHOST_AU=1 JUCE_PLUGINHOST_VST3=1 JUCE_MODAL_LOOPS_PERMITTED=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
         JUCE_USE_FLAC=0 JUCE_USE_OGGVORBIS=0 JUCE_USE_OPUS=0 JUCE_USE_MP3AUDIOFORMAT=0 JUCE_USE_WEBP=0)
     target_link_libraries(wildband_plugin_check PRIVATE wildband_rings juce::juce_audio_utils "-framework AudioToolbox" juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
@@ -178,6 +182,20 @@ if(WILDBAND_PLUGIN)
     set_source_files_properties(tools/StateCheck.cpp PROPERTIES COMPILE_OPTIONS "-fno-access-control;-w")
     target_link_libraries(wildband_state_check PRIVATE wildband_rings juce::juce_audio_utils "-framework AudioToolbox"
         juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+endif()
+
+# ---- the plug-ins' editor (docs/p1/PLUGIN-UI.md): the real processor and editor in a real window, driven by mouse events. Run through tools/run_editor_check.sh.
+if(WILDBAND_PLUGIN)
+    juce_add_gui_app(wildband_editor_check PRODUCT_NAME wildband_editor_check)
+    target_sources(wildband_editor_check PRIVATE tools/EditorCheck.cpp src/Radio.cpp)
+    wildband_identify(wildband_editor_check)
+    target_compile_definitions(wildband_editor_check PRIVATE ${WILDBAND_DEFS} JUCE_MODAL_LOOPS_PERMITTED=1 JUCE_APPLICATION_NAME_STRING="wildband_editor_check" JUCE_APPLICATION_VERSION_STRING="${PROJECT_VERSION}")
+    set_source_files_properties(tools/EditorCheck.cpp PROPERTIES COMPILE_OPTIONS "-fno-access-control;-w")
+    target_link_libraries(wildband_editor_check PRIVATE wildband_rings juce::juce_audio_utils "-framework AudioToolbox" juce::juce_recommended_config_flags)
+    if(TARGET wildband_assets)
+        target_link_libraries(wildband_editor_check PRIVATE wildband_assets)
+        target_compile_definitions(wildband_editor_check PRIVATE WILDBAND_HAS_KNOB=1)
+    endif()
 endif()
 
 # ---- per-cable DEPTH, operated with real mouse events (docs/p0/DEPTH-INTERACTION.md). Opens a window; not built by default.

@@ -103,6 +103,7 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
 {
     Graph graph = Graph::defaultPatch();
     int selected = -1;                             // input port of the selected cable (an input has at most one), or -1
+    bool roomNeutral = false;                      // the plug-ins: ROOM (the microphone) is not there, so its sockets are shown dimmed and named so
     std::function<void()> onChange, onSelect;
     std::function<void (const juce::String&)> onMessage;
     std::function<float (int port)> valueOf;      // live 0..1 value of an output port
@@ -169,7 +170,7 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
             ConnectError verdict = ConnectError::None;
             if (dragFrom >= 0 && ! out) verdict = graph.check (dragFrom, i);
             const bool offered = dragFrom >= 0 && ! out && (verdict == ConnectError::None || verdict == ConnectError::FanIn);
-            const float dim = dragFrom >= 0 && ! out && ! offered ? 0.25f : 1.0f;
+            const float dim = (dragFrom >= 0 && ! out && ! offered) || (roomNeutral && spec.module == kModRoom) ? 0.25f : 1.0f;
             const auto ring = juce::Rectangle<float> (26.0f, 26.0f).withCentre (p);
             if (out) { g.setColour (colour.withAlpha (0.15f + 0.6f * valueOf (i))); spec.type == PortType::Audio ? g.fillRect (ring.expanded (4.0f)) : g.fillEllipse (ring.expanded (4.0f)); }
             g.setColour (kBack);
@@ -181,7 +182,9 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
             if (i == 0 || ports[i - 1].module != spec.module)
             {
                 g.setColour (colour);
-                g.drawText (moduleNames[spec.module], juce::Rectangle<float> (120.0f, 14.0f).withPosition (p.x - 14.0f, out ? 4.0f : (float) getHeight() - 16.0f), juce::Justification::left);
+                const bool neutral = roomNeutral && spec.module == kModRoom;
+                g.drawText (neutral ? juce::String ("ROOM: not in the plug-in, neutral") : juce::String (moduleNames[spec.module]),
+                            juce::Rectangle<float> (neutral ? 300.0f : 120.0f, 14.0f).withPosition (p.x - 14.0f, out ? 4.0f : (float) getHeight() - 16.0f), juce::Justification::left);
             }
         }
         for (int i = 0; i < graph.size(); ++i)
