@@ -1,11 +1,12 @@
 # WILDBAND — ROOM, the development candidate: what to listen for, installation and rollback
 
-**For the candidate in `auditions/p1-room`.** Its commit is in `COMMIT` there, and its files are listed in `SHA256SUMS`.
+**For the candidate in `auditions/p1-room-2`.** Its commit is in `COMMIT` there, and its files are listed in `SHA256SUMS`.
+- **It replaces `auditions/p1-room`** (`302f7a7`), the first seal: the one change is a label in the standalone's audio settings, which now calls the microphone's input MIC, not ROOM (RM-17). The sound is the same.
 - **What it adds:** ROOM, the filter, delay and reverb after the voice ([ROOM.md](ROOM.md): the eight decisions, the requirements, the tests), in the standalone, the AU and the VST3. The microphone, which the standalone called ROOM, is now **MIC**.
 - **What it is not:** musical acceptance. The technical qualification ([ROOM.md](ROOM.md), sections 4 to 6) says ROOM is bounded, stable, silent when it should be, saved and restored, and real time. Whether it sounds right, and its defaults (decision 8), are the owner's to decide here.
 - **Off by default.** A new instrument, and every project or setting saved before ROOM, opens with ROOM off, sample for sample the sound of `488987a`.
 
-Commands run from inside `auditions/p1-room`, with **Logic and Live closed** until section 4.
+Commands run from inside `auditions/p1-room-2`, with **Logic and Live closed** until section 4.
 
 ## 1. Before
 
@@ -24,6 +25,8 @@ Expected: the installed AU and VST3 are `46a5101`, each marked MATCHES, and that
 ```bash
 open build/WILDBAND_artefacts/Release/WILDBAND.app
 ```
+
+If the window says NO AUDIO DEVICE, choose the interface under **AUDIO…**, Output; it is remembered.
 
 ## 3. Installing the plug-ins (the owner's step)
 
