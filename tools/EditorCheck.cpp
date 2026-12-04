@@ -235,6 +235,20 @@ int main (int argc, char** argv)
         check (p.learningReceive(), "RECEIVE's LEARN arms its MIDI mapping");
         p.mapping.restore (-1, -1);
     }
+    {   // LOCAL's button (docs/p1/PANIC-INSTRUMENT.md, IR4): the PANIC above holds LOCAL and enables it; pressed, LOCAL restarts
+        // on the next block and the button greys out again. Added with #48's qualification, after its implementation.
+        pump (150);
+        const bool held = p.instrument.localHeld() && e->localButton.isEnabled();
+        mouse.click (mouse.at (e->localButton));
+        const bool asked = p.instrument.localState.load() == Instrument::kLocalRestart;
+        juce::MidiBuffer none;
+        juce::AudioBuffer<float> b (2, 512);
+        p.processBlock (b, none);
+        pump (150);
+        check (held && asked && ! p.instrument.localHeld() && ! e->localButton.isEnabled(),
+               "PANIC by mouse holds LOCAL and enables its button; LOCAL by mouse restarts it on the next block, and the button greys out (held " + juce::String ((int) held) + ", asked " + juce::String ((int) asked) + ")");
+        snap (*e, "2b-local.png");
+    }
 
     // ---- UI-03: the host's side
     std::printf ("UI-03 the host's side\n");
