@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cstdint>
 #include <cmath>
 #include <cstdio>
 #include <limits>
@@ -347,8 +348,13 @@ static void c2c3ResetIsSilent()
     }
 }
 
-/** KQ-05's settling, measured (its limits are pilot values, set by the pilot amendment): a second of 220 Hz at 0.8,
-    then exact silence for twelve seconds. */
+/** KQ-05's settling. The limits (3.7 s below -120 dBFS, 7.1 s to exact zero) are the pilot's worst case x 1.5, a regression
+    bound, amended in docs/p1/KORUPT.md before this qualification ran; its fixtures are ones the pilot did not use. */
+static float heldOut (long i, int fixture, float fs)
+{
+    if (fixture == 2) return 0.5f * ((float) ((uint32_t) (i * 2654435761u) >> 8) / 8388608.f - 1.f);      // seeded noise
+    return sine ((int) i, fs, fixture == 0 ? 440.f : 55.f, 0.8f);
+}
 static void c2c3SilenceSettles()
 {
     auto run = [] (Corrections k)
@@ -360,13 +366,43 @@ static void c2c3SilenceSettles()
         return watch (ch, 13L * 48000, 48000, [] (long i) { return i < 48000 ? sine ((int) i, 48000.f, 220.f, 0.8f) : 0.f; });
     };
     const Silence all = run (Corrections::all()), noFlush = run ({ true, true, false });
-    std::printf ("        C1 to C3: below -120 dBFS after %.3f s, exactly zero after %.3f s; without C3: %.3f s, %s\n",
+    std::printf ("        C1 to C3, 220 Hz at 0.8, 48 kHz: below -120 dBFS after %.3f s, exactly zero after %.3f s; without C3: %.3f s, %s\n",
                  all.below120 / 48000.0, all.zero / 48000.0, noFlush.below120 / 48000.0,
                  noFlush.zero < 0 ? "never non-zero" : (std::to_string (noFlush.zero / 48000.0) + " s").c_str());
-    check (all.zero >= 0 && all.zero <= 10L * 48000, "C1 to C3: exactly zero within 10 s of silence");
     check (noFlush.zero > 10L * 48000, "control: without C3, not yet exactly zero after 10 s");
-}
 
+    double worst120 = 0, worstZero = 0;
+    int cases = 0, within = 0;
+    for (float fs : { 44100.f, 48000.f, 96000.f })
+        for (bool vibrato : { false, true })
+            for (float rate : { 0.35f, 1.f })
+                for (int fixture = 0; fixture < 3; ++fixture)
+                {
+                    Channel ch;
+                    ch.corrections = Corrections::all();
+                    ch.params.vibratoMode = vibrato;
+                    ch.params.rate = rate;
+                    ch.prepare (fs);
+                    ch.reset();
+                    const long on = (long) fs;
+                    Silence w;
+                    for (long i = 0; i < 11 * on; ++i)
+                    {
+                        const Result r = ch.process (i < on ? heldOut (i, fixture, fs) : 0.f);
+                        if (i < on) continue;
+                        float peak = 0.f; bool zero = true;
+                        for (float v : { r.mixed, r.square, r.oscillator, r.subharmonic, r.lock, r.tracking, r.glitch }) { peak = std::max (peak, std::abs (v)); zero = zero && v == 0.f; }
+                        if (peak > 1.0e-6f) w.below120 = i - on + 1;
+                        if (! zero) w.zero = i - on + 1;
+                    }
+                    const double t120 = w.below120 / (double) fs, tZero = w.zero / (double) fs;
+                    worst120 = std::max (worst120, t120); worstZero = std::max (worstZero, tZero);
+                    ++cases;
+                    within += w.zero < 10 * on - 1 && t120 <= 3.7 && tZero <= 7.1;
+                }
+    std::printf ("        held out (440 and 55 Hz at 0.8, noise at 0.5; 3 rates, both modes, RATE 0.35 and 1): worst below -120 dBFS %.3f s, exactly zero %.3f s\n", worst120, worstZero);
+    check (within == cases, "KQ-05 C1 to C3: below -120 dBFS within 3.7 s and exactly zero within 7.1 s of silence, " + std::to_string (within) + " of " + std::to_string (cases));
+}
 
 // ---- KQ-06 to KQ-08 ---------------------------------------------------------------------------------------------------
 static bool bounded (const Result& r)
