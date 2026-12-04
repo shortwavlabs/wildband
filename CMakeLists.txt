@@ -276,6 +276,8 @@ add_executable(wildband_korupt_integration_tests tests/KoruptIntegrationTests.cp
 target_compile_options(wildband_korupt_integration_tests PRIVATE -Wall -Wextra)
 target_link_libraries(wildband_korupt_integration_tests PRIVATE wildband_rings)
 add_test(NAME wildband_korupt_integration_tests COMMAND wildband_korupt_integration_tests)
+add_executable(wildband_korupt_report tests/KoruptReport.cpp)      # KORUPT's reports (KORUPT.md sections 4 and 8): figures, no thresholds, not a ctest
+target_compile_options(wildband_korupt_report PRIVATE -Wall -Wextra)
 # KQ-01: the port against the original, compiled in place from its repository with the Rack SDK's headers (both given, as for the voice lab)
 if(TAPESTRY_DIR AND RACK_SDK_DIR)
     add_executable(wildband_korupt_reference tests/KoruptReference.cpp)

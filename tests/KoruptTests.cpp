@@ -4,15 +4,27 @@
 // KORUPT (docs/p1/KORUPT.md): the gates that need neither Tapestry nor the Rack SDK. ctest: wildband_korupt_tests.
 // KQ-03: upstream's own unit tests (vcv-tapestry 48517c8, src/tests/test_korupt.cpp, the owner's), re-typed against the
 // port with every assertion kept (they used assert, which a Release build drops; here each is a counted check).
-// KQ-04, KQ-05: the corrections C1 to C3, each switched on its own.
+// KQ-04, KQ-05: the corrections C1 to C3, each switched on its own. KQ-06 to KQ-08: hostile input, reset and rate, no
+// allocation while processing (registered in docs/p1/KORUPT.md, sections 4 and 8, before they ran).
 #include "../src/Korupt.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
+#include <limits>
+#include <pthread.h>
+#include <random>
 #include <string>
 
 using namespace korupt;
+
+// ---- allocation on the processing thread (malloc_logger, as in RoomSectionTests.cpp)
+using MallocLogger = void (uint32_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uint32_t);
+extern "C" MallocLogger* malloc_logger;
+static std::atomic<int> allocs { 0 };
+static pthread_t watched;
+static void countAllocs (uint32_t type, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uint32_t) { if ((type & 2) != 0 && pthread_equal (pthread_self(), watched)) ++allocs; }
 
 static int checks = 0, failures = 0;
 static void check (bool ok, const std::string& what) { ++checks; failures += ! ok; if (! ok) std::printf ("  FAIL  %s\n", what.c_str()); }
@@ -355,6 +367,162 @@ static void c2c3SilenceSettles()
     check (noFlush.zero > 10L * 48000, "control: without C3, not yet exactly zero after 10 s");
 }
 
+
+// ---- KQ-06 to KQ-08 ---------------------------------------------------------------------------------------------------
+static bool bounded (const Result& r)
+{
+    return std::isfinite (r.mixed) && std::isfinite (r.square) && std::isfinite (r.oscillator) && std::isfinite (r.subharmonic)
+        && std::isfinite (r.lock) && std::isfinite (r.tracking) && std::isfinite (r.glitch) && std::abs (r.mixed) <= 1.35f
+        && r.lock >= 0.f && r.lock <= 1.f && r.tracking >= 0.f && r.tracking <= 1.f && r.glitch >= 0.f && r.glitch <= 1.f;
+}
+static bool same (const Result& a, const Result& b)
+{
+    return a.mixed == b.mixed && a.square == b.square && a.oscillator == b.oscillator && a.subharmonic == b.subharmonic
+        && a.lock == b.lock && a.tracking == b.tracking && a.glitch == b.glitch;
+}
+static Channel channel (float fs, Corrections k, const Params& p = {})
+{
+    Channel ch;
+    ch.corrections = k;
+    ch.params = p;
+    ch.prepare (fs);
+    ch.reset();
+    return ch;
+}
+/** A second of an ordinary programme after whatever came before: a 220 Hz sine at 0.5, then a 330 Hz one. */
+static float ordinary (long i, float fs) { return sine ((int) i, fs, i < (long) fs / 2 ? 220.f : 330.f, 0.5f); }
+/** How many samples of that second differ from a fresh channel's (bit for bit), and whether every one is bounded. */
+static std::pair<long, bool> againstFresh (Channel& ch, float fs, Corrections k, const Params& p)
+{
+    Channel fresh = channel (fs, k, p);
+    long differ = 0; bool ok = true;
+    for (long i = 0; i < (long) fs; ++i)
+    {
+        const Result a = ch.process (ordinary (i, fs)), b = fresh.process (ordinary (i, fs));
+        differ += ! same (a, b);
+        ok = ok && bounded (a);
+    }
+    return { differ, ok };
+}
+
+static const float kInf = std::numeric_limits<float>::infinity(), kNaN = std::numeric_limits<float>::quiet_NaN();
+
+/** KQ-06: hostile input and controls, corrections off and on; during, then after (ordinary input; reset then fresh). */
+static void hostileStaysBounded()
+{
+    const float fs = 48000.f;
+    struct Input { const char* name; float (*at) (long); };
+    const Input inputs[] = {
+        { "+1e6", [] (long) { return 1.0e6f; } }, { "-1e6", [] (long) { return -1.0e6f; } },
+        { "NaN", [] (long) { return kNaN; } }, { "+Inf", [] (long) { return kInf; } }, { "-Inf", [] (long) { return -kInf; } },
+        { "NaN every 7th sample", [] (long i) { return i % 7 == 0 ? kNaN : sine ((int) i, 48000.f, 220.f, 0.5f); } },
+        { "DC +1", [] (long) { return 1.f; } }, { "DC -1", [] (long) { return -1.f; } },
+        { "full-scale noise", [] (long i) { return (float) ((i * 2654435761u) % 20001u) / 10000.f - 1.f; } },
+    };
+    std::vector<Params> controls;
+    controls.push_back ({});
+    for (float v : { kNaN, kInf, -kInf, 7.f, -7.f })
+    {
+        Params p;
+        p.level = p.squareMix = p.oscillatorMix = p.subharmonicMix = p.rate = v;
+        p.oscillatorProgram = p.subharmonicProgram = std::isfinite (v) ? (int) v * 9 : 1 << 30;
+        p.oscillatorRoot = p.subharmonicRoot = std::isfinite (v) ? -(int) v : -(1 << 30);
+        p.vibratoMode = v > 0.f;
+        controls.push_back (p);
+    }
+    int cases = 0, during = 0, after = 0, reset = 0;
+    for (const Corrections k : { Corrections {}, Corrections::all() })
+        for (size_t c = 0; c < controls.size(); ++c)
+            for (const Input& in : inputs)
+            {
+                ++cases;
+                Channel ch = channel (fs, k, controls[c]);
+                bool ok = true;
+                for (long i = 0; i < (long) fs / 4; ++i) ok = bounded (ch.process (in.at (i))) && ok;
+                during += ok;
+                Channel later = ch;                         // the same state, then ordinary input with ordinary controls
+                later.params = {};
+                bool fine = true;
+                for (long i = 0; i < (long) fs; ++i) fine = bounded (later.process (ordinary (i, fs))) && fine;
+                after += fine;
+                ch.params = {};
+                ch.reset();
+                const auto vs = againstFresh (ch, fs, k, {});
+                reset += vs.first == 0 && vs.second;
+                if (! ok || ! fine || vs.first != 0)
+                    std::printf ("        %s, controls #%zu, %s: during %s, after %s, reset then fresh: %ld samples differ\n", k.leak ? "corrected" : "as written",
+                                 c, in.name, ok ? "bounded" : "NOT bounded", fine ? "bounded" : "NOT bounded", vs.first);
+            }
+    std::printf ("        %d cases (inputs x controls x versions): bounded during %d, after %d; reset then equal to fresh %d\n", cases, during, after, reset);
+    check (during == cases, "KQ-06 during hostile input and controls: every output finite, |mixed| <= 1.35, lock, tracking, glitch in [0, 1]");
+    check (after == cases, "KQ-06 after it: ordinary input with ordinary controls stays finite and bounded");
+    check (reset == cases, "KQ-06 after it, reset(): bit-identical to a fresh channel");
+}
+
+/** KQ-07: reset() after playing equals fresh; prepare at another rate, play, prepare back, reset() equals fresh. */
+static void resetAndRate()
+{
+    const float rates[] = { 44100.f, 48000.f, 88200.f, 96000.f, 176400.f, 192000.f };
+    int cases = 0, played = 0, moved = 0;
+    for (const Corrections k : { Corrections {}, Corrections::all() })
+        for (const bool vibrato : { false, true })
+            for (float fs : rates)
+            {
+                ++cases;
+                Params p;
+                p.vibratoMode = vibrato;
+                Channel ch = channel (fs, k, p);
+                for (long i = 0; i < (long) fs / 2; ++i) ch.process (sine ((int) i, fs, 150.f, 0.7f));
+                ch.reset();
+                const auto a = againstFresh (ch, fs, k, p);
+                played += a.first == 0 && a.second;
+                const float other = fs == 48000.f ? 96000.f : 48000.f;
+                Channel elsewhere = channel (other, k, p);
+                for (long i = 0; i < (long) other / 2; ++i) elsewhere.process (sine ((int) i, other, 150.f, 0.7f));
+                elsewhere.prepare (fs);
+                elsewhere.reset();
+                const auto b = againstFresh (elsewhere, fs, k, p);
+                moved += b.first == 0 && b.second;
+                if (a.first != 0 || b.first != 0)
+                    std::printf ("        %s, %s, %.0f Hz: reset after playing %ld samples differ; from %.0f Hz and back %ld\n", k.leak ? "corrected" : "as written",
+                                 vibrato ? "vibrato" : "glide", fs, a.first, other, b.first);
+            }
+    Channel unreset = channel (48000.f, Corrections::all());
+    for (long i = 0; i < 24000; ++i) unreset.process (sine ((int) i, 48000.f, 150.f, 0.7f));
+    check (againstFresh (unreset, 48000.f, Corrections::all(), {}).first > 0, "control: played and not reset, it differs from fresh");
+    check (played == cases, "KQ-07 played, then reset(): bit-identical to fresh, 44.1 to 192 kHz, both modes, as written and corrected (" + std::to_string (played) + " of " + std::to_string (cases) + ")");
+    check (moved == cases, "KQ-07 prepared at another rate, played, prepared back, reset(): bit-identical to fresh (" + std::to_string (moved) + " of " + std::to_string (cases) + ")");
+}
+
+/** KQ-08's gate: process() allocates nothing (the channel prepared beforehand, as the engine will). */
+static void processAllocatesNothing()
+{
+    watched = pthread_self();
+    int total = 0;
+    for (const Corrections k : { Corrections {}, Corrections::all() })
+        for (const bool vibrato : { false, true })
+            for (float fs : { 44100.f, 48000.f, 96000.f })
+            {
+                Params p;
+                p.vibratoMode = vibrato;
+                p.oscillatorProgram = 4;
+                Channel ch = channel (fs, k, p);
+                allocs = 0;
+                malloc_logger = countAllocs;
+                for (long i = 0; i < (long) fs; ++i) ch.process (ordinary (i, fs));
+                ch.reset();
+                for (long i = 0; i < (long) fs / 4; ++i) ch.process (0.f);
+                malloc_logger = nullptr;
+                total += allocs.load();
+            }
+    allocs = 0;
+    malloc_logger = countAllocs;
+    { std::vector<float> probe (4096, 1.f); total += probe[7] == 2.f; }      // an allocation the hook must see
+    malloc_logger = nullptr;
+    check (allocs.load() > 0, "control: the hook counts an allocation on this thread");
+    check (total == 0, "KQ-08 no allocation in process() or reset(): " + std::to_string (total) + " over both modes, three rates, as written and corrected");
+}
+
 int main()
 {
     std::printf ("KORUPT, docs/p1/KORUPT.md\n");
@@ -373,6 +541,10 @@ int main()
     test4 ("C1: the leak moves the loop", c1LeakMovesTheLoop);
     test4 ("C2, C3: reset, then silence, is exactly zero", c2c3ResetIsSilent);
     test4 ("C2, C3: silence settles to exact zero", c2c3SilenceSettles);
+    std::printf ("KORUPT robustness (KQ-06 to KQ-08)\n");
+    test4 ("KQ-06 hostile input and controls", hostileStaysBounded);
+    test4 ("KQ-07 reset and rate", resetAndRate);
+    test4 ("KQ-08 no allocation", processAllocatesNothing);
     std::printf ("%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;
 }
