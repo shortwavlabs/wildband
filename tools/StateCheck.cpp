@@ -287,6 +287,50 @@ int main()
             for (int n = 0; n < 128; ++n) left += (p.instrument.ccMap[(size_t) n].load() >= 0) + (p.instrument.noteMap[(size_t) n].load() >= 0);
             check (left == 0, "MC-06 restoring a state without a map leaves none (" + juce::String (left) + " left)");
         }
+        // ---- strict parsing (MT-7..MT-9, MC-07..MC-09): what is mapped, listed as "c25=9 n62=10"
+        auto mapped = [] (WildbandProcessor& p)
+        {
+            juce::StringArray w;
+            for (int n = 0; n < 128; ++n)
+            {
+                if (const int t = p.instrument.ccMap[(size_t) n].load(); t >= 0) w.add ("c" + juce::String (n) + "=" + juce::String (t));
+                if (const int t = p.instrument.noteMap[(size_t) n].load(); t >= 0) w.add ("n" + juce::String (n) + "=" + juce::String (t));
+            }
+            return w.joinIntoString (" ");
+        };
+        {
+            WildbandProcessor p;
+            restoreXml (p, *withMap ("midiTargets", "cx=tone c=pitch cc21=shape c21x=couple c+22=drift c-1=feedback c023=mix c128=level n128=next n61=tone c25=static n62=previous"));
+            const auto expected = "c25=" + juce::String (targetOf ("static")) + " n62=" + juce::String (targetOf ("previous"));
+            check (mapped (p) == expected, "MC-07 malformed words in midiTargets are skipped, the valid ones read: " + mapped (p) + " (expected " + expected + ")");
+            WildbandProcessor q;
+            restoreXml (q, *withMap ("midiMap", "cx=3 c=4 cc21=5 c21x=6 c026=5 c27=03 c28=4294967299 c29=18 c30=-1 c128=1 n63=3 c31=7"));
+            const auto expected1 = "c31=" + juce::String (targetOf ("mix"));
+            check (mapped (q) == expected1, "MC-07 and in midiMap (format 1): " + mapped (q) + " (expected " + expected1 + ")");
+        }
+        {
+            WildbandProcessor p;
+            restoreXml (p, *withMap ("midiTargets", "c120=tone c121=pitch n120=next"));
+            const auto expected = "n120=" + juce::String (targetOf ("next")) + " c121=" + juce::String (targetOf ("pitch"));
+            check (mapped (p) == expected, "MC-08 CC 120 (PANIC) is never restored as a mapping; CC 121 and note 120 are: " + mapped (p) + " (expected " + expected + ")");
+            WildbandProcessor q;
+            restoreXml (q, *withMap ("midiMap", "c120=3 c121=1"));
+            const auto expected1 = "c121=" + juce::String (targetOf ("pitch"));
+            check (mapped (q) == expected1, "MC-08 and in midiMap: " + mapped (q) + " (expected " + expected1 + ")");
+        }
+        {
+            auto receive = [&] (const juce::String& cc, const juce::String& note)
+            {
+                WildbandProcessor p;
+                restoreXml (p, *withMap ("receiveCc", cc, "receiveNote", note));
+                const auto x = xmlOf (p);
+                return x->getStringAttribute ("receiveCc") + "/" + x->getStringAttribute ("receiveNote");
+            };
+            for (const auto& [cc, note] : { std::pair<const char*, const char*> { "x", "y" }, { "", "" }, { "07", "060" } })
+                check (receive (cc, note) == "-1/-1", juce::String ("MC-09 RECEIVE's saved controller and note \"") + cc + "\", \"" + note + "\" restore no mapping: " + receive (cc, note));
+            check (receive ("120", "-1") == "-1/-1", "MC-09 RECEIVE on CC 120 restores no mapping: " + receive ("120", "-1"));
+            check (receive ("64", "60") == "64/60", "MC-09 and a valid pair restores: " + receive ("64", "60"));
+        }
     }
     std::printf ("%d checks, %d failed\n", checks, failures);
     return failures;

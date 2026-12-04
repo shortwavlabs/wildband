@@ -54,6 +54,34 @@ int main (int argc, char** argv)
         }
         path.deleteFile();
     }
+    // MT-7..MT-9, MC-10: the standalone's saved MIDI numbers are read strictly (docs/p1/MIDI-TARGETS.md)
+    {
+        auto line = [] (const juce::String& key, const juce::String& value) { return "  <VALUE name=\"" + key + "\" val=\"" + value + "\"/>\n"; };
+        juce::String text ("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\n<PROPERTIES>\n");
+        text << line (juce::String ("cc") + paramNames[kTune], "abc") << line (juce::String ("cc") + paramNames[kPitch], "")
+             << line (juce::String ("cc") + paramNames[kShape], "07") << line (juce::String ("cc") + paramNames[kTone], "128")
+             << line (juce::String ("cc") + paramNames[kCouple], "120") << line (juce::String ("cc") + paramNames[kMix], "5x")
+             << line (juce::String ("cc") + paramNames[kDrift], "23") << line (juce::String ("cc") + paramNames[kLevel], "0")
+             << line ("ccAction0", "x") << line ("noteAction0", "-5") << line ("ccAction1", "31") << line ("noteAction2", "0")
+             << line ("noteAction3", "00") << line ("ccAction4", "4294967319") << "</PROPERTIES>\n";
+        path.replaceWithText (text);
+        {
+            MainComponent m ({}, true, -1, {});
+            m.stopTimer();
+            m.instrument.radio.resume ({});
+            juce::StringArray w;
+            for (int n = 0; n < 128; ++n)
+            {
+                if (const int t = m.instrument.ccMap[(size_t) n].load(); t >= 0) w.add ("c" + juce::String (n) + "=" + juce::String (t));
+                if (const int t = m.instrument.noteMap[(size_t) n].load(); t >= 0) w.add ("n" + juce::String (n) + "=" + juce::String (t));
+            }
+            const juce::String expected = "c0=" + juce::String ((int) kLevel) + " n0=" + juce::String ((int) Instrument::kActionPreset)
+                                        + " c23=" + juce::String ((int) kDrift) + " c31=" + juce::String ((int) Instrument::kActionNext);
+            check (w.joinIntoString (" ") == expected, "MC-10 the standalone's settings: malformed, out-of-range and CC 120 values map nothing; CC 0 and note 0 still map when saved: "
+                                                       + w.joinIntoString (" ") + " (expected " + expected + ")");
+        }
+        path.deleteFile();
+    }
     // R8: the choices every shell offers. What opens with nothing saved, with R7's file, with choices saved, with nonsense (docs/p1/RINGS-R8.md)
     const juce::File r7 = fixture.getParentDirectory().getSiblingFile ("r7-settings").getChildFile ("standalone.settings");
     check (r7.existsAsFile(), "R7's settings are there: " + r7.getFullPathName());

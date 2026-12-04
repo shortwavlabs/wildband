@@ -45,3 +45,27 @@
 - **MC-03 fails:** there is no `midiTargets`.
 - **MC-05 fails:** `midiTargets` is ignored, so its valid word is not mapped.
 - **The hazard itself cannot be run on the original,** because it needs a parameter that does not exist yet. It is shown by reading the source, above. MT-6's compile-time check is what keeps it from returning.
+
+## Strict parsing (the owner's review of #47, 2026-12-04; registered before the change)
+
+**The defect, in the source as it is (`fec6a98`):** the number in a saved word is read with JUCE's `getIntValue`, which reads what digits it finds and gives 0 for none.
+- **So a malformed word becomes a mapping:** `cx=tone`, `c=tone` and `cc21=tone` each map **CC 0** to TONE. `c21x=tone` maps CC 21. A format-1 number too long for an `int` wraps.
+- **The same reading** is used for RECEIVE's saved controller and note (`receiveCc="x"` maps RECEIVE to CC 0) and for the standalone's settings (`ccTUNE=""` maps CC 0 to TUNE).
+- **CC 120 is PANIC** (All Sound Off). The plug-in takes it before any mapping and LEARN never captures it, but a saved map that names CC 120 is restored as a mapping that can never fire.
+
+| | Requirement |
+|---|---|
+| MT-7 | **Syntax.** A saved word is `c` or `n`, then a controller or note number, `=`, and a target. The number is decimal, 0 to 127, in the form this build writes: digits only, no sign, no leading zero (`0` itself is valid). In format 1, the target number is the same, 0 to 17. A note maps only an action, as LEARN does. Any other word is skipped whole: it never maps CC 0, note 0 or anything else, and the valid words beside it are still read |
+| MT-8 | **CC 120 is never a mapping.** A saved word for CC 120 is skipped, in either attribute and in the standalone's settings. Only 120 is reserved: the other controllers are read as before. Note 120 is a note like any other |
+| MT-9 | **The same reading everywhere a MIDI number is restored:** RECEIVE's `receiveCc` and `receiveNote` (anything but a valid number is no mapping; RECEIVE's controller stays 0 to 119, as today), and the standalone's `ccTUNE`…, `ccAction0`… and `noteAction0`… |
+
+| | Case | Passes when |
+|---|---|---|
+| MC-07 | **Malformed words in a state:**<br>• `midiTargets` with `cx=`, `c=`, `cc21=`, `c21x=`, `c+22=`, `c-1=`, a leading zero, `c128=`, `n128=`, a note on a knob, and two valid words;<br>• `midiMap` (format 1) with the same kinds of word, a target number with a leading zero, one too long for an `int`, and one valid word | Only the valid words are mapped; CC 0 and note 0 stay unmapped |
+| MC-08 | **CC 120 in a state:** `c120=` in `midiTargets` and in `midiMap`, beside `c121=` and `n120=` | CC 120 is not mapped; CC 121 and note 120 are |
+| MC-09 | **RECEIVE's mapping in a state:** `receiveCc` and `receiveNote` malformed (`x`, empty, a leading zero), then 120, then valid | No mapping for the first two; the valid pair restores |
+| MC-10 | **The standalone's settings** (`wildband_settings_check`): malformed, out-of-range and CC 120 values for knobs and actions, beside valid ones including CC 0 and note 0 | Only the valid ones are mapped, CC 0 and note 0 among them |
+
+**The negative control** is run before the change, on `fec6a98`:
+- **MC-07, MC-08 and MC-10 fail:** malformed words map CC 0 (and others); CC 120 is mapped.
+- **MC-09 fails** on its malformed values (RECEIVE on CC 0); its CC 120 and valid cases pass, since RECEIVE's controller is already bounded to 0–119.
