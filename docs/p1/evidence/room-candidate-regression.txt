@@ -1,0 +1,39 @@
+The corrected ROOM candidate's regression: every suite run from inside auditions/p1-room-2 (COMMIT 82c2f1671e7c994910643a477dc8f8ddf5a42703) against its own build/, 2026-12-04.
+R=build, V=its VST3, A=its AU; older = auditions/p1r-ui (46a5101).
+
+$R/wildband_tests
+    1075 checks, 0 failed
+$R/wildband_room_section_tests
+    86 checks, 0 failed
+wildband_state_check
+    51 checks, 0 failed
+wildband_settings_check tests/fixtures/pre-rings-state/standalone.settings
+    55 checks, 0 failed
+wildband_depth_check
+    33 checks, 0 failed
+wildband_plugin_check vst3=$V au=$A
+    78 checks, 0 failed
+wildband_plugin_check vst3=$V au=$A older=<46a5101 VST3> olderau=<46a5101 AU>
+    11 checks, 0 failed
+wildband_receive_check
+    41 checks, 0 failed
+tools/run_editor_check.sh build
+    19 checks, 0 failed
+tools/run_panic_check.sh build
+    193 checks, 0 failed
+tools/run_panic_check.sh --hosted $V $A build
+    60 checks, 0 failed
+tools/run_plugin_lifecycle_check.sh --built build
+    41 checks, 0 failed
+    52 checks, 0 failed
+      (AU as built: auval, RX-21, not run)
+tools/run_tuner_check.sh build
+    28 checks, 0 failed
+
+Negative result kept: plug-in check run first WITHOUT au= tests the installed AU (46a5101, no ROOM): 78 checks, 3 failed, as it should:
+    FAIL  RM-14 ROOM's nine are the 12th to the 20th, in the frozen AU order, with their defaults:  (0 wrong)
+    FAIL  -9 further parameters
+    FAIL  RM-14 AudioUnit has ROOM's nine
+  and the older-build comparison without olderau= runs 9 checks, not 11.
+
+Not run here: auval on the AU (RX-21) runs only on an installed AU: the owner's step (ROOM-AUDITION.md, section 3).
