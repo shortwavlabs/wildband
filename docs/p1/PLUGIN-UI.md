@@ -81,3 +81,43 @@
 **Bundles:** their Info.plist and linked frameworks are compared with `9a78854`'s. There is no new usage description or capture framework.
 
 **Unchanged and run again:** PANIC (PX), RECEIVE (RX), lifecycle, the suites, strict `auval` after installation.
+
+## Results (candidate `46a5101`, installed 2026-12-03)
+
+Record: [evidence/plugin-ui-46a5101.txt](evidence/plugin-ui-46a5101.txt).
+
+- **Candidate:** `auditions/p1r-ui`, built from clean sources, 108 files sealed in `SHA256SUMS`.
+- **Bundles:** the AU and VST3 carry the commit and are signed. Their Info.plist and linked frameworks are identical to `9a78854`'s, with no usage description.
+
+| Check | Result |
+|---|---|
+| UI-07 (from the source) | Pass: `tune` and `resume` only in the timer and its cancellation |
+| UI-01..UI-06, the editor in a real window, by mouse | 17/17 |
+| The editor through hosting, both bundles: size, reopening, two instances, pixels | 980 × 672. `9a78854`'s bundles give 460 × 216 by the same method (the negative control) |
+| State across versions, AU and VST3, both directions, separate processes | `9a78854` loads the new states and the new bundles load `9a78854`'s; the ten distinct knob values come back exactly |
+| PANIC 170 in process + 48 hosted; RECEIVE 38; lifecycle 38 + 52; tuner 28; unit tests 1,048; Rings 568; state 27 (PU included); plug-in 104; settings 45; ctest 6/6 | All pass |
+| **Installed:** strict `auval`; lifecycle with RX-21; PANIC through the installed bundles; the installed editor | Succeeded with no warning; 38 + 52; 48/48; 980 × 672 |
+
+**How the pictures were made:**
+- **Hosted:** the hosting window, drawn into a bitmap by AppKit, with the plug-in's own view included. No screen recording is involved.
+- **In process:** the editor's own rendering.
+
+Both are kept outside Git, in `auditions/evidence/p1r-ui`.
+
+**Not checked by these:**
+- the owner's hands-on use in Logic and Live ([checklist](PLUGIN-UI-HOST-TEST.md));
+- the hosts' own automation lanes;
+- MIDI from a real controller through a host. The checks inject MIDI into the processor.
+
+## What still differs between the standalone and the plug-ins
+
+| | Standalone | Plug-ins |
+|---|---|---|
+| ROOM (microphone) | Yes, through its helper app | No: no capture path. The sockets are neutral |
+| Audio device settings | AUDIO… | The host's |
+| Station addresses | Editable (URL, SET) | The six default stations, fixed |
+| RECEIVE | None: the radio plays when tuned | Required, never saved, never automated |
+| PANIC | Silences the resonators; the radio plays on | Silences everything and turns RECEIVE off (#40) |
+| Where settings live | A settings file per profile | The host's project (parameters, choices, patch, MIDI map) |
+| ENGINE / DRY / REFERENCE | Runtime only | Runtime only |
+| Window | Resizable, 860 × 632 to 1600 × 1000 | Fixed, 980 × 672 |
