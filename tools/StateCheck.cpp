@@ -127,6 +127,92 @@ int main()
         check (listener.state == 3, "nor is the host told of it");
         p.removeListener (&listener);
     }
+    // ---- the patch and the MIDI map, saved with the plug-in's state (docs/p1/PLUGIN-UI.md, PU-01..PU-08): optional
+    // attributes of version 3, so an older build ignores them and a state without them is the instrument as it was
+    std::printf ("the plug-in's patch and MIDI map\n");
+    auto patchText = [] (const Graph& g) { return juce::String (savePatch (g, true)); };
+    auto mapText = [] (WildbandProcessor& p) { juce::String s; for (int n = 0; n < 128; ++n) { if (p.instrument.ccMap[(size_t) n].load() >= 0) s << "c" << n << "=" << p.instrument.ccMap[(size_t) n].load() << " "; if (p.instrument.noteMap[(size_t) n].load() >= 0) s << "n" << n << "=" << p.instrument.noteMap[(size_t) n].load() << " "; } return s.trim(); };
+    auto samePlan = [] (WildbandProcessor& p, const Graph& g) { const auto want = RoutingPlan::fromGraph (g); const auto got = p.instrument.plans.read(); for (int i = 0; i < kNumInputs; ++i) if (got.source[i] != want.source[i] || ! juce::exactlyEqual (got.depth[i], want.depth[i])) return false; return true; };
+    auto block = [] (WildbandProcessor& p, juce::MidiBuffer m) { if (p.instrument.sampleRate.load() <= 0) p.prepareToPlay (48000.0, 256); juce::AudioBuffer<float> b (2, 256); p.processBlock (b, m); };   // prepared first, as a host does
+    Graph mine = Graph::defaultPatch();
+    mine.disconnect (kRoomBrightnessOut, kResShapeIn);
+    mine.setDepth (kRadioLevelOut, kResDampIn, -0.4f);
+    mine.connect (kRadioActivityOut, kResShapeIn, 0.25f);
+    {
+        WildbandProcessor p;
+        check (patchText (p.patch()) == patchText (Graph::defaultPatch()) && samePlan (p, Graph::defaultPatch()) && mapText (p).isEmpty(), "PU-01 a new instance plays the default patch, with no MIDI map");
+    }
+    {
+        WildbandProcessor p;
+        Listener listener;
+        p.addListener (&listener);
+        p.setPatch (mine);
+        check (patchText (p.patch()) == patchText (mine) && samePlan (p, mine), "PU-03 a patch set by the editor is what the engine plays");
+        check (listener.state == 1, "PU-04 and the host is told there is something to save (" + juce::String (listener.state) + ")");
+        juce::MemoryBlock mb;
+        p.getStateInformation (mb);
+        WildbandProcessor q;
+        Listener heard;
+        q.addListener (&heard);
+        q.setStateInformation (mb.getData(), (int) mb.getSize());
+        check (patchText (q.patch()) == patchText (mine) && samePlan (q, mine), "PU-03 the patch, its depths included, comes back with the state (" + patchText (q.patch()) + ")");
+        check (heard.state == 0, "PU-04 a restore tells the host nothing (" + juce::String (heard.state) + ")");
+        const auto xml = juce::AudioProcessor::getXmlFromBinary (mb.getData(), (int) mb.getSize());
+        check (xml != nullptr && xml->getIntAttribute ("version") == 3 && xml->hasAttribute ("patch"), "PU-08 still version 3, the patch an optional attribute");
+        const auto old = stateOf (3, { { "model", 1 } });       // as 9a78854 writes it: no patch, no map
+        q.instrument.ccMap[5] = (int8_t) kTone;
+        q.setStateInformation (old.getData(), (int) old.getSize());
+        check (patchText (q.patch()) == patchText (Graph::defaultPatch()) && samePlan (q, Graph::defaultPatch()) && mapText (q).isEmpty(), "PU-02 a state without them (9a78854's) restores the default patch and no MIDI map, whatever was there");
+        p.removeListener (&listener);
+        q.removeListener (&heard);
+    }
+    {
+        WildbandProcessor p;
+        Listener listener;
+        p.addListener (&listener);
+        juce::MidiBuffer m;
+        p.instrument.learnTarget = kTone;
+        m.addEvent (juce::MidiMessage::controllerEvent (1, 21, 10), 0);
+        block (p, m);
+        m.clear();
+        p.instrument.learnTarget = Instrument::kActionNext;
+        m.addEvent (juce::MidiMessage::controllerEvent (1, 22, 10), 0);
+        block (p, m);
+        m.clear();
+        p.instrument.learnTarget = Instrument::kActionPreset + 3;
+        m.addEvent (juce::MidiMessage::noteOn (1, 60, (juce::uint8) 100), 0);
+        block (p, m);
+        pump (200);
+        const auto learnt = mapText (p);
+        check (learnt == "c21=" + juce::String ((int) kTone) + " c22=" + juce::String ((int) Instrument::kActionNext) + " n60=" + juce::String ((int) Instrument::kActionPreset + 3), "PU-05 MIDI learn in the plug-in: TONE on CC 21, NEXT on CC 22, the fourth station on note 60 (" + learnt + ")");
+        check (listener.state >= 1, "PU-06 a learnt mapping tells the host there is something to save (" + juce::String (listener.state) + ")");
+        juce::MemoryBlock mb;
+        p.getStateInformation (mb);
+        WildbandProcessor q;
+        q.setStateInformation (mb.getData(), (int) mb.getSize());
+        check (mapText (q) == learnt, "PU-05 the MIDI map comes back with the state (" + mapText (q) + ")");
+        // PU-07: what a mapped NEXT or station does, in the plug-in: TUNE moves, as the host can see; the radio is never asked directly
+        const int connects = q.instrument.radio.connects.load(), asked = q.instrument.radio.request();
+        auto* tune = dynamic_cast<juce::AudioParameterFloat*> (q.getParameters()[kTune]);
+        m.clear();
+        m.addEvent (juce::MidiMessage::controllerEvent (1, 22, 0), 0);
+        m.addEvent (juce::MidiMessage::controllerEvent (1, 22, 127), 1);
+        block (q, m);
+        pump (200);
+        const float afterNext = tune->get();
+        m.clear();
+        m.addEvent (juce::MidiMessage::noteOn (1, 60, (juce::uint8) 100), 0);
+        block (q, m);
+        pump (200);
+        check (std::abs (afterNext - dialCentre (1, kNumStations)) < 1.0e-6f && std::abs (tune->get() - dialCentre (3, kNumStations)) < 1.0e-6f,
+               "PU-07 a mapped NEXT moves TUNE to the next station, a mapped station to that one (" + juce::String (afterNext, 4) + ", " + juce::String (tune->get(), 4) + ")");
+        check (q.instrument.radio.connects.load() == connects && q.instrument.radio.request() == asked, "PU-07 and the radio is not asked: with RECEIVE off, nothing connects");
+        juce::MemoryBlock full;
+        q.setPatch (mine);
+        q.getStateInformation (full);
+        check (full.getSize() < 2048, "PU-08 with a patch and a map, the state is " + juce::String ((int) full.getSize()) + " bytes (settings only)");
+        p.removeListener (&listener);
+    }
     std::printf ("%d checks, %d failed\n", checks, failures);
     return failures;
 }

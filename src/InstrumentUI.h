@@ -1,0 +1,281 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Stephane P. Pericat
+// WILDBAND's prototype interface parts, shared by the standalone (Main.cpp) and the plug-ins' editor (Plugin.cpp): the
+// colours, the look of the knobs and the DEPTH slider, the TUNE dial and the patch bay. Deliberately plain
+// (docs/UI-AND-BLENDER-DIRECTION.md: interaction first). Nothing here touches an audio device, the microphone or a file.
+#pragma once
+
+#include <juce_gui_basics/juce_gui_basics.h>
+
+#include "Instrument.h"
+
+namespace wildband::ui
+{
+
+inline const juce::Colour kOrange (0xffF59E0B), kRadio (0xff38BDF8), kRoom (0xff34D399), kLocal (0xff9CA3AF), kPanel (0xff1C1917), kBack (0xff0C0A09), kText (0xffE7E5E4);
+inline juce::Colour moduleColour (int module) { return module == kModRadio ? kRadio : module == kModRoom ? kRoom : module == kModLocal ? kLocal : kOrange; }
+
+// ---------------------------------------------------------------------------------------------------------------------
+struct Look final : juce::LookAndFeel_V4
+{
+    /** The DEPTH slider: a track with a centre mark, filled from the centre toward the thumb. */
+    void drawLinearSlider (juce::Graphics& g, int x, int y, int w, int h, float pos, float minPos, float maxPos, juce::Slider::SliderStyle style, juce::Slider& s) override
+    {
+        if (! s.getProperties().contains ("bipolar")) return LookAndFeel_V4::drawLinearSlider (g, x, y, w, h, pos, minPos, maxPos, style, s);
+        const float midY = (float) y + (float) h * 0.5f, centre = (float) x + (float) w * 0.5f;
+        g.setColour (kPanel.brighter (0.5f));
+        g.fillRoundedRectangle ((float) x, midY - 3.0f, (float) w, 6.0f, 3.0f);
+        g.setColour (pos >= centre ? kOrange : kRadio);                       // also told apart by side and by the signed number
+        g.fillRect (juce::Rectangle<float>::leftTopRightBottom (juce::jmin (pos, centre), midY - 3.0f, juce::jmax (pos, centre), midY + 3.0f));
+        g.setColour (kText);
+        g.fillRect (centre - 1.0f, midY - 9.0f, 2.0f, 18.0f);
+        g.fillEllipse (juce::Rectangle<float> (14.0f, 14.0f).withCentre ({ pos, midY }));
+    }
+
+    juce::Image knobStrip;   // optional Blender-rendered filmstrip (vertical, square frames), used by the TUNE knob
+
+    void drawRotarySlider (juce::Graphics& g, int x, int y, int w, int h, float pos, float a0, float a1, juce::Slider& s) override
+    {
+        const auto area = juce::Rectangle<int> (x, y, w, h).toFloat().reduced (6.0f);
+        const float size = juce::jmin (area.getWidth(), area.getHeight()), radius = size * 0.5f, angle = a0 + pos * (a1 - a0);
+        const auto centre = area.getCentre();
+        if (knobStrip.isValid() && s.getProperties().contains ("rendered"))
+        {
+            const int frame = knobStrip.getWidth(), frames = knobStrip.getHeight() / frame;
+            const int index = juce::jlimit (0, frames - 1, juce::roundToInt (pos * (float) (frames - 1)));
+            g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+            g.drawImage (knobStrip, juce::roundToInt (centre.x - radius), juce::roundToInt (centre.y - radius), juce::roundToInt (size), juce::roundToInt (size),
+                         0, index * frame, frame, frame);
+            return;
+        }
+        g.setColour (kPanel.brighter (0.25f));
+        g.fillEllipse (juce::Rectangle<float> (size, size).withCentre (centre).reduced (5.0f));
+        juce::Path track, value;
+        track.addCentredArc (centre.x, centre.y, radius - 2, radius - 2, 0, a0, a1, true);
+        value.addCentredArc (centre.x, centre.y, radius - 2, radius - 2, 0, a0, angle, true);
+        g.setColour (kPanel.brighter (0.5f));
+        g.strokePath (track, juce::PathStrokeType (3.0f));
+        g.setColour (s.hasKeyboardFocus (false) || s.getProperties().contains ("learn") ? juce::Colours::white : kOrange);
+        g.strokePath (value, juce::PathStrokeType (3.0f));
+        g.drawLine ({ centre.getPointOnCircumference (radius * 0.3f, angle), centre.getPointOnCircumference (radius - 8.0f, angle) }, 3.0f);
+    }
+};
+
+/** The TUNE dial: station arcs, clean zones and the needle. It shows where the knob is, not a radio frequency. */
+struct StationDial final : juce::Component
+{
+    std::function<void (int)> onPick;        // a station's cell was clicked
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (onPick) onPick (juce::jlimit (0, kNumStations - 1, (int) ((float) e.x / (float) juce::jmax (1, getWidth()) * kNumStations)));
+    }
+    std::array<Station, kNumStations> stations;
+    float tune = 0;
+    int tuned = 0;
+    Radio::State state = Radio::State::Idle;
+
+    void paint (juce::Graphics& g) override
+    {
+        const auto area = getLocalBounds().toFloat().reduced (2.0f);
+        g.setColour (kPanel);
+        g.fillRoundedRectangle (area, 6.0f);
+        const float slot = area.getWidth() / kNumStations;
+        for (int i = 0; i < kNumStations; ++i)
+        {
+            const auto cell = juce::Rectangle<float> (area.getX() + slot * (float) i, area.getY(), slot, area.getHeight());
+            const auto clean = cell.withSizeKeepingCentre (slot * 0.4f, cell.getHeight()).removeFromBottom (8.0f);
+            g.setColour (i == tuned ? kRadio.withAlpha (state == Radio::State::Playing ? 1.0f : 0.45f) : kPanel.brighter (0.5f));
+            g.fillRect (clean);                                             // the clean-reception zone of each arc
+            g.setColour (i == tuned ? kText : kText.withAlpha (0.5f));
+            g.setFont (12.0f);
+            g.drawFittedText (stations[(size_t) i].name, cell.reduced (4.0f, 2.0f).withTrimmedBottom (10.0f).toNearestInt(), juce::Justification::centred, 2);
+            g.setColour (kBack);
+            g.drawVerticalLine (juce::roundToInt (cell.getRight()), area.getY(), area.getBottom());
+        }
+        g.setColour (kOrange);
+        g.fillRect (area.getX() + tune * area.getWidth() - 1.5f, area.getY(), 3.0f, area.getHeight());
+    }
+};
+
+/** Outputs along the top, resonator inputs along the bottom, cables in between. Drag from an output to an input to
+    patch; drag a cable off its input to move it, or drop it in space to pull it out. All edits go through Graph. */
+struct PatchBay final : juce::Component, juce::SettableTooltipClient
+{
+    Graph graph = Graph::defaultPatch();
+    int selected = -1;                             // input port of the selected cable (an input has at most one), or -1
+    bool roomNeutral = false;                      // the plug-ins: ROOM (the microphone) is not there, so its sockets are shown dimmed and named so
+    std::function<void()> onChange, onSelect;
+    std::function<void (const juce::String&)> onMessage;
+    std::function<float (int port)> valueOf;      // live 0..1 value of an output port
+
+    juce::Point<float> socket (int port) const
+    {
+        const bool out = port < kFirstInput;
+        const int index = out ? port : port - kFirstInput, count = out ? kFirstInput : kNumInputs;
+        return { (float) getWidth() * ((float) index + 0.5f) / (float) count, out ? 52.0f : (float) getHeight() - 44.0f };
+    }
+    int socketAt (juce::Point<float> p) const
+    {
+        for (int i = 0; i < kNumPorts; ++i) if (socket (i).getDistanceFrom (p) < 22.0f) return i;
+        return -1;
+    }
+    /** Where a cable's signed amount is drawn, if it is: on the selected control cable, and on any not at the default. */
+    juce::Rectangle<float> badge (int input) const
+    {
+        const int from = graph.cableInto (input);
+        if (from < 0 || ports[from].type == PortType::Audio || (input != selected && std::abs (graph.depthInto (input) - 1.0f) <= 0.005f)) return {};
+        const auto path = cable (socket (from), socket (input));
+        return juce::Rectangle<float> (46.0f, 16.0f).withCentre (path.getPointAlongPath (path.getLength() * 0.55f));
+    }
+    /** The cable under `p` (as its input port), or -1. A badge belongs to its own cable, whatever crosses under it. */
+    int cableAt (juce::Point<float> p) const
+    {
+        if (selected >= 0 && badge (selected).contains (p)) return selected;
+        for (int i = graph.size(); --i >= 0;) if (badge (graph[i].to).contains (p)) return graph[i].to;
+        for (int i = graph.size(); --i >= 0;)
+        {
+            juce::Point<float> nearest;
+            cable (socket (graph[i].from), socket (graph[i].to)).getNearestPoint (p, nearest);
+            if (nearest.getDistanceFrom (p) < 10.0f) return graph[i].to;
+        }
+        return -1;
+    }
+    void select (int input)
+    {
+        if (input >= 0 && graph.cableInto (input) < 0) input = -1;
+        selected = input;
+        if (onSelect) onSelect();
+        repaint();
+    }
+    static juce::Path cable (juce::Point<float> a, juce::Point<float> b)
+    {
+        juce::Path p;
+        const float sag = 30.0f + 0.12f * std::abs (a.x - b.x);
+        p.startNewSubPath (a);
+        p.cubicTo (a.x, a.y + sag, b.x, b.y - sag * 0.4f, b.x, b.y);
+        return p;
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        g.setColour (kPanel);
+        g.fillRoundedRectangle (getLocalBounds().toFloat(), 6.0f);
+        g.setFont (11.0f);
+        for (int i = 0; i < kNumPorts; ++i)
+        {
+            const auto& spec = ports[i];
+            const auto p = socket (i);
+            const auto colour = moduleColour (spec.module);
+            const bool out = i < kFirstInput;
+            ConnectError verdict = ConnectError::None;
+            if (dragFrom >= 0 && ! out) verdict = graph.check (dragFrom, i);
+            const bool offered = dragFrom >= 0 && ! out && (verdict == ConnectError::None || verdict == ConnectError::FanIn);
+            const float dim = (dragFrom >= 0 && ! out && ! offered) || (roomNeutral && spec.module == kModRoom) ? 0.25f : 1.0f;
+            const auto ring = juce::Rectangle<float> (26.0f, 26.0f).withCentre (p);
+            if (out) { g.setColour (colour.withAlpha (0.15f + 0.6f * valueOf (i))); spec.type == PortType::Audio ? g.fillRect (ring.expanded (4.0f)) : g.fillEllipse (ring.expanded (4.0f)); }
+            g.setColour (kBack);
+            spec.type == PortType::Audio ? g.fillRect (ring) : g.fillEllipse (ring);                   // audio sockets are square, control round
+            g.setColour ((offered ? juce::Colours::white : colour).withAlpha (dim));
+            spec.type == PortType::Audio ? g.drawRect (ring, offered && i == hover ? 4.0f : 2.0f) : g.drawEllipse (ring, offered && i == hover ? 4.0f : 2.0f);
+            g.setColour (kText.withAlpha (dim));
+            g.drawText (spec.label, juce::Rectangle<float> (80.0f, 14.0f).withCentre ({ p.x, out ? p.y - 24.0f : p.y + 24.0f }), juce::Justification::centred);
+            if (i == 0 || ports[i - 1].module != spec.module)
+            {
+                g.setColour (colour);
+                const bool neutral = roomNeutral && spec.module == kModRoom;
+                g.drawText (neutral ? juce::String ("ROOM: not in the plug-in, neutral") : juce::String (moduleNames[spec.module]),
+                            juce::Rectangle<float> (neutral ? 300.0f : 120.0f, 14.0f).withPosition (p.x - 14.0f, out ? 4.0f : (float) getHeight() - 16.0f), juce::Justification::left);
+            }
+        }
+        for (int i = 0; i < graph.size(); ++i)
+        {
+            const auto c = graph[i];
+            const bool audio = ports[c.from].type == PortType::Audio;
+            const float amount = std::abs (c.depth), v = valueOf (c.from) * amount;          // a cable at depth 0 carries nothing and looks it
+            const auto path = cable (socket (c.from), socket (c.to));
+            const juce::PathStrokeType stroke ((audio ? 5.0f : 2.0f + 1.5f * amount) + 3.0f * v, juce::PathStrokeType::curved, juce::PathStrokeType::rounded);
+            juce::Path drawn;
+            if (c.depth < 0.0f) { const float dashes[] = { 9.0f, 7.0f }; stroke.createDashedStroke (drawn, path, dashes, 2); }   // inverted cables are dashed
+            else stroke.createStrokedPath (drawn, path);
+            if (c.to == selected)
+            {
+                g.setColour (juce::Colours::white.withAlpha (0.9f));
+                g.strokePath (path, juce::PathStrokeType (stroke.getStrokeThickness() + 5.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            }
+            g.setColour (moduleColour (ports[c.from].module).withAlpha (0.3f + 0.25f * amount + 0.45f * v));
+            g.fillPath (drawn);
+            if (const auto box = badge (c.to); ! box.isEmpty())                  // signed amount
+            {
+                const auto text = (c.depth > 0.0f ? "+" : "") + juce::String (juce::roundToInt (c.depth * 100.0f)) + " %";
+                g.setColour (kBack.withAlpha (0.85f));
+                g.fillRoundedRectangle (box, 4.0f);
+                g.setColour (c.to == selected ? juce::Colours::white : kText.withAlpha (0.8f));
+                g.setFont (11.0f);
+                g.drawText (text, box, juce::Justification::centred);
+            }
+        }
+        if (dragFrom >= 0)
+        {
+            g.setColour (juce::Colours::white.withAlpha (0.8f));
+            g.strokePath (cable (socket (dragFrom), dragAt), juce::PathStrokeType (3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        }
+    }
+
+    // Click a cable (or an occupied input) to select it for the DEPTH control. Drag from an output to patch. Drag a
+    // cable off its input to move it - it keeps its depth - or drop it in space to pull it out.
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        pressAt = dragAt = e.position;
+        pendingInput = -1;
+        const int port = socketAt (e.position);
+        if (port < 0) return select (cableAt (e.position));                    // a cable, or empty space (deselects)
+        if (port < kFirstInput) { dragFrom = port; dragDepth = 1.0f; }
+        else if (graph.cableInto (port) >= 0) pendingInput = port;             // decided on release: click selects, drag picks up
+        repaint();
+    }
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        if (pendingInput >= 0 && e.position.getDistanceFrom (pressAt) > 6.0f)  // it is a drag: pick the cable up by its input end
+        {
+            dragFrom = graph.cableInto (pendingInput);
+            dragDepth = graph.depthInto (pendingInput);
+            graph.disconnect (dragFrom, pendingInput);
+            pendingInput = -1;
+            select (-1);
+            changed();
+        }
+        dragAt = e.position;
+        hover = socketAt (e.position);
+        repaint();
+    }
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        if (pendingInput >= 0) { const int input = pendingInput; pendingInput = -1; return select (input); }
+        if (dragFrom < 0) return;
+        if (const int to = socketAt (e.position); to >= 0 && to != dragFrom)
+        {
+            auto error = graph.check (dragFrom, to);
+            if (error == ConnectError::FanIn)                                  // the input is taken: the new cable replaces the old one
+            {
+                graph.disconnect (graph.cableInto (to), to);
+                error = graph.check (dragFrom, to);
+            }
+            if (error == ConnectError::None) graph.connect (dragFrom, to, dragDepth);
+            if (onMessage) onMessage (error == ConnectError::None ? juce::String (ports[dragFrom].id) + " -> " + ports[to].id : juce::String ("Not patched: ") + describe (error));
+            changed();
+            dragFrom = hover = -1;
+            return select (error == ConnectError::None ? to : -1);             // a new cable is selected, ready for DEPTH
+        }
+        dragFrom = hover = -1;
+        if (selected >= 0 && graph.cableInto (selected) < 0) select (-1);
+        repaint();
+    }
+
+private:
+    void changed() { if (onChange) onChange(); }
+    int dragFrom = -1, hover = -1, pendingInput = -1;
+    float dragDepth = 1.0f;
+    juce::Point<float> dragAt, pressAt;
+};
+
+} // namespace wildband::ui
