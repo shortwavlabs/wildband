@@ -40,10 +40,14 @@ tools/run_editor_check.sh build (a real window, real mouse events), two runs:
     DECAY knob and CLEAR, 23:43:52Z), UI-03, UI-04, UI-06's count. KR-12: KORUPT on and ORIGINAL on by mouse, SUB /4 and PANIC
     passed (flags 1111); RATE's knob, dragged, did not move (0.350 to 0.350), and every mouse case after it failed (MIDI LEARN,
     the cable and DEPTH, RECEIVE and PANIC, RECEIVE's LEARN, LOCAL, the second instance, UI-06's control).
-  Second run, after the screen had locked: 20 checks, 12 failed: no mouse case passed, TONE's knob among them (0 of 0 gestures).
-  The screen locked at 23:48:53Z (CGSSessionScreenIsLocked); the lock's delay is 300 s (sysadminctl -screenLock status), so the
-  screen saver began at about 23:43:53Z, when KR-12's drag ran. Inferred, not observed (the system log was not readable): the
-  mouse events stopped reaching the window then. KR-12's knob by mouse, and the mouse cases after it, are NOT verified on this
+  Second run, 23:44:57 to 23:45:36Z: 20 checks, 12 failed: no mouse case passed, TONE's knob among them (0 of 0 gestures).
+  Read right after the second run (about 23:46Z): the session reported the screen locked (CGSSessionScreenIsLocked true), with
+  CGSSessionScreenLockedTime 23:48:53Z, a time still to come, which is 300 s (the lock's delay, sysadminctl -screenLock status)
+  after 23:43:53Z, when KR-12's drag ran. So the screen saver began then, and the mouse events stopped reaching the window:
+  inferred, not observed (the system log was not readable).
+  Corrected (2026-12-04): the first version of this file said the screen locked at 23:48:53Z and that the second run came after
+  the lock. 23:48:53Z is the lock time the session reports, still to come when read; both runs came before it, the second after
+  the screen saver began. KR-12's knob by mouse, and the mouse cases after it, are NOT verified on this
   candidate; they need a run with the screen awake. What the window shows: KORUPT's panel, ON and ORIGINAL lit, SUB /4.
 
 Not run here: auval on the AU (RX-21) runs only on an installed AU: the owner's step (KORUPT-AUDITION.md, section 3).
