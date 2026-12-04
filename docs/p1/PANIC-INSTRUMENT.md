@@ -5,10 +5,13 @@
   - tests `89e51a7`, change `8d91658`, on `p1/panic-instrument`;
   - every PI case passes in process and hosted;
   - the focused regression is in [the evidence](evidence/panic-instrument.txt);
-  - not integrated, not installed, not qualified by the owner.
+  - not installed, not qualified by the owner in a host.
 - **The negative control on `46a5101`'s PANIC is as registered.**
   - PI-03 also failed there. That was observed, not registered.
-- **Not run:** the editor check, which needs a real window. The LOCAL button is new in both editors.
+- **The owner's review (2026-12-04):** development integration authorized after the outstanding checks, all run on `00c3999` ([evidence](evidence/panic-instrument.txt)):
+  - the editor check in a real window, 18 of 18, with a new case: PANIC by mouse holds LOCAL, LOCAL by mouse restarts it;
+  - a standalone smoke test by hand (PANIC, LOCAL's button, the radio's independent restart), muted, with its limits recorded;
+  - the full regression, every step passing. `auval` was not run: it needs an installation, which is not authorized.
 - **The owner's decision:** G1 to G4 of [the qualification record](PLUGIN-UI-OWNER-QUALIFICATION.md) approved, with refinements (2026-12-03).
 - **Timing:** qualified before the next playable candidate, and before ROOM adds any parameter.
 - **Scope:** a focused correction, not a research campaign.

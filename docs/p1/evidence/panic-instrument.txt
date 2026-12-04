@@ -349,3 +349,71 @@ lifecycle --built:
 The editor check (UI-01..UI-06) needs a real window on the owner's desktop: the LOCAL button is new in both editors and its layout is unchecked by it here.
 The standalone app itself (its button, its timer, ROOM's helper) is not driven: PI-07 runs the instrument's own entry points that it calls.
 Host and release qualification: none claimed. Nothing was installed; the installed candidate stays 46a5101.
+
+== The owner's review of #48 (2026-12-04): the editor check, a standalone smoke test, the full regression
+
+-- Editor check (UI-01..UI-06), tools/run_editor_check.sh build, in a real window on the owner's desktop, on 00c3999
+00c3999 adds one case to UI-02: PANIC by mouse holds LOCAL and enables its button; LOCAL by mouse restarts it.
+  pass  3 calls, in cancelLocked, timerCallback; none in the editor
+  pass  the editor is 980 x 672 (980 x 672, the standalone's)
+  pass  41 controls: 0 missing, 0 outside, 0 overlapping 
+  pass  rendered: 2034 distinct colours in the editor's own rendering (a blank one has one or two)
+  pass  a knob (TONE) moves its host parameter, 0.600 to 0.840, as one gesture (1/1; attempt 1)
+  pass  the dial strip's fourth station, then >, then < twice, move TUNE (0.5833, 0.7500, 0.4167)
+  pass  ENGINE / DRY / REFERENCE set the engine's mode (1, 2, 0)
+  pass  MODEL is its host parameter; the three choices are the processor's (selected as the menus do)
+  pass  MIDI LEARN, then a touch on PITCH, then CC 30 from the host: mapped, shown ("PITCH  cc 30"), LEARN off again
+  pass  a cable dragged from RADIO HITS to SHAPE is the processor's patch; its DEPTH, dragged, is too (-47 %)
+  pass  RECEIVE by mouse; then PANIC by mouse is the processor's PANIC (the radio hushed, RECEIVE off, shown)
+  pass  RECEIVE's LEARN arms its MIDI mapping
+  pass  PANIC by mouse holds LOCAL and enables its button; LOCAL by mouse restarts it on the next block, and the button greys out (held 1, asked 1)
+  pass  DRIFT set by the host: its knob follows (0.900)
+  pass  a restored state shows its patch and choices, and nothing is written back (0 notifications)
+  pass  five times closed and opened again: no crash, each shows the same knobs, patch and choices
+  pass  the second instance's knob, cable, DRY and RECEIVE act on it alone; the first's MIDI map is its own
+  pass  RECEIVE off, the host playing: three station clicks, < >, and TUNE dragged open 0 connections at the server (0 attempts)
+  pass  control: RECEIVE on connects (1 opened), and the station plays
+18 checks, 0 failed
+
+-- Standalone smoke test, the standalone built from 00c3999, driven by hand through its window (2026-12-04)
+Run on a temporary settings profile (removed afterwards; the owner's own profile was not touched), LEVEL at 0, the
+radio from tools/stream_test_server.py on this machine. Sequence and what was observed:
+  1. The standalone (which has no RECEIVE) starts and plays the test station: LIVE, 1 connection at the server.
+  2. PANIC by mouse: the radio's connection closed at the server, status IDLE; LOCAL held, its button enabled.
+  3. TUNE dragged: no connection attempt at the server; the radio stayed held.
+  4. LOCAL by mouse: LOCAL restarted, its button greyed out; the radio stayed held (IDLE, no connection).
+  5. A station click: the radio restarted on its own (a new connection, LIVE).
+  6. PANIC again, then >: the radio restarted on its own (a new connection, CONNECTING), as a station click does.
+Status log (every 5 s): 0 underruns, 0 late callbacks, 0 faults, max gap 10.7 ms; connections 1, 2, 3 as above.
+Limits, stated as they were:
+  - Muted (LEVEL 0): nothing was heard or measured at the output; the result is the instrument's state, its
+    buttons and the server's connections, not audio.
+  - The output device was the owner's interface "MiniFuse 1", not BlackHole: the app's argument reader split
+    --output=BlackHole 2ch at the space. Nothing was audible (LEVEL 0). A later run should quote the value.
+  - LOCAL's restart was seen on its button and in the instrument's state; no microphone or LOCAL audio was measured.
+  - CC 120 was not sent to the standalone app (it is covered in process by PI-07 and hosted by PX-07, PI-06).
+
+-- Full regression on 00c3999 (HEAD 00c39995724e4077879135b32d060cb2a417757d). build/ reused incrementally
+build exit=0 build_extra exit=0 ctest exit=0 tests exit=0 rings exit=0 state exit=0 settings exit=0 plugin exit=0 panic exit=0 panic_hosted exit=0 receive exit=0 lifecycle exit=0 tuner exit=0 sums_before exit=0 mc04 exit=0 sums_after exit=0 editor exit=0 
+ctest: 100% tests passed out of 6
+tests: 1048 checks, 0 failed
+rings: 568 checks, 0 failed
+state: 42 checks, 0 failed
+settings: 46 checks, 0 failed
+plugin: 104 checks, 0 failed
+panic: 193 checks, 0 failed
+panic_hosted: 54 checks, 0 failed
+receive: 38 checks, 0 failed
+tuner: 28 checks, 0 failed
+lifecycle --built:
+38 checks, 0 failed
+52 checks, 0 failed
+  (AU as built: auval, RX-21, not run)
+MC-04 against the sealed 46a5101 VST3 (auditions/p1r-ui): 3 checks, 0 failed
+auditions/p1r-ui SHA256SUMS before and after: 108 and 108 files OK, none failed
+editor: 18 checks, 0 failed (the run above)
+
+-- Not run
+auval (RX-21) needs the AU installed; installing an intermediate candidate is not authorized (the owner, 2026-12-04).
+Host qualification: none claimed (Logic P1, P7 C1, Live CC 120 and the RECEIVE mapping stay the owner's). Nothing was
+installed; the installed candidate stays 46a5101.
