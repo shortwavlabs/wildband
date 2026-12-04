@@ -2,6 +2,8 @@
 
 **Status:** registered 2026-12-04, before any production code of Korupt. **Why now:** the owner's ROOM decision of 2026-12-04 ends "Proceed to Korupt", and the roadmap (2026-12-01) plans "a port and a dedicated musical audition … after ROOM; inclusion follows the audition". An earlier condition, in [VOICE-RESEARCH.md](../p0/VOICE-RESEARCH.md) (2026-11-30), was that no Rack-free port starts before the owner has heard the existing renders and the original VCV module. **That is not shown met;** this contract relies on the owner's instruction of 2026-12-04. Nothing here is heard yet. Technical qualification is not musical acceptance, and **inclusion in the instrument follows the owner's audition** (roadmap). Issue [#2](https://github.com/shortwavlabs/wildband/issues/2) stays open.
 
+**The owner's decisions (2026-12-04, "KORUPT implementation decisions"):** the source audit and the as-written port are accepted as the development foundation; KD1 to KD4 are decided (§5), with requirements this contract did not have (§8). The audition prerequisite of VOICE-RESEARCH is acknowledged by the owner as not completed: the original's reference renders are preserved and offered in the coming audition.
+
 **Where each figure comes from.** (E) an established WILDBAND gate reused; (I2) issue #2's port criteria; **(pilot)** this contract's own starting value, set once by an amendment after a pilot measurement of the port and **before any qualification run**, as ROOM's §5 did. After that, changing one needs the owner's approval.
 
 ## 1. Source audit
@@ -48,14 +50,14 @@
 
 - **No new loop filter is designed.** F2's hunting is reported, not repaired, unless the owner asks for it after hearing it (KD1).
 - **The reference for KQ-01** is a test target built only when CMake is given both `TAPESTRY_DIR` and `RACK_SDK_DIR`, as the voice lab is. It compiles the original in place, in the same binary as the port and with the same flags (`-ffp-contract=off` on both: with `==` snaps and edge counters, one ulp diverges completely). No Tapestry or Rack file is in this repository, and the product never includes Rack (KQ-02).
-- **Not in this branch until the owner decides KD1 and KD2:** integration into the instrument (place, controls, parameters, state, interface), the audition candidate, and RP-21's connected path. Band-limiting is not in it until KD4.
+- **Integration** (KD1, KD2, decided 2026-12-04): registered in §8 before it is built. **Band-limiting is not in this branch** unless KQ-10's figures justify it (KD4).
 
 ## 4. Requirements and tests (registered before the code)
 
 | | Requirement and its test | Limit |
 |---|---|---|
 | KQ-01 | **The port is the original (I2).** Corrections off: every output of the channel, and the stage's `audio`, `comparator` and `envelope`, sample for sample, at 44.1, 48 and 96 kHz. Fixtures: silence then a sine (three levels, 55 to 1760 Hz); a sweep; seeded white noise; a square; a burst then silence; a reset in the middle; `prepare` called twice. Parameters: both modes × RATE {0, 0.35, 0.65, 1} × oscillator program {0, 4, 7} × its root {0, 1, 2} × subharmonic program {0, 2, 7} × its root {0, 1}, mixes and LEVEL at their defaults and ends, out-of-range and NaN values | **Bit-identical** (float `==`). No tolerance |
-| KQ-02 | **No Rack or Tapestry code in the product:** no product source includes a Rack or Tapestry header, and no product target has their include directories | None found |
+| KQ-02 | **No upstream Rack or Tapestry dependency in the product.** The product contains Tapestry-derived KORUPT code by design (`src/Korupt.h`, GPL-3.0-or-later, KD3). The test establishes that no product source includes a Rack or Tapestry header and no product target has their include directories or build inputs; it does **not** establish, and is not meant to establish, the absence of derived code (wording clarified by the owner, 2026-12-04) | None found |
 | KQ-03 | **Upstream's own tests,** re-typed against the port, corrections off | All 11 pass |
 | KQ-04 | **C1, red then green:** glide at 48 kHz, 220 Hz input. With C1 off the capacitor stays at 0.12. With C1 on it moves, and the VCO crosses the input's frequency | As stated |
 | KQ-05 | **C2 and C3: silence is silent.** After PANIC or `reset()`, exact zero at once. After the input becomes exact zero, below −120 dBFS within 1 s and **exactly zero** within 10 s (pilot) | As stated |
@@ -63,22 +65,22 @@
 | KQ-07 | **Reset and rate:** `reset()` equals a new instance. `prepare` at another rate and back equals a fresh one. 44.1 to 192 kHz | Bit-identical; finite |
 | KQ-08 | **Real time (E):** no allocation, lock or I/O in `process` (the allocation gate). Cost per sample at 44.1, 48 and 96 kHz | Gate: none. Cost reported; its limit comes with the place (KD2) |
 | KQ-09 | **Lock, reported for the owner:** F1 and F2's table over the fixtures, both modes, the RATE grid and the programs, at 44.1, 48 and 96 kHz, as written and with C1 | Reported, no threshold |
-| KQ-10 | **Korupt's own aliasing, reported for KD4:** the output against the same channel run at 8× the rate (its input upsampled and its output decimated, both band-limited), 20 Hz to 19.5 kHz, relative to its output in that band. Defaults and ends, as written and corrected | Reported, no threshold. Not RP-21 (that is KQ-11) |
+| KQ-10 | **Korupt's own aliasing, reported for KD4** (method amended 2026-12-04, before any run: the owner's KD4). Three figures, kept apart. **(a) Spectral aliasing:** with each voice's fundamental held fixed (a steady sine into the square voice; the loop as written in glide, whose VCO sits still, F1, for the oscillator and subharmonic voices), the energy at frequencies that are not harmonics of that fundamental, relative to the voice's energy, 20 Hz to 19.5 kHz, at 44.1, 48 and 96 kHz; and the same voice computed at 8× and decimated (band-limited), which shows what band-limiting would remove. **(b) The loop's own rate dependence:** with the loop moving (C1), its frequency and lock over time at the native rate and at 8×, compared as trajectories and statistics, not waveforms. **(c) The raw difference** between native and 8× outputs, reported, and **not attributed to aliasing**: it holds (b) as well as (a) | Reported, no threshold. Not RP-21 (that is KQ-11) |
 | KQ-11 | **RP-21, Korupt alone (E):** the criterion and the amended method as registered (½ s of silence first, M1 to M4, both outputs where there are two, 20 Hz to 19.5 kHz). Korupt is fed RP-21's registered set (Rings' output as converted, and the same without alias and image), with the corrections the candidate will have | **−90 dB at default drive, −80 dB at the maximum reachable drive** (unchanged). The drives are registered before any run |
 | KQ-12 | **RP-21, connected:** in the place KD2 chooses, the same criterion and method | As KQ-11 |
 
 **Stated before any RP-21 run.** RP-21's product is the difference between two runs of the same processor. Korupt is driven by edges: an input difference smaller than one sample's timing can move an edge, and with it a whole square. So Korupt may fail RP-21 through that timing sensitivity, however little alias the input carries. If it fails, it is reported as failing. The thresholds do not change. A deferral or a design change is the owner's decision.
 
-## 5. Decisions for the owner
+## 5. Decisions (asked 2026-12-04; decided by the owner the same day)
 
-None blocks §3's port and KQ-01 to KQ-10. Each is asked on 2026-12-04, with a recommendation:
+Each decision matches the recommendation it was asked with. What each one requires is in §8.
 
-| | Decision | Recommendation |
+| | Question | The owner's decision |
 |---|---|---|
-| KD1 | **What the audition plays.** (a) As written: no tracking in glide, see F1. (b) C1 to C3: the loop hunts, silence is silent. (c) Both, switchable in the audition build | (c), opening on (b). The roadmap's Korupt "keeps its CMOS/PLL tracking", and (a) has none in its default mode. Hearing both is how to judge F2 |
-| KD2 | **Its place for the audition** (temporary, like ROOM's fixed path; P2's patch field routes it later). Before the resonator (radio → KORUPT → resonator, the "radio steers a voice" idea in VOICE-RESEARCH and FIELD-KIT), after it, or as its own voice beside it | Before the resonator, Korupt off by default |
-| KD3 | **The port's licence.** GPL-3.0-or-later files, as LICENSING.md plans and this contract follows, or AGPL-3.0-only as the owner decided for ROOM | GPL-3.0-or-later, as planned |
-| KD4 | **Korupt's own aliasing:** keep the naive squares as part of the sound, or band-limit them (a design and cost change) | After KQ-10's figures |
+| KD1 | What the audition plays: as written, C1 to C3, or both | **Both, for comparison; the corrected version by default** whenever KORUPT is on. C1 to C3 each independent; the as-written implementation kept as the reference. The original sounds on silence (F3), so it is **not an unrestricted production mode**: a controlled audition comparison, with output protection and the instrument's PANIC. Keeping both as permanent user-facing modes is **not** decided: that follows listening |
+| KD2 | Its place for the audition | **Temporary:** RADIO or the selected excitation → KORUPT → RINGS → ROOM → output, **bypassed by default**, the bypass sample-identical to the accepted instrument once settled. KORUPT's direct output can be heard without Rings or ROOM. Not the final architecture: P2 places it as an independent module |
+| KD3 | The port's licence | **GPL-3.0-or-later**, as documented; attribution, provenance and notices kept; KQ-02's wording clarified (§4); the open licensing items stay for release qualification |
+| KD4 | Korupt's own aliasing | **Measure first** (KQ-10, amended); preserve the original waveform for comparison; separate spectral aliasing from the loop's rate-dependent edge timing and state; band-limit only if justified, lightweight, keeping the CMOS character, within the real-time budget. RP-21's thresholds are not weakened and failures are not reclassified as character; KQ-10 and RP-21 stay distinct |
 
 ## 6. Order of work, and licence
 
@@ -101,3 +103,28 @@ The project's whole suite after the build change: 9 of 9 pass (same evidence).
 **Still to add to KQ-01** (not blocking): every fixture lasts one second, so the root estimate's guard on gaps of two seconds or more is never exercised; one fixture with such a gap, at the next KQ-01 run.
 
 **Known before C2 is built** (arithmetic from the source's constants, to be measured by the pilot): with C2, tracking follows two envelopes in series (falls of 0.13 s, then 0.16 s) and opens fully above about 0.012. So after a loud input stops it stays at 1 for up to about a second, and an input peaking below about −43 dBFS fades instead of playing at full level. KQ-05's "−120 dBFS within 1 s" is a pilot value: it is set by the pilot amendment before any qualification run, and is not met by adding a harder gate. Both figures go to the owner with KD1.
+
+## 8. What the owner's decisions require (registered 2026-12-04, before the code they govern)
+
+**Character (owner).** KORUPT is an experimental CMOS/PLL-inspired processor, not a precision pitch detector or a guitar synthesizer. The PLL is **not** redesigned for stable pitch tracking. The corrected loop's hunting, unstable tracking, octave jumps and glitches may be musically desirable, particularly with complex radio material: they are **measured and documented** (KQ-09, and the pilot below), and the owner judges them. No abrupt noise gate is added to meet a provisional settling target: thresholds are set by the pilot amendment, before qualification. PANIC and reset still give immediate silence (KQ-05).
+
+**The pilot (before any qualification run; its figures and the amendment they lead to are recorded here).** The corrected tracking envelope (C2) measured on: quiet signals (−60 to −20 dBFS), transients, speech, sustained notes, and gaps in the input (100 ms to 5 s). For each: tracking's rise and hold, the output's level, how long until silence after the input stops. The same fixtures as written, for comparison. **KQ-01 gains a fixture with a gap of more than two seconds** (§7), so the root estimate's guard on long gaps is exercised.
+
+**The original version in the instrument (KD1): a controlled comparison.**
+- The corrected version is what KORUPT plays when it is turned on. The original is an audition choice, **not saved and not restored**: off at start-up, off after a state or settings restore, and turned back to the corrected version by PANIC. It is never a host parameter (not automatable).
+- Both versions are heard at **matched levels** (the matching gain is measured by the pilot, stated here, and applied only to the original).
+- Output protection: the instrument's output ceiling stays in the path. PANIC silences KORUPT at once, in either version.
+
+**The temporary place (KD2).**
+- Source (RADIO, or what the patch sends into the resonator) → KORUPT → the resonator (Rings) → ROOM → output. KORUPT processes the excitation where the instrument takes it: DISSOLVE, the reference chain and DRY all receive KORUPT's output while it is on.
+- **Bypassed by default.** Off and settled, KORUPT does not run and the instrument computes exactly what it computed before KORUPT (bit-identical, as ROOM's RM-01). Turning it on or off fades over a short, fixed time (no click); once off, its state is cleared.
+- **KORUPT's direct output**, without Rings or ROOM: the existing listening comparison's DRY, which plays the excitation (KORUPT's output while it is on) and which ROOM never processes. No new routing.
+- **Stereo.** KORUPT is mono. Its input is the mean of the two channels, (L + R) / 2: the same sum the resonator already takes, so both channels count equally and neither is discarded. Its output goes to both channels. Content in opposite phase on the two channels cancels at its input, as it does at the resonator's. A dual-mono or stereo arrangement is P2's to choose.
+- Not the final architecture. **P2 must support KORUPT as an independent module:** placement before or after other processors, parallel routing, direct mixer connections. The full P2 routing engine is not built now.
+
+**P2 port inventory (KD2).** KORUPT's audio input, mixed output, square, oscillator and subharmonic voices, LOCK, TRACKING and GLITCH are registered, with their signal types, in [PORTS-AND-PARAMETERS.md](../PORTS-AND-PARAMETERS.md) ("Planned: KORUPT"). They are not patchable in this candidate.
+
+**What integration must preserve (owner).** Existing host parameter IDs and their order (new parameters appended after every existing one, with a higher version hint); stable MIDI target serialization (saved by name); explicit migration defaults for anything saved before KORUPT (off); instrument-wide PANIC; independent module DSP boundaries (`korupt::Channel` stays free of engine, interface and host code); ROOM's accepted sound; every sealed candidate and rollback asset. The integration's own requirements and tests are registered in this section before they are built.
+
+**The audition (owner).** One sealed, playable development candidate in standalone, AU and VST3, with: original against corrected at matched levels; radio speech and music driving KORUPT; LOCAL driving it; sustained tonal input and complex material; glide and vibrato; the three voices alone and mixed; KORUPT directly and through Rings; KORUPT with ROOM; RATE moved and unstable tracking. Its purpose is to decide whether KORUPT is musically inspiring, not whether the port is correct. Nothing is merged or installed without the owner's authorization.
+

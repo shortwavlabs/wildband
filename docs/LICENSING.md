@@ -111,7 +111,7 @@ code and third-party material. **As of this commit:**
 ## Korupt: provenance (on Korupt's branch; KORUPT.md)
 
 - **Source:** `shortwavlabs/vcv-tapestry` (public) at `48517c80c8adfeb5c53b724c880807466ed10cc0`: `src/dsp/korupt-dsp.h`, and the per-channel path of `src/Korupt.cpp`. The owner's code alone (`git log --format=%an`, 2026-12-04). Its tests (`src/tests/test_korupt.cpp`) are re-typed in `tests/KoruptTests.cpp`.
-- **Licence:** GPL-3.0-or-later, kept (`src/Korupt.h` and both test files carry it); combined with WILDBAND's AGPL-3.0 code under GPLv3 §13. Whether to relicense it as ROOM's code was is the owner's decision (KORUPT.md, KD3); not assumed.
+- **Licence:** GPL-3.0-or-later, kept (`src/Korupt.h` and both test files carry it); combined with WILDBAND's AGPL-3.0 code under GPLv3 §13. **The owner kept GPL-3.0-or-later (KD3, 2026-12-04)**, with attribution, provenance and these notices. KQ-02 establishes that the product has no upstream Rack or Tapestry header or build dependency; the product contains Tapestry-derived KORUPT code by design. The open items below stay for release qualification.
 - **Modifications** (also in `src/Korupt.h`'s header): the Rack SDK's `RCFilter`, `ExponentialFilter`, `ExponentialSlewLimiter`, `SchmittTrigger` and `clamp` replaced by the file's own types computing the same arithmetic (no Rack code copied; KQ-01 proves equality, KQ-02 that no Rack or Tapestry code reaches the product); one channel; no CV inputs, lights or polyphony; the module's ±5 V scaling removed; floating-point contraction off.
 
 ## Combining GPL-3.0 and AGPL-3.0 code

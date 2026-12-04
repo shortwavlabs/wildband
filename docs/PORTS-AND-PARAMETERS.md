@@ -125,6 +125,23 @@ The master bus compressor after the four-channel mixer ([requirements](p2/GLUE.m
 | Indicator | Gain reduction, read-only; not a modulation source (not requested) |
 | Not for modulation | Its bypass at 0 % stays exact; it never replaces or moves the output's protections |
 
+## Planned: KORUPT (owner, 2026-12-04; P2's ports; *proposed IDs*, final when P2 builds them)
+
+The port of Tapestry's Korupt ([KORUPT.md](p1/KORUPT.md)), one mono channel. For its audition it sits in a fixed, temporary place (the excitation, before the resonator; KD2) with **no sockets**: these entries register what P2 must expose so that KORUPT is an independent module (before or after other processors, in parallel, straight to the mixer). Its controls, host parameters and saved choices are listed with the integration (KORUPT.md §8).
+
+| Port | Direction, type | Meaning |
+|---|---|---|
+| `korupt.audio_in` | in, audio, mono | What KORUPT processes. A stereo source is taken as (L + R) / 2 in the temporary place; P2 decides between that, dual mono and a stereo pair |
+| `korupt.mixed_out` | out, audio, mono | The three voices mixed, clipped, filtered and levelled (±1.35 at most) |
+| `korupt.square_out` | out, audio, mono | The input's square (its Schmitt trigger), before the mix |
+| `korupt.oscillator_out` | out, audio, mono | The loop's VCO, before the mix |
+| `korupt.subharmonic_out` | out, audio, mono | The divided subharmonic, before the mix |
+| `korupt.lock_out` | out, CV, unipolar 0–1 | The loop's confidence |
+| `korupt.tracking_out` | out, CV, unipolar 0–1 | The input's envelope gate (C2: zero on silence) |
+| `korupt.glitch_out` | out, CV, unipolar 0–1 | Derived from LOCK: how much the loop is slipping |
+
+Open, for P2: whether LOCK, TRACKING and GLITCH need more smoothing for use as CV (they are computed every sample: LOCK through its own filter, TRACKING from an envelope, GLITCH from LOCK and the detector's latest activity) and whether GLITCH also needs a trigger form; destinations for KORUPT's continuous controls; how a polyphonic or stereo version would be offered. Excluded: nothing of it reaches RECEIVE, permissions or the output protections.
+
 ## Against the requirements, today
 
 | Requirement | Today | Gap |
