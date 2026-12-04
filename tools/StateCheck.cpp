@@ -2,7 +2,8 @@
 // Copyright (C) 2026 Stephane P. Pericat
 //
 // What the plugin offers besides its parameters - DISSOLVE's place, FEEDBACK's mode, DRIFT's mode (docs/p1/RINGS-R8.md) - in this process: defaults,
-// state version 3, states of versions 1 and 2, nonsense, the editor's selectors, and that each choice is what is heard (RP-12, RP-15). No host, no network.
+// state version 3, states of versions 1 and 2, nonsense, the editor's selectors, and that each choice is what is heard (RP-12, RP-15);
+// the patch and the MIDI map, and saved MIDI targets by name (docs/p1/MIDI-TARGETS.md). No host, no network.
 //   wildband_state_check          (built with -fno-access-control: it operates the editor's own members)
 #include "../src/Plugin.cpp"
 
@@ -212,6 +213,80 @@ int main()
         q.getStateInformation (full);
         check (full.getSize() < 2048, "PU-08 with a patch and a map, the state is " + juce::String ((int) full.getSize()) + " bytes (settings only)");
         p.removeListener (&listener);
+    }
+    // ---- saved MIDI targets by name (docs/p1/MIDI-TARGETS.md, MC-01..MC-03, MC-05, MC-06; MC-04 hosts an older bundle in
+    // wildband_plugin_check). Registered before the change, and written against what a host reaches (the state) and the
+    // instrument's maps, so the same source checks the original code. The expected targets are worked out here from the
+    // names, independently of the plug-in's own table.
+    std::printf ("saved MIDI targets by name\n");
+    {
+        static const char* format1[18] = { "tune", "pitch", "shape", "tone", "couple", "drift", "feedback", "mix", "level", "static",
+                                           "previous", "next", "station1", "station2", "station3", "station4", "station5", "station6" };
+        auto targetOf = [] (const juce::String& name)
+        {
+            for (int i = 0; i < kNumParams; ++i) if (name == juce::String (paramNames[i]).toLowerCase()) return i;
+            if (name == "previous") return (int) Instrument::kActionPrev;
+            if (name == "next") return (int) Instrument::kActionNext;
+            if (name.startsWith ("station")) { const int k = name.substring (7).getIntValue(); if (k >= 1 && k <= kNumStations) return (int) Instrument::kActionPreset + k - 1; }
+            return -1;
+        };
+        auto xmlOf = [] (WildbandProcessor& p) { juce::MemoryBlock mb; p.getStateInformation (mb); return juce::AudioProcessor::getXmlFromBinary (mb.getData(), (int) mb.getSize()); };
+        auto restoreXml = [] (WildbandProcessor& p, const juce::XmlElement& x) { juce::MemoryBlock mb; juce::AudioProcessor::copyXmlToBinary (x, mb); p.setStateInformation (mb.getData(), (int) mb.getSize()); };
+        auto withMap = [&] (const juce::String& attribute, const juce::String& text, const juce::String& other = {}, const juce::String& otherText = {})
+        {
+            WildbandProcessor blank;
+            auto x = xmlOf (blank);
+            x->setAttribute (attribute, text);
+            if (other.isNotEmpty()) x->setAttribute (other, otherText);
+            return x;
+        };
+        // every target by a controller (20 + its format-1 number), and the actions also by a note (60 + it)
+        juce::StringArray named, numbered;
+        for (int k = 0; k < 18; ++k) { named.add ("c" + juce::String (20 + k) + "=" + format1[k]); numbered.add ("c" + juce::String (20 + k) + "=" + juce::String (k)); }
+        for (int k = 10; k < 18; ++k) { named.add ("n" + juce::String (60 + k) + "=" + format1[k]); numbered.add ("n" + juce::String (60 + k) + "=" + juce::String (k)); }
+        auto expectAll = [&] (WildbandProcessor& p)
+        {
+            int wrong = 0;
+            for (int k = 0; k < 18; ++k) wrong += p.instrument.ccMap[(size_t) (20 + k)].load() != targetOf (format1[k]);
+            for (int k = 10; k < 18; ++k) wrong += p.instrument.noteMap[(size_t) (60 + k)].load() != targetOf (format1[k]);
+            int stray = 0;
+            for (int n = 0; n < 128; ++n) { stray += (n < 20 || n >= 38) && p.instrument.ccMap[(size_t) n].load() >= 0; stray += (n < 70 || n >= 78) && p.instrument.noteMap[(size_t) n].load() >= 0; }
+            return wrong + stray;
+        };
+        {
+            WildbandProcessor p;
+            for (int k = 0; k < 18; ++k) p.instrument.ccMap[(size_t) (20 + k)] = (int8_t) targetOf (format1[k]);
+            for (int k = 10; k < 18; ++k) p.instrument.noteMap[(size_t) (60 + k)] = (int8_t) targetOf (format1[k]);
+            const auto x = xmlOf (p);
+            WildbandProcessor q;
+            restoreXml (q, *x);
+            check (expectAll (q) == 0, "MC-01 every target (ten knobs, PREVIOUS, NEXT, six stations; the actions by note too) comes back with the state (" + juce::String (expectAll (q)) + " wrong)");
+            check (x->getStringAttribute ("midiTargets") == named.joinIntoString (" "), "MC-03 the state names them: midiTargets=\"" + x->getStringAttribute ("midiTargets").substring (0, 60) + "...\"");
+            // 46a5101 writes controllers and notes in one pass over 0..127: c20..c37, then n70..n77
+            check (x->getStringAttribute ("midiMap") == numbered.joinIntoString (" "), "MC-03 and midiMap is format 1, word for word as 46a5101 writes it: \"" + x->getStringAttribute ("midiMap").substring (0, 60) + "...\"");
+        }
+        {
+            WildbandProcessor p;
+            restoreXml (p, *withMap ("midiMap", numbered.joinIntoString (" ")));
+            check (expectAll (p) == 0, "MC-02 a format-1 state as 46a5101 writes it: each of the 18 numbers restores to the target of the same name (" + juce::String (expectAll (p)) + " wrong)");
+        }
+        {
+            WildbandProcessor p;
+            restoreXml (p, *withMap ("midiTargets", "c30=glue c31 c999=tone c32=next c33= c34=7 x35=pitch", "midiMap", "c32=0 c36=1"));
+            int others = 0;
+            for (int n = 0; n < 128; ++n) others += (n != 32 && p.instrument.ccMap[(size_t) n].load() >= 0) + (p.instrument.noteMap[(size_t) n].load() >= 0);
+            check (p.instrument.ccMap[32].load() == (int) Instrument::kActionNext && others == 0,
+                   "MC-05 midiTargets wins over midiMap; an unknown name (glue), a number and malformed words are skipped: CC 32 is NEXT and nothing else is mapped (CC 32: " + juce::String (p.instrument.ccMap[32].load()) + ", " + juce::String (others) + " others)");
+        }
+        {
+            WildbandProcessor p;
+            restoreXml (p, *withMap ("midiTargets", named.joinIntoString (" ")));
+            WildbandProcessor blank;
+            restoreXml (p, *xmlOf (blank));
+            int left = 0;
+            for (int n = 0; n < 128; ++n) left += (p.instrument.ccMap[(size_t) n].load() >= 0) + (p.instrument.noteMap[(size_t) n].load() >= 0);
+            check (left == 0, "MC-06 restoring a state without a map leaves none (" + juce::String (left) + " left)");
+        }
     }
     std::printf ("%d checks, %d failed\n", checks, failures);
     return failures;

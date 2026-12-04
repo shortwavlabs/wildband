@@ -11,6 +11,9 @@
 //        RECEIVE checks RX-10..RX-25 (docs/p1/PLUGIN-RECEIVE.md) against tools/stream_test_server.py started with
 //        --log, with WILDBAND_TEST_STATIONS pointing at it. control=1 runs only the RX-11 scenario and expects
 //        connections (the positive control, for a build without RECEIVE). Run through tools/run_plugin_lifecycle_check.sh.
+//   wildband_plugin_check vst3=<this build> older=<an older build's VST3>
+//        MC-04 (docs/p1/MIDI-TARGETS.md): the older build restores this build's state with every MIDI target mapped,
+//        and writes back the same map
 //   wildband_plugin_check vst3=<older build> dumpstate=<dir>
 //        writes that build's VST3 state and the installed AU's state (how tests/fixtures/pre-receive-state was made);
 //        showstate=<dir> loads such states and prints every knob;
@@ -784,12 +787,59 @@ void editorHosted (juce::AudioPluginFormatManager& fm, const juce::String& forma
     }
     p->releaseResources();
 }
+// ---- MC-04 (docs/p1/MIDI-TARGETS.md): an older build restores the newer build's state and never reinterprets a mapping
+/** The WILDBAND element inside a hosted VST3 state (JUCE's VST3PluginState: the plug-in's own state, base64, in IComponent). */
+std::unique_ptr<juce::XmlElement> wildbandOf (const juce::MemoryBlock& hosted)
+{
+    const auto outer = juce::AudioProcessor::getXmlFromBinary (hosted.getData(), (int) hosted.getSize());
+    if (outer == nullptr || outer->getChildByName ("IComponent") == nullptr) return {};
+    juce::MemoryBlock component;
+    if (! component.fromBase64Encoding (outer->getChildByName ("IComponent")->getAllSubText().trim())) return {};
+    return juce::AudioProcessor::getXmlFromBinary (component.getData(), (int) component.getSize());
+}
+/** The same hosted state, with the plug-in's own state replaced by `x`. */
+juce::MemoryBlock withWildband (const juce::MemoryBlock& hosted, const juce::XmlElement& x)
+{
+    auto outer = juce::AudioProcessor::getXmlFromBinary (hosted.getData(), (int) hosted.getSize());
+    juce::MemoryBlock component, out;
+    juce::AudioProcessor::copyXmlToBinary (x, component);
+    if (outer == nullptr || outer->getChildByName ("IComponent") == nullptr) return {};
+    outer->getChildByName ("IComponent")->deleteAllTextElements();
+    outer->getChildByName ("IComponent")->addTextElement (component.toBase64Encoding());
+    juce::AudioProcessor::copyXmlToBinary (*outer, out);
+    return out;
+}
+void mapCompat (juce::AudioPluginFormatManager& fm, const juce::String& newer, const juce::String& older)
+{
+    juce::StringArray numbered;      // format 1 as 46a5101 writes it: every target by a controller, the actions also by a note
+    for (int k = 0; k < 18; ++k) numbered.add ("c" + juce::String (20 + k) + "=" + juce::String (k));
+    for (int k = 10; k < 18; ++k) numbered.add ("n" + juce::String (60 + k) + "=" + juce::String (k));
+    auto n = load (fm, "VST3", newer, 48000.0, 512), o = load (fm, "VST3", older, 48000.0, 512);
+    if (n == nullptr || o == nullptr) { check (false, "MC-04 both VST3 bundles load"); return; }
+    juce::MemoryBlock s0, s1, s2;
+    n->getStateInformation (s0);
+    auto x = wildbandOf (s0);
+    if (x == nullptr) { check (false, "MC-04 the newer build's hosted state holds a WILDBAND state"); return; }
+    x->setAttribute ("midiMap", numbered.joinIntoString (" "));
+    const auto in = withWildband (s0, *x);
+    n->setStateInformation (in.getData(), (int) in.getSize());
+    n->getStateInformation (s1);                                    // the newer build's own state, with every target mapped
+    const auto nx = wildbandOf (s1);
+    check (nx != nullptr && nx->getStringAttribute ("midiMap") == numbered.joinIntoString (" "),
+           "MC-04 the newer build (" + newer.fromLastOccurrenceOf ("/", false, false) + ") writes every target; midiTargets "
+           + (nx != nullptr && nx->hasAttribute ("midiTargets") ? juce::String ("present") : juce::String ("absent")));
+    o->setStateInformation (s1.getData(), (int) s1.getSize());      // a project saved by the newer build, opened by the older one
+    o->getStateInformation (s2);
+    const auto ox = wildbandOf (s2);
+    const auto back = ox != nullptr ? ox->getStringAttribute ("midiMap") : juce::String ("(no state)");
+    check (back == numbered.joinIntoString (" "), "MC-04 the older build reads it and writes back the same map in format 1, nothing reinterpreted (" + back.substring (0, 60) + "...)");
+}
 } // namespace
 
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
-    juce::String vst3, log, au = "AudioUnit:Synths/aumu,Wldb,SwLb";      // the installed one, unless au= names a built bundle
+    juce::String vst3, log, older, au = "AudioUnit:Synths/aumu,Wldb,SwLb";      // the installed one, unless au= names a built bundle
     bool control = false, dumpOnly = false, distinct = false, show = false, panicOnly = false, editorOnly = false;
     static const char* const kKnobs[10] = { "TUNE", "PITCH", "SHAPE", "TONE", "COUPLE", "DRIFT", "FEEDBACK", "MIX", "LEVEL", "STATIC" };
     if (const char* cc = std::getenv ("WILDBAND_TEST_RECEIVE_CC")) receiveCc = juce::String (cc).getIntValue();
@@ -803,6 +853,7 @@ int main (int argc, char** argv)
         if (a == "control=1") control = true;
         if (a == "panic=1") panicOnly = true;
         if (a == "editor=1") editorOnly = true;
+        if (a.startsWith ("older=")) older = a.fromFirstOccurrenceOf ("=", false, false);
         if (a.startsWith ("shots=")) editorShots = juce::File (a.fromFirstOccurrenceOf ("=", false, false));
         if (a.startsWith ("expect=")) { expectedWidth = a.fromFirstOccurrenceOf ("=", false, false).upToFirstOccurrenceOf ("x", false, false).getIntValue(); expectedHeight = a.fromLastOccurrenceOf ("x", false, false).getIntValue(); }
         if (a == "distinct=1") distinct = true;
@@ -817,6 +868,12 @@ int main (int argc, char** argv)
         if (editorShots != juce::File()) editorShots.createDirectory();
         for (const auto& [format, fid] : { std::pair<juce::String, juce::String> { "VST3", vst3 }, { "AudioUnit", au } })
             if (fid.isNotEmpty()) editorHosted (fm, format, fid);
+        std::printf ("%d checks, %d failed\n", checks, failures);
+        return failures;
+    }
+    if (older.isNotEmpty())     // MC-04: the state of vst3= opened by an older VST3 (docs/p1/MIDI-TARGETS.md)
+    {
+        mapCompat (fm, vst3, older);
         std::printf ("%d checks, %d failed\n", checks, failures);
         return failures;
     }
