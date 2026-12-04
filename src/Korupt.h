@@ -15,6 +15,8 @@
 #include <cstdint>
 
 #pragma STDC FP_CONTRACT OFF
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wfloat-equal"      // the filters below compare exactly on purpose: Rack's, which stop where a step no longer moves
 
 namespace korupt {
 
@@ -536,4 +538,5 @@ private:
 
 } // namespace korupt
 
+#pragma clang diagnostic pop
 #pragma STDC FP_CONTRACT DEFAULT

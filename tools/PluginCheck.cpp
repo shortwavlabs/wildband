@@ -82,6 +82,7 @@ const char* const kFrozenVst3Ids = "3571704,106677056,109399969,3565938,79290976
 const char* const kFrozenAuIds = "108124,3565938,3571704,95852457,102865796,106677056,109399969,792909760,1255001710,1955982213";
 const char* const kFrozenVst3Defaults = "0.0833 0.3300 0.4000 0.6000 0.4000 0.2000 0.5500 0.7000 0.5000 0.5000";
 const char* const kFrozenAuDefaults = "0.7000 0.6000 0.0833 0.2000 0.5000 0.3300 0.4000 0.4000 0.5000 0.5500";
+const char* const kFrozenAuKorupt = "KORUPT LEVEL,KORUPT RATE,KORUPT SQUARE,KORUPT SUB,KORUPT OSC";      // KORUPT's five as JUCE orders them for the AU (KR-06), frozen from the first KORUPT build
 const char* const kFrozenAuRoom = "SIZE,TIME,CUTOFF,RESONANCE,REVERB,AGE,DECAY,DELAY,REPEATS";      // ROOM's nine as JUCE orders them for the AU (RM-14: by hashed ID), frozen from the first ROOM build
 
 /** RP-11, RP-15: with the test input (inert unless set), the plugin plays the engine's samples, for automation of every parameter, MODEL included, at block boundaries. */
@@ -267,7 +268,26 @@ void exercise (juce::AudioPluginFormatManager& fm, const juce::String& format, c
         const auto order = format == "VST3" ? juce::String ("CUTOFF,RESONANCE,TIME,REPEATS,AGE,DELAY,SIZE,DECAY,REVERB") : juce::String (kFrozenAuRoom);
         check (roomNames.joinIntoString (",") == order && wrong == 0, "RM-14 ROOM's nine are the 12th to the 20th, in the " + juce::String (format == "VST3" ? "declared" : "frozen AU") + " order, with their defaults: " + roomNames.joinIntoString (", ") + " (" + juce::String (wrong) + " wrong)");
     }
-    const int extra = p->getParameters().size() - 11 - wildband::kNumSpaceParams;
+    // KR-06 (docs/p1/KORUPT.md): KORUPT's five are the 21st to the 25th, after ROOM's: version hint 4. VST3: declared order.
+    // AU: JUCE's order, frozen here from the first KORUPT build, as ROOM's and the ten's are
+    {
+        juce::StringArray koruptNames;
+        int wrong = 0;
+        const int first = 11 + wildband::kNumSpaceParams;
+        for (int i = first; i < std::min (first + wildband::kNumKoruptParams, p->getParameters().size()); ++i)
+        {
+            auto* q = p->getParameters()[i];
+            koruptNames.add (q->getName (32));
+            int k = -1;
+            for (int j = 0; j < wildband::kNumKoruptParams; ++j) if (koruptNames[koruptNames.size() - 1] == juce::String ("KORUPT ") + wildband::koruptParamNames[j]) k = j;
+            wrong += k < 0 || std::abs (q->getDefaultValue() - wildband::koruptParamDefaults[k]) > 1.0e-4f || q->getNumSteps() != juce::AudioProcessor::getDefaultNumParameterSteps();
+        }
+        std::printf ("        KORUPT %s\n", koruptNames.joinIntoString (",").toRawUTF8());
+        const auto order = format == "VST3" ? juce::String ("KORUPT LEVEL,KORUPT SQUARE,KORUPT OSC,KORUPT SUB,KORUPT RATE") : juce::String (kFrozenAuKorupt);
+        check (koruptNames.joinIntoString (",") == order && wrong == 0, "KR-06 KORUPT's five are the 21st to the 25th, in the " + juce::String (format == "VST3" ? "declared" : "frozen AU") + " order, with their defaults: "
+               + koruptNames.joinIntoString (", ") + " (" + juce::String (wrong) + " wrong)");
+    }
+    const int extra = p->getParameters().size() - 11 - wildband::kNumSpaceParams - wildband::kNumKoruptParams;
     if (format == "VST3")   // JUCE adds a bypass parameter and, because VST3 has no MIDI CC events, hidden parameters that carry CCs (so MIDI learn works)
         check (extra == 1 + 16 * 130 || extra >= 1, juce::String (extra) + " further parameters added by JUCE's VST3 wrapper (bypass and MIDI CC emulation)");
     else

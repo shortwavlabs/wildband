@@ -3,6 +3,7 @@
 //
 // RP-12, the standalone: settings saved before Rings became the resonator (tests/fixtures/pre-rings-state/standalone.settings) load with every field.
 // SRT-01 to SRT-08 (docs/p1/STANDALONE-RECEIVE.md): RECEIVE in the standalone, against a listener on 127.0.0.1 that sees each connection.
+// KR-07 to KR-09 (docs/p1/KORUPT.md): KORUPT's settings, migration, the original never saved, and its MIDI targets.
 // The real MainComponent, never shown and muted (so it never saves), on a settings profile of its own that is written and removed here.
 //   wildband_settings_check /path/standalone.settings          (built with -fno-access-control: it reads the app's own members)
 #include <juce_audio_utils/juce_audio_utils.h>
@@ -360,6 +361,12 @@ int main (int argc, char** argv)
                 for (int q = 0; q < kNumSpaceParams; ++q) wrong += ! juce::exactlyEqual (i.space[(size_t) q].load(), spaceParamDefaults[q]) || std::abs (m.room.knobs[(size_t) q].getValue() - spaceParamDefaults[q]) > 1.0e-6;
                 check (wrong == 0, who + "RM-16 ROOM off, its nine at their defaults, as its panel shows (" + juce::String (wrong) + " wrong)");
             }
+            {   // KR-07, KR-08: settings from before KORUPT open with it off, at upstream's defaults, every choice the first, the original off
+                int wrong = i.koruptOn.load() != 0 || m.korupt.on.getToggleState() || i.koruptOriginal.load() || m.korupt.original.getToggleState();
+                for (int q = 0; q < kNumKoruptParams; ++q) wrong += ! juce::exactlyEqual (i.korupt[(size_t) q].load(), koruptParamDefaults[q]) || std::abs (m.korupt.knobs[(size_t) q].getValue() - koruptParamDefaults[q]) > 1.0e-6;
+                for (int q = 0; q < kNumKoruptChoices; ++q) wrong += i.koruptChoices[(size_t) q].load() != 0 || m.korupt.choices[(size_t) q].getSelectedId() != 1;
+                check (wrong == 0, who + "KR-07 KORUPT off, its five at their defaults, every choice the first, the original off, as its panel shows (" + juce::String (wrong) + " wrong)");
+            }
             {   // cross-format: the standalone plays the engine's own samples, with the centre, the loop and STRIKE's response that are played, whatever a LAB had saved
                 auto& instrument = m.instrument;
                 instrument.prepareForHost (48000.0, 256);
@@ -416,14 +423,55 @@ int main (int argc, char** argv)
                 m.room.knobs[kTime].setValue (0.9, juce::sendNotificationSync);
                 m.instrument.ccMap[44] = (int8_t) (Instrument::kSpaceTarget + kSize);
                 check (m.settingsDirty && m.instrument.spaceOn.load() == 1 && juce::exactlyEqual (m.instrument.space[kTime].load(), 0.9f), "RM-16 ROOM's switch and knobs act on the instrument and mark the settings for saving");
+                m.settingsDirty = false;      // KORUPT (KR-07 to KR-09): on, RATE, two choices, a controller on SQUARE, and ORIGINAL, which is never saved
+                m.korupt.on.setToggleState (true, juce::dontSendNotification);
+                m.korupt.on.onClick();
+                m.korupt.knobs[kKoruptRate].setValue (0.9, juce::sendNotificationSync);
+                m.korupt.choices[kKoruptOscProgram].setSelectedId (4, juce::sendNotificationSync);
+                m.korupt.choices[kKoruptMode].setSelectedId (2, juce::sendNotificationSync);
+                m.korupt.original.setToggleState (true, juce::dontSendNotification);
+                m.korupt.original.onClick();
+                m.instrument.ccMap[45] = (int8_t) (Instrument::kKoruptTarget + kKoruptSquare);
+                check (m.settingsDirty && m.instrument.koruptOn.load() == 1 && juce::exactlyEqual (m.instrument.korupt[kKoruptRate].load(), 0.9f) && m.instrument.koruptChoices[kKoruptOscProgram].load() == 3
+                       && m.instrument.koruptChoices[kKoruptMode].load() == 1 && m.instrument.koruptOriginal.load(), "KR-07 KORUPT's switch, knobs and choices act on the instrument and mark the settings for saving; ORIGINAL acts");
                 const_cast<bool&> (m.transient) = false;
                 m.saveSettings();
                 const_cast<bool&> (m.transient) = true;
+                const auto saved = path.loadFileAsString();
+                check (saved.contains ("name=\"korupt\" val=\"1\"") && saved.contains ("name=\"paramkorupt.rate\"") && saved.contains ("name=\"cckorupt.square\" val=\"45\"")
+                       && saved.contains ("name=\"korupt.oscProgram\" val=\"3\"") && saved.contains ("name=\"korupt.mode\" val=\"1\"") && ! saved.containsIgnoreCase ("original"),
+                       "KR-07, KR-09 the settings name KORUPT, its knobs and their controllers by ID, and its choices; KR-08 nothing names the original");
             }
             check (m.instrument.dissolve.load() == 3 && m.instrument.decay.load() == 1 && m.instrument.drift.load() == 1, round == 0 ? "the selectors act on the instrument" : "and are there again when it opens");
             if (round == 1)
                 check (m.instrument.spaceOn.load() == 1 && m.room.on.getToggleState() && juce::exactlyEqual (m.instrument.space[kTime].load(), 0.9f) && std::abs (m.room.knobs[kTime].getValue() - 0.9) < 1.0e-6
                        && m.instrument.ccMap[44].load() == Instrument::kSpaceTarget + kSize, "RM-16 and ROOM on, TIME at 0.9 and CC 44 on SIZE are there again, as its panel shows");
+            if (round == 1)
+                check (m.instrument.koruptOn.load() == 1 && m.korupt.on.getToggleState() && juce::exactlyEqual (m.instrument.korupt[kKoruptRate].load(), 0.9f) && std::abs (m.korupt.knobs[kKoruptRate].getValue() - 0.9) < 1.0e-6
+                       && m.instrument.koruptChoices[kKoruptOscProgram].load() == 3 && m.korupt.choices[kKoruptOscProgram].getSelectedId() == 4 && m.instrument.koruptChoices[kKoruptMode].load() == 1
+                       && m.korupt.choices[kKoruptMode].getSelectedId() == 2 && m.instrument.ccMap[45].load() == Instrument::kKoruptTarget + kKoruptSquare
+                       && ! m.instrument.koruptOriginal.load() && ! m.korupt.original.getToggleState(),
+                       "KR-07, KR-09 and KORUPT on, RATE at 0.9, OSC x4, VIBRATO and CC 45 on SQUARE are there again, as its panel shows; KR-08 the original is off");
+        }
+        path.deleteFile();
+    }
+    {   // KR-07: nonsense reads as KORUPT off and defaults, never a guess
+        juce::String text = empty.replace ("<PROPERTIES/>", "<PROPERTIES>\n</PROPERTIES>");
+        for (const auto& [key, value] : { std::pair<const char*, const char*> { "korupt", "2" }, { "paramkorupt.level", "-3" }, { "paramkorupt.rate", "nan" }, { "korupt.oscProgram", "8" },
+                                          { "korupt.oscRoot", "01" }, { "korupt.subProgram", "x" }, { "korupt.mode", "-1" }, { "cckorupt.rate", "120" }, { "cckorupt.sub", "7" } })
+            text = text.replace ("</PROPERTIES>", juce::String ("  <VALUE name=\"") + key + "\" val=\"" + value + "\"/>\n</PROPERTIES>");
+        path.replaceWithText (text);
+        {
+            MainComponent m ({}, true, -1, {});
+            m.stopTimer();
+            m.instrument.radio.resume ({});
+            const auto& i = m.instrument;
+            int wrong = i.koruptOn.load() != 0 || ! juce::exactlyEqual (i.korupt[kKoruptLevel].load(), 0.0f) || ! std::isfinite (i.korupt[kKoruptRate].load())
+                        || i.korupt[kKoruptRate].load() < 0.0f || i.korupt[kKoruptRate].load() > 1.0f;
+            for (int q = 0; q < kNumKoruptChoices; ++q) wrong += i.koruptChoices[(size_t) q].load() != 0;
+            for (int q = 0; q < 128; ++q) wrong += i.ccMap[(size_t) q].load() >= Instrument::kKoruptTarget;
+            check (wrong == 0, "KR-07 nonsense settings (korupt 2, level -3, rate nan, choices 8, 01, x, -1, CC 120 on RATE, a name that is no ID): KORUPT off, inside 0..1, every choice the first, nothing mapped ("
+                                   + juce::String (wrong) + " wrong)");
         }
         path.deleteFile();
     }

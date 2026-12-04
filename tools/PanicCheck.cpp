@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Stephane P. Pericat
 //
 // PANIC in the plug-in (docs/p1/PANIC-FIX.md, PX-01..PX-06, PX-09) and for the whole instrument (docs/p1/PANIC-INSTRUMENT.md,
-// PI-01..PI-05, PI-07, PI-08; PX-10 is retired into PI-07): the real WildbandProcessor in this process, prepared as a host
+// PI-01..PI-05, PI-07, PI-08; PX-10 is retired into PI-07; and KR-05, KORUPT on in either version: docs/p1/KORUPT.md): the real WildbandProcessor in this process, prepared as a host
 // prepares it and called back in real time on an audio thread of its own, playing the local test stations; for PI-07, the
 // bare instrument and the standalone's receiver (src/StandaloneReceiver.h), as its window drives them. Run through tools/run_panic_check.sh, which starts the server and sets
 // WILDBAND_TEST_STATIONS. This thread is the message thread: the plug-in's timer runs only while it pumps, so a busy
@@ -406,6 +406,27 @@ void localOnly (bool midi)
         }
 }
 
+/** KR-05 (docs/p1/KORUPT.md): LOCAL into IN, KORUPT on in either version; R3 for 1 s. PANIC turns the original back to the
+    corrected version, which is silent on silence (the original sounds on it: F3), and leaves KORUPT on, as a setting. */
+void koruptPanic (bool original, bool midi)
+{
+    auto& t = tally["KR-05"];
+    ++t.cases;
+    const juce::String what = juce::String ("KR-05 LOCAL into IN, KORUPT on, ") + (original ? "the original" : "corrected") + ", " + how (midi);
+    Host h (48000.0, 64);
+    h.p.setPatch (localIntoIn());
+    h.p.setKorupt (true);
+    h.p.instrument.koruptOriginal = original;
+    if (! h.sounding (3.0)) { ++t.inconclusive; check (false, what + ": INCONCLUSIVE, LOCAL not heard within 3 s"); return; }
+    pump (1.0);
+    const int64_t origin = h.panic (midi);
+    h.until (origin + h.samples (1.0));
+    const auto s = h.span (origin, origin + h.samples (1.0));
+    t.sounded += ! s.silent();
+    check (s.silent() && ! h.p.instrument.koruptOriginal.load() && h.p.instrument.koruptOn.load() == 1, what + ": 1 s from the origin, " + s.str() + "; the original "
+           + (h.p.instrument.koruptOriginal.load() ? "STILL ON" : "off") + ", KORUPT " + (h.p.instrument.koruptOn.load() == 1 ? "on" : "OFF"));
+}
+
 /** PI-02: LOCAL into IN and the radio playing, its HITS into STRIKE; R3 for 1 s, and RECEIVE off. */
 void localAndRadio (bool midi)
 {
@@ -589,6 +610,7 @@ int main (int argc, char** argv)
     if (wanted ("PI-03")) nothingRearms();
     if (wanted ("PI-04")) receiveOnlyRadio();
     if (wanted ("PI-05")) localGesture();
+    if (wanted ("KR-05")) for (const bool original : { false, true }) for (const bool midi : { false, true }) koruptPanic (original, midi);
     {
         Host h (48000.0, 64);
         h.p.setReceive (true);

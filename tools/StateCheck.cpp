@@ -3,7 +3,8 @@
 //
 // What the plugin offers besides its parameters - DISSOLVE's place, FEEDBACK's mode, DRIFT's mode (docs/p1/RINGS-R8.md) - in this process: defaults,
 // state version 3, states of versions 1 and 2, nonsense, the editor's selectors, and that each choice is what is heard (RP-12, RP-15);
-// the patch and the MIDI map, and saved MIDI targets by name (docs/p1/MIDI-TARGETS.md). No host, no network.
+// the patch and the MIDI map, and saved MIDI targets by name (docs/p1/MIDI-TARGETS.md); ROOM's and KORUPT's parameters, state and MIDI targets
+// (docs/p1/ROOM.md; docs/p1/KORUPT.md, KR-06 to KR-09). No host, no network.
 //   wildband_state_check          (built with -fno-access-control: it operates the editor's own members)
 #include "../src/Plugin.cpp"
 
@@ -68,7 +69,7 @@ int main()
     {
         WildbandProcessor p;
         check (choices (p) == "4/0/0", "a new instance: half and half, as upstream, a position (" + choices (p) + ")");
-        check (p.getParameters().size() == kNumParams + 1 + kNumSpaceParams, "they are not host parameters: " + juce::String (p.getParameters().size()) + " of those (the ten, MODEL, ROOM's nine)");
+        check (p.getParameters().size() == kNumParams + 1 + kNumSpaceParams + kNumKoruptParams, "they are not host parameters: " + juce::String (p.getParameters().size()) + " of those (the ten, MODEL, ROOM's nine, KORUPT's five)");
     }
     struct Old { const char* name; juce::MemoryBlock state; const char* want; int model; };
     const Old olds[] = { { "version 1, before Rings", stateOf (1, {}), "0/0/0", 0 }, { "version 2, with the model", stateOf (2, { { "model", 2 } }), "0/0/0", 2 },
@@ -408,6 +409,113 @@ int main()
             int others = 0;
             for (int n = 0; n < 128; ++n) others += (n != 41 && r.instrument.ccMap[(size_t) n].load() >= 0) + (r.instrument.noteMap[(size_t) n].load() >= 0);
             check (r.instrument.ccMap[41].load() == Instrument::kSpaceTarget + kReverb && others == 0, "RM-15 a ROOM knob by note, an unknown space.* name and another spelling are skipped: CC 41 is REVERB and nothing else (" + juce::String (others) + " others)");
+        }
+    }
+    // ---- KORUPT (docs/p1/KORUPT.md): its five host parameters (KR-06), its state (KR-07, KR-08) and its MIDI targets (KR-09)
+    std::printf ("KORUPT's parameters, state and MIDI targets\n");
+    {
+        auto korupt = [] (WildbandProcessor& p)
+        {
+            juce::String s (p.instrument.koruptOn.load());
+            for (int i = 0; i < kNumKoruptParams; ++i) s << " " << juce::String (p.instrument.korupt[(size_t) i].load(), 3);
+            s << " |";
+            for (int i = 0; i < kNumKoruptChoices; ++i) s << " " << p.instrument.koruptChoices[(size_t) i].load();
+            return s;
+        };
+        auto hosted = [] (WildbandProcessor& p) { juce::String s; for (int i = 0; i < kNumKoruptParams; ++i) s << " " << juce::String (p.koruptParameter (i).get(), 3); return s; };
+        auto xmlOf = [] (WildbandProcessor& p) { juce::MemoryBlock mb; p.getStateInformation (mb); return juce::AudioProcessor::getXmlFromBinary (mb.getData(), (int) mb.getSize()); };
+        auto restoreXml = [] (WildbandProcessor& p, const juce::XmlElement& x) { juce::MemoryBlock mb; juce::AudioProcessor::copyXmlToBinary (x, mb); p.setStateInformation (mb.getData(), (int) mb.getSize()); };
+        auto moved = [] (int i) { return 0.15f + 0.15f * (float) i; };
+        const int picked[kNumKoruptChoices] = { 7, 2, 5, 1, 1 };      // the last of each, but the subharmonic's
+        auto configure = [&] (WildbandProcessor& p)
+        {
+            p.setKorupt (true);
+            for (int i = 0; i < kNumKoruptParams; ++i) p.koruptParameter (i).setValueNotifyingHost (moved (i));
+            for (int i = 0; i < kNumKoruptChoices; ++i) p.choose (p.instrument.koruptChoices[(size_t) i], picked[i]);
+            p.instrument.koruptOriginal = true;
+        };
+        juce::String defaults = "0", configured = "1";
+        for (int i = 0; i < kNumKoruptParams; ++i) { defaults << " " << juce::String (koruptParamDefaults[i], 3); configured << " " << juce::String (moved (i), 3); }
+        const juce::String hostDefaults = defaults.fromFirstOccurrenceOf (" ", true, false), hostConfigured = configured.fromFirstOccurrenceOf (" ", true, false);
+        defaults << " | 0 0 0 0 0";
+        configured << " |";
+        for (int c : picked) configured << " " << c;
+        {
+            WildbandProcessor p;
+            int wrong = 0;
+            for (int i = 0; i < kNumKoruptParams; ++i)
+            {
+                auto* q = dynamic_cast<juce::AudioParameterFloat*> (p.getParameters()[kNumParams + 1 + kNumSpaceParams + i]);
+                wrong += q == nullptr || q->getParameterID() != koruptParamIds[i] || q->getVersionHint() != 4 || q->getName (64) != juce::String ("KORUPT ") + koruptParamNames[i]
+                         || ! juce::exactlyEqual (q->get(), koruptParamDefaults[i]);
+            }
+            check (wrong == 0, "KR-06 the five after ROOM's nine, in order: IDs korupt.*, version hint 4, their names and upstream's defaults (" + juce::String (wrong) + " wrong)");
+            check (korupt (p) == defaults && hosted (p) == hostDefaults && ! p.instrument.koruptOriginal.load(), "KR-07 a new instance: KORUPT off, the five at their defaults, every choice the first, the original off (" + korupt (p) + ")");
+        }
+        {
+            WildbandProcessor p, q;
+            configure (p);
+            q.instrument.koruptOriginal = true;
+            const auto x = xmlOf (p);
+            restoreXml (q, *x);
+            check (korupt (q) == configured && hosted (q) == hostConfigured, "KR-07 KORUPT on, its five and its choices come back with the state, in the host's parameters too (" + korupt (q) + ")");
+            bool namesOriginal = false;
+            for (int a = 0; a < x->getNumAttributes(); ++a) namesOriginal = namesOriginal || x->getAttributeName (a).containsIgnoreCase ("original");
+            check (x->getIntAttribute ("version") == 3 && x->getStringAttribute ("korupt") == "1" && x->hasAttribute ("korupt.level") && x->hasAttribute ("korupt.rate") && x->getStringAttribute ("korupt.oscProgram") == "7"
+                   && x->getStringAttribute ("korupt.mode") == "1", "KR-07 still version 3: korupt, the five and the five choices by ID are attributes");
+            check (! namesOriginal && ! q.instrument.koruptOriginal.load(), "KR-08 the original version is not saved, and a restore turns it off (it was on in the instance restored into)");
+        }
+        {
+            WildbandProcessor p;
+            configure (p);
+            const auto old = stateOf (3, { { "model", 1 }, { "space", 1 } });      // as the build before KORUPT writes it
+            p.setStateInformation (old.getData(), (int) old.getSize());
+            check (korupt (p) == defaults && hosted (p) == hostDefaults && ! p.instrument.koruptOriginal.load(),
+                   "KR-07 a state without KORUPT, restored into an instance with KORUPT on and everything moved: off, at the defaults, the original off (" + korupt (p) + ")");
+        }
+        {
+            WildbandProcessor p, blank;
+            configure (p);
+            auto x = xmlOf (blank);
+            x->setAttribute ("korupt", "1.0");
+            x->setAttribute ("korupt.level", -3.0);
+            x->setAttribute ("korupt.square", 5.0);
+            x->setAttribute ("korupt.oscillator", "nan");
+            x->setAttribute ("korupt.subharmonic", "inf");
+            const char* bad[kNumKoruptChoices] = { "8", "-1", "02", "1x", "" };
+            for (int i = 0; i < kNumKoruptChoices; ++i) x->setAttribute (koruptChoiceIds[i], bad[i]);
+            restoreXml (p, *x);
+            bool inside = true;
+            for (auto& v : p.instrument.korupt) inside = inside && std::isfinite (v.load()) && v.load() >= 0.0f && v.load() <= 1.0f;
+            check (p.instrument.koruptOn.load() == 0 && inside && juce::exactlyEqual (p.instrument.korupt[kKoruptLevel].load(), 0.0f) && juce::exactlyEqual (p.instrument.korupt[kKoruptSquare].load(), 1.0f)
+                   && korupt (p).endsWith ("| 0 0 0 0 0"), "KR-07 nonsense (korupt \"1.0\", level -3, square 5, nan, inf; choices 8, -1, 02, 1x, empty) restores KORUPT off, every knob inside 0..1 and every choice the first (" + korupt (p) + ")");
+        }
+        {
+            WildbandProcessor p;
+            juce::MidiBuffer m;
+            p.instrument.learnTarget = Instrument::kKoruptTarget + kKoruptRate;
+            m.addEvent (juce::MidiMessage::controllerEvent (1, 50, 10), 0);
+            block (p, m);
+            pump (200);
+            const auto x = xmlOf (p);
+            check (p.instrument.ccMap[50].load() == Instrument::kKoruptTarget + kKoruptRate && x->getStringAttribute ("midiTargets") == "c50=korupt.rate" && ! x->hasAttribute ("midiMap"),
+                   "KR-09 MIDI learn on KORUPT's RATE: CC 50, saved by its ID, and not in format 1 (midiTargets=\"" + x->getStringAttribute ("midiTargets") + "\")");
+            WildbandProcessor q;
+            restoreXml (q, *x);
+            m.clear();
+            m.addEvent (juce::MidiMessage::controllerEvent (1, 50, 127), 0);
+            block (q, m);
+            pump (200);
+            check (q.instrument.ccMap[50].load() == Instrument::kKoruptTarget + kKoruptRate && juce::exactlyEqual (q.instrument.korupt[kKoruptRate].load(), 1.0f) && juce::exactlyEqual (q.koruptParameter (kKoruptRate).get(), 1.0f),
+                   "KR-09 it comes back with the state; CC 50 at 127 moves RATE to 1, and its host parameter follows (" + juce::String (q.koruptParameter (kKoruptRate).get(), 3) + ")");
+            // every target that existed before KORUPT keeps its name and its number
+            static constexpr const char* before[] = { "tune", "pitch", "shape", "tone", "couple", "drift", "feedback", "mix", "level", "static", "previous", "next",
+                                                      "station1", "station2", "station3", "station4", "station5", "station6", "space.cutoff", "space.resonance", "space.time",
+                                                      "space.repeats", "space.age", "space.delay", "space.size", "space.decay", "space.reverb" };
+            int changed = Instrument::kKoruptTarget != (int) std::size (before);
+            for (int t = 0; t < (int) std::size (before); ++t) changed += WildbandProcessor::targetName (t) != before[t];
+            for (int i = 0; i < kNumKoruptParams; ++i) changed += WildbandProcessor::targetName (Instrument::kKoruptTarget + i) != koruptParamIds[i];
+            check (changed == 0, "KR-09 the 27 targets of before keep their names and numbers; KORUPT's five follow them as korupt.* (" + juce::String (changed) + " changed)");
         }
     }
     std::printf ("%d checks, %d failed\n", checks, failures);

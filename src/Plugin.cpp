@@ -47,6 +47,11 @@ public:
         for (int i = 0; i < kNumSpaceParams; ++i)
             addParameter (hostSpace[(size_t) i] = new juce::AudioParameterFloat (juce::ParameterID { spaceParamIds[i], 3 }, spaceParamNames[i],
                                                                                  juce::NormalisableRange<float> (0.0f, 1.0f), spaceParamDefaults[i]));
+        // KORUPT's five (docs/p1/KORUPT.md, KR-06): version hint 4, so they come after ROOM's. Never reorder, rename or re-hint one.
+        // Its on/off and choices are configuration (saved, not automated); its original version is never a parameter (KR-08).
+        for (int i = 0; i < kNumKoruptParams; ++i)
+            addParameter (hostKorupt[(size_t) i] = new juce::AudioParameterFloat (juce::ParameterID { koruptParamIds[i], 4 }, juce::String ("KORUPT ") + koruptParamNames[i],
+                                                                                  juce::NormalisableRange<float> (0.0f, 1.0f), koruptParamDefaults[i]));
         for (int i = 0; i < kNumStations; ++i) stations[(size_t) i] = kDefaultStations[i];
         // Test aid (inert unless set): WILDBAND_TEST_STATIONS="url1,url2,..." replaces the default stations, so a
         // local server can count connections. It changes only where a station request would go, never when.
@@ -164,6 +169,15 @@ public:
                 instrument.space[(size_t) i].store (v, std::memory_order_relaxed);
             }
         }
+        for (int i = 0; i < kNumKoruptParams; ++i)
+        {
+            const float v = hostKorupt[(size_t) i]->get();
+            if (! juce::exactlyEqual (v, lastKorupt[(size_t) i].load (std::memory_order_relaxed)))
+            {
+                lastKorupt[(size_t) i].store (v, std::memory_order_relaxed);
+                instrument.korupt[(size_t) i].store (v, std::memory_order_relaxed);
+            }
+        }
         const bool offline = isNonRealtime();
         uint32_t toggles = 0;
         bool panicSeen = false;
@@ -213,6 +227,10 @@ public:
         // ROOM (RM-16): optional attributes of version 3, which an older build ignores
         xml.setAttribute ("space", instrument.spaceOn.load() == 1 ? 1 : 0);
         for (int i = 0; i < kNumSpaceParams; ++i) xml.setAttribute (spaceParamIds[i], (double) hostSpace[(size_t) i]->get());
+        // KORUPT (KR-07): optional attributes of version 3, which an older build ignores. Its original version is never saved (KR-08)
+        xml.setAttribute ("korupt", instrument.koruptOn.load() == 1 ? 1 : 0);
+        for (int i = 0; i < kNumKoruptParams; ++i) xml.setAttribute (koruptParamIds[i], (double) hostKorupt[(size_t) i]->get());
+        for (int i = 0; i < kNumKoruptChoices; ++i) xml.setAttribute (koruptChoiceIds[i], choiceOr (0, instrument.koruptChoices[(size_t) i].load(), koruptChoiceCounts[i]));
         const auto m = mapping.current();
         xml.setAttribute ("receiveCc", m.cc);
         xml.setAttribute ("receiveNote", m.note);
@@ -264,6 +282,18 @@ public:
             lastSpace[(size_t) i] = v;
             hostSpace[(size_t) i]->setValueNotifyingHost (v);
         }
+        // KORUPT (KR-07, KR-08): the same. Without it, KORUPT off at upstream's defaults; a value this build does not write,
+        // its default; the original version off whatever the state holds
+        instrument.koruptOriginal = false;
+        instrument.koruptOn = xml->getStringAttribute ("korupt") == "1" ? 1 : 0;
+        for (int i = 0; i < kNumKoruptParams; ++i)
+        {
+            const float v = xml->hasAttribute (koruptParamIds[i]) ? clamp01 ((float) xml->getDoubleAttribute (koruptParamIds[i], koruptParamDefaults[i])) : koruptParamDefaults[i];
+            instrument.korupt[(size_t) i] = v;
+            lastKorupt[(size_t) i] = v;
+            hostKorupt[(size_t) i]->setValueNotifyingHost (v);
+        }
+        for (int i = 0; i < kNumKoruptChoices; ++i) instrument.koruptChoices[(size_t) i] = std::max (0, savedMidiNumber (xml->getStringAttribute (koruptChoiceIds[i]), koruptChoiceCounts[i] - 1));
         // a state without them (saved before they existed) is the instrument as it was: the default patch, no MIDI map
         applyPatch (xml->hasAttribute ("patch") ? loadPatch (xml->getStringAttribute ("patch").toStdString()) : Graph::defaultPatch());
         if (xml->hasAttribute ("midiTargets")) restoreMidiMap (xml->getStringAttribute ("midiTargets"), true);
@@ -280,6 +310,9 @@ public:
     juce::AudioParameterFloat& spaceParameter (int i) { return *hostSpace[(size_t) i]; }
     /** ROOM on or off: configuration, saved with the project, not automated. From the editor. */
     void setSpace (bool on) { choose (instrument.spaceOn, on ? 1 : 0); }
+    juce::AudioParameterFloat& koruptParameter (int i) { return *hostKorupt[(size_t) i]; }
+    /** KORUPT on or off, and its choices: configuration, saved with the project, not automated. From the editor. */
+    void setKorupt (bool on) { choose (instrument.koruptOn, on ? 1 : 0); }
     /** CLEAR: ROOM's delay and reverb emptied (ROOM only). Never saved. */
     void clearSpace() noexcept { instrument.spaceClear.fetch_add (1); }
     Instrument instrument;      // public for the headless check
@@ -303,7 +336,8 @@ private:
         if (target == Instrument::kActionPrev) return "previous";
         if (target == Instrument::kActionNext) return "next";
         if (target >= Instrument::kActionPreset && target < Instrument::kSpaceTarget) return "station" + juce::String (target - Instrument::kActionPreset + 1);
-        if (target >= Instrument::kSpaceTarget && target < Instrument::kNumTargets) return spaceParamIds[target - Instrument::kSpaceTarget];
+        if (target >= Instrument::kSpaceTarget && target < Instrument::kKoruptTarget) return spaceParamIds[target - Instrument::kSpaceTarget];
+        if (target >= Instrument::kKoruptTarget && target < Instrument::kNumTargets) return koruptParamIds[target - Instrument::kKoruptTarget];
         return {};
     }
     static int targetNamed (const juce::String& name)
@@ -406,6 +440,15 @@ private:
                 hostSpace[(size_t) i]->setValueNotifyingHost (mine);
             }
         }
+        for (int i = 0; i < kNumKoruptParams; ++i)      // and KORUPT's five
+        {
+            const float mine = instrument.korupt[(size_t) i].load(), host = hostKorupt[(size_t) i]->get();
+            if (std::abs (mine - host) > 1.0e-5f && juce::exactlyEqual (host, lastKorupt[(size_t) i].load()))
+            {
+                lastKorupt[(size_t) i] = mine;
+                hostKorupt[(size_t) i]->setValueNotifyingHost (mine);
+            }
+        }
 
         // MIDI mapped to a station or to PREVIOUS / NEXT (Instrument::fire) moves TUNE; a learnt mapping is something to save
         if (const int steps = instrument.navSteps.exchange (0); steps != 0) tuneToStation (dial (hostParams[kTune]->get(), kNumStations).station + steps);
@@ -484,6 +527,8 @@ private:
     std::array<juce::AudioParameterFloat*, kNumSpaceParams> hostSpace {};
     std::array<std::atomic<float>, kNumParams> lastHost {};
     std::array<std::atomic<float>, kNumSpaceParams> lastSpace {};
+    std::array<juce::AudioParameterFloat*, kNumKoruptParams> hostKorupt {};
+    std::array<std::atomic<float>, kNumKoruptParams> lastKorupt {};
     std::array<Station, kNumStations> stations;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (WildbandProcessor)
@@ -496,7 +541,7 @@ private:
 class WildbandEditor final : public juce::AudioProcessorEditor, private juce::Timer
 {
 public:
-    static constexpr int kWidth = 980, kHeight = 788;      // the standalone's default window
+    static constexpr int kWidth = 980, kHeight = 838;      // the standalone's default window
 
     explicit WildbandEditor (WildbandProcessor& p) : AudioProcessorEditor (p), owner (p)
     {
@@ -588,8 +633,18 @@ public:
         }
         room.on.onClick = [this] { owner.setSpace (room.on.getToggleState()); };
         room.clear.onClick = [this] { owner.clearSpace(); };
+        // KORUPT (KR-12): the same; ORIGINAL straight to the instrument, as it is never saved
+        for (int i = 0; i < kNumKoruptParams; ++i)
+        {
+            korupt.knobs[(size_t) i].onDragStart = [this, i] { if (learn.getToggleState()) owner.instrument.learnTarget = Instrument::kKoruptTarget + i; };
+            koruptAttachments[(size_t) i] = std::make_unique<juce::SliderParameterAttachment> (owner.koruptParameter (i), korupt.knobs[(size_t) i]);
+        }
+        korupt.on.onClick = [this] { owner.setKorupt (korupt.on.getToggleState()); };
+        korupt.original.onClick = [this] { owner.instrument.koruptOriginal = korupt.original.getToggleState(); };
+        for (int i = 0; i < kNumKoruptChoices; ++i)
+            korupt.choices[(size_t) i].onChange = [this, i] { owner.choose (owner.instrument.koruptChoices[(size_t) i], korupt.choices[(size_t) i].getSelectedId() - 1); };
 
-        for (auto* c : std::initializer_list<juce::Component*> { &learn, &models, &panicButton, &localButton, &dialView, &status, &hint, &patch, &title, &receive, &receiveLearn, &receiveMapping, &absent, &room })
+        for (auto* c : std::initializer_list<juce::Component*> { &learn, &models, &panicButton, &localButton, &dialView, &status, &hint, &patch, &title, &receive, &receiveLearn, &receiveMapping, &absent, &korupt, &room })
             addAndMakeVisible (c);
         title.setText ("WILDBAND  " WILDBAND_BUILD_SHORT, juce::dontSendNotification);
         title.setTooltip ("Build " WILDBAND_BUILD_COMMIT ". Prototype interface (docs/p1/PLUGIN-UI.md), not the instrument's design.");
@@ -708,6 +763,8 @@ private:
         learn.setBounds (buttons.removeFromLeft (115));
 
         area.removeFromTop (8);
+        korupt.setBounds (area.removeFromTop (ui::KoruptPanel::kHeight));
+        area.removeFromTop (8);
         room.setBounds (area.removeFromTop (110));
 
         area.removeFromTop (6);
@@ -774,6 +831,13 @@ private:
             room.label (i, cc, in.learnTarget.load() == Instrument::kSpaceTarget + i);
         }
         if (room.on.getToggleState() != (in.spaceOn.load() == 1)) { room.on.setToggleState (in.spaceOn.load() == 1, juce::dontSendNotification); room.repaint(); }   // a restored state changes it
+        for (int i = 0; i < kNumKoruptParams; ++i)
+        {
+            int cc = -1;
+            for (int n = 0; n < 128; ++n) if (in.ccMap[(size_t) n].load() == Instrument::kKoruptTarget + i) cc = n;
+            korupt.label (i, cc, in.learnTarget.load() == Instrument::kKoruptTarget + i);
+        }
+        korupt.show (in);      // a restored state, and PANIC (ORIGINAL), change it
         if (const int v = owner.midiMapVersion(); v != mapSeen) { mapSeen = v; learn.setToggleState (false, juce::dontSendNotification); }   // a mapping was learnt, or a state restored
 
         const int tuned = owner.tunedStation(), under = currentStation();
@@ -816,7 +880,7 @@ private:
             if (learn.getToggleState()) h = "Touch a knob, < >, or a station, then move a control on your MIDI controller.";
             else if (patch.graph.cableInto (kResAudioIn) < 0) h = "Nothing is patched into RESONATOR IN: drag a cable from an AUDIO output.";
             else if (patch.graph.cableInto (kResAudioIn) == kLocalAudioOut) h = in.localHeld() ? "PANIC holds LOCAL: press LOCAL to restart it." : "LOCAL is playing. It is not live radio.";
-            else h = "Prototype interface. The ten knobs, MODEL and ROOM's nine are host parameters; MIC's sockets are neutral in the plug-in.";
+            else h = "Prototype interface. The ten knobs, MODEL, KORUPT's five and ROOM's nine are host parameters; MIC's sockets are neutral in the plug-in.";
             hint.setText (h, juce::dontSendNotification);
         }
     }
@@ -827,6 +891,8 @@ private:
     std::array<juce::Slider, kNumParams> knobs;
     std::array<juce::Label, kNumParams> names;
     std::array<std::unique_ptr<juce::SliderParameterAttachment>, kNumParams> attachments;     // after the knobs: destroyed first
+    ui::KoruptPanel korupt;
+    std::array<std::unique_ptr<juce::SliderParameterAttachment>, kNumKoruptParams> koruptAttachments;    // after the panel: destroyed first
     ui::RoomPanel room;
     std::array<std::unique_ptr<juce::SliderParameterAttachment>, kNumSpaceParams> spaceAttachments;      // after the panel: destroyed first
     std::array<juce::TextButton, 3> modes;
