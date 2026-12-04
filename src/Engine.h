@@ -17,6 +17,7 @@
 #include "Dissolve.h"
 #include "Patch.h"
 #include "RingsPath.h"
+#include "Room.h"
 
 namespace wildband
 {
@@ -235,7 +236,11 @@ struct Controls
     int staging = 1;       // DISSOLVE's loop after the resonator: 1 = saturating lower (kKneeAfter); 0 = as auditioned at R6, which the gates compare with
     static constexpr int kPlayedStereo = 1, kPlayedStrum = 2, kPlayedDissolve = 4, kPlayedStrikeResponse = 2;      // what the instrument plays, and where DISSOLVE is in a new one (docs/p1/OWNER-R7-AUDITION.md)
     int strikeResponse = 0;   // how the steady excitation backs off for hits (docs/p0/STRIKE-RESPONSE.md): 0 = Held, as the gates were registered, 1 = Fast, 2 = Organic, which is what is played
-    EnvFrame room;         // EnvBus::read
+    EnvFrame room;         // EnvBus::read (the microphone, not ROOM)
+    // ROOM, the filter, delay and reverb after the voice (docs/p1/ROOM.md): on/off is saved configuration, the nine are controls
+    int space = 0;         // 1 = ROOM on; anything else, off: the engine's output is then exactly as without ROOM
+    std::array<float, kNumSpaceParams> sp = spaceDefaults();
+    int spaceClear = 0;    // changes with every press of CLEAR (ROOM only)
     RoutingPlan plan = RoutingPlan::fromGraph (Graph::defaultPatch());
 };
 
@@ -442,6 +447,7 @@ public:
     const RingsPath::Params& resonator() const noexcept { return ringsP; }
     float strikeBackoff() const noexcept { return strikePlugged; }                     // 0..1: how far the steady excitation is backed off (tests, LAB)
     size_t dissolveMemoryBytes() const noexcept { return dissolve.memoryBytes() + after.memoryBytes(); }
+    size_t roomMemoryBytes() const noexcept { return roomSection.memoryBytes(); }
     std::atomic<int> faults { 0 };
     std::atomic<float> meterRadioLevel { 0 }, meterRadioActivity { 0 }, meterOut { 0 }, meterStatic { 0 };
 
@@ -644,6 +650,7 @@ private:
     bool hitArmed = true;
     RingsPath rings;
     RingsPath::Params ringsP;
+    RoomSection roomSection;      // ROOM (docs/p1/ROOM.md)
     bool ringsRunning = true;
     struct Waiting { float xl, xr, dl, dr, refL, refR, mix, level, engine, dry, reference, alone, after, trim, staging; Dissolve::Params dissolve; };      // on its way to the mix
     std::vector<Waiting> waiting;
