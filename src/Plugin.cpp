@@ -93,6 +93,23 @@ public:
         return "no MIDI control";
     }
 
+    // ---- for the editor (docs/p1/PLUGIN-UI.md). Any thread except the audio thread.
+    juce::String stationName (int i) const { return stations[(size_t) juce::jlimit (0, kNumStations - 1, i)].name; }
+    /** The station the receiver holds a connection to, or -1 (RECEIVE off, or the host not playing). */
+    int tunedStation() const { const juce::ScopedLock sl (receiverLock); return connected ? tuned : -1; }
+    juce::AudioParameterFloat& parameter (int i) { return *hostParams[(size_t) i]; }
+    /** The patch the engine plays: a copy. */
+    Graph patch() const { const juce::ScopedLock sl (patchLock); return graph; }
+    /** The editor's patch bay: the engine plays `g` from its next block, and the host is told there is something to save. */
+    void setPatch (const Graph& g)
+    {
+        applyPatch (g);
+        updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true));
+    }
+    /** These change whenever the patch, or the MIDI map, is replaced by an edit or a restore: the editor follows them. */
+    int patchVersion() const noexcept { return patchEdits.load(); }
+    int midiMapVersion() const noexcept { return mapEdits.load(); }
+
     // ---- audio. prepare / release may come from any host thread: they only store atomics, which the timer reads.
     // (lastCallbackMs survives a prepare, so a host re-preparing a live plugin does not look like silence.)
     void prepareToPlay (double sampleRate, int samplesPerBlock) override
@@ -177,6 +194,9 @@ public:
         const auto m = mapping.current();
         xml.setAttribute ("receiveCc", m.cc);
         xml.setAttribute ("receiveNote", m.note);
+        // optional attributes of version 3 (docs/p1/PLUGIN-UI.md): an older build ignores them
+        xml.setAttribute ("patch", juce::String (savePatch (patch(), true)));
+        if (const auto map = midiMapText(); map.isNotEmpty()) xml.setAttribute ("midiMap", map);
         copyXmlToBinary (xml, destination);
     }
     void setStateInformation (const void* data, int size) override
@@ -208,6 +228,9 @@ public:
             lastHost[(size_t) i] = v;
             hostParams[(size_t) i]->setValueNotifyingHost (v);   // range is 0..1, so normalised = plain
         }
+        // a state without them (saved before they existed) is the instrument as it was: the default patch, no MIDI map
+        applyPatch (xml->hasAttribute ("patch") ? loadPatch (xml->getStringAttribute ("patch").toStdString()) : Graph::defaultPatch());
+        restoreMidiMap (xml->getStringAttribute ("midiMap"));
     }
 
     /** A choice that is configuration, not a parameter (DISSOLVE's place, FEEDBACK's and DRIFT's modes): saved with the project, not automated. From the editor. */
@@ -220,6 +243,44 @@ public:
     Instrument instrument;      // public for the headless check
 
 private:
+    void applyPatch (const Graph& g)
+    {
+        const juce::ScopedLock sl (patchLock);       // one writer at a time for the plan's mailbox (the editor, a host's restore)
+        graph = g;
+        instrument.plans.publish (RoutingPlan::fromGraph (graph));
+        ++patchEdits;
+    }
+    /** The instrument's controller and note map, as "c21=3 n60=14": controller or note number, then its target. */
+    juce::String midiMapText() const
+    {
+        juce::StringArray words;
+        for (int n = 0; n < 128; ++n)
+        {
+            if (const int t = instrument.ccMap[(size_t) n].load(); t >= 0) words.add ("c" + juce::String (n) + "=" + juce::String (t));
+            if (const int t = instrument.noteMap[(size_t) n].load(); t >= 0) words.add ("n" + juce::String (n) + "=" + juce::String (t));
+        }
+        return words.joinIntoString (" ");
+    }
+    void restoreMidiMap (const juce::String& text)
+    {
+        instrument.learnTarget = -1;
+        for (auto& c : instrument.ccMap) c = -1;
+        for (auto& n : instrument.noteMap) n = -1;
+        for (const auto& word : juce::StringArray::fromTokens (text, " ", ""))
+        {
+            const int number = word.substring (1).upToFirstOccurrenceOf ("=", false, false).getIntValue(), target = word.fromFirstOccurrenceOf ("=", false, false).getIntValue();
+            if (number < 0 || number > 127 || target < 0 || target >= Instrument::kNumTargets || ! word.contains ("=")) continue;
+            if (word.startsWithChar ('c')) instrument.ccMap[(size_t) number] = (int8_t) target;
+            else if (word.startsWithChar ('n')) instrument.noteMap[(size_t) number] = (int8_t) target;
+        }
+        ++mapEdits;
+    }
+    /** TUNE to a station's centre, as the host sees it (a station chosen by MIDI): the receiver follows TUNE as always. */
+    void tuneToStation (int slot)
+    {
+        hostParams[kTune]->setValueNotifyingHost (dialCentre (((slot % kNumStations) + kNumStations) % kNumStations, kNumStations));
+    }
+
     // ---- audio thread: RECEIVE learn, a mapped control's press, and PANIC (CC 120, All Sound Off). It only counts;
     // processBlock publishes the block's result once. While the host renders offline, the mapped control is consumed
     // but never counts and LEARN does not capture, so offline MIDI playback can neither grant RECEIVE now nor leave an
@@ -272,6 +333,15 @@ private:
                 lastHost[(size_t) i] = mine;
                 hostParams[(size_t) i]->setValueNotifyingHost (mine);
             }
+        }
+
+        // MIDI mapped to a station or to PREVIOUS / NEXT (Instrument::fire) moves TUNE; a learnt mapping is something to save
+        if (const int steps = instrument.navSteps.exchange (0); steps != 0) tuneToStation (dial (hostParams[kTune]->get(), kNumStations).station + steps);
+        if (const int slot = instrument.presetRequest.exchange (-1); slot >= 0) tuneToStation (slot);
+        if (instrument.mapDirty.exchange (false))
+        {
+            ++mapEdits;
+            updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true));
         }
 
         const juce::ScopedLock sl (receiverLock);
@@ -331,6 +401,11 @@ private:
     bool connected = false;
     int wanted = -1, tuned = -1;
     juce::uint32 wantedSince = 0;
+
+    // the patch: edited by the editor (message thread), replaced by a restore (any host thread), played by the engine
+    juce::CriticalSection patchLock;                    // never taken by the audio thread
+    Graph graph = Graph::defaultPatch();                // under patchLock; the instrument starts with the same plan
+    std::atomic<int> patchEdits { 0 }, mapEdits { 0 };
 
     std::array<juce::AudioParameterFloat*, kNumParams> hostParams {};
     juce::AudioParameterChoice* hostModel = nullptr;
