@@ -69,7 +69,7 @@ Depth × COUPLE × source, depth −1 to +1 per cable, smoothed over 20 ms; eval
 | `space.delay` | 0–1, 0.3 | The delay's equal-power crossfade | DELAY |
 | `space.size` | 0–1, 0.45 | The reverb's size, 0.34 to 1.35 of Wyrd's lengths | SIZE |
 | `space.decay` | 0–1, 0.45 | The reverb's decay, 1 to 30 s for 80 dB; 1 holds | DECAY |
-| `space.reverb` | 0–1, 0.3 | The reverb's equal-power crossfade | REVERB |
+| `space.reverb` | 0–1, 0.25 | The reverb's equal-power crossfade | REVERB |
 
 **ROOM's nine** (docs/p1/ROOM.md, RM-14): version hint 3, after `model`; their defaults are also their migration defaults (a state or settings file without them restores these, ROOM off), provisional until the audition. Hosted order: the VST3 as declared above; the AU in JUCE's order (hint, then hashed ID), frozen in `tools/PluginCheck.cpp`: SIZE, TIME, CUTOFF, RESONANCE, REVERB, AGE, DECAY, DELAY, REPEATS. MIDI-learnable, saved by ID (`midiTargets`, `space.cutoff` …); format 1 (`midiMap`) cannot name them, so an older build never sees them.
 

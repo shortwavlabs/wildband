@@ -1,0 +1,75 @@
+RQ-18, the audition's level match (docs/p1/ROOM.md, section 6): ROOM on at its provisional defaults against ROOM off, the engine as
+played, 48 kHz, 20 s, the power of both channels from 2 s to 20 s; within 1.0 dB in each case. wildband_room_section_tests, 2026-12-04.
+
+1. At the registered defaults (REVERB 0.3), commit 8eceb5f: two cases fail
+  pass  RQ-18 modal, broadcast-like: ROOM on at its defaults -28.4 dBFS, off -27.6 (-0.74 dB; within 1.0)
+  FAIL  RQ-18 modal, tuner static: ROOM on at its defaults -35.9 dBFS, off -34.8 (-1.13 dB; within 1.0)
+  pass  RQ-18 sympathetic strings, broadcast-like: ROOM on at its defaults -26.2 dBFS, off -25.8 (-0.45 dB; within 1.0)
+  FAIL  RQ-18 sympathetic strings, tuner static: ROOM on at its defaults -33.9 dBFS, off -32.7 (-1.20 dB; within 1.0)
+  pass  RQ-18 inharmonic string, broadcast-like: ROOM on at its defaults -26.7 dBFS, off -26.2 (-0.55 dB; within 1.0)
+  pass  RQ-18 inharmonic string, tuner static: ROOM on at its defaults -36.1 dBFS, off -35.2 (-0.93 dB; within 1.0)
+
+2. One bounded diagnosis: a scratch probe (not committed), the same measurement with parts of ROOM turned down, in dB from ROOM off
+   ("defaults" is REVERB 0.3; the filter alone costs nothing, the delay little, the reverb most)
+   modal, broadcast-like: off -27.61 dBFS
+      defaults                                 -0.74 dB
+      DELAY 0, REVERB 0 (the filter alone)     +0.03 dB
+      REVERB 0 (filter and delay)              -0.23 dB
+      DELAY 0 (filter and reverb)              -0.50 dB
+      DELAY 0.25, REVERB 0.25                  -0.52 dB
+      REVERB 0.25                              -0.59 dB
+      AGE 0.3                                  -0.70 dB
+      RESONANCE 0.15                           -0.75 dB
+   modal, tuner static: off -34.75 dBFS
+      defaults                                 -1.13 dB
+      DELAY 0, REVERB 0 (the filter alone)     +0.02 dB
+      REVERB 0 (filter and delay)              -0.33 dB
+      DELAY 0 (filter and reverb)              -0.79 dB
+      DELAY 0.25, REVERB 0.25                  -0.77 dB
+      REVERB 0.25                              -0.88 dB
+      AGE 0.3                                  -1.08 dB
+      RESONANCE 0.15                           -1.14 dB
+   sympathetic strings, broadcast-like: off -25.77 dBFS
+      defaults                                 -0.45 dB
+      DELAY 0, REVERB 0 (the filter alone)     +0.00 dB
+      REVERB 0 (filter and delay)              +0.33 dB
+      DELAY 0 (filter and reverb)              -0.75 dB
+      DELAY 0.25, REVERB 0.25                  -0.26 dB
+      REVERB 0.25                              -0.24 dB
+      AGE 0.3                                  -0.55 dB
+      RESONANCE 0.15                           -0.45 dB
+   sympathetic strings, tuner static: off -32.67 dBFS
+      defaults                                 -1.20 dB
+      DELAY 0, REVERB 0 (the filter alone)     -0.00 dB
+      REVERB 0 (filter and delay)              -0.23 dB
+      DELAY 0 (filter and reverb)              -0.99 dB
+      DELAY 0.25, REVERB 0.25                  -0.84 dB
+      REVERB 0.25                              -0.92 dB
+      AGE 0.3                                  -1.17 dB
+      RESONANCE 0.15                           -1.21 dB
+   inharmonic string, broadcast-like: off -26.20 dBFS
+      defaults                                 -0.55 dB
+      DELAY 0, REVERB 0 (the filter alone)     +0.00 dB
+      REVERB 0 (filter and delay)              +0.00 dB
+      DELAY 0 (filter and reverb)              -0.57 dB
+      DELAY 0.25, REVERB 0.25                  -0.33 dB
+      REVERB 0.25                              -0.38 dB
+      AGE 0.3                                  -0.58 dB
+      RESONANCE 0.15                           -0.55 dB
+   inharmonic string, tuner static: off -35.20 dBFS
+      defaults                                 -0.93 dB
+      DELAY 0, REVERB 0 (the filter alone)     -0.00 dB
+      REVERB 0 (filter and delay)              -0.24 dB
+      DELAY 0 (filter and reverb)              -0.69 dB
+      DELAY 0.25, REVERB 0.25                  -0.62 dB
+      REVERB 0.25                              -0.70 dB
+      AGE 0.3                                  -0.91 dB
+      RESONANCE 0.15                           -0.93 dB
+
+3. REVERB's provisional default moved to 0.25 (no gain added), every case within 1.0 dB:
+  pass  RQ-18 modal, broadcast-like: ROOM on at its defaults -28.2 dBFS, off -27.6 (-0.59 dB; within 1.0)
+  pass  RQ-18 modal, tuner static: ROOM on at its defaults -35.6 dBFS, off -34.8 (-0.88 dB; within 1.0)
+  pass  RQ-18 sympathetic strings, broadcast-like: ROOM on at its defaults -26.0 dBFS, off -25.8 (-0.24 dB; within 1.0)
+  pass  RQ-18 sympathetic strings, tuner static: ROOM on at its defaults -33.6 dBFS, off -32.7 (-0.92 dB; within 1.0)
+  pass  RQ-18 inharmonic string, broadcast-like: ROOM on at its defaults -26.6 dBFS, off -26.2 (-0.38 dB; within 1.0)
+  pass  RQ-18 inharmonic string, tuner static: ROOM on at its defaults -35.9 dBFS, off -35.2 (-0.70 dB; within 1.0)

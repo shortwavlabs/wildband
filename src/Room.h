@@ -34,7 +34,7 @@ enum SpaceParam : int { kCutoff, kResonance, kTime, kRepeats, kAge, kDelay, kSiz
 inline constexpr const char* spaceParamNames[kNumSpaceParams] = { "CUTOFF", "RESONANCE", "TIME", "REPEATS", "AGE", "DELAY", "SIZE", "DECAY", "REVERB" };
 inline constexpr const char* spaceParamIds[kNumSpaceParams] = { "space.cutoff", "space.resonance", "space.time", "space.repeats", "space.age", "space.delay", "space.size", "space.decay", "space.reverb" };
 /** A new instrument's values, and what an older state or settings file migrates to (with ROOM off). Provisional: the audition decides. */
-inline constexpr float spaceParamDefaults[kNumSpaceParams] = { 1.0f, 0.2f, 0.686f, 0.35f, 0.4f, 0.3f, 0.45f, 0.45f, 0.3f };
+inline constexpr float spaceParamDefaults[kNumSpaceParams] = { 1.0f, 0.2f, 0.686f, 0.35f, 0.4f, 0.3f, 0.45f, 0.45f, 0.25f };      // REVERB 0.25: RQ-18 (docs/p1/ROOM.md, section 6)
 
 inline std::array<float, kNumSpaceParams> spaceDefaults() noexcept { std::array<float, kNumSpaceParams> a {}; for (int i = 0; i < kNumSpaceParams; ++i) a[(size_t) i] = spaceParamDefaults[i]; return a; }
 
