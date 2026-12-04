@@ -29,7 +29,14 @@ It follows the P1-R integration ([P1R-INTEGRATION-PLAN.md](P1R-INTEGRATION-PLAN.
 | + #43 | Clean. The tree equals #43's own |
 | + #41 | Clean: the documents and the code touch different files |
 | + #42 directly | **Conflict in `docs/ROADMAP.md`**, the version line only (section 3) |
-| + #44 instead | Recorded below, run again on the final heads |
+| + #44 instead (at `b4ece68`, the commit before this table) | Clean. Result tree `fdb9215`: |
+
+In the result tree `fdb9215`:
+- The source (`src`, `third_party`, `tools`, `cmake`, `CMakeLists.txt`) is identical to candidate `46a5101`'s.
+- The roadmap is #44's.
+- Every other document equals its PR's.
+
+Heads trialled: `main` `e713ab0`, #40 `68a5f8c`, #43 `d7eebaa`, #41 `02435f4`, #44 `b4ece68`.
 
 ## 3. Why #42 cannot merge after #41 on its own, and how #44 resolves it
 
