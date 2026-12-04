@@ -1,0 +1,117 @@
+ROOM source audit: a probe of two Wyrd processors, read-only (vcv-tapestry 48517c8, compiled outside that repository, 2026-12-01).
+Build: c++ -std=c++17 -O2 -I<vcv-tapestry>/src probe.cpp <vcv-tapestry>/src/dsp/generated/*.cpp (the Vult objects are only there because wyrd-dsp.h includes the core's header). Wyrd's own tests, built the same way from src/tests/test_wyrd.cpp with -DSHORTWAV_DSP_RUN_TESTS:
+[TEST SUMMARY] passed=2800449 failed=0 (the time measurements below vary between runs: the plan quotes the range of two runs)
+
+Probe output (noise at -10 dBFS peak for 2 s, then silence; DECAY 0.28 is Wyrd's default for its delay; the reverb at size 0.6, diffusion 0.6, tone 0.5, modulation 0.4; the delay at time 0.4, filter 0.6, absorb 0.6):
+44.1 kHz: time/filter 86 ns per sample (mono, 0.38 % of one core), reverb 61 ns per sample (mono in, stereo out, 0.27 %) [0]
+   decay 0.28: peak -11.0 / -11.6 dBFS (time/filter / reverb); below -60 dB of the input's peak after 599 ms / 2099 ms; the loudest sample in the last second of 20 s silence -87.5 / -423.0 dBFS
+   decay 0.70: peak -10.9 / -10.6 dBFS (time/filter / reverb); below -60 dB of the input's peak after 1499 ms / more than 20 s; the loudest sample in the last second of 20 s silence -75.4 / -34.1 dBFS
+   decay 1.00: peak -11.1 / -2.8 dBFS (time/filter / reverb); below -60 dB of the input's peak after more than 20 s / more than 20 s; the loudest sample in the last second of 20 s silence -68.5 / -3.8 dBFS
+48.0 kHz: time/filter 86 ns per sample (mono, 0.41 % of one core), reverb 61 ns per sample (mono in, stereo out, 0.29 %) [0]
+   decay 0.28: peak -11.3 / -12.4 dBFS (time/filter / reverb); below -60 dB of the input's peak after 599 ms / 1999 ms; the loudest sample in the last second of 20 s silence -88.6 / -421.3 dBFS
+   decay 0.70: peak -10.6 / -9.0 dBFS (time/filter / reverb); below -60 dB of the input's peak after 1399 ms / more than 20 s; the loudest sample in the last second of 20 s silence -74.9 / -35.2 dBFS
+   decay 1.00: peak -11.0 / -2.7 dBFS (time/filter / reverb); below -60 dB of the input's peak after more than 20 s / more than 20 s; the loudest sample in the last second of 20 s silence -68.9 / -3.8 dBFS
+96.0 kHz: time/filter 86 ns per sample (mono, 0.82 % of one core), reverb 57 ns per sample (mono in, stereo out, 0.55 %) [-0]
+   decay 0.28: peak -11.6 / -12.0 dBFS (time/filter / reverb); below -60 dB of the input's peak after 499 ms / 1899 ms; the loudest sample in the last second of 20 s silence -89.2 / -416.8 dBFS
+   decay 0.70: peak -11.4 / -10.6 dBFS (time/filter / reverb); below -60 dB of the input's peak after 1099 ms / more than 20 s; the loudest sample in the last second of 20 s silence -75.6 / -35.3 dBFS
+   decay 1.00: peak -11.4 / -2.9 dBFS (time/filter / reverb); below -60 dB of the input's peak after more than 20 s / more than 20 s; the loudest sample in the last second of 20 s silence -69.4 / -4.0 dBFS
+192.0 kHz: time/filter 86 ns per sample (mono, 1.64 % of one core), reverb 55 ns per sample (mono in, stereo out, 1.05 %) [0]
+   decay 0.28: peak -11.5 / -12.1 dBFS (time/filter / reverb); below -60 dB of the input's peak after 499 ms / 1899 ms; the loudest sample in the last second of 20 s silence -88.9 / -411.4 dBFS
+   decay 0.70: peak -11.7 / -11.6 dBFS (time/filter / reverb); below -60 dB of the input's peak after 1399 ms / more than 20 s; the loudest sample in the last second of 20 s silence -75.5 / -39.9 dBFS
+   decay 1.00: peak -11.1 / -3.1 dBFS (time/filter / reverb); below -60 dB of the input's peak after more than 20 s / more than 20 s; the loudest sample in the last second of 20 s silence -69.8 / -4.2 dBFS
+memory: time/filter 4519112 bytes per instance (fixed for 384 kHz), reverb 3146016 bytes
+
+Probe source:
+// Read-only probe of two Wyrd processors (vcv-tapestry 48517c8): cost, idle floor, tails, peaks. Not part of any product.
+#include "dsp/wyrd-dsp.h"
+#include <chrono>
+#include <cstdio>
+#include <random>
+using namespace shortwav::wyrd;
+static double dbfs (double x) { return 20.0 * std::log10 (x + 1e-30); }
+int main()
+{
+    std::mt19937 g (7); std::uniform_real_distribution<float> u (-1.f, 1.f);
+    for (float fs : { 44100.f, 48000.f, 96000.f, 192000.f })
+    {
+        const int n = (int) fs * 4;
+        { // cost
+            auto tf = std::make_unique<TimeFilterExperiment>(); auto rv = std::make_unique<WyrdAmbientReverb>();
+            float acc = 0; auto t0 = std::chrono::steady_clock::now();
+            for (int i = 0; i < n; ++i) acc += tf->process (0.3f * u (g), 0.f, 0.4f, 0.f, 0.6f, 0.6f, 0.6f, fs).wet;
+            auto t1 = std::chrono::steady_clock::now();
+            for (int i = 0; i < n; ++i) acc += rv->process (0.3f * u (g), 0.6f, 0.7f, 0.6f, 0.5f, 0.4f, fs).left;
+            auto t2 = std::chrono::steady_clock::now();
+            const double a = std::chrono::duration<double, std::nano> (t1 - t0).count() / n, b = std::chrono::duration<double, std::nano> (t2 - t1).count() / n;
+            std::printf ("%.1f kHz: time/filter %.0f ns per sample (mono, %.2f %% of one core), reverb %.0f ns per sample (mono in, stereo out, %.2f %%) [%g]\n", fs / 1000, a, a * fs / 1e7, b, b * fs / 1e7, (double) (acc * 0));
+        }
+        for (float decay : { 0.28f, 0.7f, 1.0f })
+        { // 2 s of noise, then silence: tail to -60 dB, floor after 20 s, peak
+            auto tf = std::make_unique<TimeFilterExperiment>(); auto rv = std::make_unique<WyrdAmbientReverb>();
+            double peakT = 0, peakR = 0, lvlT = 0, lvlR = 0; int t60T = -1, t60R = -1; double floorT = 0, floorR = 0;
+            const int total = (int) fs * 22;
+            std::vector<float> envT, envR;
+            for (int i = 0; i < total; ++i)
+            {
+                const float x = i < (int) fs * 2 ? 0.3f * u (g) : 0.f;
+                const float a = tf->process (x, 0.f, 0.4f, 0.f, decay, 0.6f, 0.6f, fs).wet;
+                const auto r = rv->process (x, 0.6f, decay, 0.6f, 0.5f, 0.4f, fs);
+                peakT = std::max (peakT, (double) std::fabs (a)); peakR = std::max ({ peakR, (double) std::fabs (r.left), (double) std::fabs (r.right) });
+                if (i == (int) fs * 2 - 1) { lvlT = peakT; lvlR = peakR; }
+                if (i >= (int) fs * 2)
+                {
+                    const double t = (double) (i - (int) fs * 2) / fs;
+                    if (t60T < 0 && std::fabs (a) < lvlT * 1e-3 && (i % (int) (fs / 10)) == 0) { bool quiet = true; (void) quiet; }
+                    if (i >= total - (int) fs) { floorT = std::max (floorT, (double) std::fabs (a)); floorR = std::max ({ floorR, (double) std::fabs (r.left), (double) std::fabs (r.right) }); }
+                    // a running max over 100 ms windows
+                    static thread_local double mT = 0, mR = 0; static thread_local int k = 0;
+                    if (k == 0) { mT = mR = 0; } mT = std::max (mT, (double) std::fabs (a)); mR = std::max ({ mR, (double) std::fabs (r.left), (double) std::fabs (r.right) });
+                    if (++k == (int) (fs / 10)) { k = 0; if (t60T < 0 && mT < lvlT * 1e-3) t60T = (int) (t * 1000); if (t60R < 0 && mR < lvlR * 1e-3) t60R = (int) (t * 1000); }
+                    (void) t;
+                }
+            }
+            std::printf ("   decay %.2f: peak %.1f / %.1f dBFS (time/filter / reverb); below -60 dB of the input's peak after %s / %s; the loudest sample in the last second of 20 s silence %.1f / %.1f dBFS\n", decay, dbfs (peakT), dbfs (peakR),
+                         t60T < 0 ? "more than 20 s" : (std::to_string (t60T) + " ms").c_str(), t60R < 0 ? "more than 20 s" : (std::to_string (t60R) + " ms").c_str(), dbfs (floorT), dbfs (floorR));
+        }
+    }
+    std::printf ("memory: time/filter %zu bytes per instance (fixed for 384 kHz), reverb %zu bytes\n",
+                 sizeof (TimeFilterExperiment) + TimeFilterExperiment::kMaxDelaySamples * sizeof (float) + (32768 + 24576 + 16384) * sizeof (float),
+                 sizeof (WyrdAmbientReverb) + (4 * 32768 + 2 * 65536 + 2 * 262144) * sizeof (float));
+}
+
+Added 2026-12-01, after the review asked: does the delay sustain itself at high ABSORB? (time 0.4, filter 0.6, 48 kHz; 2 s of noise, then 40 s of silence; RMS per 5 s)
+ABSORB 0.60 DECAY 0.80 (its noise peaks at -72.4 dBFS): RMS per 5 s after the input stops: -39.8 -84.0 -83.9 -83.9 -84.0 -84.0 -84.0 -84.0
+ABSORB 0.60 DECAY 0.90 (its noise peaks at -70.4 dBFS): RMS per 5 s after the input stops: -38.1 -65.8 -81.0 -81.9 -81.9 -82.0 -82.0 -81.9
+ABSORB 0.60 DECAY 1.00 (its noise peaks at -68.6 dBFS): RMS per 5 s after the input stops: -38.5 -59.6 -75.2 -80.0 -80.0 -79.8 -79.8 -79.9
+ABSORB 0.85 DECAY 0.80 (its noise peaks at -75.4 dBFS): RMS per 5 s after the input stops: -39.0 -70.8 -85.6 -86.4 -86.4 -86.3 -86.5 -86.4
+ABSORB 0.85 DECAY 0.90 (its noise peaks at -73.4 dBFS): RMS per 5 s after the input stops: -38.6 -64.9 -79.6 -83.6 -84.2 -84.4 -84.4 -84.1
+ABSORB 0.85 DECAY 1.00 (its noise peaks at -71.7 dBFS): RMS per 5 s after the input stops: -12.3 -6.3 -6.2 -6.3 -6.4 -6.3 -6.2 -6.2
+ABSORB 1.00 DECAY 0.80 (its noise peaks at -77.9 dBFS): RMS per 5 s after the input stops: -6.7 -4.5 -4.5 -4.6 -4.6 -4.6 -4.5 -4.5
+ABSORB 1.00 DECAY 0.90 (its noise peaks at -75.9 dBFS): RMS per 5 s after the input stops: -1.8 -1.8 -1.8 -1.8 -1.8 -1.8 -1.8 -1.8
+ABSORB 1.00 DECAY 1.00 (its noise peaks at -74.2 dBFS): RMS per 5 s after the input stops: -1.5 -1.5 -1.4 -1.5 -1.5 -1.5 -1.5 -1.5
+
+Probe source:
+// Read-only probe (vcv-tapestry 48517c8): does TimeFilterExperiment sustain itself at full ABSORB? 2 s of noise, then 40 s of silence; RMS per 5 s and the injected noise's own peak.
+#include "dsp/wyrd-dsp.h"
+#include <cstdio>
+#include <random>
+using namespace shortwav::wyrd;
+int main()
+{
+    std::mt19937 g (7); std::uniform_real_distribution<float> u (-1.f, 1.f);
+    const float fs = 48000.f;
+    for (float absorb : { 0.6f, 0.85f, 1.0f }) for (float decay : { 0.8f, 0.9f, 1.0f })
+    {
+        auto tf = std::make_unique<TimeFilterExperiment>();
+        std::printf ("ABSORB %.2f DECAY %.2f (its noise peaks at %.1f dBFS): RMS per 5 s after the input stops:", absorb, decay, 20.f * std::log10 ((0.000015f + 0.00042f * decay * decay) * (1.45f - absorb)));
+        double acc = 0; int n = 0;
+        for (int i = 0; i < (int) fs * 42; ++i)
+        {
+            const float x = i < (int) fs * 2 ? 0.3f * u (g) : 0.f;
+            const float y = tf->process (x, 0.f, 0.4f, 0.f, decay, 0.6f, absorb, fs).wet;
+            if (i >= (int) fs * 2) { acc += (double) y * y; if (++n == (int) fs * 5) { std::printf (" %.1f", 10.0 * std::log10 (acc / n + 1e-30)); acc = 0; n = 0; } }
+        }
+        std::printf ("\n");
+    }
+}
+
