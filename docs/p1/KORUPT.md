@@ -88,10 +88,16 @@ None blocks §3's port and KQ-01 to KQ-10. Each is asked on 2026-12-04, with a r
 
 ## 7. Results: the as-written port (2026-12-04)
 
-Evidence: [korupt-port-kq01-03.txt](evidence/korupt-port-kq01-03.txt). `src/Korupt.h`, corrections not yet built (C1 to C3 come next, each red then green).
+Evidence: [korupt-port-kq01-03.txt](evidence/korupt-port-kq01-03.txt), at `4322992`. `src/Korupt.h`, corrections not yet built (C1 to C3 come next, each red then green). **The product computes what KQ-01 tests:** a digest of every output of `korupt::Channel` is the same under `-O2`, `-O3`, `-O3 -march=armv8.4-a` and `-ffp-contract=off`, and differs without the file's pragma (same evidence; `-ffp-contract=fast` and `-ffast-math` would override it, and are not used).
 
 | | Result |
 |---|---|
 | KQ-01 | **Pass.** 2160 runs (the grid of 432 settings on the burst, and 8 fixtures × 9 settings × 4 ways of starting: fresh, reset first, prepare twice, reset in the middle), 135.4 million samples at 44.1, 48 and 96 kHz: every output and the stage's three bit-identical. **Negative control:** the same test built with the compiler's default contraction fails in all 2160 runs from sample 2 (one ulp in the comparator), which is why the port turns contraction off itself. The original as VCV builds it (`-O3 -funsafe-math-optimizations`) is therefore not bit for bit what is compared; F1 holds there too (evidence of §2) |
 | KQ-02 | **Pass.** Negative control: a planted Tapestry include in `src/` and a Rack include directory on the product target are both reported |
 | KQ-03 | **Pass:** upstream's 11 tests, 65 checks |
+
+The project's whole suite after the build change: 9 of 9 pass (same evidence).
+
+**Still to add to KQ-01** (not blocking): every fixture lasts one second, so the root estimate's guard on gaps of two seconds or more is never exercised; one fixture with such a gap, at the next KQ-01 run.
+
+**Known before C2 is built** (arithmetic from the source's constants, to be measured by the pilot): with C2, tracking follows two envelopes in series (falls of 0.13 s, then 0.16 s) and opens fully above about 0.012. So after a loud input stops it stays at 1 for up to about a second, and an input peaking below about −43 dBFS fades instead of playing at full level. KQ-05's "−120 dBFS within 1 s" is a pilot value: it is set by the pilot amendment before any qualification run, and is not met by adding a harder gate. Both figures go to the owner with KD1.
