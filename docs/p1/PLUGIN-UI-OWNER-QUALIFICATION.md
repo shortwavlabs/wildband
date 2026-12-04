@@ -1,6 +1,6 @@
 # WILDBAND — the owner's qualification of candidate `46a5101` in Logic Pro and Live
 
-**Status, 2026-12-03:** the owner's hands-on results for the plug-ins with the prototype interface, consolidated.
+**Status, 2026-12-03:** the owner's hands-on results for the plug-ins with the prototype interface, consolidated. **Corrected the same day after the owner's review:** four statements overstated what was established ([the corrections](#corrections-after-the-owners-review-2026-12-03)), and the owner's dispositions are recorded below.
 - What was tested: [the checklist](PLUGIN-UI-HOST-TEST.md). What the candidate is: [PLUGIN-UI.md](PLUGIN-UI.md).
 - Facts checked for this record, and the one measurement made for it: [evidence/owner-qualification-46a5101.txt](evidence/owner-qualification-46a5101.txt).
 - This is a development candidate, not release qualification.
@@ -19,25 +19,26 @@
 | | Logic Pro 13.0 (AU) | Live 12.4.16 Suite (VST3) |
 |---|---|---|
 | The prototype interface (U1–U10) | **Passed.** Observations on RECEIVE's MIDI mapping (below) | **Passed** (the focused VST3 interface test). MODEL's automation is still limited (below) |
-| P1 PANIC at maximum FEEDBACK | **Awaiting the owner's final confirmation** | Passed (owner's report) |
-| P2 MIDI CC 120 | **Not tested by hand:** no suitable controller was connected, so no manual pass is recorded. Only the automated evidence stands: CC 120 in process and through the installed bundles (`PANIC-FIX.md`; 48/48 hosted) | Reported passed. **How CC 120 reached WILDBAND is not established** (below), so it is not recorded as a CC 120 pass yet |
-| P3 PANIC during a retune | **Passed** | Passed (owner's report) |
-| P4 Repeated PANIC | **Passed** | Passed (owner's report) |
-| P5 RECEIVE again | **Passed** | Passed (owner's report) |
-| P6 Real-time recording through the DAW, played back with WILDBAND disabled | **Passed.** Recording onto a track and its playback succeeded | Passed. Recording onto a track and its playback succeeded |
-| P7 Logic's Realtime bounce | **Blocked.** The bounce started and never finished. The owner stopped it with Command-period, and no file was written (below) | Not applicable |
+| P1 PANIC at maximum FEEDBACK | **Pending** until the owner confirms it explicitly | Reported passed (owner's report, from the earlier PANIC session; see below) |
+| P2 MIDI CC 120 | **Not tested by hand:** no suitable controller was connected, so no manual pass is recorded. Only the automated evidence stands: CC 120 in process and through the installed bundles (`PANIC-FIX.md`; 48/48 hosted) | **Unverified** until the route that delivered CC 120 is established (below) |
+| P3 PANIC during a retune | **Passed** | Reported passed (owner's report, earlier PANIC session) |
+| P4 Repeated PANIC | **Passed** | Reported passed (owner's report, earlier PANIC session) |
+| P5 RECEIVE again | **Passed** | Reported passed (owner's report, earlier PANIC session) |
+| P6 Real-time recording through the DAW, played back with WILDBAND disabled | **Passed.** Recording onto a track and its playback succeeded | **Passed** (confirmed by the owner, 2026-12-03). Recording onto a track and its playback succeeded |
+| P7 Logic's Realtime bounce | **Open** (a release-qualification issue). The bounce started and never finished. The owner stopped it with Command-period, and no file was written (below) | Not applicable |
 
 ### Live: which candidate, and which CC 120
 
-- **Which candidate.** Live could only have loaded `46a5101`:
-  - Only the user-level bundles exist, and both are `46a5101` by digest.
-  - They were installed with the hosts closed (`plugin-ui-46a5101.txt`).
-  - The Live set saved on disk predates the installation, so it cannot show which plug-in was loaded.
-  - **To close this, the owner reads the commit in the plug-in's title (U1):** it should read `46a5101`.
+- **Which candidate.** **The owner confirmed the build identity for the focused Live interface test** (2026-12-03).
+  - The installation facts are consistent with it:
+    - only the user-level bundles exist, and both are `46a5101` by digest;
+    - they were installed with the hosts closed (`plugin-ui-46a5101.txt`).
+  - Those facts did not by themselves establish which plug-in Live loaded. The Live set saved on disk predates the installation, so it cannot show it either.
+  - **The confirmation is not carried back** to the earlier session in which the owner ran the PANIC checks P1 and P3–P5 in Live. Those results stay reported, without an established build identity.
 - **Which CC 120.** Ableton's article on [using MIDI CC in Live](https://help.ableton.com/hc/en-us/articles/360010389480-Using-MIDI-CC-in-Live) says that controllers 120 to 127 are not available in a MIDI clip's envelopes.
   - A real CC 120 therefore needed one of: an external controller, a virtual MIDI source, or a Max for Live device.
   - A clip envelope on another controller number, or WILDBAND's PANIC button, tests something else.
-  - **Live P2 stays open** until the owner names the route.
+  - **Live P2 stays unverified** until the owner names the route.
 
 ### RECEIVE: its own MIDI learning, never host automation
 
@@ -49,7 +50,7 @@ The owner's Logic observations concern mapping RECEIVE to MIDI. Two mechanisms m
   - CC 120 cannot be mapped: it is PANIC ([contract](PLUGIN-RECEIVE.md)).
 - **The host's automation and controller assignment** (Logic's Learn and Smart Controls, Live's MIDI Map Mode) cannot reach RECEIVE. It is not a host parameter. **This is prohibited by design and stays so:** a network connection follows only a deliberate gesture, never a lane, a restore or a host-side mapping.
 
-**Still open:** what exactly the owner saw in Logic. The owner reported that RECEIVE's MIDI mapping prompted observations, but not their content. This record adds nothing to that until the owner states it.
+**Still open:** what exactly the owner saw in Logic. The owner reported that RECEIVE's MIDI mapping prompted observations, but not their content. It remains an observation that needs clarification, and this record adds nothing to it until the owner states it. **Host parameter automation of RECEIVE stays prohibited** (owner, 2026-12-03).
 
 ### MODEL automation in Live (unchanged limitation, kept for P2)
 
@@ -66,10 +67,16 @@ The owner's Logic observations concern mapping RECEIVE to MIDI. Two mechanisms m
 
 **Timeboxed, and not resolved.** It remains an explicit release-qualification issue: the ROADMAP's host qualification requires an explicit Realtime bounce from the Stereo Output.
 
+**The owner's disposition (2026-12-03):**
+- P7 stays an open release-qualification issue.
+- H1, the continuous audio tail, is plausible but not established.
+- **C1 comes first:** a short, explicitly bounded Realtime bounce with Include Audio Tail off. C2 to C4 are used only if they are needed to tell the hypotheses apart.
+- There is no broad host-rendering redesign, and ROOM is not delayed for it.
+
 **What is established:**
-- **Controls in the same session:**
+- **Related results in Logic** (whether they came from the same session as the bounce is not established):
   - The same candidate recorded and played back correctly in Logic (P6).
-  - Command-period cancelled the bounce cleanly.
+  - The owner stopped the bounce with Command-period, and no file was written. How cleanly Logic cancelled it is not established.
   - P3–P5 passed. These exercise PANIC, the receiver and the processor's lifecycle in the same host.
 - **What WILDBAND gives a host that waits for silence** (measured in process; the evidence file):
   - With RECEIVE on, the radio never ends. Neither does LOCAL when it is patched.
@@ -95,7 +102,7 @@ These facts decide between the hypotheses. None is ranked above another without 
 | H3 | A WILDBAND lifecycle or rendering stall | C1 also never completes, or the progress stops while Logic keeps running; P6 makes it less likely, but does not exclude it |
 | H4 | Logic 13.0's own behaviour with this project | C3 or a stock instrument behaves the same |
 
-**The controls proposed to the owner** (each about a minute, in a copy of the project):
+**The controls** (each about a minute, in a copy of the project). C1 first; the others only if needed:
 
 | | Do | Tells apart |
 |---|---|---|
@@ -119,7 +126,9 @@ These facts decide between the hypotheses. None is ranked above another without 
 - **The deterministic test fixtures are kept independent of LOCAL's musical future.** Today one class is both: `TestSource` plays LOCAL and is the fixed input of the DSP tests.
   - Before LOCAL changes in any way, the fixture is separated from it, so the tests keep their exact input.
   - The tests are not changed now.
-- **Further LOCAL controls are deferred** until the essential DSP modules (ROOM, Korupt) are integrated.
+- **Its role (owner, 2026-12-03):** a generative melodic voice, favouring atonal and microtonal patterns, while Rings provides resonant pads and ambience. Today's behaviour is the starting point.
+- **Its controls:** during P2, the agreed basic modulatable controls are considered: DENSITY, REGISTER, INTERVAL, CHAOS, TEXTURE and DECAY. (This record first said they waited until ROOM and Korupt were integrated; the owner's direction of 2026-12-03 places them in P2.)
+- **Its routing:** independently routable to the mixer, not only through Rings.
 - **Out of date now, to be corrected with the next code change (not in this candidate):**
   - the editor's and the standalone's status text, `LOCAL TEST SOURCE is playing. It is not live radio.`;
   - the comment on `TestSource`.
@@ -139,7 +148,13 @@ These facts decide between the hypotheses. None is ranked above another without 
 - **The default patch is not affected.**
 - **The standalone's PANIC** silences only the resonators by design. With LOCAL patched, it is expected to behave the same way. This is not measured here.
 
-**Proposed requirement, for the owner's approval** (nothing is implemented without it):
+**Decided (owner, 2026-12-03):** G1 to G4 are approved, with refinements:
+- PANIC is the emergency silence control for the whole instrument.
+- Silence persists until a deliberate gesture, and that gesture is source-specific.
+- LOCAL gets one minimal reactivation, and may restart from its initial state.
+- LOOP's PANIC is not CLEAR.
+
+The requirements and their tests are registered first, in [PANIC-INSTRUMENT.md](PANIC-INSTRUMENT.md). They are qualified before the next playable candidate. The proposal as it was put to the owner:
 
 | | Proposal | Alternative |
 |---|---|---|
@@ -148,7 +163,7 @@ These facts decide between the hypotheses. None is ranked above another without 
 | G3 | When re-armed, a generator restarts from its initial state, so it is deterministic | It continues where it was |
 | G4 | The tests are registered first and fail on `46a5101`: LOCAL patched with the editor's PANIC and CC 120, then the re-arm gesture. The plug-ins and the standalone are reconciled in P2's parity | — |
 
-**Proposed timing:** the next PANIC change, before the next candidate and before release qualification. It is not a condition of the development integration, because the default patch is correct. The owner decides.
+**Timing (decided):** the next PANIC change, before the next playable candidate. It was not a condition of the development integration, because the default patch is correct.
 
 ## The owner's musical feedback (2026-12-03)
 
@@ -160,12 +175,25 @@ These facts decide between the hypotheses. None is ranked above another without 
 
 | Item | Proposed disposition |
 |---|---|
-| Logic P1 | The owner confirms. Until then, not recorded as passed |
-| Logic P2 | Automated evidence only. A manual pass waits for a controller; it is not a blocker for development integration |
-| Live P2 | Pass only once the CC 120 route is named |
-| Live identity | The owner reads `46a5101` in the title |
-| Logic P7 | Controls C1–C4. A release-qualification issue until it is resolved |
-| RECEIVE in Logic | The owner states the observation. The design (no host automation of RECEIVE) stands |
+| Logic P1 | Pending until the owner confirms it explicitly |
+| Logic P2 | Not tested by hand; the automated evidence stands. A manual pass waits for a controller |
+| Live P2 | Unverified until the CC 120 route is established |
+| Live identity | Confirmed for the focused interface test; not carried back to the earlier PANIC session |
+| Logic P7 | Open release-qualification issue: C1 first, C2–C4 only if needed |
+| RECEIVE in Logic | An observation that needs the owner's clarification. Host automation of RECEIVE stays prohibited |
 | MODEL in Live | The P2 investigation (VST3 discrete metadata); IDs and state preserved |
-| PANIC with internal generators | The owner decides G1–G4; then the tests are registered first |
-| LOCAL's wording and fixture | With the next code change; the fixture is separated before LOCAL changes |
+| PANIC with internal generators | Decided (G1–G4 with refinements); [registered](PANIC-INSTRUMENT.md) and qualified before the next playable candidate |
+| LOCAL's wording and fixture | With the next code change; the fixture is separated before LOCAL's algorithm changes |
+
+None of these blocked the development integration (owner, 2026-12-03).
+
+## Corrections after the owner's review (2026-12-03)
+
+The original statements are kept here, so the correction stays visible.
+
+| | This record first said | What was established |
+|---|---|---|
+| 1 | "Live could only have loaded `46a5101`" | The installation facts were consistent with it but did not establish it. The owner then confirmed the identity for the focused interface test only |
+| 2 | "Command-period cancelled the bounce cleanly" | The owner stopped the bounce and no file was written. How cleanly Logic cancelled is not known |
+| 3 | "Controls in the same session" | Whether P3–P6 and the bounce were in one session is not established |
+| 4 | Live P1 and P3–P6 "Passed" | Live P1 and P3–P5 are the owner's reports, from an earlier session whose build identity is not established. Live P6 passed (confirmed by the owner) |

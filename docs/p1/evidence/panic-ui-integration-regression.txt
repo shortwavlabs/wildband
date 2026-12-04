@@ -1,0 +1,70 @@
+Integration of #40, #43, #41, #44 (carrying #42) and #45 into main, 2026-12-03: merge commits and the focused regression (docs/p1/PANIC-UI-INTEGRATION-PLAN.md, section 4).
+Authorized by the owner the same day (option A) as development integration, not host or release qualification. Merge commits only, at pinned heads; no squash, rebase, force-push or branch deletion.
+#45 was amended before its merge with the owner's compatibility clarifications (5b35dee, after the reviewed 8497e59); every trial was run again on the final heads.
+
+== Trial on main e713ab0, in order, at the pinned heads (git merge-tree --write-tree, each result the next one's base)
+#40 68a5f8c clean tree=c28913b
+#43 d7eebaa clean tree=356ea2a
+#41 02435f4 clean tree=fc532cb
+#44 0b7d245 clean tree=abd4f2c
+#45 5b35dee clean tree=a8725a3
+
+== Merge commits on main (first parent: main before; second parent: the pinned head). main's tree after each = the trial's
+#40  170d682  parents e713ab0 68a5f8c  Merge pull request #40 from shortwavlabs/p1/panic-fix  tree c28913b
+#43  8b9819d  parents 170d682 d7eebaa  Merge pull request #43 from shortwavlabs/p1/plugin-ui  tree 356ea2a
+#41  61fe6cd  parents 8b9819d 02435f4  Merge pull request #41 from shortwavlabs/docs/recording-and-host-dispositions  tree fc532cb
+#44  49fbe31  parents 61fe6cd 0b7d245  Merge pull request #44 from shortwavlabs/docs/owner-qualification-integration  tree abd4f2c
+#45  4a5e298  parents 49fbe31 5b35dee  Merge pull request #45 from shortwavlabs/docs/glue-plan  tree a8725a3
+
+== #42 (option A: through #44, unmodified)
+Its commits 27a67c8 366c510 5c25f9d 7f18382: ancestors of main; commits of 7f18382 not in main: 0
+docs/FREQLAB-RELEASE-PLAN.md on main = 7f18382's: identical
+docs/ROADMAP.md: 8 of the 9 lines #42 added are on main verbatim; the ninth, the version line, carries #42's 1.9 and 1.10 entries after 02435f4's wording (section 3's resolution)
+The plan's retarget of #42 to main was not done: it would have modified #42, which the owner said needs no modification. GitHub left #42 open, so it was closed with a comment naming 49fbe31 (the plan's fallback, authorized by the owner). Its branch is kept at 7f18382.
+
+== Source identity: git diff 46a5101 4a5e298 -- src third_party tools cmake CMakeLists.txt
+no difference
+So the candidate's checks apply to main's code. A build of main is not the candidate: its build record names 4a5e298.
+
+== Regression on main (HEAD 4a5e298509b219d893263e1701cf94dfd01d04e8). build/ reused incrementally (the candidate's clean build of 46a5101, then this build); not a build from nothing
+build exit=0 build_extra exit=0 ctest exit=0 tests exit=0 rings exit=0 state exit=0 settings exit=0 plugin exit=0 panic exit=0 panic_hosted exit=0 receive exit=0 lifecycle exit=0 tuner exit=0
+ctest:
+1/6 Test #1: wildband_tests ...................   Passed    5.74 sec
+2/6 Test #2: wildband_rings_tests .............   Passed  132.23 sec
+3/6 Test #3: wildband_state_check .............   Passed    3.14 sec
+4/6 Test #4: build_identity ...................   Passed    3.16 sec
+5/6 Test #5: pinned_checkout ..................   Passed    0.24 sec
+6/6 Test #6: rings_manifest ...................   Passed    0.09 sec
+100% tests passed out of 6
+wildband_tests: 1048 checks, 0 failed
+wildband_rings_tests: 568 checks, 0 failed
+wildband_state_check: 27 checks, 0 failed
+wildband_settings_check tests/fixtures/pre-rings-state/standalone.settings: 45 checks, 0 failed
+wildband_plugin_check (built AU and VST3, fixtures pre-rings-state): 104 checks, 0 failed
+PANIC in process (run_panic_check.sh):
+PX-01: 30 cases, 0 not silent with the station heard, 0 inconclusive
+PX-02: 30 cases, 0 not silent with the station heard, 0 inconclusive
+PX-03: 12 cases, 0 not silent with the station heard, 0 inconclusive
+PX-04: 6 cases, 0 not silent with the station heard, 0 inconclusive
+PX-05: 1 cases, 0 not silent with the station heard, 0 inconclusive
+PX-06: 2 cases, 0 not silent with the station heard, 0 inconclusive
+PX-09: 3 cases, 0 not silent with the station heard, 0 inconclusive
+PX-10: 1 cases, 0 not silent with the station heard, 0 inconclusive
+170 checks, 0 failed
+pass: R6 (added after the registration) heap allocations on the plug-in hosts' audio threads inside processBlock, over the whole run: 0 (the counter's positive control saw 1)
+PANIC hosted, the AU and VST3 as built:
+PX-07 VST3 48.0 kHz / 64: 0 of 6 cases not silent
+PX-07 VST3 44.1 kHz / 512: 0 of 6 cases not silent
+PX-07 AudioUnit 48.0 kHz / 64: 0 of 6 cases not silent
+PX-07 AudioUnit 44.1 kHz / 512: 0 of 6 cases not silent
+48 checks, 0 failed
+RECEIVE under concurrency: 38 checks, 0 failed
+run_plugin_lifecycle_check.sh --built:
+38 checks, 0 failed
+52 checks, 0 failed
+  (AU as built: auval, RX-21, not run)
+tuner (the radio path): 28 checks, 0 failed
+
+== Not run here
+The editor check (UI-01..UI-06) needs a real window on the owner's desktop: the candidate's result (17/17) stands for identical code.
+RP-21 is P2's exit gate and is not part of this regression. Nothing was installed; the installed candidate stays 46a5101 (auditions/p1r-ui).
