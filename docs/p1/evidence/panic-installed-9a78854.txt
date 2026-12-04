@@ -1,0 +1,193 @@
+PANIC candidate 9a78854 installed for development, 2026-12-01 (owner-authorized; docs/p1/PANIC-HOST-TEST.md). Development installation, not release qualification.
+Installed from the sealed folder auditions/p1r-panic only (ditto of its AU and VST3; nothing from build/). Hosts closed (no Logic Pro or Live process). The previous bundles (9a1bb13) were moved to the Trash as WILDBAND-9a1bb13-20261201-232348.component / .vst3; their sealed copy is rollback target 1.
+
+== Before
+== 1. The sealed candidate p1r-panic: 9a78854feff0d7a282cb31d91fdc2aae2629300b
+SHA256SUMS: 102 OK, 0 not OK; manifest digest 2e7f18a60dc5b189446d8a95c20bb8963d17fb4915a3bd8fb855be1b0421b579
+== 2. Rollback target 1, p1r-candidate: 9a1bb1389d9c7bb1a4322e7e0a6ecc8e4b78ca21
+SHA256SUMS: 98 OK, 0 not OK
+== 3. Rollback target 2, w3-final
+w3-final.sha256: 82 OK, 0 not OK
+== 4. Installed now, against rollback target 1 (whole bundles and binaries)
+Components/WILDBAND.component: identical to p1r-candidate (diff -rq)
+Components/WILDBAND.component: signature valid
+VST3/WILDBAND.vst3: identical to p1r-candidate (diff -rq)
+VST3/WILDBAND.vst3: signature valid
+installed_identity vs p1r-candidate: exit 0 (2 MATCHES, 0 PROBLEM)
+
+== After the installation
+Components/WILDBAND.component: identical to the sealed candidate (diff -rq, whole bundle)
+Components/WILDBAND.component: signature valid (--deep --strict)
+Components/WILDBAND.component: binary sha256 e9f869f4a4147b0604331ad09fa9b13e79a7d143153603f6a295d4ebaab7dd33; commit 9a78854feff0d7a282cb31d91fdc2aae2629300b
+VST3/WILDBAND.vst3: identical to the sealed candidate (diff -rq, whole bundle)
+VST3/WILDBAND.vst3: signature valid (--deep --strict)
+VST3/WILDBAND.vst3: binary sha256 2fc6dcd25444a6d2a7f85cd18f1f00011080501bcbc29d7f7d70470cd4d25085; commit 9a78854feff0d7a282cb31d91fdc2aae2629300b
+the sealed candidate is unchanged after the copy
+installed_identity (the candidate's own tool and build): exit 0 (2 MATCHES, 0 PROBLEM)
+
+== Strict auval, the installed AU (auval -strict -v aumu Wldb SwLb)
+AU Validation Tool
+Version: 1.10.0 
+VALIDATING AUDIO UNIT: 'aumu' - 'Wldb' - 'SwLb'
+Manufacturer String: Shortwav Labs
+Component Version: 0.0.1 (0x1)
+AU VALIDATION SUCCEEDED.
+warnings: 0; PASS lines: 34; FAIL lines: 0
+
+== RECEIVE and lifecycle, the installed AU (tools/run_plugin_lifecycle_check.sh build, from inside the candidate; its VST3 is the sealed copy, identical to the installed one by diff -rq)
+RECEIVE authorisation under concurrency
+  pass  harness: a press turns RECEIVE on, the next turns it off
+  pass  RX-26 press in a block still in progress, then explicit RECEIVE off (RECEIVE was off): RECEIVE is off, wanted off
+  pass  RX-27 a press in the next block still counts after explicit RECEIVE off
+  pass  RX-26 press in a block still in progress, then explicit RECEIVE off (RECEIVE was on): RECEIVE is off, wanted off
+  pass  RX-27 a press in the next block still counts after explicit RECEIVE off
+  pass  RX-26 press in a block still in progress, then PANIC (RECEIVE was off): RECEIVE is off, wanted off
+  pass  RX-27 a press in the next block still counts after PANIC
+  pass  RX-26 press in a block still in progress, then PANIC (RECEIVE was on): RECEIVE is off, wanted off
+  pass  RX-27 a press in the next block still counts after PANIC
+  pass  RX-26 press in a block still in progress, then state restore (RECEIVE was off): RECEIVE is off, wanted off
+  pass  RX-27 a press in the next block still counts after state restore
+  pass  RX-26 press in a block still in progress, then state restore (RECEIVE was on): RECEIVE is off, wanted off
+  pass  RX-27 a press in the next block still counts after state restore
+  pass  RX-26 press in a block still in progress, then explicit RECEIVE on (RECEIVE was off): RECEIVE is on, wanted on
+  pass  RX-27 a press in the next block still counts after explicit RECEIVE on
+  pass  RX-26 press in a block still in progress, then explicit RECEIVE on (RECEIVE was on): RECEIVE is on, wanted on
+  pass  RX-27 a press in the next block still counts after explicit RECEIVE on
+  pass  RX-28 the restored control works after the restore
+  pass  RX-28 the old control pressed in a block during a restore, at ten moments of it: 10 inside the call, 0 left RECEIVE on
+  pass  RX-29 the first press of a newly restored control counts, though the old one was held
+  pass  RX-29 a fader already above 64 when it becomes mapped does not toggle RECEIVE when nudged
+  pass  RX-30 LEARN captures the moved control
+  pass  RX-30 restore during a block: a LEARN move later in that block cannot land (CC 21)
+  pass  RX-30 and it authorises nothing
+  pass  RX-31 press in an offline block; the host returns to real time during it: RECEIVE is off
+  pass  RX-31 a real-time press afterwards still counts
+  pass  RX-32 CC 120 in a block still in progress, then explicit RECEIVE on: PANIC wins
+  pass  RX-32 explicit RECEIVE on afterwards holds
+  pass  RP-09 the model did change (0 to 0)
+  pass  RP-09 reset() during a tail: peak before 0.07482, after 0.00000
+  pass  RP-09 and RECEIVE is still on
+  pass  RP-09 the model did change (0 to 2)
+  pass  RP-09 reset() during a model switch: peak before 0.05250, after 0.00000
+  pass  RP-09 and RECEIVE is still on
+  pass  RP-09 the model did change (2 to 2)
+  pass  RP-09 reset() from another thread: peak before 0.00915, after 0.00000
+  pass  RP-09 and RECEIVE is still on
+  pass  RP-09 PANIC turns RECEIVE off, as before
+38 checks, 0 failed
+VST3 RECEIVE
+  pass  RX-10 scan-like x3, prepare/release, fast rendering, offline rendering, restore + real time: 0 opened, 0 closed
+  pass  RX-11 monitored project, 10 s in real time with notes played, no RECEIVE: 0 opened, 0 closed
+  pass  RX-12 RECEIVE (mapped CC) while rendering: 1 opened, 0 closed, first 0.03 s after the gesture (limit 0.6); sound (peak 0.011)
+  pass  RX-13 callbacks stop: closed 5.29 s later (1 opened, 1 closed)
+  pass  RX-13 callbacks resume: reconnected without a new gesture (1 opened, 0 closed)
+  pass  RX-14 RECEIVE off: closed, nothing new over 3 s of rendering (0 opened, 1 closed)
+  pass  RX-15 five on/off cycles: 5 opened, 5 closed
+  pass  RX-16 restore while receiving: closed, RECEIVE off, no reconnection over 3 s (0 opened, 1 closed; restore took 0.6 ms)
+  pass  RX-16 after restore, a new gesture connects again (1 opened, 0 closed)
+  pass  RX-20 PANIC (CC 120) while receiving: closed, RECEIVE off, nothing over 3 s (0 opened, 1 closed)
+  pass  RX-17 mid-connect to a silent server, then RECEIVE off: no later connection (1 opened)
+  pass  RX-17 mid-connect to a silent server, then restore: returned in 0.6 ms, no later connection (1 opened)
+  pass  RX-17 mid-connect to a silent server, then destroy: returned in 9.3 ms, no later connection (1 opened)
+  pass  RX-18 RECEIVE during an offline render (paced, 4 s): 0 opened, 0 closed
+  pass  RX-19 two instances, RECEIVE on one: 1 opened, 0 closed
+  pass  RX-19 RECEIVE on the second as well: one more (1 opened, 0 closed)
+  pass  RX-19 destroying the first closes only its own (0 opened, 1 closed)
+  pass  RX-22 toggle then PANIC in one block, from RECEIVE off: RECEIVE stays off (0 opened, 0 closed)
+  pass  RX-22 PANIC then toggle in one block, from RECEIVE off: RECEIVE stays off (0 opened, 0 closed)
+  pass  RX-23 toggle pending, then PANIC in the next block: no connection over 3 s (0 opened, 0 closed)
+  pass  RX-23 toggle pending, then state restore: no connection over 3 s (0 opened, 0 closed)
+  pass  RX-24 RECEIVE pressed during an offline render, then 3 s in real time: 0 opened, 0 closed
+  pass  RX-24 a real-time press afterwards still connects (1 opened, 0 closed)
+  pass  RX-25 after restoring a pre-RECEIVE state, the formerly mapped CC does nothing (0 opened, 0 closed)
+  pass  RX-25 restoring a current state brings the mapping back: one connection (1 opened, 0 closed)
+  pass  no stream connection left open overall (13 opened, 13 closed)
+AudioUnit RECEIVE
+  pass  RX-10 scan-like x3, prepare/release, fast rendering, offline rendering, restore + real time: 0 opened, 0 closed
+  pass  RX-11 monitored project, 10 s in real time with notes played, no RECEIVE: 0 opened, 0 closed
+  pass  RX-12 RECEIVE (mapped CC) while rendering: 1 opened, 0 closed, first 0.01 s after the gesture (limit 0.6); sound (peak 0.011)
+  pass  RX-13 callbacks stop: closed 5.51 s later (1 opened, 1 closed)
+  pass  RX-13 callbacks resume: reconnected without a new gesture (1 opened, 0 closed)
+  pass  RX-14 RECEIVE off: closed, nothing new over 3 s of rendering (0 opened, 1 closed)
+  pass  RX-15 five on/off cycles: 5 opened, 5 closed
+  pass  RX-16 restore while receiving: closed, RECEIVE off, no reconnection over 3 s (0 opened, 1 closed; restore took 0.2 ms)
+  pass  RX-16 after restore, a new gesture connects again (1 opened, 0 closed)
+  pass  RX-20 PANIC (CC 120) while receiving: closed, RECEIVE off, nothing over 3 s (0 opened, 1 closed)
+  pass  RX-17 mid-connect to a silent server, then RECEIVE off: no later connection (1 opened)
+  pass  RX-17 mid-connect to a silent server, then restore: returned in 0.2 ms, no later connection (1 opened)
+  pass  RX-17 mid-connect to a silent server, then destroy: returned in 5.2 ms, no later connection (1 opened)
+  pass  RX-18 RECEIVE during an offline render (paced, 4 s): 0 opened, 0 closed
+  pass  RX-19 two instances, RECEIVE on one: 1 opened, 0 closed
+  pass  RX-19 RECEIVE on the second as well: one more (1 opened, 0 closed)
+  pass  RX-19 destroying the first closes only its own (0 opened, 1 closed)
+  pass  RX-22 toggle then PANIC in one block, from RECEIVE off: RECEIVE stays off (0 opened, 0 closed)
+  pass  RX-22 PANIC then toggle in one block, from RECEIVE off: RECEIVE stays off (0 opened, 0 closed)
+  pass  RX-23 toggle pending, then PANIC in the next block: no connection over 3 s (0 opened, 0 closed)
+  pass  RX-23 toggle pending, then state restore: no connection over 3 s (0 opened, 0 closed)
+  pass  RX-24 RECEIVE pressed during an offline render, then 3 s in real time: 0 opened, 0 closed
+  pass  RX-24 a real-time press afterwards still connects (1 opened, 0 closed)
+  pass  RX-25 after restoring a pre-RECEIVE state, the formerly mapped CC does nothing (0 opened, 0 closed)
+  pass  RX-25 restoring a current state brings the mapping back: one connection (1 opened, 0 closed)
+  pass  no stream connection left open overall (26 opened, 26 closed)
+52 checks, 0 failed
+AudioUnit validation (auval), RX-21: it runs no message loop, so the plugin's timer never fires there; zero below proves nothing about the network (PR #17 positive control)
+  pass  RX-21 auval: AU VALIDATION SUCCEEDED
+  pass  RX-21 auval opened 0 connections to the counting server
+  pass  RX-21 no remote TCP connection seen from the auval process (netstat, sampled every 0.2 s)
+
+== PANIC, the installed AU and VST3 (tools/run_panic_check.sh --hosted, the installed bundle paths)
+  pass  PX-07 VST3 48.0 kHz / 64, modal, DISSOLVE half and half, FEEDBACK 0.55, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 VST3 48.0 kHz / 64, modal, DISSOLVE half and half, FEEDBACK 0.55, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  pass  PX-07 VST3 48.0 kHz / 64, modal, DISSOLVE half and half, FEEDBACK 1.00, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 VST3 48.0 kHz / 64, modal, DISSOLVE half and half, FEEDBACK 1.00, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  pass  PX-07 VST3 48.0 kHz / 64, sympathetic strings, DISSOLVE half and half, FEEDBACK 0.55, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 VST3 48.0 kHz / 64, sympathetic strings, DISSOLVE half and half, FEEDBACK 0.55, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  pass  PX-07 VST3 48.0 kHz / 64, sympathetic strings, DISSOLVE half and half, FEEDBACK 1.00, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 VST3 48.0 kHz / 64, sympathetic strings, DISSOLVE half and half, FEEDBACK 1.00, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  pass  PX-07 VST3 48.0 kHz / 64, inharmonic string, DISSOLVE half and half, FEEDBACK 0.55, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 VST3 48.0 kHz / 64, inharmonic string, DISSOLVE half and half, FEEDBACK 0.55, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  pass  PX-07 VST3 48.0 kHz / 64, inharmonic string, DISSOLVE half and half, FEEDBACK 1.00, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 VST3 48.0 kHz / 64, inharmonic string, DISSOLVE half and half, FEEDBACK 1.00, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+PX-07 VST3 48.0 kHz / 64: 0 of 6 cases not silent
+  pass  PX-07 VST3 44.1 kHz / 512, modal, DISSOLVE half and half, FEEDBACK 0.55, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 VST3 44.1 kHz / 512, modal, DISSOLVE half and half, FEEDBACK 0.55, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  pass  PX-07 VST3 44.1 kHz / 512, modal, DISSOLVE half and half, FEEDBACK 1.00, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 VST3 44.1 kHz / 512, modal, DISSOLVE half and half, FEEDBACK 1.00, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  pass  PX-07 VST3 44.1 kHz / 512, sympathetic strings, DISSOLVE half and half, FEEDBACK 0.55, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 VST3 44.1 kHz / 512, sympathetic strings, DISSOLVE half and half, FEEDBACK 0.55, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  pass  PX-07 VST3 44.1 kHz / 512, sympathetic strings, DISSOLVE half and half, FEEDBACK 1.00, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 VST3 44.1 kHz / 512, sympathetic strings, DISSOLVE half and half, FEEDBACK 1.00, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  pass  PX-07 VST3 44.1 kHz / 512, inharmonic string, DISSOLVE half and half, FEEDBACK 0.55, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 VST3 44.1 kHz / 512, inharmonic string, DISSOLVE half and half, FEEDBACK 0.55, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  pass  PX-07 VST3 44.1 kHz / 512, inharmonic string, DISSOLVE half and half, FEEDBACK 1.00, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 VST3 44.1 kHz / 512, inharmonic string, DISSOLVE half and half, FEEDBACK 1.00, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+PX-07 VST3 44.1 kHz / 512: 0 of 6 cases not silent
+  pass  PX-07 AudioUnit 48.0 kHz / 64, modal, DISSOLVE half and half, FEEDBACK 0.55, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 AudioUnit 48.0 kHz / 64, modal, DISSOLVE half and half, FEEDBACK 0.55, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  pass  PX-07 AudioUnit 48.0 kHz / 64, modal, DISSOLVE half and half, FEEDBACK 1.00, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 AudioUnit 48.0 kHz / 64, modal, DISSOLVE half and half, FEEDBACK 1.00, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  pass  PX-07 AudioUnit 48.0 kHz / 64, sympathetic strings, DISSOLVE half and half, FEEDBACK 0.55, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 AudioUnit 48.0 kHz / 64, sympathetic strings, DISSOLVE half and half, FEEDBACK 0.55, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  pass  PX-07 AudioUnit 48.0 kHz / 64, sympathetic strings, DISSOLVE half and half, FEEDBACK 1.00, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 AudioUnit 48.0 kHz / 64, sympathetic strings, DISSOLVE half and half, FEEDBACK 1.00, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  pass  PX-07 AudioUnit 48.0 kHz / 64, inharmonic string, DISSOLVE half and half, FEEDBACK 0.55, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 AudioUnit 48.0 kHz / 64, inharmonic string, DISSOLVE half and half, FEEDBACK 0.55, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  pass  PX-07 AudioUnit 48.0 kHz / 64, inharmonic string, DISSOLVE half and half, FEEDBACK 1.00, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 AudioUnit 48.0 kHz / 64, inharmonic string, DISSOLVE half and half, FEEDBACK 1.00, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+PX-07 AudioUnit 48.0 kHz / 64: 0 of 6 cases not silent
+  pass  PX-07 AudioUnit 44.1 kHz / 512, modal, DISSOLVE half and half, FEEDBACK 0.55, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 AudioUnit 44.1 kHz / 512, modal, DISSOLVE half and half, FEEDBACK 0.55, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  pass  PX-07 AudioUnit 44.1 kHz / 512, modal, DISSOLVE half and half, FEEDBACK 1.00, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 AudioUnit 44.1 kHz / 512, modal, DISSOLVE half and half, FEEDBACK 1.00, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  pass  PX-07 AudioUnit 44.1 kHz / 512, sympathetic strings, DISSOLVE half and half, FEEDBACK 0.55, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 AudioUnit 44.1 kHz / 512, sympathetic strings, DISSOLVE half and half, FEEDBACK 0.55, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  pass  PX-07 AudioUnit 44.1 kHz / 512, sympathetic strings, DISSOLVE half and half, FEEDBACK 1.00, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 AudioUnit 44.1 kHz / 512, sympathetic strings, DISSOLVE half and half, FEEDBACK 1.00, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  pass  PX-07 AudioUnit 44.1 kHz / 512, inharmonic string, DISSOLVE half and half, FEEDBACK 0.55, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 AudioUnit 44.1 kHz / 512, inharmonic string, DISSOLVE half and half, FEEDBACK 0.55, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+  pass  PX-07 AudioUnit 44.1 kHz / 512, inharmonic string, DISSOLVE half and half, FEEDBACK 1.00, CC 120: 1 s from the CC 120 block, every sample 0.0
+  pass  PX-07 AudioUnit 44.1 kHz / 512, inharmonic string, DISSOLVE half and half, FEEDBACK 1.00, CC 120: after a RECEIVE press, 1 opened, 0 closed, sound again within 6 s
+PX-07 AudioUnit 44.1 kHz / 512: 0 of 6 cases not silent
+48 checks, 0 failed
+
+== The sealed candidate after all of it: SHA256SUMS OK

@@ -23,13 +23,14 @@ mkdir -p "$DEST/build" "$DEST/tools" "$DEST/tests"
 for d in WILDBAND_artefacts/$R/WILDBAND.app "WILDBAND_artefacts/$R/WILDBAND Room.app" WILDBAND_Plugin_artefacts/$R/AU/WILDBAND.component WILDBAND_Plugin_artefacts/$R/VST3/WILDBAND.vst3 \
          wildband_plugin_check_artefacts/$R/wildband_plugin_check wildband_receive_check_artefacts/$R/wildband_receive_check wildband_state_check_artefacts/$R/wildband_state_check \
          wildband_tuner_check_artefacts/$R/wildband_tuner_check wildband_settings_check_artefacts/$R/wildband_settings_check.app wildband_depth_check_artefacts/$R/wildband_depth_check.app \
+         wildband_panic_check_artefacts/$R/wildband_panic_check \
          wildband_tests wildband_rings_tests; do
     mkdir -p "$DEST/build/$(dirname "$d")"
     ditto "build/$d" "$DEST/build/$d"
 done
 ditto tests/fixtures "$DEST/tests/fixtures"
-cp tools/run_plugin_lifecycle_check.sh tools/run_tuner_check.sh tools/stream_test_server.py tools/installed_identity.sh tools/latency_onsets.py "$DEST/tools/"
-cp docs/p1/LOGIC-OWNER-CHECKLIST.md "$DEST/"
+cp tools/run_plugin_lifecycle_check.sh tools/run_tuner_check.sh tools/run_panic_check.sh tools/panic_interleavings.py tools/stream_test_server.py tools/installed_identity.sh tools/latency_onsets.py "$DEST/tools/"
+cp docs/p1/LOGIC-OWNER-CHECKLIST.md docs/p1/PANIC-HOST-TEST.md "$DEST/"
 echo "$COMMIT" > "$DEST/COMMIT"
 (cd "$DEST" && find . -type f ! -name SHA256SUMS ! -name .DS_Store | LC_ALL=C sort | tr '\n' '\0' | xargs -0 shasum -a 256 > SHA256SUMS && shasum -a 256 -c --quiet SHA256SUMS)
 echo "candidate $COMMIT in $DEST, $(wc -l < "$DEST/SHA256SUMS" | tr -d ' ') files"

@@ -68,8 +68,12 @@ public:
     bool receiving() const { const juce::ScopedLock sl (receiverLock); return control.receiving (0); }
     void panic()
     {
+        const juce::ScopedLock sl (receiverLock);     // one step for the timer, which counts hushes under this lock
+        instrument.radio.hush();        // silent from now on, until this PANIC's own revocation has stopped the radio (docs/p1/PANIC-FIX.md)
         instrument.panic = true;        // the engine silences itself on the next audio block
+        const int hushes = instrument.radio.hushCount();
         revoke();
+        instrument.radio.unhush (hushes);
     }
     /** For the editor: what the receiver is doing, in one line. */
     juce::String receiverStatus() const
@@ -134,6 +138,11 @@ public:
             instrument.handleIncomingMidiMessage (nullptr, m);
         }
         requests.publishBlock (epoch, toggles, panicSeen);     // once per block: PANIC in a block outranks every toggle in it
+        if (panicSeen)                  // CC 120: silent from this block's first sample, whenever the timer revokes. Hushed AFTER
+        {                               // publishing, so a hush the timer counts always has its PANIC published (docs/p1/PANIC-FIX.md)
+            instrument.radio.hush();
+            instrument.panic = true;
+        }
         instrument.renderForHost (buffer.getArrayOfWritePointers(), buffer.getNumChannels(), buffer.getNumSamples());
         offlineNow.store (offline, std::memory_order_relaxed);      // before the time below: whoever sees this block's time sees its flag too
         lastCallbackMs.store (juce::Time::getMillisecondCounterHiRes(), std::memory_order_release);
@@ -268,11 +277,16 @@ private:
         const juce::ScopedLock sl (receiverLock);
         // MIDI requests are taken under the same lock that restore, explicit on/off and PANIC hold, so a toggle can
         // never be applied after a revocation that came later. A PANIC is applied before any toggle that followed it.
+        // Hushes are counted BEFORE take(): each one counted had its PANIC published first, so this take or an earlier
+        // one consumed it, and its revocation has happened by the end of this step. Only those are acknowledged, never a
+        // newer PANIC still waiting (tools/panic_interleavings.py).
+        const int hushes = instrument.radio.hushCount();
         if (ReceiveRequests::applyTo (control, requests.take()))
         {
             instrument.panic = true;
             cancelLocked();
         }
+        instrument.radio.unhush (hushes);
 
         ReceiverControl::HostSnapshot h;
         h.prepared = prepared.load();
