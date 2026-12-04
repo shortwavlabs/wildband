@@ -1,5 +1,6 @@
 P1-R integration into main, 2026-12-01: merge commits and the post-integration regression (docs/p1/P1R-INTEGRATION-PLAN.md).
 Authorized by the owner the same day as development integration, not release qualification or distribution. Merge commits only; no squash, rebase, force-push or branch deletion. PR #39 (ROOM) stays separate.
+PANIC: main (e713ab0) contains the PANIC defect recorded in docs/p1/HOST-OWNER-TEST.md. Its correction is implemented in draft PR #40: not merged, not installed, not qualified in a host.
 
 == Merge commits on main (first parent: main before; second parent: the pinned head)
 82a730e  parents 7cb9a55 19fd630  Merge pull request #28 from shortwavlabs/p1/rings-plan

@@ -1,6 +1,6 @@
 # WILDBAND — P1-R: integration review and merge plan
 
-**Status, 2026-12-01:** host tests done for the AU (Logic) and the VST3 (Live); latency compensation in a host not tested. **Integrated 2026-12-01, as authorized by the owner** (merge commits, in the order of section 5, at the pinned heads; development integration, not release qualification): `main` is `e713ab0`. Merge commits and the regression: [evidence/p1r-integration-regression.txt](evidence/p1r-integration-regression.txt). The recommendation that led to it is in section 8. Record of the work: [P1R-FINAL.md](P1R-FINAL.md); decisions: [OWNER-P1R-REVIEW.md](OWNER-P1R-REVIEW.md).
+**Status, 2026-12-01:** host tests done for the AU (Logic) and the VST3 (Live); latency compensation in a host not tested. **Integrated 2026-12-01, as authorized by the owner** (merge commits, in the order of section 5, at the pinned heads; development integration, not release qualification): `main` is `e713ab0`. **PANIC:** the defect of section 2 is in `main` as integrated. Its correction is implemented in draft PR #40, which is not merged and not qualified in a host. Merge commits and the regression: [evidence/p1r-integration-regression.txt](evidence/p1r-integration-regression.txt). The recommendation that led to it is in section 8. Record of the work: [P1R-FINAL.md](P1R-FINAL.md); decisions: [OWNER-P1R-REVIEW.md](OWNER-P1R-REVIEW.md).
 
 ## 1. Baseline
 
