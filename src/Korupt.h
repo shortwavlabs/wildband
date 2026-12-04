@@ -22,6 +22,10 @@ namespace korupt {
 inline float clampf (float x, float lo = 0.f, float hi = 1.f) { return std::fmax (std::fmin (x, hi), lo); }
 inline int clampi (int x, int lo, int hi) { return std::max (std::min (x, hi), lo); }
 
+/** C3 (KORUPT.md): a decaying state below this is set to zero, so silence reaches exact zero without denormals. */
+inline constexpr float kFlush = 1.0e-15f;
+inline void flushTiny (float& v) { if (std::abs (v) < kFlush) v = 0.f; }
+
 /** A cutoff as a fraction of the rate, held below 0.49. */
 inline float normalizedCutoff (float frequency, float sampleRate) { return clampf (frequency / std::max (1.f, sampleRate), 0.f, 0.49f); }
 
@@ -34,6 +38,7 @@ struct OnePole
     void process (float x) { const float y = (x + x1 - y1 * (1.f - c)) / (1.f + c); x1 = x; y1 = y; }
     float lowpass() const { return y1; }
     float highpass() const { return x1 - y1; }
+    void flush() { flushTiny (x1); flushTiny (y1); }
 };
 
 /** Exponential approach, one Euler step per call. When a step changes nothing (it is below the float's resolution),
@@ -94,6 +99,16 @@ struct Params
     bool vibratoMode = false;
 };
 
+/** KORUPT.md section 3: each correction a separate switch. All off (the default) is the original as written, which
+    KQ-01 compares sample for sample. */
+struct Corrections
+{
+    bool leak = false;        // C1: the loop's leak without the snap that freezes it (F1)
+    bool envelope = false;    // C2: tracking from the input stage's envelope, which is zero on silence (F3)
+    bool flush = false;       // C3: decaying states below kFlush set to zero
+    static Corrections all() { return { true, true, true }; }
+};
+
 struct Result
 {
     float mixed = 0.f, square = 0.f, oscillator = 0.f, subharmonic = 0.f, lock = 0.f, tracking = 0.f, glitch = 0.f;
@@ -130,7 +145,7 @@ public:
         envelope_.reset();
     }
 
-    Conditioned process (float in)
+    Conditioned process (float in, bool flush = false)
     {
         const float input = clampf (in, -2.f, 2.f);
         inputCoupling_.process (input);
@@ -150,6 +165,12 @@ public:
         result.audio = clampf (inverter2, -1.25f, 1.25f);
         result.comparator = clampf (inverter3, -1.25f, 1.25f);
         result.envelope = clampf (env);
+        if (flush)      // C3: after the outputs, so this sample is as written
+        {
+            inputCoupling_.flush(); preFilter_.flush();
+            inverter1Filter_.flush(); inverter2Filter_.flush(); inverter3Filter_.flush();
+            flushTiny (envelope_.out);
+        }
         return result;
     }
 
@@ -264,7 +285,7 @@ public:
         lastPfdMagnitude_ = 0.f;
     }
 
-    Result process (float input, bool inputRisingEdge, bool inputHigh, const Params& rawParams)
+    Result process (float input, bool inputRisingEdge, bool inputHigh, const Params& rawParams, Corrections k = {})
     {
         const Params params = normalizedParams (rawParams);
 
@@ -296,7 +317,7 @@ public:
             pfdUp_ = false;
             pfdDown_ = false;
         }
-        update4046Loop (params);
+        update4046Loop (params, k.leak);
 
         const int subharmonicDivisor = subharmonicDivisorForProgram (params.subharmonicProgram);
         const bool subSourceEdge = params.subharmonicRoot == 0 ? inputRisingEdge : oscillatorEdge;
@@ -317,6 +338,12 @@ public:
 
         if (! std::isfinite (mixed))
             mixed = 0.f;
+        if (k.flush)      // C3: after this sample's outputs
+        {
+            squareSmoother_.flush(); oscillatorSmoother_.flush(); subharmonicSmoother_.flush();
+            outputDcBlock_.flush(); outputLowpass1_.flush(); outputLowpass2_.flush();
+            flushTiny (inputEnvelope_.out); flushTiny (pfdMagnitudeFilter_.out); flushTiny (lockFilter_.out);
+        }
 
         Result result;
         result.mixed = mixed;
@@ -328,6 +355,9 @@ public:
         result.glitch = clampf (tracking * (1.f - result.lock + lastPfdMagnitude_ * 0.18f));
         return result;
     }
+
+    float vcoFrequency() const { return vcoFrequency_; }       // tests
+    float loopCapacitor() const { return loopCapacitor_; }
 
     static int oscillatorMultiplierForProgram (int program) { return clampi (program + 1, 1, 8); }
     static int subharmonicDivisorForProgram (int program) { return clampi (program + 2, 2, 9); }
@@ -382,7 +412,7 @@ private:
         return vcoPhase_ < 0.5f ? 1.f : -1.f;
     }
 
-    void update4046Loop (const Params& params)
+    void update4046Loop (const Params& params, bool leak)
     {
         const float pump = (pfdUp_ ? 1.f : 0.f) - (pfdDown_ ? 1.f : 0.f);
         lastPfdMagnitude_ = pfdMagnitudeFilter_.process (sampleTime_, std::abs (pump));
@@ -391,9 +421,14 @@ private:
         loopCapacitor_ += pump * pumpRate * sampleTime_;
 
         const float leakageHz = params.vibratoMode ? 0.42f : 0.045f;
-        loopLeakageFilter_.out = loopCapacitor_;
-        loopLeakageFilter_.setLambda (6.28318530718f * leakageHz);
-        loopCapacitor_ = clampf (loopLeakageFilter_.process (sampleTime_, 0.12f));
+        if (leak)      // C1: the same Euler step, without the snap that sets the capacitor back to 0.12 every sample (F1)
+            loopCapacitor_ = clampf (loopCapacitor_ + (0.12f - loopCapacitor_) * (6.28318530718f * leakageHz) * sampleTime_);
+        else
+        {
+            loopLeakageFilter_.out = loopCapacitor_;
+            loopLeakageFilter_.setLambda (6.28318530718f * leakageHz);
+            loopCapacitor_ = clampf (loopLeakageFilter_.process (sampleTime_, 0.12f));
+        }
 
         float targetControl = loopCapacitor_;
         if (params.vibratoMode)
@@ -478,16 +513,19 @@ class Channel
 {
 public:
     Params params;
+    Corrections corrections;      // all off: as written
     Conditioned conditioned;      // the stage's outputs for the last sample (read by tests)
+    const Core& core() const { return core_; }
 
     void prepare (float sampleRate) { stage_.setSampleRate (sampleRate); core_.setSampleRate (sampleRate); }
     void reset() { stage_.reset(); core_.reset(); trigger_.reset(); }
 
     Result process (float x)
     {
-        conditioned = stage_.process (clampf (x, -1.5f, 1.5f));
+        conditioned = stage_.process (clampf (x, -1.5f, 1.5f), corrections.flush);
         const Schmitt::Event event = trigger_.process (conditioned.comparator, -0.18f, 0.18f);
-        return core_.process (conditioned.audio, event == Schmitt::Event::rose, trigger_.isHigh(), params);
+        // C2: the core reads its input only for its envelope; the stage's envelope is zero on silence, its audio is not
+        return core_.process (corrections.envelope ? conditioned.envelope : conditioned.audio, event == Schmitt::Event::rose, trigger_.isHigh(), params, corrections);
     }
 
 private:

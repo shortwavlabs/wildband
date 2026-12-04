@@ -90,7 +90,7 @@ Each decision matches the recommendation it was asked with. What each one requir
 
 ## 7. Results: the as-written port (2026-12-04)
 
-Evidence: [korupt-port-kq01-03.txt](evidence/korupt-port-kq01-03.txt), at `4322992`. `src/Korupt.h`, corrections not yet built (C1 to C3 come next, each red then green). **The product computes what KQ-01 tests:** a digest of every output of `korupt::Channel` is the same under `-O2`, `-O3`, `-O3 -march=armv8.4-a` and `-ffp-contract=off`, and differs without the file's pragma (same evidence; `-ffp-contract=fast` and `-ffast-math` would override it, and are not used).
+Evidence: [korupt-port-kq01-03.txt](evidence/korupt-port-kq01-03.txt), at `4322992`. `src/Korupt.h`, before the corrections (below). **The product computes what KQ-01 tests:** a digest of every output of `korupt::Channel` is the same under `-O2`, `-O3`, `-O3 -march=armv8.4-a` and `-ffp-contract=off`, and differs without the file's pragma (same evidence; `-ffp-contract=fast` and `-ffast-math` would override it, and are not used).
 
 | | Result |
 |---|---|
@@ -100,9 +100,22 @@ Evidence: [korupt-port-kq01-03.txt](evidence/korupt-port-kq01-03.txt), at `43229
 
 The project's whole suite after the build change: 9 of 9 pass (same evidence).
 
-**Still to add to KQ-01** (not blocking): every fixture lasts one second, so the root estimate's guard on gaps of two seconds or more is never exercised; one fixture with such a gap, at the next KQ-01 run.
+**Added to KQ-01 since** (below): a fixture with a gap of more than two seconds.
 
 **Known before C2 is built** (arithmetic from the source's constants, to be measured by the pilot): with C2, tracking follows two envelopes in series (falls of 0.13 s, then 0.16 s) and opens fully above about 0.012. So after a loud input stops it stays at 1 for up to about a second, and an input peaking below about −43 dBFS fades instead of playing at full level. KQ-05's "−120 dBFS within 1 s" is a pilot value: it is set by the pilot amendment before any qualification run, and is not met by adding a harder gate. Both figures go to the owner with KD1.
+
+### The corrections (2026-12-04)
+
+Evidence: [korupt-corrections-kq04-05.txt](evidence/korupt-corrections-kq04-05.txt). `korupt::Corrections`, three switches on the channel, all off by default (the original). Each test was run first against the switches with no behaviour behind them, and failed (9 of 79 checks), then passed once built.
+
+| | Result |
+|---|---|
+| KQ-04 | **Pass.** Glide, RATE 0.35, 48 kHz, 220 Hz: as written the capacitor is 0.120000 and the VCO 754.3 Hz throughout. **C1 alone:** the capacitor moves over 0.000 to 0.090, the VCO over 57 to 435 Hz: it crosses the input's frequency, hunting around it (F2) |
+| KQ-05, at once | **Pass** at 44.1, 48 and 96 kHz. With C2 and C3, `reset()` (what PANIC does to it) then silence: every output exactly zero from the first sample, whether or not it had played. Control: as written, the same sounds (F3) |
+| KQ-05, settling | **Measured; its limits are pilot values (§8).** A second of 220 Hz at 0.8, then exact silence, 48 kHz: below −120 dBFS after **2.395 s**, exactly zero after **4.490 s** (registered provisional values: 1 s and 10 s). Without C3: still not exactly zero after 12 s, which is what C3 is for. The 1 s is not met by the natural decay, as §7 expected from the source's constants; it is not met by adding a gate either: the pilot sets it |
+| KQ-01 again | **Pass, corrections built and off:** 2268 runs, 159.1 million samples, bit-identical. The new fixture (0.5 s of 220 Hz, 2.5 s of silence, 0.5 s of 330 Hz) holds 2.486 s between two rising edges at each rate, so the root estimate's guard on long gaps is exercised |
+
+The whole suite: 9 of 9 pass.
 
 ## 8. What the owner's decisions require (registered 2026-12-04, before the code they govern)
 

@@ -84,6 +84,7 @@ int main()
     std::printf ("KORUPT KQ-01: the port (corrections off) against the original, bit for bit\n");
     const float rates[] = { 44100.f, 48000.f, 96000.f };
     Tally t;
+    int gapChecked = 0;
     for (float fs : rates)
     {
         const long n = (long) fs;   // one second per fixture
@@ -93,6 +94,20 @@ int main()
         std::uniform_real_distribution<float> uni (-1.f, 1.f);
         std::vector<float> noise ((size_t) n); for (auto& v : noise) v = 0.7f * uni (rng);
         const float inf = std::numeric_limits<float>::infinity(), nan = std::numeric_limits<float>::quiet_NaN();
+        // longer than the others: the root estimate ignores a period of two seconds or more, and only a gap exercises that
+        std::vector<float> gap ((size_t) (3.5 * fs));
+        for (size_t i = 0; i < gap.size(); ++i) { const double s = (double) i / fs; gap[i] = s < 0.5 ? 0.6f * (float) std::sin (2 * M_PI * 220 * s) : s < 3.0 ? 0.f : 0.6f * (float) std::sin (2 * M_PI * 330 * (s - 3.0)); }
+        {   // the fixture does what it is for: the longest time between two of the trigger's rising edges, in the port
+            korupt::Channel ch; korupt::Schmitt edges; ch.prepare (fs); ch.reset();
+            long last = -1, longest = 0;
+            for (size_t i = 0; i < gap.size(); ++i)
+            {
+                ch.process (gap[i]);
+                if (edges.process (ch.conditioned.comparator, -0.18f, 0.18f) == korupt::Schmitt::Event::rose) { if (last >= 0) longest = std::max (longest, (long) i - last); last = (long) i; }
+            }
+            gapChecked += longest > 2 * (long) fs;
+            std::printf ("  long-gap fixture at %.0f Hz: longest time between rising edges %.3f s\n", fs, longest / fs);
+        }
         const std::vector<std::pair<std::string, std::vector<float>>> fixtures = {
             { "sine 55 Hz at 0.05", silenceThenSine (0.05f, 55) },
             { "sine 220 Hz at 0.5", silenceThenSine (0.5f, 220) },
@@ -102,6 +117,7 @@ int main()
             { "square 330 Hz", make ([] (long, double s) { return std::fmod (s * 330, 1.0) < 0.5 ? 0.7f : -0.7f; }) },
             { "burst then silence", make ([] (long, double s) { return s < 0.3 ? 0.8f * (float) std::sin (2 * M_PI * 220 * s) : 0.f; }) },
             { "hostile", make ([=] (long i, double s) { const float h[] = { 1e6f, -1e6f, nan, inf, -inf, 3.f }; return i % 997 < 6 ? h[i % 997] : 0.4f * (float) std::sin (2 * M_PI * 440 * s); }) },
+            { "long gap: 0.5 s of 220 Hz, 2.5 s of silence, 0.5 s of 330 Hz", gap },
         };
         const auto& burst = fixtures[6].second;
         // A: the parameter grid on the burst
@@ -132,9 +148,10 @@ int main()
     }
     std::printf ("  %ld runs, %ld samples at 44.1, 48 and 96 kHz; samples with lock > 0 in the original: %ld; silent input with tracking > 0.5: %ld\n",
                  t.runs, t.samples, t.lockedSamples, t.trackingOnSilence);
-    const bool ok = t.mismatchedRuns == 0;
+    std::printf ("  %s  the long-gap fixture holds a gap of more than two seconds between edges at every rate\n", gapChecked == 3 ? "pass" : "FAIL");
+    const bool ok = t.mismatchedRuns == 0 && gapChecked == 3;
     std::printf ("  %s  KQ-01 every output and the stage's three, bit for bit: %ld of %ld runs differ%s%s\n", ok ? "pass" : "FAIL",
                  t.mismatchedRuns, t.runs, ok ? "" : "; first: ", t.first.c_str());
-    std::printf ("1 check, %d failed\n", ok ? 0 : 1);
+    std::printf ("2 checks, %d failed\n", (t.mismatchedRuns != 0) + (gapChecked != 3));
     return ok ? 0 : 1;
 }

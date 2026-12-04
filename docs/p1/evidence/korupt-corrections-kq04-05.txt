@@ -1,0 +1,55 @@
+KORUPT: corrections C1 to C3 (KQ-04, KQ-05) and KQ-01 with the long-gap fixture. docs/p1/KORUPT.md section 7.
+Built on p1/korupt from bb2d0cd plus this change (src/Korupt.h, tests/KoruptTests.cpp, tests/KoruptReference.cpp); Apple clang, the project's flags; macOS arm64.
+
+== RED first: the Corrections switches added with no behaviour (KQ-04 and KQ-05 against them)
+  FAIL  C1: the capacitor moves / FAIL  C1: the VCO crosses the input's frequency (as written and C1 alone: capacitor 0.120000, VCO 754.3 Hz)
+  FAIL  C2, C3: reset, then silence: exactly zero ... (each rate); FAIL  C1 to C3: exactly zero within 10 s of silence
+  79 checks, 9 failed
+
+== GREEN: wildband_korupt_tests
+KORUPT, docs/p1/KORUPT.md
+  pass  KQ-03 interval tables
+  pass  KQ-03 audio pot law
+  pass  KQ-03 input stage conditioning
+  pass  KQ-03 4024 counter bits and rising edges
+  pass  KQ-03 4017 counter pulse and reset change
+  pass  KQ-03 silence stays finite
+  pass  KQ-03 extreme parameters stay finite and bounded
+  pass  KQ-03 driven input produces voices
+  pass  KQ-03 voice mixes gate the mixed output
+  pass  KQ-03 input root choice affects the subharmonic voice
+  pass  KQ-03 tracking follows the input envelope
+KORUPT corrections (KQ-04, KQ-05)
+        as written: capacitor 0.120000 to 0.120000, VCO 754.3 to 754.3 Hz; C1 alone: capacitor 0.000000 to 0.089956, VCO 57.0 to 435.0 Hz
+  pass  C1: the leak moves the loop
+  pass  C2, C3: reset, then silence, is exactly zero
+        C1 to C3: below -120 dBFS after 2.395 s, exactly zero after 4.490 s; without C3: 2.395 s, 12.000000 s
+  pass  C2, C3: silence settles to exact zero
+79 checks, 0 failed
+
+== KQ-01, corrections built and off, with the long-gap fixture (CMake -DTAPESTRY_DIR at 48517c8, -DRACK_SDK_DIR 2.6.6)
+KORUPT KQ-01: the port (corrections off) against the original, bit for bit
+  long-gap fixture at 44100 Hz: longest time between rising edges 2.486 s
+  long-gap fixture at 48000 Hz: longest time between rising edges 2.486 s
+  long-gap fixture at 96000 Hz: longest time between rising edges 2.486 s
+  2268 runs, 159132600 samples at 44.1, 48 and 96 kHz; samples with lock > 0 in the original: 102326965; silent input with tracking > 0.5: 83628558
+  pass  the long-gap fixture holds a gap of more than two seconds between edges at every rate
+  pass  KQ-01 every output and the stage's three, bit for bit: 0 of 2268 runs differ
+2 checks, 0 failed
+./build/wildband_korupt_reference  14.17s user 0.06s system 98% cpu 14.393 total
+
+== the whole suite
+    Start 5: korupt_no_rack
+5/9 Test #5: korupt_no_rack ...................   Passed    0.01 sec
+    Start 6: wildband_state_check
+6/9 Test #6: wildband_state_check .............   Passed    3.55 sec
+    Start 7: build_identity
+7/9 Test #7: build_identity ...................   Passed    3.16 sec
+    Start 8: pinned_checkout
+8/9 Test #8: pinned_checkout ..................   Passed    0.29 sec
+    Start 9: rings_manifest
+9/9 Test #9: rings_manifest ...................   Passed    0.08 sec
+
+100% tests passed out of 9
+
+Total Test time (real) = 175.25 sec
