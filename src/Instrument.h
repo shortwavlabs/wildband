@@ -13,6 +13,15 @@
 
 namespace wildband
 {
+/** A saved controller or note number, read strictly (docs/p1/MIDI-TARGETS.md, MT-7..MT-9): decimal digits as this build
+    writes them (no sign, no leading zero), at most `highest`; -1 for anything else, never a guessed 0. A controller is
+    never 120: CC 120 is PANIC (MT-8). */
+inline int savedMidiNumber (const juce::String& text, int highest, bool controller = false)
+{
+    if (text.isEmpty() || text.length() > 3 || ! text.containsOnly ("0123456789")) return -1;
+    const int n = text.getIntValue();
+    return juce::String (n) == text && n <= highest && ! (controller && n == 120) ? n : -1;
+}
 
 struct Station { juce::String name, url; };
 // Starting points only: public stream addresses of independent broadcasters. Nothing of theirs is bundled, and a

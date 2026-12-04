@@ -218,7 +218,8 @@ public:
         const bool ours = xml != nullptr && xml->hasTagName ("WILDBAND");
         {
             const juce::ScopedLock sl (receiverLock);
-            mapping.restore (ours ? xml->getIntAttribute ("receiveCc", -1) : -1, ours ? xml->getIntAttribute ("receiveNote", -1) : -1);
+            mapping.restore (ours ? savedMidiNumber (xml->getStringAttribute ("receiveCc"), 127, true) : -1,       // MT-9: no guessed 0
+                             ours ? savedMidiNumber (xml->getStringAttribute ("receiveNote"), 127) : -1);
             revoke();
         }
         if (! ours) return;
@@ -305,15 +306,15 @@ private:
         for (auto& n : instrument.noteMap) n = -1;
         for (const auto& word : juce::StringArray::fromTokens (text, " ", ""))
         {
-            if (! word.contains ("=")) continue;
-            const int number = word.substring (1).upToFirstOccurrenceOf ("=", false, false).getIntValue();
+            // MT-7, MT-8: "c" or "n", a strict number (never CC 120), "=", a target; a note maps only an action, as LEARN does
+            const bool cc = word.startsWithChar ('c'), note = word.startsWithChar ('n');
+            if (! word.contains ("=") || ! (cc || note)) continue;
+            const int number = savedMidiNumber (word.substring (1).upToFirstOccurrenceOf ("=", false, false), 127, cc);
             const auto value = word.fromFirstOccurrenceOf ("=", false, false);
-            const int index = value.getIntValue();
-            const bool numeral = value.isNotEmpty() && value.containsOnly ("0123456789");
-            const int target = named ? targetNamed (value) : numeral && index < (int) std::size (kFormat1) ? targetNamed (kFormat1[index]) : -1;
-            if (number < 0 || number > 127 || target < 0) continue;
-            if (word.startsWithChar ('c')) instrument.ccMap[(size_t) number] = (int8_t) target;
-            else if (word.startsWithChar ('n')) instrument.noteMap[(size_t) number] = (int8_t) target;
+            const int index = savedMidiNumber (value, (int) std::size (kFormat1) - 1);
+            const int target = named ? targetNamed (value) : index >= 0 ? targetNamed (kFormat1[index]) : -1;
+            if (number < 0 || target < 0 || (note && target < kNumParams)) continue;
+            (cc ? instrument.ccMap : instrument.noteMap)[(size_t) number] = (int8_t) target;
         }
         ++mapEdits;
     }
