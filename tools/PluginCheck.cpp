@@ -1031,6 +1031,8 @@ void koruptCompat (juce::AudioPluginFormatManager& fm, const juce::String& newer
     if (x == nullptr) { check (false, "KR-13 the newer build's hosted state holds a WILDBAND state"); return; }
     Graph kept = Graph::defaultPatch();
     kept.setDepth (kept.cableInto (kResShapeIn), kResShapeIn, -0.4f);           // a change the older build knows
+    kept.disconnect (kRadioAudioOut, kResAudioIn);                              // LOCAL into IN, so that it sounds without RECEIVE (amended, section 9)
+    kept.connect (kLocalAudioOut, kResAudioIn);
     const juce::String patch (savePatch (kept, true));
     const double knobs[kNumKoruptParams] = { 0.3, 0.2, 0.9, 0.1, 0.59 };          // every one away from its default
     const int choices[kNumKoruptChoices] = { 3, 2, 5, 1, 1 };                    // x4, every 4th cycle, /7, the oscillator, vibrato
@@ -1050,7 +1052,7 @@ void koruptCompat (juce::AudioPluginFormatManager& fm, const juce::String& newer
     for (int i = 0; written && i < kNumKoruptParams; ++i) written = std::abs (nx->getDoubleAttribute (koruptParamIds[i]) - knobs[i]) < 1.0e-4;
     for (int i = 0; written && i < kNumKoruptChoices; ++i) written = nx->getIntAttribute (koruptChoiceIds[i], -1) == choices[i];
     check (written, "KR-13 control: the newer build writes it all back (KORUPT on, its five knobs and five choices away from their defaults, RATE on CC 50 by name; "
-                    "TONE 0.8, MODEL 1, SHAPE's depth -0.4; format 1 has only TONE and NEXT)");
+                    "TONE 0.8, MODEL 1, SHAPE's depth -0.4, LOCAL into IN; format 1 has only TONE and NEXT)");
     o->setStateInformation (s1.getData(), (int) s1.getSize());      // the project saved with KORUPT on, opened by the rollback target
     o->getStateInformation (s2);
     const auto ox = wildbandOf (s2);
@@ -1067,7 +1069,7 @@ void koruptCompat (juce::AudioPluginFormatManager& fm, const juce::String& newer
     juce::MidiBuffer midi;
     bool finite = true;
     float peak = 0;
-    for (int b = 0; b < (int) std::ceil (2.0 * 48000.0 / 512); ++b)
+    for (int b = 0; b < (int) std::ceil (3.0 * 48000.0 / 512); ++b)
     {
         buffer.clear();
         midi.clear();
@@ -1076,7 +1078,7 @@ void koruptCompat (juce::AudioPluginFormatManager& fm, const juce::String& newer
             for (int i = 0; i < 512; ++i) { const float v = buffer.getSample (c, i); finite = finite && std::isfinite (v); if (std::isfinite (v)) peak = std::max (peak, std::abs (v)); }
     }
     o->releaseResources();
-    check (finite && peak <= Engine::kCeiling, "KR-13 it plays 2 s at 48 kHz: every sample finite, peak " + juce::String (peak, 4) + " (the ceiling is " + juce::String (Engine::kCeiling, 2) + ")");
+    check (finite && peak > 1.0e-3f && peak <= Engine::kCeiling, "KR-13 it plays 3 s at 48 kHz, LOCAL into IN: every sample finite, it sounds, peak " + juce::String (peak, 4) + " (the ceiling is " + juce::String (Engine::kCeiling, 2) + ")");
     n->setStateInformation (s2.getData(), (int) s2.getSize());      // rolled forward again: the project as the older build re-saved it
     n->getStateInformation (s3);
     const auto fx = wildbandOf (s3);

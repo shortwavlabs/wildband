@@ -323,6 +323,8 @@ In the settled window 71 to 98 % of the cases are at the floor (KORUPT's two out
 
    It drops KORUPT: no `korupt` attribute and no `korupt.*` attribute in its state. **Built-in control:** every value it must keep is away from its default, so a state it ignored would fail.
 3. **It plays:** after the restore, 2 s of processing at 48 kHz in blocks of 512. Every sample is finite and no peak is above the instrument's ceiling.
+
+   *Amended 2026-12-05, after the first run and before the second.* The first run passed, but its output was silent (peak 0): with RECEIVE off and the radio in IN, nothing sounded, so the line showed only that the output was finite. The project now patches **LOCAL into IN** in place of the radio, which the older build must keep too. The line runs 3 s and also requires sound (peak above 10⁻³). Both runs are recorded.
 4. **Rolled forward again:** the newer build opens the older build's re-saved state. It finds KORUPT off (the migration default, KR-07) and keeps TONE, MODEL and the patch. This is reported as what a rollback costs: **KORUPT's settings are lost** once the older build saves the project.
 
 The AU is not restored here: RQ-12 already checks its parameter order against `46a5101`. That the AU restores state as the VST3 does is **inferred** (the same plug-in code under JUCE's two wrappers), not checked.
