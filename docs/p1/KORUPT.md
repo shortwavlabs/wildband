@@ -397,3 +397,93 @@ The AU is not restored here: RQ-12 already checks its parameter order against `4
 - **On silence**, the corrected version is silent. The original plays at −5.9 LUFS in DRY and −14.9 in ENGINE (F3). Silence is not matched and has no file.
 - **The +0.06 dB trim was measured on sustained tones.** On this material it leaves differences from −0.4 to +3.1 LU: up to 3 dB on percussion and about 1 dB on speech and LOCAL, with ORIGINAL the louder. *Inferred, not measured:* the larger differences come from the original sounding through gaps and decays where the corrected version fades. That fits its lower peaks on percussion at matched loudness, but static, a sustained source, reads −0.4. The trim is not changed (no sonic change before the audition). The guide's addendum tells the owner.
 - **Not covered:** ROOM on, other KORUPT settings and real broadcasts. All sources are synthetic, and LOCAL's generator enters at the radio's input.
+
+## 10. The owner's audition verdict (2026-12-05), and the refinement it asks for (registered before the code and before any measurement)
+
+**The verdict.** The owner auditioned the sealed candidate. KORUPT is musically useful, and its **permanent inclusion in WILDBAND is approved**, subject to the refinement below. It is a focused refinement, not a redesign. Once the sub-oscillator refinement is accepted, the work proceeds toward LOOP.
+- PR #50 stays a draft. Nothing is merged or installed without the owner's authorization.
+- The sealed candidate (`auditions/p1-korupt`, `75ad26b`) is **the accepted musical baseline**. It is not modified.
+- RP-21's thresholds and every failure on record are kept.
+
+### VINTAGE (supersedes KD1's "not decided" on keeping both versions)
+
+| | Requirement | Test |
+|---|---|---|
+| KV-1 | **ORIGINAL is relabelled VINTAGE**, permanently, on KORUPT's panel, which the standalone, the AU and the VST3 share. Its tooltip says what it is. The corrected version stays the default: it is what ON plays | Red first: `wildband_settings_check` (the standalone's panel) and `wildband_editor_check` (the plug-ins' editor, `Plugin.cpp`) require the button's text to be VINTAGE |
+| KV-2 | **Nothing else changes with it:** the as-written implementation and its sample equivalence (KQ-01); `kKoruptOriginalTrim`; the safeguards (never saved, off at every start, turned off by PANIC: KR-08 and the panic checks); parameter IDs, order and state; any other DSP | KQ-01 at the reference build, and the regression set of the refinement candidate (below) |
+
+**For the owner:** because VINTAGE stays unsaved and off at every start (the instruction keeps state compatibility and the safeguards), a project reopens with the corrected version even if VINTAGE was on. Saving it would be a state change, for the owner to decide.
+
+### KS: the sub-oscillator investigation
+
+**The owner's observation.** The sub-oscillator was barely audible with the resonator active. With DISSOLVE "instead of the resonator" it was audible, but it still did not sound like the original VCV Rack module.
+
+**The question.** Where does the difference come from: the oscillator (the divided voice), its tracking envelope, the integration's gain structure, or what follows it (Rings, DISSOLVE, ROOM)? **Nothing is boosted to compensate for an unidentified problem.**
+
+**What the code already says (read, not measured).** The subharmonic voice is the 4017's *decoded* output: high for one source cycle in N. So it is a square only at ÷2; at ÷3 to ÷9 it is a narrow pulse of duty 1/N with a DC offset. That offset enters the mix's shared asymmetric clip before the DC block. The VCV module has a SUBHARMONIC jack: the voice × 5 V, without the mix's clip, DC block, low-passes and LEVEL. The instrument plays only the mix. Each of these is checked below, not assumed.
+
+**Implementations,** each given the same input, rate and settings:
+
+- **R1, the VCV module as installed.** Tapestry 2.2.0's `plugin.dylib`, the binary that VCV Rack 2 Pro 2.6.6 loads (SHA-256 `63ac67fc66e1bd6cc128a8732f32ab77397f0cc745df677dc93412dab3bd2828`). Its source revision and compiler are not recorded. Its Korupt files last changed on 2026-07-16; Tapestry's `48517c8` is of 2026-08-07, the binary's date.
+  - **The host:** [research/KoruptRackHost.cpp](../../research/KoruptRackHost.cpp) drives it headlessly through the Rack SDK 2.6.6 library, as Rack's engine does. A context with an engine at the case's rate; the module made by the plug-in's own model (its constructor, then `onReset`; and also without `onReset`, as Rack adds a module); the input in volts (sample × 5 V) on one channel; `process` once per sample.
+  - Parameters, inputs and outputs are found by their names, not by index.
+  - Outputs: AUDIO, and the SUBHARMONIC, SQUARE and OSCILLATOR jacks, in volts.
+- **R2, `48517c8` as VCV builds it.** Tapestry's own Makefile with the Rack SDK's flags (`compile.mk` and `plugin.mk`, arm64: `-O3 -funsafe-math-optimizations -fno-omit-frame-pointer -march=armv8-a+fp+simd -fPIC`, C++11), with today's Apple clang. Built out of tree in a scratch folder (nothing is written into Tapestry) and driven by the same host.
+- **R3, the same build with KQ-01's flags** (`-O2 -fno-unsafe-math-optimizations -ffp-contract=off` appended). **This is the harness's control.** With `onReset`, R3 must equal the port as written (P-V) sample for sample, in every case. Otherwise the harness is wrong, and nothing it measures is used.
+- **P-V and P-C, the port** (`src/Korupt.h`), as written (VINTAGE) and corrected (C1 to C3). `prepare` then `reset`; volts computed as the module computes them (each voice × 5 V; the mix × 5 V, clamped to ±10 V).
+- **W, the instrument** (`Engine`, KORUPT on), VINTAGE with its trim and corrected, stage by stage (below).
+
+**R1 against R2 is not required to be bit-identical,** since the compiler of August is not known. Agreement is judged on the measures, and any difference is reported as found.
+
+**Cases** (48 kHz, the audition's rate; R1 against P-V also at 44.1 kHz):
+- **Steady inputs,** 1.5 s, measured over the last 1.0 s: a 110 Hz sine and a 110 Hz sawtooth (naive) at the module's ±5 V (1.0), and a 220 Hz sine at 0.1 (−20 dBFS peak).
+- **Settings:** SUB alone (SQUARE 0, OSC 0, SUB 0.7) and the defaults; SUB ÷2 to ÷9; SUB SOURCE the input and the oscillator; GLIDE and VIBRATO. Otherwise the defaults: RATE 0.35, LEVEL 0.8, OSC ×1, its root every cycle.
+- **Programme material,** 6 s: the A/B's six sources (speech-like, music, percussion, static, the radio's stand-in, LOCAL's generator), SUB alone, ÷2, the input, both modes.
+- **A second pass at native levels:** Rack at ±5 V; the instrument at what reaches KORUPT from the radio's stand-in and LOCAL, measured at KORUPT's input.
+
+**Measures:**
+- **The isolated voice** (the SUBHARMONIC jack; the port's `subharmonic` × 5 V):
+  - its fundamental (the median period between rising zero crossings) and the division ratio (the input's frequency, or the oscillator's, over it);
+  - duty (the fraction of time above zero);
+  - harmonics 2 to 9 against the fundamental (a DFT over a whole number of periods), DC, RMS and peak;
+  - tracking, as the voice's envelope: RMS in 50 ms windows over time.
+- **The mix** (AUDIO; the port's `mixed`): RMS, peak, and the level at the sub's fundamental against the mix's RMS (the sub's share), with SUB alone and at the defaults.
+- **The stages, in the instrument** (W): DRY, then ENGINE, DISSOLVE instead of the resonator, and ROOM on. At each tap, RMS and the levels at the sub's fundamental and at the input's:
+  - KORUPT's input;
+  - KORUPT's output, after the trim and the fade;
+  - the resonator's output and DISSOLVE's;
+  - the instrument's output, after LEVEL and the ceiling.
+
+  Rings' gain at f/N against its gain at f, at the played defaults, for each of its three models.
+- **As each would be heard.** Rack's audio interface plays 10 V as full scale; the instrument plays its output as it is. Both are reported in dBFS as heard.
+
+**Reading the result.** Stage by stage, with identical input, the first stage where the instrument departs from R1 names the origin. They agree when the divisors are the same, duty is within 1 point, and RMS and harmonic levels are within 0.5 dB. The two passes are then compared: if identical input agrees and native levels do not, the origin is the gain structure.
+
+**What follows from it** (decided now, before the figures):
+- **Inside KORUPT** (the voice or its tracking differ from R1): a correction is a new switch in `korupt::Corrections`, off in VINTAGE so that KQ-01 stays bit-identical. It is registered with its test before its code, then qualified, keeping the character of both accepted algorithms.
+- **Outside KORUPT** (the mix path, the gain structure, Rings, DISSOLVE or ROOM): no compensation inside KORUPT, which would be the boost the owner ruled out, and no change to the other processors on this authority. It is reported with a proposal for the owner. P2's independent outputs (KP-1) are where a raw voice is reached.
+- **No difference found:** reported, and nothing changes.
+
+**Resource estimate and stop.**
+- The host and the two out-of-tree builds of Tapestry go in the session's scratch (under 100 MB), seconds to minutes each.
+- The voice files go there too (about 0.5 GB at most) and are deleted after the analysis, which keeps the figures. The evidence is text in `docs/p1/evidence/`.
+- Nothing is installed. VCV Rack is not launched. Tapestry and the installed plug-in are only read.
+- **Stop:** if the installed binary cannot be driven headlessly after two attempts, R1 is reported as not measured and R2 stands in for it, named as such.
+
+### KP: P2's routing (the owner, 2026-12-05; registered in the roadmap and the inventory)
+
+- **KP-1.** KORUPT's square, oscillator, subharmonic and mixed outputs are each a patchable audio output in P2: into other processors, and straight into the mixer. Nothing is built in P1.
+  - The raw voices carry DC: the sub at ÷3 to ÷9 is a narrow pulse.
+  - They bypass the mix's clip, DC block, low-passes and LEVEL.
+  - Their level, DC and RP-21 are part of P2's gain staging and qualification.
+- **KP-2. KQ-11's broader scope is approved:** KORUPT is measured wherever processed audio can reach it through P2's routing, not only after the resonator.
+
+### The refinement candidate
+
+After the decision above:
+- **Renders:** level-matched before and after, emphasizing the isolated sub-oscillator and its interaction with Rings.
+- **Checks:** regression (KQ-01, the KORUPT tests, integration, settings, state and editor), state compatibility (KR-13), PANIC, real time (KQ-08) and RP-21 (KQ-12), as the change requires.
+  - If the engine's DSP is unchanged, that is shown: `src/` differs only by the label. RP-21 is then not re-run, and that is said.
+  - Failures and thresholds stay as they are.
+- **One new sealed candidate,** `auditions/p1-korupt-2`, for the standalone, the AU and the VST3.
+- **Records:** the audition record, the roadmap and PR #50 are updated.
