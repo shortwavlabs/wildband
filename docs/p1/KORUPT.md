@@ -299,13 +299,13 @@ In the settled window 71 to 98 % of the cases are at the floor (KORUPT's two out
 - **KQ-11** becomes an explicit qualification gate for flexible audio routing. Its 24 failing lines stay on record.
 - **ROOM's input level** ("The voice into ROOM", §7) goes to P2's gain-staging review.
 
-**Before integration** (before PR #50 can be proposed for merging):
+**Before integration** (before PR #50 can be proposed for merging; IG, the integration gate, not KI-01):
 
 | | Requirement | State |
 |---|---|---|
-| KI-1 | **RATE by mouse** in the plug-in's editor, KORUPT on | **Passed:** KR-12's third run on the sealed candidate, RATE 0.350 to 0.590 ([evidence](evidence/korupt-candidate-regression.txt)) |
-| KI-2 | **Rollback to `46a5101` with KORUPT on** (KR-13, below) | **Passed:** 18 of 18, run twice, the second as amended ([evidence](evidence/korupt-kr13-rollback.txt)) |
-| KI-3 | **Standalone RECEIVE in the candidate:** every format needs an explicit RECEIVE before it connects to a stream, and LOCAL plays without it | See below |
+| IG-1 | **RATE by mouse** in the plug-in's editor, KORUPT on | **Passed:** KR-12's third run on the sealed candidate, RATE 0.350 to 0.590 ([evidence](evidence/korupt-candidate-regression.txt)) |
+| IG-2 | **Rollback to `46a5101` with KORUPT on** (KR-13, below) | **Passed:** 18 of 18, run twice, the second as amended ([evidence](evidence/korupt-kr13-rollback.txt)) |
+| IG-3 | **Standalone RECEIVE in the candidate:** every format needs an explicit RECEIVE before it connects to a stream, and LOCAL plays without it | See below |
 
 **KR-13: the rollback target opens a project saved with KORUPT on** (registered 2026-12-05, before the code). In `wildband_plugin_check older=` (beside MC-04 and RM-16), the candidate's VST3 against `46a5101`'s VST3:
 1. **The project.** The newer build's state with:
@@ -334,7 +334,9 @@ In the settled window 71 to 98 % of the cases are at the floor (KORUPT's two out
 
 The AU is not restored here: RQ-12 already checks its parameter order against `46a5101`. That the AU restores state as the VST3 does is **inferred** (the same plug-in code under JUCE's two wrappers), not checked.
 
-**KI-3, standalone RECEIVE.**
+*Extended 2026-12-05, after the VST3 runs and before any AU run.* The rollback steps reinstall the AU too, and Logic loads only the AU, so the VST3 alone does not close IG-2. KR-13 now runs steps 1 to 4 on the AU as well: the candidate's AU against `46a5101`'s (`au=`, `olderau=`), through the AU's own state (its class info, `jucePluginState`). A host has one component code for both builds, but the check registers them under two. So the plug-in's state passes from one AU to the other inside the receiving AU's own class info, which is what a host would hand it. The VST3 path is unchanged, and the hosted state passes as it is.
+
+**IG-3, standalone RECEIVE.**
 - It is not new work. It was built on this branch in `db4cef6` and `dc8fab5` (SR-01 to SR-10, [STANDALONE-RECEIVE.md](STANDALONE-RECEIVE.md)). Both are in the sealed candidate (ancestors of `75ad26b`).
 - On the candidate, `wildband_settings_check` passed 89 of 89, including every SRT line: SRT-01 to SRT-08, each with its positive control.
 - The plug-ins' RECEIVE ([PLUGIN-RECEIVE.md](PLUGIN-RECEIVE.md)) passed in `wildband_receive_check` (41 of 41) and in the panic checks (197 and 60).
