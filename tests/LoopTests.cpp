@@ -689,6 +689,28 @@ static void lp03ReplaceClearPanic()
         same = same && again.l[k] == frameL (*p, k) && again.r[k] == frameR (*p, k);
     check (same, "LP-03 PANIC then PLAY: the same loop again, from its start");
 
+    {
+        auto x = corrected (fs);      // STOP, CLEAR and PLAY within one fade: PLAY cancels the STOP, not the CLEAR
+        captureWith (*x, (size_t) (0.25 * fs), [fs] (size_t i, float& l, float& r) { sineIn (i, l, r, fs, 440.0, 0.5f); });
+        run (*x, 1000);
+        x->play();
+        x->clear();
+        x->play();
+        const Out o = run (*x, 2 * fadeLen (fs) + 2);
+        check (x->state() == State::empty && o.l.back() == 0.0f, "LP-03 STOP, CLEAR, PLAY within the fade: the CLEAR still empties the loop");
+        auto y = corrected (fs);      // CLEAR then PANIC within the fade: PANIC does not undo the CLEAR
+        captureWith (*y, (size_t) (0.25 * fs), [fs] (size_t i, float& l, float& r) { sineIn (i, l, r, fs, 440.0, 0.5f); });
+        run (*y, 1000);
+        y->clear();
+        run (*y, 10);
+        y->panic();
+        y->play();
+        const Out z = run (*y, (size_t) (0.1 * fs));
+        bool silent = true;
+        for (float v : z.l) silent = silent && v == 0.0f;
+        check (y->state() == State::empty && silent, "LP-03 CLEAR then PANIC within the fade: EMPTY, and PLAY returns nothing");
+    }
+
     auto q = corrected (fs);
     q->capture();
     float a, b;

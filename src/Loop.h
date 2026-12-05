@@ -408,7 +408,7 @@ public:
         else if (pendingStop_)
         {
             pendingStop_ = false;
-            if (! pendingMark_ && ! pendingNext_)
+            if (! pendingMark_ && ! pendingNext_ && ! pendingClear_)
                 fadeDir_ = 1;
         }
         else if (fadesGestures())
@@ -466,11 +466,13 @@ public:
         empty();
     }
 
-    /** PANIC (IR8): exact silence from the next sample; a capture stops and keeps what it has; the loop is kept, STOPPED. */
+    /** PANIC (IR8): exact silence from the next sample; a capture stops and keeps what it has; the loop is kept, STOPPED. A
+        gesture whose fade it cuts short still acts: a CLEAR empties the loop. */
     void panic() noexcept
     {
         if (recording_)
             endCapture();
+        applyPending();
         playing_ = false;
         stopFade();
     }
@@ -634,18 +636,26 @@ private:
             act();
     }
 
-    void act() noexcept
+    /** The gestures a fade delayed, in this order; true if CLEAR emptied the loop. */
+    bool applyPending() noexcept
     {
         if (pendingClear_)
         {
             empty();
-            return;
+            return true;
         }
         if (pendingMark_)
             splices_.addMarker (markFrame_);
         if (pendingNext_)
             splices_.shiftImmediate();
+        return false;
+    }
+
+    void act() noexcept
+    {
         const bool stop = pendingStop_;
+        if (applyPending())
+            return;
         pendingMark_ = pendingNext_ = pendingStop_ = false;
         if (stop)
         {
@@ -855,3 +865,5 @@ private:
 };
 
 } // namespace loop
+
+#pragma STDC FP_CONTRACT DEFAULT
