@@ -14,7 +14,7 @@ namespace wildband::ui
 
 // kRoom: the microphone (MIC, `room.*`); kSpace: ROOM, the filter, delay and reverb (`space.*`); kKorupt: KORUPT (`korupt.*`)
 inline const juce::Colour kOrange (0xffF59E0B), kRadio (0xff38BDF8), kRoom (0xff34D399), kSpace (0xffA78BFA), kLocal (0xff9CA3AF), kPanel (0xff1C1917), kBack (0xff0C0A09), kText (0xffE7E5E4),
-                          kKorupt (0xffF43F5E);
+                          kKorupt (0xffF43F5E), kLoop (0xffA3E635);
 inline juce::Colour moduleColour (int module) { return module == kModRadio ? kRadio : module == kModRoom ? kRoom : module == kModSpace ? kSpace : module == kModLocal ? kLocal : kOrange; }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -247,6 +247,112 @@ struct KoruptPanel final : juce::Component
         const int w = area.getWidth() / 3, top = area.getY() + (area.getHeight() - 56) / 2;
         for (int i = 0; i < kNumKoruptChoices; ++i)
             choices[(size_t) i].setBounds (area.getX() + (i % 3) * w, top + (i / 3) * 32, w - 8, 24);
+    }
+};
+
+/** LOOP (docs/p1/LOOP.md, LI-07): its five actions, its five knobs and a status line. What an action does is the shell's
+    (`onAction`): a press, or MIDI LEARN's arming. CAPTURE and PLAY are lit while the loop captures or plays. */
+struct LoopPanel final : juce::Component
+{
+    std::array<juce::TextButton, kNumLoopActions> actions;
+    std::array<juce::Slider, kNumLoopParams> knobs;
+    std::array<juce::Label, kNumLoopParams> names;
+    juce::Label status;
+    std::function<void (int action)> onAction;
+    static constexpr int kHeight = 80;
+
+    LoopPanel()
+    {
+        static const char* const tips[kNumLoopActions] = {
+            "CAPTURE: records what excites the resonator, up to 8 s; press again to stop, and it plays. Not automated, never saved: a restore empties LOOP",
+            "PLAY: stops the loop, or plays it again from the start of the current splice. After PANIC, only PLAY starts it",
+            "MARK: splits the splice where the loop is playing",
+            "NEXT: the next splice",
+            "CLEAR: empties the loop (PANIC only stops it)" };
+        for (int a = 0; a < kNumLoopActions; ++a)
+        {
+            auto& b = actions[(size_t) a];
+            b.setButtonText (loopActionNames[a]);
+            b.setColour (juce::TextButton::buttonOnColourId, kLoop);
+            b.setColour (juce::TextButton::textColourOnId, kBack);
+            b.setTooltip (tips[a]);
+            b.onClick = [this, a] { if (onAction) onAction (a); };
+            addAndMakeVisible (b);
+        }
+        for (int i = 0; i < kNumLoopParams; ++i)
+        {
+            auto& k = knobs[(size_t) i];
+            k.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+            k.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+            k.setTitle (juce::String ("LOOP ") + loopParamNames[i]);
+            addAndMakeVisible (k);
+            names[(size_t) i].setJustificationType (juce::Justification::centredTop);
+            names[(size_t) i].setFont (juce::FontOptions (11.0f, juce::Font::bold));
+            names[(size_t) i].setText (loopParamNames[i], juce::dontSendNotification);
+            addAndMakeVisible (names[(size_t) i]);
+        }
+        status.setFont (juce::FontOptions (12.0f));
+        status.setText ("EMPTY", juce::dontSendNotification);
+        addAndMakeVisible (status);
+    }
+    /** A knob's name, with its controller or the LEARN prompt under it, as the ten have. */
+    void label (int i, int cc, bool waiting)
+    {
+        names[(size_t) i].setText (juce::String (loopParamNames[i]) + "\n" + (waiting ? "move a control" : cc >= 0 ? "cc " + juce::String (cc) : ""), juce::dontSendNotification);
+        waiting ? (void) knobs[(size_t) i].getProperties().set ("learn", true) : (void) knobs[(size_t) i].getProperties().remove ("learn");
+    }
+    /** An action's name, with its controller or note, or the LEARN prompt, as < and > have. */
+    void labelAction (int a, int cc, int note, bool waiting)
+    {
+        actions[(size_t) a].setButtonText (juce::String (loopActionNames[a]) + (waiting ? " ?" : cc >= 0 ? " cc" + juce::String (cc) : note >= 0 ? " n" + juce::String (note) : ""));
+    }
+    /** What LOOP is doing now (the engine's status). */
+    void show (const Instrument& in)
+    {
+        const auto& e = in.engine;
+        const auto state = (loop::State) e.loopState.load();
+        const juce::String splice = "  splice " + juce::String (e.loopSplice.load()) + " of " + juce::String (e.loopSplices.load());
+        juce::String text = state == loop::State::capturing ? "CAPTURING  " + juce::String (e.loopSeconds.load(), 1) + " of " + juce::String ((int) loop::Loop::kSeconds) + " s"
+                          : state == loop::State::playing ? "PLAYING" + splice
+                          : state == loop::State::stopped ? "STOPPED" + splice
+                          : juce::String ("EMPTY") + (e.loopEmptied.load() ? "  emptied: the sample rate changed" : "");
+        if (e.loopStatic.load()) text << "  with tuner static";
+        status.setText (text, juce::dontSendNotification);
+        if (actions[kLoopCapture].getToggleState() != (state == loop::State::capturing) || actions[kLoopPlay].getToggleState() != (state == loop::State::playing))
+        {
+            actions[kLoopCapture].setToggleState (state == loop::State::capturing, juce::dontSendNotification);
+            actions[kLoopPlay].setToggleState (state == loop::State::playing, juce::dontSendNotification);
+            repaint();
+        }
+    }
+    void paint (juce::Graphics& g) override
+    {
+        g.setColour (kPanel);
+        g.fillRoundedRectangle (getLocalBounds().toFloat(), 6.0f);
+        g.setColour (kLoop.withAlpha (actions[kLoopCapture].getToggleState() || actions[kLoopPlay].getToggleState() ? 0.9f : 0.3f));
+        g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 6.0f, 1.0f);
+    }
+    void resized() override
+    {
+        auto area = getLocalBounds().reduced (8, 6);
+        auto side = area.removeFromLeft (84);
+        actions[kLoopCapture].setBounds (side.removeFromTop (side.getHeight() / 2).reduced (0, 3));
+        actions[kLoopPlay].setBounds (side.reduced (0, 3));
+        area.removeFromLeft (8);
+        for (int i = 0; i < kNumLoopParams; ++i)
+        {
+            auto cell = area.removeFromLeft (60);
+            names[(size_t) i].setBounds (cell.removeFromBottom (28));
+            knobs[(size_t) i].setBounds (cell);
+        }
+        area.removeFromLeft (12);
+        auto row = area.removeFromTop (area.getHeight() / 2);
+        for (const int a : { (int) kLoopMark, (int) kLoopNext, (int) kLoopClear })
+        {
+            actions[(size_t) a].setBounds (row.removeFromLeft (90).reduced (0, 3));
+            row.removeFromLeft (6);
+        }
+        status.setBounds (area);
     }
 };
 

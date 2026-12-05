@@ -580,7 +580,7 @@ private:
 class WildbandEditor final : public juce::AudioProcessorEditor, private juce::Timer
 {
 public:
-    static constexpr int kWidth = 980, kHeight = 838;      // the standalone's default window
+    static constexpr int kWidth = 980, kHeight = 926;      // the standalone's default window
 
     explicit WildbandEditor (WildbandProcessor& p) : AudioProcessorEditor (p), owner (p)
     {
@@ -618,7 +618,7 @@ public:
         modes[2].setTooltip ("An ordinary resonant filter and feedback delay on the same knobs, for comparison (not saved, not automatable)");
 
         learn.setButtonText ("MIDI LEARN");
-        learn.setTooltip ("Then touch a knob, < >, or a station, and move a control on your MIDI controller (the host sends this track's MIDI to WILDBAND)");
+        learn.setTooltip ("Then touch a knob, < >, a station or a LOOP action, and move a control on your MIDI controller (the host sends this track's MIDI to WILDBAND)");
         learn.onClick = [this] { if (! learn.getToggleState()) owner.instrument.learnTarget = -1; };
 
         for (int i = 0; i < kNumModels; ++i) models.addItem (juce::String (modelNames[i]).toUpperCase(), i + 1);
@@ -682,8 +682,20 @@ public:
         korupt.original.onClick = [this] { owner.instrument.koruptOriginal = korupt.original.getToggleState(); };
         for (int i = 0; i < kNumKoruptChoices; ++i)
             korupt.choices[(size_t) i].onChange = [this, i] { owner.choose (owner.instrument.koruptChoices[(size_t) i], korupt.choices[(size_t) i].getSelectedId() - 1); };
+        // LOOP (LI-07): its knobs through their host parameters; an action is a press, straight to the instrument (never a
+        // parameter), or in MIDI LEARN the action is armed instead, as < > and the stations are
+        for (int i = 0; i < kNumLoopParams; ++i)
+        {
+            loop.knobs[(size_t) i].onDragStart = [this, i] { if (learn.getToggleState()) owner.instrument.learnTarget = Instrument::kLoopTarget + i; };
+            loopAttachments[(size_t) i] = std::make_unique<juce::SliderParameterAttachment> (owner.loopParameter (i), loop.knobs[(size_t) i]);
+        }
+        loop.onAction = [this] (int a)
+        {
+            if (learn.getToggleState()) { owner.instrument.learnTarget = Instrument::kLoopActionTarget + a; return flash ("Now press the button, pad or key on your controller for this."); }
+            owner.instrument.loopActions[(size_t) a].fetch_add (1);
+        };
 
-        for (auto* c : std::initializer_list<juce::Component*> { &learn, &models, &panicButton, &localButton, &dialView, &status, &hint, &patch, &title, &receive, &receiveLearn, &receiveMapping, &absent, &korupt, &room })
+        for (auto* c : std::initializer_list<juce::Component*> { &learn, &models, &panicButton, &localButton, &dialView, &status, &hint, &patch, &title, &receive, &receiveLearn, &receiveMapping, &absent, &loop, &korupt, &room })
             addAndMakeVisible (c);
         title.setText ("WILDBAND  " WILDBAND_BUILD_SHORT, juce::dontSendNotification);
         title.setTooltip ("Build " WILDBAND_BUILD_COMMIT ". Prototype interface (docs/p1/PLUGIN-UI.md), not the instrument's design.");
@@ -802,6 +814,8 @@ private:
         learn.setBounds (buttons.removeFromLeft (115));
 
         area.removeFromTop (8);
+        loop.setBounds (area.removeFromTop (ui::LoopPanel::kHeight));      // LOOP before KORUPT, as in the signal (LD3)
+        area.removeFromTop (8);
         korupt.setBounds (area.removeFromTop (ui::KoruptPanel::kHeight));
         area.removeFromTop (8);
         room.setBounds (area.removeFromTop (110));
@@ -877,6 +891,20 @@ private:
             korupt.label (i, cc, in.learnTarget.load() == Instrument::kKoruptTarget + i);
         }
         korupt.show (in);      // a restored state, and PANIC (ORIGINAL), change it
+        for (int i = 0; i < kNumLoopParams; ++i)
+        {
+            int cc = -1;
+            for (int n = 0; n < 128; ++n) if (in.ccMap[(size_t) n].load() == Instrument::kLoopTarget + i) cc = n;
+            loop.label (i, cc, in.learnTarget.load() == Instrument::kLoopTarget + i);
+        }
+        for (int a = 0; a < kNumLoopActions; ++a)
+        {
+            const int target = Instrument::kLoopActionTarget + a;
+            int cc = -1, note = -1;
+            for (int n = 0; n < 128; ++n) { if (in.ccMap[(size_t) n].load() == target) cc = n; if (in.noteMap[(size_t) n].load() == target) note = n; }
+            loop.labelAction (a, cc, note, in.learnTarget.load() == target);
+        }
+        loop.show (in);
         if (const int v = owner.midiMapVersion(); v != mapSeen) { mapSeen = v; learn.setToggleState (false, juce::dontSendNotification); }   // a mapping was learnt, or a state restored
 
         const int tuned = owner.tunedStation(), under = currentStation();
@@ -916,10 +944,10 @@ private:
         if (juce::Time::getMillisecondCounter() > flashUntil)
         {
             juce::String h;
-            if (learn.getToggleState()) h = "Touch a knob, < >, or a station, then move a control on your MIDI controller.";
+            if (learn.getToggleState()) h = "Touch a knob, < >, a station or a LOOP action, then move a control on your MIDI controller.";
             else if (patch.graph.cableInto (kResAudioIn) < 0) h = "Nothing is patched into RESONATOR IN: drag a cable from an AUDIO output.";
             else if (patch.graph.cableInto (kResAudioIn) == kLocalAudioOut) h = in.localHeld() ? "PANIC holds LOCAL: press LOCAL to restart it." : "LOCAL is playing. It is not live radio.";
-            else h = "Prototype interface. The ten knobs, MODEL, KORUPT's five and ROOM's nine are host parameters; MIC's sockets are neutral in the plug-in.";
+            else h = "Prototype interface. The ten knobs, MODEL, LOOP's, KORUPT's and ROOM's knobs are host parameters; MIC's sockets are neutral in the plug-in.";
             hint.setText (h, juce::dontSendNotification);
         }
     }
@@ -930,6 +958,8 @@ private:
     std::array<juce::Slider, kNumParams> knobs;
     std::array<juce::Label, kNumParams> names;
     std::array<std::unique_ptr<juce::SliderParameterAttachment>, kNumParams> attachments;     // after the knobs: destroyed first
+    ui::LoopPanel loop;
+    std::array<std::unique_ptr<juce::SliderParameterAttachment>, kNumLoopParams> loopAttachments;        // after the panel: destroyed first
     ui::KoruptPanel korupt;
     std::array<std::unique_ptr<juce::SliderParameterAttachment>, kNumKoruptParams> koruptAttachments;    // after the panel: destroyed first
     ui::RoomPanel room;

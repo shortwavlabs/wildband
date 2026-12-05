@@ -37,7 +37,7 @@ juce::String statusLogPath; // --log=FILE (test aid): one status line every 5 s
  #define WILDBAND_PROFILE "integration"
 #endif
 juce::String settingsProfile = WILDBAND_PROFILE;
-constexpr int kDefaultHeight = 838, kMinHeight = 798;     // of the window's content
+constexpr int kDefaultHeight = 926, kMinHeight = 886;     // of the window's content (LOOP's panel: LI-07)
 bool navTest = false;       // --nav-test (test aid): NEXT at 12 s, five quick NEXTs at 22 s, PREVIOUS at 32 s
 bool switchTest = false;    // --switch-test (test aid): move the output to the built-in speakers and back while playing
 
@@ -137,6 +137,22 @@ public:
         for (int i = 0; i < kNumKoruptChoices; ++i)
             korupt.choices[(size_t) i].onChange = [this, i] { instrument.koruptChoices[(size_t) i] = korupt.choices[(size_t) i].getSelectedId() - 1; settingsDirty = true; };
         korupt.show (instrument);
+        // LOOP (docs/p1/LOOP.md, LI-07): the same panel as the plug-ins', bound to the instrument. An action is a press, or in
+        // MIDI LEARN it is armed instead; nothing of LOOP but its five knobs is ever saved
+        for (int i = 0; i < kNumLoopParams; ++i)
+        {
+            auto& k = loop.knobs[(size_t) i];
+            k.setRange (0.0, 1.0);
+            k.setDoubleClickReturnValue (true, (double) loopParamDefaults[i]);
+            k.setValue (instrument.loopKnobs[(size_t) i].load(), juce::dontSendNotification);
+            k.onValueChange = [this, i] { instrument.loopKnobs[(size_t) i] = (float) loop.knobs[(size_t) i].getValue(); settingsDirty = true; };
+            k.onDragStart = [this, i] { if (learn.getToggleState()) instrument.learnTarget = Instrument::kLoopTarget + i; };
+        }
+        loop.onAction = [this] (int a)
+        {
+            if (learn.getToggleState()) { instrument.learnTarget = Instrument::kLoopActionTarget + a; return flash ("Now press the button or pad on your controller for this."); }
+            instrument.loopActions[(size_t) a].fetch_add (1);
+        };
         roomButton.onClick = [this] { setRoom (roomButton.getToggleState()); };
         learn.setButtonText ("MIDI LEARN");
         learn.onClick = [this] { if (! learn.getToggleState()) instrument.learnTarget = -1; };
@@ -185,7 +201,7 @@ public:
         setUrl.onClick = [this] { applyUrl(); };
         urlEditor.onReturnKey = [this] { applyUrl(); };
         urlEditor.setTextToShowWhenEmpty ("stream address (http/https, MP3 or AAC)", kText.withAlpha (0.4f));
-        for (auto* c : std::initializer_list<juce::Component*> { &roomButton, &learn, &audioButton, &panicButton, &localButton, &receiveButton, &receiveLearn, &receiveMapping, &setUrl, &urlEditor, &dialView, &status, &hint, &patch, &title, &korupt, &room })
+        for (auto* c : std::initializer_list<juce::Component*> { &roomButton, &learn, &audioButton, &panicButton, &localButton, &receiveButton, &receiveLearn, &receiveMapping, &setUrl, &urlEditor, &dialView, &status, &hint, &patch, &title, &loop, &korupt, &room })
             addAndMakeVisible (c);
         title.setText ("WILDBAND  P0", juce::dontSendNotification);
         title.setTooltip ("Build " WILDBAND_BUILD_COMMIT "\nSettings profile: " + settingsProfile + "  (WILDBAND-" + settingsProfile + ".settings)");
@@ -328,6 +344,8 @@ public:
         learn.setBounds (buttons.removeFromLeft (115));
 
         area.removeFromTop (8);
+        loop.setBounds (area.removeFromTop (LoopPanel::kHeight));      // LOOP before KORUPT, as in the signal (LD3)
+        area.removeFromTop (8);
         korupt.setBounds (area.removeFromTop (KoruptPanel::kHeight));
         area.removeFromTop (8);
         room.setBounds (area.removeFromTop (110));
@@ -413,6 +431,23 @@ private:
             korupt.label (i, cc, instrument.learnTarget.load() == Instrument::kKoruptTarget + i);
         }
         korupt.show (instrument);      // settings, and PANIC (ORIGINAL), change it
+        for (int i = 0; i < kNumLoopParams; ++i)      // LOOP's five: MIDI moves them too
+        {
+            auto& k = loop.knobs[(size_t) i];
+            const float v = instrument.loopKnobs[(size_t) i].load();
+            if (! k.isMouseButtonDown() && std::abs ((float) k.getValue() - v) > 1.0e-4f) { k.setValue (v, juce::dontSendNotification); settingsDirty = true; }
+            int cc = -1;
+            for (int n = 0; n < 128; ++n) if (instrument.ccMap[(size_t) n].load() == Instrument::kLoopTarget + i) cc = n;
+            loop.label (i, cc, instrument.learnTarget.load() == Instrument::kLoopTarget + i);
+        }
+        for (int a = 0; a < kNumLoopActions; ++a)
+        {
+            const int target = Instrument::kLoopActionTarget + a;
+            int cc = -1, note = -1;
+            for (int n = 0; n < 128; ++n) { if (instrument.ccMap[(size_t) n].load() == target) cc = n; if (instrument.noteMap[(size_t) n].load() == target) note = n; }
+            loop.labelAction (a, cc, note, instrument.learnTarget.load() == target);
+        }
+        loop.show (instrument);
 
         // TUNE: the knob lands in a station's arc; once it has rested there for a moment, that station is fetched.
         const auto d = dial (instrument.params[kTune].load(), kNumStations);
@@ -755,6 +790,18 @@ private:
         }
         for (int i = 0; i < kNumKoruptChoices; ++i) instrument.koruptChoices[(size_t) i] = std::max (0, savedMidiNumber (p.getValue (koruptChoiceIds[i]), koruptChoiceCounts[i] - 1));
         instrument.koruptOriginal = false;
+        // LOOP (LI-06, LI-08): its five as `param` and `cc` + their IDs; its actions' controllers and notes as `cc` and `note` + their
+        // IDs, read strictly. Absent (older settings): its defaults, nothing mapped. What it captured is never saved: it starts EMPTY
+        for (int i = 0; i < kNumLoopParams; ++i)
+        {
+            instrument.loopKnobs[(size_t) i] = clamp01 ((float) p.getDoubleValue (juce::String ("param") + loopParamIds[i], loopParamDefaults[i]));
+            if (const int cc = savedMidiNumber (p.getValue (juce::String ("cc") + loopParamIds[i]), 127, true); cc >= 0) instrument.ccMap[(size_t) cc] = (int8_t) (Instrument::kLoopTarget + i);
+        }
+        for (int a = 0; a < kNumLoopActions; ++a)
+        {
+            if (const int cc = savedMidiNumber (p.getValue (juce::String ("cc") + loopActionIds[a]), 127, true); cc >= 0) instrument.ccMap[(size_t) cc] = (int8_t) (Instrument::kLoopActionTarget + a);
+            if (const int note = savedMidiNumber (p.getValue (juce::String ("note") + loopActionIds[a]), 127); note >= 0) instrument.noteMap[(size_t) note] = (int8_t) (Instrument::kLoopActionTarget + a);
+        }
         for (int target = kNumParams; target < Instrument::kSpaceTarget; ++target)
         {
             if (const int cc = savedMidiNumber (p.getValue ("ccAction" + juce::String (target - kNumParams)), 127, true); cc >= 0) instrument.ccMap[(size_t) cc] = (int8_t) target;
@@ -807,6 +854,20 @@ private:
             p.setValue (juce::String ("cc") + koruptParamIds[i], cc);
         }
         for (int i = 0; i < kNumKoruptChoices; ++i) p.setValue (koruptChoiceIds[i], choiceOr (0, instrument.koruptChoices[(size_t) i].load(), koruptChoiceCounts[i]));
+        for (int i = 0; i < kNumLoopParams; ++i)
+        {
+            p.setValue (juce::String ("param") + loopParamIds[i], (double) instrument.loopKnobs[(size_t) i].load());
+            int cc = -1;
+            for (int n = 0; n < 128; ++n) if (instrument.ccMap[(size_t) n].load() == Instrument::kLoopTarget + i) cc = n;
+            p.setValue (juce::String ("cc") + loopParamIds[i], cc);
+        }
+        for (int a = 0; a < kNumLoopActions; ++a)
+        {
+            int cc = -1, note = -1;
+            for (int n = 0; n < 128; ++n) { if (instrument.ccMap[(size_t) n].load() == Instrument::kLoopActionTarget + a) cc = n; if (instrument.noteMap[(size_t) n].load() == Instrument::kLoopActionTarget + a) note = n; }
+            p.setValue (juce::String ("cc") + loopActionIds[a], cc);
+            p.setValue (juce::String ("note") + loopActionIds[a], note);
+        }
         for (int target = kNumParams; target < Instrument::kSpaceTarget; ++target)
         {
             int cc = -1, note = -1;
@@ -931,6 +992,7 @@ private:
     juce::Label title, status, hint, depthRoute;
     juce::Slider depth;
     StationDial dialView;
+    LoopPanel loop;
     KoruptPanel korupt;
     RoomPanel room;
     PatchBay patch;

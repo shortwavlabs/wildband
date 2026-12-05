@@ -126,7 +126,7 @@ int main (int argc, char** argv)
 
     // ---- UI-01: size, every control there, nothing on top of anything, and rendered
     std::printf ("UI-01 the interface\n");
-    check (e->getWidth() == 980 && e->getHeight() == 838, "the editor is " + juce::String (e->getWidth()) + " x " + juce::String (e->getHeight()) + " (980 x 838, the standalone's, with KORUPT's panel: KR-12)");
+    check (e->getWidth() == 980 && e->getHeight() == 926, "the editor is " + juce::String (e->getWidth()) + " x " + juce::String (e->getHeight()) + " (980 x 926, the standalone's, with LOOP's panel: LI-07)");
     std::vector<std::pair<juce::String, juce::Component*>> controls = {
         { "title", &e->title }, { "status", &e->status }, { "MODEL", &e->models }, { "PANIC", &e->panicButton }, { "LOCAL", &e->localButton }, { "DISSOLVE", &e->places }, { "FEEDBACK mode", &e->feedbackModes },
         { "DRIFT mode", &e->driftModes }, { "<", &e->nav[0] }, { "dial", &e->dialView }, { ">", &e->nav[1] }, { "RECEIVE", &e->receive }, { "RECEIVE LEARN", &e->receiveLearn },
@@ -142,6 +142,10 @@ int main (int argc, char** argv)
     controls.push_back ({ "KORUPT ORIGINAL", &e->korupt.original });
     for (int i = 0; i < kNumKoruptParams; ++i) { controls.push_back ({ juce::String ("KORUPT ") + koruptParamNames[i] + " knob", &e->korupt.knobs[(size_t) i] }); controls.push_back ({ juce::String ("KORUPT ") + koruptParamNames[i] + " name", &e->korupt.names[(size_t) i] }); }
     for (int i = 0; i < kNumKoruptChoices; ++i) controls.push_back ({ juce::String ("KORUPT ") + koruptChoiceTitles[i], &e->korupt.choices[(size_t) i] });
+    controls.push_back ({ "LOOP section", &e->loop });      // LI-07 (docs/p1/LOOP.md): its five actions, five knobs and status, inside its own section
+    for (int a = 0; a < kNumLoopActions; ++a) controls.push_back ({ juce::String ("LOOP ") + loopActionNames[a], &e->loop.actions[(size_t) a] });
+    for (int i = 0; i < kNumLoopParams; ++i) { controls.push_back ({ juce::String ("LOOP ") + loopParamNames[i] + " knob", &e->loop.knobs[(size_t) i] }); controls.push_back ({ juce::String ("LOOP ") + loopParamNames[i] + " name", &e->loop.names[(size_t) i] }); }
+    controls.push_back ({ "LOOP status", &e->loop.status });
     auto area = [&] (juce::Component* c) { return e->getLocalArea (c->getParentComponent(), c->getBounds()); };     // in the editor's coordinates
     int missing = 0, outside = 0, overlaps = 0;
     juce::String which;
@@ -261,6 +265,37 @@ int main (int argc, char** argv)
         check (on && original && std::abs (after - before) > 0.05f && chosen && panicked && p.instrument.koruptOn.load() == 0,
                "KR-12 KORUPT on by mouse (the host told), VINTAGE on, RATE's knob moves its host parameter " + juce::String (before, 3) + " to " + juce::String (after, 3)
                + ", SUB /4 chosen; PANIC turns VINTAGE off, as the panel shows, and leaves KORUPT on; KORUPT off again (" + juce::String ((int) on) + juce::String ((int) original) + juce::String ((int) chosen) + juce::String ((int) panicked) + ")");
+    }
+    {   // LI-07 (docs/p1/LOOP.md): the five actions and a knob by mouse, through the processor; in MIDI LEARN an action is armed, not pressed; the status is shown
+        auto counts = [&] { juce::String s; for (auto& a : p.instrument.loopActions) s << a.load() << " "; return s; };
+        const bool empty = e->loop.status.getText().startsWith ("EMPTY");
+        int pressed = 0;
+        for (int a = 0; a < kNumLoopActions; ++a)
+        {
+            const int before = p.instrument.loopActions[(size_t) a].load();
+            mouse.click (mouse.at (e->loop.actions[(size_t) a]));
+            pressed += p.instrument.loopActions[(size_t) a].load() == before + 1;
+        }
+        const float before = p.loopParameter (kLoopSpeed).get();
+        mouse.stroke (mouse.at (e->loop.knobs[kLoopSpeed]), mouse.at (e->loop.knobs[kLoopSpeed]) + juce::Point<float> (0, -60));
+        const float after = p.loopParameter (kLoopSpeed).get();
+        mouse.click (mouse.at (e->learn));
+        const auto was = counts();
+        mouse.click (mouse.at (e->loop.actions[kLoopCapture]));
+        const bool armed = p.instrument.learnTarget.load() == Instrument::kLoopActionTarget + kLoopCapture && counts() == was && e->loop.actions[kLoopCapture].getButtonText().endsWith ("?");
+        juce::MidiBuffer m;
+        m.addEvent (juce::MidiMessage::controllerEvent (1, 31, 64), 0);
+        juce::AudioBuffer<float> b (2, 512);
+        p.prepareToPlay (48000.0, 512);
+        p.processBlock (b, m);
+        pump (300);
+        const bool learnt = p.instrument.ccMap[31].load() == Instrument::kLoopActionTarget + kLoopCapture && ! e->learn.getToggleState() && e->loop.actions[kLoopCapture].getButtonText().contains ("cc31");
+        snap (*e, "1d-loop.png");
+        p.loopParameter (kLoopSpeed).setValueNotifyingHost (loopParamDefaults[kLoopSpeed]);
+        p.instrument.unmap (Instrument::kLoopActionTarget + kLoopCapture);
+        check (empty && pressed == kNumLoopActions && std::abs (after - before) > 0.05f && armed && learnt,
+               "LI-07 LOOP's status says EMPTY; CAPTURE, PLAY, MARK, NEXT and CLEAR by mouse each press once (" + juce::String (pressed) + "); SPEED's knob moves its host parameter " + juce::String (before, 3) + " to " + juce::String (after, 3)
+               + "; in MIDI LEARN, CAPTURE is armed, not pressed, then CC 31 is mapped to it and shown (\"" + e->loop.actions[kLoopCapture].getButtonText() + "\")");
     }
     {
         mouse.click (mouse.at (e->learn));

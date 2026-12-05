@@ -4,6 +4,7 @@
 // RP-12, the standalone: settings saved before Rings became the resonator (tests/fixtures/pre-rings-state/standalone.settings) load with every field.
 // SRT-01 to SRT-08 (docs/p1/STANDALONE-RECEIVE.md): RECEIVE in the standalone, against a listener on 127.0.0.1 that sees each connection.
 // KR-07 to KR-09 (docs/p1/KORUPT.md): KORUPT's settings, migration, the original never saved, and its MIDI targets.
+// LI-06, LI-08, LP-13 (docs/p1/LOOP.md): LOOP's knobs and MIDI targets in the settings, and no audio in them.
 // The real MainComponent, never shown and muted (so it never saves), on a settings profile of its own that is written and removed here.
 //   wildband_settings_check /path/standalone.settings          (built with -fno-access-control: it reads the app's own members)
 #include <juce_audio_utils/juce_audio_utils.h>
@@ -256,6 +257,8 @@ static void standaloneReceive (const juce::File& path, const juce::File& fixture
     path.deleteFile();
 }
 
+static std::vector<float> pattern;      // LP-13: captured frames, as the reel holds them
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
@@ -367,6 +370,11 @@ int main (int argc, char** argv)
                 for (int q = 0; q < kNumKoruptChoices; ++q) wrong += i.koruptChoices[(size_t) q].load() != 0 || m.korupt.choices[(size_t) q].getSelectedId() != 1;
                 check (wrong == 0, who + "KR-07 KORUPT off, its five at their defaults, every choice the first, the original off, as its panel shows (" + juce::String (wrong) + " wrong)");
             }
+            {   // LI-06: settings from before LOOP open with its five at their defaults, and LOOP EMPTY
+                int wrong = 0;
+                for (int q = 0; q < kNumLoopParams; ++q) wrong += ! juce::exactlyEqual (i.loopKnobs[(size_t) q].load(), loopParamDefaults[q]) || std::abs (m.loop.knobs[(size_t) q].getValue() - loopParamDefaults[q]) > 1.0e-6;
+                check (wrong == 0 && i.engine.loopState.load() == (int) loop::State::empty, who + "LI-06 LOOP's five at their defaults, as its panel shows, and LOOP EMPTY (" + juce::String (wrong) + " wrong)");
+            }
             {   // cross-format: the standalone plays the engine's own samples, with the centre, the loop and STRIKE's response that are played, whatever a LAB had saved
                 auto& instrument = m.instrument;
                 instrument.prepareForHost (48000.0, 256);
@@ -433,6 +441,34 @@ int main (int argc, char** argv)
                 m.korupt.original.setToggleState (true, juce::dontSendNotification);
                 m.korupt.original.onClick();
                 m.instrument.ccMap[45] = (int8_t) (Instrument::kKoruptTarget + kKoruptSquare);
+                {   // LOOP (LI-06, LI-08, LP-13): SPEED operated, controllers on SCAN and CAPTURE, a note on PLAY; a capture made by the panel's CAPTURE, never saved
+                    const bool was = m.settingsDirty;
+                    m.settingsDirty = false;
+                    m.loop.knobs[kLoopSpeed].setValue (0.9, juce::sendNotificationSync);
+                    check (m.settingsDirty && juce::exactlyEqual (m.instrument.loopKnobs[kLoopSpeed].load(), 0.9f), "LI-06 a LOOP knob acts on the instrument and marks the settings for saving");
+                    m.settingsDirty = was;
+                    m.loop.knobs[kLoopSpeed].setValue (0.75, juce::sendNotificationSync);      // unity, for the capture below
+                    m.instrument.ccMap[46] = (int8_t) (Instrument::kLoopTarget + kLoopScan);
+                    m.instrument.ccMap[47] = (int8_t) (Instrument::kLoopActionTarget + kLoopCapture);
+                    m.instrument.noteMap[73] = (int8_t) (Instrument::kLoopActionTarget + kLoopPlay);
+                    auto& in = m.instrument;
+                    in.prepareForHost (48000.0, 256);
+                    std::vector<float> l (256), r (256);
+                    float* out[2] = { l.data(), r.data() };
+                    auto render = [&] (int blocks) { for (int b = 0; b < blocks; ++b) in.renderForHost (out, 2, 256); };
+                    render (2);
+                    m.loop.actions[kLoopCapture].onClick();
+                    render (100);
+                    m.loop.actions[kLoopCapture].onClick();
+                    render (2);
+                    m.timerCallback();
+                    const auto& reel = in.engine.looper().reel();
+                    const size_t frames = in.engine.looper().capturedFrames();
+                    pattern.clear();
+                    for (size_t q = frames / 2; q < frames / 2 + 8; ++q) { float a = 0, c = 0; reel.read (q, a, c); pattern.push_back (a); pattern.push_back (c); }
+                    check (frames > 20000 && in.engine.loopState.load() == (int) loop::State::playing && m.loop.status.getText().startsWith ("PLAYING"),
+                           "LP-13 the panel's CAPTURE, twice: " + juce::String ((int) frames) + " frames captured, PLAYING, as its status shows (\"" + m.loop.status.getText() + "\")");
+                }
                 check (m.settingsDirty && m.instrument.koruptOn.load() == 1 && juce::exactlyEqual (m.instrument.korupt[kKoruptRate].load(), 0.9f) && m.instrument.koruptChoices[kKoruptOscProgram].load() == 3
                        && m.instrument.koruptChoices[kKoruptMode].load() == 1 && m.instrument.koruptOriginal.load(), "KR-07 KORUPT's switch, knobs and choices act on the instrument and mark the settings for saving; VINTAGE acts");
                 const_cast<bool&> (m.transient) = false;
@@ -442,6 +478,14 @@ int main (int argc, char** argv)
                 check (saved.contains ("name=\"korupt\" val=\"1\"") && saved.contains ("name=\"paramkorupt.rate\"") && saved.contains ("name=\"cckorupt.square\" val=\"45\"")
                        && saved.contains ("name=\"korupt.oscProgram\" val=\"3\"") && saved.contains ("name=\"korupt.mode\" val=\"1\"") && ! saved.containsIgnoreCase ("original") && ! saved.containsIgnoreCase ("vintage"),
                        "KR-07, KR-09 the settings name KORUPT, its knobs and their controllers by ID, and its choices; KR-08 nothing names the original (VINTAGE)");
+                check (saved.contains ("name=\"paramloop.speed\" val=\"0.75\"") && saved.contains ("name=\"ccloop.scan\" val=\"46\"") && saved.contains ("name=\"ccloop.capture\" val=\"47\"")
+                       && saved.contains ("name=\"noteloop.play\" val=\"73\""), "LI-06, LI-08 the settings name LOOP's knobs, their controllers and its actions' controllers and notes by ID");
+                juce::MemoryBlock bytes;
+                path.loadFileAsData (bytes);
+                const auto* data = static_cast<const char*> (bytes.getData());
+                const auto* want = reinterpret_cast<const char*> (pattern.data());
+                const bool found = pattern.empty() || std::search (data, data + bytes.getSize(), want, want + pattern.size() * sizeof (float)) != data + bytes.getSize();
+                check (! found && ! saved.containsIgnoreCase ("reel") && ! saved.containsIgnoreCase ("splice"), "LP-13 the settings file (" + juce::String ((int) bytes.getSize()) + " bytes) holds none of the captured frames, and nothing of LOOP's state");
             }
             check (m.instrument.dissolve.load() == 3 && m.instrument.decay.load() == 1 && m.instrument.drift.load() == 1, round == 0 ? "the selectors act on the instrument" : "and are there again when it opens");
             if (round == 1)
@@ -453,13 +497,19 @@ int main (int argc, char** argv)
                        && m.korupt.choices[kKoruptMode].getSelectedId() == 2 && m.instrument.ccMap[45].load() == Instrument::kKoruptTarget + kKoruptSquare
                        && ! m.instrument.koruptOriginal.load() && ! m.korupt.original.getToggleState(),
                        "KR-07, KR-09 and KORUPT on, RATE at 0.9, OSC x4, VIBRATO and CC 45 on SQUARE are there again, as its panel shows; KR-08 VINTAGE (the original) is off");
+            if (round == 1)
+                check (juce::exactlyEqual (m.instrument.loopKnobs[kLoopSpeed].load(), 0.75f) && std::abs (m.loop.knobs[kLoopSpeed].getValue() - 0.75) < 1.0e-6 && m.instrument.ccMap[46].load() == Instrument::kLoopTarget + kLoopScan
+                       && m.instrument.ccMap[47].load() == Instrument::kLoopActionTarget + kLoopCapture && m.instrument.noteMap[73].load() == Instrument::kLoopActionTarget + kLoopPlay
+                       && m.instrument.engine.loopState.load() == (int) loop::State::empty,
+                       "LI-06, LI-08 and LOOP's SPEED, CC 46 on SCAN, CC 47 on CAPTURE and note 73 on PLAY are there again; the loop is not (EMPTY)");
         }
         path.deleteFile();
     }
     {   // KR-07: nonsense reads as KORUPT off and defaults, never a guess
         juce::String text = empty.replace ("<PROPERTIES/>", "<PROPERTIES>\n</PROPERTIES>");
         for (const auto& [key, value] : { std::pair<const char*, const char*> { "korupt", "2" }, { "paramkorupt.level", "-3" }, { "paramkorupt.rate", "nan" }, { "korupt.oscProgram", "8" },
-                                          { "korupt.oscRoot", "01" }, { "korupt.subProgram", "x" }, { "korupt.mode", "-1" }, { "cckorupt.rate", "120" }, { "cckorupt.sub", "7" } })
+                                          { "korupt.oscRoot", "01" }, { "korupt.subProgram", "x" }, { "korupt.mode", "-1" }, { "cckorupt.rate", "120" }, { "cckorupt.sub", "7" },
+                                          { "paramloop.level", "-3" }, { "paramloop.speed", "nan" }, { "ccloop.capture", "120" }, { "ccloop.play", "07" }, { "noteloop.level", "60" }, { "noteloop.mark", "x" } })
             text = text.replace ("</PROPERTIES>", juce::String ("  <VALUE name=\"") + key + "\" val=\"" + value + "\"/>\n</PROPERTIES>");
         path.replaceWithText (text);
         {
@@ -471,7 +521,9 @@ int main (int argc, char** argv)
                         || i.korupt[kKoruptRate].load() < 0.0f || i.korupt[kKoruptRate].load() > 1.0f;
             for (int q = 0; q < kNumKoruptChoices; ++q) wrong += i.koruptChoices[(size_t) q].load() != 0;
             for (int q = 0; q < 128; ++q) wrong += i.ccMap[(size_t) q].load() >= Instrument::kKoruptTarget;
-            check (wrong == 0, "KR-07 nonsense settings (korupt 2, level -3, rate nan, choices 8, 01, x, -1, CC 120 on RATE, a name that is no ID): KORUPT off, inside 0..1, every choice the first, nothing mapped ("
+            wrong += ! juce::exactlyEqual (i.loopKnobs[kLoopLevel].load(), 0.0f) || ! std::isfinite (i.loopKnobs[kLoopSpeed].load()) || i.loopKnobs[kLoopSpeed].load() < 0.0f || i.loopKnobs[kLoopSpeed].load() > 1.0f;
+            for (int q = 0; q < 128; ++q) wrong += i.noteMap[(size_t) q].load() >= 0;
+            check (wrong == 0, "KR-07, LI-06, LI-08 nonsense settings (korupt 2, level -3, rate nan, choices 8, 01, x, -1, CC 120 on RATE and on CAPTURE, \"07\", a note on a LOOP knob, a name that is no ID): KORUPT off, inside 0..1, every choice the first, nothing mapped ("
                                    + juce::String (wrong) + " wrong)");
         }
         path.deleteFile();
