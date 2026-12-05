@@ -304,7 +304,7 @@ In the settled window 71 to 98 % of the cases are at the floor (KORUPT's two out
 | | Requirement | State |
 |---|---|---|
 | IG-1 | **RATE by mouse** in the plug-in's editor, KORUPT on | **Passed:** KR-12's third run on the sealed candidate, RATE 0.350 to 0.590 ([evidence](evidence/korupt-candidate-regression.txt)) |
-| IG-2 | **Rollback to `46a5101` with KORUPT on** (KR-13, below) | **Passed:** 18 of 18, run twice, the second as amended ([evidence](evidence/korupt-kr13-rollback.txt)) |
+| IG-2 | **Rollback to `46a5101` with KORUPT on** (KR-13, below) | **Passed, both formats:** the VST3 18 of 18 in two runs (the second as amended), then the VST3 and the AU, 25 of 25 ([evidence](evidence/korupt-kr13-rollback.txt)) |
 | IG-3 | **Standalone RECEIVE in the candidate:** every format needs an explicit RECEIVE before it connects to a stream, and LOCAL plays without it | See below |
 
 **KR-13: the rollback target opens a project saved with KORUPT on** (registered 2026-12-05, before the code). In `wildband_plugin_check older=` (beside MC-04 and RM-16), the candidate's VST3 against `46a5101`'s VST3:
@@ -331,6 +331,7 @@ In the settled window 71 to 98 % of the cases are at the floor (KORUPT's two out
 - The first run's playing line was silent (see the amendment).
 - In the second run, the older build kept the patch with LOCAL into IN and SHAPE's depth, TONE, MODEL and its format 1 map (CC 50 mapped to nothing). It dropped KORUPT and played LOCAL (peak 0.19, below the ceiling of 0.89).
 - Rolled forward, the newer build found KORUPT off at its defaults (LEVEL 0.8). **What a rollback costs:** a project saved again by `46a5101` loses KORUPT's settings. Nothing else in it changes.
+- **The AU (third run, as extended):** the same, every line, 25 of 25 with the VST3's repeated. The AU's restore is now checked, not inferred.
 
 The AU is not restored here: RQ-12 already checks its parameter order against `46a5101`. That the AU restores state as the VST3 does is **inferred** (the same plug-in code under JUCE's two wrappers), not checked.
 
@@ -380,7 +381,8 @@ The AU is not restored here: RQ-12 already checks its parameter order against `4
 
 **The comparison's results (2026-12-05).** Evidence: [korupt-ab-loudness.txt](evidence/korupt-ab-loudness.txt). Folder: `auditions/p1-korupt-ab`, with its README and SHA256SUMS.
 - **The meter** passed its check: −3.010, −23.000 and −23.066 LKFS.
-- **Every pair matched.** All 12 written pairs (6 sources, DRY and ENGINE) were within 0.1 LU on read-back (−23.00 each), with no peak lowering their target. No pair was named: the input-active differences agree with the whole-programme ones within 0.2 LU, and every peak is at least 3.8 dB below the ceiling.
+- **Every pair matched.** All 12 written pairs (6 sources, DRY and ENGINE) were within 0.1 LU on read-back (−23.00 each), with no peak lowering their target. No pair was named: the input-active differences agree with the whole-programme ones within 0.2 LU, and every peak is at least 3.8 dB below the ceiling. **That agreement is no evidence, though.** At 400 ms these fixtures are active nearly everywhere (percussion's hat every 0.27 s leaves no block inactive), so the mask excluded few blocks or none. The count was not taken.
+- **At matched loudness, the original's peaks on percussion are lower:** 3.0 dB below the corrected version's in DRY and 2.4 dB in ENGINE (raw peak plus gain, from the report). Its energy lies more between the hits, so at equal integrated loudness the corrected version's hits stand out more. Listen to that pair with this in mind. In every other pair the two peaks are within 1 dB.
 - **What the live toggle carries** (original minus corrected, as the instrument plays them; DRY, ENGINE, in LU):
 
   | source | DRY | ENGINE |
@@ -393,5 +395,5 @@ The AU is not restored here: RQ-12 already checks its parameter order against `4
   | static | −0.4 | −0.4 |
 
 - **On silence**, the corrected version is silent. The original plays at −5.9 LUFS in DRY and −14.9 in ENGINE (F3). Silence is not matched and has no file.
-- **So the +0.06 dB trim holds only on sustained material.** On percussive material the original is up to 3 dB louder, and on speech and LOCAL about 1 dB louder. This comes from the original sounding through gaps and decays where the corrected version fades. The trim is not changed (no sonic change before the audition). The guide's addendum tells the owner.
+- **The +0.06 dB trim was measured on sustained tones.** On this material it leaves differences from −0.4 to +3.1 LU: up to 3 dB on percussion and about 1 dB on speech and LOCAL, with ORIGINAL the louder. *Inferred, not measured:* the larger differences come from the original sounding through gaps and decays where the corrected version fades. That fits its lower peaks on percussion at matched loudness, but static, a sustained source, reads −0.4. The trim is not changed (no sonic change before the audition). The guide's addendum tells the owner.
 - **Not covered:** ROOM on, other KORUPT settings and real broadcasts. All sources are synthetic, and LOCAL's generator enters at the radio's input.
