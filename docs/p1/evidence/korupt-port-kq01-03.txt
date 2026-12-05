@@ -1,0 +1,64 @@
+KORUPT: KQ-01 to KQ-03 on the as-written port (docs/p1/KORUPT.md), 2026-12-04, Apple clang 21, arm64
+WILDBAND: the files as committed in 4322992 (p1/korupt)
+Original: vcv-tapestry 48517c80c8adfeb5c53b724c880807466ed10cc0 (clean) with the VCV Rack SDK 2.6.6 (mac-arm64) headers, compiled in place
+
+== KQ-03: build/wildband_korupt_tests
+KORUPT, docs/p1/KORUPT.md
+  pass  KQ-03 interval tables
+  pass  KQ-03 audio pot law
+  pass  KQ-03 input stage conditioning
+  pass  KQ-03 4024 counter bits and rising edges
+  pass  KQ-03 4017 counter pulse and reset change
+  pass  KQ-03 silence stays finite
+  pass  KQ-03 extreme parameters stay finite and bounded
+  pass  KQ-03 driven input produces voices
+  pass  KQ-03 voice mixes gate the mixed output
+  pass  KQ-03 input root choice affects the subharmonic voice
+  pass  KQ-03 tracking follows the input envelope
+65 checks, 0 failed
+
+== KQ-02: sh tests/korupt_no_rack_check.sh
+  pass  KQ-02 no product source includes a Rack or Tapestry header or names rack::
+  pass  KQ-02 RACK_SDK_DIR and TAPESTRY_DIR reach only the voice lab and the KQ-01 reference
+2 checks, 0 failed
+
+== KQ-02, negative control: a copy of the check in a scratch tree with a planted '#include "dsp/korupt-dsp.h"' in src/ and a RACK_SDK_DIR include added to the WILDBAND target
+  FAIL  KQ-02 no product source includes a Rack or Tapestry header or names rack:::
+<scratch tree>/src/Planted2.h:1:#include "dsp/korupt-dsp.h"
+  FAIL  KQ-02 RACK_SDK_DIR and TAPESTRY_DIR reach only the voice lab and the KQ-01 reference:
+296:target_include_directories(WILDBAND PRIVATE ${RACK_SDK_DIR}/include)
+2 checks, 2 failed
+
+== KQ-01: cmake -DTAPESTRY_DIR=<vcv-tapestry> -DRACK_SDK_DIR=<Rack SDK>; build/wildband_korupt_reference (-O2 -ffp-contract=off), 11.3 s
+KORUPT KQ-01: the port (corrections off) against the original, bit for bit
+  2160 runs, 135432000 samples at 44.1, 48 and 96 kHz; samples with lock > 0 in the original: 87245615; silent input with tracking > 0.5: 66699531
+  pass  KQ-01 every output and the stage's three, bit for bit: 0 of 2160 runs differ
+1 check, 0 failed
+
+== KQ-01, negative control: the same source built with -O2 and the default contraction (the original then fuses multiply-adds; the port turns contraction off itself)
+  FAIL  KQ-01 every output and the stage's three, bit for bit: 2160 of 2160 runs differ; first: grid, burst: sample 2, stage comparator: original 0.294426113, port 0.294426084
+1 check, 1 failed
+
+Afterwards the two variables were removed from build/'s cache (cmake -U), so the product's configuration is as before.
+
+== Does the product compute what KQ-01 tests? (after 4322992, same files)
+A digest of every output bit of korupt::Channel (the stage's three included) over 2 s of a sweep mixed with seeded noise,
+6 settings, at 44.1, 48 and 96 kHz, compiled with different flags (a scratch program including src/Korupt.h):
+  port, -O2                       11389b7888b491ee
+  port, -O3                       11389b7888b491ee
+  port, -O2 -ffp-contract=off     11389b7888b491ee   (the flag KQ-01 is built with)
+  port, -O3 -march=armv8.4-a      11389b7888b491ee
+  control, the pragma removed, -O2                    387d84d7c2702717
+  control, the pragma removed, -O2 -ffp-contract=off  11389b7888b491ee
+So with the file's pragma the output does not depend on these flags; without it the default contraction changes it.
+Not covered: -ffp-contract=fast and -ffast-math, which override the pragma (neither is used by this project).
+
+== The project's whole suite after the CMakeLists.txt change (cmake --build build, then ctest), at 4322992's files
+4/9 Test #4: wildband_korupt_tests ............   Passed    0.02 sec
+5/9 Test #5: korupt_no_rack ...................   Passed    0.02 sec
+6/9 Test #6: wildband_state_check .............   Passed    3.63 sec
+7/9 Test #7: build_identity ...................   Passed    3.11 sec
+8/9 Test #8: pinned_checkout ..................   Passed    0.23 sec
+9/9 Test #9: rings_manifest ...................   Passed    0.08 sec
+100% tests passed out of 9
+Total Test time (real) = 175.45 sec

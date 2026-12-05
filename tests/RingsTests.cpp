@@ -11,8 +11,9 @@ struct Tap
     std::vector<float> l48, r48, l, r;      // Rings' own output; what the converter gives the device
     const std::vector<float>* putL = nullptr; const std::vector<float>* putR = nullptr;
     size_t at = 0;
+    bool keep = false;      // KQ-12 (docs/p1/KORUPT.md): record Rings' own output in the replay too, to show the products enter after KORUPT
     static Tap*& now() { static thread_local Tap* t = nullptr; return t; }
-    static void native (float a, float b) { if (auto* t = now(); t != nullptr && t->putL == nullptr) { t->l48.push_back (a); t->r48.push_back (b); } }
+    static void native (float a, float b) { if (auto* t = now(); t != nullptr && (t->putL == nullptr || t->keep)) { t->l48.push_back (a); t->r48.push_back (b); } }
     static void device (float& a, float& b)
     {
         auto* t = now();
@@ -2060,6 +2061,11 @@ static void outputStage (bool played)      // R7: how hard the output clip works
                      rate, switching ? "the model switched each second" : "steady", (double) at[q], part (rms, 0.5), part (rms, 1), part (hot, 0.5), part (hot, 1), part (alias, 0.5), part (alias, 0.9), part (alias, 1), kModels[worst->model], worst->place, (double) worst->tone, (double) worst->pitch, (double) worst->feedback, part (twice, 1));
     }
 }
+/** KORUPT in the path, for RP-21 (docs/p1/KORUPT.md, KQ-11 and KQ-12). 0: off, as every line before KORUPT was registered. Otherwise on, corrected, where the
+    owner's KD2 puts it (on the excitation, before the resonator): at its defaults where a harness drives by default, its five knobs at 1 where it drives to its
+    maximum. The level surveys take 1 (its defaults) or 2 (its knobs at 1). */
+static int koruptMode = 0;
+static void withKorupt (Controls& c, bool maximum) { if (koruptMode == 0) return; c.korupt = 1; c.kp = koruptDefaults(); if (maximum) c.kp.fill (1.0f); }
 static std::pair<double, double> hardestClip (int staging = 0)      // { with DISSOLVE nowhere, with it anywhere }; staging 0: as when RP-21's drives were registered
 {
     struct Job { int model, dissolve, source; float tone, feedback, pitch; };
@@ -2077,6 +2083,7 @@ static std::pair<double, double> hardestClip (int staging = 0)      // { with DI
         c.staging = staging;
         c.p[kPitch] = j.pitch; c.p[kTone] = j.tone; c.p[kFeedback] = j.feedback; c.p[kLevel] = 0.1f; c.p[kStatic] = 1.0f;
         c.gap = j.source == 1 ? 1.0f : 0.0f;
+        withKorupt (c, koruptMode == 2);
         const Buf x = j.source == 0 ? noiseBuf (48000 * 4, 0.4f, 21) : j.source == 1 ? Buf (48000 * 4, 0.0f) : broadcastLike (48000 * 4, 21);
         Buf l (x.size()), r (x.size());
         for (size_t at = 0; at + 64 <= x.size(); at += 64) e.process (x.data() + at, x.data() + at, x.data() + at, l.data() + at, r.data() + at, 64, c);
@@ -2138,7 +2145,13 @@ static Buf led (Buf x, double fs) { x.insert (x.begin(), leadSamples (fs), 0.0f)
 static int roomDrive = 0;
 static int onlyRate = 0;      // the pilot (--rp21-room-pilot): one rate, for the run's cost; its lines are not results
 static const char* roomNamed() { return roomDrive == 1 ? ", ROOM at its longest decays below the stop" : roomDrive == 2 ? ", ROOM holding" : ""; }
-static const char* roomLabel (bool maximum) { return roomDrive == 0 ? "" : maximum ? roomNamed() : ", ROOM at its default drive"; }
+static const char* roomLabel (bool maximum)
+{
+    if (koruptMode == 0) return roomDrive == 0 ? "" : maximum ? roomNamed() : ", ROOM at its default drive";
+    static const char* const k[3][2] = { { ", KORUPT at its defaults", ", KORUPT's knobs at 1" }, { ", KORUPT at its defaults, ROOM at its default drive", ", KORUPT's knobs at 1, ROOM at its longest decays below the stop" },
+                                         { ", KORUPT at its defaults, ROOM at its default drive", ", KORUPT's knobs at 1, ROOM holding" } };
+    return k[roomDrive][maximum ? 1 : 0];
+}
 static std::array<float, kNumSpaceParams> roomControls (bool maximum)
 {
     auto sp = spaceDefaults();
@@ -2307,6 +2320,13 @@ static void play (Controls c, const Buf& x, size_t first, size_t last, bool tune
     }
     Tap::now() = nullptr;
 }
+/** KQ-12 (docs/p1/KORUPT.md): its premise, counted (cases where Rings' own output differs between the run and its reference: the products reached the resonator,
+    and so possibly KORUPT); connected()'s worst case (the settled window, by its margin to its limit) for M4; and M4's single case again (`onlyJob`, nothing printed). */
+struct Worst { double margin = -1.0e9; long job = -1; int at = 0, drive = 0, place = 0, played = 0; };
+static Worst connectedWorst;
+static long onlyJob = -1;
+static double onlyRelative[2] = { -400, -400 };
+static int fedBack = 0, fedChecked = 0;
 /** The engine as it is connected: Rings, DISSOLVE's place, MIX, LEVEL and the clip in one go; the reference is the same engine given Rings' output without alias and image. */
 static void connected (int place, int played)      // 1: as played. 2: and with hits in STRIKE, COUPLE and the default patch (default drive) or every radio control (maximum). 0: the configuration the gate was registered with
 {
@@ -2320,6 +2340,7 @@ static void connected (int place, int played)      // 1: as played. 2: and with 
     std::mutex lock;
     parallel (jobs.size(), [&] (size_t k)
     {
+        if (onlyJob >= 0 && (long) k != onlyJob) return;
         const auto& j = jobs[k];
         for (int at = 0; at < 5; ++at)
             for (int drive = 0; drive < 2; ++drive)
@@ -2338,10 +2359,12 @@ static void connected (int place, int played)      // 1: as played. 2: and with 
                     c.p[kLevel] = drive == 0 ? 0.5f : 1.0f; c.p[kStatic] = 1.0f; c.gap = j.which == 4 ? 1.0f : 0.0f;
                     if (played == 2) { c.p[kCouple] = drive == 0 ? paramDefaults[kCouple] : 1.0f; c.plan = RoutingPlan::fromGraph (cables (drive)); c.room = { 0.5f, 0.0f, 0.5f }; }
                     withRoom (c, drive != 0);
+                    withKorupt (c, drive != 0);
                     return c;
                 };
                 auto run = [&] (Tap& tap, Buf& l, Buf& r) { play (controls(), x, first, n, j.which == 4, played == 2, fs, tap, l, r); };
                 Tap record, replay;
+                replay.keep = koruptMode != 0;
                 Buf a[2] = { Buf (n), Buf (n) }, b[2] = { Buf (n), Buf (n) };
                 run (record, a[0], a[1]);
                 if (rates[at] == 48000) { b[0] = a[0]; b[1] = a[1]; }                 // no converter: the engine never calls the tap (checked below)
@@ -2359,11 +2382,15 @@ static void connected (int place, int played)      // 1: as played. 2: and with 
                 Onset u[2];
                 if (lead > 0.0) for (int ch = 0; ch < 2; ++ch) { o[ch] = measured (a[ch], b[ch], fs, onset (first, fs)); u[ch] = outputOnsetCase (a[ch], b[ch], fs, first); }
                 const std::lock_guard<std::mutex> g (lock);
+                if (onlyJob >= 0) { onlyRelative[drive] = std::max (relative (c[0]), relative (c[1])); continue; }
+                if (koruptMode != 0 && rates[at] != 48000) { ++fedChecked; if (replay.l48 != record.l48 || replay.r48 != record.r48) ++fedBack; }
+                if (koruptMode != 0) { const double m = std::max (relative (c[0]), relative (c[1])) - (drive == 0 ? kDefault : kMaximum); if (m > connectedWorst.margin) connectedWorst = { m, (long) k, at, drive, place, played }; }
                 if (rates[at] == 48000 && ! record.l.empty()) ++v[at][drive].failed;
                 for (int ch = 0; ch < 2; ++ch) judge (v[at][drive], c[ch], drive == 0 ? kDefault : kMaximum, std::string (where) + (ch == 0 ? ", left" : ", right"));
                 if (lead > 0.0) for (int ch = 0; ch < 2; ++ch) { judge (edge[at][drive], o[ch], drive == 0 ? kDefault : kMaximum, std::string (where) + (ch == 0 ? ", left" : ", right")); judge (out[at][drive], u[ch].transient, drive == 0 ? kDefault : kMaximum, std::string (where) + (ch == 0 ? ", left" : ", right")); if (! u[ch].silent) pre[at][drive].add (u[ch], std::string (where) + (ch == 0 ? ", left" : ", right")); }
             }
     });
+    if (onlyJob >= 0) return;
     for (int which = 0; which < (lead > 0.0 ? 3 : 1); ++which) for (int at = 0; at < 5; ++at)
         for (int drive = 0; drive < 2; ++drive)
         {
@@ -2390,7 +2417,7 @@ static double hardestWithTails (int staging)
             e.prepare (48000.0);
             const Buf x = noiseBuf (48000 * 4, 0.4f, 21);
             Buf l (x.size()), r (x.size());
-            for (size_t i = 0; i + 64 <= x.size(); i += 64) { auto c = ringsControls ((from + (int) (i / 96000)) % 3, place); c.staging = staging; c.p[kFeedback] = 1.0f; c.p[kTone] = 0.3f; c.p[kPitch] = 1.0f; c.p[kLevel] = 0.1f; e.process (x.data() + i, x.data() + i, x.data() + i, l.data() + i, r.data() + i, 64, c); }
+            for (size_t i = 0; i + 64 <= x.size(); i += 64) { auto c = ringsControls ((from + (int) (i / 96000)) % 3, place); c.staging = staging; c.p[kFeedback] = 1.0f; c.p[kTone] = 0.3f; c.p[kPitch] = 1.0f; c.p[kLevel] = 0.1f; withKorupt (c, koruptMode == 2); e.process (x.data() + i, x.data() + i, x.data() + i, l.data() + i, r.data() + i, 64, c); }
             worst = std::max (worst, db (std::max (rmsOf (l, 96000), rmsOf (r, 96000)) * 100.0));
         }
     return worst;
@@ -2412,6 +2439,7 @@ static std::pair<double, double> hardestPlayed()
         auto c = asPlayed (j.model, j.place);
         c.p[kCouple] = j.couple; c.p[kTone] = j.tone; c.p[kFeedback] = j.feedback; c.p[kPitch] = j.pitch; c.p[kLevel] = 0.1f; c.p[kStatic] = 1.0f; c.gap = j.source == 1 ? 1.0f : 0.0f;
         c.plan = RoutingPlan::fromGraph (cables (j.kind)); c.room = { 0.7f, 0.0f, 0.7f };
+        withKorupt (c, koruptMode == 2);
         const Buf& x = sources[j.source];
         Buf l (n), r (n);
         for (size_t a = 0; a + 64 <= n; a += 64) { c.room.activity = (a / 64) % 188 < 6 ? 1.0f : 0.0f; if (j.switching) c.model = (j.model + (int) (a / 48000)) % 3; e->process (&x[a], &x[a], &x[a], &l[a], &r[a], 64, c); }
@@ -2486,7 +2514,7 @@ static Case clipWorst (double level)
     return worst;
 }
 /** The engine as played, DISSOLVE at `place`, at 44.1 kHz and up, with hits and cables: silence, `sound` seconds, `tail` seconds of silence; the worse channel in each window. */
-struct Long { int model, place; float note; RingsVoice::Params p; int which, rate; float feedback; bool full; double sound = 6.0, tail = 3.0; Case settledCase { -400, -400 }, tailCase { -400, -400 }; };
+struct Long { int model, place; float note; RingsVoice::Params p; int which, rate; float feedback; bool full; double sound = 6.0, tail = 3.0; Case settledCase { -400, -400 }, tailCase { -400, -400 }; bool fedBack = false; };
 static Controls longControls (const Long& j)
 {
     auto c = asPlayed (j.model, j.place);
@@ -2494,6 +2522,7 @@ static Controls longControls (const Long& j)
     c.p[kLevel] = j.full ? 1.0f : 0.5f; c.p[kCouple] = j.full ? 1.0f : paramDefaults[kCouple];
     c.plan = RoutingPlan::fromGraph (cables (j.full ? 1 : 0)); c.room = { 0.5f, 0.0f, 0.5f };
     withRoom (c, j.full);
+    withKorupt (c, j.full);
     return c;
 }
 static void longRun (Long& j)
@@ -2510,7 +2539,9 @@ static void longRun (Long& j)
     {
         const Buf cl = cleanOf (record.l48, record.l, j.rate), cr = cleanOf (record.r48, record.r, j.rate);
         replay.putL = &cl; replay.putR = &cr;
+        replay.keep = koruptMode != 0;
         play (longControls (j), x, first, last, j.which == 4, true, fs, replay, b[0], b[1]);
+        j.fedBack = koruptMode != 0 && (replay.l48 != record.l48 || replay.r48 != record.r48);
     }
     for (int ch = 0; ch < 2; ++ch)
     {
@@ -2947,6 +2978,205 @@ static void room()
     }
     roomDrive = 0;
 }
+/** KORUPT alone, corrected, as the engine runs it (its knobs snapped): its defaults, or its five knobs at 1. */
+static Buf koruptOf (const Buf& in, float gain, double fs, bool maximum)
+{
+    korupt::Channel k;
+    k.prepare ((float) fs);
+    k.corrections = korupt::Corrections::all();
+    if (maximum) k.params.level = k.params.squareMix = k.params.oscillatorMix = k.params.subharmonicMix = k.params.rate = 1.0f;
+    k.reset();
+    Buf y (in.size());
+    for (size_t i = 0; i < in.size(); ++i) y[i] = k.process (gain * in[i]).mixed;
+    return y;
+}
+/** KQ-11 (docs/p1/KORUPT.md): Rings, the converter, and KORUPT alone, one KORUPT on each of Rings' outputs (it has one input and one output), RP-21's
+    registered set (isolated()'s: 3 models, notes 41, 60, 72, 90, 64 settings, four signals, four rates) and the amended method's three windows. Default drive:
+    Rings at half and KORUPT at its defaults; maximum: Rings normalised to -6 dBFS RMS (the most of the voice, as DISSOLVE's and ROOM's lines) and KORUPT's five
+    knobs at 1. Nothing converted reaches KORUPT in P1 (it is on the excitation); P2's patch field may put it after the resonator. `only` >= 0: that one case
+    again, its settled window's relative product returned, nothing printed (M4). */
+static double koruptAlone (long only = -1, int onlyCh = 0, int onlyAt = 0, int onlyDrive = 0)
+{
+    const auto base = settings (64);
+    std::vector<RingsVoice::Params> ps;
+    for (int model = 0; model < 3; ++model) for (float note : { 41.0f, 60.0f, 72.0f, 90.0f }) for (auto p : base) { p.model = model; p.note = note; ps.push_back (p); }
+    const int rates[] = { 44100, 88200, 96000, 192000 };
+    Verdict v[4][2], edge[4][2], out[4][2];
+    struct { double margin = -1.0e9; long k = -1; int ch = 0, at = 0, drive = 0; } worst;
+    double onlyResult = -400;
+    std::mutex lock;
+    parallel (ps.size() * 4, [&] (size_t k)
+    {
+        if (only >= 0 && (long) k != only) return;
+        const auto& p = ps[k / 4];
+        const int which = (int) (k % 4);
+        const Buf x = led (signal (which, which == 1 ? 48000 * 4 : 48000 * 2, 48000.0), 48000.0);
+        const size_t n = x.size();
+        RingsVoice voice;
+        Buf y[2] = { Buf (n), Buf (n) };
+        for (size_t i = 0; i < n; ++i) voice.process (x[i], y[0][i], y[1][i], p);
+        for (int at = 0; at < 4; ++at)
+            for (int ch = 0; ch < 2; ++ch)
+            {
+                if (onlyRate != 0 && rates[at] != onlyRate) continue;
+                if (only >= 0 && (ch != onlyCh || at != onlyAt)) continue;
+                const int to = rates[at];
+                const Buf real = convert (y[ch], 48000, to), clean = cleanOf (y[ch], real, to);
+                const size_t first = (size_t) (lead * to);
+                const double rmsNow = rmsOf (clean, first + (size_t) (0.5 * to));
+                for (int drive = 0; drive < 2; ++drive)
+                {
+                    if (only >= 0 && drive != onlyDrive) continue;
+                    const float gain = (float) (drive == 0 ? 0.5 : rmsNow > 1.0e-5 ? std::pow (10.0, -6.0 / 20.0) / rmsNow : 0.5);
+                    const Buf a = koruptOf (real, gain, to, drive != 0), b = koruptOf (clean, gain, to, drive != 0);
+                    char where[200];
+                    std::snprintf (where, sizeof where, "%s note %.0f structure %.2f brightness %.2f damping %.2f position %.2f, %s, %s", kModels[p.model], (double) p.note, (double) p.structure, (double) p.brightness, (double) p.damping, (double) p.position, kSignals[which], ch == 0 ? "left" : "right");
+                    const auto c = measured (a, b, to, settled (a.size(), first, to));
+                    const std::lock_guard<std::mutex> g (lock);
+                    if (only >= 0) { onlyResult = relative (c); continue; }
+                    const auto o = measured (a, b, to, onset (first, to));
+                    const auto u = outputOnsetCase (a, b, to, first);
+                    const double limit = drive == 0 ? kDefault : kMaximum;
+                    if (relative (c) - limit > worst.margin) { worst.margin = relative (c) - limit; worst.k = (long) k; worst.ch = ch; worst.at = at; worst.drive = drive; }
+                    judge (v[at][drive], c, limit, where);
+                    judge (edge[at][drive], o, limit, where);
+                    judge (out[at][drive], u.transient, limit, where);
+                }
+            }
+    });
+    if (only >= 0) return onlyResult;
+    for (int which = 0; which < 3; ++which) for (int at = 0; at < 4; ++at)
+        for (int drive = 0; drive < 2; ++drive)
+        {
+            if (onlyRate != 0 && rates[at] != onlyRate) continue;
+            const auto& q = which == 0 ? v[at][drive] : which == 1 ? edge[at][drive] : out[at][drive];
+            char line[700];
+            std::snprintf (line, sizeof line, "RP-21%s KORUPT alone, %.1f kHz, %s drive (limit %.0f): worst %.1f dB; %d of %d cases fail (%d relative, %d near-silent, %d at the floor); worst: %s", which == 0 ? ", silence first," : which == 1 ? ", onset," : ", output onset,", rates[at] / 1000.0,
+                           drive == 0 ? "default (Rings at half, KORUPT at its defaults)" : "maximum reachable (Rings at -6 dBFS RMS, KORUPT's knobs at 1)", drive == 0 ? kDefault : kMaximum, q.worst, q.failed, q.relative + q.absolute + q.floor, q.relative, q.absolute, q.floor, q.where.c_str());
+            check (q.failed == 0, line);
+        }
+    if (onlyRate == 0 && worst.k >= 0)
+    {   // M4 on KQ-11's worst case: half a second of silence and a whole one
+        const double a = koruptAlone (worst.k, worst.ch, worst.at, worst.drive);
+        lead = 1.0;
+        const double b = koruptAlone (worst.k, worst.ch, worst.at, worst.drive);
+        lead = 0.5;
+        const double limit = worst.drive == 0 ? kDefault : kMaximum;
+        char line[400];
+        std::snprintf (line, sizeof line, "M4 silence of 0.5 and of 1.0 s give the same verdict, KORUPT alone's worst case (%.1f kHz, %s drive, %s): %.1f and %.1f dB (limit %.0f; within 1 dB, or both 30 under it)", rates[worst.at] / 1000.0, worst.drive == 0 ? "default" : "maximum reachable", worst.ch == 0 ? "left" : "right", a, b, limit);
+        check (std::abs (a - b) < 1.0 || (a < limit - 30.0 && b < limit - 30.0), line);
+    }
+    return 0;
+}
+/** M1 for KORUPT: the same input twice gives the same output, KORUPT alone at both drives and the engine with KORUPT on (and ROOM, as in KQ-12), so that what
+    KQ-11 and KQ-12 measure is the converters' products and nothing of KORUPT's own. */
+static void koruptNull()
+{
+    const double fs = 44100.0;
+    const Buf x = led (signal (3, 44100 * 2 / 64 * 64, fs), fs);
+    for (int drive = 0; drive < 2; ++drive)
+    {
+        const Buf a = koruptOf (x, 0.5f, fs, drive != 0), b = koruptOf (x, 0.5f, fs, drive != 0);
+        const auto c = measured (a, b, fs, settled (x.size(), leadSamples (fs), fs));
+        check (c.product < kFloor && c.reference > kQuiet, std::string ("RP-21 null control, KORUPT alone, ") + (drive == 0 ? "its defaults" : "its knobs at 1") + ", 44.1 kHz, broadcast-like, twice: the output at " + std::to_string (c.reference) + " dBFS, the difference " + (c.product < kFloor ? "at the floor" : std::to_string (c.product) + " dBFS"));
+    }
+    for (int r : { 0, 1 })
+    {
+        roomDrive = r;
+        Long j { 0, 4, 60.0f, settings (64)[0], 3, 44100, 1.0f, true };
+        const size_t first = leadSamples (fs), n = x.size();
+        Tap t1, t2;
+        Buf a[2] = { Buf (n), Buf (n) }, b[2] = { Buf (n), Buf (n) };
+        play (longControls (j), x, first, n, false, true, fs, t1, a[0], a[1]);
+        play (longControls (j), x, first, n, false, true, fs, t2, b[0], b[1]);
+        Case e { -400, -400 };
+        for (int ch = 0; ch < 2; ++ch) { const auto c = measured (a[ch], b[ch], fs, settled (n, first, fs)); if (ch == 0 || c.product > e.product) e = c; }
+        check (e.product < kFloor && e.reference > kQuiet, std::string ("RP-21 null control, the engine") + roomLabel (true) + ", 44.1 kHz, broadcast-like, played twice: the output at " + std::to_string (e.reference) + " dBFS, the difference " + (e.product < kFloor ? "at the floor" : std::to_string (e.product) + " dBFS"));
+    }
+    roomDrive = 0;
+}
+/** KQ-12's sustained runs, as RQ-15's (half and half; 3 models, notes 41, 60, 78, 2 settings, pink, broadcast-like and tuner static, four rates, FEEDBACK 0.55 and
+    1.0), and the long ones (after and half and half, FEEDBACK 1.0, 30 s). */
+static void koruptSustained()
+{
+    auto base = settings (64);
+    std::vector<Long> jobs, held;
+    for (int model = 0; model < 3; ++model) for (float note : { 41.0f, 60.0f, 78.0f }) for (int k = 0; k < 2; ++k) for (int which : { 0, 3, 4 }) for (int rate : { 44100, 88200, 96000, 192000 })
+        for (float f : { 0.55f, 1.0f }) if (onlyRate == 0 || rate == onlyRate) jobs.push_back ({ model, 4, note, base[(size_t) k], which, rate, f, f > 0.6f });
+    for (int place : { 3, 4 }) for (int model = 0; model < 3; ++model) for (int rate : { 44100, 88200, 96000, 192000 }) if (onlyRate == 0 || rate == onlyRate) { Long j { model, place, 60.0f, base[0], 0, rate, 1.0f, true }; j.sound = 30.0; j.tail = 0.0; held.push_back (j); }
+    parallel (jobs.size(), [&] (size_t k) { longRun (jobs[k]); });
+    parallel (held.size(), [&] (size_t k) { longRun (held[k]); });
+    for (const auto& j : jobs) { ++fedChecked; fedBack += j.fedBack ? 1 : 0; }
+    for (const auto& j : held) { ++fedChecked; fedBack += j.fedBack ? 1 : 0; }
+    for (bool tail : { false, true }) for (int rate : { 44100, 88200, 96000, 192000 }) for (float f : { 0.55f, 1.0f }) if (onlyRate == 0 || rate == onlyRate) report ("sustained", jobs, 4, rate, f, f > 0.6f, tail);
+    for (int place : { 3, 4 }) for (int rate : { 44100, 88200, 96000, 192000 }) if (onlyRate == 0 || rate == onlyRate) report ("held for 30 s", held, place, rate, 1.0f, true, false);
+}
+/** The drives KORUPT brings to what follows it, written down before any product (KQ-12; RP-21's maximum reachable drive is measured, not assumed). The same
+    surveys as RP-21's registered figures: without KORUPT (a control: the registered figures), with it at its defaults, and with its knobs at 1. */
+static void koruptLevels()
+{
+    for (int mode : { 0, 1, 2 })
+    {
+        koruptMode = mode;
+        std::printf ("RP-21's level surveys, KORUPT %s\n", mode == 0 ? "off (the registered figures)" : mode == 1 ? "on at its defaults" : "on, its knobs at 1");
+        const auto h = hardestClip();
+        const double tails = hardestWithTails (0);
+        std::printf ("into the clip at LEVEL 1.0: %.1f dBFS RMS with DISSOLVE nowhere, %.1f anywhere, %.1f with a switch while ringing; the voice into ROOM is 6.0 dB under these (LEVEL 1.0 is a gain of 2)\n", h.first, h.second, tails);
+        {
+            const auto played = hardestPlayed();
+            std::printf ("as played, with hits, COUPLE and cables: %.1f dBFS RMS into the clip with Rings in the path; %.1f with DISSOLVE alone\n", played.first, played.second);
+        }
+    }
+    koruptMode = 0;
+}
+/** KQ-11 and KQ-12 (docs/p1/KORUPT.md): RP-21's amended method with KORUPT in the path, as registered there before any run. */
+static void koruptGate()
+{
+    lead = 0.5;
+    koruptMode = 1;
+    std::printf ("RP-21 with KORUPT: null controls (M1)\n");
+    koruptNull();
+    std::printf ("RP-21 with KORUPT: KQ-11, KORUPT alone\n");
+    koruptAlone();
+    connectedWorst = {};
+    for (int r : { 0, 1 })
+    {
+        roomDrive = r;
+        std::printf ("RP-21 with KORUPT: KQ-12, connected, ROOM %s\n", r == 0 ? "off" : "on (its default drive, and its longest decays below the stop)");
+        fedBack = fedChecked = 0;
+        for (int place : { 0, 4 }) for (int played : { 1, 2 }) connected (place, played);
+        koruptSustained();
+        char line[300];
+        std::snprintf (line, sizeof line, "KQ-12's premise, ROOM %s: Rings' own output is the same in each run and its reference (the products enter after KORUPT): differs in %d of %d", r == 0 ? "off" : "on", fedBack, fedChecked);
+        check (fedBack == 0, line);
+    }
+    roomDrive = 0;
+    // the drives KORUPT brings to the output clip, above RP-21's registered figures (koruptLevels(), recorded in docs/p1/KORUPT.md before any product): the
+    // registered isolated set at them. The second, as the registered 11.7 line: production in level, synthetic in signal (DISSOLVE alone: nothing is converted)
+    std::printf ("RP-21 with KORUPT: KQ-12, the output clip at the drives KORUPT brings\n");
+    isolated ("output clip at KORUPT's maximum (8.2 dBFS RMS)", false, 0.25, 8.2);
+    isolated ("output clip at DISSOLVE alone's level with KORUPT (16.4 dBFS RMS)", false, 0.25, 16.4);
+    if (onlyRate == 0 && connectedWorst.job >= 0)
+    {   // M4 on KQ-12's worst connected case: half a second of silence and a whole one
+        const auto w = connectedWorst;
+        const int rates[] = { 44100, 48000, 88200, 96000, 192000 };
+        for (int r : { 0, 1 })      // the worst case, with ROOM off and on
+        {
+            roomDrive = r;
+            onlyJob = w.job; onlyRate = rates[w.at];
+            lead = 0.5; connected (w.place, w.played); const double a = onlyRelative[w.drive];
+            lead = 1.0; connected (w.place, w.played); const double b = onlyRelative[w.drive];
+            onlyJob = -1; onlyRate = 0; lead = 0.5;
+            const double limit = w.drive == 0 ? kDefault : kMaximum;
+            char line[400];
+            std::snprintf (line, sizeof line, "M4 silence of 0.5 and of 1.0 s give the same verdict, KQ-12's worst connected case (DISSOLVE %d, %s, %.1f kHz, %s drive, ROOM %s): %.1f and %.1f dB (limit %.0f; within 1 dB, or both 30 under it)", w.place, w.played == 2 ? "as played, hits and cables" : "as played",
+                           rates[w.at] / 1000.0, w.drive == 0 ? "default" : "maximum reachable", r == 0 ? "off" : "on", a, b, limit);
+            check (std::abs (a - b) < 1.0 || (a < limit - 30.0 && b < limit - 30.0), line);
+        }
+    }
+    roomDrive = 0;
+    koruptMode = 0;
+}
 static void amended()
 {
     method();
@@ -2964,6 +3194,9 @@ int main (int argc, char** argv)
     if (argc > 1 && std::string (argv[1]) == "--rp21-method") { rp21gate::method(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--rp21-sustained") { rp21gate::lead = 0.5; rp21gate::sustained(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--rp21-room-pilot") { rp21gate::onlyRate = 44100; rp21gate::room(); std::printf ("PILOT, 44.1 kHz only: for the run's cost, not a result\n"); return 0; }
+    if (argc > 1 && std::string (argv[1]) == "--rp21-korupt-levels") { rp21gate::koruptLevels(); return 0; }
+    if (argc > 1 && std::string (argv[1]) == "--rp21-korupt-pilot") { rp21gate::onlyRate = 44100; rp21gate::koruptGate(); std::printf ("PILOT, 44.1 kHz only: for the run's cost, not a result\n"); return 0; }
+    if (argc > 1 && std::string (argv[1]) == "--rp21-korupt") { rp21gate::method(); rp21gate::koruptGate(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--rp21-room") { rp21gate::room(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--rp21-amended") { rp21gate::amended(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--rp21") { filterFigures(); clipLevels(); const auto h = hardestClip(); rp21 (h.first, h.second); return 0; }

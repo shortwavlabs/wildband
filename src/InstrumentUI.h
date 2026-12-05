@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Stephane P. Pericat
 // WILDBAND's prototype interface parts, shared by the standalone (Main.cpp) and the plug-ins' editor (Plugin.cpp): the
-// colours, the look of the knobs and the DEPTH slider, the TUNE dial, ROOM's panel and the patch bay. Deliberately plain
+// colours, the look of the knobs and the DEPTH slider, the TUNE dial, KORUPT's and ROOM's panels and the patch bay. Deliberately plain
 // (docs/UI-AND-BLENDER-DIRECTION.md: interaction first). Nothing here touches an audio device, the microphone or a file.
 #pragma once
 
@@ -12,8 +12,9 @@
 namespace wildband::ui
 {
 
-// kRoom: the microphone (MIC, `room.*`); kSpace: ROOM, the filter, delay and reverb (`space.*`)
-inline const juce::Colour kOrange (0xffF59E0B), kRadio (0xff38BDF8), kRoom (0xff34D399), kSpace (0xffA78BFA), kLocal (0xff9CA3AF), kPanel (0xff1C1917), kBack (0xff0C0A09), kText (0xffE7E5E4);
+// kRoom: the microphone (MIC, `room.*`); kSpace: ROOM, the filter, delay and reverb (`space.*`); kKorupt: KORUPT (`korupt.*`)
+inline const juce::Colour kOrange (0xffF59E0B), kRadio (0xff38BDF8), kRoom (0xff34D399), kSpace (0xffA78BFA), kLocal (0xff9CA3AF), kPanel (0xff1C1917), kBack (0xff0C0A09), kText (0xffE7E5E4),
+                          kKorupt (0xffF43F5E);
 inline juce::Colour moduleColour (int module) { return module == kModRadio ? kRadio : module == kModRoom ? kRoom : module == kModSpace ? kSpace : module == kModLocal ? kLocal : kOrange; }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -157,6 +158,95 @@ struct RoomPanel final : juce::Component
             names[(size_t) i].setBounds (cell.removeFromBottom (28));
             knobs[(size_t) i].setBounds (cell);
         }
+    }
+};
+
+/** KORUPT (docs/p1/KORUPT.md, KR-12): on/off, ORIGINAL (the audition's comparison), its five knobs and five choices, the
+    same in every shell. Each shell binds them: the plug-ins' knobs to their host parameters, the standalone's to the
+    instrument; on/off, ORIGINAL and the choices to the instrument. Nothing here acts by itself. */
+struct KoruptPanel final : juce::Component
+{
+    juce::TextButton on, original;
+    std::array<juce::Slider, kNumKoruptParams> knobs;
+    std::array<juce::Label, kNumKoruptParams> names;
+    std::array<juce::ComboBox, kNumKoruptChoices> choices;
+    static constexpr int kHeight = 92;
+
+    KoruptPanel()
+    {
+        on.setButtonText ("KORUPT");
+        on.setClickingTogglesState (true);
+        on.setColour (juce::TextButton::buttonOnColourId, kKorupt);
+        on.setColour (juce::TextButton::textColourOnId, kBack);
+        on.setTooltip ("KORUPT: a tracking fuzz on what excites the resonator (ROOM comes after it). Off, the instrument sounds exactly as without it. Saved, not automated");
+        original.setButtonText ("ORIGINAL");
+        original.setClickingTogglesState (true);
+        original.setColour (juce::TextButton::buttonOnColourId, kKorupt.withAlpha (0.6f));
+        original.setTooltip ("For comparison: KORUPT as written, which sounds even on silence, at the corrected version's level. Never saved; off at start-up; PANIC turns it off");
+        addAndMakeVisible (on);
+        addAndMakeVisible (original);
+        for (int i = 0; i < kNumKoruptParams; ++i)
+        {
+            auto& k = knobs[(size_t) i];
+            k.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+            k.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+            k.setTitle (juce::String ("KORUPT ") + koruptParamNames[i]);
+            addAndMakeVisible (k);
+            names[(size_t) i].setJustificationType (juce::Justification::centredTop);
+            names[(size_t) i].setFont (juce::FontOptions (11.0f, juce::Font::bold));
+            names[(size_t) i].setText (koruptParamNames[i], juce::dontSendNotification);
+            addAndMakeVisible (names[(size_t) i]);
+        }
+        for (int i = 0; i < kNumKoruptChoices; ++i)
+        {
+            auto& c = choices[(size_t) i];
+            for (int n = 0; n < koruptChoiceCounts[i]; ++n) c.addItem (juce::String (koruptChoiceTitles[i]) + "  " + koruptChoiceNames[i][n], n + 1);
+            c.setTitle (juce::String ("KORUPT ") + koruptChoiceTitles[i]);
+            c.setTooltip (i == kKoruptOscProgram ? "The oscillator: the input's frequency times this"
+                          : i == kKoruptOscRoot ? "Which of the input's cycles the oscillator locks to"
+                          : i == kKoruptSubProgram ? "The subharmonic: what it divides, divided by this"
+                          : i == kKoruptSubSource ? "What the subharmonic divides" : "GLIDE: the oscillator slides between notes. VIBRATO: it wavers");
+            addAndMakeVisible (c);
+        }
+    }
+    /** A knob's name, with its controller or the LEARN prompt under it, as the ten have. */
+    void label (int i, int cc, bool waiting)
+    {
+        names[(size_t) i].setText (juce::String (koruptParamNames[i]) + "\n" + (waiting ? "move a control" : cc >= 0 ? "cc " + juce::String (cc) : ""), juce::dontSendNotification);
+        waiting ? (void) knobs[(size_t) i].getProperties().set ("learn", true) : (void) knobs[(size_t) i].getProperties().remove ("learn");
+    }
+    /** What the instrument holds now: a restored state or setting, MIDI and PANIC change these. */
+    void show (const Instrument& in)
+    {
+        const bool isOn = in.koruptOn.load() == 1;
+        if (on.getToggleState() != isOn) { on.setToggleState (isOn, juce::dontSendNotification); repaint(); }
+        original.setToggleState (in.koruptOriginal.load(), juce::dontSendNotification);
+        for (int i = 0; i < kNumKoruptChoices; ++i) choices[(size_t) i].setSelectedId (choiceOr (0, in.koruptChoices[(size_t) i].load(), koruptChoiceCounts[i]) + 1, juce::dontSendNotification);
+    }
+    void paint (juce::Graphics& g) override
+    {
+        g.setColour (kPanel);
+        g.fillRoundedRectangle (getLocalBounds().toFloat(), 6.0f);
+        g.setColour (kKorupt.withAlpha (on.getToggleState() ? 0.9f : 0.3f));
+        g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 6.0f, 1.0f);
+    }
+    void resized() override
+    {
+        auto area = getLocalBounds().reduced (8, 6);
+        auto side = area.removeFromLeft (84);
+        on.setBounds (side.removeFromTop (side.getHeight() / 2).reduced (0, 3));
+        original.setBounds (side.reduced (0, 3));
+        area.removeFromLeft (8);
+        for (int i = 0; i < kNumKoruptParams; ++i)
+        {
+            auto cell = area.removeFromLeft (60);
+            names[(size_t) i].setBounds (cell.removeFromBottom (28));
+            knobs[(size_t) i].setBounds (cell);
+        }
+        area.removeFromLeft (12);
+        const int w = area.getWidth() / 3, top = area.getY() + (area.getHeight() - 56) / 2;
+        for (int i = 0; i < kNumKoruptChoices; ++i)
+            choices[(size_t) i].setBounds (area.getX() + (i % 3) * w, top + (i / 3) * 32, w - 8, 24);
     }
 };
 

@@ -97,7 +97,7 @@ code and third-party material. **As of this commit:**
 |---|---|---|---|
 | Rings as the resonator (chosen 2026-11-30) | as in the table above | MIT | Fetched at the pinned commit, not vendored (owner's decision). Never the hardware design files (CC BY-SA), AVR code (GPL-3.0), the "Mutable Instruments" name as branding, or TALORA's private adapters beyond concepts |
 | LOOP, from Tapestry | `shortwavlabs/vcv-tapestry` (same author) | GPL-3.0-or-later | Combined with AGPL-3.0 code under GPLv3 §13; the Tapestry-derived files keep a GPL-3.0-or-later header and notice. No Rack SDK types; no file import/export |
-| Korupt | `vcv-tapestry` | GPL-3.0-or-later | As above, and the Rack SDK types are replaced, not copied |
+| Korupt | `vcv-tapestry` | GPL-3.0-or-later | As above, and the Rack SDK types are replaced, not copied. **The port is on Korupt's branch** (`src/Korupt.h`, [p1/KORUPT.md](p1/KORUPT.md)); in the instrument only after the owner's audition |
 | Wyrd, Drift | `vcv-tapestry`, generated from the owner's Vult sources (reproduced byte for byte with `vultc` 0.4.15) | GPL-3.0-or-later; Vult runtime MIT | Keep the Vult runtime's MIT notice; keep the `.vult` sources and the exact generator command with the generated files |
 | AU / VST3 wrappers | JUCE; VST3 SDK 3.8.0 (MIT); AudioUnitSDK 1.1.0 (Apache-2.0) | as stated | **Present** on the plugin-proof branch; texts in `licenses/`, rows in the notices |
 
@@ -107,6 +107,12 @@ code and third-party material. **As of this commit:**
 - **Authorship, verified again on 2026-12-04:** both commits that touch the file at `48517c8` are the owner's, with no co-author trailer; the file names no other source or author. The automated-agent commits in that repository do not touch it.
 - **Licence:** the owner, as the copyright holder, incorporates these portions into WILDBAND under AGPL-3.0-only. This covers only them: Tapestry's own licence (GPL-3.0-or-later) is not changed, and no third-party code is relicensed by it.
 - **Modifications** (each also listed in `src/Room.h`'s header): extracted without the Vult include; Rack's ±5 V scaling and the colored feedback of Wyrd's core removed; memory sized at `prepare()` for the rate instead of fixed for 384 kHz; coefficients at control rate; the allpasses read with linear interpolation; ROOM's control mapping (AGE, REPEATS, DECAY, SIZE, TIME); the loops' gains remapped to decay below the stop within a bounded time; at the stop, the loops hold what they have losslessly (the delay's tape recirculated unchanged, the reverb's tank undamped), under a ceiling on what they feed back; a DC blocker inside each loop below the stop; the delay's noise gated by its input's activity; delay lines invalidated by a count of samples written (PANIC, CLEAR, reset) and read by age; the `1e-24` offsets removed and small values flushed so that silence reaches zero; two delays, one per channel, for stereo, the reverb fed their mid.
+
+## Korupt: provenance (on Korupt's branch; KORUPT.md)
+
+- **Source:** `shortwavlabs/vcv-tapestry` (public) at `48517c80c8adfeb5c53b724c880807466ed10cc0`: `src/dsp/korupt-dsp.h`, and the per-channel path of `src/Korupt.cpp`. The owner's code alone (`git log --format=%an`, 2026-12-04). Its tests (`src/tests/test_korupt.cpp`) are re-typed in `tests/KoruptTests.cpp`.
+- **Licence:** GPL-3.0-or-later, kept (`src/Korupt.h` and both test files carry it); combined with WILDBAND's AGPL-3.0 code under GPLv3 §13. **The owner kept GPL-3.0-or-later (KD3, 2026-12-04)**, with attribution, provenance and these notices. KQ-02 establishes that the product has no upstream Rack or Tapestry header or build dependency; the product contains Tapestry-derived KORUPT code by design. The open items below stay for release qualification.
+- **Modifications** (also in `src/Korupt.h`'s header): the Rack SDK's `RCFilter`, `ExponentialFilter`, `ExponentialSlewLimiter`, `SchmittTrigger` and `clamp` replaced by the file's own types computing the same arithmetic (no Rack code copied; KQ-01 proves equality, KQ-02 that no Rack or Tapestry code reaches the product); one channel; no CV inputs, lights or polyphony; the module's ±5 V scaling removed; floating-point contraction off.
 
 ## Combining GPL-3.0 and AGPL-3.0 code
 
