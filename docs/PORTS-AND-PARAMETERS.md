@@ -100,7 +100,7 @@ Fixed, not choices: STRIKE plucks beside the broadcast, response Organic; the mo
 
 ## Not for modulation
 
-RECEIVE, LEARN, PANIC, MIC's enable and permission, KORUPT on/off, its choices and ORIGINAL, ROOM on/off and CLEAR (a panel button; `space.clear_in` waits for the trigger type, P2), the station addresses, the audio device, ENGINE / DRY / REFERENCE (a listening comparison).
+RECEIVE, LEARN, PANIC, MIC's enable and permission, KORUPT on/off, its choices and VINTAGE (formerly ORIGINAL), ROOM on/off and CLEAR (a panel button; `space.clear_in` waits for the trigger type, P2), the station addresses, the audio device, ENGINE / DRY / REFERENCE (a listening comparison).
 
 ## Planned: DRIFT A and DRIFT B (essential; not implemented; *proposed names and contract*, for the control-contract review)
 

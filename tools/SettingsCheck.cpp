@@ -423,7 +423,8 @@ int main (int argc, char** argv)
                 m.room.knobs[kTime].setValue (0.9, juce::sendNotificationSync);
                 m.instrument.ccMap[44] = (int8_t) (Instrument::kSpaceTarget + kSize);
                 check (m.settingsDirty && m.instrument.spaceOn.load() == 1 && juce::exactlyEqual (m.instrument.space[kTime].load(), 0.9f), "RM-16 ROOM's switch and knobs act on the instrument and mark the settings for saving");
-                m.settingsDirty = false;      // KORUPT (KR-07 to KR-09): on, RATE, two choices, a controller on SQUARE, and ORIGINAL, which is never saved
+                check (m.korupt.original.getButtonText() == "VINTAGE", "KV-1 (docs/p1/KORUPT.md, section 10) KORUPT's version switch reads VINTAGE (\"" + m.korupt.original.getButtonText() + "\")");
+                m.settingsDirty = false;      // KORUPT (KR-07 to KR-09): on, RATE, two choices, a controller on SQUARE, and VINTAGE (the original), which is never saved
                 m.korupt.on.setToggleState (true, juce::dontSendNotification);
                 m.korupt.on.onClick();
                 m.korupt.knobs[kKoruptRate].setValue (0.9, juce::sendNotificationSync);
@@ -433,14 +434,14 @@ int main (int argc, char** argv)
                 m.korupt.original.onClick();
                 m.instrument.ccMap[45] = (int8_t) (Instrument::kKoruptTarget + kKoruptSquare);
                 check (m.settingsDirty && m.instrument.koruptOn.load() == 1 && juce::exactlyEqual (m.instrument.korupt[kKoruptRate].load(), 0.9f) && m.instrument.koruptChoices[kKoruptOscProgram].load() == 3
-                       && m.instrument.koruptChoices[kKoruptMode].load() == 1 && m.instrument.koruptOriginal.load(), "KR-07 KORUPT's switch, knobs and choices act on the instrument and mark the settings for saving; ORIGINAL acts");
+                       && m.instrument.koruptChoices[kKoruptMode].load() == 1 && m.instrument.koruptOriginal.load(), "KR-07 KORUPT's switch, knobs and choices act on the instrument and mark the settings for saving; VINTAGE acts");
                 const_cast<bool&> (m.transient) = false;
                 m.saveSettings();
                 const_cast<bool&> (m.transient) = true;
                 const auto saved = path.loadFileAsString();
                 check (saved.contains ("name=\"korupt\" val=\"1\"") && saved.contains ("name=\"paramkorupt.rate\"") && saved.contains ("name=\"cckorupt.square\" val=\"45\"")
-                       && saved.contains ("name=\"korupt.oscProgram\" val=\"3\"") && saved.contains ("name=\"korupt.mode\" val=\"1\"") && ! saved.containsIgnoreCase ("original"),
-                       "KR-07, KR-09 the settings name KORUPT, its knobs and their controllers by ID, and its choices; KR-08 nothing names the original");
+                       && saved.contains ("name=\"korupt.oscProgram\" val=\"3\"") && saved.contains ("name=\"korupt.mode\" val=\"1\"") && ! saved.containsIgnoreCase ("original") && ! saved.containsIgnoreCase ("vintage"),
+                       "KR-07, KR-09 the settings name KORUPT, its knobs and their controllers by ID, and its choices; KR-08 nothing names the original (VINTAGE)");
             }
             check (m.instrument.dissolve.load() == 3 && m.instrument.decay.load() == 1 && m.instrument.drift.load() == 1, round == 0 ? "the selectors act on the instrument" : "and are there again when it opens");
             if (round == 1)
@@ -451,7 +452,7 @@ int main (int argc, char** argv)
                        && m.instrument.koruptChoices[kKoruptOscProgram].load() == 3 && m.korupt.choices[kKoruptOscProgram].getSelectedId() == 4 && m.instrument.koruptChoices[kKoruptMode].load() == 1
                        && m.korupt.choices[kKoruptMode].getSelectedId() == 2 && m.instrument.ccMap[45].load() == Instrument::kKoruptTarget + kKoruptSquare
                        && ! m.instrument.koruptOriginal.load() && ! m.korupt.original.getToggleState(),
-                       "KR-07, KR-09 and KORUPT on, RATE at 0.9, OSC x4, VIBRATO and CC 45 on SQUARE are there again, as its panel shows; KR-08 the original is off");
+                       "KR-07, KR-09 and KORUPT on, RATE at 0.9, OSC x4, VIBRATO and CC 45 on SQUARE are there again, as its panel shows; KR-08 VINTAGE (the original) is off");
         }
         path.deleteFile();
     }

@@ -237,7 +237,8 @@ int main (int argc, char** argv)
                "ROOM on by mouse (the host told there is something to save), DECAY's knob moves its host parameter " + juce::String (before, 3) + " to " + juce::String (p.spaceParameter (kDecay).get(), 3)
                + " as one gesture, CLEAR asks ROOM once and leaves it on, ROOM off again (" + juce::String ((int) on) + ", " + juce::String (g.begun) + "/" + juce::String (g.ended) + ", " + juce::String ((int) cleared) + "; attempt " + juce::String (attempts + 1) + ")");
     }
-    {   // KR-12 (docs/p1/KORUPT.md): KORUPT on, ORIGINAL and a knob by mouse, a choice as its menu does, through the processor
+    check (e->korupt.original.getButtonText() == "VINTAGE", "KV-1 (docs/p1/KORUPT.md, section 10) KORUPT's version switch reads VINTAGE (\"" + e->korupt.original.getButtonText() + "\")");
+    {   // KR-12 (docs/p1/KORUPT.md): KORUPT on, VINTAGE (the original as written) and a knob by mouse, a choice as its menu does, through the processor
         Heard heard;
         p.addListener (&heard);
         mouse.click (mouse.at (e->korupt.on));
@@ -258,8 +259,8 @@ int main (int argc, char** argv)
         mouse.click (mouse.at (e->korupt.on));
         p.removeListener (&heard);
         check (on && original && std::abs (after - before) > 0.05f && chosen && panicked && p.instrument.koruptOn.load() == 0,
-               "KR-12 KORUPT on by mouse (the host told), ORIGINAL on, RATE's knob moves its host parameter " + juce::String (before, 3) + " to " + juce::String (after, 3)
-               + ", SUB /4 chosen; PANIC turns ORIGINAL off, as the panel shows, and leaves KORUPT on; KORUPT off again (" + juce::String ((int) on) + juce::String ((int) original) + juce::String ((int) chosen) + juce::String ((int) panicked) + ")");
+               "KR-12 KORUPT on by mouse (the host told), VINTAGE on, RATE's knob moves its host parameter " + juce::String (before, 3) + " to " + juce::String (after, 3)
+               + ", SUB /4 chosen; PANIC turns VINTAGE off, as the panel shows, and leaves KORUPT on; KORUPT off again (" + juce::String ((int) on) + juce::String ((int) original) + juce::String ((int) chosen) + juce::String ((int) panicked) + ")");
     }
     {
         mouse.click (mouse.at (e->learn));

@@ -161,9 +161,9 @@ struct RoomPanel final : juce::Component
     }
 };
 
-/** KORUPT (docs/p1/KORUPT.md, KR-12): on/off, ORIGINAL (the audition's comparison), its five knobs and five choices, the
+/** KORUPT (docs/p1/KORUPT.md, KR-12): on/off, VINTAGE (the original as written: KV-1), its five knobs and five choices, the
     same in every shell. Each shell binds them: the plug-ins' knobs to their host parameters, the standalone's to the
-    instrument; on/off, ORIGINAL and the choices to the instrument. Nothing here acts by itself. */
+    instrument; on/off, VINTAGE and the choices to the instrument. Nothing here acts by itself. */
 struct KoruptPanel final : juce::Component
 {
     juce::TextButton on, original;
@@ -179,10 +179,10 @@ struct KoruptPanel final : juce::Component
         on.setColour (juce::TextButton::buttonOnColourId, kKorupt);
         on.setColour (juce::TextButton::textColourOnId, kBack);
         on.setTooltip ("KORUPT: a tracking fuzz on what excites the resonator (ROOM comes after it). Off, the instrument sounds exactly as without it. Saved, not automated");
-        original.setButtonText ("ORIGINAL");
+        original.setButtonText ("VINTAGE");
         original.setClickingTogglesState (true);
         original.setColour (juce::TextButton::buttonOnColourId, kKorupt.withAlpha (0.6f));
-        original.setTooltip ("For comparison: KORUPT as written, which sounds even on silence, at the corrected version's level. Never saved; off at start-up; PANIC turns it off");
+        original.setTooltip ("VINTAGE: KORUPT as the original module computes it, which sounds even on silence, at the corrected version's level. Off, KORUPT plays its corrected version. Never saved; off at start-up; PANIC turns it off");
         addAndMakeVisible (on);
         addAndMakeVisible (original);
         for (int i = 0; i < kNumKoruptParams; ++i)
