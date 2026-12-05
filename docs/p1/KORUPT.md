@@ -536,11 +536,9 @@ After the decision above:
 
 **Results (2026-12-05; [evidence/korupt-2-regression.txt](evidence/korupt-2-regression.txt)).** Sealed at `0a2db1f`, 138 files. `src/` differs from the sealed candidate's by `InstrumentUI.h` only, the label (KV-1). Each check ran from inside the candidate, on its own binaries:
 - **KQ-01:** 0 of 2268 runs differ.
-- **Regression, state (KR-13 in both formats), PANIC, real time (KQ-08):** every suite but the two window checks below passes, 0 failures.
+- **Regression, state (KR-13 in both formats), PANIC, real time (KQ-08):** every suite passes, 0 failures. The two window checks passed on their second run (below).
 - **RP-21:** 382 checks, 28 failed. The output is line for line the one on record (KQ-11's 24 lines, KQ-12's three, M4's own case), at the same thresholds.
-- **Not established on the candidate:** the screen was locked, so no mouse event reached a window.
-  - The editor check's 12 mouse cases fail without events; the nine others pass, KV-1 among them.
-  - The depth check is inconclusive.
-  - On the same source with the screen unlocked, the editor check passes 21 of 21 (e03805b).
-  - Both are to run again on the candidate with the screen unlocked.
+- **The window checks:**
+  - First run: the screen was locked, so no mouse event reached a window. The editor check's 12 mouse cases failed without events; the depth check was inconclusive. Not a product result, kept on record.
+  - Run again with the screen unlocked: editor 21 of 21 (KV-1 and KR-12 included), depth 33 of 33.
 - **Not run here:** auval on the installed AU (the owner's step).

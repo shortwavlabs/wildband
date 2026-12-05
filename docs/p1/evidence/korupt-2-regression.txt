@@ -44,8 +44,8 @@ tools/run_plugin_lifecycle_check.sh --built build
 tools/run_tuner_check.sh build
     28 checks, 0 failed
 
-Not established here: the screen was locked (CGSSessionScreenIsLocked = Yes) for the window checks, so no mouse event reached
-a window. Unlocking needs the owner.
+Not established on the first run: the screen was locked (CGSSessionScreenIsLocked = Yes) for the window checks, so no mouse event reached
+a window. Both were run again unlocked (below).
     wildband_depth_check: "CONTROL FAILED: events are not delivered (button 0, knob 0) - inconclusive" (exit 99): not run.
     tools/run_editor_check.sh build (caffeinate -d -i -u around it): 21 checks, 12 failed. The 9 that need no mouse pass,
       KV-1 among them ("KORUPT's version switch reads VINTAGE"), with UI-01's layout. The 12 that fail are every mouse case,
@@ -56,6 +56,14 @@ a window. Unlocking needs the owner.
       editor check, red (before the label): 21 checks, 1 failed (KV-1: "ORIGINAL"); green: 21 checks, 0 failed, every
       mouse case and KR-12 included (KORUPT on, VINTAGE on, RATE dragged, SUB /4, PANIC turns VINTAGE off);
       settings check, red: 90 checks, 1 failed (KV-1); green: 90 checks, 0 failed.
+
+Run again from inside the candidate, with the screen unlocked (caffeinate -d -i -u around each), 2026-12-05:
+    $R/wildband_depth_check_artefacts/Release/wildband_depth_check.app/Contents/MacOS/wildband_depth_check   (21:21:43Z)
+      33 checks, 0 failed
+    tools/run_editor_check.sh build                                                                         (21:22:18Z)
+      21 checks, 0 failed: every mouse case, with KV-1 ("KORUPT's version switch reads VINTAGE") and KR-12 (KORUPT on by
+      mouse, VINTAGE on, RATE's knob 0.350 to 0.590, SUB /4; PANIC turns VINTAGE off and leaves KORUPT on).
+    The candidate's SHA256SUMS verified before and after. The locked run above stays on record; it was not a product result.
 
 Not run here: auval on the AU (RX-21) runs only on an installed AU: the owner's step (KORUPT-AUDITION.md, section 3).
 

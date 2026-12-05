@@ -52,8 +52,8 @@ Its README says how to listen.
 
 **RP-21 and the regression** ran on this candidate's own binaries after it was sealed. Their results are here and in [KORUPT.md](KORUPT.md) §10, not in the sealed copy. Evidence: [evidence/korupt-2-regression.txt](evidence/korupt-2-regression.txt).
 - **RP-21:** 382 checks, 28 fail. The output is line for line `auditions/p1-korupt`'s, at the same thresholds.
-- **Every other regression suite passes:** KQ-01, state (KR-13 in both formats), PANIC, real time and settings (KV-1).
-- **Still to run with the screen unlocked:** the editor check's mouse cases and the depth check. The screen was locked, so no event reached a window. On the same source, unlocked, the editor check passed 21 of 21.
+- **Every regression suite passes:** KQ-01, state (KR-13 in both formats), PANIC, real time and settings (KV-1).
+- **The window checks** passed on their second run, with the screen unlocked: editor 21 of 21 (VINTAGE and KORUPT by mouse), depth 33 of 33. The first run, with the screen locked, got no events and stays on record.
 
 Commands below run from inside the candidate's folder: `auditions/p1-korupt-2` for the refinement.
 
