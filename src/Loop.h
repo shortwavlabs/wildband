@@ -20,6 +20,8 @@
 #include <vector>
 
 #pragma STDC FP_CONTRACT OFF
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wfloat-equal"      // prepare() compares the rate exactly on purpose: the same rate keeps the loop (LD8)
 
 namespace loop {
 
@@ -866,4 +868,5 @@ private:
 
 } // namespace loop
 
+#pragma clang diagnostic pop
 #pragma STDC FP_CONTRACT DEFAULT

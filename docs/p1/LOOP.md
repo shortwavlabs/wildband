@@ -156,7 +156,7 @@ It has its own DSP boundary (roadmap, 2026-12-04): its own state, controls, proc
 - **Actions, not host parameters:** CAPTURE (toggle), PLAY (toggle: from STOPPED it restarts at the current splice's start), MARK, NEXT and CLEAR.
   - They are MIDI-learnable targets appended after KORUPT's and saved by name ([GC-2](MIDI-TARGETS.md)).
   - They are not host parameters because automation must never capture.
-  - Each is a counter in `Controls` that changes with every press (as ROOM's CLEAR is), applied at the next control tick: at most one of each per 16 samples.
+  - Each is a counter in `Controls` that changes with every press (as ROOM's CLEAR is), applied at the next control tick: at most one of each per 16 samples. *Added at the engine (2026-12-05), before its test ran:* several in one tick act in this order: CLEAR, CAPTURE, MARK, NEXT, PLAY. So CLEAR and CAPTURE together give a fresh capture.
 - **The inventory:** these IDs and P2's proposed ports are in [PORTS-AND-PARAMETERS.md](../PORTS-AND-PARAMETERS.md) ("Planned: LOOP"), final for the parameters at the audition candidate.
 - **State:** the five knobs are saved by name. Audio, splices and the loop's state are never saved: a restore gives EMPTY (LP-13).
 - **Interface** (the shared prototype editor, all three formats): a LOOP panel with the five knobs, the five actions and a status line. The status shows EMPTY, CAPTURING with the seconds of 8, PLAYING or STOPPED with the splice k of n, "with tuner static" and "emptied: the sample rate changed". No waveform display in P1 (L0's overview: not built).
