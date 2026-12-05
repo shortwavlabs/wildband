@@ -7,6 +7,26 @@
 - **Off by default.** A new instrument, and every project or setting saved before KORUPT, opens with KORUPT off, sample for sample the sound before KORUPT (KR-01). ROOM is as in `auditions/p1-room-2`.
 - **It is loud.** At its defaults KORUPT is about 9 dB louder than the radio it replaces in ENGINE and 17 dB in DRY: **turn the output down before turning KORUPT on.** Whether its default LEVEL should be lower is one of the decisions below.
 
+## Addendum, 2026-12-05: after the candidate was sealed
+
+The copy of this guide inside the candidate is sealed and stays as it was. This addendum is in the repository's copy only. Nothing in the candidate changed. Details are in [KORUPT.md](KORUPT.md) §9.
+
+- **The level-matched comparison: `auditions/p1-korupt-ab`.** ORIGINAL and corrected through the instrument, both at −23 LUFS, in DRY and ENGINE. Sources: speech-like, music, percussion, static, the radio's stand-in and LOCAL's generator. Check the folder with `shasum -a 256 -c --quiet SHA256SUMS` from inside it. Its README says how to listen.
+- **For K3, the live ORIGINAL toggle is not loudness-neutral.** Its +0.06 dB trim holds only on sustained material. ORIGINAL is louder than corrected by:
+  - **+3.1 LU (DRY) and +2.5 LU (ENGINE) on percussion**;
+  - about +0.8 LU on speech and LOCAL;
+  - +0.2 to +0.3 LU on music and the radio stand-in.
+
+  On static it is 0.4 LU quieter. On silence it plays and the corrected version does not (F3). Judge character with the matched files, or allow for this on the toggle. The trim is unchanged: no sonic change before your audition.
+- **KR-12 passes:** RATE's knob by mouse, KORUPT on, and the rest of the editor check, 20 of 20 (a third run, with the display kept awake).
+- **Rollback with KORUPT on is now checked (KR-13), for the VST3.** `46a5101` opens a project saved with KORUPT on:
+  - it keeps its first eleven parameters, the patch and the MIDI map (a KORUPT MIDI learn maps nothing there);
+  - it plays with KORUPT absent.
+
+  **If the older build saves that project again, KORUPT's settings are lost:** this candidate then opens it with KORUPT off. That the AU behaves the same is inferred, not checked.
+- **Decided, and moved to P2's exit gate ([roadmap](../ROADMAP.md)):** KQ-11 (KORUPT after the resonator), as a qualification gate for flexible audio routing, its failures kept. ROOM's input level goes to P2's gain-staging review. Both items below are therefore no longer open here.
+- **RECEIVE in the standalone is in this candidate** (§2). A note for your judgement of "explicit authorization": the command-line option `--receive` turns RECEIVE on at start-up. It is a test aid for the measuring harnesses, given by whoever launches the app, and never a setting.
+
 Commands run from inside `auditions/p1-korupt`, with **Logic and Live closed** until section 4.
 
 ## 1. Before
@@ -110,4 +130,4 @@ ditto ../p1r-ui/build/WILDBAND_Plugin_artefacts/Release/VST3/WILDBAND.vst3 ~/Lib
 tools/installed_identity.sh ../p1r-ui/build
 ```
 
-**Projects saved with this candidate open in `46a5101`** with their first eleven parameters, patch and MIDI map; ROOM's controls are ignored there (RQ-12). KORUPT's are **expected** to be ignored in the same way (new attributes, and a MIDI learn of a KORUPT knob is saved only by name, which `46a5101` does not read): inferred, not checked with KORUPT on.
+**Projects saved with this candidate open in `46a5101`** with their first eleven parameters, patch and MIDI map; ROOM's controls are ignored there (RQ-12). KORUPT's are **expected** to be ignored in the same way (new attributes, and a MIDI learn of a KORUPT knob is saved only by name, which `46a5101` does not read): inferred, not checked with KORUPT on. *(2026-12-05: now checked for the VST3, KR-13. See the addendum at the top.)*
