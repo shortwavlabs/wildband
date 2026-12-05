@@ -346,6 +346,28 @@ Stereo readWav16 (const std::string& path)      // what writeWav writes: 44-byte
     std::fclose (f);
     return s;
 }
+/** The meter, before any figure is used: a 997 Hz sine at full scale in one channel -3.01; at -23 dBFS in both -23.0; then
+    with 10 s of silence after it. Appends the check to `report`; true if it passes. */
+bool meterCheck (std::string& report)
+{
+    const auto tone = [] (double seconds, double amplitude, bool both, double silence)
+    {
+        Stereo s { Buf ((size_t) (fs * (seconds + silence)), 0.0f), Buf ((size_t) (fs * (seconds + silence)), 0.0f) };
+        for (size_t i = 0; i < (size_t) (fs * seconds); ++i) { const float v = (float) (amplitude * std::sin (2.0 * M_PI * 997.0 * (double) i / fs)); s.l[i] = v; if (both) s.r[i] = v; }
+        return s;
+    };
+    const double m1 = lufs (kPowers (tone (10, 1.0, false, 0))), m2 = lufs (kPowers (tone (10, std::pow (10.0, -23.0 / 20.0), true, 0))), m3 = lufs (kPowers (tone (10, std::pow (10.0, -23.0 / 20.0), true, 10)));
+    // with silence after it, the three blocks across the tone's end hold 3/4, 1/2 and 1/4 of it and pass both gates:
+    // 97 full blocks and those three, -23 + 10 log10 (98.5 / 100) = -23.07; without the gate (197 blocks), -26.0
+    const double m3expected = -23.0 + 10.0 * std::log10 (98.5 / 100.0);
+    const bool meterOk = std::abs (m1 + 3.01) <= 0.05 && std::abs (m2 + 23.0) <= 0.05 && std::abs (m3 - m3expected) <= 0.05;
+    char line[1024];
+    std::snprintf (line, sizeof (line), "- 997 Hz, full scale, one channel: %.3f LKFS (expected -3.01)\n- 997 Hz, -23 dBFS, both channels: %.3f (expected -23.0)\n- the same, then 10 s of silence: %.3f (expected %.3f: the blocks across the tone's end; -26.0 without the gate)\n- **%s** (each within 0.05 LU)\n\n",
+                   m1, m2, m3, m3expected, meterOk ? "pass" : "FAIL");
+    report += line;
+    std::printf ("%s", line);
+    return meterOk;
+}
 /** The instrument as the candidate plays it: the integration tests' played defaults, KORUPT on at its defaults (the original
     with its trim, as the engine applies it), ROOM off; `x` where the radio enters, both channels, LOCAL silent. */
 Stereo instrument (const Buf& x, Mode mode, bool original)
@@ -372,24 +394,8 @@ int koruptAB (const std::string& dir, const std::vector<std::pair<std::string, B
                          "docs/p1/KORUPT.md, section 9. `wildband_voice_lab <folder> korupt-ab`. The instrument as the candidate plays it (played defaults, KORUPT on at its defaults, ROOM off), "
                          "each source where the radio enters. Loudness: ITU-R BS.1770-4 integrated (48 kHz K-weighting, 400 ms blocks, 75 % overlap, gates -70 LKFS and -10 LU). "
                          "Each pair is brought to one target, -23 LUFS unless a peak above -1 dBFS lowers it for both. Nothing is clipped or limited.\n\n## The meter's own check\n\n";
-    // the meter, before any figure is used: a 997 Hz sine at full scale in one channel -3.01; at -23 dBFS in both -23.0; then with 10 s of silence after it
-    const auto tone = [] (double seconds, double amplitude, bool both, double silence)
-    {
-        Stereo s { Buf ((size_t) (fs * (seconds + silence)), 0.0f), Buf ((size_t) (fs * (seconds + silence)), 0.0f) };
-        for (size_t i = 0; i < (size_t) (fs * seconds); ++i) { const float v = (float) (amplitude * std::sin (2.0 * M_PI * 997.0 * (double) i / fs)); s.l[i] = v; if (both) s.r[i] = v; }
-        return s;
-    };
-    const double m1 = lufs (kPowers (tone (10, 1.0, false, 0))), m2 = lufs (kPowers (tone (10, std::pow (10.0, -23.0 / 20.0), true, 0))), m3 = lufs (kPowers (tone (10, std::pow (10.0, -23.0 / 20.0), true, 10)));
-    // with silence after it, the three blocks across the tone's end hold 3/4, 1/2 and 1/4 of it and pass both gates:
-    // 97 full blocks and those three, -23 + 10 log10 (98.5 / 100) = -23.07; without the gate (197 blocks), -26.0
-    const double m3expected = -23.0 + 10.0 * std::log10 (98.5 / 100.0);
-    const bool meterOk = std::abs (m1 + 3.01) <= 0.05 && std::abs (m2 + 23.0) <= 0.05 && std::abs (m3 - m3expected) <= 0.05;
+    if (! meterCheck (report)) { std::printf ("the meter fails its own check: nothing rendered\n"); return 1; }
     char line[1024];
-    std::snprintf (line, sizeof (line), "- 997 Hz, full scale, one channel: %.3f LKFS (expected -3.01)\n- 997 Hz, -23 dBFS, both channels: %.3f (expected -23.0)\n- the same, then 10 s of silence: %.3f (expected %.3f: the blocks across the tone's end; -26.0 without the gate)\n- **%s** (each within 0.05 LU)\n\n",
-                   m1, m2, m3, m3expected, meterOk ? "pass" : "FAIL");
-    report += line;
-    std::printf ("%s", line);
-    if (! meterOk) { std::printf ("the meter fails its own check: nothing rendered\n"); return 1; }
 
     report += "## The pairs\n\n| source | mode | corrected, as played, LUFS | original, as played, LUFS | **original minus corrected, LU** | the same, input active only, LU | peak corrected, dB below the ceiling | peak original, dB below the ceiling | target LUFS | gain corrected, original dB | written, read back: corrected, original LUFS | match |\n|---|---|---|---|---|---|---|---|---|---|---|---|\n";
     std::string notes;
@@ -453,6 +459,346 @@ int koruptAB (const std::string& dir, const std::vector<std::pair<std::string, B
     std::printf ("%s", report.c_str());
     return bad == 0 ? 0 : 1;
 }
+// ---- korupt-sub: the sub-oscillator investigation (docs/p1/KORUPT.md, section 10, KS) --------------------------------
+// Writes the inputs and the cases research/KoruptRackHost.cpp reads (in/, cases.tsv, cases-noreset.tsv, meta.tsv); runs
+// the port on the same cases as the module would (pv/ as written, pc/ corrected: the same digests and files as the host's);
+// and renders the instrument stage by stage (w/, w.tsv). Nothing here measures: research/korupt_sub_analysis.py does.
+uint64_t fnv64 (const Buf& v)
+{
+    uint64_t h = 1469598103934665603ull;
+    for (float f : v) { uint32_t b; std::memcpy (&b, &f, 4); for (int i = 0; i < 4; ++i) { h ^= (b >> (8 * i)) & 0xffu; h *= 1099511628211ull; } }
+    return h;
+}
+void writeRaw (const std::string& path, const Buf& v, bool half)
+{
+    FILE* f = std::fopen (path.c_str(), "wb");
+    if (f == nullptr) { std::fprintf (stderr, "cannot write %s\n", path.c_str()); std::exit (2); }
+    if (half) { std::vector<_Float16> h (v.size()); for (size_t i = 0; i < v.size(); ++i) h[i] = (_Float16) v[i]; std::fwrite (h.data(), 2, h.size(), f); }
+    else std::fwrite (v.data(), 4, v.size(), f);
+    std::fclose (f);
+}
+Buf toneAt (double rate, double hz, float amp, double secs, bool saw)
+{
+    Buf x ((size_t) (rate * secs));
+    for (size_t i = 0; i < x.size(); ++i)
+    {
+        const double ph = hz * (double) i / rate;
+        x[i] = amp * (float) (saw ? 2.0 * (ph - std::floor (ph)) - 1.0 : std::sin (2.0 * kPi * ph));      // the sawtooth naive, as a VCO's
+    }
+    return x;
+}
+/** The module's parameters by the names it configures them with (Korupt.cpp), exactly representable. */
+std::string rackParams (const korupt::Params& p)
+{
+    char s[600];
+    std::snprintf (s, sizeof (s), "Square voice level=%.9g;Subharmonic voice level=%.9g;Oscillator voice level=%.9g;Output level=%.9g;Frequency modulator rate=%.9g;"
+                   "Subharmonic interval=%d;Subharmonic root=%d;Frequency modulator mode=%d;Master oscillator interval=%d;Master oscillator root=%d",
+                   p.squareMix, p.subharmonicMix, p.oscillatorMix, p.level, p.rate, p.subharmonicProgram, p.subharmonicRoot, p.vibratoMode ? 1 : 0, p.oscillatorProgram, p.oscillatorRoot);
+    return s;
+}
+/** The port as the module drives it: the input through volts and back (x * 5 V / 5), the outputs in volts as it sets them. */
+std::string portCase (const std::string& out, const std::string& id, double rate, const Buf& x, const korupt::Params& p, korupt::Corrections k)
+{
+    korupt::Channel ch;
+    ch.prepare ((float) rate);
+    ch.reset();
+    ch.params = p;
+    ch.corrections = k;
+    Buf o[4];
+    for (auto& v : o) v.resize (x.size());
+    for (size_t i = 0; i < x.size(); ++i)
+    {
+        const float volts = x[i] * 5.0f;
+        const korupt::Result r = ch.process (volts / 5.0f);
+        o[0][i] = korupt::clampf (r.mixed * 5.0f, -10.0f, 10.0f);
+        o[1][i] = r.subharmonic * 5.0f;
+        o[2][i] = r.square * 5.0f;
+        o[3][i] = r.oscillator * 5.0f;
+    }
+    writeRaw (out + "/" + id + ".audio.f16", o[0], true);
+    writeRaw (out + "/" + id + ".sub.f16", o[1], true);
+    writeRaw (out + "/" + id + ".osc.f16", o[3], true);
+    char line[200];
+    std::snprintf (line, sizeof (line), "%s %zu %016llx %016llx %016llx %016llx\n", id.c_str(), x.size(), (unsigned long long) fnv64 (o[0]), (unsigned long long) fnv64 (o[1]),
+                   (unsigned long long) fnv64 (o[2]), (unsigned long long) fnv64 (o[3]));
+    return line;
+}
+/** The instrument (Engine) as it plays, with KORUPT on (unless `koruptOn` is false) and the choices given: `x` where the radio
+    enters, LOCAL silent. */
+Stereo stagePlay (const Buf& x, const korupt::Params& kp, bool vintage, Mode mode, int dissolve, int model, bool room, float mix, float level, bool koruptOn = true)
+{
+    Engine e;
+    e.prepare (fs);
+    Controls c;
+    for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+    c.p[kMix] = mix; c.p[kLevel] = level;
+    c.mode = mode; c.model = model; c.dissolve = dissolve; c.space = room ? 1 : 0;
+    c.strum = Controls::kPlayedStrum; c.stereo = Controls::kPlayedStereo; c.strikeResponse = Controls::kPlayedStrikeResponse;
+    c.korupt = koruptOn ? 1 : 0; c.koruptOriginal = vintage;
+    c.kp = { kp.level, kp.squareMix, kp.oscillatorMix, kp.subharmonicMix, kp.rate };
+    c.kc = { kp.oscillatorProgram, kp.oscillatorRoot, kp.subharmonicProgram, kp.subharmonicRoot, kp.vibratoMode ? 1 : 0 };
+    Buf l (x.size()), r (x.size());
+    const Buf silent (256, 0.0f);
+    for (size_t at = 0; at < x.size(); at += 256)
+    {
+        const int m = (int) std::min<size_t> (256, x.size() - at);
+        e.process (x.data() + at, x.data() + at, silent.data(), l.data() + at, r.data() + at, m, c);
+    }
+    return { l, r };
+}
+/** The same, the two channels' mean. */
+Buf stageRender (const Buf& x, const korupt::Params& kp, bool vintage, Mode mode, int dissolve, int model, bool room, float mix, float level, bool koruptOn = true)
+{
+    const Stereo y = stagePlay (x, kp, vintage, mode, dissolve, model, room, mix, level, koruptOn);
+    Buf mid (x.size());
+    for (size_t i = 0; i < x.size(); ++i) mid[i] = 0.5f * (y.l[i] + y.r[i]);
+    return mid;
+}
+int koruptSub (const std::string& dir, const Buf& radio, const Buf& local, const std::vector<std::pair<std::string, Buf>>& programme)
+{
+    for (const char* sub : { "/in", "/pv", "/pc", "/w", "/r1", "/r1nr", "/r2", "/r3" }) mkdir ((dir + sub).c_str(), 0755);
+    const auto rmsOf = [] (const Buf& x) { double a = 0; for (float v : x) a += (double) v * v; return std::sqrt (a / (double) x.size()); };
+    const float radioRms = (float) rmsOf (radio), localRms = (float) rmsOf (local);
+    const float sineNative = radioRms * (float) std::sqrt (2.0), sawNative = radioRms * (float) std::sqrt (3.0);      // the radio stand-in's RMS
+    std::string cases, noreset, meta = "id\trate\tfixture\tf_in\tmix\tsub_program\tsub_source\tmode\tseconds\n", digestsV, digestsC;
+    const auto addInput = [&] (const std::string& name, const Buf& x) { writeRaw (dir + "/in/" + name + ".f32", x, false); };
+    struct Fixture { std::string name; double rate, hz, secs; Buf x; };
+    std::vector<Fixture> steady;
+    for (double rate : { 48000.0, 44100.0 })
+    {
+        const std::string at = rate == 48000.0 ? "" : "@44k1";
+        steady.push_back ({ "sine110" + at, rate, 110.0, 1.5, toneAt (rate, 110.0, 1.0f, 1.5, false) });
+        steady.push_back ({ "saw110" + at, rate, 110.0, 1.5, toneAt (rate, 110.0, 1.0f, 1.5, true) });
+        if (rate != 48000.0) continue;
+        steady.push_back ({ "sine220-low", rate, 220.0, 1.5, toneAt (rate, 220.0, 0.1f, 1.5, false) });
+        steady.push_back ({ "sine110-native", rate, 110.0, 1.5, toneAt (rate, 110.0, sineNative, 1.5, false) });
+        steady.push_back ({ "saw110-native", rate, 110.0, 1.5, toneAt (rate, 110.0, sawNative, 1.5, true) });
+    }
+    std::vector<Fixture> prog;
+    for (const auto& p : programme) prog.push_back ({ p.first, 48000.0, 0.0, 4.0, Buf (p.second.begin(), p.second.begin() + (long) (4.0 * fs)) });
+    for (const auto& f : steady) addInput (f.name, f.x);
+    for (const auto& f : prog) addInput (f.name, f.x);
+
+    const auto setting = [] (bool subAlone, int program, int source, bool vibrato) { korupt::Params p; if (subAlone) { p.squareMix = 0.0f; p.oscillatorMix = 0.0f; } p.subharmonicProgram = program; p.subharmonicRoot = source; p.vibratoMode = vibrato; return p; };
+    const auto addCase = [&] (const Fixture& f, bool subAlone, int program, int source, bool vibrato)
+    {
+        const korupt::Params p = setting (subAlone, program, source, vibrato);
+        char id[160];
+        std::snprintf (id, sizeof (id), "%s_%s_d%d_%s_%s", f.name.c_str(), subAlone ? "sub" : "def", program + 2, source == 0 ? "in" : "osc", vibrato ? "vib" : "gli");
+        char rate[32];
+        std::snprintf (rate, sizeof (rate), "%.0f", f.rate);
+        cases += std::string (id) + "\t" + rate + "\t1\t" + dir + "/in/" + f.name + ".f32\t" + rackParams (p) + "\n";
+        char m[300];
+        std::snprintf (m, sizeof (m), "%s\t%s\t%s\t%g\t%s\t%d\t%s\t%s\t%g\n", id, rate, f.name.c_str(), f.hz, subAlone ? "sub" : "def", program, source == 0 ? "in" : "osc", vibrato ? "vib" : "gli", f.secs);
+        meta += m;
+        digestsV += portCase (dir + "/pv", id, f.rate, f.x, p, korupt::Corrections {});
+        digestsC += portCase (dir + "/pc", id, f.rate, f.x, p, korupt::Corrections::all());
+        if (subAlone && program == 0 && f.rate == 48000.0 && (f.name == "sine110" || f.name == "saw110"))      // as Rack adds a module: no onReset
+            noreset += std::string (id) + "\t" + rate + "\t0\t" + dir + "/in/" + f.name + ".f32\t" + rackParams (p) + "\n";
+    };
+    for (const auto& f : steady)
+        for (int vib = 0; vib < 2; ++vib)
+            for (int source = 0; source < 2; ++source)
+            {
+                for (int program = 0; program < 8; ++program) addCase (f, true, program, source, vib == 1);
+                if (f.rate == 48000.0 && source == 0) for (int program : { 0, 2 }) addCase (f, false, program, source, vib == 1);
+            }
+    for (const auto& f : prog)
+        for (int vib = 0; vib < 2; ++vib) { addCase (f, true, 0, 0, vib == 1); addCase (f, false, 0, 0, vib == 1); }
+
+    // The instrument, stage by stage (48 kHz, 3 s, measured by the analysis over the last 2 s). LEVEL 0.1 keeps the ceiling linear
+    // (a gain of 2 x 0.1^2); LEVEL 0.5, MIX 0.7 and DISSOLVE half and half are what the instrument plays (the played defaults).
+    std::string w = "id\tfixture\tf_in\tsetting\tsub_divisor\tversion\tconfig\tgain\n";
+    struct Config { const char* name; Mode mode; int dissolve, model; bool room; float mix, level; };
+    const Config configs[] = {
+        { "dry-lin", Mode::Dry, Controls::kPlayedDissolve, 0, false, 0.7f, 0.1f }, { "dry", Mode::Dry, Controls::kPlayedDissolve, 0, false, 0.7f, 0.5f },
+        { "played-lin", Mode::Engine, Controls::kPlayedDissolve, 0, false, 0.7f, 0.1f }, { "played", Mode::Engine, Controls::kPlayedDissolve, 0, false, 0.7f, 0.5f },
+        { "res-lin-m0", Mode::Engine, 0, 0, false, 1.0f, 0.1f }, { "res-lin-m1", Mode::Engine, 0, 1, false, 1.0f, 0.1f }, { "res-lin-m2", Mode::Engine, 0, 2, false, 1.0f, 0.1f },
+        { "instead-lin", Mode::Engine, 1, 0, false, 0.7f, 0.1f }, { "instead", Mode::Engine, 1, 0, false, 0.7f, 0.5f },
+        { "room", Mode::Engine, Controls::kPlayedDissolve, 0, true, 0.7f, 0.5f } };
+    struct WFixture { const char* name; double hz; Buf x; };
+    const WFixture wf[] = { { "sine110", 110.0, toneAt (fs, 110.0, 1.0f, 3.0, false) }, { "saw110", 110.0, toneAt (fs, 110.0, 1.0f, 3.0, true) },
+                            { "sine110-native", 110.0, toneAt (fs, 110.0, sineNative, 3.0, false) }, { "saw110-native", 110.0, toneAt (fs, 110.0, sawNative, 3.0, true) } };
+    struct WSetting { const char* name; bool subAlone; int program; };
+    const WSetting ws[] = { { "sub", true, 0 }, { "sub", true, 2 }, { "def", false, 0 } };
+    for (const auto& f : wf)
+        for (const auto& s : ws)
+            for (int vintage = 0; vintage < 2; ++vintage)
+                for (const auto& k : configs)
+                {
+                    const korupt::Params p = setting (s.subAlone, s.program, 0, false);
+                    char id[160];
+                    std::snprintf (id, sizeof (id), "%s_%s_d%d_%s_%s", f.name, s.name, s.program + 2, vintage ? "vintage" : "corrected", k.name);
+                    writeRaw (dir + "/w/" + id + ".f16", stageRender (f.x, p, vintage == 1, k.mode, k.dissolve, k.model, k.room, k.mix, k.level), true);
+                    char m[300];
+                    std::snprintf (m, sizeof (m), "%s\t%s\t%g\t%s\t%d\t%s\t%s\t%.9g\n", id, f.name, f.hz, s.name, s.program + 2, vintage ? "vintage" : "corrected", k.name, 2.0 * k.level * k.level);
+                    w += m;
+                }
+    const auto save = [&] (const std::string& name, const std::string& text) { FILE* f = std::fopen ((dir + "/" + name).c_str(), "w"); if (f) { std::fputs (text.c_str(), f); std::fclose (f); } };
+    save ("cases.tsv", cases); save ("cases-noreset.tsv", noreset); save ("meta.tsv", meta); save ("pv.digests", digestsV); save ("pc.digests", digestsC); save ("w.tsv", w);
+    char levels[200];
+    std::snprintf (levels, sizeof (levels), "radio stand-in RMS %.6f (%.2f dBFS), LOCAL RMS %.6f (%.2f dBFS)\n", radioRms, 20.0 * std::log10 (radioRms), localRms, 20.0 * std::log10 (localRms));
+    save ("levels.txt", levels);
+    std::printf ("korupt-sub: %s", levels);
+    return 0;
+}
+/** KS, the second pass: programme through the instrument's stages (with KORUPT off as the control for the radio itself), and the
+    staging control: KORUPT off, a 55 Hz square where the radio enters, at the radio stand-in's RMS and at KORUPT's own output RMS
+    (the sub alone at /2, -2.17 dBFS), so that the resonator's answer to the same sub at the two levels can be compared. */
+int koruptSubStages (const std::string& dir, const Buf& radio, const std::vector<std::pair<std::string, Buf>>& programme)
+{
+    mkdir ((dir + "/w2").c_str(), 0755);
+    double a = 0; for (float v : radio) a += (double) v * v;
+    const float radioRms = (float) std::sqrt (a / (double) radio.size()), koruptRms = std::pow (10.0f, -2.17f / 20.0f);
+    struct Config { const char* name; Mode mode; int dissolve, model; float mix, level; };
+    const Config configs[] = {
+        { "dry-lin", Mode::Dry, Controls::kPlayedDissolve, 0, 0.7f, 0.1f }, { "played-lin", Mode::Engine, Controls::kPlayedDissolve, 0, 0.7f, 0.1f },
+        { "instead-lin", Mode::Engine, 1, 0, 0.7f, 0.1f }, { "res-lin-m0", Mode::Engine, 0, 0, 1.0f, 0.1f }, { "res-lin-m1", Mode::Engine, 0, 1, 1.0f, 0.1f },
+        { "res-lin-m2", Mode::Engine, 0, 2, 1.0f, 0.1f }, { "dry", Mode::Dry, Controls::kPlayedDissolve, 0, 0.7f, 0.5f },
+        { "played", Mode::Engine, Controls::kPlayedDissolve, 0, 0.7f, 0.5f }, { "instead", Mode::Engine, 1, 0, 0.7f, 0.5f } };
+    std::string w = "id\tfixture\tsetting\tversion\tconfig\tgain\tinput_rms\n";
+    const auto render = [&] (const std::string& fixture, const Buf& x, const std::string& settingName, const korupt::Params& p, const char* version, bool on, float inputRms)
+    {
+        for (const auto& k : configs)
+        {
+            const std::string id = fixture + "_" + settingName + "_" + version + "_" + k.name;
+            writeRaw (dir + "/w2/" + id + ".f16", stageRender (x, p, std::string (version) == "vintage", k.mode, k.dissolve, k.model, false, k.mix, k.level, on), true);
+            char m[300];
+            std::snprintf (m, sizeof (m), "%s\t%s\t%s\t%s\t%s\t%.9g\t%.9g\n", id.c_str(), fixture.c_str(), settingName.c_str(), version, k.name, 2.0 * k.level * k.level, inputRms);
+            w += m;
+        }
+    };
+    for (const auto& prog : programme)
+    {
+        if (prog.first != "radio-stand-in" && prog.first != "music" && prog.first != "speech-like") continue;
+        const Buf x (prog.second.begin(), prog.second.begin() + (long) (4.0 * fs));
+        for (int sub = 0; sub < 2; ++sub)
+        {
+            korupt::Params p;
+            if (sub == 1) { p.squareMix = 0.0f; p.oscillatorMix = 0.0f; }
+            render (prog.first, x, sub == 1 ? "sub" : "def", p, "vintage", true, 0.0f);
+            render (prog.first, x, sub == 1 ? "sub" : "def", p, "corrected", true, 0.0f);
+        }
+        render (prog.first, x, "none", korupt::Params {}, "off", false, 0.0f);
+    }
+    for (float level : { radioRms, koruptRms })
+    {
+        Buf sq ((size_t) (4.0 * fs));
+        for (size_t n = 0; n < sq.size(); ++n) sq[n] = std::fmod ((double) n * 55.0 / fs, 1.0) < 0.5 ? level : -level;
+        render (level == radioRms ? "square55-radio" : "square55-korupt", sq, "none", korupt::Params {}, "off", false, level);
+    }
+    FILE* f = std::fopen ((dir + "/w2.tsv").c_str(), "w");
+    if (f == nullptr) return 1;
+    std::fputs (w.c_str(), f);
+    std::fclose (f);
+    std::printf ("korupt-sub-stages: radio %.6f, KORUPT %.6f\n", radioRms, koruptRms);
+    return 0;
+}
+// ---- korupt-sub-ab: KS's findings as level-matched renders (docs/p1/KORUPT.md, section 10) ---------------------------------
+// korupt-sub-ab-inputs <scratch> writes the inputs and the cases for research/KoruptRackHost.cpp (waves 2, into
+// <scratch>/rack); korupt-sub-ab <folder> <scratch> then renders the instrument, reads the module's renders, and writes
+// every group at one loudness.
+struct SubAbSource { std::string name; Buf x; };
+std::vector<SubAbSource> subAbSources (const Buf& radio, const std::vector<std::pair<std::string, Buf>>& programme)
+{
+    const long n = (long) (8.0 * fs);
+    std::vector<SubAbSource> s { { "saw110", toneAt (fs, 110.0, 1.0f, 8.0, true) }, { "radio-stand-in", Buf (radio.begin(), radio.begin() + n) } };
+    for (const auto& p : programme) if (p.first == "music") s.push_back ({ "music", Buf (p.second.begin(), p.second.begin() + n) });
+    return s;
+}
+korupt::Params subAbSetting (bool subAlone) { korupt::Params p; if (subAlone) { p.squareMix = 0.0f; p.oscillatorMix = 0.0f; } return p; }      // SUB /2, the input, GLIDE
+int koruptSubAbInputs (const std::string& scratch, const std::vector<SubAbSource>& sources)
+{
+    mkdir ((scratch + "/in").c_str(), 0755);
+    mkdir ((scratch + "/rack").c_str(), 0755);
+    std::string cases;
+    for (const auto& src : sources)
+    {
+        writeRaw (scratch + "/in/" + src.name + ".f32", src.x, false);
+        for (int sub = 1; sub >= 0; --sub)
+            cases += src.name + (sub ? "__sub" : "__def") + "\t48000\t1\t" + scratch + "/in/" + src.name + ".f32\t" + rackParams (subAbSetting (sub == 1)) + "\n";
+    }
+    FILE* f = std::fopen ((scratch + "/cases.tsv").c_str(), "w");
+    if (f == nullptr) return 1;
+    std::fputs (cases.c_str(), f);
+    std::fclose (f);
+    std::printf ("korupt-sub-ab-inputs: %zu sources\n", sources.size());
+    return 0;
+}
+int koruptSubAb (const std::string& dir, const std::string& scratch, const std::vector<SubAbSource>& sources)
+{
+    std::string report = "# KORUPT's sub-oscillator: the investigation's findings, matched by loudness\n\n"
+                         "docs/p1/KORUPT.md, section 10, KS. `wildband_voice_lab <folder> korupt-sub-ab <scratch>`. Loudness: ITU-R BS.1770-4 integrated, as `korupt-ab`. "
+                         "Each group is brought to one target, -23 LUFS unless a peak above -1 dBFS lowers it for the whole group. Nothing is clipped or limited after the instrument.\n\n## The meter's own check\n\n";
+    if (! meterCheck (report)) { std::printf ("the meter fails its own check: nothing rendered\n"); return 1; }
+    report += "## The groups\n\n| group | file | as played, LUFS | as played, re the group's first, LU | peak as played, dBFS | gain, dB | read back, LUFS | match |\n|---|---|---|---|---|---|---|---|\n";
+    int bad = 0;
+    const double kPeakLimit = std::pow (10.0, -1.0 / 20.0);
+    const auto group = [&] (const std::string& name, std::vector<std::pair<std::string, Stereo>> ys)
+    {
+        std::vector<double> L, P;
+        for (auto& [stem, y] : ys) { L.push_back (finite (y) ? lufs (kPowers (y)) : -HUGE_VAL); P.push_back (peak (y)); }
+        for (double v : L) if (! std::isfinite (v)) { report += "| " + name + " | not matched: a render is silent or not finite | | | | | | **NO** |\n"; ++bad; return; }
+        double target = -23.0, loudest = 0.0;
+        for (size_t k = 0; k < ys.size(); ++k) loudest = std::max (loudest, P[k] * std::pow (10.0, (target - L[k]) / 20.0));
+        if (loudest > kPeakLimit) target += 20.0 * std::log10 (kPeakLimit / loudest);
+        for (size_t k = 0; k < ys.size(); ++k)
+        {
+            const double g = std::pow (10.0, (target - L[k]) / 20.0);
+            Stereo& y = ys[k].second;
+            for (size_t i = 0; i < y.l.size(); ++i) { y.l[i] *= (float) g; y.r[i] *= (float) g; }
+            const std::string path = dir + "/" + name + "__" + ys[k].first + ".wav";
+            writeWav (path, y);
+            const double W = lufs (kPowers (readWav16 (path)));
+            const bool ok = std::abs (W - target) <= 0.1;
+            bad += ! ok;
+            char line[600];
+            std::snprintf (line, sizeof (line), "| %s | `%s__%s.wav` | %.1f | %+.1f | %.1f | %+.1f | %.2f | %s |\n", name.c_str(), name.c_str(), ys[k].first.c_str(), L[k], L[k] - L[0],
+                           20.0 * std::log10 (P[k] + 1e-30), 20.0 * std::log10 (g), W, ok ? "yes" : "**NO**");
+            report += line;
+        }
+    };
+    const auto mono = [] (const Buf& v, float scale) { Stereo y { Buf (v.size()), Buf (v.size()) }; for (size_t i = 0; i < v.size(); ++i) y.l[i] = y.r[i] = scale * v[i]; return y; };
+    const auto rack = [&] (const std::string& id, const char* out) { Buf v; if (FILE* f = std::fopen ((scratch + "/rack/" + id + "." + out + ".f32").c_str(), "rb")) { float x; while (std::fread (&x, 4, 1, f) == 1) v.push_back (x); std::fclose (f); } return v; };
+    const float m = 0.7f, lv = 0.5f;      // the played defaults: MIX 0.7, LEVEL 0.5
+    for (const auto& src : sources)
+        for (int sub = 1; sub >= 0; --sub)
+        {
+            const std::string setting = sub ? "sub" : "def", id = src.name + "__" + setting;
+            const korupt::Params p = subAbSetting (sub == 1);
+            const Buf audio = rack (id, "audio"), jack = rack (id, "sub");
+            if (audio.size() != src.x.size() || jack.size() != src.x.size()) { report += "| 1-module__" + id + " | the module's render is missing: run the host | | | | | | **NO** |\n"; ++bad; continue; }
+            // 1: the module (Rack plays 10 V as full scale) against DRY, VINTAGE (as the module is), at the played LEVEL
+            std::vector<std::pair<std::string, Stereo>> g1 { { "rack", mono (audio, 0.1f) }, { "dry-vintage", stagePlay (src.x, p, true, Mode::Dry, Controls::kPlayedDissolve, 0, false, m, lv) } };
+            if (sub) g1.push_back ({ "rack-sub-jack", mono (jack, 0.1f) });
+            group ("1-module__" + id, g1);
+            // 2: where the sub goes in the instrument, as ON plays it (corrected)
+            group ("2-stages__" + id, { { "dry", stagePlay (src.x, p, false, Mode::Dry, Controls::kPlayedDissolve, 0, false, m, lv) },
+                                        { "resonator", stagePlay (src.x, p, false, Mode::Engine, Controls::kPlayedDissolve, 0, false, m, lv) },
+                                        { "instead", stagePlay (src.x, p, false, Mode::Engine, 1, 0, false, m, lv) } });
+            // 3: VINTAGE against corrected through the resonator (programme only: on the steady tone the sub alone is the same)
+            if (src.name != "saw110")
+                group ("3-versions__" + id, { { "vintage", stagePlay (src.x, p, true, Mode::Engine, Controls::kPlayedDissolve, 0, false, m, lv) },
+                                              { "corrected", stagePlay (src.x, p, false, Mode::Engine, Controls::kPlayedDissolve, 0, false, m, lv) } });
+        }
+    // 4: the staging control: KORUPT off, a 55 Hz square into the resonator alone (MIX 1, DISSOLVE off), at the radio's level and at KORUPT's
+    {
+        double a = 0; for (float v : sources[1].x) a += (double) v * v;
+        const float radioRms = (float) std::sqrt (a / (double) sources[1].x.size()), koruptRms = std::pow (10.0f, -2.17f / 20.0f);
+        std::vector<std::pair<std::string, Stereo>> g4;
+        for (float level : { radioRms, koruptRms })
+        {
+            Buf sq ((size_t) (8.0 * fs));
+            for (size_t n = 0; n < sq.size(); ++n) sq[n] = std::fmod ((double) n * 55.0 / fs, 1.0) < 0.5 ? level : -level;
+            g4.push_back ({ level == radioRms ? "radio-level" : "korupt-level", stagePlay (sq, korupt::Params {}, false, Mode::Engine, 0, 0, false, 1.0f, lv, false) });
+        }
+        group ("4-staging__square55-resonator", g4);
+    }
+    report += std::string ("\n") + (bad == 0 ? "Every file matched its group's target within 0.1 LU." : "SOME FILES FAILED: see above.") + "\n";
+    if (FILE* f = std::fopen ((dir + "/REPORT.md").c_str(), "w")) { std::fputs (report.c_str(), f); std::fclose (f); }
+    std::printf ("%s", report.c_str());
+    return bad == 0 ? 0 : 1;
+}
 } // namespace
 
 int main (int argc, char** argv)
@@ -473,6 +819,21 @@ int main (int argc, char** argv)
         sources.emplace_back ("radio-stand-in", radio);
         sources.emplace_back ("local", local);
         return koruptAB (dir, sources);
+    }
+    if (argc > 2 && std::string (argv[2]).rfind ("korupt-sub", 0) == 0)     // docs/p1/KORUPT.md, section 10, KS
+    {
+        Buf radio (N), local (N);
+        { TestSource b; b.prepare (fs * 0.73); for (auto& v : radio) v = 1.6f * b.next(); }      // as korupt-ab
+        { TestSource t; t.prepare (fs); for (auto& v : local) v = t.next(); }
+        std::vector<std::pair<std::string, Buf>> programme;
+        for (const char* keep : { "speech-like", "music", "percussion", "static" })
+            for (const auto& f : fixtures) if (std::string (f.first) == keep) programme.emplace_back (f.first, f.second);
+        programme.emplace_back ("radio-stand-in", radio);
+        programme.emplace_back ("local", local);
+        if (std::string (argv[2]) == "korupt-sub-stages") return koruptSubStages (dir, radio, programme);
+        if (std::string (argv[2]) == "korupt-sub-ab-inputs") return koruptSubAbInputs (dir, subAbSources (radio, programme));
+        if (std::string (argv[2]) == "korupt-sub-ab") return argc > 3 ? koruptSubAb (dir, argv[3], subAbSources (radio, programme)) : 2;
+        return koruptSub (dir, radio, local, programme);
     }
 
     std::vector<Voice> voices = {

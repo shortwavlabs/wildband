@@ -470,6 +470,52 @@ The AU is not restored here: RQ-12 already checks its parameter order against `4
 - Nothing is installed. VCV Rack is not launched. Tapestry and the installed plug-in are only read.
 - **Stop:** if the installed binary cannot be driven headlessly after two attempts, R1 is reported as not measured and R2 stands in for it, named as such.
 
+### KS: the results (2026-12-05)
+
+Evidence: [korupt-sub-investigation.txt](evidence/korupt-sub-investigation.txt), with the commands and every figure.
+
+- **The harness holds.** R3 equals the port as written in every output of all 268 cases, bit for bit.
+- **The installed module is Tapestry `48517c8` built with VCV's production flags.** R1 equals R2 bit for bit in all 268 cases.
+  - Against the port, the production flags change float bits: every output at 48 kHz, AUDIO at 44.1 kHz.
+  - Each difference is below one half-precision step, except at a few of the oscillator's edges in VIBRATO: 3 samples in 4 s, which reach the mix at −53 to −63 dB re the signal.
+- **The oscillator is not the origin.** The subharmonic voice is the module's in every measure and case: ratio, frequency, duty, DC, RMS, peak and harmonics 2 to 9.
+  - It is a square at ÷2, and a pulse of duty 1/N with a DC offset at ÷3 to ÷9.
+  - Its level depends neither on N nor on the input's level.
+- **The tracking envelope is not the origin.** It holds the voice at full level on every programme fixture. VINTAGE does this as the module does. Corrected's C2 lets the voice fall on speech in 4 % of windows.
+- **KORUPT's output in the instrument is Rack's AUDIO** (within 0.06 dB). Heard in DRY at LEVEL 0.5, which is Rack's scale, it is within 0.5 dB; that difference is the ceiling's soft clip.
+- **The instrument departs where KORUPT meets the resonator.**
+  - At MIX 0.7, KORUPT is heard through DRY's 0.3 share only: all of KORUPT, the sub included, 10.4 dB below DRY.
+  - The resonator is fed 16 to 24 dB above the radio it is staged for, and it limits. A 55 Hz square comes out at nearly the same level whether it goes in at the radio's level or at KORUPT's. The resonator passes the sub's fundamental 18 to 48 dB down, and its own answer is 12 to 15 dB below DRY's share. With the radio alone, it answers at or above the radio's share.
+  - **Instead of the resonator**, KORUPT is heard through DISSOLVE's grains (×1.39) beside DRY's share. It plays 10 to 13 dB louder than with the resonator, and the ceiling takes 1 to 2 dB at peaks. What is heard is an echo or cloud of KORUPT, not KORUPT itself.
+  - ROOM changes the sub by less than 0.1 dB.
+- **Not reproduced:** a loss of the sub *relative to the rest of KORUPT*.
+  - At the played defaults, the sub's share of what is heard is its share of KORUPT's output, within 0.3 dB.
+  - That the sub sounded barely audible because all of KORUPT is 10.4 dB down, beside a nearly silent resonator, is inferred from these figures, not measured from the owner's session.
+- **Two behaviours of the module itself, the same in Rack:**
+  - On broadcast material, the sub divides the input's zero-crossing rate: 1.1 to 1.3 kHz on speech, percussion and static, and 140 to 240 Hz where a low fundamental dominates. With a pitched source it is a sub-octave; with a broadcast it often is not.
+  - With SUB SOURCE set to the oscillator, VINTAGE divides the frozen oscillator (F1). A 110 Hz input gives 378 Hz.
+- **VINTAGE against corrected.** The voice is the same with SUB SOURCE set to the input. The two differ in the mix through OSC, which tracks the input in the corrected version:
+  - the sub's share differs by up to 2.0 dB on steady inputs;
+  - through the resonator, the output differs by up to 7.5 dB RMS (model 2).
+
+**Decision, by the registered rule: the origin is outside KORUPT.**
+- No correction inside KORUPT and no boost.
+- No change to the resonator, DISSOLVE or MIX on this authority.
+- KORUPT's DSP is unchanged: the refinement candidate differs from the sealed one by the VINTAGE label.
+
+**Proposal for the owner** (nothing is built):
+1. **Hearing KORUPT as in Rack, now:** DRY plays KORUPT's output at Rack's scale, within 0.5 dB.
+2. **P2's gain staging**, next to ROOM's input level, which is already registered there: bring KORUPT's output into the resonator and DISSOLVE at the level the radio arrives at, so that the resonator answers KORUPT instead of limiting it. This would change the accepted sound of KORUPT with the resonator, so it is the owner's decision, made with renders, in P2.
+3. **KP-1:** the SUB output patched straight into the mixer is the module's SUBHARMONIC jack.
+
+**Amended after the figures (2026-12-05):**
+- **RP-21:** the owner's instruction names RP-21 among the checks, so it is run on the refinement candidate with its thresholds and failures as they are. This replaces "not re-run" in the registration below.
+- **The renders:** before and after are the same for KORUPT itself. The pairs show the findings instead:
+  - the module against DRY;
+  - DRY against the resonator and against DISSOLVE instead of it;
+  - VINTAGE against corrected through the resonator;
+  - the staging control.
+
 ### KP: P2's routing (the owner, 2026-12-05; registered in the roadmap and the inventory)
 
 - **KP-1.** KORUPT's square, oscillator, subharmonic and mixed outputs are each a patchable audio output in P2: into other processors, and straight into the mixer. Nothing is built in P1.
