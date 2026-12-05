@@ -295,6 +295,164 @@ Stereo koruptPortLabTrigger (const Buf& x, const std::vector<EnvFrame>* world)
     }
     return out;
 }
+
+// ---- korupt-ab: ORIGINAL against corrected in the instrument, matched by loudness (docs/p1/KORUPT.md, section 9) -------
+struct Biquad { double b0, b1, b2, a1, a2, z1 = 0, z2 = 0; double operator() (double x) { const double y = b0 * x + z1; z1 = b1 * x - a1 * y + z2; z2 = b2 * x - a2 * y; return y; } };
+constexpr size_t kBlock = (size_t) (0.4 * fs), kStep = (size_t) (0.1 * fs);      // BS.1770-4: 400 ms blocks, 75 % overlap
+/** Per block, the sum over both channels of the K-weighted mean square (the standard's tabulated 48 kHz coefficients). */
+std::vector<double> kPowers (const Stereo& s)
+{
+    std::vector<double> sq (s.l.size(), 0.0), z;
+    for (const Buf* ch : { &s.l, &s.r })
+    {
+        Biquad shelf { 1.53512485958697, -2.69169618940638, 1.19839281085285, -1.69065929318241, 0.73248077421585 };
+        Biquad high { 1.0, -2.0, 1.0, -1.99004745483398, 0.99007225036621 };
+        for (size_t i = 0; i < sq.size(); ++i) { const double y = high (shelf ((*ch)[i])); sq[i] += y * y; }
+    }
+    for (size_t at = 0; at + kBlock <= sq.size(); at += kStep) { double e = 0; for (size_t i = at; i < at + kBlock; ++i) e += sq[i]; z.push_back (e / (double) kBlock); }
+    return z;
+}
+/** Gated integrated loudness, LUFS: absolute gate -70, relative gate -10 LU; only the blocks `keep` marks, if given. */
+double lufs (const std::vector<double>& z, const std::vector<bool>* keep = nullptr)
+{
+    const auto L = [] (double p) { return -0.691 + 10.0 * std::log10 (p + 1e-300); };
+    double sum = 0, gate = -70.0;
+    for (int pass = 0; pass < 2; ++pass)
+    {
+        sum = 0;
+        size_t count = 0;
+        for (size_t j = 0; j < z.size(); ++j) if ((keep == nullptr || (*keep)[j]) && L (z[j]) > -70.0 && L (z[j]) > gate) { sum += z[j]; ++count; }
+        if (count == 0) return -HUGE_VAL;
+        sum /= (double) count;
+        gate = L (sum) - 10.0;
+    }
+    return -0.691 + 10.0 * std::log10 (sum);
+}
+/** The blocks where the input itself is active: its plain mean square above -50 dBFS. */
+std::vector<bool> activeBlocks (const Buf& x)
+{
+    std::vector<bool> a;
+    for (size_t at = 0; at + kBlock <= x.size(); at += kStep) { double e = 0; for (size_t i = at; i < at + kBlock; ++i) e += (double) x[i] * x[i]; a.push_back (10.0 * std::log10 (e / (double) kBlock + 1e-30) > -50.0); }
+    return a;
+}
+Stereo readWav16 (const std::string& path)      // what writeWav writes: 44-byte header, 16-bit stereo
+{
+    Stereo s;
+    FILE* f = std::fopen (path.c_str(), "rb");
+    if (f == nullptr) return s;
+    std::fseek (f, 44, SEEK_SET);
+    int16_t q[2];
+    while (std::fread (q, 2, 2, f) == 2) { s.l.push_back ((float) q[0] / 32767.0f); s.r.push_back ((float) q[1] / 32767.0f); }
+    std::fclose (f);
+    return s;
+}
+/** The instrument as the candidate plays it: the integration tests' played defaults, KORUPT on at its defaults (the original
+    with its trim, as the engine applies it), ROOM off; `x` where the radio enters, both channels, LOCAL silent. */
+Stereo instrument (const Buf& x, Mode mode, bool original)
+{
+    Engine e;
+    e.prepare (fs);
+    Controls c;
+    for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+    c.mode = mode;
+    c.strum = Controls::kPlayedStrum; c.stereo = Controls::kPlayedStereo; c.strikeResponse = Controls::kPlayedStrikeResponse; c.dissolve = Controls::kPlayedDissolve;
+    c.korupt = 1; c.koruptOriginal = original;
+    Stereo out { Buf (x.size()), Buf (x.size()) };
+    const Buf silent (256, 0.0f);
+    for (size_t at = 0; at < x.size(); at += 256)
+    {
+        const int m = (int) std::min<size_t> (256, x.size() - at);
+        e.process (x.data() + at, x.data() + at, silent.data(), out.l.data() + at, out.r.data() + at, m, c);
+    }
+    return out;
+}
+int koruptAB (const std::string& dir, const std::vector<std::pair<std::string, Buf>>& sources)
+{
+    std::string report = "# KORUPT: ORIGINAL against corrected, matched by loudness\n\n"
+                         "docs/p1/KORUPT.md, section 9. `wildband_voice_lab <folder> korupt-ab`. The instrument as the candidate plays it (played defaults, KORUPT on at its defaults, ROOM off), "
+                         "each source where the radio enters. Loudness: ITU-R BS.1770-4 integrated (48 kHz K-weighting, 400 ms blocks, 75 % overlap, gates -70 LKFS and -10 LU). "
+                         "Each pair is brought to one target, -23 LUFS unless a peak above -1 dBFS lowers it for both. Nothing is clipped or limited.\n\n## The meter's own check\n\n";
+    // the meter, before any figure is used: a 997 Hz sine at full scale in one channel -3.01; at -23 dBFS in both -23.0; then with 10 s of silence after it
+    const auto tone = [] (double seconds, double amplitude, bool both, double silence)
+    {
+        Stereo s { Buf ((size_t) (fs * (seconds + silence)), 0.0f), Buf ((size_t) (fs * (seconds + silence)), 0.0f) };
+        for (size_t i = 0; i < (size_t) (fs * seconds); ++i) { const float v = (float) (amplitude * std::sin (2.0 * M_PI * 997.0 * (double) i / fs)); s.l[i] = v; if (both) s.r[i] = v; }
+        return s;
+    };
+    const double m1 = lufs (kPowers (tone (10, 1.0, false, 0))), m2 = lufs (kPowers (tone (10, std::pow (10.0, -23.0 / 20.0), true, 0))), m3 = lufs (kPowers (tone (10, std::pow (10.0, -23.0 / 20.0), true, 10)));
+    // with silence after it, the three blocks across the tone's end hold 3/4, 1/2 and 1/4 of it and pass both gates:
+    // 97 full blocks and those three, -23 + 10 log10 (98.5 / 100) = -23.07; without the gate (197 blocks), -26.0
+    const double m3expected = -23.0 + 10.0 * std::log10 (98.5 / 100.0);
+    const bool meterOk = std::abs (m1 + 3.01) <= 0.05 && std::abs (m2 + 23.0) <= 0.05 && std::abs (m3 - m3expected) <= 0.05;
+    char line[1024];
+    std::snprintf (line, sizeof (line), "- 997 Hz, full scale, one channel: %.3f LKFS (expected -3.01)\n- 997 Hz, -23 dBFS, both channels: %.3f (expected -23.0)\n- the same, then 10 s of silence: %.3f (expected %.3f: the blocks across the tone's end; -26.0 without the gate)\n- **%s** (each within 0.05 LU)\n\n",
+                   m1, m2, m3, m3expected, meterOk ? "pass" : "FAIL");
+    report += line;
+    std::printf ("%s", line);
+    if (! meterOk) { std::printf ("the meter fails its own check: nothing rendered\n"); return 1; }
+
+    report += "## The pairs\n\n| source | mode | corrected, as played, LUFS | original, as played, LUFS | **original minus corrected, LU** | the same, input active only, LU | peak corrected, dB below the ceiling | peak original, dB below the ceiling | target LUFS | gain corrected, original dB | written, read back: corrected, original LUFS | match |\n|---|---|---|---|---|---|---|---|---|---|---|---|\n";
+    std::string notes;
+    int bad = 0;
+    const double kPeakLimit = std::pow (10.0, -1.0 / 20.0);
+    for (const auto& [name, x] : sources)
+        for (Mode mode : { Mode::Dry, Mode::Engine })
+        {
+            const char* modeName = mode == Mode::Dry ? "dry" : "engine";
+            Stereo y[2] = { instrument (x, mode, false), instrument (x, mode, true) };      // corrected, original
+            const auto active = activeBlocks (x);
+            double L[2], La[2], P[2];
+            for (int k = 0; k < 2; ++k)
+            {
+                if (! finite (y[k])) { notes += "- `" + name + "`, " + modeName + ": NOT FINITE\n"; ++bad; }
+                const auto z = kPowers (y[k]);
+                L[k] = lufs (z); La[k] = lufs (z, &active); P[k] = peak (y[k]);
+            }
+            const auto belowCeiling = [] (double p) { return 20.0 * std::log10 (Engine::kCeiling / (p + 1e-30)); };
+            if (! std::isfinite (L[0]) || ! std::isfinite (L[1]))
+            {
+                const auto show = [&] (int k, bool loud) { char v[32]; if (P[k] <= 0.0) std::snprintf (v, sizeof (v), "silent"); else std::snprintf (v, sizeof (v), "%.1f", loud ? L[k] : belowCeiling (P[k])); return std::string (v); };
+                std::snprintf (line, sizeof (line), "| %s | %s | %s | %s | not matched | | %s | %s | | | | not written |\n", name.c_str(), modeName, show (0, true).c_str(), show (1, true).c_str(), show (0, false).c_str(), show (1, false).c_str());
+                report += line;
+                notes += "- `" + name + "`, " + modeName + ": not matched and not written (a version below the meter's absolute gate: silent)\n";
+                continue;
+            }
+            double target = -23.0, g[2];
+            for (int k = 0; k < 2; ++k) g[k] = std::pow (10.0, (target - L[k]) / 20.0);
+            const double loudest = std::max (P[0] * g[0], P[1] * g[1]);
+            if (loudest > kPeakLimit) { const double down = 20.0 * std::log10 (kPeakLimit / loudest); target += down; for (double& v : g) v *= std::pow (10.0, down / 20.0); }
+            double W[2];
+            for (int k = 0; k < 2; ++k)
+            {
+                for (size_t i = 0; i < y[k].l.size(); ++i) { y[k].l[i] *= (float) g[k]; y[k].r[i] *= (float) g[k]; }
+                const std::string path = dir + "/" + name + "__" + modeName + "__" + (k == 0 ? "corrected" : "original") + ".wav";
+                writeWav (path, y[k]);
+                W[k] = lufs (kPowers (readWav16 (path)));
+            }
+            const bool matched = std::abs (W[0] - target) <= 0.1 && std::abs (W[1] - target) <= 0.1 && std::abs (W[0] - W[1]) <= 0.1;
+            bad += ! matched;
+            std::snprintf (line, sizeof (line), "| %s | %s | %.1f | %.1f | **%+.1f** | %+.1f | %.1f | %.1f | %.1f | %+.1f, %+.1f | %.2f, %.2f | %s |\n", name.c_str(), modeName, L[0], L[1], L[1] - L[0],
+                           La[1] - La[0], belowCeiling (P[0]), belowCeiling (P[1]), target, 20.0 * std::log10 (g[0]), 20.0 * std::log10 (g[1]), W[0], W[1], matched ? "yes" : "**NO**");
+            report += line;
+            if (std::abs ((L[1] - L[0]) - (La[1] - La[0])) > 0.5)
+            {
+                std::snprintf (line, sizeof (line), "- `%s`, %s: the whole-programme difference (%+.1f LU) and the input-active one (%+.1f LU) disagree by more than 0.5 LU\n", name.c_str(), modeName, L[1] - L[0], La[1] - La[0]);
+                notes += line;
+            }
+            for (int k = 0; k < 2; ++k)
+                if (belowCeiling (P[k]) < 1.0)
+                {
+                    std::snprintf (line, sizeof (line), "- `%s`, %s, %s: its peak is within 1 dB of the instrument's ceiling (%.2f dB below), where the ceiling's soft clip shapes it; output gain does not undo that\n",
+                                   name.c_str(), modeName, k == 0 ? "corrected" : "original", belowCeiling (P[k]));
+                    notes += line;
+                }
+        }
+    report += "\n" + (notes.empty() ? std::string ("Nothing to name.\n") : "Named:\n" + notes);
+    report += std::string ("\n") + (bad == 0 ? "Every written pair matched within 0.1 LU." : "SOME PAIRS FAILED: see above.") + "\n";
+    if (FILE* f = std::fopen ((dir + "/REPORT.md").c_str(), "w")) { std::fputs (report.c_str(), f); std::fclose (f); }
+    std::printf ("%s", report.c_str());
+    return bad == 0 ? 0 : 1;
+}
 } // namespace
 
 int main (int argc, char** argv)
@@ -304,6 +462,18 @@ int main (int argc, char** argv)
     const std::pair<const char*, Buf> fixtures[] = { { "speech-like", speechLike() }, { "percussion", percussion() }, { "music", music() }, { "static", staticNoise() }, { "silence", Buf (N, 0.0f) },
                                                     { "sine-220", [] { Buf x (N); for (size_t i = 0; i < N; ++i) x[i] = 0.5f * std::sin (2 * kPi * 220.0f * (float) i / (float) fs); return x; }() } };   // a diagnostic, not a musical fixture
     const auto world = scriptedWorld();
+    if (argc > 2 && std::string (argv[2]) == "korupt-ab")      // docs/p1/KORUPT.md, section 9: its own mode, nothing of the voices' matching
+    {
+        Buf radio (N), local (N);
+        { TestSource b; b.prepare (fs * 0.73); for (auto& v : radio) v = 1.6f * b.next(); }      // the radio's stand-in, as KI-01 renders it
+        { TestSource t; t.prepare (fs); for (auto& v : local) v = t.next(); }                    // LOCAL's generator, as KR-11
+        std::vector<std::pair<std::string, Buf>> sources;
+        for (const char* keep : { "speech-like", "music", "percussion", "static", "silence" })
+            for (const auto& f : fixtures) if (std::string (f.first) == keep) sources.emplace_back (f.first, f.second);
+        sources.emplace_back ("radio-stand-in", radio);
+        sources.emplace_back ("local", local);
+        return koruptAB (dir, sources);
+    }
 
     std::vector<Voice> voices = {
         { "dry", "WILDBAND", "the fixture itself", 0, [] (const Buf& x, const std::vector<EnvFrame>* w) { return engineRender (x, w, Mode::Dry); } },

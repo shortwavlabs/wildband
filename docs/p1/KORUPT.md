@@ -360,6 +360,8 @@ The AU is not restored here: RQ-12 already checks its parameter order against `4
   - an absolute gate at −70 LKFS and a relative gate at −10 LU;
   - left and right weighted 1.
 - **The meter's own check, before any figure is used.** A 997 Hz sine at full scale in one channel reads −3.01 LKFS. One at −23 dBFS in both channels reads −23.0, and still −23.0 with 10 s of silence appended (the gate). Each within 0.05 LU.
+
+  *Corrected 2026-12-05, in a scratch run before any render was kept.* The third expectation was wrong: the meter read −23.066. With overlapping blocks, the three 400 ms blocks across the tone's end hold ¾, ½ and ¼ of it, and they pass both gates. By the standard's arithmetic that gives −23 + 10·log10(98.5/100) = −23.07; without the gate it would be −26.0. The check now expects −23.07 (within 0.05 LU), which still tells a gated meter from an ungated one.
 - **Matching, one decision per pair.** For each source and mode, both versions are brought to one target, −23 LUFS integrated over the whole programme. If either one's sample peak would rise above −1 dBFS, the pair's target is lowered for both by the same amount. Nothing is clipped or limited.
 - **The written files are read back and measured again.** Each must be within 0.1 LU of the pair's target, and the pair within 0.1 LU of each other.
 - **Reported, per pair:**
