@@ -1,0 +1,255 @@
+# WILDBAND — LOOP: the source audit and the implementation contract (registered before the code)
+
+**Status:** registered 2026-12-05, before any production code of LOOP. **Why now:** the owner's instruction of 2026-12-05, after accepting KORUPT: "Proceed directly with LOOP, based on the existing roadmap and the Tapestry implementation", with the established source audit, DSP verification, real-time qualification and musical audition. LOOP is to be "an independent, self-contained module with its own audio input and output, ready for P2's flexible routing architecture", keeping WILDBAND's ephemeral, improvisational character. The result is a sealed standalone, AU and VST3 audition candidate and a separate draft PR. Nothing is merged or installed. The deferred P2 decisions and the pending host qualification stay open and do not block LOOP.
+
+**What this builds on.** The direction is in [TAPESTRY-LOOPER-RESEARCH.md](../TAPESTRY-LOOPER-RESEARCH.md) (2026-11-27). Gate L0 is in [LOOP-L0.md](LOOP-L0.md): the pinned source, the budget, the lifecycle and LP-01 to LP-14. Nothing is heard yet. Technical qualification is not musical acceptance: **inclusion follows the owner's audition** (L5).
+
+**Where each figure comes from.** (E) an established WILDBAND gate reused; (L0) registered at gate L0; **(pilot)** a starting value, set once by an amendment after a pilot and **before any qualification run**, as KORUPT's §4 did. After that, changing one needs the owner's approval.
+
+## 1. Source audit
+
+**Source:** `shortwavlabs/vcv-tapestry` (public) at `48517c80c8adfeb5c53b724c880807466ed10cc0`. The files are:
+
+| File | Lines |
+|---|---|
+| `src/dsp/tapestry-core.h` | 440 |
+| `src/dsp/tapestry-buffer.h` | 285 |
+| `src/dsp/tapestry-splice.h` | 468 |
+| `src/dsp/tapestry-grain.h` | 442 |
+| `src/dsp/tapestry-dsp.h` | 815 |
+
+They include only each other and the standard library. The module's wrapper `src/Tapestry.cpp` was read only for how it drives the DSP (out of scope, L0). Upstream's tests are in `src/tests/test_tapestry.cpp` (2054 lines).
+
+**Authorship**, checked again on 2026-12-05 with `git log --format=%an`: the owner alone on all six paths, with no co-author trailers. **Licence:** GPL-3.0-or-later. Read in place; nothing in Tapestry changed.
+
+**What it is.**
+
+- **Buffer** (`TapestryBuffer`): one interleaved stereo array of 8 352 000 frames, allocated and zeroed by its constructor. It has a used length and Hermite cubic reads; the bounded read wraps within a splice.
+- **Splices** (`SpliceManager`): `[start, end)` markers in a `std::vector`, at most 300, with a current index. MARK splits the splice under the playhead. SHIFT moves to the next one, with wrap-around. ORGANIZE (the module's Select) picks one by knob, and a pending change applies at the end of a gene.
+- **Grains** (`GrainEngine`): four voices, each a Hann-windowed read with its own position, phase, pan and pitch factor. One pseudo-random generator is seeded once and never reseeded.
+  - The gene (grain) length runs from 48 samples to the whole splice. Gene size = 48 + (1 − SIZE)⁴ × (splice − 48).
+  - Slide (the module's Scan) offsets the reads by SCAN × (splice − gene).
+  - Morph (the module's Density) sets the overlap, the active voices, the panning and the pitch randomization:
+
+| Density | Overlap | Voices | Also |
+|---|---|---|---|
+| below 0.15 | −0.5 to 0 | 1 | gaps |
+| 0.15 to 0.35 | 0 to 1 | 1 | |
+| 0.35 to 0.5 | 1 to 2 | 2 | |
+| 0.5 to 0.7 | 2 to 3 | 3 | panning |
+| 0.7 and above | 3 to 4 | 4 | panning and pitch ×1–2 |
+
+  - Each voice advances by speed × 48000 ⁄ rate per sample.
+- **Core** (`TapestryDSP`):
+  - Recording in replace mode: REC clears the buffer and the splices and writes from frame 0 into one growing splice.
+  - Playback runs while PLAY is high (the module normals it high).
+  - The output is `in × (1 − Mix) + playback × Mix`.
+  - The core also has overdub, sound-on-sound, clock sync and time stretch, auto-level, an envelope output, marker and splice-audio deletion, and reel load and save.
+- **The module,** per sample, in this order:
+  1. overdub off, clock disconnected, PLAY high;
+  2. its knobs: Mix 1, Grain Size 0, Density 0.3, Scan 0, Select 0 and Speed 0.5 at their defaults;
+  3. the CV inputs at 0;
+  4. `process (in ⁄ 5)`, and the output × 5 V.
+- **The module's buttons:**
+  - REC: `clearAndStartRecording (false, playhead)` to start and `stopRecordingRequest (false)` to stop;
+  - SPLICE: `onSpliceTrigger (playhead)`;
+  - SHIFT: `onShiftTrigger()`.
+- **Rate:** the DSP runs at the device rate (`onSampleRateChange` → `setSampleRate`).
+
+**Ported:** what the module does with those buttons and knobs. That is replace-mode capture and its stop; playback with PLAY normalled high; MARK and NEXT (SHIFT); ORGANIZE at 0; the grains; and the Mix fixed at 1 (WILDBAND keeps the live sound on its own path, so LOOP outputs only its playback).
+
+**Not ported:**
+
+- overdub and sound-on-sound;
+- recording into a new splice;
+- clock sync and time stretch;
+- auto-level;
+- the envelope and end-of-splice outputs;
+- marker and splice-audio deletion;
+- reel load and save;
+- the module's modes and colours;
+- the wrapper's equal-slice count.
+
+LOOP serializes no audio.
+
+## 2. Findings
+
+Evidence: [loop-original-probe.md](evidence/loop-original-probe.md), the original compiled in place and driven as its module drives it ([research/LoopProbe.cpp](../../research/LoopProbe.cpp)). Findings marked *(read)* come from the source, not from a run.
+
+| # | Finding |
+|---|---|
+| F1 | **The pitch depends on the sample rate.** A 1 kHz capture at Speed 1.0 plays at 2176.9 Hz at 44.1 kHz, 2000 Hz at 48, 1000 Hz at 96 and 500 Hz at 192: each voice advances by speed × 48000 ⁄ rate. The 48-sample minimum gene is likewise 48 samples at any rate *(read)* |
+| F2 | **The speed law.** The default, 0.5, is stopped (a ±0.02 dead zone, so 0.49 is stopped too). Forward runs from ×1.0154 (0.511) to ×2. Reverse runs from ×1.014 to ×4.49 at knob 0, 26 semitones *faster*, although the source's comment says "more range slowing down" *(read)*. **Unity is not reachable**, and nothing plays slower than the capture |
+| F3 | **There is no plain loop.** At the default Grain Size the gene is the whole splice. At Density 0.3 its one voice's Hann window reaches silence at the seam, so a captured constant plays with 30 % of the time silent. At no Density does a constant play as a constant: the closest is −0.5 dB dips at 0.49, where two copies play half a pass apart. A 5 ms burst comes back once per pass at −5.8 dB at the default, and 2 to 6 times per pass from 0.45 up |
+| F4 | **During capture the output plays the growing capture** (Mix 1): −15.1 dBFS while a −9.0 dBFS tone is captured |
+| F5 | **A second capture on the same instance plays differently from the same capture on a fresh one.** The largest difference is 0.786: a new capture resets neither the grain voices, their phase nor the random generator |
+| F6 | **Memory:** 66.8 MB allocated and zeroed in the constructor. `clear()`, `reset()` and `clearReel()` zero all of it again *(read)*, which is unbounded work on the audio thread |
+| F7 | **Allocation on the audio thread** *(read)*. The splices are a `std::vector`: MARK inserts, and a capture's first splice is a `push_back` |
+| F8 | **Voices beyond the active count** *(read)*. A new grain may start in any free voice of the four, but `process()` runs only the first *active-count* voices. One started beyond them stays active and silent and holds its slot. This is part of F3's measured gaps and bursts |
+| F9 | **Grains replay one region** *(read)*. With overlap above 0 (Density from 0.15), each new grain starts a gene after the grains' start, which moves only in the gap mode (below 0.15). A gene shorter than the splice therefore repeats one region, and only SCAN moves it |
+
+## 3. What this branch builds
+
+**`src/Loop.h`:** the port. Its licence is GPL-3.0-or-later, with a notice naming its origin (§6). It sits beside `src/Korupt.h` (KORUPT's precedent), not in L0's proposed `src/loop/`: it is one file.
+
+It has its own DSP boundary (roadmap, 2026-12-04): its own state, controls, processing and reset, and no engine, interface or host code, so that P2 patches it without rewriting it. Stereo in, stereo out.
+
+`loop::Loop` has:
+
+- `prepare (rate)`: allocates, off the audio thread;
+- `clear()`: logical, O(1), safe on the audio thread;
+- `process (inL, inR, outL, outR)`;
+- the actions `capture()`, `play()`, `mark()`, `next()` and `clear()`;
+- a status (EMPTY, CAPTURING, PLAYING or STOPPED; captured and current frames; splice k of n).
+
+**Bounded by construction** (not switches; outside LQ-01, tested apart):
+
+| | Change | Why |
+|---|---|---|
+| S1 | Capacity **8 s × the prepared rate**, stereo, allocated in `prepare` and zeroed there. A capture stops by itself at the cap. CLEAR, PANIC, a new capture and `reset()` are a **logical clear**: the used length goes to 0 at once, and no read reaches past it | F6; L0's budget (12.3 MB at 192 kHz) |
+| S2 | At most **16 splices**, in a fixed array. A 17th MARK is refused, as the original refuses a 301st | F7 |
+| S3 | A non-finite input frame is written as 0 | No NaN or Inf is kept |
+
+**Corrections and new behaviour**, each a separate switch. All off is **as written**, which is what LQ-01 compares. Only all off and all on (what the candidate plays) are qualified.
+
+| | Class | Change | Why |
+|---|---|---|---|
+| C1 | Defect | Speed in device samples: the 48000 ⁄ rate factor removed. The minimum gene is 1 ms × rate, which is what the constant's own comment says 48 samples is | F1: a loop plays at the pitch it was captured at, at every rate |
+| M1 | Mapping | **The speed law** (b = 2 × (SPEED − 0.5); stopped where \|b\| < 0.02, as written): (1) both directions from −24 semitones at the dead zone's edge, through unity at \|b\| = 0.5 (SPEED 0.25 reverse, 0.75 forward), to +12 at the ends; (2) piecewise linear in semitones; (3) a unity detent of ±0.1 semitone, which gives exactly ×1 | F2: unity reachable and exact, slower than the capture reachable, reverse no longer faster than forward |
+| M2 | Mapping | SPEED's default is unity forward (0.75), not stopped. A default value only, no code in the module | F2: as written, a new loop is silent until SPEED is moved |
+| N1 | New behaviour | **The plain loop:** with SIZE below 0.01 (the whole splice), one read head at SPEED through the current splice. Its seam is an equal-gain raised-cosine crossfade of min(5 ms, splice ⁄ 4), so the loop's period is the splice less the fade. DENSITY and SCAN have no effect there (as written, SCAN has none at SIZE 0 either). Above 0.01 the grains play as written. Crossing 0.01 switches abruptly: an audition item | F3 |
+| N2 | New behaviour | **Silent while capturing.** When the capture stops, playback starts at the splice's start. The grain voices and phase are reset and the random generator is reseeded, so a capture plays the same on a used instance as on a fresh one | F4, F5 |
+| N3 | New behaviour | **No clicks from the gestures:** playback starts with a 5 ms raised-cosine fade in. STOP, CLEAR and (under N1) NEXT fade out over 5 ms before they take effect. CAPTURE and PANIC cut at once: CAPTURE overwrites the buffer, and PANIC's guarantee is exact silence | L0's LP-03 ("after a bounded fade") |
+
+**Reported, not repaired:** F8 and F9 are part of the grains as written. They are kept, with C1 applied, unless the owner asks after hearing them (KORUPT's KD1 precedent).
+
+**The reference for LQ-01** is a test target, `wildband_loop_reference`, built only when CMake is given `TAPESTRY_DIR` (the original needs no Rack). It compiles the original in place, in the same binary as the port and with the same flags (`-O2 -ffp-contract=off`). No Tapestry file is in this repository.
+
+**The engine** (`src/Engine.h`, AGPL-3.0, WILDBAND's own). LOOP's place in P1 is **provisional, like KORUPT's KD2.** P2 makes its input and output patchable.
+
+- **Input:** the instrument's excitation after the cable (`xl`, `xr`: RADIO with its static and detune, or LOCAL where it is patched), before LOOP's own output is added. **LOOP never records itself** (LI-10).
+- **Output:** added to that excitation, times LEVEL, before KORUPT. Everything after hears it: KORUPT, DISSOLVE, the resonator, DRY, ROOM. The radio followers (HITS) are before the cable and do not hear it.
+- **Nothing runs while it is EMPTY or STOPPED** (once the fade has ended). That leaves the engine sample-identical to the accepted instrument (adding a zero is not identical: −0 + 0 = +0). While capturing it writes and adds nothing (N2).
+- **Lifecycle:**
+  - a retune (`Controls::request` changes) stops a capture in progress; what was captured plays;
+  - a finished loop survives a retune;
+  - PANIC, the host's reset and every `prepare` (any rate: a re-prepare restarts the audio) **empty** the loop;
+  - the status says when it was emptied by a restart;
+  - unload discards it;
+  - nothing is captured without the CAPTURE gesture: not at start-up, not on restore, not by automation.
+- **Static:** if the tuner's static reached the excitation during a capture (`staticGain × srcW[0]` above 10⁻³ at any captured sample), the status says the loop contains tuner static (L0).
+- **Controls:** five host parameters, **appended after KORUPT's** (the 26th to the 30th). Their IDs are permanent and carry no Morphagene names:
+
+| ID | Panel label | Default | Law |
+|---|---|---|---|
+| `loop.level` | LEVEL | 1 | linear gain; 1 = the level it was captured at |
+| `loop.speed` | SPEED | 0.75 | M1, M2 |
+| `loop.size` | SIZE | 0 | |
+| `loop.density` | DENSITY | 0.3 | as written |
+| `loop.scan` | SCAN | 0 | |
+
+  All are smoothed as KORUPT's knobs are.
+- **Actions, not host parameters:** CAPTURE (toggle), PLAY (toggle: from STOPPED it restarts at the current splice's start), MARK, NEXT and CLEAR.
+  - They are MIDI-learnable targets appended after KORUPT's and saved by name ([GC-2](MIDI-TARGETS.md)).
+  - They are not host parameters because automation must never capture.
+  - Each is a counter in `Controls` that changes with every press (as ROOM's CLEAR is), applied at the next control tick: at most one of each per 16 samples.
+- **State:** the five knobs are saved by name. Audio, splices and the loop's state are never saved: a restore gives EMPTY (LP-13).
+- **Interface** (the shared prototype editor, all three formats): a LOOP panel with the five knobs, the five actions and a status line. The status shows EMPTY, CAPTURING with the seconds of 8, PLAYING or STOPPED with the splice k of n, "with tuner static" and "emptied: audio restarted". No waveform display in P1 (L0's overview: not built).
+
+## 4. Requirements and tests (registered before the code)
+
+| | Requirement and its test | Limit |
+|---|---|---|
+| LQ-01 | **The port is the original.** Corrections off, LOOP's left and right outputs against the original's playback, driven as its module drives it (Mix 1). **Rates:** 44.1, 48, 96 and 192 kHz. **Scenarios** (each within 8 s and 16 splices): (1) captures of 1 frame, 10 ms, 0.25 s, 1 s and 3 s; (2) SPEED, SIZE, DENSITY and SCAN on grids that cover every Density band, the dead zone's edges and the ends; (3) MARK and NEXT during play; (4) knob changes during play; (5) a second capture on the same instance; (6) a seeded fuzz of actions and knob values. **Fixtures:** a sine, seeded noise, a burst, and channels that differ. The count of runs is reported. **Compared by value** (float `==`): the original outputs `in·0 + playback`, so a zero's sign may differ. Inputs are finite | **Identical by value.** No tolerance |
+| LQ-02 | **No upstream dependency in the product** (KQ-02's wording). The product contains Tapestry-derived code by design (`src/Loop.h`). The check establishes that no product source includes a Tapestry or Rack header, and that `TAPESTRY_DIR` reaches only the voice lab and the two reference targets. `tests/korupt_no_rack_check.sh` is extended, red then green | None found |
+| LQ-03 | **Upstream's tests of the ported behaviour,** re-typed against the port, corrections off. The selection is listed in the test, and each omitted test names its reason (not ported: overdub, sound-on-sound, deletion, bulk copy, effects) | All selected pass |
+| LQ-04 | **Real time (E):** no allocation, lock or I/O in `process` or any action, in every state transition (the allocation gate). Deterministic, and independent of the block size. Cost per sample at 44.1, 48, 96 and 192 kHz, at the plain loop and at DENSITY 1 | Gate: none. Cost reported |
+| LP-01 | **Capture is sample-accurate** (L0): the loop's first and last frames are exactly the input's at the samples where capture started and stopped, on both channels | Exact |
+| LP-02 | **The cap** (L0): a capture stops at exactly 8 s × rate frames. A capture of 0 frames leaves EMPTY; one of 1 frame plays it, reading nothing else | Exact; no read outside |
+| LP-03 | **Replace, CLEAR and PANIC** (L0): after a second capture nothing of the first can be read (canary). CLEAR: silence within 5 ms, then EMPTY. PANIC: exact silence at the next sample, then EMPTY. No old frame is returned afterwards | As stated |
+| LP-04 | **No hidden capture** (L0): with CAPTURE never pressed, the buffer is never written (canary), through start-up, retunes, PANIC, restore and rate changes | Never |
+| LP-05 | **The instrument unchanged while EMPTY** (L0): see LI-01 | — |
+| LP-06 | **Rate** (L0): `prepare` at any rate empties the loop and says so. No frame is read at another rate | As stated |
+| LP-07 | **The seam** (N1, L0): sine, noise and DC fixtures. The largest sample-to-sample step within 10 ms of the seam is at most 1.25 × the largest in the captured material. A captured constant plays as that constant | Steps as stated; the constant within 1e-6 |
+| LP-08 | **Speed and reverse** (C1, M1, L0): a 1 kHz capture plays at ×0.25, ×0.5, ×1, ×2, ×−1 and ×−2 of its frequency. Measured on the plain loop at 44.1, 48, 96 and 192 kHz, and on the grains at DENSITY 0.3. At ×1 and ×−1 (the detent) the plain loop's frames away from the seam are the captured frames exactly | Within 1 cent; exact at unity |
+| LP-09 | **Splices** (L0): MARK at the playhead splits the splice under it. NEXT wraps. MARK on a boundary or an edge, twice at one frame, or past 16 splices is refused safely | As stated |
+| LP-10 | **Bounds** (L0): every knob at its extremes and NaN or ±Inf, with hostile input (±1e6, NaN, ±Inf). Reads stay inside the captured region | Finite; \|out\| ≤ 2.5 × the captured peak (four voices at 1⁄√4, and the cubic's overshoot of up to 1.25: its weights at the midpoint are −1⁄16, 9⁄16, 9⁄16, −1⁄16) |
+| LP-11 | See LQ-04 | — |
+| LP-12 | **Signed depth from the patch field** (L0): **P2**, not this branch. Here the actions are edge-triggered (counters) and limited to one of each per control tick | — |
+| LP-13 | **No audio in saved state** (L0): a captured pattern is searched for, byte for byte, in the standalone's settings and in both formats' plug-in state | Not found |
+| LP-14 | **The CoreAudio sweep** (L0, E): the existing real-time harness, with LOOP playing at DENSITY 1 beside the radio and the selected voice, with the late-callback positive control | As registered for that harness |
+| LI-01 | **EMPTY is the accepted instrument:** every engine output sample, LOOP never used, and LOOP after CLEAR's fade and after PANIC, against a digest. The digest is rendered by this test from the engine at `f273d37` (KORUPT accepted, LOOP not yet in the engine) before LOOP's first edit to it, and committed with it. Every voice and DISSOLVE place, ROOM off and on, KORUPT off and on (KI-01's method) | Bit-identical |
+| LI-02 | **Retune:** a capture in progress stops at the request's change and plays what it has. A finished loop plays on across a retune | As stated |
+| LI-03 | **Static:** a capture during a retune's static carries the flag; one with STATIC at 0 does not | As stated |
+| LI-04 | **PANIC, host reset, re-prepare:** each empties the loop. PANIC is exact silence at once (the instrument's PANIC checks extended). Re-prepare at the same and another rate sets "emptied: audio restarted" | As stated |
+| LI-05 | **Host parameters:** LOOP's five are the 26th to the 30th, with their IDs, in both formats. The first 25 are unchanged (KR-06's check extended) | Exact |
+| LI-06 | **State:** the five are saved and restored by name. The loop restores EMPTY. A state from before LOOP (p1-korupt-2) loads with LOOP's defaults | As stated |
+| LI-07 | **The editor:** LOOP's panel by mouse (CAPTURE, PLAY, MARK, NEXT, CLEAR and the knobs). The status is shown. The editor's size and control count change, red then green | As stated |
+| LI-08 | **MIDI:** each action learnable, saved by name, and restored | As stated |
+| LI-09 | **Rollback (KR-13 extended):** the new build's state loads in the sealed p1-korupt-2 candidate, and the candidate's state loads in the new build, in both formats | As KR-13 |
+| LI-10 | **LOOP never records itself:** with LOOP playing, a new capture contains the excitation without the loop's output | Exact |
+| LQ-11 | **RP-21, LOOP alone (E):** the criterion and the amended method as registered (½ s of silence first; onsets and sustain apart; 20 Hz to 19.5 kHz). **(a)** RP-21's registered set (the converted signal, and the same without alias and image) captured and played at LOOP's defaults and at its maximum reachable drive. **(b)** LOOP's own varispeed: a band-limited fixture played on the plain loop, away from the seam, at ×2, ×0.5, ×0.25 and ×−2, against the same fixture resampled ideally (windowed sinc). Grain windows and seam fades are designed amplitude shapes, not judged as products in (b) | **−90 dB at default drive, −80 dB at the maximum reachable drive** (unchanged) |
+| LQ-12 | **RP-21, connected:** in the place of §3, LOOP playing a capture of the radio stand-in beside the live input, with the same criterion and method (KQ-12's) | As LQ-11 |
+
+**Stated before any RP-21 run.**
+
+- At unity (the default, by M1's detent) the plain loop replays the captured frames exactly. So in LQ-11(a) LOOP adds no product of its own; it carries the input's.
+- Away from unity, the interpolation is the original's Hermite cubic with no anti-aliasing. **LQ-11(b) is expected to fail at every speed that is not ±1**, at ×2 from aliasing and at ×0.5 and ×0.25 from imaging.
+- If they fail, they are reported as failing. The thresholds do not change. A deferral or a design change (band-limited varispeed) is the owner's decision.
+- The drives, rates and cases are registered in an amendment here **before the first run**, with a 44.1 kHz pilot first (KORUPT's §7 precedent). Memory is established up to 192 kHz before the run.
+
+**Existing assertions this changes, each red then green:**
+
+- KQ-02's script (LQ-02);
+- `tools/make_candidate.sh`'s list of binaries and tests;
+- the editor and depth checks (980 × 838 and 80 controls today);
+- the plug-in check's parameter positions (25 today);
+- the PANIC checks (LI-04);
+- KR-13 (LI-09).
+
+## 5. Decisions for the owner (provisional; the candidate is built with the first answer of each)
+
+| | Question | Built with |
+|---|---|---|
+| LD1 | Confirm sole authorship of the five Tapestry files. The licence does not depend on it (the port stays GPL-3.0-or-later), but L0 recorded it as the open item | Not presumed: LICENSING.md records "per git history; the owner's confirmation pending" until given |
+| LD2 | The cap: 4, 8 or 12 s (L0) | **8 s** |
+| LD3 | The place in P1 (§3) | **The excitation after the cable, before KORUPT; never recording itself.** P2 makes it patchable |
+| LD4 | The controls | **LEVEL, SPEED, SIZE, DENSITY, SCAN; CAPTURE, PLAY, MARK, NEXT, CLEAR.** Equal slices (4 ⁄ 8 ⁄ 16, L0) are not built: the original DSP has none, and MARK and NEXT chop |
+| LD5 | What the candidate plays | **C1, M1, M2, N1, N2 and N3 on.** As written stays the reference, heard in level-matched renders against the corrected version, not as a switch in the candidate. F8 and F9 are kept (§3) |
+| LD6 | PANIC | **Empties the loop** (exact silence at once). This is the ephemeral reading of G1–G4: the explicit gesture that brings sound back is a new capture |
+| LD7 | Retune during a capture | **Stops it** (L0's first-prototype rule) |
+
+## 6. Order of work, resources and licence
+
+**Order of work:**
+
+1. This registration, with the probe and its evidence.
+2. LQ-02 red then green; the reference target; the as-written port; LQ-01 and LQ-03.
+3. S1 to S3, then C1, M1, N1, N2 and N3, each with its LP tests red then green; LQ-04.
+4. LI-01's digest from the engine before LOOP's first edit. Then the engine (LI-02 to LI-04, LI-10), the host parameters, state, MIDI and editor (LI-05 to LI-09), and the existing assertions red then green.
+5. The regression suites and the real-time checks. Then LQ-11 and LQ-12's run registered here, the pilot, and the run.
+6. Level-matched renders (as written against what the candidate plays, on synthesized fixtures). The sealed candidate `auditions/p1-loop` (`tools/make_candidate.sh`). `LOOP-AUDITION.md`. A separate draft PR stacked on #50.
+
+**Resources:**
+
+| Item | Estimate |
+|---|---|
+| A sealed candidate | About 160 MB (p1-korupt-2 is 156 MB; 2.7 TB free) |
+| A clean build | A few minutes |
+| The regression suites | About 15 min |
+| LOOP's RP-21 | Smaller than KORUPT's (2671 s elapsed, 42 634 s of CPU) |
+| Memory | 12.3 MB per instance at 192 kHz |
+
+The candidate's working tree is never edited while `make_candidate.sh` runs.
+
+**Stopping conditions:**
+
+- Stop at the sealed candidate, its evidence, the audition guide and the draft PR.
+- Stop and report if LQ-01 cannot be made identical once its cause is found, or if an RP-21 run would exceed twice KORUPT's cost.
+- Nothing is merged or installed.
+
+**Licence:**
+
+- `src/Loop.h` and `tests/LoopReference.cpp` carry `SPDX-License-Identifier: GPL-3.0-or-later` and a notice naming their origin.
+- They are combined with WILDBAND's AGPL-3.0 code under GPLv3 §13, as KORUPT is.
+- [LICENSING.md](../LICENSING.md) gets LOOP's row, its provenance and its modifications in the port's commit.
