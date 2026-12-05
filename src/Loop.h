@@ -8,7 +8,8 @@
 // is inert; no clock, CV, overdub, sound-on-sound, auto-level, envelope, effects, deletion or reels). Bounded by
 // construction (LOOP.md, S1, S2, S4): 8 s at the prepared rate, allocated in prepare(), cleared logically; 16 splices in a
 // fixed array; every wrap in O(1) with the loop's own result. Floating-point contraction is off in this file, so that as
-// written the port equals the original sample for sample (LQ-01).
+// written the port equals the original sample for sample (LQ-01). The corrections (C1, M1, N1 to N4) are switches, all off by
+// default: off is as written; Corrections::all() is what the candidate plays.
 #pragma once
 
 #include <algorithm>
@@ -40,10 +41,9 @@ inline float cubic (float y0, float y1, float y2, float y3, float t) noexcept
 
 inline constexpr float kMinGene = 48.0f;      // samples, at any rate, as written (F1)
 
-/** The original's calculateGeneSizeSamples. */
-inline float geneSizeSamples (float param, float spliceLength) noexcept
+/** The original's calculateGeneSizeSamples; C1 passes its own minimum. */
+inline float geneSizeSamples (float param, float spliceLength, float minGene = kMinGene) noexcept
 {
-    const float minGene = kMinGene;
     const float maxGene = std::max (minGene, spliceLength);
     const float normalized = 1.0f - clamp01 (param);
     const float exponent = 4.0f;
@@ -73,6 +73,28 @@ inline Speed variSpeed (float combined) noexcept
     const float semitones = forward ? absParam * 12.0f : absParam * 26.0f;
     s.ratio = std::pow (2.0f, semitones / 12.0f);
     if (! forward)
+        s.ratio = -s.ratio;
+    return s;
+}
+
+/** M1: unity at |b| = 0.5 both ways, -24 semitones at the dead zone's edge, +12 at the ends, linear in semitones, a detent of
+    +-0.1 semitone at unity. */
+inline Speed variSpeedM1 (float speed) noexcept
+{
+    Speed s;
+    const float b = clamp ((speed - 0.5f) * 2.0f, -1.0f, 1.0f);
+    const float a = std::fabs (b);
+    if (! (a >= 0.02f))
+    {
+        s.ratio = 0.0f;
+        s.stopped = true;
+        return s;
+    }
+    float semis = a <= 0.5f ? -24.0f + 24.0f * (a - 0.02f) / 0.48f : 12.0f * (a - 0.5f) / 0.5f;
+    if (std::fabs (semis) < 0.1f)
+        semis = 0.0f;
+    s.ratio = std::pow (2.0f, semis / 12.0f);
+    if (b < 0.0f)
         s.ratio = -s.ratio;
     return s;
 }
@@ -247,6 +269,7 @@ public:
 
     void clear() noexcept { used_ = 0; }
     size_t used() const noexcept { return used_; }
+    void read (size_t frame, float& l, float& r) const noexcept { l = at (frame, 0); r = at (frame, 1); }
     size_t capacity() const noexcept { return capacity_; }
 
     bool write (size_t frame, float l, float r) noexcept
@@ -297,22 +320,51 @@ private:
     size_t capacity_ = 0, used_ = 0;
 };
 
+/** Each a switch (LOOP.md, section 3); all off is as written. */
+struct Corrections
+{
+    bool deviceRate = false;     // C1: speed in device samples; the minimum gene 1 ms
+    bool speedLaw = false;       // M1
+    bool plainLoop = false;      // N1: SIZE below 0.01 plays the splice with one head and a crossfaded seam
+    bool cleanStart = false;     // N2: silent while capturing; playback starts afresh when it stops
+    bool declick = false;        // N3: 5 ms fades around the gestures
+    bool stopPlay = false;       // N4: PLAY toggles STOP
+    static Corrections all() noexcept { return { true, true, true, true, true, true }; }
+};
+
+enum class State { empty, capturing, playing, stopped };
+
 class Loop
 {
 public:
     static constexpr double kSeconds = 8.0;      // S1
     static constexpr int kVoices = 4;
 
-    /** Allocates the reel (8 s at the rate), off the audio thread, and empties the loop. */
+    Corrections corrections;
+
+    /** Allocates the reel (8 s at the rate), off the audio thread, and empties the loop. At the rate it was prepared at,
+        nothing changes and nothing is allocated (S1, LD8). */
     void prepare (double rate)
     {
         const float r = (float) rate;
-        sampleRate_ = r > 0.0f ? r : 48000.0f;
+        const float fs = r > 0.0f ? r : 48000.0f;
+        if (fs == sampleRate_ && reel_.capacity() != 0)
+            return;
+        emptiedByRate_ = reel_.used() != 0 || recording_;
+        sampleRate_ = fs;
         rateRatio_ = 48000.0f / sampleRate_;
+        fiveMs_ = (size_t) std::max (1L, std::lround (0.005 * (double) sampleRate_));
         reel_.allocate ((size_t) std::max (0L, std::lround (kSeconds * (double) sampleRate_)));
         splices_.clear();
         recording_ = false;
         recordPosition_ = 0;
+        for (auto& v : voices_)
+            v = Voice {};
+        currentVoice_ = 0;
+        grainPhase_ = 0.0f;
+        grainStart_ = lastAbsolute_ = plainPos_ = 0.0;
+        playing_ = true;
+        stopFade();
     }
 
     // The knobs, 0 to 1 (the original's Vari-Speed, Gene-Size, Morph and Slide)
@@ -321,7 +373,7 @@ public:
     void setDensity (float v) noexcept { density_ = clamp01 (v); }
     void setScan (float v) noexcept { scan_ = clamp01 (v); }
 
-    /** CAPTURE: starts a capture that replaces the loop (a logical clear), or stops the one in progress. */
+    /** CAPTURE: starts a capture that replaces the loop (a logical clear), or stops the one in progress. It cuts at once. */
     void capture() noexcept
     {
         if (recording_)
@@ -334,48 +386,98 @@ public:
         recordPosition_ = 0;
         splices_.addAtEnd (0, 1);
         recording_ = true;
+        emptiedByRate_ = false;
+        stopFade();
     }
 
-    /** PLAY, as written (the original's startPlayback): if no grain plays, they start again from the splice's start. */
+    /** PLAY. As written (the original's startPlayback): if no grain plays, they start again from the splice's start. N4: a
+        toggle; from STOPPED the splice plays from its start; while playing, STOP (after N3's fade, which PLAY cancels). */
     void play() noexcept
     {
-        if (reel_.used() != 0 && ! anyVoiceActive())
-            retrigger (scan_);
+        if (! corrections.stopPlay)
+        {
+            playing_ = true;
+            if (reel_.used() != 0 && ! anyVoiceActive())
+                retrigger (scan_);
+            return;
+        }
+        if (recording_ || reel_.used() == 0)
+            return;
+        if (! playing_)
+            restart();
+        else if (pendingStop_)
+        {
+            pendingStop_ = false;
+            if (! pendingMark_ && ! pendingNext_)
+                fadeDir_ = 1;
+        }
+        else if (fadesGestures())
+        {
+            pendingStop_ = true;
+            fadeDir_ = -1;
+        }
+        else
+            playing_ = false;
     }
 
-    /** MARK at the playhead. */
+    /** MARK at the playhead. Under N1 with N3, after the fade. */
     void mark() noexcept { markAt ((size_t) lastAbsolute_); }
     void markAt (size_t frame) noexcept
     {
-        if (! recording_)
+        if (recording_)
+            return;
+        if (fadesGestures() && plainMode())
+        {
+            pendingMark_ = true;
+            markFrame_ = frame;
+            fadeDir_ = -1;
+        }
+        else
             splices_.addMarker (frame);
     }
 
-    /** NEXT: the following splice, from its start. */
+    /** NEXT: the following splice, from its start. Under N1 with N3, after the fade. */
     void next() noexcept
     {
+        if (fadesGestures() && plainMode())
+        {
+            pendingNext_ = true;
+            fadeDir_ = -1;
+            return;
+        }
         splices_.shiftImmediate();
         retrigger (scan_);
         if (const Splice* s = splices_.currentSplice())
             setAbsolutePosition ((double) s->start);
+        plainPos_ = 0.0;
     }
 
-    /** CLEAR, as written (the original's clearReel): a capture stops, the loop empties, the grains stop. */
+    /** CLEAR, as written (the original's clearReel): a capture stops, the loop empties, the grains stop. N3: after the fade. */
     void clear() noexcept
     {
+        if (fadesGestures())
+        {
+            pendingClear_ = true;
+            fadeDir_ = -1;
+            return;
+        }
         if (recording_)
-            stopCapture();
-        reel_.clear();
-        splices_.clear();
-        for (auto& v : voices_)
-            v = Voice {};
-        currentVoice_ = 0;
-        grainPhase_ = 0.0f;
+            endCapture();
+        empty();
+    }
+
+    /** PANIC (IR8): exact silence from the next sample; a capture stops and keeps what it has; the loop is kept, STOPPED. */
+    void panic() noexcept
+    {
+        if (recording_)
+            endCapture();
+        playing_ = false;
+        stopFade();
     }
 
     void process (float inL, float inR, float& outL, float& outR) noexcept
     {
-        speedState_ = variSpeed ((speed_ - 0.5f) * 2.0f);
+        speedState_ = corrections.speedLaw ? variSpeedM1 (speed_) : variSpeed ((speed_ - 0.5f) * 2.0f);
         morph_ = morphState (density_);
         const Splice* splice = splices_.currentSplice();
         size_t start = 0, end = reel_.used();
@@ -384,21 +486,55 @@ public:
             start = splice->start;
             end = std::min (splice->end, reel_.used());
         }
-        geneSize_ = std::max (kMinGene, geneSizeSamples (size_, static_cast<float> (end - start)));
+        const float minGene = corrections.deviceRate ? 0.001f * sampleRate_ : kMinGene;
+        geneSize_ = std::max (minGene, geneSizeSamples (size_, static_cast<float> (end - start), minGene));
         slide_ = scan_;
         float l = 0.0f, r = 0.0f;
-        if (reel_.used() != 0)
-            grains (start, end, l, r);
+        if (reel_.used() != 0 && playing_ && ! (recording_ && corrections.cleanStart))
+        {
+            const bool plain = plainMode();
+            if (plain != plain_)      // N1: crossing SIZE 0.01 starts the other at the splice's start, abruptly
+            {
+                plain_ = plain;
+                plainPos_ = 0.0;
+                if (! plain)
+                {
+                    retrigger (0.0f);
+                    setAbsolutePosition ((double) start);
+                }
+            }
+            if (plain)
+                plainLoop (start, end, l, r);
+            else
+                grains (start, end, l, r);
+            if (corrections.declick)
+                fade (l, r);
+        }
         if (recording_)
             record (inL, inR);
         outL = l;
         outR = r;
     }
 
+    State state() const noexcept
+    {
+        if (recording_)
+            return State::capturing;
+        if (reel_.used() == 0)
+            return State::empty;
+        return playing_ ? State::playing : State::stopped;
+    }
+
+    /** process() may return something other than silence. */
+    bool sounding() const noexcept { return reel_.used() != 0 && playing_ && ! (recording_ && corrections.cleanStart); }
+    /** A prepare at another rate emptied the loop; cleared by the next capture. */
+    bool emptiedByRate() const noexcept { return emptiedByRate_; }
+
     bool capturing() const noexcept { return recording_; }
     size_t capturedFrames() const noexcept { return reel_.used(); }
     size_t capacityFrames() const noexcept { return reel_.capacity(); }
     const Splices& splices() const noexcept { return splices_; }
+    const Reel& reel() const noexcept { return reel_; }
     double playhead() const noexcept { return lastAbsolute_; }
 
 private:
@@ -418,6 +554,8 @@ private:
             stopCapture();
             return;
         }
+        if (! std::isfinite (l) || ! std::isfinite (r))      // S3
+            l = r = 0.0f;
         reel_.write (recordPosition_, l, r);
         ++recordPosition_;
         splices_.extendLast (recordPosition_);
@@ -425,8 +563,128 @@ private:
 
     void stopCapture() noexcept
     {
+        endCapture();
+        if (corrections.cleanStart)
+            restart();
+    }
+
+    void endCapture() noexcept
+    {
         splices_.extendLast (recordPosition_);
         recording_ = false;
+    }
+
+    void empty() noexcept
+    {
+        reel_.clear();
+        splices_.clear();
+        for (auto& v : voices_)
+            v = Voice {};
+        currentVoice_ = 0;
+        grainPhase_ = 0.0f;
+        stopFade();
+    }
+
+    bool plainMode() const noexcept { return corrections.plainLoop && size_ < 0.01f; }
+    bool fadesGestures() const noexcept { return corrections.declick && sounding(); }
+
+    /** N2 (and N4's PLAY): the current splice from its start, the grains reset and the random generator reseeded, so a loop
+        plays the same on a used instance as on a fresh one; N3's fade in. */
+    void restart() noexcept
+    {
+        random_ = Random {};
+        morph_ = morphState (density_);
+        retrigger (0.0f);
+        const Splice* s = splices_.currentSplice();
+        setAbsolutePosition (s != nullptr ? (double) s->start : 0.0);
+        plainPos_ = 0.0;
+        plain_ = plainMode();
+        playing_ = true;
+        stopFade();
+        if (corrections.declick)
+        {
+            fade_ = 0;
+            fadeDir_ = 1;
+        }
+    }
+
+    // N3: a raised cosine over 5 ms, by an integer count, exactly 1 at its end; the gestures it delays act at its silent end
+    void stopFade() noexcept
+    {
+        fade_ = fiveMs_;
+        fadeDir_ = 0;
+        pendingClear_ = pendingMark_ = pendingNext_ = pendingStop_ = false;
+    }
+
+    void fade (float& l, float& r) noexcept
+    {
+        if (fadeDir_ > 0 && fade_ < fiveMs_)
+            ++fade_;
+        else if (fadeDir_ < 0 && fade_ > 0)
+            --fade_;
+        if (fade_ < fiveMs_)
+        {
+            const float g = 0.5f - 0.5f * std::cos (3.14159265359f * (float) fade_ / (float) fiveMs_);
+            l *= g;
+            r *= g;
+        }
+        else if (fadeDir_ > 0)
+            fadeDir_ = 0;
+        if (fadeDir_ < 0 && fade_ == 0)
+            act();
+    }
+
+    void act() noexcept
+    {
+        if (pendingClear_)
+        {
+            empty();
+            return;
+        }
+        if (pendingMark_)
+            splices_.addMarker (markFrame_);
+        if (pendingNext_)
+            splices_.shiftImmediate();
+        const bool stop = pendingStop_;
+        pendingMark_ = pendingNext_ = pendingStop_ = false;
+        if (stop)
+        {
+            playing_ = false;
+            fadeDir_ = 0;
+            return;
+        }
+        const Splice* s = splices_.currentSplice();
+        lastAbsolute_ = s != nullptr ? (double) s->start : 0.0;
+        plainPos_ = 0.0;
+        fadeDir_ = 1;
+    }
+
+    /** N1: one head through the splice at SPEED; the seam an equal-gain raised-cosine crossfade of min (5 ms, splice / 4),
+        so the period is the splice less the fade. Silent in the dead zone. */
+    void plainLoop (size_t start, size_t end, float& outL, float& outR) noexcept
+    {
+        if (end <= start)
+            return;
+        const size_t length = end - start;
+        const size_t seam = std::min (fiveMs_, length / 4);
+        const double period = static_cast<double> (length - seam);
+        const double p = plainPos_;
+        lastAbsolute_ = static_cast<double> (start) + p;
+        if (speedState_.stopped)
+            return;
+        float l, r;
+        reel_.readBounded (static_cast<double> (start) + p, start, end, l, r);
+        if (p < static_cast<double> (seam))
+        {
+            const float w = 0.5f - 0.5f * std::cos (3.14159265359f * static_cast<float> (p / static_cast<double> (seam)));
+            float l2, r2;
+            reel_.readBounded (static_cast<double> (start) + p + period, start, end, l2, r2);
+            l = w * l + (1.0f - w) * l2;
+            r = w * r + (1.0f - w) * r2;
+        }
+        outL = l;
+        outR = r;
+        plainPos_ = wrapRelative (p + static_cast<double> (speedState_.ratio), period);
     }
 
     // The grains (the original's GrainEngine), as written
@@ -493,7 +751,7 @@ private:
         const double len = static_cast<double> (length);
         const float gene = std::min (geneSize_, static_cast<float> (length));
         const float slideOffset = slide_ * (static_cast<float> (length) - gene);
-        const float speed = speedState_.ratio * rateRatio_;
+        const float speed = corrections.deviceRate ? speedState_.ratio : speedState_.ratio * rateRatio_;
         lastAbsolute_ = wrapAbsolute (static_cast<double> (start) + slideOffset + playheadRelative(),
                                       static_cast<double> (start), static_cast<double> (start + length), len);
         if (speedState_.stopped)
@@ -587,6 +845,13 @@ private:
     float grainPhase_ = 0.0f;
     double lastAbsolute_ = 0.0;
     Random random_;
+
+    // The corrections' state
+    bool playing_ = true, plain_ = false, emptiedByRate_ = false;
+    double plainPos_ = 0.0;
+    size_t fiveMs_ = 240, fade_ = 240, markFrame_ = 0;
+    int fadeDir_ = 0;
+    bool pendingClear_ = false, pendingMark_ = false, pendingNext_ = false, pendingStop_ = false;
 };
 
 } // namespace loop
