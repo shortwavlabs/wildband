@@ -1,0 +1,41 @@
+The level-matched comparison of KORUPT's ORIGINAL and corrected versions (docs/p1/KORUPT.md, section 9). 2026-12-05.
+Rendered by build/wildband_voice_lab auditions/p1-korupt-ab korupt-ab, built from dca91cd on a clean tree. dca91cd's src/
+is the sealed candidate's (git diff 75ad26b dca91cd -- src: empty). A scratch run of the same build gave byte-identical files.
+The folder (local, not in the repository): 24 WAV files, REPORT.md (below), README.md; its SHA256SUMS lists 26 files, sha256
+3491dd21eb23fd68c32d044fc29b9901ee4851f9bce6244ec31153ddca3e794e. auditions/p1-korupt's SHA256SUMS verified after: unchanged.
+
+# KORUPT: ORIGINAL against corrected, matched by loudness
+
+docs/p1/KORUPT.md, section 9. `wildband_voice_lab <folder> korupt-ab`. The instrument as the candidate plays it (played defaults, KORUPT on at its defaults, ROOM off), each source where the radio enters. Loudness: ITU-R BS.1770-4 integrated (48 kHz K-weighting, 400 ms blocks, 75 % overlap, gates -70 LKFS and -10 LU). Each pair is brought to one target, -23 LUFS unless a peak above -1 dBFS lowers it for both. Nothing is clipped or limited.
+
+## The meter's own check
+
+- 997 Hz, full scale, one channel: -3.010 LKFS (expected -3.01)
+- 997 Hz, -23 dBFS, both channels: -23.000 (expected -23.0)
+- the same, then 10 s of silence: -23.066 (expected -23.066: the blocks across the tone's end; -26.0 without the gate)
+- **pass** (each within 0.05 LU)
+
+## The pairs
+
+| source | mode | corrected, as played, LUFS | original, as played, LUFS | **original minus corrected, LU** | the same, input active only, LU | peak corrected, dB below the ceiling | peak original, dB below the ceiling | target LUFS | gain corrected, original dB | written, read back: corrected, original LUFS | match |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| speech-like | dry | -6.1 | -5.3 | **+0.8** | +0.8 | 3.9 | 3.8 | -23.0 | -16.9, -17.7 | -23.00, -23.00 | yes |
+| speech-like | engine | -15.4 | -14.6 | **+0.8** | +0.6 | 8.4 | 8.5 | -23.0 | -7.6, -8.4 | -23.00, -23.00 | yes |
+| music | dry | -5.0 | -4.8 | **+0.2** | +0.2 | 3.9 | 3.8 | -23.0 | -18.0, -18.2 | -23.00, -23.00 | yes |
+| music | engine | -14.1 | -13.8 | **+0.2** | +0.2 | 8.2 | 8.5 | -23.0 | -8.9, -9.2 | -23.00, -23.00 | yes |
+| percussion | dry | -10.2 | -7.1 | **+3.1** | +3.1 | 3.9 | 3.8 | -23.0 | -12.8, -15.9 | -23.00, -23.00 | yes |
+| percussion | engine | -19.0 | -16.5 | **+2.5** | +2.5 | 8.9 | 8.8 | -23.0 | -4.0, -6.5 | -23.00, -23.00 | yes |
+| static | dry | -3.7 | -4.1 | **-0.4** | -0.4 | 3.9 | 3.8 | -23.0 | -19.3, -18.9 | -23.00, -23.00 | yes |
+| static | engine | -12.9 | -13.3 | **-0.4** | -0.4 | 8.5 | 8.0 | -23.0 | -10.1, -9.7 | -23.00, -23.00 | yes |
+| silence | dry | silent | -5.9 | not matched | | silent | 7.4 | | | | not written |
+| silence | engine | silent | -14.9 | not matched | | silent | 11.0 | | | | not written |
+| radio-stand-in | dry | -5.4 | -5.1 | **+0.3** | +0.3 | 3.9 | 3.8 | -23.0 | -17.6, -17.9 | -23.00, -23.00 | yes |
+| radio-stand-in | engine | -14.6 | -14.3 | **+0.3** | +0.3 | 8.5 | 8.0 | -23.0 | -8.4, -8.7 | -23.00, -23.00 | yes |
+| local | dry | -6.3 | -5.6 | **+0.8** | +0.8 | 3.9 | 3.8 | -23.0 | -16.7, -17.4 | -23.00, -23.00 | yes |
+| local | engine | -15.1 | -14.6 | **+0.6** | +0.6 | 7.7 | 8.0 | -23.0 | -7.9, -8.4 | -23.00, -23.00 | yes |
+
+Named:
+- `silence`, dry: not matched and not written (a version below the meter's absolute gate: silent)
+- `silence`, engine: not matched and not written (a version below the meter's absolute gate: silent)
+
+Every written pair matched within 0.1 LU.

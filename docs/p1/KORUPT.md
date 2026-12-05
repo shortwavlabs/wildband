@@ -375,3 +375,21 @@ The AU is not restored here: RQ-12 already checks its parameter order against `4
   - The sealed candidate is not touched, and its SHA256SUMS is verified afterwards.
   - Rendered from a committed, clean tree whose `src/` is the candidate's (`git diff 75ad26b -- src` empty). It is the same source as the candidate, not its binaries.
   - `kKoruptOriginalTrim` is not changed.
+
+**The comparison's results (2026-12-05).** Evidence: [korupt-ab-loudness.txt](evidence/korupt-ab-loudness.txt). Folder: `auditions/p1-korupt-ab`, with its README and SHA256SUMS.
+- **The meter** passed its check: −3.010, −23.000 and −23.066 LKFS.
+- **Every pair matched.** All 12 written pairs (6 sources, DRY and ENGINE) were within 0.1 LU on read-back (−23.00 each), with no peak lowering their target. No pair was named: the input-active differences agree with the whole-programme ones within 0.2 LU, and every peak is at least 3.8 dB below the ceiling.
+- **What the live toggle carries** (original minus corrected, as the instrument plays them; DRY, ENGINE, in LU):
+
+  | source | DRY | ENGINE |
+  |---|---|---|
+  | percussion | **+3.1** | **+2.5** |
+  | speech-like | +0.8 | +0.8 |
+  | LOCAL's generator | +0.8 | +0.6 |
+  | radio stand-in | +0.3 | +0.3 |
+  | music | +0.2 | +0.2 |
+  | static | −0.4 | −0.4 |
+
+- **On silence**, the corrected version is silent. The original plays at −5.9 LUFS in DRY and −14.9 in ENGINE (F3). Silence is not matched and has no file.
+- **So the +0.06 dB trim holds only on sustained material.** On percussive material the original is up to 3 dB louder, and on speech and LOCAL about 1 dB louder. This comes from the original sounding through gaps and decays where the corrected version fades. The trim is not changed (no sonic change before the audition). The guide's addendum tells the owner.
+- **Not covered:** ROOM on, other KORUPT settings and real broadcasts. All sources are synthetic, and LOCAL's generator enters at the radio's input.
