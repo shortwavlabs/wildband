@@ -47,6 +47,8 @@ public:
         for (int i = 0; i < kNumSpaceParams; ++i) space[(size_t) i] = spaceParamDefaults[i];
         for (int i = 0; i < kNumKoruptParams; ++i) korupt[(size_t) i] = koruptParamDefaults[i];
         for (auto& k : koruptChoices) k = 0;
+        for (int i = 0; i < kNumLoopParams; ++i) loopKnobs[(size_t) i] = loopParamDefaults[i];
+        for (auto& a : loopActions) a = 0;
         for (auto& c : ccMap) c = -1;      // no controller is mapped until MIDI LEARN maps one: no guessed defaults
         for (auto& n : noteMap) n = -1;
         plans.publish (RoutingPlan::fromGraph (Graph::defaultPatch()));
@@ -70,13 +72,20 @@ public:
     std::array<std::atomic<int>, kNumKoruptChoices> koruptChoices;
     std::atomic<int> koruptOn { 0 };
     std::atomic<bool> koruptOriginal { false };
+    // LOOP (docs/p1/LOOP.md): the five are knobs; its five actions count presses (they only ever count up: the engine
+    // takes a change as a press). Nothing of LOOP is saved but the five: a restore sets loopEmpty, and the callback empties it
+    std::array<std::atomic<float>, kNumLoopParams> loopKnobs;
+    std::array<std::atomic<int>, kNumLoopActions> loopActions;
+    std::atomic<bool> loopEmpty { false };
     // Station navigation can be mapped too. Targets from kNumParams up to kSpaceTarget are actions, not knobs: PREVIOUS,
     // NEXT, then one per station slot. A controller fires an action when it rises through half way; a mapped note fires
     // it on note-on (and then no longer sets PITCH). The UI thread performs the action (navSteps / presetRequest).
-    // From kSpaceTarget, ROOM's nine knobs, then KORUPT's five: a controller moves them as it moves the ten.
+    // From kSpaceTarget, ROOM's nine knobs, then KORUPT's five, then LOOP's five: a controller moves them as it moves the ten.
+    // Then LOOP's five actions (CAPTURE, PLAY, MARK, NEXT, CLEAR), which the audio thread carries out (loopActions).
     enum Action : int { kActionPrev = kNumParams, kActionNext, kActionPreset, kSpaceTarget = kActionPreset + kNumStations, kKoruptTarget = kSpaceTarget + kNumSpaceParams,
-                        kNumTargets = kKoruptTarget + kNumKoruptParams };
-    static constexpr bool isAction (int target) noexcept { return target >= kActionPrev && target < kSpaceTarget; }
+                        kLoopTarget = kKoruptTarget + kNumKoruptParams, kLoopActionTarget = kLoopTarget + kNumLoopParams, kNumTargets = kLoopActionTarget + kNumLoopActions };
+    static_assert (kNumTargets <= 127, "a target is kept in an int8_t (ccMap, noteMap)");
+    static constexpr bool isAction (int target) noexcept { return (target >= kActionPrev && target < kSpaceTarget) || (target >= kLoopActionTarget && target < kNumTargets); }
     std::array<std::atomic<int8_t>, 128> noteMap;           // note number -> Action, -1 = unmapped
     std::atomic<int> navSteps { 0 }, presetRequest { -1 };
     std::array<std::atomic<int8_t>, 128> ccMap;             // controller number -> Param or Action, -1 = unmapped
@@ -144,6 +153,7 @@ public:
         juce::ScopedNoDenormals noDenormals;
         if (clear.exchange (false)) engine.reset();      // a host's reset: every sound this instance holds, nothing else
         if (panic.exchange (false)) engine.panic();      // also silences tuner static for the rest of the current retune
+        if (loopEmpty.exchange (false)) engine.clearLoop();      // a restore: LOOP empties (LI-06); before the counts below are read (LP-04)
         if (localState.load() == kLocalRestart)          // LOCAL's gesture: from its initial state, as a new instance plays it
         {
             local.prepare (sampleRate.load());
@@ -172,6 +182,8 @@ public:
         for (int i = 0; i < kNumKoruptParams; ++i) c.kp[(size_t) i] = korupt[(size_t) i].load (std::memory_order_relaxed);
         for (int i = 0; i < kNumKoruptChoices; ++i) c.kc[(size_t) i] = koruptChoices[(size_t) i].load (std::memory_order_relaxed);
         c.koruptOriginal = koruptOriginal.load();      // after the PANIC flag above (requestPanic)
+        for (int i = 0; i < kNumLoopParams; ++i) c.lp[(size_t) i] = loopKnobs[(size_t) i].load (std::memory_order_relaxed);
+        for (int a = 0; a < kNumLoopActions; ++a) c.la[(size_t) a] = loopActions[(size_t) a].load();      // after the PANIC and restore flags above
         c.plan = plans.read();                              // whole plan or the previous whole plan, never a mixture
         const auto nowMs = (int64_t) juce::Time::getMillisecondCounter();
 
@@ -251,7 +263,8 @@ public:
             const int target = ccMap[cc].load();
             if (isAction (target)) { if (value >= 64 && lastCc[cc] < 64) fire (target); }
             else if (target >= kSpaceTarget && target < kKoruptTarget) space[(size_t) (target - kSpaceTarget)] = (float) value / 127.0f;
-            else if (target >= kKoruptTarget && target < kNumTargets) korupt[(size_t) (target - kKoruptTarget)] = (float) value / 127.0f;
+            else if (target >= kKoruptTarget && target < kLoopTarget) korupt[(size_t) (target - kKoruptTarget)] = (float) value / 127.0f;
+            else if (target >= kLoopTarget && target < kLoopActionTarget) loopKnobs[(size_t) (target - kLoopTarget)] = (float) value / 127.0f;
             else if (target >= 0 && target < kNumParams) params[(size_t) target] = (float) value / 127.0f;
             lastCc[cc] = (uint8_t) value;
             midiEvents.fetch_add (1);
@@ -279,11 +292,12 @@ public:
     }
 
 private:
-    void fire (int action) noexcept          // MIDI thread; the UI timer carries it out
+    void fire (int action) noexcept          // MIDI thread; the UI timer carries it out (LOOP's actions: the audio thread)
     {
         if (action == kActionPrev) navSteps.fetch_sub (1);
         else if (action == kActionNext) navSteps.fetch_add (1);
         else if (action >= kActionPreset && action < kSpaceTarget) presetRequest = action - kActionPreset;
+        else if (action >= kLoopActionTarget && action < kNumTargets) loopActions[(size_t) (action - kLoopActionTarget)].fetch_add (1);
     }
     std::array<uint8_t, 128> lastCc {};      // MIDI thread only
     static constexpr int kScratch = 2048;

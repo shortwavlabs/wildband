@@ -52,6 +52,11 @@ public:
         for (int i = 0; i < kNumKoruptParams; ++i)
             addParameter (hostKorupt[(size_t) i] = new juce::AudioParameterFloat (juce::ParameterID { koruptParamIds[i], 4 }, juce::String ("KORUPT ") + koruptParamNames[i],
                                                                                   juce::NormalisableRange<float> (0.0f, 1.0f), koruptParamDefaults[i]));
+        // LOOP's five (docs/p1/LOOP.md, LI-05): version hint 5, so they come after KORUPT's. Never reorder, rename or re-hint one.
+        // Its actions are never parameters: automation must never capture
+        for (int i = 0; i < kNumLoopParams; ++i)
+            addParameter (hostLoop[(size_t) i] = new juce::AudioParameterFloat (juce::ParameterID { loopParamIds[i], 5 }, juce::String ("LOOP ") + loopParamNames[i],
+                                                                                juce::NormalisableRange<float> (0.0f, 1.0f), loopParamDefaults[i]));
         for (int i = 0; i < kNumStations; ++i) stations[(size_t) i] = kDefaultStations[i];
         // Test aid (inert unless set): WILDBAND_TEST_STATIONS="url1,url2,..." replaces the default stations, so a
         // local server can count connections. It changes only where a station request would go, never when.
@@ -178,6 +183,15 @@ public:
                 instrument.korupt[(size_t) i].store (v, std::memory_order_relaxed);
             }
         }
+        for (int i = 0; i < kNumLoopParams; ++i)
+        {
+            const float v = hostLoop[(size_t) i]->get();
+            if (! juce::exactlyEqual (v, lastLoop[(size_t) i].load (std::memory_order_relaxed)))
+            {
+                lastLoop[(size_t) i].store (v, std::memory_order_relaxed);
+                instrument.loopKnobs[(size_t) i].store (v, std::memory_order_relaxed);
+            }
+        }
         const bool offline = isNonRealtime();
         uint32_t toggles = 0;
         bool panicSeen = false;
@@ -231,6 +245,8 @@ public:
         xml.setAttribute ("korupt", instrument.koruptOn.load() == 1 ? 1 : 0);
         for (int i = 0; i < kNumKoruptParams; ++i) xml.setAttribute (koruptParamIds[i], (double) hostKorupt[(size_t) i]->get());
         for (int i = 0; i < kNumKoruptChoices; ++i) xml.setAttribute (koruptChoiceIds[i], choiceOr (0, instrument.koruptChoices[(size_t) i].load(), koruptChoiceCounts[i]));
+        // LOOP (LI-06): its five, optional attributes of version 3. What it captured, its splices and its state are never saved (LP-13)
+        for (int i = 0; i < kNumLoopParams; ++i) xml.setAttribute (loopParamIds[i], (double) hostLoop[(size_t) i]->get());
         const auto m = mapping.current();
         xml.setAttribute ("receiveCc", m.cc);
         xml.setAttribute ("receiveNote", m.note);
@@ -249,6 +265,7 @@ public:
         // the state's; a state without mapping fields (saved before RECEIVE existed, or not a WILDBAND state) leaves no
         // mapping. Either way LEARN is cancelled. One step under receiverLock, and in this order: the mapping first, so
         // that a block beginning after the revocation can only match the restored mapping, never the replaced one.
+        instrument.loopEmpty = true;      // LOOP: any restore gives EMPTY (LI-06), its own state or not; the callback empties it
         const auto xml = getXmlFromBinary (data, size);
         const bool ours = xml != nullptr && xml->hasTagName ("WILDBAND");
         {
@@ -294,6 +311,14 @@ public:
             hostKorupt[(size_t) i]->setValueNotifyingHost (v);
         }
         for (int i = 0; i < kNumKoruptChoices; ++i) instrument.koruptChoices[(size_t) i] = std::max (0, savedMidiNumber (xml->getStringAttribute (koruptChoiceIds[i]), koruptChoiceCounts[i] - 1));
+        // LOOP (LI-06): the same; without them (saved before LOOP), its defaults
+        for (int i = 0; i < kNumLoopParams; ++i)
+        {
+            const float v = xml->hasAttribute (loopParamIds[i]) ? clamp01 ((float) xml->getDoubleAttribute (loopParamIds[i], loopParamDefaults[i])) : loopParamDefaults[i];
+            instrument.loopKnobs[(size_t) i] = v;
+            lastLoop[(size_t) i] = v;
+            hostLoop[(size_t) i]->setValueNotifyingHost (v);
+        }
         // a state without them (saved before they existed) is the instrument as it was: the default patch, no MIDI map
         applyPatch (xml->hasAttribute ("patch") ? loadPatch (xml->getStringAttribute ("patch").toStdString()) : Graph::defaultPatch());
         if (xml->hasAttribute ("midiTargets")) restoreMidiMap (xml->getStringAttribute ("midiTargets"), true);
@@ -311,6 +336,7 @@ public:
     /** ROOM on or off: configuration, saved with the project, not automated. From the editor. */
     void setSpace (bool on) { choose (instrument.spaceOn, on ? 1 : 0); }
     juce::AudioParameterFloat& koruptParameter (int i) { return *hostKorupt[(size_t) i]; }
+    juce::AudioParameterFloat& loopParameter (int i) { return *hostLoop[(size_t) i]; }
     /** KORUPT on or off, and its choices: configuration, saved with the project, not automated. From the editor. */
     void setKorupt (bool on) { choose (instrument.koruptOn, on ? 1 : 0); }
     /** CLEAR: ROOM's delay and reverb emptied (ROOM only). Never saved. */
@@ -337,7 +363,9 @@ private:
         if (target == Instrument::kActionNext) return "next";
         if (target >= Instrument::kActionPreset && target < Instrument::kSpaceTarget) return "station" + juce::String (target - Instrument::kActionPreset + 1);
         if (target >= Instrument::kSpaceTarget && target < Instrument::kKoruptTarget) return spaceParamIds[target - Instrument::kSpaceTarget];
-        if (target >= Instrument::kKoruptTarget && target < Instrument::kNumTargets) return koruptParamIds[target - Instrument::kKoruptTarget];
+        if (target >= Instrument::kKoruptTarget && target < Instrument::kLoopTarget) return koruptParamIds[target - Instrument::kKoruptTarget];
+        if (target >= Instrument::kLoopTarget && target < Instrument::kLoopActionTarget) return loopParamIds[target - Instrument::kLoopTarget];
+        if (target >= Instrument::kLoopActionTarget && target < Instrument::kNumTargets) return loopActionIds[target - Instrument::kLoopActionTarget];
         return {};
     }
     static int targetNamed (const juce::String& name)
@@ -449,6 +477,15 @@ private:
                 hostKorupt[(size_t) i]->setValueNotifyingHost (mine);
             }
         }
+        for (int i = 0; i < kNumLoopParams; ++i)      // and LOOP's five
+        {
+            const float mine = instrument.loopKnobs[(size_t) i].load(), host = hostLoop[(size_t) i]->get();
+            if (std::abs (mine - host) > 1.0e-5f && juce::exactlyEqual (host, lastLoop[(size_t) i].load()))
+            {
+                lastLoop[(size_t) i] = mine;
+                hostLoop[(size_t) i]->setValueNotifyingHost (mine);
+            }
+        }
 
         // MIDI mapped to a station or to PREVIOUS / NEXT (Instrument::fire) moves TUNE; a learnt mapping is something to save
         if (const int steps = instrument.navSteps.exchange (0); steps != 0) tuneToStation (dial (hostParams[kTune]->get(), kNumStations).station + steps);
@@ -529,6 +566,8 @@ private:
     std::array<std::atomic<float>, kNumSpaceParams> lastSpace {};
     std::array<juce::AudioParameterFloat*, kNumKoruptParams> hostKorupt {};
     std::array<std::atomic<float>, kNumKoruptParams> lastKorupt {};
+    std::array<juce::AudioParameterFloat*, kNumLoopParams> hostLoop {};
+    std::array<std::atomic<float>, kNumLoopParams> lastLoop {};
     std::array<Station, kNumStations> stations;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (WildbandProcessor)

@@ -84,6 +84,7 @@ const char* const kFrozenAuIds = "108124,3565938,3571704,95852457,102865796,1066
 const char* const kFrozenVst3Defaults = "0.0833 0.3300 0.4000 0.6000 0.4000 0.2000 0.5500 0.7000 0.5000 0.5000";
 const char* const kFrozenAuDefaults = "0.7000 0.6000 0.0833 0.2000 0.5000 0.3300 0.4000 0.4000 0.5000 0.5500";
 const char* const kFrozenAuKorupt = "KORUPT LEVEL,KORUPT RATE,KORUPT SQUARE,KORUPT SUB,KORUPT OSC";      // KORUPT's five as JUCE orders them for the AU (KR-06), frozen from the first KORUPT build
+const char* const kFrozenAuLoop = "LOOP DENSITY,LOOP SCAN,LOOP SIZE,LOOP LEVEL,LOOP SPEED";      // LOOP's five as JUCE orders them for the AU (LI-05), frozen from the first LOOP build, as observed
 const char* const kFrozenAuRoom = "SIZE,TIME,CUTOFF,RESONANCE,REVERB,AGE,DECAY,DELAY,REPEATS";      // ROOM's nine as JUCE orders them for the AU (RM-14: by hashed ID), frozen from the first ROOM build
 
 /** RP-11, RP-15: with the test input (inert unless set), the plugin plays the engine's samples, for automation of every parameter, MODEL included, at block boundaries. */
@@ -288,7 +289,26 @@ void exercise (juce::AudioPluginFormatManager& fm, const juce::String& format, c
         check (koruptNames.joinIntoString (",") == order && wrong == 0, "KR-06 KORUPT's five are the 21st to the 25th, in the " + juce::String (format == "VST3" ? "declared" : "frozen AU") + " order, with their defaults: "
                + koruptNames.joinIntoString (", ") + " (" + juce::String (wrong) + " wrong)");
     }
-    const int extra = p->getParameters().size() - 11 - wildband::kNumSpaceParams - wildband::kNumKoruptParams;
+    // LI-05 (docs/p1/LOOP.md): LOOP's five are the 26th to the 30th, after KORUPT's: version hint 5. VST3: declared order.
+    // AU: JUCE's order, frozen here from the first LOOP build (kFrozenAuLoop), as KORUPT's is
+    {
+        juce::StringArray loopNames;
+        int wrong = 0;
+        const int first = 11 + wildband::kNumSpaceParams + wildband::kNumKoruptParams;
+        for (int i = first; i < std::min (first + wildband::kNumLoopParams, p->getParameters().size()); ++i)
+        {
+            auto* q = p->getParameters()[i];
+            loopNames.add (q->getName (32));
+            int k = -1;
+            for (int j = 0; j < wildband::kNumLoopParams; ++j) if (loopNames[loopNames.size() - 1] == juce::String ("LOOP ") + wildband::loopParamNames[j]) k = j;
+            wrong += k < 0 || std::abs (q->getDefaultValue() - wildband::loopParamDefaults[k]) > 1.0e-4f || q->getNumSteps() != juce::AudioProcessor::getDefaultNumParameterSteps();
+        }
+        std::printf ("        LOOP %s\n", loopNames.joinIntoString (",").toRawUTF8());
+        const auto order = format == "VST3" ? juce::String ("LOOP LEVEL,LOOP SPEED,LOOP SIZE,LOOP DENSITY,LOOP SCAN") : juce::String (kFrozenAuLoop);
+        check (loopNames.joinIntoString (",") == order && wrong == 0, "LI-05 LOOP's five are the 26th to the 30th, in the " + juce::String (format == "VST3" ? "declared" : "frozen AU") + " order, with their defaults: "
+               + loopNames.joinIntoString (", ") + " (" + juce::String (wrong) + " wrong)");
+    }
+    const int extra = p->getParameters().size() - 11 - wildband::kNumSpaceParams - wildband::kNumKoruptParams - wildband::kNumLoopParams;
     if (format == "VST3")   // JUCE adds a bypass parameter and, because VST3 has no MIDI CC events, hidden parameters that carry CCs (so MIDI learn works)
         check (extra == 1 + 16 * 130 || extra >= 1, juce::String (extra) + " further parameters added by JUCE's VST3 wrapper (bypass and MIDI CC emulation)");
     else
