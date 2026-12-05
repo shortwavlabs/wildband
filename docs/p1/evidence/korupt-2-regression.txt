@@ -1,0 +1,76 @@
+The KORUPT refinement candidate's regression (docs/p1/KORUPT.md, section 10): every suite run from inside auditions/p1-korupt-2
+(COMMIT 0a2db1f4d5d574fe692dc8ba4f244f9ef28aa594, 138 files) against its own build/, 2026-12-05.
+R=build, V=its VST3, A=its AU; older = auditions/p1r-ui (46a5101). The candidate's SHA256SUMS verified before and after every
+step; auditions/p1-korupt's SHA256SUMS (162dae93...) verified unchanged.
+
+What changed against the sealed candidate (75ad26b): git diff --stat 75ad26b 0a2db1f -- src/
+    src/InstrumentUI.h | 8 ++++----      (the VINTAGE label, its tooltip and comments; KV-1)
+The engine's DSP is unchanged.
+
+KQ-01 at the reference build (build/wildband_korupt_reference, -O2 -ffp-contract=off, from 0a2db1f; the port's source is the
+candidate's):
+    KQ-01 every output and the stage's three, bit for bit: 0 of 2268 runs differ; 2 checks, 0 failed (14.7 s)
+
+$R/wildband_tests
+    1075 checks, 0 failed
+$R/wildband_rings_tests
+    568 checks, 0 failed
+$R/wildband_room_section_tests
+    86 checks, 0 failed
+$R/wildband_korupt_tests                                             (KQ-03 to KQ-08: KQ-08 no allocation passes)
+    87 checks, 0 failed
+$R/wildband_korupt_integration_tests                                 (KI-01, KR-01 to KR-05, KR-10, KR-11)
+    35 checks, 0 failed
+wildband_state_check                                                 (KR-06 to KR-09 in process)
+    61 checks, 0 failed
+wildband_settings_check tests/fixtures/pre-rings-state/standalone.settings     (one more than the sealed candidate's 89: KV-1)
+    90 checks, 0 failed
+    pass  KV-1 (docs/p1/KORUPT.md, section 10) KORUPT's version switch reads VINTAGE ("VINTAGE")
+    pass  KR-07, KR-09 the settings name KORUPT, its knobs and their controllers by ID, and its choices; KR-08 nothing names the original (VINTAGE)
+wildband_plugin_check vst3=$V au=$A                                  (KR-06: KORUPT's five the 21st to the 25th, both formats)
+    80 checks, 0 failed
+wildband_plugin_check vst3=$V au=$A older=<46a5101 VST3> olderau=<46a5101 AU>     (MC-04, RQ-12, RM-16; KR-13 in both formats)
+    25 checks, 0 failed
+wildband_receive_check
+    41 checks, 0 failed
+tools/run_panic_check.sh build                                       (KR-05: KORUPT on, either version, by the editor and CC 120; VINTAGE off after PANIC)
+    197 checks, 0 failed
+tools/run_panic_check.sh --hosted $V $A build
+    60 checks, 0 failed
+tools/run_plugin_lifecycle_check.sh --built build
+    41 checks, 0 failed
+    52 checks, 0 failed
+      (AU as built: auval, RX-21, not run)
+tools/run_tuner_check.sh build
+    28 checks, 0 failed
+
+Not established here: the screen was locked (CGSSessionScreenIsLocked = Yes) for the window checks, so no mouse event reached
+a window. Unlocking needs the owner.
+    wildband_depth_check: "CONTROL FAILED: events are not delivered (button 0, knob 0) - inconclusive" (exit 99): not run.
+    tools/run_editor_check.sh build (caffeinate -d -i -u around it): 21 checks, 12 failed. The 9 that need no mouse pass,
+      KV-1 among them ("KORUPT's version switch reads VINTAGE"), with UI-01's layout. The 12 that fail are every mouse case,
+      the pre-KORUPT ones included (TONE's knob 0.600 to 0.600, 0 of 0 gestures), and KR-12: events not delivered, as in the
+      sealed candidate's second run. Not a product result; to be run again with the screen unlocked.
+    With the screen unlocked, on the working tree that became e03805b (the same src/, tools/ and tests/ as this candidate:
+    git diff e03805b 0a2db1f -- src tools tests CMakeLists.txt is empty; built in build/, not this candidate's binaries):
+      editor check, red (before the label): 21 checks, 1 failed (KV-1: "ORIGINAL"); green: 21 checks, 0 failed, every
+      mouse case and KR-12 included (KORUPT on, VINTAGE on, RATE dragged, SUB /4, PANIC turns VINTAGE off);
+      settings check, red: 90 checks, 1 failed (KV-1); green: 90 checks, 0 failed.
+
+Not run here: auval on the AU (RX-21) runs only on an installed AU: the owner's step (KORUPT-AUDITION.md, section 3).
+
+RP-21 with KORUPT (KQ-11, KQ-12; docs/p1/KORUPT.md, section 7), run on this candidate's own binary although its DSP is unchanged
+(the owner's instruction names RP-21; KORUPT.md, section 10, "Amended after the figures"):
+    $R/wildband_rings_tests --rp21-korupt, from inside auditions/p1-korupt-2, 2026-12-05T20:32:35Z to 21:17:06Z.
+    Cost: 2671 s elapsed, 42634 s of CPU (user).
+    382 checks, 28 failed (exit 1): the result on record (docs/p1/evidence/korupt-rp21.txt, built from d68decd in build/;
+    git diff d68decd 75ad26b -- src/ is empty, so it is the sealed candidate's source), at the same thresholds.
+    The program's output, its timing lines removed, is line for line the one on record: diff is empty, and both have
+    sha256 47f99c291a1880c2228bdac8c6834d42fe75776a72a49891da1cfbcf0b2a404d. Every value, worst case and failure is therefore
+    as recorded there, and the output is not repeated here. The 28 failures:
+      KQ-11 (KORUPT after the resonator; only P2 can patch it): all 24 lines, silence first, onset and output onset, at
+        44.1, 88.2, 96 and 192 kHz, default and maximum reachable drive.
+      KQ-12 (what the candidate plays): 3 lines. The output clip at DISSOLVE alone's level with KORUPT (16.4 dBFS RMS), in the
+        onset and output onset windows; and M4 on KQ-12's worst connected case with ROOM on (-86.4 and -87.7 dB).
+      The method's own M4 case, connected at hold with hits and cables, modal, note 78, sweep (-123.4 and -104.4 dB).
+    Both candidates' SHA256SUMS verified after the run.

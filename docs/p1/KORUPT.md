@@ -533,3 +533,14 @@ After the decision above:
   - Failures and thresholds stay as they are.
 - **One new sealed candidate,** `auditions/p1-korupt-2`, for the standalone, the AU and the VST3.
 - **Records:** the audition record, the roadmap and PR #50 are updated.
+
+**Results (2026-12-05; [evidence/korupt-2-regression.txt](evidence/korupt-2-regression.txt)).** Sealed at `0a2db1f`, 138 files. `src/` differs from the sealed candidate's by `InstrumentUI.h` only, the label (KV-1). Each check ran from inside the candidate, on its own binaries:
+- **KQ-01:** 0 of 2268 runs differ.
+- **Regression, state (KR-13 in both formats), PANIC, real time (KQ-08):** every suite but the two window checks below passes, 0 failures.
+- **RP-21:** 382 checks, 28 failed. The output is line for line the one on record (KQ-11's 24 lines, KQ-12's three, M4's own case), at the same thresholds.
+- **Not established on the candidate:** the screen was locked, so no mouse event reached a window.
+  - The editor check's 12 mouse cases fail without events; the nine others pass, KV-1 among them.
+  - The depth check is inconclusive.
+  - On the same source with the screen unlocked, the editor check passes 21 of 21 (e03805b).
+  - Both are to run again on the candidate with the screen unlocked.
+- **Not run here:** auval on the installed AU (the owner's step).
