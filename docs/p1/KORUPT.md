@@ -304,7 +304,7 @@ In the settled window 71 to 98 % of the cases are at the floor (KORUPT's two out
 | | Requirement | State |
 |---|---|---|
 | KI-1 | **RATE by mouse** in the plug-in's editor, KORUPT on | **Passed:** KR-12's third run on the sealed candidate, RATE 0.350 to 0.590 ([evidence](evidence/korupt-candidate-regression.txt)) |
-| KI-2 | **Rollback to `46a5101` with KORUPT on** (KR-13, below) | Registered here; run after |
+| KI-2 | **Rollback to `46a5101` with KORUPT on** (KR-13, below) | **Passed:** 18 of 18, run twice, the second as amended ([evidence](evidence/korupt-kr13-rollback.txt)) |
 | KI-3 | **Standalone RECEIVE in the candidate:** every format needs an explicit RECEIVE before it connects to a stream, and LOCAL plays without it | See below |
 
 **KR-13: the rollback target opens a project saved with KORUPT on** (registered 2026-12-05, before the code). In `wildband_plugin_check older=` (beside MC-04 and RM-16), the candidate's VST3 against `46a5101`'s VST3:
@@ -326,6 +326,11 @@ In the settled window 71 to 98 % of the cases are at the floor (KORUPT's two out
 
    *Amended 2026-12-05, after the first run and before the second.* The first run passed, but its output was silent (peak 0): with RECEIVE off and the radio in IN, nothing sounded, so the line showed only that the output was finite. The project now patches **LOCAL into IN** in place of the radio, which the older build must keep too. The line runs 3 s and also requires sound (peak above 10⁻³). Both runs are recorded.
 4. **Rolled forward again:** the newer build opens the older build's re-saved state. It finds KORUPT off (the migration default, KR-07) and keeps TONE, MODEL and the patch. This is reported as what a rollback costs: **KORUPT's settings are lost** once the older build saves the project.
+
+**KR-13's results (2026-12-05).** Both runs passed every line, 18 of 18, against the sealed candidate's own VST3 and `auditions/p1r-ui`'s. Each run also repeated MC-04, RQ-12 and RM-16.
+- The first run's playing line was silent (see the amendment).
+- In the second run, the older build kept the patch with LOCAL into IN and SHAPE's depth, TONE, MODEL and its format 1 map (CC 50 mapped to nothing). It dropped KORUPT and played LOCAL (peak 0.19, below the ceiling of 0.89).
+- Rolled forward, the newer build found KORUPT off at its defaults (LEVEL 0.8). **What a rollback costs:** a project saved again by `46a5101` loses KORUPT's settings. Nothing else in it changes.
 
 The AU is not restored here: RQ-12 already checks its parameter order against `46a5101`. That the AU restores state as the VST3 does is **inferred** (the same plug-in code under JUCE's two wrappers), not checked.
 
