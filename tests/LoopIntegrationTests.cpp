@@ -383,6 +383,41 @@ static void neverRecordsItself()      // LI-10
     check (loud && same, "LI-10 a capture made while the loop plays is the one made where it never played, frame for frame (" + std::to_string (a.looper().capturedFrames()) + " frames)");
 }
 
+static void restoreGivesEmpty()      // LI-06, LP-04: what a shell does on a restore (Engine::clearLoop, in the callback)
+{
+    std::printf ("LI-06 a restore gives EMPTY, whatever LOOP was doing; a press counted before it is not a press\n");
+    const double fs = 48000.0;
+    const Buf in = sine (fs, 0.5, 300.0, 0.3), rest = sine (fs, 0.05, 300.0, 0.3);
+    int ok = 0;
+    for (const loop::State from : { loop::State::capturing, loop::State::playing, loop::State::stopped })
+    {
+        Engine e; e.prepare (fs);
+        Controls c = played();
+        play (e, in, c, [&] (size_t s, Controls& k, Engine&)
+        {
+            if (s == blockAt (fs, 0.05)) press (k, kLoopCapture);
+            if (s == blockAt (fs, 0.3) && from != loop::State::capturing) press (k, kLoopCapture);
+            if (s == blockAt (fs, 0.4) && from == loop::State::stopped) press (k, kLoopPlay);
+        });
+        const bool there = e.looper().state() == from;
+        e.prepare (fs);           // a host restores, then prepares at the same rate (which keeps the loop: LD8) ...
+        e.clearLoop();            // ... and the callback takes the restore's flag
+        play (e, rest, c);
+        ok += there && e.looper().state() == loop::State::empty && ! e.loopRunning() && e.loopState.load() == (int) loop::State::empty && ! e.loopEmptied.load();
+    }
+    check (ok == 3, "LI-06 capturing, playing (after its fade) and STOPPED: EMPTY, not running, the status EMPTY and not \"emptied: the sample rate changed\" (" + std::to_string (ok) + " of 3)");
+    Engine e; e.prepare (fs);
+    Controls c = played();
+    play (e, rest, c);
+    press (c, kLoopCapture);      // counted before the restore, taken in the same callback
+    e.clearLoop();
+    play (e, in, c);
+    check (e.looper().capturedFrames() == 0 && ! e.looper().capturing(), "LP-04 a CAPTURE counted before a restore captures nothing after it");
+    press (c, kLoopCapture);
+    play (e, rest, c);
+    check (e.looper().capturing(), "LP-04 control: the next CAPTURE does");
+}
+
 static void actionsInOneTick()
 {
     std::printf ("LOOP's actions: each press once; several in one control tick in a fixed order (CLEAR, CAPTURE, MARK, NEXT, PLAY)\n");
@@ -452,6 +487,7 @@ int main (int argc, char** argv)
     staticIsFlagged();
     panicResetPrepare();
     neverRecordsItself();
+    restoreGivesEmpty();
     actionsInOneTick();
     allocatesNothing();
     std::printf ("%d checks, %d failed\n", checks, failures);

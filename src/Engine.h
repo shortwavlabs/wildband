@@ -249,6 +249,7 @@ inline constexpr float loopParamDefaults[kNumLoopParams] = { 1.0f, 0.75f, 0.0f, 
 inline std::array<float, kNumLoopParams> loopDefaults() noexcept { std::array<float, kNumLoopParams> a {}; for (int i = 0; i < kNumLoopParams; ++i) a[(size_t) i] = loopParamDefaults[i]; return a; }
 enum LoopAction : int { kLoopCapture, kLoopPlay, kLoopMark, kLoopNext, kLoopClear, kNumLoopActions };
 inline constexpr const char* loopActionNames[kNumLoopActions] = { "CAPTURE", "PLAY", "MARK", "NEXT", "CLEAR" };
+inline constexpr const char* loopActionIds[kNumLoopActions] = { "loop.capture", "loop.play", "loop.mark", "loop.next", "loop.clear" };      // MIDI targets, saved by name (LI-08)
 
 struct Controls
 {
@@ -372,6 +373,7 @@ public:
     void process (const float* radioL, const float* radioR, const float* local, float* outL, float* outR, int n, const Controls& c) noexcept
     {
         if (first) { snapControls (c); first = false; }
+        if (loopSnap) { for (int a = 0; a < kNumLoopActions; ++a) lastLoopAction[a] = c.la[(size_t) a]; loopSnap = false; }
 
         bool bad = false;
         float peak = 0.0f;
@@ -554,6 +556,13 @@ public:
     bool koruptRunning() const noexcept { return koruptRuns; }      // tests
     bool loopRunning() const noexcept { return loopRuns; }          // tests
     const loop::Loop& looper() const noexcept { return loop; }      // tests
+    /** A restore (LI-06): LOOP empties (after its fade, if it sounds). A press counted before it is not a press (LP-04). Audio thread, before process. */
+    void clearLoop() noexcept
+    {
+        loop.clear();
+        loopRuns = loop.capturing() || loop.sounding();
+        loopSnap = true;
+    }
     std::atomic<int> faults { 0 };
     // LOOP's status, for the panel (loop::State; seconds captured; splice k of n; tuner static in it; emptied by a rate change)
     std::atomic<int> loopState { 0 }, loopSplice { 0 }, loopSplices { 0 };
@@ -822,7 +831,7 @@ private:
     loop::Loop loop;              // LOOP (docs/p1/LOOP.md)
     float loopNow[kNumLoopParams] = {}, loopTo[kNumLoopParams] = {};
     int lastLoopAction[kNumLoopActions] = {};
-    bool loopRuns = false, loopHasStatic = false;
+    bool loopRuns = false, loopHasStatic = false, loopSnap = false;
     bool ringsRunning = true;
     struct Waiting { float xl, xr, dl, dr, refL, refR, mix, level, engine, dry, reference, alone, after, trim, staging; Dissolve::Params dissolve; };      // on its way to the mix
     std::vector<Waiting> waiting;

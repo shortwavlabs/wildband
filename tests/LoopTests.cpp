@@ -749,6 +749,9 @@ static void lp06Rate()
                "LP-06 " + hz (fs) + " a prepare at another rate empties it, and says so");
         captureWith (*lp, 100, [] (size_t, float& l, float& r) { l = r = 0.1f; });
         check (! lp->emptiedByRate(), "LP-06 " + hz (fs) + " the next capture clears the notice");
+        lp->prepare (fs);
+        lp->clear();
+        check (lp->state() == State::empty && ! lp->emptiedByRate(), "LP-06 " + hz (fs) + " so does a CLEAR: the notice says why it is empty, and a CLEAR is not a rate change");
     }
 }
 

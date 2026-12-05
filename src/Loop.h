@@ -465,6 +465,7 @@ public:
         }
         if (recording_)
             endCapture();
+        emptiedByRate_ = false;      // the status says why it is empty: this was not a rate change
         empty();
     }
 
