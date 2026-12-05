@@ -286,3 +286,83 @@ In the settled window 71 to 98 % of the cases are at the floor (KORUPT's two out
 
 **The audition (owner).** One sealed, playable development candidate in standalone, AU and VST3, with: original against corrected at matched levels; radio speech and music driving KORUPT; LOCAL driving it; sustained tonal input and complex material; glide and vibrato; the three voices alone and mixed; KORUPT directly and through Rings; KORUPT with ROOM; RATE moved and unstable tracking. Its purpose is to decide whether KORUPT is musically inspiring, not whether the port is correct. Nothing is merged or installed without the owner's authorization.
 
+
+## 9. After the candidate: the owner's instructions (2026-12-05), and what they require
+
+**The instructions.**
+- The owner auditions the sealed candidate (`auditions/p1-korupt`, `75ad26b`).
+- **No change to KORUPT's sonic character until then:** not to `Korupt.h`, the defaults, the original's trim or band-limiting.
+- PR #50 stays a draft: nothing merged, nothing installed.
+- RP-21's failures and thresholds are kept as they are.
+
+**Moved to P2, in the roadmap's P2 exit gate** ([roadmap](../ROADMAP.md), P2):
+- **KQ-11** becomes an explicit qualification gate for flexible audio routing. Its 24 failing lines stay on record.
+- **ROOM's input level** ("The voice into ROOM", §7) goes to P2's gain-staging review.
+
+**Before integration** (before PR #50 can be proposed for merging):
+
+| | Requirement | State |
+|---|---|---|
+| KI-1 | **RATE by mouse** in the plug-in's editor, KORUPT on | **Passed:** KR-12's third run on the sealed candidate, RATE 0.350 to 0.590 ([evidence](evidence/korupt-candidate-regression.txt)) |
+| KI-2 | **Rollback to `46a5101` with KORUPT on** (KR-13, below) | Registered here; run after |
+| KI-3 | **Standalone RECEIVE in the candidate:** every format needs an explicit RECEIVE before it connects to a stream, and LOCAL plays without it | See below |
+
+**KR-13: the rollback target opens a project saved with KORUPT on** (registered 2026-12-05, before the code). In `wildband_plugin_check older=` (beside MC-04 and RM-16), the candidate's VST3 against `46a5101`'s VST3:
+1. **The project.** The newer build's state with:
+   - KORUPT on;
+   - its five knobs away from their defaults (LEVEL 0.3, SQUARE 0.2, OSC 0.9, SUB 0.1, RATE 0.59);
+   - its five choices away from theirs (OSC ×4, root every 4th cycle, SUB ÷7, source the oscillator, vibrato);
+   - `midiTargets` `c20=tone c50=korupt.rate n70=next`;
+   - changes the older build knows: TONE 0.8, MODEL 1, and SHAPE's cable at depth −0.4.
+
+   **Positive control:** the newer build writes all of it back.
+2. **The older build opens it and writes it back.** It keeps:
+   - the patch with SHAPE's depth;
+   - TONE 0.8 and MODEL 1;
+   - its MIDI map in format 1, `c20=3 n70=11`, so CC 50 maps to nothing.
+
+   It drops KORUPT: no `korupt` attribute and no `korupt.*` attribute in its state. **Built-in control:** every value it must keep is away from its default, so a state it ignored would fail.
+3. **It plays:** after the restore, 2 s of processing at 48 kHz in blocks of 512. Every sample is finite and no peak is above the instrument's ceiling.
+4. **Rolled forward again:** the newer build opens the older build's re-saved state. It finds KORUPT off (the migration default, KR-07) and keeps TONE, MODEL and the patch. This is reported as what a rollback costs: **KORUPT's settings are lost** once the older build saves the project.
+
+The AU is not restored here: RQ-12 already checks its parameter order against `46a5101`. That the AU restores state as the VST3 does is **inferred** (the same plug-in code under JUCE's two wrappers), not checked.
+
+**KI-3, standalone RECEIVE.**
+- It is not new work. It was built on this branch in `db4cef6` and `dc8fab5` (SR-01 to SR-10, [STANDALONE-RECEIVE.md](STANDALONE-RECEIVE.md)). Both are in the sealed candidate (ancestors of `75ad26b`).
+- On the candidate, `wildband_settings_check` passed 89 of 89, including every SRT line: SRT-01 to SRT-08, each with its positive control.
+- The plug-ins' RECEIVE ([PLUGIN-RECEIVE.md](PLUGIN-RECEIVE.md)) passed in `wildband_receive_check` (41 of 41) and in the panic checks (197 and 60).
+- SR-10's hint is in the code (`Main.cpp`), with no automated check; the owner sees it in K2.
+- **For the owner to judge:** `--receive` on the standalone's command line turns RECEIVE on at start-up. It is a test aid for the measuring harnesses: an explicit grant by whoever launches the app, never a setting.
+- It goes into integration with this branch.
+
+**The level-matched comparison of ORIGINAL and corrected (registered 2026-12-05, before any render).**
+- **Purpose.** The instrument's trim (+0.06 dB) matches the two versions only where tracking is fully open. The original also sounds on silence, and the corrected version fades. So on material with gaps the live ON/ORIGINAL toggle may differ in loudness. This comparison removes that difference.
+- **What renders it.** `wildband_voice_lab <folder> korupt-ab`, a mode of its own in the research lab. It renders the instrument (`Engine`) as the candidate plays it:
+  - the integration tests' played defaults (`played()`), KORUPT at its defaults, ROOM off, 256-sample blocks;
+  - the original with its trim, as `koruptOriginal` applies it;
+  - the source entering where the radio does, both channels, LOCAL silent.
+- **Two modes, K9's pair:** DRY (KORUPT alone) and ENGINE (KORUPT into the resonator). ROOM, which follows either version the same way, is not rendered.
+- **Sources** (12 s, 48 kHz):
+  - the lab's speech-like, music, percussion and static fixtures (synthetic);
+  - the radio's stand-in as KI-01 renders it;
+  - LOCAL's generator (as KR-11), entering at the radio's input rather than patched.
+- **The silence fixture** is measured and reported, never matched and never written: the corrected version is silent on it.
+- **The meter.** ITU-R BS.1770-4 integrated loudness:
+  - the standard's tabulated 48 kHz K-weighting;
+  - 400 ms blocks with 75 % overlap;
+  - an absolute gate at −70 LKFS and a relative gate at −10 LU;
+  - left and right weighted 1.
+- **The meter's own check, before any figure is used.** A 997 Hz sine at full scale in one channel reads −3.01 LKFS. One at −23 dBFS in both channels reads −23.0, and still −23.0 with 10 s of silence appended (the gate). Each within 0.05 LU.
+- **Matching, one decision per pair.** For each source and mode, both versions are brought to one target, −23 LUFS integrated over the whole programme. If either one's sample peak would rise above −1 dBFS, the pair's target is lowered for both by the same amount. Nothing is clipped or limited.
+- **The written files are read back and measured again.** Each must be within 0.1 LU of the pair's target, and the pair within 0.1 LU of each other.
+- **Reported, per pair:**
+  - each version's loudness as the instrument plays it;
+  - **the difference, original minus corrected**: what the live toggle carries on that material;
+  - the same difference over only the blocks where the input is active (its own 400 ms block above −50 dBFS mean square);
+  - each raw render's sample peak against the engine's ceiling, and the gains applied.
+
+  A pair whose two differences disagree by more than 0.5 LU is named. So is a pair in which either render reaches the ceiling, since output gain cannot undo a shaped peak.
+- **Where it goes.** A new folder, `auditions/p1-korupt-ab/`: the files, the lab's report, a README and its own SHA256SUMS.
+  - The sealed candidate is not touched, and its SHA256SUMS is verified afterwards.
+  - Rendered from a committed, clean tree whose `src/` is the candidate's (`git diff 75ad26b -- src` empty). It is the same source as the candidate, not its binaries.
+  - `kKoruptOriginalTrim` is not changed.
