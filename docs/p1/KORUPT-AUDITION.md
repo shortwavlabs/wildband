@@ -7,6 +7,18 @@
 - **Off by default.** A new instrument, and every project or setting saved before KORUPT, opens with KORUPT off, sample for sample the sound before KORUPT (KR-01). ROOM is as in `auditions/p1-room-2`.
 - **It is loud.** At its defaults KORUPT is about 9 dB louder than the radio it replaces in ENGINE and 17 dB in DRY: **turn the output down before turning KORUPT on.** Whether its default LEVEL should be lower is one of the decisions below.
 
+## The owner's acceptance (2026-12-05)
+
+- **The refinement and the sub-oscillator investigation are accepted.** KORUPT is musically approved for permanent inclusion in WILDBAND.
+- **Kept:** both algorithms and the VINTAGE toggle. The sub-oscillator's DSP is not modified.
+- **P2:**
+  - The gain-staging investigation is approved for KORUPT, Rings, DISSOLVE and ROOM. Any change to the accepted sound is evaluated through comparative renders and the owner's audition.
+  - KORUPT's four audio outputs stay independently patchable (KP-1).
+- **Deferred to P2:** VINTAGE persistence, the default LEVEL, VINTAGE's trim and band-limiting (KD4). The current behaviour stays until then.
+- **RP-21:** every failure stays recorded, with unchanged thresholds and qualification requirements.
+- **Kept, with their evidence:** both sealed candidates, `auditions/p1-korupt` and `auditions/p1-korupt-2`.
+- **Next: LOOP.** It is not blocked on the deferred P2 decisions or on pending host qualification; those requirements stay open.
+
 ## The refinement candidate, `auditions/p1-korupt-2` (2026-12-05)
 
 **Your verdict:** KORUPT stays in WILDBAND permanently, with ORIGINAL kept as **VINTAGE** ([KORUPT.md](KORUPT.md) §10). This candidate is that refinement. `auditions/p1-korupt` stays sealed as the accepted baseline, and nothing in it changed.

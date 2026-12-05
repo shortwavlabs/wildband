@@ -542,3 +542,15 @@ After the decision above:
   - First run: the screen was locked, so no mouse event reached a window. The editor check's 12 mouse cases failed without events; the depth check was inconclusive. Not a product result, kept on record.
   - Run again with the screen unlocked: editor 21 of 21 (KV-1 and KR-12 included), depth 33 of 33.
 - **Not run here:** auval on the installed AU (the owner's step).
+
+## 11. The owner's acceptance (2026-12-05)
+
+- **The refinement and the sub-oscillator investigation are accepted.** KORUPT is musically approved for permanent inclusion in WILDBAND.
+- **Kept:** both algorithms and the VINTAGE toggle. The sub-oscillator's DSP is not modified.
+- **P2:**
+  - The gain-staging investigation is approved for KORUPT, Rings, DISSOLVE and ROOM. Any change to the accepted sound is evaluated through comparative renders and the owner's audition.
+  - KORUPT's four audio outputs stay independently patchable (KP-1).
+- **Deferred to P2:** VINTAGE persistence, the default LEVEL, VINTAGE's trim and band-limiting (KD4). The current behaviour stays until then.
+- **RP-21:** every failure stays recorded, with unchanged thresholds and qualification requirements.
+- **Kept, with their evidence:** both sealed candidates, `auditions/p1-korupt` and `auditions/p1-korupt-2`.
+- **Next: LOOP.** It is not blocked on the deferred P2 decisions or on pending host qualification; those requirements stay open.
