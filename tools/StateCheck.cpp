@@ -615,6 +615,32 @@ int main()
             check (loud && frames > 20000 && ! found && mb.getSize() < 2048, "LP-13 with " + juce::String ((int) frames) + " frames captured, the state (" + juce::String ((int) mb.getSize()) + " bytes) holds none of them");
             check (state (p) == loop::State::playing, "LP-13 control: the loop plays, kept, after the state was taken");
         }
+        {   // LE-08: the editor's markers are not saved. The state after an add and a move is byte for byte the state before them; a restore gives EMPTY
+            WildbandProcessor p;
+            configure (p);
+            blocks (p, 2);
+            press (p, kLoopCapture);
+            blocks (p, 100);
+            press (p, kLoopCapture);
+            blocks (p, 2);
+            juce::MemoryBlock before, after;
+            p.getStateInformation (before);
+            auto& engine = p.instrument.engine;
+            const size_t frames = engine.looper().capturedFrames();
+            engine.editLoop ({ loop::Edit::add, frames / 2, 0, engine.loopView.read().revision });
+            blocks (p, 4);
+            const size_t at = engine.looper().splices().count() == 2 ? engine.looper().splices().at (1)->start : 0;
+            engine.editLoop ({ loop::Edit::move, at, frames / 3, engine.loopView.read().revision });
+            blocks (p, 4);
+            const bool edited = engine.looper().splices().count() == 2 && engine.looper().splices().at (1)->start == frames / 3;
+            p.getStateInformation (after);
+            WildbandProcessor q;
+            q.setStateInformation (after.getData(), (int) after.getSize());
+            q.prepareToPlay (48000.0, 256);
+            blocks (q, 4);
+            check (edited && after == before && state (q) == loop::State::empty && q.instrument.engine.looper().capturedFrames() == 0,
+                   "LE-08 after an add and a move by the editor, the state is the one before them (" + juce::String ((int) after.getSize()) + " bytes), and a restore gives EMPTY");
+        }
         {   // LI-08: each action learnable by a controller or a note, saved by its ID, restored and acting; LOOP's knobs too
             WildbandProcessor p;
             juce::MidiBuffer m;
