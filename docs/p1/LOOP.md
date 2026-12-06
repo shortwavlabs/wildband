@@ -426,12 +426,12 @@ The worst case at 44.1 kHz is one setting: modal, note 72, impulses. At 88.2 and
 
 ## 8. Real time: LQ-04's report, and LP-14 registered (2026-12-06, before the sweep runs)
 
-**LQ-04, the cost** (`wildband_loop_tests`, the corrected port, Release flags; six runs on the same machine):
-- The plain loop costs 15.0 to 15.6 ns per sample at every rate.
-- DENSITY 1 (four voices) costs 63.7 to 66.4 ns per sample.
+**LQ-04, the cost** (`wildband_loop_tests`, the corrected port, Release flags, the same machine):
+- The plain loop costs 15.0 to 15.6 ns per sample at 44.1, 48, 96 and 192 kHz (one run).
+- DENSITY 1 (four voices) costs 65.1 to 65.9 ns per sample at the four rates in that run, and 63.7 to 66.4 ns at 96 kHz over six runs.
 - At 96 kHz / 32 that is 2.1 µs per callback, 0.6 % of its 333 µs period.
 
-**LQ-04, the worst single sample** at 192 kHz, DENSITY 1, MARK one frame into a full 8 s capture:
+**LQ-04, the worst single sample** at 192 kHz, DENSITY 1, MARK one frame into a full 8 s capture (six runs):
 - After MARK: 16.1 to 21.6 µs.
 - In a second capture after it: 0.4 to 19.2 µs.
 - In the 1 s before MARK, where LOOP does nothing new: 0.8 to 19.2 µs. That is the timer and the scheduler.
@@ -467,12 +467,12 @@ The worst case at 44.1 kHz is one setting: modal, note 72, impulses. At 88.2 and
 
 **Sealed:** `auditions/p1-loop` (local, outside Git), from `9c655b7` on a clean tree, with `tools/make_candidate.sh`. 190 files, 241 MB; its SHA256SUMS has sha256 `421d436a…92fc`. Nothing is installed. The estimate was about 160 MB plus 46 MB of renders. The rest is the KORUPT renders the script already copies (the candidate's `renders/` is 136 MB in all). `auditions/p1-korupt` and `auditions/p1-korupt-2` verify unchanged.
 
-**The regression,** run from inside it against its own build: 17 steps, **0 failed** ([evidence](evidence/loop-candidate-regression.txt)). It includes:
+**The regression,** run from inside it against its own build: 17 steps, **0 failed** ([evidence](evidence/loop-candidate-regression.txt)). Its logs name LI-01 to LI-06, LI-08 to LI-10, LP-01 to LP-04, LP-06 to LP-10, LP-13, LQ-01, LQ-03 and LQ-04. It includes:
 - LI-04 (PANIC with LOOP, in process: 209 checks; hosted: 60);
-- LI-05 to LI-08 (the plug-in check: 82; settings: 101);
+- LI-05, LI-06 and LI-08 (the plug-in check: 82; the state check: 76; settings: 101);
 - LI-09, both older candidates opening the new state: `p1-korupt-2`, 16 checks, and `46a5101`, 25.
 
-**Not run:** the depth and editor checks, because the screen was locked, so no mouse event reaches a window. LOOP's panel by mouse (LI-07) is still to be run from inside the candidate with the screen unlocked. auval runs on an installed AU only: the owner's step.
+**Not run:** the depth and editor checks, because the screen was locked, so no mouse event reaches a window. LOOP's panel by mouse (LI-07) is still to be run from inside the candidate with the screen unlocked. The last mouse pass was on `5f857f0`'s build, before the candidate (editor 22 of 22, depth 33 of 33); since then `src/` changed only in `Loop.h`'s reel seam (the port's output unchanged: 0 of 45 612 000 samples differ) and the `--measure` sweep, neither of which touches the panel. auval runs on an installed AU only: the owner's step.
 
 **The renders (LD5):** `renders/loop`, 30 files and their report, each pair matched within 0.1 LU, byte-identical to two scratch runs ([evidence](evidence/loop-ab-loudness.txt)).
 
