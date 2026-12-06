@@ -492,3 +492,4 @@ The owner auditioned `auditions/p1-loop`.
   - `auditions/p1-loop`, sealed, for comparison and rollback.
 - **RP-21:** every failure and threshold stays on record (§7). The new routing must support systematic qualification of the new signal paths, LOOP's varispeed included. Nothing is reclassified.
 - **The decisions LD1 to LD11 (§5)** were not answered one by one in the verdict. The candidate's answers stay in force, provisionally; LD1, the authorship, stays open.
+- **The editor** is registered in [LOOP-EDITOR.md](LOOP-EDITOR.md) (2026-12-06, before its code), on `p1/loop-ui`.
