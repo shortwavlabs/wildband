@@ -10,6 +10,7 @@
 #undef START_JUCE_APPLICATION
 #define START_JUCE_APPLICATION(X)
 #include "../src/Main.cpp"
+#include "LoopEditorCheck.h"
 
 #include <cstdio>
 
@@ -157,6 +158,16 @@ int main (int argc, char** argv)
     check (pick (m->feedbackModes, 1) && m->instrument.decay.load() == 1 && pick (m->feedbackModes, 0) && m->instrument.decay.load() == 0, "FEEDBACK: damps the strings, and back");
     check (pick (m->driftModes, 1) && m->instrument.drift.load() == 1 && pick (m->driftModes, 0) && m->instrument.drift.load() == 0, "DRIFT: a movement, and back");
     check (pick (m->models, 2) && m->instrument.model.load() == 2 && pick (m->models, 0) && m->instrument.model.load() == 0, "the model: the third, and back to the first");
+    std::printf ("7. LOOP's waveform editor (docs/p1/LOOP-EDITOR.md, LE-07), the instrument's callbacks run here (no audio device)\n");
+    {
+        float l[512], r[512];
+        float* outs[2] = { l, r };
+        m->instrument.prepareForHost (48000.0, 512);
+        const auto failed = loopEditorByMouse (mouse, *m, m->loop, m->instrument,
+                                               [&] (double s) { for (int i = 0; i <= (int) (s * 48000.0 / 512.0); ++i) m->instrument.audioDeviceIOCallbackWithContext (nullptr, 0, outs, 2, 512, {}); },
+                                               [&] (const char* name) { snap (name); });
+        check (failed.isEmpty(), "LE-07 LOOP's waveform by mouse: a double-click adds a marker, a click selects a splice, a drag moves a marker, an alt-click removes it" + (failed.isEmpty() ? juce::String() : " (" + failed + ")"));
+    }
     std::printf ("%d checks, %d failed\n", n, fails);
     return fails;
 }

@@ -1,0 +1,77 @@
+LOOP's waveform and splice editor (docs/p1/LOOP-EDITOR.md): the checks, 2026-12-06, on the tree of the commit that adds this file
+(p1/loop-ui, after a166e4b). Release build in build/, this machine. Outputs filtered to their result lines.
+
+== ctest, the whole suite on the final tree (LE-01: LOOP's suites unchanged and passing)
+ 1/15 Test  #1: wildband_tests ......................   Passed
+ 2/15 Test  #2: wildband_rings_tests ................   Passed
+ 3/15 Test  #3: wildband_room_section_tests .........   Passed
+ 4/15 Test  #4: wildband_korupt_tests ...............   Passed
+ 5/15 Test  #5: korupt_no_rack ......................   Passed
+ 6/15 Test  #6: wildband_korupt_integration_tests ...   Passed
+ 7/15 Test  #7: wildband_korupt_reference ...........   Passed
+ 8/15 Test  #8: wildband_loop_tests .................   Passed
+ 9/15 Test  #9: wildband_loop_integration_tests .....   Passed
+10/15 Test #10: wildband_loop_editor_tests ..........   Passed
+11/15 Test #11: wildband_loop_reference .............   Passed
+12/15 Test #12: wildband_state_check ................   Passed
+13/15 Test #13: build_identity ......................   Passed
+14/15 Test #14: pinned_checkout .....................   Passed
+15/15 Test #15: rings_manifest ......................   Passed
+100% tests passed out of 15
+
+== wildband_loop_editor_tests (LE-02 to LE-07 without a window, LE-09, LE-12)
+118 checks, 0 failed
+
+== wildband_state_check (LE-08; LI-06, LI-08 and LP-13 unchanged)
+  pass  LI-06 a restore (its own state, or one that is not WILDBAND's) then a prepare at the same rate: capturing, playing and STOPPED all give EMPTY (6 of 6)
+  pass  LP-13 with 25856 frames captured, the state (1442 bytes) holds none of them
+  pass  LP-13 control: the loop plays, kept, after the state was taken
+  pass  LE-08 after an add and a move by the editor, the state is the one before them (1442 bytes), and a restore gives EMPTY
+  pass  LI-08 MIDI learn on the five actions (PLAY by a note) and on SIZE: saved by their IDs, not in format 1 (midiTargets="c60=loop.capture c62=loop.mark c63=loop.next c64=loop.clear c70=loop.size n72=loop.play")
+  pass  LI-08 they come back with the state
+  pass  LI-08 a mapped CAPTURE captures; CC 70 at 127 moves SIZE to 1, its host parameter follows, and KORUPT's five are untouched ( 0.800 0.700 0.700 0.700 0.350)
+  pass  LI-08 a mapped CAPTURE ends the capture, which plays; the note mapped to PLAY stops it
+  pass  LI-08 a note on a LOOP knob, an unknown loop.* name and another spelling are skipped; a note on CAPTURE is restored (0 others)
+  pass  LI-08 the 32 targets of before keep their numbers; LOOP's five knobs (32 to 36) and five actions (37 to 41, actions) follow as loop.* (0 changed)
+77 checks, 0 failed
+
+== wildband_plugin_check, the built AU and VST3 loaded from build/ (LE-10: LI-05)
+  pass  LI-05 LOOP's five are the 26th to the 30th, in the declared order, with their defaults: LOOP LEVEL, LOOP SPEED, LOOP SIZE, LOOP DENSITY, LOOP SCAN (0 wrong)
+  pass  LI-05 LOOP's five are the 26th to the 30th, in the frozen AU order, with their defaults: LOOP DENSITY, LOOP SCAN, LOOP SIZE, LOOP LEVEL, LOOP SPEED (0 wrong)
+82 checks, 0 failed
+
+== wildband_depth_check, the standalone's window (LE-07), with WILDBAND_TEST_INPUT set so the capture is not silent
+7. LOOP's waveform editor (docs/p1/LOOP-EDITOR.md, LE-07), the instrument's callbacks run here (no audio device)
+  pass  LE-07 LOOP's waveform by mouse: a double-click adds a marker, a click selects a splice, a drag moves a marker, an alt-click removes it
+34 checks, 0 failed
+   and without it (a silent capture): 34 checks, 0 failed
+   Before the harness ran a callback ahead of its first press, LE-07 failed here: 'no loop to edit (state 1)'.
+   The press had been made before the first callback after prepare, which LP-04 does not count. Harness fix only.
+
+== tools/run_editor_check.sh, the plug-ins' editor in a real window, the processor's own callbacks (LE-07, LE-D1's size)
+  pass  the editor is 980 x 1014 (980 x 1014, the standalone's, with LOOP's editor: LE-D1)
+  pass  LE-07 LOOP's waveform by mouse: a double-click adds a marker, a click selects a splice, a drag moves a marker, an alt-click removes it
+23 checks, 0 failed
+
+== LQ-04 re-run (LE-11), wildband_loop_tests alone, six runs, nothing else running
+   6 574 checks, 0 failed
+  cost 192000 Hz DENSITY 1 (four voices)        64.4 to 65.5 ns per sample
+  cost 192000 Hz the plain loop                 14.5 to 14.9 ns per sample
+  cost 44100 Hz DENSITY 1 (four voices)         63.3 to 68.5 ns per sample
+  cost 44100 Hz the plain loop                  14.4 to 15.7 ns per sample
+  cost 48000 Hz DENSITY 1 (four voices)         63.3 to 67.0 ns per sample
+  cost 48000 Hz the plain loop                  14.4 to 15.2 ns per sample
+  cost 96000 Hz DENSITY 1 (four voices)         64.5 to 66.9 ns per sample
+  cost 96000 Hz the plain loop                  14.2 to 14.8 ns per sample
+  worst sample, 192 kHz, as written: 15.0 us in the 1 s after MARK one frame into a full 8 s capture at DENSITY 1; 11.8 us in a second capture after it; 21.3 us in the 1 s before MARK (the timer and the scheduler)
+  worst sample, 192 kHz, corrected: 18.2 us in the 1 s after MARK one frame into a full 8 s capture at DENSITY 1; 6.7 us in a second capture after it; 22.5 us in the 1 s before MARK (the timer and the scheduler)
+  worst sample, 192 kHz, as written: 16.2 us in the 1 s after MARK one frame into a full 8 s capture at DENSITY 1; 16.3 us in a second capture after it; 10.5 us in the 1 s before MARK (the timer and the scheduler)
+  worst sample, 192 kHz, corrected: 18.5 us in the 1 s after MARK one frame into a full 8 s capture at DENSITY 1; 0.2 us in a second capture after it; 19.2 us in the 1 s before MARK (the timer and the scheduler)
+  worst sample, 192 kHz, as written: 16.0 us in the 1 s after MARK one frame into a full 8 s capture at DENSITY 1; 13.0 us in a second capture after it; 22.2 us in the 1 s before MARK (the timer and the scheduler)
+  worst sample, 192 kHz, corrected: 8.3 us in the 1 s after MARK one frame into a full 8 s capture at DENSITY 1; 0.2 us in a second capture after it; 14.7 us in the 1 s before MARK (the timer and the scheduler)
+  worst sample, 192 kHz, as written: 15.9 us in the 1 s after MARK one frame into a full 8 s capture at DENSITY 1; 16.6 us in a second capture after it; 17.5 us in the 1 s before MARK (the timer and the scheduler)
+  worst sample, 192 kHz, corrected: 17.8 us in the 1 s after MARK one frame into a full 8 s capture at DENSITY 1; 12.5 us in a second capture after it; 12.8 us in the 1 s before MARK (the timer and the scheduler)
+  worst sample, 192 kHz, as written: 16.3 us in the 1 s after MARK one frame into a full 8 s capture at DENSITY 1; 17.9 us in a second capture after it; 10.9 us in the 1 s before MARK (the timer and the scheduler)
+  worst sample, 192 kHz, corrected: 22.0 us in the 1 s after MARK one frame into a full 8 s capture at DENSITY 1; 9.4 us in a second capture after it; 19.2 us in the 1 s before MARK (the timer and the scheduler)
+  worst sample, 192 kHz, as written: 16.1 us in the 1 s after MARK one frame into a full 8 s capture at DENSITY 1; 17.5 us in a second capture after it; 17.2 us in the 1 s before MARK (the timer and the scheduler)
+  worst sample, 192 kHz, corrected: 18.6 us in the 1 s after MARK one frame into a full 8 s capture at DENSITY 1; 12.5 us in a second capture after it; 14.6 us in the 1 s before MARK (the timer and the scheduler)

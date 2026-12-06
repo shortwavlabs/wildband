@@ -675,6 +675,30 @@ public:
         return true;
     }
 
+    // For the editor's display: as the last sample left them
+    float ratio() const noexcept { return speedState_.stopped ? 0.0f : speedState_.ratio; }      // signed; 0 in the dead zone
+    bool plain() const noexcept { return plainMode(); }
+    int grainVoices() const noexcept { return morph_.voices; }
+    /** Each grain's absolute position, as grains() reads it, and its window (0 when silent). */
+    void grainsView (double (&position)[kVoices], float (&window)[kVoices]) const noexcept
+    {
+        const Splice* s = splices_.currentSplice();
+        const size_t start = s != nullptr && s->valid() ? s->start : 0, end = s != nullptr && s->valid() ? std::min (s->end, reel_.used()) : reel_.used();
+        for (int i = 0; i < kVoices; ++i)
+        {
+            const Voice& v = voices_[(size_t) i];
+            position[i] = (double) start;
+            window[i] = 0.0f;
+            if (end <= start || ! v.active || i >= morph_.voices)
+                continue;
+            const double len = static_cast<double> (end - start);
+            const float gene = std::min (geneSize_, static_cast<float> (end - start));
+            const float slideOffset = slide_ * (static_cast<float> (end - start) - gene);
+            position[i] = static_cast<double> (start) + wrapRelative (slideOffset + v.position, len);
+            window[i] = hann (v.phase);
+        }
+    }
+
     /** A gesture or an edit waits for N3's fade. */
     bool busy() const noexcept { return pendingClear_ || pendingMark_ || pendingNext_ || pendingStop_ || pendingEdit_; }
 

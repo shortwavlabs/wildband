@@ -17,6 +17,7 @@
 #include "Dissolve.h"
 #include "Korupt.h"
 #include "Loop.h"
+#include "LoopEdit.h"
 #include "Patch.h"
 #include "RingsPath.h"
 #include "Room.h"
@@ -417,6 +418,7 @@ public:
                 const bool heard = loop.sounding();
                 float ll, lr;
                 loop.process (xl, xr, ll, lr);
+                if (loop.capturedFrames() > loopFolded) foldOverview();      // LOOP's editor: the overview, from the reel
                 if (heard) { xl += loopNow[kLoopLevel] * ll; xr += loopNow[kLoopLevel] * lr; }
                 loopRuns = loop.capturing() || loop.sounding();
             }
@@ -544,6 +546,7 @@ public:
         loopState = (int) ls; loopSeconds = (float) ((double) loop.capturedFrames() / fs);
         loopSplice = loop.splices().current() + 1; loopSplices = loop.splices().count();
         loopStatic = loopHasStatic && ls != loop::State::empty; loopEmptied = loop.emptiedByRate();
+        publishLoopView();
     }
 
     /** Samples between input and output, in every voice and mode. Depends on the sample rate only. */
@@ -568,6 +571,22 @@ public:
     std::atomic<int> loopState { 0 }, loopSplice { 0 }, loopSplices { 0 };
     std::atomic<float> loopSeconds { 0 };
     std::atomic<bool> loopStatic { false }, loopEmptied { false };
+
+    // LOOP's editor (docs/p1/LOOP-EDITOR.md). The overview: each bin the largest |L| or |R| of its frames, the bins spread over
+    // the reel's capacity; only those below the captured length mean anything. The snapshot, once per callback. The edits:
+    // one taken per control tick when no gesture waits on a fade; dropped when the queue is full, refused when stale
+    static constexpr int kLoopBins = 4096;
+    std::array<std::atomic<float>, kLoopBins> loopOverview {};
+    Mailbox<LoopView> loopView;                     // read by the UI thread only
+    std::atomic<int> loopEditsDropped { 0 }, loopEditsRefused { 0 };
+    /** The UI thread: an edit for the audio thread. False if the queue is full (counted). */
+    bool editLoop (const loop::Edit& e) noexcept
+    {
+        if (loopEdits.push (e))
+            return true;
+        loopEditsDropped.fetch_add (1);
+        return false;
+    }
     std::atomic<float> meterRadioLevel { 0 }, meterRadioActivity { 0 }, meterOut { 0 }, meterStatic { 0 };
 
 private:
@@ -715,12 +734,15 @@ private:
         for (int i = 0; i < kNumLoopParams; ++i) loopTo[i] = clamp01 (c.lp[(size_t) i]);
         bool pressed[kNumLoopActions], any = retuned && loop.capturing();
         for (int a = 0; a < kNumLoopActions; ++a) { pressed[a] = c.la[(size_t) a] != lastLoopAction[a]; lastLoopAction[a] = c.la[(size_t) a]; any = any || pressed[a]; }
-        if (any)
+        loop::Edit edit;
+        const bool editing = ! loop.busy() && loopEdits.peek (edit);      // the editor's (LOOP-EDITOR.md): one at a time
+        if (any || editing)
         {
             if (! loopRuns) { std::copy (loopTo, loopTo + kNumLoopParams, loopNow); setLoopKnobs(); }
             if (retuned && loop.capturing()) loop.capture();
+            if (editing) { if (! loop.edit (edit)) loopEditsRefused.fetch_add (1); loopEdits.pop(); }
             if (pressed[kLoopClear]) loop.clear();
-            if (pressed[kLoopCapture]) { if (! loop.capturing()) loopHasStatic = false; loop.capture(); }
+            if (pressed[kLoopCapture]) { if (! loop.capturing()) { loopHasStatic = false; loopFolded = 0; } loop.capture(); }
             if (pressed[kLoopMark]) loop.mark();
             if (pressed[kLoopNext]) loop.next();
             if (pressed[kLoopPlay]) loop.play();
@@ -766,6 +788,40 @@ private:
         ringsP.drive = std::min (3.0f, 2.0f * excite);
     }
 
+    /** The overview: the frames captured since the last call, read back from the reel. A bin's first frame stores, later ones keep the larger. */
+    void foldOverview() noexcept
+    {
+        const size_t cap = loop.capacityFrames(), used = loop.capturedFrames(), bins = (size_t) kLoopBins;
+        for (; loopFolded < used; ++loopFolded)
+        {
+            float l, r;
+            loop.reel().read (loopFolded, l, r);
+            const float peak = std::max (std::fabs (l), std::fabs (r));
+            const size_t b = loopFolded * bins / cap;
+            auto& bin = loopOverview[b];
+            const bool opens = loopFolded == 0 || (loopFolded - 1) * bins / cap != b;
+            bin.store (opens ? peak : std::max (peak, bin.load (std::memory_order_relaxed)), std::memory_order_relaxed);
+        }
+    }
+    void publishLoopView() noexcept
+    {
+        LoopView& v = loopViewOut;
+        const auto& s = loop.splices();
+        v.state = (int) loop.state();
+        v.count = s.count();
+        v.current = s.current();
+        v.revision = s.revision();
+        for (int i = 0; i < s.count(); ++i) v.starts[i] = s.at (i)->start;
+        v.starts[s.count()] = s.count() > 0 ? s.at (s.count() - 1)->end : 0;
+        v.used = loop.capturedFrames();
+        v.capacity = loop.capacityFrames();
+        v.playhead = loop.playhead();
+        v.ratio = loop.ratio();
+        v.plain = loop.plain();
+        v.voices = loop.grainVoices();
+        loop.grainsView (v.grain, v.window);
+        loopView.publish (v);
+    }
     void setLoopKnobs() noexcept
     {
         loop.setSpeed (loopNow[kLoopSpeed]); loop.setSize (loopNow[kLoopSize]); loop.setDensity (loopNow[kLoopDensity]); loop.setScan (loopNow[kLoopScan]);
@@ -832,6 +888,9 @@ private:
     float loopNow[kNumLoopParams] = {}, loopTo[kNumLoopParams] = {};
     int lastLoopAction[kNumLoopActions] = {};
     bool loopRuns = false, loopHasStatic = false, loopSnap = false;
+    LoopEdits loopEdits;          // the editor's, from the UI thread
+    LoopView loopViewOut;         // the snapshot being written
+    size_t loopFolded = 0;        // frames in the overview
     bool ringsRunning = true;
     struct Waiting { float xl, xr, dl, dr, refL, refR, mix, level, engine, dry, reference, alone, after, trim, staging; Dissolve::Params dissolve; };      // on its way to the mix
     std::vector<Waiting> waiting;

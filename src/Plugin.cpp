@@ -580,7 +580,7 @@ private:
 class WildbandEditor final : public juce::AudioProcessorEditor, private juce::Timer
 {
 public:
-    static constexpr int kWidth = 980, kHeight = 926;      // the standalone's default window
+    static constexpr int kWidth = 980, kHeight = 1014;      // the standalone's default window (LOOP's editor: LE-D1)
 
     explicit WildbandEditor (WildbandProcessor& p) : AudioProcessorEditor (p), owner (p)
     {

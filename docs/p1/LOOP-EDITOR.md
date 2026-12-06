@@ -1,6 +1,6 @@
 # WILDBAND — LOOP's waveform and splice editor (registered before the code)
 
-**Status:** registered 2026-12-06, before any code of the editor. **Why:** the owner's verdict on `auditions/p1-loop` (2026-12-06, [LOOP.md](LOOP.md) §10): LOOP is "functional and musically promising, but difficult to control with the current interface", provisionally accepted pending a waveform and splice editor and P2's routing. This is the editor. The routing is [p2/ROUTING.md](../p2/ROUTING.md), on its own branch, stacked on this one.
+**Status:** registered 2026-12-06, before any code of the editor; built and checked the same day (§6), awaiting the owner's audition. LP-14 waits for the candidate. **Why:** the owner's verdict on `auditions/p1-loop` (2026-12-06, [LOOP.md](LOOP.md) §10): LOOP is "functional and musically promising, but difficult to control with the current interface", provisionally accepted pending a waveform and splice editor and P2's routing. This is the editor. The routing is [p2/ROUTING.md](../p2/ROUTING.md), on its own branch, stacked on this one.
 
 **Branch:** `p1/loop-ui`, from `p1/loop` at `a5005fe`. Its own draft PR, based on `p1/loop` (#51). Nothing here merges or installs without the owner.
 
@@ -126,3 +126,21 @@ ctest: `wildband_loop_editor_tests`, a new target, WILDBAND's own, AGPL-3.0-only
 The sealed standalone, AU and VST3 candidate, with LP-14 (LE-11) and the owner's audition guide, comes with P2's routing, at the end of the owner's §6.
 
 **Resources:** local builds and tests in the existing `build/`. No new persistent build tree, no metered service.
+
+## 6. Results (2026-12-06)
+
+Built and checked on `p1/loop-ui`, in the existing `build/`. Evidence: [loop-editor-checks.txt](evidence/loop-editor-checks.txt).
+
+| ID | Result |
+|---|---|
+| LE-01 | **Pass.** The whole ctest suite passes on the final tree (15 of 15). That includes LOOP's suites, unchanged: `wildband_loop_tests` 574 checks, 0 failed (six runs); `wildband_loop_integration_tests`; `wildband_loop_reference`. |
+| LE-02, LE-03, LE-05, LE-06, LE-09, LE-12 | **Pass.** `wildband_loop_editor_tests`, 118 checks, 0 failed. The torn-snapshot run is 10⁶ reads; the allocation hook sees more than 2000 edits flow with no allocation. |
+| LE-04 | **Pass** (the same target, at `a166e4b`). |
+| LE-07 | **Pass, in the real window.** By mouse, a double-click adds a marker, a click selects a splice, a drag moves a marker to 30 %, and an alt-click removes it, each read back from the engine. Run in the standalone (`wildband_depth_check`, 34 of 34) and in the plug-ins' editor (`tools/run_editor_check.sh`, 23 of 23, the editor 980 × 1014). EditorCheck opens the plug-ins' editor class, which the AU and the VST3 open, in a window of its own, with the processor's callbacks. It did not open the bundles in a host. The bundles were loaded headlessly for LE-10. The standalone was also run with `WILDBAND_TEST_INPUT`, so that the capture is not silent; the screenshot then shows the waveform. |
+| LE-08 | **Pass.** After an add and a move, the saved state is byte for byte the state saved before them, and a restore gives EMPTY (`wildband_state_check`, 77 of 77). LI-06 and LP-13 are unchanged. |
+| LE-10 | **Pass.** LI-05 on the built AU and VST3, loaded from `build/` and not installed (`wildband_plugin_check`, 82 of 82). LI-08 passes in the state check. |
+| LE-11 | **LQ-04 re-run, within its record** (six runs, nothing else running). The plain loop costs 14.2 to 15.7 ns per sample (§8 of LOOP.md recorded 15.0 to 15.6). DENSITY 1 at 96 kHz costs 64.5 to 66.9 ns (recorded 63.7 to 66.4). The worst sample after MARK is 8.3 to 22.0 µs, against 12.8 to 22.5 µs in the second before it, where LOOP does nothing new: still the scheduler's noise. LQ-04 measures the loop alone. The engine's publishing (the overview and the snapshot) is measured by LP-14's sweep at the candidate, with the editor open. That waits for the candidate. |
+
+**A harness fault, found and fixed in the harness.** At first LE-07 failed in the standalone with "no loop to edit". The check pressed CAPTURE right after a prepare, before any callback, and LP-04 does not count such a press. So the second press started a capture instead of ending it. The check now runs one callback first, as the engine tests' rig does. Nothing in the product changed.
+
+**Seen, not changed (a prototype):** the state line is drawn over the waveform's top-left corner.

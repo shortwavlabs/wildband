@@ -217,18 +217,20 @@ struct RoutingPlan
 /** Hands the latest plan from one writer thread (the UI) to one reader thread (audio), whole: a reader never sees one
     cable's source with another plan's depth. Wait-free on both sides, no allocation. This is the standard three-slot
     "latest value" exchange (TALORA hands its plans over the same way); with depths the plan no longer fits in the
-    single atomic word P0 used. */
-class PlanMailbox
+    single atomic word P0 used. A template since LOOP's editor (docs/p1/LOOP-EDITOR.md) hands its snapshot to the UI the
+    same way, the audio thread writing. */
+template <class T>
+class Mailbox
 {
 public:
     /** Writer thread only. */
-    void publish (const RoutingPlan& plan) noexcept
+    void publish (const T& value) noexcept
     {
-        slots[back] = plan;
+        slots[back] = value;
         back = middle.exchange (back | kFresh, std::memory_order_acq_rel) & kIndex;
     }
-    /** Reader thread only: the most recently published plan. */
-    const RoutingPlan& read() noexcept
+    /** Reader thread only: the most recently published value. */
+    const T& read() noexcept
     {
         if ((middle.load (std::memory_order_relaxed) & kFresh) != 0)
             front = middle.exchange (front, std::memory_order_acq_rel) & kIndex;
@@ -237,10 +239,11 @@ public:
 
 private:
     static constexpr int kIndex = 3, kFresh = 4;
-    RoutingPlan slots[3];
+    T slots[3] {};
     std::atomic<int> middle { 1 };
     int back = 0, front = 2;      // owned by the writer / by the reader
 };
+using PlanMailbox = Mailbox<RoutingPlan>;
 
 // ---- persistence. Two strings, on purpose:
 //   cables: "from|to;from|to;..."            exactly what P0 wrote, so the P0 build still reads a patch saved here
