@@ -5,7 +5,8 @@
 // RT-01's oracle (section 11, A5): digests of every output sample, rendered by this test from the engine as it was before
 // the routing changed it (7e5afd9), and committed with it. They cover what LI-01's digests do not: LOOP capturing and
 // playing, a swap to LOCAL and back mid-render, and control cables other than the default patch's, with the microphone's
-// features moving. LI-01 (wildband_loop_integration_tests) covers every model, DISSOLVE place, mode, ROOM and KORUPT.
+// features moving. Two more were rendered at 9a0dbf2 (its ten others still the same samples), before the modules' ports:
+// DISSOLVE's places, the mode, KORUPT and ROOM switched mid-render; and tuner static with retunes and PANIC. LI-01 (wildband_loop_integration_tests) covers every model, DISSOLVE place, mode, ROOM and KORUPT.
 #include "../src/Engine.h"
 
 #include <cmath>
@@ -40,10 +41,12 @@ enum Oracle : int
     kLoopPlain, kLoopRoom, kLoopKorupt, kLoopBoth, kLoopDry,      // LOOP captured at 0.5 to 2 s, then played, marked, moved, stopped and played again
     kSwap, kSwapBoth,                                              // the audio cable to LOCAL at 2 s, back to RADIO at 4 s
     kNoControl, kOtherControl, kDefaultMic,                        // no control cable; other control cables and depths; the default patch with the microphone moving
+    kMoves, kHiss,                                                 // (9a0dbf2) DISSOLVE's places, the mode, KORUPT and ROOM switched mid-render; tuner static, with PANIC
     kOracles
 };
 static const char* const oracleNames[kOracles] = { "LOOP", "LOOP, ROOM on", "LOOP, KORUPT on", "LOOP, ROOM and KORUPT on", "LOOP, DRY",
-    "a swap to LOCAL and back", "a swap to LOCAL and back, ROOM and KORUPT on", "no control cable", "other control cables", "the default patch, the microphone moving" };
+    "a swap to LOCAL and back", "a swap to LOCAL and back, ROOM and KORUPT on", "no control cable", "other control cables", "the default patch, the microphone moving",
+    "DISSOLVE's places, the mode, KORUPT and ROOM switched", "tuner static, retunes and PANIC" };
 
 static Graph swapped()
 {
@@ -78,6 +81,7 @@ static void render (double fs, int config, Buf& outL, Buf& outR, bool events = t
     const bool room = config == kLoopRoom || config == kLoopBoth || config == kSwapBoth || config == kOtherControl;
     const bool korupt = config == kLoopKorupt || config == kLoopBoth || config == kSwapBoth;
     const bool mic = config == kOtherControl || config == kDefaultMic;
+    const bool moves = config == kMoves, hiss = config == kHiss;
     const size_t n = (size_t) (fs * 6.0);
     Buf radio (n), local (n);
     outL.assign (n, 0.0f); outR.assign (n, 0.0f);
@@ -91,8 +95,8 @@ static void render (double fs, int config, Buf& outL, Buf& outR, bool events = t
     c.dissolve = Controls::kPlayedDissolve;
     c.mode = config == kLoopDry ? Mode::Dry : Mode::Engine;
     c.strum = Controls::kPlayedStrum; c.stereo = Controls::kPlayedStereo; c.strikeResponse = Controls::kPlayedStrikeResponse;
-    c.space = room ? 1 : 0;
-    c.korupt = korupt ? 1 : 0;
+    c.space = room || moves ? 1 : 0;
+    c.korupt = korupt || moves || hiss ? 1 : 0;
     c.plan = RoutingPlan::fromGraph (config == kNoControl ? noControl() : config == kOtherControl ? otherControl() : Graph::defaultPatch());
     std::mt19937 g (11000u + (unsigned) config), k (13000u + (unsigned) config), m (17000u + (unsigned) config);
     auto u = [&] { return (float) (g() % 1000) / 999.0f; };
@@ -123,6 +127,31 @@ static void render (double fs, int config, Buf& outL, Buf& outR, bool events = t
             if (crosses (3.0)) press (kLoopMark);
             if (crosses (3.5)) press (kLoopNext);
             if (crosses (4.5) || crosses (5.0)) press (kLoopPlay);
+        }
+        if (moves && events)      // every DISSOLVE place in turn (alone: the resonator rests, then returns), with the mode, KORUPT and ROOM
+        {
+            static const double at[] = { 0.6, 1.3, 2.0, 2.7, 3.4, 4.1, 4.8, 5.4 };
+            static const int place[] = { 1, 2, 3, 4, 0, 1, 4, 2 };
+            for (int k = 0; k < 8; ++k)
+                if (crosses (at[k]))
+                {
+                    c.dissolve = place[k];
+                    if (k == 2) c.korupt = 0;
+                    if (k == 3) c.space = 0;
+                    if (k == 4) c.mode = Mode::Reference;
+                    if (k == 5) { c.korupt = 1; c.mode = Mode::Engine; }
+                    if (k == 6) c.space = 1;
+                    if (k == 7) c.mode = Mode::Dry;
+                }
+        }
+        if (hiss && events)       // the receiver fetching, retuned, arriving; PANIC; fetching again
+        {
+            c.p[kStatic] = std::max (0.6f, c.p[kStatic]);
+            if (crosses (1.0) || crosses (4.2)) { c.gap = 1.0f; ++c.request; }
+            if (crosses (2.0)) ++c.request;
+            if (crosses (3.0)) c.gap = 0.5f;
+            if (crosses (3.5)) c.gap = 0.0f;
+            if (crosses (4.0)) e.panic();
         }
         if (swap && crosses (2.0)) c.plan = RoutingPlan::fromGraph (swapped());
         if (swap && crosses (4.0)) c.plan = RoutingPlan::fromGraph (Graph::defaultPatch());
@@ -167,13 +196,13 @@ static void oracle (bool print)
     }
     // the controls: LOOP's presses and the swap are in the renders (without them, other samples); the renders differ
     int heard = 0;
-    for (const int config : { (int) kLoopPlain, (int) kLoopBoth, (int) kLoopDry, (int) kSwap, (int) kSwapBoth })
+    for (const int config : { (int) kLoopPlain, (int) kLoopBoth, (int) kLoopDry, (int) kSwap, (int) kSwapBoth, (int) kMoves, (int) kHiss })
     {
         Buf l, r;
         render (48000.0, config, l, r, false);
         heard += digest (l, r) != kOracle[1][config];
     }
-    check (heard == 5 && kOracle[1][kLoopPlain] != kOracle[1][kLoopRoom], "RT-01 control: without LOOP's presses or the swap, those renders differ (" + std::to_string (heard) + " of 5)");
+    check (heard == 7 && kOracle[1][kLoopPlain] != kOracle[1][kLoopRoom], "RT-01 control: without LOOP's presses, the swap, the switches or the static, those renders differ (" + std::to_string (heard) + " of 7)");
 }
 
 // ---- RT-06: the graph's rules (section 4, A1), from WILDBAND's requirements, over the real registry
