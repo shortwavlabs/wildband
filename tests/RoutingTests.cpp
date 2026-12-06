@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstring>
 #include <functional>
@@ -754,6 +755,109 @@ static void cost()
     }
 }
 
+// ---- RT-08: plugging, pulling and moving a cable at each audio input, while audio runs, everything on. "The steady
+// signal" is the render with the plan before, and the one with the plan after, over the same 100 ms from the change (for
+// LOOP's input, over LOOP's playback of what it captured across the change):
+// the radio fixture is not stationary, so a window elsewhere in time would not be the same signal. Every render has
+// the same plan while LOOP captures, so that all play the same loop.
+// Not met as written (ROUTING.md A12): the bounds are measured and reported, as --cost is, until the owner decides.
+// Asserted: nothing non-finite, and the control, that each input has a change that alters the output.
+static void repatching()
+{
+    std::printf ("RT-08 live repatching at each audio input (A12: the bounds reported, not yet met)\n");
+    const double fs = 48000.0;
+    const size_t n = 120000, at = 72000, span = 4800, block = 64;    // 2.5 s, the change at 1.5 s (after LOOP's second press), judged over 100 ms
+    // LOOP's input is heard only in what LOOP records: for it, LOOP captures again across the change, and the measure is
+    // its playback of that capture, 0.5 s, at the same instants in every render
+    const size_t again = 60032, played = 84032;     // block-aligned: 1.25 s and 1.75 s
+    size_t from0 = at, len = span;                  // what is measured
+    Buf sine (n), fixture (n), local (n);
+    TestSource a, b;
+    a.prepare (fs * 0.73); b.prepare (fs);
+    for (size_t i = 0; i < n; ++i) { sine[i] = 0.5f * std::sin (2.0f * kPi * 1000.0f * (float) i / (float) fs); fixture[i] = 1.6f * a.next(); local[i] = b.next(); }
+
+    const Graph common = noControl();
+    auto render = [&] (const Buf& radio, const Graph& from, const Graph& to, bool recapture) {
+        Engine e;
+        e.prepare (fs);
+        Controls c;
+        for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+        c.korupt = 1; c.dissolve = 2; c.space = 1;
+        std::array<Buf, 2> y { Buf (n), Buf (n) };
+        for (size_t i = 0; i < n; i += block)
+        {
+            c.plan = RoutingPlan::fromGraph (i <= 48000 ? common : i < at ? from : to);
+            if (i == 8000 || i == 48000 || (recapture && (i == again || i == played))) ++c.la[kLoopCapture];
+            e.process (&radio[i], &radio[i], &local[i], &y[0][i], &y[1][i], (int) block, c);
+        }
+        return y;
+    };
+    size_t where = 0;      // the last measure's place, in samples after the change
+    auto step = [&] (const Buf& y) { float m = 0; for (size_t i = from0; i < from0 + len; ++i) if (std::abs (y[i] - y[i - 1]) > m) { m = std::abs (y[i] - y[i - 1]); where = i - from0; } return m; };
+    auto envelope = [&] (const Buf& y) {     // the largest 10 ms RMS starting in the span
+        const size_t w = 480;
+        float m = 0;
+        for (size_t i = from0; i + w <= from0 + len; i += 48)
+        {
+            double s = 0;
+            for (size_t k = i; k < i + w; ++k) s += (double) y[k] * y[k];
+            if (std::sqrt (s / (double) w) > m) { m = (float) std::sqrt (s / (double) w); where = i - from0; }
+        }
+        return m;
+    };
+    auto finite = [] (const Buf& y) { for (const float x : y) if (! std::isfinite (x)) return false; return true; };
+
+    const int inputs[] = { kResAudioIn, kLoopAudioIn, kKoruptAudioIn, kDissolveAudioIn, kRingsAudioIn, kFilterAudioIn, kDelayAudioIn, kReverbAudioIn,
+                           kMixerIn1, kMixerIn2, kMixerIn3, kMixerIn4 };
+    for (const Buf* radio : { &sine, &fixture })
+    {
+        const std::string what = radio == &sine ? "a 1 kHz sine" : "the radio fixture";
+        int changes = 0, clicks = 0, jumps = 0, broken = 0;
+        double worstStep = 0, worstDb = -1.0e9;
+        std::string worstStepAt, worstDbAt, vacuous;
+        for (const int in : inputs)
+        {
+            Graph g0 = noControl();
+            g0.disconnect (kRadioAudioOut, in);                 // nothing into `in`
+            Graph g1 = g0, g2 = g0;
+            g1.connect (kRadioAudioOut, in);
+            g2.connect (kLocalAudioOut, in);
+            const bool loop = in == kLoopAudioIn;
+            from0 = loop ? played : at; len = loop ? 24000 : span;
+            const auto s0 = render (*radio, g0, g0, loop), s1 = render (*radio, g1, g1, loop), s2 = render (*radio, g2, g2, loop);
+            struct Change { const char* name; const std::array<Buf, 2> *before, *after; Graph from, to; };
+            bool heard = false;
+            for (const auto& k : { Change { "plugged", &s0, &s1, g0, g1 }, Change { "pulled", &s1, &s0, g1, g0 }, Change { "moved", &s1, &s2, g1, g2 } })
+            {
+                const auto y = render (*radio, k.from, k.to, loop);
+                ++changes;
+                for (int side = 0; side < 2; ++side)
+                {
+                    heard = heard || ! std::equal (y[side].begin() + (long) at, y[side].end(), (*k.before)[side].begin() + (long) at);
+                    const float st = step (y[side]);
+                    const size_t stAt = where;
+                    const float steady = std::max (step ((*k.before)[side]), step ((*k.after)[side]));
+                    const float en = envelope (y[side]);
+                    const size_t enAt = where;
+                    const float level = std::max (envelope ((*k.before)[side]), envelope ((*k.after)[side]));
+                    const double ratio = steady > 0 ? (double) st / (double) steady : (st > 0 ? 1.0e9 : 0.0);
+                    const double db = level > 0 && en > 0 ? 20.0 * std::log10 ((double) en / (double) level) : (en > 0 ? 1.0e9 : -1.0e9);
+                    const std::string here = std::string (ports[in].id) + " " + k.name + (side ? " (R)" : " (L)");
+                    if (ratio > worstStep) { worstStep = ratio; worstStepAt = here + " at " + std::to_string (stAt / 48) + " ms"; }
+                    if (db > worstDb) { worstDb = db; worstDbAt = here + " at " + std::to_string (enAt / 48) + " ms"; }
+                    clicks += ratio > 1.1; jumps += db > 0.5; broken += ! finite (y[side]);
+                }
+            }
+            if (! heard) vacuous += std::string (vacuous.empty() ? "" : ", ") + ports[in].id;
+        }
+        std::printf ("  report  RT-08 with %s: worst step %.2f x the steady signal's (%s), worst envelope %+.2f dB (%s); "
+                     "%d of %d changes' sides above 1.1 x, %d above +0.5 dB\n",
+                     what.c_str(), worstStep, worstStepAt.c_str(), worstDb, worstDbAt.c_str(), clicks, 2 * changes, jumps);
+        check (broken == 0, "RT-08 with " + what + ": " + std::to_string (changes) + " changes at 12 audio inputs, nothing non-finite");
+        check (vacuous.empty(), "RT-08 control with " + what + ": at each input a change alters the output" + (vacuous.empty() ? "" : " (not: " + vacuous + ")"));
+    }
+}
+
 int main (int argc, char** argv)
 {
     const bool print = argc > 1 && std::string (argv[1]) == "--print-digests";
@@ -766,6 +870,7 @@ int main (int argc, char** argv)
     adoption();
     portsCarry();
     running();
+    repatching();
     std::printf ("%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;
 }
