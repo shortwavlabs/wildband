@@ -42,6 +42,7 @@ Part of its implementation contract, reviewed before its code, and entered in th
 - **Rates:** every trigger input has a minimum interval; an action that costs the network (a station hop), the disk or another process has a far longer one and a budget per minute, whatever its sources do.
 - **Routing:** checked off the audio thread, published whole; the audio thread never sees half a patch. A loop through audio processors exists only where a declared, delayed and bounded feedback point carries it; RP-21 applies to it, by its amended method, with the loop settled. PANIC clears every path.
 - **Capacity:** fixed, sized at the review from the finished inventory.
+- **Audio routing (registered 2026-12-06, brought forward by the owner):** its semantics (normals, override, summing, loops, latency, repatching) are in [p2/ROUTING.md](p2/ROUTING.md). What is above for modulation stays proposed for the control-contract review.
 
 **Never a destination** (decided in substance by the owner; the list *proposed*): RECEIVE and any authorization to connect; station addresses, catalog and provider settings; microphone, location and phone permissions and pairing; PANIC; the output ceiling and other protections; MIDI LEARN; audio device settings; saving and loading; LOOP's capture arming, unless the contract says otherwise. Tuning among stations already authorized, and hopping within a rate limit, are musical and may be destinations.
 

@@ -101,3 +101,13 @@ move it, or drop it in empty space to remove it. Cables and source sockets brigh
 - Mouse dragging has been exercised only through the `Graph` API and tests, not by a person at the UI.
 - Blender-rendered sockets: not started. The component already separates hit-testing and cable drawing from how a
   socket is painted.
+
+## P2 departs from these rules (2026-12-06)
+
+P2's audio routing ([p2/ROUTING.md](../p2/ROUTING.md), RT-06) adds rules that are WILDBAND's own, written from its requirements without opening TALORA:
+- up to four audio cables into one input, added;
+- a cycle verdict, with LOOP's input the one declared feedback point;
+- normals;
+- 64 cables.
+
+`tests/TaloraParity.cpp` stays the check of the P0 rules. It is optional (`TALORA_DIR`), is not run by this work, and is no longer expected to agree where these rules differ.

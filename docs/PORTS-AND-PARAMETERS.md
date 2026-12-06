@@ -181,6 +181,18 @@ The port of Tapestry's DSP ([LOOP.md](p1/LOOP.md)): an independent module with i
 | `loop.audio_out` | out, audio, stereo | The playback × LEVEL. Never fed back into `loop.audio_in` without an explicit, bounded, delayed route |
 | `loop.play_in`, `loop.mark_in`, `loop.next_in` | in, trigger | PLAY, MARK and NEXT, edge-triggered and rate-limited, when P2 has the trigger type |
 
+## P2's audio routing (registered 2026-12-06, before the code; [p2/ROUTING.md](p2/ROUTING.md))
+
+Brought forward by the owner after LOOP's audition. The new ports, their normals and the rules are in ROUTING.md §3 and §4; they join this list as they are built, with these IDs:
+- **Audio outputs:** `room.audio_out` (MIC; the standalone only), `resonator.audio_out` (the voice, before LEVEL), `loop.audio_out`, `korupt.mixed_out`, `korupt.square_out`, `korupt.oscillator_out`, `korupt.subharmonic_out`, `dissolve.audio_out`, `rings.audio_out`, `rings.odd_out`, `rings.even_out`, `space.filter_out`, `space.delay_out`, `space.reverb_out`, `mixer.mix_out`.
+- **CV outputs:** `korupt.lock_out`, `korupt.tracking_out`, `korupt.glitch_out`.
+- **Audio inputs:** `loop.audio_in`, `korupt.audio_in`, `dissolve.audio_in`, `rings.audio_in`, `space.filter_in`, `space.delay_in`, `space.reverb_in`, `mixer.in_1` to `mixer.in_4`.
+- **Rules:** a cable replaces its input's normal, and outputs never break one. Up to four audio cables into one input are added; a CV input takes one cable. Loops are refused, except into LOOP's input.
+- **The mixer's twelve host parameters** (hint 6): `mixer.level_1` to `_4`, `mixer.pan_1` to `_4`, `mixer.mute_1` to `_4`.
+- **One saved choice:** `loop.voice`, LOOP in the voice (on).
+- **LEVEL** acts on the master, after the mixer.
+- **Registered here and built later in P2:** the trigger ports (`loop.play_in`, `loop.mark_in`, `loop.next_in`, `space.clear_in`) and the destinations of the requirements table.
+
 ## Against the requirements, today
 
 | Requirement | Today | Gap |
