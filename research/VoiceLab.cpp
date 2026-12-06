@@ -16,6 +16,7 @@
 #include <cstdio>
 #include <cstring>
 #include <functional>
+#include <memory>
 #include <string>
 #include <sys/stat.h>
 
@@ -459,6 +460,96 @@ int koruptAB (const std::string& dir, const std::vector<std::pair<std::string, B
     std::printf ("%s", report.c_str());
     return bad == 0 ? 0 : 1;
 }
+// ---- loop-ab: LOOP as written against what the candidate plays, matched by loudness (docs/p1/LOOP.md, LD5) ----------------
+/** LOOP alone, one version, one setting: PLAY (the module normals it high: as written, it plays while capturing; corrected, it does nothing on an empty
+    loop), CAPTURE at 0 and again at 2 s, then the gestures; the output is LOOP's alone. The same knobs for both versions. */
+Stereo loopRender (const Buf& x, const std::array<float, kNumLoopParams>& k, bool corrected, bool gestures)
+{
+    constexpr size_t n = (size_t) (8 * fs);
+    auto lp = std::make_unique<loop::Loop>();
+    lp->corrections = corrected ? loop::Corrections::all() : loop::Corrections {};
+    lp->prepare (fs);
+    lp->setSpeed (k[(size_t) kLoopSpeed]); lp->setSize (k[(size_t) kLoopSize]); lp->setDensity (k[(size_t) kLoopDensity]); lp->setScan (k[(size_t) kLoopScan]);
+    Stereo y { Buf (n), Buf (n) };
+    lp->play();
+    lp->capture();
+    for (size_t i = 0; i < n; ++i)
+    {
+        if (i == (size_t) (2 * fs)) lp->capture();
+        if (gestures && i == (size_t) (3 * fs)) lp->mark();
+        if (gestures && i == (size_t) (4 * fs)) lp->next();
+        if (gestures && (i == (size_t) (5 * fs) || i == (size_t) (6 * fs))) lp->play();      // corrected: STOP, then PLAY (N4); as written, PLAY again
+        lp->process (x[i], x[i], y.l[i], y.r[i]);
+    }
+    return y;
+}
+int loopAB (const std::string& dir, const std::vector<std::pair<std::string, Buf>>& sources)
+{
+    struct Setting { const char* name; const char* what; std::array<float, kNumLoopParams> k; bool gestures; };
+    auto knobs = [] (float speed, float size, float density, float scan) { auto a = loopDefaults(); a[(size_t) kLoopSpeed] = speed; a[(size_t) kLoopSize] = size; a[(size_t) kLoopDensity] = density; a[(size_t) kLoopScan] = scan; return a; };
+    const Setting settings[] = {
+        { "defaults", "the candidate's defaults: SPEED 0.75, SIZE 0, DENSITY 0.3, SCAN 0", loopDefaults(), false },
+        { "x2", "SPEED 1 (corrected: x2)", knobs (1.0f, 0.0f, 0.3f, 0.0f), false },
+        { "reverse", "SPEED 0.25 (corrected: x-1)", knobs (0.25f, 0.0f, 0.3f, 0.0f), false },
+        { "grains", "SPEED 0.75, SIZE 0.5, DENSITY 1, SCAN 0.3", knobs (0.75f, 0.5f, 1.0f, 0.3f), false },
+        { "gestures", "the defaults; MARK at 3 s, NEXT at 4 s, PLAY at 5 s and 6 s (corrected: STOP, then PLAY)", loopDefaults(), true } };
+    std::string report = "# LOOP: as written against what the candidate plays (LD5), matched by loudness\n\n"
+                         "docs/p1/LOOP.md, LD5. `wildband_voice_lab <folder> loop-ab`. LOOP alone, its output only, 8 s at 48 kHz: PLAY pressed first (the module normals it high), "
+                         "CAPTURE at 0 s and at 2 s (a 2 s loop), the source continuing unrecorded. *As written* is the port with every correction off (LQ-01: identical to the original); "
+                         "*corrected* is C1, M1, M2 and N1 to N4, as the candidate plays it. The knobs are the same for both: M2 (SPEED's default) is a default value only, so neither starts stopped. "
+                         "Loudness: ITU-R BS.1770-4 integrated (48 kHz K-weighting, 400 ms blocks, 75 % overlap, gates -70 LKFS and -10 LU). Each pair is brought to one target, -23 LUFS unless a peak above -1 dBFS lowers it for both. Nothing is clipped or limited.\n\n## Settings\n\n";
+    for (const auto& st : settings) report += std::string ("- `") + st.name + "`: " + st.what + "\n";
+    report += "\n## The meter's own check\n\n";
+    if (! meterCheck (report)) { std::printf ("the meter fails its own check: nothing rendered\n"); return 1; }
+    report += "## The pairs\n\n| source | setting | corrected LUFS | as written LUFS | **as written minus corrected, LU** | peak corrected dBFS | peak as written dBFS | target LUFS | gain corrected, as written dB | written, read back: corrected, as written LUFS | match |\n|---|---|---|---|---|---|---|---|---|---|---|\n";
+    const double kPeakLimit = std::pow (10.0, -1.0 / 20.0);
+    std::string notes;
+    int bad = 0;
+    char line[1024];
+    for (const auto& [name, x] : sources)
+        for (const auto& st : settings)
+        {
+            Stereo y[2] = { loopRender (x, st.k, true, st.gestures), loopRender (x, st.k, false, st.gestures) };      // corrected, as written
+            double L[2], P[2];
+            for (int k = 0; k < 2; ++k)
+            {
+                if (! finite (y[k])) { notes += "- `" + name + "`, " + st.name + ": NOT FINITE\n"; ++bad; }
+                L[k] = lufs (kPowers (y[k])); P[k] = peak (y[k]);
+            }
+            const auto dbfs = [] (double p) { return 20.0 * std::log10 (p + 1e-30); };
+            if (! std::isfinite (L[0]) || ! std::isfinite (L[1]))
+            {
+                std::snprintf (line, sizeof (line), "| %s | %s | %s | %s | not matched | %.1f | %.1f | | | | not written |\n", name.c_str(), st.name, std::isfinite (L[0]) ? std::to_string (L[0]).substr (0, 5).c_str() : "silent",
+                               std::isfinite (L[1]) ? std::to_string (L[1]).substr (0, 5).c_str() : "silent", dbfs (P[0]), dbfs (P[1]));
+                report += line;
+                notes += "- `" + name + "`, " + st.name + ": not matched and not written (a version below the meter's absolute gate: silent)\n";
+                continue;
+            }
+            double target = -23.0, g[2];
+            for (int k = 0; k < 2; ++k) g[k] = std::pow (10.0, (target - L[k]) / 20.0);
+            const double loudest = std::max (P[0] * g[0], P[1] * g[1]);
+            if (loudest > kPeakLimit) { const double down = 20.0 * std::log10 (kPeakLimit / loudest); target += down; for (double& v : g) v *= std::pow (10.0, down / 20.0); }
+            double W[2];
+            for (int k = 0; k < 2; ++k)
+            {
+                for (size_t i = 0; i < y[k].l.size(); ++i) { y[k].l[i] *= (float) g[k]; y[k].r[i] *= (float) g[k]; }
+                const std::string path = dir + "/" + name + "__" + st.name + "__" + (k == 0 ? "corrected" : "as-written") + ".wav";
+                writeWav (path, y[k]);
+                W[k] = lufs (kPowers (readWav16 (path)));
+            }
+            const bool matched = std::abs (W[0] - target) <= 0.1 && std::abs (W[1] - target) <= 0.1 && std::abs (W[0] - W[1]) <= 0.1;
+            bad += ! matched;
+            std::snprintf (line, sizeof (line), "| %s | %s | %.1f | %.1f | **%+.1f** | %.1f | %.1f | %.1f | %+.1f, %+.1f | %.2f, %.2f | %s |\n", name.c_str(), st.name, L[0], L[1], L[1] - L[0], dbfs (P[0]), dbfs (P[1]), target,
+                           20.0 * std::log10 (g[0]), 20.0 * std::log10 (g[1]), W[0], W[1], matched ? "yes" : "**NO**");
+            report += line;
+        }
+    report += "\n" + (notes.empty() ? std::string ("Nothing to name.\n") : "Named:\n" + notes);
+    report += std::string ("\n") + (bad == 0 ? "Every written pair matched within 0.1 LU." : "SOME PAIRS FAILED: see above.") + "\n";
+    if (FILE* f = std::fopen ((dir + "/REPORT.md").c_str(), "w")) { std::fputs (report.c_str(), f); std::fclose (f); }
+    std::printf ("%s", report.c_str());
+    return bad == 0 ? 0 : 1;
+}
+
 // ---- korupt-sub: the sub-oscillator investigation (docs/p1/KORUPT.md, section 10, KS) --------------------------------
 // Writes the inputs and the cases research/KoruptRackHost.cpp reads (in/, cases.tsv, cases-noreset.tsv, meta.tsv); runs
 // the port on the same cases as the module would (pv/ as written, pc/ corrected: the same digests and files as the host's);
@@ -819,6 +910,16 @@ int main (int argc, char** argv)
         sources.emplace_back ("radio-stand-in", radio);
         sources.emplace_back ("local", local);
         return koruptAB (dir, sources);
+    }
+    if (argc > 2 && std::string (argv[2]) == "loop-ab")      // docs/p1/LOOP.md, LD5: LOOP alone, as written against corrected
+    {
+        Buf radio (N);
+        { TestSource b; b.prepare (fs * 0.73); for (auto& v : radio) v = 1.6f * b.next(); }      // as korupt-ab
+        std::vector<std::pair<std::string, Buf>> sources;
+        for (const char* keep : { "speech-like", "music" })
+            for (const auto& f : fixtures) if (std::string (f.first) == keep) sources.emplace_back (f.first, f.second);
+        sources.emplace_back ("radio-stand-in", radio);
+        return loopAB (dir, sources);
     }
     if (argc > 2 && std::string (argv[2]).rfind ("korupt-sub", 0) == 0)     // docs/p1/KORUPT.md, section 10, KS
     {

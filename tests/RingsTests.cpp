@@ -33,6 +33,7 @@ struct Tap
 #include <cstdlib>
 #include <ctime>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <pthread.h>
 #include <random>
@@ -2066,6 +2067,28 @@ static void outputStage (bool played)      // R7: how hard the output clip works
     maximum. The level surveys take 1 (its defaults) or 2 (its knobs at 1). */
 static int koruptMode = 0;
 static void withKorupt (Controls& c, bool maximum) { if (koruptMode == 0) return; c.korupt = 1; c.kp = koruptDefaults(); if (maximum) c.kp.fill (1.0f); }
+/** LOOP in the path, for RP-21 (docs/p1/LOOP.md, LQ-11 and LQ-12). 0: not used, as every line before LOOP was registered. Otherwise, where LD3 puts it (on
+    the excitation, before KORUPT), it captures the excitation's first second from `from` (CAPTURE one block after it, again a second after it) and plays
+    it beside the live input: 1, at its defaults (the plain loop at unity); 2, at DENSITY 1 (LQ-11's maximum reachable drive: four grains at random
+    pitches); 3, its five knobs at 1 (the levels survey). Called before every block. */
+static int loopMode = 0;
+static std::atomic<int> loopPlayed { 0 }, loopRunsCounted { 0 };      // the survey's own check: runs that end with LOOP playing, of those counted
+static void countLoop (const Engine& e) { if (loopMode == 0) return; ++loopRunsCounted; loopPlayed += e.loopState.load() == (int) loop::State::playing ? 1 : 0; }
+static std::array<float, kNumLoopParams> loopKnobsOf (int mode)      // 1: defaults; 2: the grains at DENSITY 1 (SIZE 0.5: at SIZE 0 it is the plain loop, N1); 3: five knobs at 1
+{
+    auto k = loopDefaults();
+    if (mode == 2) { k[(size_t) kLoopDensity] = 1.0f; k[(size_t) kLoopSize] = 0.5f; }
+    if (mode == 3) k.fill (1.0f);
+    return k;
+}
+/** LOOP's knobs: the survey's mode; in the gates (loopMode 1), its defaults at default drive and its five knobs at 1 at the maximum reachable one. */
+static void loopKnobs (Controls& c, bool maximum) { if (loopMode != 0) c.lp = loopKnobsOf (maximum ? 3 : loopMode); }
+static bool premiseCounted() { return koruptMode != 0 || loopMode != 0; }      // KQ-12's and LQ-12's: the products enter after KORUPT and LOOP
+static void withLoop (Controls& c, size_t at, size_t from, double fs)
+{
+    if (loopMode == 0) return;
+    c.la[(size_t) kLoopCapture] = at < from + 64 ? 0 : at < from + (size_t) fs ? 1 : 2;
+}
 static std::pair<double, double> hardestClip (int staging = 0)      // { with DISSOLVE nowhere, with it anywhere }; staging 0: as when RP-21's drives were registered
 {
     struct Job { int model, dissolve, source; float tone, feedback, pitch; };
@@ -2084,9 +2107,11 @@ static std::pair<double, double> hardestClip (int staging = 0)      // { with DI
         c.p[kPitch] = j.pitch; c.p[kTone] = j.tone; c.p[kFeedback] = j.feedback; c.p[kLevel] = 0.1f; c.p[kStatic] = 1.0f;
         c.gap = j.source == 1 ? 1.0f : 0.0f;
         withKorupt (c, koruptMode == 2);
+        loopKnobs (c, false);
         const Buf x = j.source == 0 ? noiseBuf (48000 * 4, 0.4f, 21) : j.source == 1 ? Buf (48000 * 4, 0.0f) : broadcastLike (48000 * 4, 21);
         Buf l (x.size()), r (x.size());
-        for (size_t at = 0; at + 64 <= x.size(); at += 64) e.process (x.data() + at, x.data() + at, x.data() + at, l.data() + at, r.data() + at, 64, c);
+        for (size_t at = 0; at + 64 <= x.size(); at += 64) { withLoop (c, at, 0, 48000.0); e.process (x.data() + at, x.data() + at, x.data() + at, l.data() + at, r.data() + at, 64, c); }
+        countLoop (e);
         level[k] = db (std::max (rmsOf (l, 96000), rmsOf (r, 96000)) * 100.0);      // 2 LEVEL squared: 0.02 here, 2 at the stop
     } });
     for (auto& t : pool) t.join();
@@ -2316,8 +2341,10 @@ static void play (Controls c, const Buf& x, size_t first, size_t last, bool tune
         const bool on = i >= first && i < last;
         c.gap = tunerStatic && on ? 1.0f : 0.0f;
         if (hits) c.room.activity = on && ((i - first) / 64) % 188 < 6 ? 1.0f : 0.0f;
+        withLoop (c, i, first, fs);
         e.process (x.data() + i, x.data() + i, zero.data(), l.data() + i, r.data() + i, 64, c);
     }
+    countLoop (e);      // LQ-12's: LOOP plays to the end of every run
     Tap::now() = nullptr;
 }
 /** KQ-12 (docs/p1/KORUPT.md): its premise, counted (cases where Rings' own output differs between the run and its reference: the products reached the resonator,
@@ -2360,11 +2387,12 @@ static void connected (int place, int played)      // 1: as played. 2: and with 
                     if (played == 2) { c.p[kCouple] = drive == 0 ? paramDefaults[kCouple] : 1.0f; c.plan = RoutingPlan::fromGraph (cables (drive)); c.room = { 0.5f, 0.0f, 0.5f }; }
                     withRoom (c, drive != 0);
                     withKorupt (c, drive != 0);
+                    loopKnobs (c, drive != 0);
                     return c;
                 };
                 auto run = [&] (Tap& tap, Buf& l, Buf& r) { play (controls(), x, first, n, j.which == 4, played == 2, fs, tap, l, r); };
                 Tap record, replay;
-                replay.keep = koruptMode != 0;
+                replay.keep = premiseCounted();
                 Buf a[2] = { Buf (n), Buf (n) }, b[2] = { Buf (n), Buf (n) };
                 run (record, a[0], a[1]);
                 if (rates[at] == 48000) { b[0] = a[0]; b[1] = a[1]; }                 // no converter: the engine never calls the tap (checked below)
@@ -2383,8 +2411,8 @@ static void connected (int place, int played)      // 1: as played. 2: and with 
                 if (lead > 0.0) for (int ch = 0; ch < 2; ++ch) { o[ch] = measured (a[ch], b[ch], fs, onset (first, fs)); u[ch] = outputOnsetCase (a[ch], b[ch], fs, first); }
                 const std::lock_guard<std::mutex> g (lock);
                 if (onlyJob >= 0) { onlyRelative[drive] = std::max (relative (c[0]), relative (c[1])); continue; }
-                if (koruptMode != 0 && rates[at] != 48000) { ++fedChecked; if (replay.l48 != record.l48 || replay.r48 != record.r48) ++fedBack; }
-                if (koruptMode != 0) { const double m = std::max (relative (c[0]), relative (c[1])) - (drive == 0 ? kDefault : kMaximum); if (m > connectedWorst.margin) connectedWorst = { m, (long) k, at, drive, place, played }; }
+                if (premiseCounted() && rates[at] != 48000) { ++fedChecked; if (replay.l48 != record.l48 || replay.r48 != record.r48) ++fedBack; }
+                if (premiseCounted()) { const double m = std::max (relative (c[0]), relative (c[1])) - (drive == 0 ? kDefault : kMaximum); if (m > connectedWorst.margin) connectedWorst = { m, (long) k, at, drive, place, played }; }
                 if (rates[at] == 48000 && ! record.l.empty()) ++v[at][drive].failed;
                 for (int ch = 0; ch < 2; ++ch) judge (v[at][drive], c[ch], drive == 0 ? kDefault : kMaximum, std::string (where) + (ch == 0 ? ", left" : ", right"));
                 if (lead > 0.0) for (int ch = 0; ch < 2; ++ch) { judge (edge[at][drive], o[ch], drive == 0 ? kDefault : kMaximum, std::string (where) + (ch == 0 ? ", left" : ", right")); judge (out[at][drive], u[ch].transient, drive == 0 ? kDefault : kMaximum, std::string (where) + (ch == 0 ? ", left" : ", right")); if (! u[ch].silent) pre[at][drive].add (u[ch], std::string (where) + (ch == 0 ? ", left" : ", right")); }
@@ -2417,7 +2445,8 @@ static double hardestWithTails (int staging)
             e.prepare (48000.0);
             const Buf x = noiseBuf (48000 * 4, 0.4f, 21);
             Buf l (x.size()), r (x.size());
-            for (size_t i = 0; i + 64 <= x.size(); i += 64) { auto c = ringsControls ((from + (int) (i / 96000)) % 3, place); c.staging = staging; c.p[kFeedback] = 1.0f; c.p[kTone] = 0.3f; c.p[kPitch] = 1.0f; c.p[kLevel] = 0.1f; withKorupt (c, koruptMode == 2); e.process (x.data() + i, x.data() + i, x.data() + i, l.data() + i, r.data() + i, 64, c); }
+            for (size_t i = 0; i + 64 <= x.size(); i += 64) { auto c = ringsControls ((from + (int) (i / 96000)) % 3, place); c.staging = staging; c.p[kFeedback] = 1.0f; c.p[kTone] = 0.3f; c.p[kPitch] = 1.0f; c.p[kLevel] = 0.1f; withKorupt (c, koruptMode == 2); loopKnobs (c, false); withLoop (c, i, 0, 48000.0); e.process (x.data() + i, x.data() + i, x.data() + i, l.data() + i, r.data() + i, 64, c); }
+            countLoop (e);
             worst = std::max (worst, db (std::max (rmsOf (l, 96000), rmsOf (r, 96000)) * 100.0));
         }
     return worst;
@@ -2440,9 +2469,11 @@ static std::pair<double, double> hardestPlayed()
         c.p[kCouple] = j.couple; c.p[kTone] = j.tone; c.p[kFeedback] = j.feedback; c.p[kPitch] = j.pitch; c.p[kLevel] = 0.1f; c.p[kStatic] = 1.0f; c.gap = j.source == 1 ? 1.0f : 0.0f;
         c.plan = RoutingPlan::fromGraph (cables (j.kind)); c.room = { 0.7f, 0.0f, 0.7f };
         withKorupt (c, koruptMode == 2);
+        loopKnobs (c, false);
         const Buf& x = sources[j.source];
         Buf l (n), r (n);
-        for (size_t a = 0; a + 64 <= n; a += 64) { c.room.activity = (a / 64) % 188 < 6 ? 1.0f : 0.0f; if (j.switching) c.model = (j.model + (int) (a / 48000)) % 3; e->process (&x[a], &x[a], &x[a], &l[a], &r[a], 64, c); }
+        for (size_t a = 0; a + 64 <= n; a += 64) { c.room.activity = (a / 64) % 188 < 6 ? 1.0f : 0.0f; if (j.switching) c.model = (j.model + (int) (a / 48000)) % 3; withLoop (c, a, 0, 48000.0); e->process (&x[a], &x[a], &x[a], &l[a], &r[a], 64, c); }
+        countLoop (*e);
         j.level = db (std::max (rmsOf (l, 96000), rmsOf (r, 96000)) * 100.0);
     });
     double with = -300, alone = -300;
@@ -2523,6 +2554,7 @@ static Controls longControls (const Long& j)
     c.plan = RoutingPlan::fromGraph (cables (j.full ? 1 : 0)); c.room = { 0.5f, 0.0f, 0.5f };
     withRoom (c, j.full);
     withKorupt (c, j.full);
+    loopKnobs (c, j.full);
     return c;
 }
 static void longRun (Long& j)
@@ -2539,9 +2571,9 @@ static void longRun (Long& j)
     {
         const Buf cl = cleanOf (record.l48, record.l, j.rate), cr = cleanOf (record.r48, record.r, j.rate);
         replay.putL = &cl; replay.putR = &cr;
-        replay.keep = koruptMode != 0;
+        replay.keep = premiseCounted();
         play (longControls (j), x, first, last, j.which == 4, true, fs, replay, b[0], b[1]);
-        j.fedBack = koruptMode != 0 && (replay.l48 != record.l48 || replay.r48 != record.r48);
+        j.fedBack = premiseCounted() && (replay.l48 != record.l48 || replay.r48 != record.r48);
     }
     for (int ch = 0; ch < 2; ++ch)
     {
@@ -3129,6 +3161,450 @@ static void koruptLevels()
     }
     koruptMode = 0;
 }
+/** The drives LOOP brings to what follows it (docs/p1/LOOP.md, LQ-12), measured before any product, as koruptLevels(): LOOP not used (the control: the
+    registered figures), then playing at its defaults, at DENSITY 1 and with its five knobs at 1; each with KORUPT off, and with KORUPT's knobs at 1. */
+static void loopLevels (int only = -1)
+{
+    for (int korupt : { 0, 2 })
+        for (int mode : { 0, 1, 2, 3 })
+        {
+            if ((korupt != 0 && mode == 0) || (only >= 0 && mode != only)) continue;      // KORUPT's own survey, recorded in docs/p1/KORUPT.md
+            loopMode = mode;
+            koruptMode = korupt;
+            loopPlayed = loopRunsCounted = 0;
+            std::printf ("RP-21's level surveys, LOOP %s, KORUPT %s\n", mode == 0 ? "not used (the registered figures)" : mode == 1 ? "playing at its defaults (the plain loop at unity)" : mode == 2 ? "playing, the grains at DENSITY 1 (SIZE 0.5)" : "playing, its five knobs at 1",
+                         korupt == 0 ? "off" : "on, its knobs at 1");
+            const auto h = hardestClip();
+            const double tails = hardestWithTails (0);
+            std::printf ("into the clip at LEVEL 1.0: %.1f dBFS RMS with DISSOLVE nowhere, %.1f anywhere, %.1f with a switch while ringing\n", h.first, h.second, tails);
+            const auto played = hardestPlayed();
+            std::printf ("as played, with hits, COUPLE and cables: %.1f dBFS RMS into the clip with Rings in the path; %.1f with DISSOLVE alone\n", played.first, played.second);
+            if (mode != 0) std::printf ("LOOP playing at the end of %d of %d runs\n", loopPlayed.load(), loopRunsCounted.load());
+            std::fflush (stdout);
+        }
+    loopMode = 0;
+    koruptMode = 0;
+}
+// ---- LOOP (docs/p1/LOOP.md, LQ-11 and LQ-12) ------------------------------------------------------------------------------------------------------
+static double besselI0 (double x) { double s = 1.0, t = 1.0; for (int k = 1; k < 80; ++k) { t *= (x / (2.0 * k)) * (x / (2.0 * k)); s += t; } return s; }
+/** LQ-11(b)'s reference reel: the port's reads through a band-limited interpolator in place of the cubic, with the same splice wraps. A Kaiser-windowed
+    sinc (beta 12, 128 taps), its cutoff at the reel's Nyquist times min (1, 1 / |step|), `step` being the read's advance per sample. */
+struct SincReel : loop::Reel
+{
+    static constexpr int kHalf = 64;
+    static const std::vector<double>& window()
+    {
+        static const std::vector<double> w = []
+        {
+            std::vector<double> t (4098);
+            for (size_t i = 0; i < t.size(); ++i) { const double x = std::min (1.0, (double) i / 4096.0); t[i] = besselI0 (12.0 * std::sqrt (1.0 - x * x)) / besselI0 (12.0); }
+            return t;
+        }();
+        return w;
+    }
+    void readBounded (double position, size_t start, size_t end, float step, float& outL, float& outR) const noexcept
+    {
+        constexpr double pi = 3.14159265358979323846;
+        outL = outR = 0.0f;
+        if (used() == 0 || start >= end) return;
+        end = std::min (end, used());
+        const long length = (long) (end - start);
+        const double at = (double) start + loop::wrapRelative (position - (double) start, (double) length);
+        const double base = std::floor (at), frac = at - base;
+        const double fc = std::min (1.0, 1.0 / std::max (1.0e-9, std::fabs ((double) step)));
+        const auto& w = window();
+        double sl = 0.0, sr = 0.0;
+        for (int k = -kHalf + 1; k <= kHalf; ++k)
+        {
+            const double t = (double) k - frac, x = std::fabs (t) * 4096.0 / kHalf;
+            if (x >= 4096.0) continue;
+            const size_t xi = (size_t) x;
+            const double h = (t == 0.0 ? fc : std::sin (pi * fc * t) / (pi * t)) * (w[xi] + (x - (double) xi) * (w[xi + 1] - w[xi]));
+            long i = ((long) base + k - (long) start) % length;
+            if (i < 0) i += length;
+            float a, b;
+            read (start + (size_t) i, a, b);
+            sl += h * a;
+            sr += h * b;
+        }
+        outL = (float) sl;
+        outR = (float) sr;
+    }
+};
+struct CubicReel : loop::Reel {};      // the null control's: the cubic put back, through the same machinery as SincReel's
+/** M1's inverse (as LP-08's): the SPEED that gives this ratio. */
+static float speedFor (double ratio)
+{
+    const double semis = 12.0 * std::log2 (std::fabs (ratio));
+    const double a = semis <= 0.0 ? 0.02 + 0.48 * (semis + 24.0) / 24.0 : 0.5 + 0.5 * semis / 12.0;
+    return (float) (ratio > 0.0 ? 0.5 + a / 2.0 : 0.5 - a / 2.0);
+}
+/** One LOOP alone (corrections on, as the candidate plays): it captures `inL` and `inR` from `from` to their end, then plays from `from` to `size`, silence
+    in; before `from` the output is silence. LEVEL is the engine's. In the engine a capture starts after the lead's silence (LQ-12): so here, since at SCAN 1
+    and SIZE 1 the grains play the capture's first millisecond (the original's wrap, kept), which would otherwise be the lead's silence. */
+template <class L> static void loopPlays (const Buf& inL, const Buf& inR, size_t from, size_t size, const std::array<float, kNumLoopParams>& k, double fs, Buf& outL, Buf& outR)
+{
+    auto lp = std::make_unique<L>();
+    lp->corrections = loop::Corrections::all();
+    lp->prepare (fs);
+    lp->setSpeed (k[(size_t) kLoopSpeed]); lp->setSize (k[(size_t) kLoopSize]); lp->setDensity (k[(size_t) kLoopDensity]); lp->setScan (k[(size_t) kLoopScan]);
+    float l, r;
+    lp->capture();
+    for (size_t i = from; i < inL.size(); ++i) lp->process (inL[i], inR[i], l, r);
+    lp->capture();
+    outL.assign (size, 0.0f);
+    outR.assign (size, 0.0f);
+    for (size_t i = from; i < size; ++i) lp->process (0.0f, 0.0f, outL[i], outR[i]);
+}
+/** LQ-11(a)'s maximum: LOOP's knobs at 1 but SCAN at 0.25. At SCAN 1 (and 0) the grains replay the capture's first milliseconds, where Rings' output is
+    still building up: a levels-only pass before the registration found 2955 of 6144 clean playbacks under -60 dBFS at 44.1 kHz (every impulse case), 14 at
+    SCAN 0.25 and 78 at 0.5. In the engine (LQ-12) the capture is the excitation, which sounds from its start: there the knobs stay at 1. */
+static constexpr float kAloneScan = 0.25f;
+static std::array<float, kNumLoopParams> aloneKnobs (bool maximum) { auto k = loopKnobsOf (maximum ? 3 : 1); if (maximum) k[(size_t) kLoopScan] = kAloneScan; return k; }
+static Buf scaled (const Buf& x, float g) { Buf y (x.size()); for (size_t i = 0; i < x.size(); ++i) y[i] = g * x[i]; return y; }
+/** LQ-11(a): Rings, the converter and LOOP alone (stereo: both of Rings' outputs), RP-21's registered set (3 models, notes 41, 60, 72, 90, 64 settings, four
+    signals, 44.1, 88.2, 96 and 192 kHz) and the amended method's three windows on the playback, which starts at the capture's start. Default drive: Rings at
+    half, LOOP at its defaults (the plain loop at unity: its premise, that it plays the captured frames, is counted). Maximum: Rings normalised to -6 dBFS
+    RMS, LOOP's five knobs at 1 but SCAN 0.25 (kAloneScan). `only` >= 0: that one case again, its settled window's relative product returned, nothing
+    printed (M4). */
+static std::atomic<size_t> unityFrames { 0 }, unityDiffer { 0 };
+static double loopAlone (long only = -1, int onlyAt = 0, int onlyDrive = 0)
+{
+    const auto base = settings (64);
+    std::vector<RingsVoice::Params> ps;
+    for (int model = 0; model < 3; ++model) for (float note : { 41.0f, 60.0f, 72.0f, 90.0f }) for (auto p : base) { p.model = model; p.note = note; ps.push_back (p); }
+    const int rates[] = { 44100, 88200, 96000, 192000 };
+    Verdict v[4][2], edge[4][2], out[4][2];
+    struct { double margin = -1.0e9; long k = -1; int at = 0, drive = 0; } worst;
+    double onlyResult = -400;
+    std::mutex lock;
+    parallel (ps.size() * 4, [&] (size_t k)
+    {
+        if (only >= 0 && (long) k != only) return;
+        const auto& p = ps[k / 4];
+        const int which = (int) (k % 4);
+        const Buf x = led (signal (which, which == 1 ? 48000 * 4 : 48000 * 2, 48000.0), 48000.0);
+        const size_t n = x.size();
+        RingsVoice voice;
+        Buf y[2] = { Buf (n), Buf (n) };
+        for (size_t i = 0; i < n; ++i) voice.process (x[i], y[0][i], y[1][i], p);
+        for (int at = 0; at < 4; ++at)
+        {
+            if (onlyRate != 0 && rates[at] != onlyRate) continue;
+            if (only >= 0 && at != onlyAt) continue;
+            const int to = rates[at];
+            const Buf realL = convert (y[0], 48000, to), realR = convert (y[1], 48000, to), cleanL = cleanOf (y[0], realL, to), cleanR = cleanOf (y[1], realR, to);
+            const size_t first = (size_t) (lead * to), m = realL.size();
+            const double rmsNow = std::max (rmsOf (cleanL, first + (size_t) (0.5 * to)), rmsOf (cleanR, first + (size_t) (0.5 * to)));
+            for (int drive = 0; drive < 2; ++drive)
+            {
+                if (only >= 0 && drive != onlyDrive) continue;
+                const float gain = (float) (drive == 0 ? 0.5 : rmsNow > 1.0e-5 ? std::pow (10.0, -6.0 / 20.0) / rmsNow : 0.5);
+                const auto knobs = aloneKnobs (drive != 0);
+                const Buf inL = scaled (realL, gain), inR = scaled (realR, gain);
+                Buf a[2], b[2];
+                loopPlays<loop::Loop> (inL, inR, first, m, knobs, to, a[0], a[1]);
+                loopPlays<loop::Loop> (scaled (cleanL, gain), scaled (cleanR, gain), first, m, knobs, to, b[0], b[1]);
+                if (drive == 0 && only < 0)      // the plain loop at unity plays the captured frames, away from its seam's fade and the start's
+                {
+                    const size_t seam = (size_t) std::max (1L, std::lround (0.005 * to));
+                    size_t differ = 0;
+                    for (size_t i = first + seam; i + seam < m; ++i) differ += (a[0][i] != inL[i]) + (a[1][i] != inR[i]);
+                    unityFrames += 2 * (m - first - 2 * seam);
+                    unityDiffer += differ;
+                }
+                char where[200];
+                std::snprintf (where, sizeof where, "%s note %.0f structure %.2f brightness %.2f damping %.2f position %.2f, %s", kModels[p.model], (double) p.note, (double) p.structure, (double) p.brightness, (double) p.damping, (double) p.position, kSignals[which]);
+                for (int ch = 0; ch < 2; ++ch)
+                {
+                    const auto c = measured (a[ch], b[ch], to, settled (m, first, to));
+                    const std::lock_guard<std::mutex> g (lock);
+                    if (only >= 0) { onlyResult = std::max (onlyResult, relative (c)); continue; }
+                    const auto o = measured (a[ch], b[ch], to, onset (first, to));
+                    const auto u = outputOnsetCase (a[ch], b[ch], to, first);
+                    const double limit = drive == 0 ? kDefault : kMaximum;
+                    if (relative (c) - limit > worst.margin) { worst.margin = relative (c) - limit; worst.k = (long) k; worst.at = at; worst.drive = drive; }
+                    const std::string w = std::string (where) + (ch == 0 ? ", left" : ", right");
+                    judge (v[at][drive], c, limit, w);
+                    judge (edge[at][drive], o, limit, w);
+                    judge (out[at][drive], u.transient, limit, w);
+                }
+            }
+        }
+    });
+    if (only >= 0) return onlyResult;
+    for (int which = 0; which < 3; ++which) for (int at = 0; at < 4; ++at)
+        for (int drive = 0; drive < 2; ++drive)
+        {
+            if (onlyRate != 0 && rates[at] != onlyRate) continue;
+            const auto& q = which == 0 ? v[at][drive] : which == 1 ? edge[at][drive] : out[at][drive];
+            char line[700];
+            std::snprintf (line, sizeof line, "LQ-11(a) RP-21%s LOOP alone, %.1f kHz, %s drive (limit %.0f): worst %.1f dB; %d of %d cases fail (%d relative, %d near-silent, %d at the floor); worst: %s", which == 0 ? ", silence first," : which == 1 ? ", onset," : ", output onset,", rates[at] / 1000.0,
+                           drive == 0 ? "default (Rings at half, LOOP at its defaults)" : "maximum reachable (Rings at -6 dBFS RMS, LOOP's knobs at 1, SCAN 0.25)", drive == 0 ? kDefault : kMaximum, q.worst, q.failed, q.relative + q.absolute + q.floor, q.relative, q.absolute, q.floor, q.where.c_str());
+            check (q.failed == 0, line);
+        }
+    char line[300];
+    std::snprintf (line, sizeof line, "LQ-11(a)'s premise: at its defaults LOOP plays the captured frames (away from the seam's fade and the start's): %zu of %zu differ", unityDiffer.load(), unityFrames.load());
+    check (unityDiffer.load() == 0 && unityFrames.load() > 0, line);
+    if (onlyRate == 0 && worst.k >= 0)
+    {   // M4 on LQ-11(a)'s worst case: half a second of silence and a whole one
+        const double a = loopAlone (worst.k, worst.at, worst.drive);
+        lead = 1.0;
+        const double b = loopAlone (worst.k, worst.at, worst.drive);
+        lead = 0.5;
+        const double limit = worst.drive == 0 ? kDefault : kMaximum;
+        std::snprintf (line, sizeof line, "M4 silence of 0.5 and of 1.0 s give the same verdict, LOOP alone's worst case (%.1f kHz, %s drive): %.1f and %.1f dB (limit %.0f; within 1 dB, or both 30 under it)", rates[worst.at] / 1000.0, worst.drive == 0 ? "default" : "maximum reachable", a, b, limit);
+        check (std::abs (a - b) < 1.0 || (a < limit - 30.0 && b < limit - 30.0), line);
+    }
+    return 0;
+}
+/** Before LQ-11(a) is registered: the level of its clean playback in the settled window, at both drives, at 44.1 kHz, and how many cases are under -60 dBFS
+    (the method's near-silent). No product is computed. */
+static void loopAloneLevels (float scan)
+{
+    const auto base = settings (64);
+    std::vector<RingsVoice::Params> ps;
+    for (int model = 0; model < 3; ++model) for (float note : { 41.0f, 60.0f, 72.0f, 90.0f }) for (auto p : base) { p.model = model; p.note = note; ps.push_back (p); }
+    std::atomic<int> quiet[2][4] {}, all[2][4] {};
+    std::mutex lock;
+    std::vector<double> levels[2];
+    parallel (ps.size() * 4, [&] (size_t k)
+    {
+        const auto& p = ps[k / 4];
+        const int which = (int) (k % 4), to = 44100;
+        const Buf x = led (signal (which, which == 1 ? 48000 * 4 : 48000 * 2, 48000.0), 48000.0);
+        const size_t n = x.size();
+        RingsVoice voice;
+        Buf y[2] = { Buf (n), Buf (n) };
+        for (size_t i = 0; i < n; ++i) voice.process (x[i], y[0][i], y[1][i], p);
+        const Buf realL = convert (y[0], 48000, to), realR = convert (y[1], 48000, to), cleanL = cleanOf (y[0], realL, to), cleanR = cleanOf (y[1], realR, to);
+        const size_t first = (size_t) (lead * to), m = realL.size();
+        const double rmsNow = std::max (rmsOf (cleanL, first + (size_t) (0.5 * to)), rmsOf (cleanR, first + (size_t) (0.5 * to)));
+        for (int drive = 0; drive < 2; ++drive)
+        {
+            const float gain = (float) (drive == 0 ? 0.5 : rmsNow > 1.0e-5 ? std::pow (10.0, -6.0 / 20.0) / rmsNow : 0.5);
+            Buf b[2];
+            auto knobs = aloneKnobs (drive != 0);
+            if (drive != 0) knobs[(size_t) kLoopScan] = scan;
+            loopPlays<loop::Loop> (scaled (cleanL, gain), scaled (cleanR, gain), first, m, knobs, to, b[0], b[1]);
+            const auto w = settled (m, first, to);
+            for (int ch = 0; ch < 2; ++ch)
+            {
+                double e = 0.0;
+                for (size_t i = w.from; i < w.to; ++i) e += (double) b[ch][i] * b[ch][i];
+                const double level = db (std::sqrt (e / (double) std::max<size_t> (1, w.to - w.from)));
+                ++all[drive][which];
+                if (level < kQuiet) ++quiet[drive][which];
+                const std::lock_guard<std::mutex> g (lock);
+                levels[drive].push_back (level);
+            }
+        }
+    });
+    for (int drive = 0; drive < 2; ++drive)
+    {
+        auto& v = levels[drive];
+        std::sort (v.begin(), v.end());
+        std::printf ("LQ-11(a)'s clean playback, 44.1 kHz, %s: median %.1f dBFS RMS, lowest %.1f, 10th percentile %.1f; under -60 dBFS:", drive == 0 ? "default drive (LOOP at its defaults)" : "maximum reachable (LOOP's knobs at 1, SCAN as given)", v[v.size() / 2], v.front(), v[v.size() / 10]);
+        for (int which = 0; which < 4; ++which) std::printf (" %s %d of %d;", kSignals[which], quiet[drive][which].load(), all[drive][which].load());
+        std::printf ("\n");
+    }
+}
+/** LQ-11(b)'s settings: the plain loop at x2, x0.5, the slowest outside the dead zone and x-2 (LOOP's defaults otherwise; limit -90); the grains at DENSITY 1
+    (SIZE 0.5, unity: random pitches x1 to x2), which §4 registered as the maximum reachable drive (limit -80); and LOOP's five knobs at 1 (limit -80). */
+struct Varispeed { const char* name; std::array<float, kNumLoopParams> k; double ratio; bool maximum; };
+static std::vector<Varispeed> varispeeds()
+{
+    auto plain = [] (double ratio) { auto k = loopDefaults(); k[(size_t) kLoopSpeed] = speedFor (ratio); return k; };
+    return { { "the plain loop at x2", plain (2.0), 2.0, false }, { "the plain loop at x0.5", plain (0.5), 0.5, false },
+             { "the plain loop at x0.2516 (-23.9 semitones, the slowest outside the dead zone)", plain (std::pow (2.0, -23.9 / 12.0)), std::pow (2.0, -23.9 / 12.0), false },
+             { "the plain loop at x-2", plain (-2.0), -2.0, false }, { "the grains at DENSITY 1 (SIZE 0.5, unity, random pitches x1 to x2)", loopKnobsOf (2), 0.0, true },
+             { "LOOP's five knobs at 1 (the grains at x2, random pitches x1 to x2)", loopKnobsOf (3), 0.0, true } };
+}
+/** LQ-11(b)'s fixture, band-limited as a whole (and so across the loop's wrap: the band limit is circular) to 20 Hz .. min (18 kHz, 0.4 fs), below the
+    reference's own transition band. The plain loop's: 1 s of silence, 2 s of pink noise or the broadcast-like signal, 1 s of silence. The grains': 4 s of it,
+    since they play from the capture's start (at SCAN 1 and SIZE 1, its first millisecond: the original's wrap). */
+static Buf varispeedFixture (int which, double fs, bool grains)
+{
+    const size_t s = (size_t) fs;
+    const Buf sound = which == 0 ? pink ((grains ? 4 : 2) * s, 71) : broadcastLike ((grains ? 4 : 2) * s, 101);
+    Buf x (grains ? 0 : s, 0.0f);
+    x.insert (x.end(), sound.begin(), sound.end());
+    if (! grains) x.resize (x.size() + s, 0.0f);
+    return onlyBand (x, fs, 20.0, std::min (18000.0, 0.4 * fs));
+}
+static size_t varispeedLength (const Varispeed& v, double fs) { return v.ratio == 0.0 ? (size_t) (4.0 * fs) : (size_t) (std::min (10.0, 4.0 / std::fabs (v.ratio)) * fs); }
+/** LQ-11(b)'s null control: the reference's machinery with the cubic put back plays the port's output, sample for sample, in every case. */
+static void varispeedNull()
+{
+    const auto vs = varispeeds();
+    std::atomic<size_t> differ { 0 }, total { 0 };
+    parallel (vs.size() * 2 * 4, [&] (size_t k)
+    {
+        const int rates[] = { 44100, 48000, 96000, 192000 };
+        const auto& v = vs[k / 8];
+        const int which = (int) ((k / 4) % 2), to = rates[k % 4];
+        if (onlyRate != 0 && to != onlyRate) return;
+        const Buf x = varispeedFixture (which, to, v.ratio == 0.0);
+        const size_t n = varispeedLength (v, to);
+        Buf a[2], b[2];
+        loopPlays<loop::Loop> (x, x, 0, n, v.k, to, a[0], a[1]);
+        loopPlays<loop::LoopT<CubicReel>> (x, x, 0, n, v.k, to, b[0], b[1]);
+        size_t d = 0;
+        for (int ch = 0; ch < 2; ++ch) for (size_t i = 0; i < n; ++i) d += a[ch][i] != b[ch][i];
+        differ += d;
+        total += 2 * n;
+    });
+    char line[300];
+    std::snprintf (line, sizeof line, "LQ-11(b)'s null control: the reference's machinery with the cubic put back plays the port's output in every case: %zu of %zu samples differ", differ.load(), total.load());
+    check (differ.load() == 0 && total.load() > 0, line);
+    // the reference itself (its positions, wraps and kernel): at x1 and x-1 the plain loop reads whole frames, where the sinc is the sample, through the seam
+    for (int to : { 44100, 48000, 96000, 192000 })
+        for (double ratio : { 1.0, -1.0 })
+        {
+            if (onlyRate != 0 && to != onlyRate) continue;
+            const Buf x = varispeedFixture (1, to, true);
+            const size_t n = (size_t) (6.0 * to);
+            auto k = loopDefaults();
+            k[(size_t) kLoopSpeed] = speedFor (ratio);
+            Buf a[2], b[2];
+            loopPlays<loop::Loop> (x, x, 0, n, k, to, a[0], a[1]);
+            loopPlays<loop::LoopT<SincReel>> (x, x, 0, n, k, to, b[0], b[1]);
+            Case e { -400, -400 };
+            for (int ch = 0; ch < 2; ++ch) { const auto c = measured (a[ch], b[ch], to, Window { 0, n }); if (ch == 0 || c.product > e.product) e = c; }
+            std::snprintf (line, sizeof line, "LQ-11(b)'s reference at x%.0f, the plain loop through its seam, %.1f kHz: the port's output at %.1f dBFS, the difference %s", ratio, to / 1000.0, e.reference, e.product < kFloor ? "at the floor" : (std::to_string (e.product) + " dBFS").c_str());
+            check (e.product < kFloor && e.reference > kQuiet, line);
+        }
+}
+/** LQ-11(b): LOOP's own varispeed against the same port reading through SincReel (everything else identical), on the band-limited fixture; the plain loop's
+    onset (its silence ends at 1 s / |ratio| into the playback, either way) and its sustain apart; the grains', sustain only (from 1 s). */
+static void loopVarispeed()
+{
+    const auto vs = varispeeds();
+    const int rates[] = { 44100, 48000, 96000, 192000 };
+    std::vector<Verdict> sustain (vs.size() * 4), edge (vs.size() * 4);
+    std::mutex lock;
+    parallel (vs.size() * 2 * 4, [&] (size_t k)
+    {
+        const auto& v = vs[k / 8];
+        const int which = (int) ((k / 4) % 2), at = (int) (k % 4), to = rates[at];
+        if (onlyRate != 0 && to != onlyRate) return;
+        const Buf x = varispeedFixture (which, to, v.ratio == 0.0);
+        const size_t n = varispeedLength (v, to);
+        Buf a[2], b[2];
+        loopPlays<loop::Loop> (x, x, 0, n, v.k, to, a[0], a[1]);
+        loopPlays<loop::LoopT<SincReel>> (x, x, 0, n, v.k, to, b[0], b[1]);
+        const size_t first = v.ratio == 0.0 ? (size_t) to : (size_t) ((double) to / std::fabs (v.ratio));
+        const double limit = v.maximum ? kMaximum : kDefault;
+        for (int ch = 0; ch < 2; ++ch)
+        {
+            const std::string w = std::string (which == 0 ? "pink" : "broadcast-like") + (ch == 0 ? ", left" : ", right");
+            const auto c = measured (a[ch], b[ch], to, v.ratio == 0.0 ? Window { first, n } : settled (n, first, to));
+            const auto o = v.ratio == 0.0 ? Case { -400, -400 } : measured (a[ch], b[ch], to, onset (first, to));
+            const std::lock_guard<std::mutex> g (lock);
+            judge (sustain[(k / 8) * 4 + (size_t) at], c, limit, w);
+            if (v.ratio != 0.0) judge (edge[(k / 8) * 4 + (size_t) at], o, limit, w);
+        }
+    });
+    for (size_t i = 0; i < vs.size(); ++i)
+        for (int at = 0; at < 4; ++at)
+            for (int part = 0; part < (vs[i].ratio == 0.0 ? 1 : 2); ++part)
+            {
+                if (onlyRate != 0 && rates[at] != onlyRate) continue;
+                const auto& q = part == 0 ? sustain[i * 4 + (size_t) at] : edge[i * 4 + (size_t) at];
+                char line[600];
+                std::snprintf (line, sizeof line, "LQ-11(b) LOOP's varispeed against a band-limited interpolator, %s, %s, %.1f kHz (limit %.0f): worst %.1f dB; %d of %d cases fail; worst: %s", vs[i].name, part == 0 ? "sustain" : "onset", rates[at] / 1000.0,
+                               vs[i].maximum ? kMaximum : kDefault, q.worst, q.failed, q.relative + q.absolute + q.floor, q.where.c_str());
+                check (q.failed == 0, line);
+            }
+}
+/** M1 for LOOP: the same input twice gives the same output, LOOP alone at both drives and the engine with LOOP playing (and with ROOM and KORUPT on, LQ-12's
+    second pass), so that what LQ-11 and LQ-12 measure is the converters' and the interpolation's products and nothing of LOOP's own. */
+static void loopNull()
+{
+    const double fs = 44100.0;
+    const Buf x = led (signal (3, 44100 * 2 / 64 * 64, fs), fs);
+    for (int drive = 0; drive < 2; ++drive)
+    {
+        Buf a[2], b[2];
+        loopPlays<loop::Loop> (x, x, leadSamples (fs), x.size(), aloneKnobs (drive != 0), fs, a[0], a[1]);
+        loopPlays<loop::Loop> (x, x, leadSamples (fs), x.size(), aloneKnobs (drive != 0), fs, b[0], b[1]);
+        Case e { -400, -400 };
+        for (int ch = 0; ch < 2; ++ch) { const auto c = measured (a[ch], b[ch], fs, settled (x.size(), leadSamples (fs), fs)); if (ch == 0 || c.product > e.product) e = c; }
+        check (e.product < kFloor && e.reference > kQuiet, std::string ("RP-21 null control, LOOP alone, ") + (drive == 0 ? "its defaults" : "its knobs at 1, SCAN 0.25") + ", 44.1 kHz, broadcast-like, twice: the output at " + std::to_string (e.reference) + " dBFS, the difference " + (e.product < kFloor ? "at the floor" : std::to_string (e.product) + " dBFS"));
+    }
+    for (int r : { 0, 1 })
+    {
+        roomDrive = r;
+        koruptMode = r;
+        Long j { 0, 4, 60.0f, settings (64)[0], 3, 44100, 1.0f, true };
+        const size_t first = leadSamples (fs), n = x.size();
+        Tap t1, t2;
+        Buf a[2] = { Buf (n), Buf (n) }, b[2] = { Buf (n), Buf (n) };
+        play (longControls (j), x, first, n, false, true, fs, t1, a[0], a[1]);
+        play (longControls (j), x, first, n, false, true, fs, t2, b[0], b[1]);
+        Case e { -400, -400 };
+        for (int ch = 0; ch < 2; ++ch) { const auto c = measured (a[ch], b[ch], fs, settled (n, first, fs)); if (ch == 0 || c.product > e.product) e = c; }
+        check (e.product < kFloor && e.reference > kQuiet, std::string ("RP-21 null control, the engine with LOOP playing, its knobs at 1") + (r == 0 ? "" : ", ROOM and KORUPT on") + ", 44.1 kHz, broadcast-like, played twice: the output at " + std::to_string (e.reference) + " dBFS, the difference " + (e.product < kFloor ? "at the floor" : std::to_string (e.product) + " dBFS"));
+    }
+    roomDrive = 0;
+    koruptMode = 0;
+}
+/** LQ-11 and LQ-12 (docs/p1/LOOP.md): RP-21's amended method with LOOP in the path, as registered there before any run. */
+static void loopGate()
+{
+    lead = 0.5;
+    loopMode = 1;
+    std::printf ("RP-21 with LOOP: null controls (M1, and LQ-11(b)'s)\n");
+    loopNull();
+    varispeedNull();
+    std::printf ("RP-21 with LOOP: LQ-11(a), LOOP alone, fed Rings' converted output\n");
+    loopAlone();
+    std::printf ("RP-21 with LOOP: LQ-11(b), LOOP's own varispeed\n");
+    loopVarispeed();
+    connectedWorst = {};
+    for (int pass : { 0, 1 })
+    {
+        roomDrive = pass;
+        koruptMode = pass;
+        std::printf ("RP-21 with LOOP: LQ-12, connected, LOOP playing a capture of the excitation beside it%s\n", pass == 0 ? ", ROOM and KORUPT off" : ", ROOM and KORUPT on (each at its default drive, and at the maximum: ROOM's longest decays below the stop, KORUPT's knobs at 1)");
+        fedBack = fedChecked = 0;
+        loopPlayed = loopRunsCounted = 0;
+        for (int place : { 0, 4 }) for (int played : { 1, 2 }) connected (place, played);
+        if (pass == 0) koruptSustained();
+        char line[300];
+        std::snprintf (line, sizeof line, "LQ-12, %s: LOOP is playing at the end of every run: %d of %d", pass == 0 ? "ROOM and KORUPT off" : "ROOM and KORUPT on", loopPlayed.load(), loopRunsCounted.load());
+        check (loopPlayed.load() == loopRunsCounted.load() && loopRunsCounted.load() > 0, line);
+        std::snprintf (line, sizeof line, "LQ-12's premise, %s: Rings' own output is the same in each run and its reference (the products enter after LOOP): differs in %d of %d", pass == 0 ? "ROOM and KORUPT off" : "ROOM and KORUPT on", fedBack, fedChecked);
+        check (fedBack == 0 && fedChecked > 0, line);
+    }
+    roomDrive = 0;
+    koruptMode = 0;
+    std::printf ("RP-21 with LOOP: LQ-12, the output clip at the drives LOOP brings\n");
+    isolated ("output clip at LOOP's maximum (10.4 dBFS RMS)", false, 0.25, 10.4);
+    isolated ("output clip at DISSOLVE alone's level with LOOP and KORUPT (16.5 dBFS RMS)", false, 0.25, 16.5);
+    if (onlyRate == 0 && connectedWorst.job >= 0)
+    {   // M4 on LQ-12's worst connected case: half a second of silence and a whole one, in both passes
+        const auto w = connectedWorst;
+        const int rates[] = { 44100, 48000, 88200, 96000, 192000 };
+        for (int r : { 0, 1 })
+        {
+            roomDrive = r;
+            koruptMode = r;
+            onlyJob = w.job; onlyRate = rates[w.at];
+            lead = 0.5; connected (w.place, w.played); const double a = onlyRelative[w.drive];
+            lead = 1.0; connected (w.place, w.played); const double b = onlyRelative[w.drive];
+            onlyJob = -1; onlyRate = 0; lead = 0.5;
+            const double limit = w.drive == 0 ? kDefault : kMaximum;
+            char line[400];
+            std::snprintf (line, sizeof line, "M4 silence of 0.5 and of 1.0 s give the same verdict, LQ-12's worst connected case (DISSOLVE %d, %s, %.1f kHz, %s drive, ROOM and KORUPT %s): %.1f and %.1f dB (limit %.0f; within 1 dB, or both 30 under it)", w.place, w.played == 2 ? "as played, hits and cables" : "as played",
+                           rates[w.at] / 1000.0, w.drive == 0 ? "default" : "maximum reachable", r == 0 ? "off" : "on", a, b, limit);
+            check (std::abs (a - b) < 1.0 || (a < limit - 30.0 && b < limit - 30.0), line);
+        }
+    }
+    roomDrive = 0;
+    koruptMode = 0;
+    loopMode = 0;
+}
 /** KQ-11 and KQ-12 (docs/p1/KORUPT.md): RP-21's amended method with KORUPT in the path, as registered there before any run. */
 static void koruptGate()
 {
@@ -3195,6 +3671,11 @@ int main (int argc, char** argv)
     if (argc > 1 && std::string (argv[1]) == "--rp21-sustained") { rp21gate::lead = 0.5; rp21gate::sustained(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--rp21-room-pilot") { rp21gate::onlyRate = 44100; rp21gate::room(); std::printf ("PILOT, 44.1 kHz only: for the run's cost, not a result\n"); return 0; }
     if (argc > 1 && std::string (argv[1]) == "--rp21-korupt-levels") { rp21gate::koruptLevels(); return 0; }
+    if (argc > 1 && std::string (argv[1]) == "--rp21-loop-levels") { rp21gate::loopLevels (argc > 2 ? std::atoi (argv[2]) : -1); return 0; }
+    if (argc > 1 && std::string (argv[1]) == "--rp21-loop-alone-levels") { loopMode = 1; rp21gate::lead = 0.5; rp21gate::loopAloneLevels (argc > 2 ? (float) std::atof (argv[2]) : rp21gate::kAloneScan); return 0; }
+    if (argc > 1 && std::string (argv[1]) == "--rp21-loop-null") { loopMode = 1; rp21gate::lead = 0.5; rp21gate::loopNull(); rp21gate::varispeedNull(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
+    if (argc > 1 && std::string (argv[1]) == "--rp21-loop-pilot") { rp21gate::onlyRate = 44100; rp21gate::loopGate(); std::printf ("PILOT, 44.1 kHz only: for the run's cost, not a result\n"); return 0; }
+    if (argc > 1 && std::string (argv[1]) == "--rp21-loop") { rp21gate::method(); rp21gate::loopGate(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--rp21-korupt-pilot") { rp21gate::onlyRate = 44100; rp21gate::koruptGate(); std::printf ("PILOT, 44.1 kHz only: for the run's cost, not a result\n"); return 0; }
     if (argc > 1 && std::string (argv[1]) == "--rp21-korupt") { rp21gate::method(); rp21gate::koruptGate(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--rp21-room") { rp21gate::room(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }

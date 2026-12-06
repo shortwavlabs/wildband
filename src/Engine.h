@@ -16,6 +16,7 @@
 
 #include "Dissolve.h"
 #include "Korupt.h"
+#include "Loop.h"
 #include "Patch.h"
 #include "RingsPath.h"
 #include "Room.h"
@@ -239,6 +240,17 @@ inline constexpr const char* koruptChoiceNames[kNumKoruptChoices][8] = {
 /** The original as written plays this much louder, to match the corrected version's level (+0.06 dB, KORUPT.md section 7). */
 inline constexpr float kKoruptOriginalTrim = 1.00693f;
 
+/** LOOP (docs/p1/LOOP.md): its five knobs, host parameters after KORUPT's (LI-05), saved by name; and its five actions,
+    MIDI-learnable, never host parameters (automation must never capture) and never saved. Their order is fixed. */
+enum LoopParam : int { kLoopLevel, kLoopSpeed, kLoopSize, kLoopDensity, kLoopScan, kNumLoopParams };
+inline constexpr const char* loopParamIds[kNumLoopParams] = { "loop.level", "loop.speed", "loop.size", "loop.density", "loop.scan" };
+inline constexpr const char* loopParamNames[kNumLoopParams] = { "LEVEL", "SPEED", "SIZE", "DENSITY", "SCAN" };      // on LOOP's panel; hosts show "LOOP " + these
+inline constexpr float loopParamDefaults[kNumLoopParams] = { 1.0f, 0.75f, 0.0f, 0.3f, 0.0f };      // SPEED 0.75: unity forward (M2)
+inline std::array<float, kNumLoopParams> loopDefaults() noexcept { std::array<float, kNumLoopParams> a {}; for (int i = 0; i < kNumLoopParams; ++i) a[(size_t) i] = loopParamDefaults[i]; return a; }
+enum LoopAction : int { kLoopCapture, kLoopPlay, kLoopMark, kLoopNext, kLoopClear, kNumLoopActions };
+inline constexpr const char* loopActionNames[kNumLoopActions] = { "CAPTURE", "PLAY", "MARK", "NEXT", "CLEAR" };
+inline constexpr const char* loopActionIds[kNumLoopActions] = { "loop.capture", "loop.play", "loop.mark", "loop.next", "loop.clear" };      // MIDI targets, saved by name (LI-08)
+
 struct Controls
 {
     float p[kNumParams] = {};
@@ -268,6 +280,10 @@ struct Controls
     std::array<float, kNumKoruptParams> kp = koruptDefaults();
     std::array<int, kNumKoruptChoices> kc {};      // each within koruptChoiceCounts; anything else counts as 0
     bool koruptOriginal = false;
+    // LOOP, on the excitation before KORUPT (docs/p1/LOOP.md): the five knobs are controls; each action is a counter that
+    // changes with every press, applied at the next control tick (one of each per tick at most), never saved
+    std::array<float, kNumLoopParams> lp = loopDefaults();
+    std::array<int, kNumLoopActions> la {};
     RoutingPlan plan = RoutingPlan::fromGraph (Graph::defaultPatch());
 };
 
@@ -302,6 +318,9 @@ public:
         spaceStep = (float) (1.0 / (kSpaceFadeSeconds * fs));
         korupt.prepare ((float) fs);
         koruptStep = (float) (1.0 / (kSpaceFadeSeconds * fs));
+        loop.corrections = loop::Corrections::all();      // what the candidate plays (LD5)
+        loop.prepare (fs);                                 // at the same rate it keeps the loop as it is; at another it empties (LD8)
+        loopRuns = loop.capturing() || loop.sounding();
         late = rings.latency();
         waiting.assign ((size_t) late, {});
         gapSeconds = 0.0f;
@@ -321,6 +340,8 @@ public:
     {
         reset();
         staticMuted = true;
+        loop.panic();      // LOOP: exact silence, the loop kept, STOPPED until PLAY (IR8); reset() leaves it as it is (LD8)
+        loopRuns = false;
     }
 
     /** Clears all audio state; controls keep their values. Safe on the audio thread. */
@@ -352,6 +373,7 @@ public:
     void process (const float* radioL, const float* radioR, const float* local, float* outL, float* outR, int n, const Controls& c) noexcept
     {
         if (first) { snapControls (c); first = false; }
+        if (loopSnap) { for (int a = 0; a < kNumLoopActions; ++a) lastLoopAction[a] = c.la[(size_t) a]; loopSnap = false; }
 
         bool bad = false;
         float peak = 0.0f;
@@ -384,6 +406,20 @@ public:
             const float loc = sanitize (local[s]);
             xl = srcW[0] * xl + srcW[1] * loc;
             xr = srcW[0] * xr + srcW[1] * loc;
+
+            // ---- LOOP: it hears that excitation, never itself (LI-10), and adds to it, times LEVEL, before KORUPT: everything
+            // after hears it. While it is EMPTY or STOPPED (its fade ended), none of this runs (LI-01)
+            if (loopRuns)
+            {
+                for (int i = 0; i < kNumLoopParams; ++i) loopNow[i] += aParam * (loopTo[i] - loopNow[i]);
+                setLoopKnobs();
+                if (loop.capturing() && staticGain * srcW[0] > 1.0e-3f) loopHasStatic = true;      // LI-03
+                const bool heard = loop.sounding();
+                float ll, lr;
+                loop.process (xl, xr, ll, lr);
+                if (heard) { xl += loopNow[kLoopLevel] * ll; xr += loopNow[kLoopLevel] * lr; }
+                loopRuns = loop.capturing() || loop.sounding();
+            }
 
             // ---- KORUPT, on that excitation: everything after hears it, DRY included (KR-02). Mono in, the same out on both
             // channels. Where it is off and has faded, none of this runs (KR-01)
@@ -504,6 +540,10 @@ public:
             peak = 0.0f;
         }
         meterRadioLevel = radioLevel(); meterRadioActivity = radioActivity(); meterOut = peak; meterStatic = staticGain;
+        const loop::State ls = loop.state();
+        loopState = (int) ls; loopSeconds = (float) ((double) loop.capturedFrames() / fs);
+        loopSplice = loop.splices().current() + 1; loopSplices = loop.splices().count();
+        loopStatic = loopHasStatic && ls != loop::State::empty; loopEmptied = loop.emptiedByRate();
     }
 
     /** Samples between input and output, in every voice and mode. Depends on the sample rate only. */
@@ -514,7 +554,20 @@ public:
     size_t dissolveMemoryBytes() const noexcept { return dissolve.memoryBytes() + after.memoryBytes(); }
     size_t roomMemoryBytes() const noexcept { return roomSection.memoryBytes(); }
     bool koruptRunning() const noexcept { return koruptRuns; }      // tests
+    bool loopRunning() const noexcept { return loopRuns; }          // tests
+    const loop::Loop& looper() const noexcept { return loop; }      // tests
+    /** A restore (LI-06): LOOP empties (after its fade, if it sounds). A press counted before it is not a press (LP-04). Audio thread, before process. */
+    void clearLoop() noexcept
+    {
+        loop.clear();
+        loopRuns = loop.capturing() || loop.sounding();
+        loopSnap = true;
+    }
     std::atomic<int> faults { 0 };
+    // LOOP's status, for the panel (loop::State; seconds captured; splice k of n; tuner static in it; emptied by a rate change)
+    std::atomic<int> loopState { 0 }, loopSplice { 0 }, loopSplices { 0 };
+    std::atomic<float> loopSeconds { 0 };
+    std::atomic<bool> loopStatic { false }, loopEmptied { false };
     std::atomic<float> meterRadioLevel { 0 }, meterRadioActivity { 0 }, meterOut { 0 }, meterStatic { 0 };
 
 private:
@@ -579,6 +632,7 @@ private:
         // fading), so a station that never arrives does not hiss for ever. PANIC mutes it until the gap has closed.
         // Each new request starts the clock again (and lifts a PANIC mute): hopping onward from a station that never
         // arrived must not find the static already spent.
+        const bool retuned = c.request != lastRequest;
         const float gapIn = clamp01 (c.gap);
         if (gapIn < 0.01f || c.request != lastRequest) { gapSeconds = 0.0f; staticMuted = false; lastRequest = c.request; }
         else gapSeconds += (float) kControlInterval / (float) fs;
@@ -656,6 +710,22 @@ private:
         kp.vibratoMode = c.kc[kKoruptMode] == 1;
         korupt.corrections = c.koruptOriginal ? korupt::Corrections {} : korupt::Corrections::all();
         koruptGain = c.koruptOriginal ? kKoruptOriginalTrim : 1.0f;
+        // ---- LOOP (docs/p1/LOOP.md): a retune stops a capture in progress, which then plays (LD7). Each action counts once
+        // per tick, in this order: CLEAR, CAPTURE, MARK, NEXT, PLAY. Its knobs snap where they are when it starts running
+        for (int i = 0; i < kNumLoopParams; ++i) loopTo[i] = clamp01 (c.lp[(size_t) i]);
+        bool pressed[kNumLoopActions], any = retuned && loop.capturing();
+        for (int a = 0; a < kNumLoopActions; ++a) { pressed[a] = c.la[(size_t) a] != lastLoopAction[a]; lastLoopAction[a] = c.la[(size_t) a]; any = any || pressed[a]; }
+        if (any)
+        {
+            if (! loopRuns) { std::copy (loopTo, loopTo + kNumLoopParams, loopNow); setLoopKnobs(); }
+            if (retuned && loop.capturing()) loop.capture();
+            if (pressed[kLoopClear]) loop.clear();
+            if (pressed[kLoopCapture]) { if (! loop.capturing()) loopHasStatic = false; loop.capture(); }
+            if (pressed[kLoopMark]) loop.mark();
+            if (pressed[kLoopNext]) loop.next();
+            if (pressed[kLoopPlay]) loop.play();
+            loopRuns = loop.capturing() || loop.sounding();
+        }
         const float cpl = pt[kCouple], drift = pt[kDrift];
 
         rootHz = 440.0f * std::exp2 ((36.0f + 48.0f * pt[kPitch] - 69.0f) / 12.0f);     // C2 .. C6 (REFERENCE)
@@ -696,6 +766,11 @@ private:
         ringsP.drive = std::min (3.0f, 2.0f * excite);
     }
 
+    void setLoopKnobs() noexcept
+    {
+        loop.setSpeed (loopNow[kLoopSpeed]); loop.setSize (loopNow[kLoopSize]); loop.setDensity (loopNow[kLoopDensity]); loop.setScan (loopNow[kLoopScan]);
+    }
+
     void smooth() noexcept
     {
         for (int i = 0; i < kNumParams; ++i) pc[i] += aParam * (pt[i] - pc[i]);
@@ -712,6 +787,7 @@ private:
     {
         for (int i = 0; i < kNumParams; ++i) pc[i] = clamp01 (c.p[i]);      // first: what follows must not see the values of before
         lastSpaceClear = c.spaceClear;      // CLEAR: a press counts from here on, not the count a state or a host brings with it
+        for (int a = 0; a < kNumLoopActions; ++a) lastLoopAction[a] = c.la[(size_t) a];      // LOOP's actions, likewise (LP-04)
         updateTargets (c);
         srcW[0] = srcT[0]; srcW[1] = srcT[1];
         for (int m = 0; m < 3; ++m) modeW[m] = modeT[m];
@@ -722,6 +798,7 @@ private:
         spaceW = spaceT;
         koruptW = koruptT;
         std::copy (koruptTo, koruptTo + kNumKoruptParams, koruptNow);
+        std::copy (loopTo, loopTo + kNumLoopParams, loopNow);
         for (auto& f : waiting) { f.dissolve = dissolveNow; f.staging = stagingW; }      // DISSOLVE after the resonator starts where its controls are, not where they were built
     }
 
@@ -751,6 +828,10 @@ private:
     korupt::Channel korupt;       // KORUPT (docs/p1/KORUPT.md)
     float koruptW = 0, koruptT = 0, koruptStep = 0, koruptGain = 1.0f, koruptNow[kNumKoruptParams] = {}, koruptTo[kNumKoruptParams] = {};
     bool koruptRuns = false;
+    loop::Loop loop;              // LOOP (docs/p1/LOOP.md)
+    float loopNow[kNumLoopParams] = {}, loopTo[kNumLoopParams] = {};
+    int lastLoopAction[kNumLoopActions] = {};
+    bool loopRuns = false, loopHasStatic = false, loopSnap = false;
     bool ringsRunning = true;
     struct Waiting { float xl, xr, dl, dr, refL, refR, mix, level, engine, dry, reference, alone, after, trim, staging; Dissolve::Params dissolve; };      // on its way to the mix
     std::vector<Waiting> waiting;

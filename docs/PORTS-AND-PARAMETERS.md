@@ -157,6 +157,30 @@ The port of Tapestry's Korupt ([KORUPT.md](p1/KORUPT.md)), one mono channel. For
 
 Open, for P2: whether LOCK, TRACKING and GLITCH need more smoothing for use as CV (they are computed every sample: LOCK through its own filter, TRACKING from an envelope, GLITCH from LOCK and the detector's latest activity) and whether GLITCH also needs a trigger form; destinations for KORUPT's continuous controls; how a polyphonic or stereo version would be offered. Excluded: nothing of it reaches RECEIVE, permissions or the output protections.
 
+## LOOP (2026-12-05; the parameters and actions final from the audition candidate `p1-loop`; the ports *proposed*, final when P2 builds them)
+
+The port of Tapestry's DSP ([LOOP.md](p1/LOOP.md)): an independent module with its own stereo input and output. For its audition it sits in a fixed, provisional place, the excitation after the cable and before KORUPT (LD3), with **no sockets**. Its captured audio, splices and state are never saved; a restore gives EMPTY.
+
+**Parameters** (host parameters, appended after KORUPT's with version hint 5; their defaults are also their migration defaults; smoothed as KORUPT's; no modulation inputs until P2). They are the 26th to the 30th host parameters in both formats; the first 25 are unchanged (LI-05). In the AU, JUCE orders them LOOP DENSITY, LOOP SCAN, LOOP SIZE, LOOP LEVEL, LOOP SPEED. That order is frozen from the first LOOP build, as ROOM's and KORUPT's are, since Logic addresses AU parameters by index:
+
+| ID | Range, default | Meaning |
+|---|---|---|
+| `loop.level` | 0–1, 1 | LOOP's output, × x: 1 is the level it was captured at |
+| `loop.speed` | 0–1, 0.75 | Stopped within 0.5 ± 0.01; reverse below, forward above, each from −24 semitones at the stop through unity (0.25, 0.75; a ±0.1 semitone detent) to +12 at the end (M1) |
+| `loop.size` | 0–1, 0 | Below 0.01, the plain loop (N1). Above, the grain: 1 ms + (1 − x)⁴ × (the splice − 1 ms) |
+| `loop.density` | 0–1, 0.3 | The grains' overlap, voices, panning and random pitch, as written |
+| `loop.scan` | 0–1, 0 | Where the grains read: x × (the splice − the grain) |
+
+**Actions** (not parameters: not automated, never saved; MIDI-learnable, saved by name): CAPTURE, PLAY, MARK, NEXT, CLEAR, as `loop.capture`, `loop.play`, `loop.mark`, `loop.next` and `loop.clear` (LI-08). CAPTURE's arming is never a modulation destination.
+
+**P2's ports:**
+
+| Port | Direction, type | Meaning |
+|---|---|---|
+| `loop.audio_in` | in, audio, stereo | What CAPTURE records. Normalled to the instrument's excitation, as in the provisional place |
+| `loop.audio_out` | out, audio, stereo | The playback × LEVEL. Never fed back into `loop.audio_in` without an explicit, bounded, delayed route |
+| `loop.play_in`, `loop.mark_in`, `loop.next_in` | in, trigger | PLAY, MARK and NEXT, edge-triggered and rate-limited, when P2 has the trigger type |
+
 ## Against the requirements, today
 
 | Requirement | Today | Gap |

@@ -1,0 +1,495 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Stephane P. Pericat
+//
+// LOOP in the instrument (docs/p1/LOOP.md, section 4): the engine-level gates (LI-01 to LI-04, LI-10, LP-04, and LQ-04's
+// allocation gate in the engine). ctest: wildband_loop_integration_tests.
+// LI-01: EMPTY or STOPPED is the accepted instrument. The references are digests of every output sample, rendered by this
+// test from the engine at f273d37 (KORUPT accepted, LOOP not yet in the engine) before LOOP's first edit to it, and
+// committed with it: each render whole, the same with PANIC at T, and that render from T on. A loop that has sounded leaves
+// its mark in the resonator, DISSOLVE and ROOM until PANIC clears them, so a loop that has sounded is held to the tail.
+#include "../src/Engine.h"
+
+#include <atomic>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <functional>
+#include <random>
+#include <string>
+#include <vector>
+
+#include <pthread.h>
+
+using namespace wildband;
+using Buf = std::vector<float>;
+
+static int checks = 0, failures = 0;
+static void check (bool ok, const std::string& what) { ++checks; failures += ! ok; std::printf ("  %s  %s\n", ok ? "pass" : "FAIL", what.c_str()); }
+
+// ---- allocation on the processing thread (malloc_logger, as in RoomSectionTests.cpp)
+using MallocLogger = void (uint32_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uint32_t);
+extern "C" MallocLogger* malloc_logger;
+static std::atomic<int> allocs { 0 };
+static pthread_t watched;
+static void countAllocs (uint32_t type, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uint32_t) { if ((type & 2) != 0 && pthread_equal (pthread_self(), watched)) ++allocs; }
+
+static const double kRates[] = { 44100.0, 48000.0, 96000.0 };
+constexpr int kRatesN = 3;
+// KI-01's configurations (every model with every DISSOLVE place, then DRY and REFERENCE; ROOM off, then on), KORUPT off, then on
+constexpr int kVoices = kNumModels * kNumDissolves + 2, kKiConfigs = 2 * kVoices, kConfigs = 2 * kKiConfigs;
+constexpr int kBlock = 256;
+
+static uint64_t fnv (uint64_t h, const float* x, size_t n)
+{
+    for (size_t i = 0; i < n; ++i) { uint32_t b; std::memcpy (&b, &x[i], 4); for (int k = 0; k < 4; ++k) { h ^= (b >> (8 * k)) & 0xffu; h *= 0x100000001b3ull; } }
+    return h;
+}
+static uint64_t digest (const Buf& l, const Buf& r, size_t from) { return fnv (fnv (0xcbf29ce484222325ull, l.data() + from, l.size() - from), r.data() + from, r.size() - from); }
+
+/** PANIC's sample: a block's first, about 3 s in. */
+static size_t panicSample (double fs) { return (size_t) kBlock * (size_t) (3.0 * fs / kBlock); }
+
+using Hook = std::function<void (size_t, Controls&, Engine&)>;
+struct Render { Buf l, r; };
+
+/** KI-01's render (6 s in blocks of 256, every knob moved every 0.1 to 0.5 s by a seeded script; with KORUPT on, its knobs
+    too, from their own randomness, so KORUPT off is KI-01's render exactly). panic: PANIC at panicSample. otherRadio: a
+    different radio before it. at: called before each block, given its first sample. */
+static Render render (double fs, int config, bool panic, bool otherRadio = false, const Hook& at = {})
+{
+    const int ki = config % kKiConfigs;
+    const bool korupt = config >= kKiConfigs;
+    const int voice = ki % kVoices;
+    const bool room = ki >= kVoices;
+    const int model = voice < kNumModels * kNumDissolves ? voice / kNumDissolves : 0;
+    const int place = voice < kNumModels * kNumDissolves ? voice % kNumDissolves : Controls::kPlayedDissolve;
+    const Mode mode = voice == kVoices - 2 ? Mode::Dry : voice == kVoices - 1 ? Mode::Reference : Mode::Engine;
+    const size_t n = (size_t) (fs * 6.0), t = panicSample (fs);
+    Buf radio (n), local (n);
+    Render out { Buf (n), Buf (n) };
+    TestSource broadcast, test, other;
+    broadcast.prepare (fs * 0.73); test.prepare (fs); other.prepare (fs * 0.61);
+    for (size_t i = 0; i < n; ++i) { radio[i] = 1.6f * broadcast.next(); local[i] = test.next(); }
+    if (otherRadio)
+        for (size_t i = 0; i < t; ++i) radio[i] = 1.3f * other.next();
+    Engine e;
+    e.prepare (fs);
+    Controls c;
+    for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+    c.model = model; c.dissolve = place; c.mode = mode;
+    c.strum = Controls::kPlayedStrum; c.stereo = Controls::kPlayedStereo; c.strikeResponse = Controls::kPlayedStrikeResponse;
+    c.space = room ? 1 : 0;
+    c.korupt = korupt ? 1 : 0;
+    std::mt19937 g (7000u + (unsigned) ki), k (9000u + (unsigned) ki);
+    auto u = [&] { return (float) (g() % 1000) / 999.0f; };
+    size_t nextMove = 0;
+    for (size_t s = 0; s < n;)
+    {
+        if (s >= nextMove)
+        {
+            c.p[g() % kNumParams] = u();
+            c.p[kLevel] = std::max (0.35f, c.p[kLevel]);
+            c.detune = g() % 3 == 0 ? u() : 0.0f;
+            if (room) c.sp[g() % kNumSpaceParams] = u();
+            if (korupt) c.kp[k() % kNumKoruptParams] = (float) (k() % 1000) / 999.0f;
+            nextMove = s + (size_t) (fs * (0.1 + 0.4 * u()));
+        }
+        if (panic && s == t) e.panic();
+        if (at) at (s, c, e);
+        const int block = (int) std::min<size_t> (kBlock, n - s);
+        e.process (radio.data() + s, radio.data() + s, local.data() + s, out.l.data() + s, out.r.data() + s, block, c);
+        s += (size_t) block;
+    }
+    return out;
+}
+
+// Captured from f273d37's engine (`wildband_loop_integration_tests --print-digests`), before LOOP's first edit to it.
+#include "LoopIntegrationDigests.inc"
+
+static void emptyIsTheInstrument (bool print)      // LI-01, as far as it needs no LOOP: the references, and that PANIC forgets
+{
+    std::printf ("LI-01 the references: the engine before LOOP, whole, with PANIC at T, and from T on\n");
+    if (print) std::printf ("// LI-01's references: [rate][config] for 44.1, 48 and 96 kHz; the configurations as render() numbers them\n");
+    uint64_t plain[kRatesN][kConfigs], panic[kRatesN][kConfigs], tail[kRatesN][kConfigs];
+    for (int ri = 0; ri < kRatesN; ++ri)
+    {
+        const double fs = kRates[ri];
+        int audible = 0, same = 0;
+        for (int config = 0; config < kConfigs; ++config)
+        {
+            const Render a = render (fs, config, false), b = render (fs, config, true);
+            double e = 0, f = 0;
+            const size_t t = panicSample (fs);
+            for (size_t i = 0; i < a.l.size(); ++i) e += (double) a.l[i] * a.l[i] + (double) a.r[i] * a.r[i];
+            for (size_t i = t; i < b.l.size(); ++i) f += (double) b.l[i] * b.l[i] + (double) b.r[i] * b.r[i];
+            audible += 10.0 * std::log10 (e / (double) (2 * a.l.size()) + 1e-30) > -40.0 && 10.0 * std::log10 (f / (double) (2 * (b.l.size() - t)) + 1e-30) > -40.0;
+            plain[ri][config] = digest (a.l, a.r, 0);
+            panic[ri][config] = digest (b.l, b.r, 0);
+            tail[ri][config] = digest (b.l, b.r, t);
+            same += plain[ri][config] == kPlain[ri][config] && panic[ri][config] == kPanic[ri][config] && tail[ri][config] == kPanicTail[ri][config];
+        }
+        const std::string at = " at " + std::to_string ((int) fs) + " Hz";
+        check (audible == kConfigs, "LI-01" + at + ": every render is audible (above -40 dB RMS), and after PANIC: " + std::to_string (audible) + " of " + std::to_string (kConfigs));
+        check (same == kConfigs, "LI-01" + at + ": " + std::to_string (same) + " of " + std::to_string (kConfigs) + " renders (ROOM and KORUPT off and on) identical to the engine before LOOP, whole, with PANIC, and from PANIC on");
+    }
+    if (print)
+        for (int set = 0; set < 3; ++set)
+        {
+            std::printf ("static const uint64_t %s[kRatesN][kConfigs] = {\n", set == 0 ? "kPlain" : set == 1 ? "kPanic" : "kPanicTail");
+            for (int ri = 0; ri < kRatesN; ++ri)
+            {
+                std::printf ("    {");
+                for (int config = 0; config < kConfigs; ++config)
+                    std::printf ("%s 0x%016llxull,", config % 6 == 0 ? "\n        " : "", (unsigned long long) (set == 0 ? plain : set == 1 ? panic : tail)[ri][config]);
+                std::printf (" },\n");
+            }
+            std::printf ("};\n");
+        }
+
+    // What the tail comparisons rest on: after PANIC nothing of before is heard. A different radio before T, the same after
+    int forgets = 0, tried = 0;
+    for (int config = 0; config < kConfigs; config += 5, ++tried)
+    {
+        const Render b = render (48000.0, config, true, true);
+        forgets += digest (b.l, b.r, panicSample (48000.0)) == tail[1][config];
+    }
+    check (forgets == tried, "LI-01 PANIC forgets: with another radio before it, " + std::to_string (forgets) + " of " + std::to_string (tried) + " renders (every 5th, 48 kHz) identical from PANIC on");
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// LOOP in the engine. Each action is a press: its counter in Controls changes.
+static void press (Controls& c, LoopAction a) { ++c.la[(size_t) a]; }
+/** A block's first sample, about x s in. */
+static size_t blockAt (double fs, double x) { return (size_t) kBlock * (size_t) (x * fs / kBlock); }
+static Controls played()
+{
+    Controls c;
+    for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+    c.strum = Controls::kPlayedStrum; c.stereo = Controls::kPlayedStereo; c.strikeResponse = Controls::kPlayedStrikeResponse; c.dissolve = Controls::kPlayedDissolve;
+    return c;
+}
+static Buf sine (double fs, double seconds, double hz, float amplitude)
+{
+    Buf x ((size_t) (fs * seconds));
+    for (size_t i = 0; i < x.size(); ++i) x[i] = amplitude * (float) std::sin (2.0 * M_PI * hz * (double) i / fs);
+    return x;
+}
+/** `in` as the radio (both channels; LOCAL silent) through e, in blocks of kBlock; before each, `at` (given its first sample). */
+static Render play (Engine& e, const Buf& in, Controls& c, const Hook& at = {})
+{
+    Render out { Buf (in.size()), Buf (in.size()) };
+    const Buf silent ((size_t) kBlock, 0.0f);
+    for (size_t s = 0; s < in.size(); s += kBlock)
+    {
+        if (at) at (s, c, e);
+        const int m = (int) std::min<size_t> (kBlock, in.size() - s);
+        e.process (in.data() + s, in.data() + s, silent.data(), out.l.data() + s, out.r.data() + s, m, c);
+    }
+    return out;
+}
+
+static void loopLeavesNoTrace()      // LI-01 with LOOP: EMPTY after CLEAR, STOPPED after PANIC
+{
+    std::printf ("LI-01 LOOP used: EMPTY after CLEAR and STOPPED after PANIC are the engine before LOOP\n");
+    for (int ri = 0; ri < kRatesN; ++ri)
+    {
+        const double fs = kRates[ri];
+        const size_t t = panicSample (fs);
+        int clearInCapture = 0, panicInCapture = 0, sounded = 0, soundedCleared = 0, heard = 0, states = 0;
+        for (int config = 0; config < kConfigs; ++config)
+        {
+            bool ok = true;
+            // CAPTURE at 1 s, CLEAR at 2 s while capturing (nothing is heard while capturing): the render whole
+            const Render a = render (fs, config, false, false, [&] (size_t s, Controls& c, Engine& e)
+            {
+                if (s == blockAt (fs, 1.0)) press (c, kLoopCapture);
+                if (s == blockAt (fs, 2.0)) { ok = ok && e.looper().capturing() && e.looper().capturedFrames() > (size_t) (0.9 * fs); press (c, kLoopClear); }
+                if (s == blockAt (fs, 2.1)) ok = ok && e.looper().state() == loop::State::empty;
+            });
+            clearInCapture += digest (a.l, a.r, 0) == kPlain[ri][config];
+            // CAPTURE at 1 s, PANIC at T while capturing: the render with PANIC, whole; the capture kept, STOPPED
+            const Render b = render (fs, config, true, false, [&] (size_t s, Controls& c, Engine& e)
+            {
+                if (s == blockAt (fs, 1.0)) press (c, kLoopCapture);
+                if (s == t + kBlock) ok = ok && e.looper().state() == loop::State::stopped && e.looper().capturedFrames() > (size_t) (1.9 * fs);
+            });
+            panicInCapture += digest (b.l, b.r, 0) == kPanic[ri][config];
+            // CAPTURE from 0.5 to 1.5 s, heard until PANIC at T: from PANIC on
+            const Render d = render (fs, config, true, false, [&] (size_t s, Controls& c, Engine& e)
+            {
+                if (s == blockAt (fs, 0.5) || s == blockAt (fs, 1.5)) press (c, kLoopCapture);
+                if (s == t + kBlock) ok = ok && e.looper().state() == loop::State::stopped;
+            });
+            sounded += digest (d.l, d.r, t) == kPanicTail[ri][config];
+            heard += digest (d.l, d.r, 0) != kPanic[ri][config];
+            // the same, CLEAR at 2.5 s (its fade ends EMPTY before PANIC): from PANIC on
+            const Render f = render (fs, config, true, false, [&] (size_t s, Controls& c, Engine& e)
+            {
+                if (s == blockAt (fs, 0.5) || s == blockAt (fs, 1.5)) press (c, kLoopCapture);
+                if (s == blockAt (fs, 2.5)) { ok = ok && e.looper().state() == loop::State::playing; press (c, kLoopClear); }
+                if (s == t) ok = ok && e.looper().state() == loop::State::empty && ! e.loopRunning();
+            });
+            soundedCleared += digest (f.l, f.r, t) == kPanicTail[ri][config];
+            states += ok;
+        }
+        const std::string at = " at " + std::to_string ((int) fs) + " Hz, of " + std::to_string (kConfigs) + ": ";
+        check (clearInCapture == kConfigs, "LI-01" + at + std::to_string (clearInCapture) + " CAPTURE, then CLEAR while capturing: the engine before LOOP, whole");
+        check (panicInCapture == kConfigs, "LI-01" + at + std::to_string (panicInCapture) + " CAPTURE, then PANIC while capturing: the engine before LOOP with PANIC, whole");
+        check (sounded == kConfigs && heard == kConfigs, "LI-01" + at + std::to_string (sounded) + " a loop heard (" + std::to_string (heard) + " changed the output), then PANIC: from PANIC on, the engine before LOOP");
+        check (soundedCleared == kConfigs, "LI-01" + at + std::to_string (soundedCleared) + " a loop heard, then CLEAR, then PANIC: from PANIC on, the engine before LOOP");
+        check (states == kConfigs, "LI-01" + at + std::to_string (states) + " with the states expected along the way (capturing, EMPTY, STOPPED, PLAYING)");
+    }
+}
+
+static void retuneStopsCapture()      // LI-02, LD7
+{
+    std::printf ("LI-02 a retune stops a capture; a finished loop plays on\n");
+    for (double fs : kRates)
+    {
+        Engine e; e.prepare (fs);
+        Controls c = played();
+        size_t pressed = 0, retuned = 0, framesAtRetune = 0;
+        bool playingAfter = false, keeps = true;
+        play (e, sine (fs, 2.0, 300.0, 0.3), c, [&] (size_t s, Controls& k, Engine& en)
+        {
+            if (s == blockAt (fs, 0.25)) { press (k, kLoopCapture); pressed = s; }
+            if (s == blockAt (fs, 0.75)) { ++k.request; retuned = s; }
+            if (s == blockAt (fs, 0.75) + kBlock) { playingAfter = en.looper().state() == loop::State::playing; framesAtRetune = en.looper().capturedFrames(); }
+            if (s == blockAt (fs, 1.25)) ++k.request;
+            if (s > blockAt (fs, 1.25)) keeps = keeps && en.looper().state() == loop::State::playing && en.looper().capturedFrames() == framesAtRetune;
+        });
+        const long expected = (long) (retuned - pressed);
+        const std::string at = std::to_string ((int) fs) + " Hz";
+        check (playingAfter && std::labs ((long) framesAtRetune - expected) <= Engine::kControlInterval,
+               "LI-02 at " + at + ": the retune stopped the capture within a control tick (" + std::to_string (framesAtRetune) + " frames, " + std::to_string (expected) + " expected) and it plays");
+        check (keeps, "LI-02 at " + at + ": a second retune leaves the finished loop playing, unchanged");
+    }
+}
+
+static void staticIsFlagged()      // LI-03
+{
+    std::printf ("LI-03 a capture during a retune's static says so\n");
+    for (float level : { 0.8f, 0.0f })
+    {
+        Engine e; e.prepare (48000.0);
+        Controls c = played();
+        c.p[kStatic] = level;
+        play (e, sine (48000.0, 1.0, 300.0, 0.3), c, [&] (size_t s, Controls& k, Engine&)
+        {
+            if (s == blockAt (48000.0, 0.1)) { ++k.request; k.gap = 1.0f; }      // the receiver fetching: static
+            if (s == blockAt (48000.0, 0.3) || s == blockAt (48000.0, 0.6)) press (k, kLoopCapture);
+        });
+        check (e.loopStatic.load() == (level > 0.0f) && e.looper().capturedFrames() > 0,
+               std::string ("LI-03 STATIC at ") + (level > 0.0f ? "0.8: the loop is flagged" : "0: it is not"));
+    }
+    Engine e; e.prepare (48000.0);
+    Controls c = played();
+    play (e, sine (48000.0, 1.0, 300.0, 0.3), c, [&] (size_t s, Controls& k, Engine&) { if (s == blockAt (48000.0, 0.3) || s == blockAt (48000.0, 0.6)) press (k, kLoopCapture); });
+    check (! e.loopStatic.load() && e.loopState.load() == (int) loop::State::playing, "LI-03 no retune: not flagged; the status says PLAYING");
+}
+
+static void panicResetPrepare()      // LI-04, LD8, LP-04
+{
+    std::printf ("LI-04 PANIC, the host's reset and a re-prepare; LP-04 no hidden capture\n");
+    for (double fs : kRates)
+    {
+        const std::string at = std::to_string ((int) fs) + " Hz";
+        Engine e; e.prepare (fs);
+        Controls c = played();
+        const Buf in = sine (fs, 0.5, 300.0, 0.3);
+        play (e, in, c, [&] (size_t s, Controls& k, Engine&) { if (s == blockAt (fs, 0.05) || s == blockAt (fs, 0.3)) press (k, kLoopCapture); });      // (not in the first block, whose counts are not presses: LP-04)
+        const size_t frames = e.looper().capturedFrames();
+        e.reset();
+        play (e, in, c);
+        const bool resetKeeps = e.looper().state() == loop::State::playing && e.looper().capturedFrames() == frames;
+        e.prepare (fs);
+        play (e, in, c);
+        check (resetKeeps && e.looper().state() == loop::State::playing && e.looper().capturedFrames() == frames,
+               "LI-04 at " + at + ": the host's reset and a re-prepare at the same rate keep the loop playing (LD8)");
+        e.panic();
+        const Render quiet = play (e, Buf (in.size(), 0.0f), c);
+        double peak = 0.0;
+        for (size_t i = 0; i < quiet.l.size(); ++i) peak = std::max (peak, (double) std::max (std::fabs (quiet.l[i]), std::fabs (quiet.r[i])));
+        check (peak == 0.0 && e.looper().state() == loop::State::stopped && e.looper().capturedFrames() == frames,
+               "LI-04 at " + at + ": PANIC: exact silence on silence at once, STOPPED, the loop kept");
+        // nothing of IR3's list starts it: the knobs, a retune, the host's reset, a re-prepare, a restore (counters that jump)
+        c.lp[kLoopSpeed] = 0.9f; c.lp[kLoopSize] = 0.5f; ++c.request;
+        play (e, in, c);
+        e.reset();
+        c.la = { 7, 9, 11, 13, 15 };
+        play (e, in, c);
+        e.prepare (fs);
+        play (e, in, c);
+        const bool held = e.looper().state() == loop::State::stopped && ! e.loopRunning();
+        press (c, kLoopPlay);
+        play (e, in, c);
+        check (held && e.looper().state() == loop::State::playing, "LI-04 at " + at + ": after PANIC, nothing of IR3's list starts it; PLAY does");
+        const double other = fs == 48000.0 ? 44100.0 : 48000.0;
+        e.prepare (other);
+        play (e, sine (other, 0.1, 300.0, 0.3), c);
+        check (e.looper().state() == loop::State::empty && e.loopEmptied.load() && e.loopState.load() == (int) loop::State::empty,
+               "LI-04 at " + at + ": a re-prepare at another rate empties it, and the status says so");
+
+        // LP-04: CAPTURE never pressed, through start-up (counters already non-zero), retunes, PANIC, a restore, rate changes
+        Engine n;
+        n.prepare (fs);
+        Controls d = played();
+        d.la = { 3, 1, 4, 1, 5 };
+        bool never = true;
+        auto watch = [&] (size_t, Controls&, Engine& en) { never = never && en.looper().capturedFrames() == 0 && ! en.looper().capturing(); };
+        play (n, in, d, watch);
+        ++d.request; d.gap = 1.0f;
+        play (n, in, d, watch);
+        n.panic();
+        play (n, in, d, watch);
+        n.reset();
+        d.la = { 0, 0, 0, 0, 0 };
+        play (n, in, d, watch);
+        n.prepare (other);
+        play (n, sine (other, 0.5, 300.0, 0.3), d, watch);
+        n.prepare (fs);
+        play (n, in, d, watch);
+        check (never && n.looper().state() == loop::State::empty && ! n.loopRunning(), "LP-04 at " + at + ": with CAPTURE never pressed, nothing is ever captured");
+    }
+}
+
+static void neverRecordsItself()      // LI-10
+{
+    std::printf ("LI-10 LOOP never records itself\n");
+    const double fs = 48000.0;
+    Buf in = sine (fs, 2.0, 1000.0, 0.4);
+    const Buf later = sine (fs, 2.0, 300.0, 0.3);
+    for (size_t i = (size_t) fs; i < in.size(); ++i) in[i] = later[i];
+    Engine a, b;
+    a.prepare (fs); b.prepare (fs);
+    Controls ca = played(), cb = played();
+    bool loud = false;
+    play (a, in, ca, [&] (size_t s, Controls& k, Engine& e)
+    {
+        if (s == blockAt (fs, 0.2) || s == blockAt (fs, 0.7)) press (k, kLoopCapture);
+        if (s == blockAt (fs, 1.0)) { loud = e.looper().state() == loop::State::playing; press (k, kLoopCapture); }
+        if (s == blockAt (fs, 1.5)) press (k, kLoopCapture);
+    });
+    play (b, in, cb, [&] (size_t s, Controls& k, Engine&) { if (s == blockAt (fs, 1.0) || s == blockAt (fs, 1.5)) press (k, kLoopCapture); });
+    bool same = a.looper().capturedFrames() == b.looper().capturedFrames() && a.looper().capturedFrames() > 0;
+    for (size_t i = 0; same && i < a.looper().capturedFrames(); ++i)
+    {
+        float al, ar, bl, br;
+        a.looper().reel().read (i, al, ar);
+        b.looper().reel().read (i, bl, br);
+        same = al == bl && ar == br;
+    }
+    check (loud && same, "LI-10 a capture made while the loop plays is the one made where it never played, frame for frame (" + std::to_string (a.looper().capturedFrames()) + " frames)");
+}
+
+static void restoreGivesEmpty()      // LI-06, LP-04: what a shell does on a restore (Engine::clearLoop, in the callback)
+{
+    std::printf ("LI-06 a restore gives EMPTY, whatever LOOP was doing; a press counted before it is not a press\n");
+    const double fs = 48000.0;
+    const Buf in = sine (fs, 0.5, 300.0, 0.3), rest = sine (fs, 0.05, 300.0, 0.3);
+    int ok = 0;
+    for (const loop::State from : { loop::State::capturing, loop::State::playing, loop::State::stopped })
+    {
+        Engine e; e.prepare (fs);
+        Controls c = played();
+        play (e, in, c, [&] (size_t s, Controls& k, Engine&)
+        {
+            if (s == blockAt (fs, 0.05)) press (k, kLoopCapture);
+            if (s == blockAt (fs, 0.3) && from != loop::State::capturing) press (k, kLoopCapture);
+            if (s == blockAt (fs, 0.4) && from == loop::State::stopped) press (k, kLoopPlay);
+        });
+        const bool there = e.looper().state() == from;
+        e.prepare (fs);           // a host restores, then prepares at the same rate (which keeps the loop: LD8) ...
+        e.clearLoop();            // ... and the callback takes the restore's flag
+        play (e, rest, c);
+        ok += there && e.looper().state() == loop::State::empty && ! e.loopRunning() && e.loopState.load() == (int) loop::State::empty && ! e.loopEmptied.load();
+    }
+    check (ok == 3, "LI-06 capturing, playing (after its fade) and STOPPED: EMPTY, not running, the status EMPTY and not \"emptied: the sample rate changed\" (" + std::to_string (ok) + " of 3)");
+    Engine e; e.prepare (fs);
+    Controls c = played();
+    play (e, rest, c);
+    press (c, kLoopCapture);      // counted before the restore, taken in the same callback
+    e.clearLoop();
+    play (e, in, c);
+    check (e.looper().capturedFrames() == 0 && ! e.looper().capturing(), "LP-04 a CAPTURE counted before a restore captures nothing after it");
+    press (c, kLoopCapture);
+    play (e, rest, c);
+    check (e.looper().capturing(), "LP-04 control: the next CAPTURE does");
+}
+
+static void actionsInOneTick()
+{
+    std::printf ("LOOP's actions: each press once; several in one control tick in a fixed order (CLEAR, CAPTURE, MARK, NEXT, PLAY)\n");
+    const double fs = 48000.0;
+    const Buf in = sine (fs, 0.5, 300.0, 0.3);
+    Engine e; e.prepare (fs);
+    Controls c = played();
+    play (e, Buf (kBlock, 0.0f), c);      // the first block's counts are not presses (LP-04)
+    c.la[kLoopCapture] += 2;      // two presses within one tick count once
+    play (e, Buf (kBlock, 0.1f), c);
+    const bool once = e.looper().capturing();
+    play (e, in, c, [&] (size_t s, Controls& k, Engine&) { if (s == blockAt (fs, 0.25)) press (k, kLoopCapture); });
+    const bool playing = e.looper().state() == loop::State::playing;
+    press (c, kLoopClear);
+    press (c, kLoopCapture);
+    play (e, Buf (kBlock, 0.1f), c);
+    check (once && playing && e.looper().capturing(), "LOOP actions: two presses in a tick count once; CLEAR and CAPTURE in one tick while playing: a fresh capture");
+}
+
+static void allocatesNothing()      // LQ-04 in the engine
+{
+    std::printf ("LQ-04 no allocation with LOOP in the engine\n");
+    watched = pthread_self();
+    int total = 0;
+    for (double fs : kRates)
+    {
+        const Buf in = sine (fs, 3.0, 300.0, 0.3);
+        Buf l (in.size()), r (in.size()), silent ((size_t) kBlock, 0.0f);
+        Engine e; e.prepare (fs);
+        Controls c = played();
+        c.korupt = 1; c.space = 1;
+        allocs = 0;
+        malloc_logger = countAllocs;
+        for (size_t i = 0; i + kBlock <= in.size(); i += kBlock)
+        {
+            const int step = (int) (i / kBlock) % 97;
+            if (step == 3 || step == 40) press (c, kLoopCapture);
+            if (step == 50) press (c, kLoopMark);
+            if (step == 60) press (c, kLoopNext);
+            if (step == 70 || step == 75) press (c, kLoopPlay);
+            if (step == 80) c.lp[kLoopSize] = c.lp[kLoopSize] > 0.0f ? 0.0f : 0.5f;
+            if (step == 85) e.panic();
+            if (step == 90) press (c, kLoopPlay);
+            if (step == 95) press (c, kLoopClear);
+            e.process (in.data() + i, in.data() + i, silent.data(), l.data() + i, r.data() + i, kBlock, c);
+        }
+        e.reset();
+        malloc_logger = nullptr;
+        total += allocs.load();
+    }
+    allocs = 0;
+    malloc_logger = countAllocs;
+    { std::vector<float> probe (4096, 1.0f); total += probe[3] == 2.0f; }
+    malloc_logger = nullptr;
+    check (allocs.load() > 0, "LQ-04 control: the hook counts an allocation on this thread");
+    check (total == 0, "LQ-04 no allocation in process(), panic() or reset() with LOOP capturing, playing and acted on, three rates: " + std::to_string (total));
+}
+
+int main (int argc, char** argv)
+{
+    const bool print = argc > 1 && std::string (argv[1]) == "--print-digests";
+    std::printf ("LOOP in the instrument, docs/p1/LOOP.md section 4\n");
+    emptyIsTheInstrument (print);
+    if (print) return 0;
+    loopLeavesNoTrace();
+    retuneStopsCapture();
+    staticIsFlagged();
+    panicResetPrepare();
+    neverRecordsItself();
+    restoreGivesEmpty();
+    actionsInOneTick();
+    allocatesNothing();
+    std::printf ("%d checks, %d failed\n", checks, failures);
+    return failures == 0 ? 0 : 1;
+}

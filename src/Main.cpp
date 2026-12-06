@@ -37,7 +37,7 @@ juce::String statusLogPath; // --log=FILE (test aid): one status line every 5 s
  #define WILDBAND_PROFILE "integration"
 #endif
 juce::String settingsProfile = WILDBAND_PROFILE;
-constexpr int kDefaultHeight = 838, kMinHeight = 798;     // of the window's content
+constexpr int kDefaultHeight = 926, kMinHeight = 886;     // of the window's content (LOOP's panel: LI-07)
 bool navTest = false;       // --nav-test (test aid): NEXT at 12 s, five quick NEXTs at 22 s, PREVIOUS at 32 s
 bool switchTest = false;    // --switch-test (test aid): move the output to the built-in speakers and back while playing
 
@@ -137,6 +137,22 @@ public:
         for (int i = 0; i < kNumKoruptChoices; ++i)
             korupt.choices[(size_t) i].onChange = [this, i] { instrument.koruptChoices[(size_t) i] = korupt.choices[(size_t) i].getSelectedId() - 1; settingsDirty = true; };
         korupt.show (instrument);
+        // LOOP (docs/p1/LOOP.md, LI-07): the same panel as the plug-ins', bound to the instrument. An action is a press, or in
+        // MIDI LEARN it is armed instead; nothing of LOOP but its five knobs is ever saved
+        for (int i = 0; i < kNumLoopParams; ++i)
+        {
+            auto& k = loop.knobs[(size_t) i];
+            k.setRange (0.0, 1.0);
+            k.setDoubleClickReturnValue (true, (double) loopParamDefaults[i]);
+            k.setValue (instrument.loopKnobs[(size_t) i].load(), juce::dontSendNotification);
+            k.onValueChange = [this, i] { instrument.loopKnobs[(size_t) i] = (float) loop.knobs[(size_t) i].getValue(); settingsDirty = true; };
+            k.onDragStart = [this, i] { if (learn.getToggleState()) instrument.learnTarget = Instrument::kLoopTarget + i; };
+        }
+        loop.onAction = [this] (int a)
+        {
+            if (learn.getToggleState()) { instrument.learnTarget = Instrument::kLoopActionTarget + a; return flash ("Now press the button or pad on your controller for this."); }
+            instrument.loopActions[(size_t) a].fetch_add (1);
+        };
         roomButton.onClick = [this] { setRoom (roomButton.getToggleState()); };
         learn.setButtonText ("MIDI LEARN");
         learn.onClick = [this] { if (! learn.getToggleState()) instrument.learnTarget = -1; };
@@ -185,7 +201,7 @@ public:
         setUrl.onClick = [this] { applyUrl(); };
         urlEditor.onReturnKey = [this] { applyUrl(); };
         urlEditor.setTextToShowWhenEmpty ("stream address (http/https, MP3 or AAC)", kText.withAlpha (0.4f));
-        for (auto* c : std::initializer_list<juce::Component*> { &roomButton, &learn, &audioButton, &panicButton, &localButton, &receiveButton, &receiveLearn, &receiveMapping, &setUrl, &urlEditor, &dialView, &status, &hint, &patch, &title, &korupt, &room })
+        for (auto* c : std::initializer_list<juce::Component*> { &roomButton, &learn, &audioButton, &panicButton, &localButton, &receiveButton, &receiveLearn, &receiveMapping, &setUrl, &urlEditor, &dialView, &status, &hint, &patch, &title, &loop, &korupt, &room })
             addAndMakeVisible (c);
         title.setText ("WILDBAND  P0", juce::dontSendNotification);
         title.setTooltip ("Build " WILDBAND_BUILD_COMMIT "\nSettings profile: " + settingsProfile + "  (WILDBAND-" + settingsProfile + ".settings)");
@@ -328,6 +344,8 @@ public:
         learn.setBounds (buttons.removeFromLeft (115));
 
         area.removeFromTop (8);
+        loop.setBounds (area.removeFromTop (LoopPanel::kHeight));      // LOOP before KORUPT, as in the signal (LD3)
+        area.removeFromTop (8);
         korupt.setBounds (area.removeFromTop (KoruptPanel::kHeight));
         area.removeFromTop (8);
         room.setBounds (area.removeFromTop (110));
@@ -413,6 +431,23 @@ private:
             korupt.label (i, cc, instrument.learnTarget.load() == Instrument::kKoruptTarget + i);
         }
         korupt.show (instrument);      // settings, and PANIC (ORIGINAL), change it
+        for (int i = 0; i < kNumLoopParams; ++i)      // LOOP's five: MIDI moves them too
+        {
+            auto& k = loop.knobs[(size_t) i];
+            const float v = instrument.loopKnobs[(size_t) i].load();
+            if (! k.isMouseButtonDown() && std::abs ((float) k.getValue() - v) > 1.0e-4f) { k.setValue (v, juce::dontSendNotification); settingsDirty = true; }
+            int cc = -1;
+            for (int n = 0; n < 128; ++n) if (instrument.ccMap[(size_t) n].load() == Instrument::kLoopTarget + i) cc = n;
+            loop.label (i, cc, instrument.learnTarget.load() == Instrument::kLoopTarget + i);
+        }
+        for (int a = 0; a < kNumLoopActions; ++a)
+        {
+            const int target = Instrument::kLoopActionTarget + a;
+            int cc = -1, note = -1;
+            for (int n = 0; n < 128; ++n) { if (instrument.ccMap[(size_t) n].load() == target) cc = n; if (instrument.noteMap[(size_t) n].load() == target) note = n; }
+            loop.labelAction (a, cc, note, instrument.learnTarget.load() == target);
+        }
+        loop.show (instrument);
 
         // TUNE: the knob lands in a station's arc; once it has rested there for a moment, that station is fetched.
         const auto d = dial (instrument.params[kTune].load(), kNumStations);
@@ -755,6 +790,18 @@ private:
         }
         for (int i = 0; i < kNumKoruptChoices; ++i) instrument.koruptChoices[(size_t) i] = std::max (0, savedMidiNumber (p.getValue (koruptChoiceIds[i]), koruptChoiceCounts[i] - 1));
         instrument.koruptOriginal = false;
+        // LOOP (LI-06, LI-08): its five as `param` and `cc` + their IDs; its actions' controllers and notes as `cc` and `note` + their
+        // IDs, read strictly. Absent (older settings): its defaults, nothing mapped. What it captured is never saved: it starts EMPTY
+        for (int i = 0; i < kNumLoopParams; ++i)
+        {
+            instrument.loopKnobs[(size_t) i] = clamp01 ((float) p.getDoubleValue (juce::String ("param") + loopParamIds[i], loopParamDefaults[i]));
+            if (const int cc = savedMidiNumber (p.getValue (juce::String ("cc") + loopParamIds[i]), 127, true); cc >= 0) instrument.ccMap[(size_t) cc] = (int8_t) (Instrument::kLoopTarget + i);
+        }
+        for (int a = 0; a < kNumLoopActions; ++a)
+        {
+            if (const int cc = savedMidiNumber (p.getValue (juce::String ("cc") + loopActionIds[a]), 127, true); cc >= 0) instrument.ccMap[(size_t) cc] = (int8_t) (Instrument::kLoopActionTarget + a);
+            if (const int note = savedMidiNumber (p.getValue (juce::String ("note") + loopActionIds[a]), 127); note >= 0) instrument.noteMap[(size_t) note] = (int8_t) (Instrument::kLoopActionTarget + a);
+        }
         for (int target = kNumParams; target < Instrument::kSpaceTarget; ++target)
         {
             if (const int cc = savedMidiNumber (p.getValue ("ccAction" + juce::String (target - kNumParams)), 127, true); cc >= 0) instrument.ccMap[(size_t) cc] = (int8_t) target;
@@ -807,6 +854,20 @@ private:
             p.setValue (juce::String ("cc") + koruptParamIds[i], cc);
         }
         for (int i = 0; i < kNumKoruptChoices; ++i) p.setValue (koruptChoiceIds[i], choiceOr (0, instrument.koruptChoices[(size_t) i].load(), koruptChoiceCounts[i]));
+        for (int i = 0; i < kNumLoopParams; ++i)
+        {
+            p.setValue (juce::String ("param") + loopParamIds[i], (double) instrument.loopKnobs[(size_t) i].load());
+            int cc = -1;
+            for (int n = 0; n < 128; ++n) if (instrument.ccMap[(size_t) n].load() == Instrument::kLoopTarget + i) cc = n;
+            p.setValue (juce::String ("cc") + loopParamIds[i], cc);
+        }
+        for (int a = 0; a < kNumLoopActions; ++a)
+        {
+            int cc = -1, note = -1;
+            for (int n = 0; n < 128; ++n) { if (instrument.ccMap[(size_t) n].load() == Instrument::kLoopActionTarget + a) cc = n; if (instrument.noteMap[(size_t) n].load() == Instrument::kLoopActionTarget + a) note = n; }
+            p.setValue (juce::String ("cc") + loopActionIds[a], cc);
+            p.setValue (juce::String ("note") + loopActionIds[a], note);
+        }
         for (int target = kNumParams; target < Instrument::kSpaceTarget; ++target)
         {
             int cc = -1, note = -1;
@@ -830,7 +891,7 @@ private:
     }
 
     // ---- --measure: real CoreAudio callback timing at several rates and buffer sizes, engine working hard
-    struct MeasureStep { double rate; int buffer, model, dissolve; bool switching; bool space = false; };      // switching: to the next model every second, so that a tail rings all the time (two engines); space: ROOM on at its heaviest, which is its defaults (RQ-11, RoomSectionTests --cost)
+    struct MeasureStep { double rate; int buffer, model, dissolve; bool switching; bool space = false, korupt = false, loop = false; };      // korupt: on at its defaults; loop: LOOP playing a 2 s capture at its knobs at 1 (LP-14)      // switching: to the next model every second, so that a tail rings all the time (two engines); space: ROOM on at its heaviest, which is its defaults (RQ-11, RoomSectionTests --cost)
     void beginMeasure()
     {
         instrument.params[kFeedback] = 0.85f; instrument.params[kDrift] = 0.7f; instrument.params[kCouple] = 0.8f;
@@ -841,11 +902,13 @@ private:
             for (int dissolve : { 0, 4 }) measureSteps.add ({ rate, 32, 0, dissolve, true });
             for (int model = 0; model < kNumModels; ++model) measureSteps.add ({ rate, 32, model, 4, false, true });      // RM-13 (docs/p1/ROOM.md): ROOM on at its heaviest, against the same rows without it
             measureSteps.add ({ rate, 32, 0, 4, true, true });
+            for (int model = 0; model < kNumModels; ++model) measureSteps.add ({ rate, 32, model, 4, false, false, false, true });      // LP-14 (docs/p1/LOOP.md): LOOP at DENSITY 1, against the same rows without it
+            measureSteps.add ({ rate, 32, 0, 4, true, true, true, true });      // everything at once: two engines, ROOM at its heaviest, KORUPT and LOOP
         }
         auto* device = devices.getCurrentAudioDevice();
         measureLog << "Device: " << (device != nullptr ? device->getName() : "none") << ", " << juce::SystemStats::getOperatingSystemName() << ", " << juce::SystemStats::getDeviceDescription()
                    << ", " << juce::Time::getCurrentTime().toISO8601 (true) << "\n\n"
-                   << "| model | DISSOLVE | ROOM | rate | buffer (asked/got) | period ms | callbacks | mean us | p99.9 us | max us | max % of period | late callbacks | max host-time gap ms | radio underruns | reconnects | engine faults | radio LIVE % of window | mean radio level 0..1 | MIC on % of window | mean MIC level 0..1 |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n";
+                   << "| model | DISSOLVE | ROOM | rate | buffer (asked/got) | period ms | callbacks | mean us | p99.9 us | max us | max % of period | late callbacks | max host-time gap ms | radio underruns | reconnects | engine faults | radio LIVE % of window | mean radio level 0..1 | MIC on % of window | mean MIC level 0..1 | KORUPT | LOOP playing % of window |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n";
         measureOriginal = devices.getAudioDeviceSetup();
         measureIndex = -1;
         measureNext = juce::Time::getMillisecondCounter() + 6000;      // let the stream start first
@@ -861,6 +924,12 @@ private:
             measureRadioLevel += instrument.engine.meterRadioLevel.load();
             measureRoom += instrument.roomEnabled.load();
             measureRoomLevel += instrument.roomLevel.load();
+            measureLoop += instrument.engine.loopState.load() == (int) ::loop::State::playing;
+        }
+        if (measureSettling && measureIndex >= 0 && measureIndex < measureSteps.size() && measureSteps.getReference (measureIndex).loop)
+        {   // LP-14: a rate change empties LOOP, so each row captures 2 s of the excitation while it settles, then plays it through the window
+            const int left = (int) (measureNext - now);
+            if ((measureLoopPresses == 0 && left < 3500) || (measureLoopPresses == 1 && left < 1500)) { instrument.loopActions[kLoopCapture].fetch_add (1); ++measureLoopPresses; }
         }
         if (now < measureNext) return;
         if (measureStalling)
@@ -874,7 +943,7 @@ private:
             juce::JUCEApplication::quit();
             return;
         }
-        if (measureSettling) { measureTicks = measureLive = measureRoom = 0; measureRadioLevel = measureRoomLevel = 0; instrument.perf.reset(); underruns0 = instrument.radio.underruns.load(); reconnects0 = instrument.radio.reconnects.load(); measureSettling = false; measureNext = now + 20000; return; }
+        if (measureSettling) { measureTicks = measureLive = measureRoom = measureLoop = 0; measureRadioLevel = measureRoomLevel = 0; instrument.perf.reset(); underruns0 = instrument.radio.underruns.load(); reconnects0 = instrument.radio.reconnects.load(); measureSettling = false; measureNext = now + 20000; return; }
         if (measureIndex >= 0)
         {
             const auto& step = measureSteps.getReference (measureIndex);
@@ -885,7 +954,8 @@ private:
                        << " | " << juce::String (period > 0 ? perf.maxUs.load() / (period * 10.0) : 0.0, 1) << " | " << (juce::int64) perf.lateCallbacks.load() << " | " << juce::String (perf.maxGapMs.load(), 2)
                        << " | " << instrument.radio.underruns.load() - underruns0 << " | " << instrument.radio.reconnects.load() - reconnects0 << " | " << instrument.engine.faults.load()
                        << " | " << juce::roundToInt (100.0 * measureLive / juce::jmax (1, measureTicks)) << " | " << juce::String (measureRadioLevel / juce::jmax (1, measureTicks), 2)
-                       << " | " << juce::roundToInt (100.0 * measureRoom / juce::jmax (1, measureTicks)) << " | " << juce::String (measureRoomLevel / juce::jmax (1, measureTicks), 2) << " |\n";
+                       << " | " << juce::roundToInt (100.0 * measureRoom / juce::jmax (1, measureTicks)) << " | " << juce::String (measureRoomLevel / juce::jmax (1, measureTicks), 2)
+                       << " | " << (step.korupt ? "on" : "off") << " | " << juce::roundToInt (100.0 * measureLoop / juce::jmax (1, measureTicks)) << " |\n";
         }
         if (++measureIndex >= measureSteps.size())
         {
@@ -904,6 +974,14 @@ private:
             const bool heavy = measureSteps.getReference (measureIndex).space;
             for (int i = 0; i < kNumSpaceParams; ++i) instrument.space[(size_t) i] = spaceParamDefaults[i];      // the costliest offline (RoomSectionTests --cost)
             instrument.spaceOn = heavy ? 1 : 0;
+        }
+        {   // KORUPT and LOOP as the row says, whatever the owner's settings hold (LP-14): LOOP's knobs at 1, or EMPTY
+            const auto& step = measureSteps.getReference (measureIndex);
+            instrument.koruptOn = step.korupt ? 1 : 0;
+            for (int i = 0; i < kNumKoruptParams; ++i) instrument.korupt[(size_t) i] = koruptParamDefaults[i];
+            for (int i = 0; i < kNumLoopParams; ++i) instrument.loopKnobs[(size_t) i] = step.loop ? 1.0f : loopParamDefaults[i];
+            if (instrument.engine.loopState.load() != (int) ::loop::State::empty) instrument.loopActions[kLoopClear].fetch_add (1);
+            measureLoopPresses = 0;
         }
         devices.setAudioDeviceSetup (setup, true);
         measureSettling = true;
@@ -931,6 +1009,7 @@ private:
     juce::Label title, status, hint, depthRoute;
     juce::Slider depth;
     StationDial dialView;
+    LoopPanel loop;
     KoruptPanel korupt;
     RoomPanel room;
     PatchBay patch;
@@ -951,7 +1030,7 @@ private:
     juce::AudioDeviceManager::AudioDeviceSetup measureOriginal;
     int measureIndex = -1, underruns0 = 0, reconnects0 = 0;
     bool measureSettling = false, measureStalling = false;
-    int measureTicks = 0, measureLive = 0, measureRoom = 0;
+    int measureTicks = 0, measureLive = 0, measureRoom = 0, measureLoop = 0, measureLoopPresses = 0;
     double measureRadioLevel = 0, measureRoomLevel = 0;
     juce::uint32 measureNext = 0;
 

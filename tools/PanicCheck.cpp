@@ -427,6 +427,56 @@ void koruptPanic (bool original, bool midi)
            + (h.p.instrument.koruptOriginal.load() ? "STILL ON" : "off") + ", KORUPT " + (h.p.instrument.koruptOn.load() == 1 ? "on" : "OFF"));
 }
 
+/** LI-04 (docs/p1/LOOP.md), IR8 with LOOP: LOCAL into IN, LOOP playing or capturing it, then PANIC. Exact silence for 1 s, the
+    loop STOPPED and kept; nothing of IR3's list starts it again for 3 s (a restore empties it instead: LI-06, StateCheck); the
+    host's release, prepare and reset at the same rate keep it (LD8); PLAY plays it again. */
+void loopPanic (bool capturing, bool midi)
+{
+    auto& t = tally["LI-04"];
+    ++t.cases;
+    const juce::String what = juce::String ("LI-04 LOCAL into IN, LOOP ") + (capturing ? "capturing" : "playing") + " it, " + how (midi);
+    Host h (48000.0, 64);
+    h.p.setPatch (localIntoIn (false));
+    if (! h.sounding (3.0)) { ++t.inconclusive; check (false, what + ": INCONCLUSIVE, LOCAL not heard within 3 s"); return; }
+    auto& e = h.p.instrument.engine;
+    auto state = [&] { return (loop::State) e.loopState.load(); };
+    auto named = [&] { static const char* names[] = { "EMPTY", "CAPTURING", "PLAYING", "STOPPED" }; return juce::String (names[(int) state()]); };
+    auto press = [&] (int a) { h.p.instrument.loopActions[(size_t) a].fetch_add (1); pump (0.1); };
+    press (kLoopCapture);
+    pump (1.0);
+    if (! capturing) press (kLoopCapture);                  // the second CAPTURE ends it, and the loop plays
+    if (state() != (capturing ? loop::State::capturing : loop::State::playing)) { ++t.inconclusive; check (false, what + ": INCONCLUSIVE, LOOP " + named()); return; }
+    const int64_t origin = h.panic (midi);
+    h.until (origin + h.samples (1.0));
+    const auto s = h.span (origin, origin + h.samples (1.0));
+    const float kept = e.loopSeconds.load();
+    t.sounded += ! s.silent();
+    check (s.silent() && state() == loop::State::stopped && kept > 0.5f, what + ": 1 s from the origin, " + s.str() + "; LOOP " + named() + ", " + juce::String (kept, 2) + " s kept");
+    const int64_t from = h.begun.load() * h.n;
+    for (const int note : { 48, 60, 72 }) { h.send (juce::MidiMessage::noteOn (1, note, (juce::uint8) 100)); pump (0.05); h.send (juce::MidiMessage::noteOff (1, note)); }
+    for (const int cc : { 1, 7, 64, 74 }) h.send (juce::MidiMessage::controllerEvent (1, cc, 127));
+    for (auto* q : h.p.getParameters()) if (q->getName (16) != "MODEL") q->setValueNotifyingHost (q->getName (16) == "TUNE" ? 0.62f : 0.8f);
+    pump (0.3);
+    h.hostCycle();
+    pump (0.3);
+    { auto g = localIntoIn (false); g.disconnect (kRoomActivityOut, kResPitchIn); g.connect (kRadioLevelOut, kResPitchIn); h.p.setPatch (g); }
+    h.until (from + h.samples (3.0));
+    const auto quiet = h.span (from, from + h.samples (3.0));
+    t.sounded += ! quiet.silent();
+    check (quiet.silent() && state() == loop::State::stopped && juce::exactlyEqual (e.loopSeconds.load(), kept),
+           what + ": then notes, controllers, automation (LOOP's five too), the host's release, prepare and reset, a patch edit: 3 s, " + quiet.str() + "; LOOP " + named()
+           + ", " + juce::String (e.loopSeconds.load(), 2) + " s");
+    press (kLoopPlay);
+    const int64_t at = h.begun.load() * h.n;
+    h.until (at + h.samples (0.5));
+    const auto back = h.span (at - h.samples (0.1), at + h.samples (0.5));
+    const auto before = state();
+    h.hostCycle();
+    pump (0.3);
+    check (! back.silent() && before == loop::State::playing && state() == loop::State::playing,
+           what + ": then PLAY: " + (back.silent() ? juce::String ("SILENT") : "peak " + juce::String (back.peak, 4)) + " within 0.5 s; LOOP " + named() + " after the host's release, prepare and reset");
+}
+
 /** PI-02: LOCAL into IN and the radio playing, its HITS into STRIKE; R3 for 1 s, and RECEIVE off. */
 void localAndRadio (bool midi)
 {
@@ -611,6 +661,7 @@ int main (int argc, char** argv)
     if (wanted ("PI-04")) receiveOnlyRadio();
     if (wanted ("PI-05")) localGesture();
     if (wanted ("KR-05")) for (const bool original : { false, true }) for (const bool midi : { false, true }) koruptPanic (original, midi);
+    if (wanted ("LI-04")) for (const bool capturing : { false, true }) for (const bool midi : { false, true }) loopPanic (capturing, midi);
     {
         Host h (48000.0, 64);
         h.p.setReceive (true);

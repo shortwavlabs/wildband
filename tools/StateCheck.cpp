@@ -4,7 +4,7 @@
 // What the plugin offers besides its parameters - DISSOLVE's place, FEEDBACK's mode, DRIFT's mode (docs/p1/RINGS-R8.md) - in this process: defaults,
 // state version 3, states of versions 1 and 2, nonsense, the editor's selectors, and that each choice is what is heard (RP-12, RP-15);
 // the patch and the MIDI map, and saved MIDI targets by name (docs/p1/MIDI-TARGETS.md); ROOM's and KORUPT's parameters, state and MIDI targets
-// (docs/p1/ROOM.md; docs/p1/KORUPT.md, KR-06 to KR-09). No host, no network.
+// (docs/p1/ROOM.md; docs/p1/KORUPT.md, KR-06 to KR-09); LOOP's (docs/p1/LOOP.md: LI-05, LI-06, LI-08, LP-13). No host, no network.
 //   wildband_state_check          (built with -fno-access-control: it operates the editor's own members)
 #include "../src/Plugin.cpp"
 
@@ -69,7 +69,7 @@ int main()
     {
         WildbandProcessor p;
         check (choices (p) == "4/0/0", "a new instance: half and half, as upstream, a position (" + choices (p) + ")");
-        check (p.getParameters().size() == kNumParams + 1 + kNumSpaceParams + kNumKoruptParams, "they are not host parameters: " + juce::String (p.getParameters().size()) + " of those (the ten, MODEL, ROOM's nine, KORUPT's five)");
+        check (p.getParameters().size() == kNumParams + 1 + kNumSpaceParams + kNumKoruptParams + kNumLoopParams, "they are not host parameters: " + juce::String (p.getParameters().size()) + " of those (the ten, MODEL, ROOM's nine, KORUPT's five, LOOP's five)");
     }
     struct Old { const char* name; juce::MemoryBlock state; const char* want; int model; };
     const Old olds[] = { { "version 1, before Rings", stateOf (1, {}), "0/0/0", 0 }, { "version 2, with the model", stateOf (2, { { "model", 2 } }), "0/0/0", 2 },
@@ -516,6 +516,167 @@ int main()
             for (int t = 0; t < (int) std::size (before); ++t) changed += WildbandProcessor::targetName (t) != before[t];
             for (int i = 0; i < kNumKoruptParams; ++i) changed += WildbandProcessor::targetName (Instrument::kKoruptTarget + i) != koruptParamIds[i];
             check (changed == 0, "KR-09 the 27 targets of before keep their names and numbers; KORUPT's five follow them as korupt.* (" + juce::String (changed) + " changed)");
+        }
+    }
+    // ---- LOOP (docs/p1/LOOP.md): its five host parameters (LI-05), its state (LI-06, LP-13) and its MIDI targets (LI-08)
+    std::printf ("LOOP's parameters, state and MIDI targets\n");
+    {
+        auto knobs = [] (WildbandProcessor& p) { juce::String s; for (int i = 0; i < kNumLoopParams; ++i) s << " " << juce::String (p.instrument.loopKnobs[(size_t) i].load(), 3); return s; };
+        auto hosted = [] (WildbandProcessor& p) { juce::String s; for (int i = 0; i < kNumLoopParams; ++i) s << " " << juce::String (p.loopParameter (i).get(), 3); return s; };
+        auto koruptKnobs = [] (WildbandProcessor& p) { juce::String s; for (int i = 0; i < kNumKoruptParams; ++i) s << " " << juce::String (p.instrument.korupt[(size_t) i].load(), 3); return s; };
+        auto xmlOf = [] (WildbandProcessor& p) { juce::MemoryBlock mb; p.getStateInformation (mb); return juce::AudioProcessor::getXmlFromBinary (mb.getData(), (int) mb.getSize()); };
+        auto restoreXml = [] (WildbandProcessor& p, const juce::XmlElement& x) { juce::MemoryBlock mb; juce::AudioProcessor::copyXmlToBinary (x, mb); p.setStateInformation (mb.getData(), (int) mb.getSize()); };
+        auto moved = [] (int i) { return 0.1f + 0.2f * (float) i; };
+        auto configure = [&] (WildbandProcessor& p) { for (int i = 0; i < kNumLoopParams; ++i) p.loopParameter (i).setValueNotifyingHost (moved (i)); };
+        auto press = [&] (WildbandProcessor& p, LoopAction a) { p.instrument.loopActions[(size_t) a].fetch_add (1); block (p, {}); };      // as the panel does
+        auto blocks = [&] (WildbandProcessor& p, int n) { for (int b = 0; b < n; ++b) block (p, {}); };
+        auto state = [] (WildbandProcessor& p) { return (loop::State) p.instrument.engine.loopState.load(); };
+        juce::String defaults, configured;
+        for (int i = 0; i < kNumLoopParams; ++i) { defaults << " " << juce::String (loopParamDefaults[i], 3); configured << " " << juce::String (moved (i), 3); }
+        {
+            WildbandProcessor p;
+            int wrong = 0;
+            for (int i = 0; i < kNumLoopParams; ++i)
+            {
+                auto* q = dynamic_cast<juce::AudioParameterFloat*> (p.getParameters()[kNumParams + 1 + kNumSpaceParams + kNumKoruptParams + i]);
+                wrong += q == nullptr || q->getParameterID() != loopParamIds[i] || q->getVersionHint() != 5 || q->getName (64) != juce::String ("LOOP ") + loopParamNames[i]
+                         || ! juce::exactlyEqual (q->get(), loopParamDefaults[i]);
+            }
+            check (wrong == 0, "LI-05 the five after KORUPT's five, in order: IDs loop.*, version hint 5, named LOOP *, at their defaults (" + juce::String (wrong) + " wrong)");
+            check (knobs (p) == defaults && hosted (p) == defaults, "LI-06 a new instance: the five at their defaults (" + knobs (p) + ")");
+        }
+        {
+            WildbandProcessor p, q;
+            configure (p);
+            const auto x = xmlOf (p);
+            restoreXml (q, *x);
+            check (knobs (q) == configured && hosted (q) == configured, "LI-06 the five come back with the state, in the host's parameters too (" + knobs (q) + ")");
+            check (x->getIntAttribute ("version") == 3 && x->hasAttribute ("loop.level") && x->hasAttribute ("loop.scan"), "LI-06 still version 3: the five by ID are attributes");
+            const auto old = stateOf (3, { { "model", 1 }, { "korupt", 1 } });      // as the build before LOOP (p1-korupt-2) writes it
+            q.setStateInformation (old.getData(), (int) old.getSize());
+            check (knobs (q) == defaults && hosted (q) == defaults, "LI-06 a state without LOOP, restored into an instance with the five moved: at their defaults (" + knobs (q) + ")");
+            WildbandProcessor r, blank;
+            configure (r);
+            auto y = xmlOf (blank);
+            y->setAttribute ("loop.level", -3.0);
+            y->setAttribute ("loop.speed", 5.0);
+            y->setAttribute ("loop.size", "nan");
+            y->setAttribute ("loop.density", "inf");
+            restoreXml (r, *y);
+            bool inside = true;
+            for (auto& v : r.instrument.loopKnobs) inside = inside && std::isfinite (v.load()) && v.load() >= 0.0f && v.load() <= 1.0f;
+            check (inside && juce::exactlyEqual (r.instrument.loopKnobs[kLoopLevel].load(), 0.0f) && juce::exactlyEqual (r.instrument.loopKnobs[kLoopSpeed].load(), 1.0f),
+                   "LI-06 nonsense (level -3, speed 5, nan, inf) restores every knob inside 0..1 (" + knobs (r) + ")");
+        }
+        {   // LI-06: a restore gives EMPTY, whatever LOOP was doing, and the host's prepare at the same rate after it changes nothing of that
+            int empties = 0;
+            for (const loop::State from : { loop::State::capturing, loop::State::playing, loop::State::stopped })
+            {
+                for (const bool ours : { true, false })
+                {
+                    WildbandProcessor p;
+                    blocks (p, 2);                            // the first block's counts are not presses (LP-04)
+                    press (p, kLoopCapture);
+                    blocks (p, 40);
+                    if (from != loop::State::capturing) press (p, kLoopCapture);
+                    if (from == loop::State::stopped) { press (p, kLoopPlay); blocks (p, 4); }
+                    blocks (p, 2);
+                    const bool there = state (p) == from;
+                    juce::MemoryBlock mb;
+                    if (ours) p.getStateInformation (mb);
+                    else mb.append ("not a state", 11);
+                    p.setStateInformation (mb.getData(), (int) mb.getSize());
+                    p.prepareToPlay (48000.0, 256);
+                    blocks (p, 4);
+                    empties += there && state (p) == loop::State::empty && p.instrument.engine.looper().capturedFrames() == 0 && ! p.instrument.engine.loopEmptied.load();
+                }
+            }
+            check (empties == 6, "LI-06 a restore (its own state, or one that is not WILDBAND's) then a prepare at the same rate: capturing, playing and STOPPED all give EMPTY (" + juce::String (empties) + " of 6)");
+        }
+        {   // LP-13: no audio in the state. A run of the captured frames, as the reel holds them (32-bit floats), is searched for byte for byte
+            WildbandProcessor p;
+            configure (p);
+            blocks (p, 2);
+            press (p, kLoopCapture);
+            blocks (p, 100);
+            press (p, kLoopCapture);
+            blocks (p, 2);
+            const auto& reel = p.instrument.engine.looper().reel();
+            const size_t frames = p.instrument.engine.looper().capturedFrames();
+            std::vector<float> run;
+            for (size_t i = frames / 2; i < frames / 2 + 8; ++i) { float l = 0, r = 0; reel.read (i, l, r); run.push_back (l); run.push_back (r); }
+            bool loud = false;
+            for (float v : run) loud = loud || std::abs (v) > 1.0e-4f;
+            juce::MemoryBlock mb;
+            p.getStateInformation (mb);
+            const auto* bytes = static_cast<const char*> (mb.getData());
+            const auto* want = reinterpret_cast<const char*> (run.data());
+            const bool found = std::search (bytes, bytes + mb.getSize(), want, want + run.size() * sizeof (float)) != bytes + mb.getSize();
+            check (loud && frames > 20000 && ! found && mb.getSize() < 2048, "LP-13 with " + juce::String ((int) frames) + " frames captured, the state (" + juce::String ((int) mb.getSize()) + " bytes) holds none of them");
+            check (state (p) == loop::State::playing, "LP-13 control: the loop plays, kept, after the state was taken");
+        }
+        {   // LI-08: each action learnable by a controller or a note, saved by its ID, restored and acting; LOOP's knobs too
+            WildbandProcessor p;
+            juce::MidiBuffer m;
+            for (int a = 0; a < kNumLoopActions; ++a)
+            {
+                p.instrument.learnTarget = Instrument::kLoopActionTarget + a;
+                m.clear();
+                if (a == kLoopPlay) m.addEvent (juce::MidiMessage::noteOn (1, 72, (juce::uint8) 100), 0);
+                else m.addEvent (juce::MidiMessage::controllerEvent (1, 60 + a, 10), 0);
+                block (p, m);
+            }
+            p.instrument.learnTarget = Instrument::kLoopTarget + kLoopSize;
+            m.clear();
+            m.addEvent (juce::MidiMessage::controllerEvent (1, 70, 10), 0);
+            block (p, m);
+            pump (200);
+            const auto x = xmlOf (p);
+            const juce::String want = "c60=loop.capture c62=loop.mark c63=loop.next c64=loop.clear c70=loop.size n72=loop.play";
+            check (x->getStringAttribute ("midiTargets") == want && ! x->hasAttribute ("midiMap"),
+                   "LI-08 MIDI learn on the five actions (PLAY by a note) and on SIZE: saved by their IDs, not in format 1 (midiTargets=\"" + x->getStringAttribute ("midiTargets") + "\")");
+            WildbandProcessor q;
+            restoreXml (q, *x);
+            bool back = q.instrument.noteMap[72].load() == Instrument::kLoopActionTarget + kLoopPlay && q.instrument.ccMap[70].load() == Instrument::kLoopTarget + kLoopSize;
+            for (int a = 0; a < kNumLoopActions; ++a) if (a != kLoopPlay) back = back && q.instrument.ccMap[(size_t) (60 + a)].load() == Instrument::kLoopActionTarget + a;
+            check (back, "LI-08 they come back with the state");
+            const auto before = koruptKnobs (q);
+            blocks (q, 2);
+            m.clear();
+            m.addEvent (juce::MidiMessage::controllerEvent (1, 60, 0), 0);
+            m.addEvent (juce::MidiMessage::controllerEvent (1, 60, 127), 1);
+            m.addEvent (juce::MidiMessage::controllerEvent (1, 70, 127), 2);
+            block (q, m);
+            blocks (q, 2);
+            pump (200);
+            check (state (q) == loop::State::capturing && juce::exactlyEqual (q.instrument.loopKnobs[kLoopSize].load(), 1.0f) && juce::exactlyEqual (q.loopParameter (kLoopSize).get(), 1.0f) && koruptKnobs (q) == before,
+                   "LI-08 a mapped CAPTURE captures; CC 70 at 127 moves SIZE to 1, its host parameter follows, and KORUPT's five are untouched (" + koruptKnobs (q) + ")");
+            m.clear();
+            m.addEvent (juce::MidiMessage::controllerEvent (1, 60, 0), 0);
+            m.addEvent (juce::MidiMessage::controllerEvent (1, 60, 127), 1);
+            block (q, m);
+            blocks (q, 2);
+            const bool plays = state (q) == loop::State::playing;
+            m.clear();
+            m.addEvent (juce::MidiMessage::noteOn (1, 72, (juce::uint8) 100), 0);
+            block (q, m);
+            blocks (q, 4);
+            check (plays && state (q) == loop::State::stopped, "LI-08 a mapped CAPTURE ends the capture, which plays; the note mapped to PLAY stops it");
+            WildbandProcessor r, blank;
+            auto y = xmlOf (blank);
+            y->setAttribute ("midiTargets", "n61=loop.level n62=loop.capture c63=loop.nothing c64=LOOP.MARK");
+            restoreXml (r, *y);
+            int others = 0;
+            for (int n = 0; n < 128; ++n) others += r.instrument.ccMap[(size_t) n].load() >= 0 || (n != 62 && r.instrument.noteMap[(size_t) n].load() >= 0);
+            check (r.instrument.noteMap[62].load() == Instrument::kLoopActionTarget + kLoopCapture && others == 0,
+                   "LI-08 a note on a LOOP knob, an unknown loop.* name and another spelling are skipped; a note on CAPTURE is restored (" + juce::String (others) + " others)");
+            // every target of before keeps its name and its number; LOOP's knobs, then its actions, follow
+            int changed = Instrument::kLoopTarget != 32 || Instrument::kLoopActionTarget != 37 || Instrument::kNumTargets != 42;
+            for (int t = Instrument::kKoruptTarget; t < Instrument::kKoruptTarget + kNumKoruptParams; ++t) changed += WildbandProcessor::targetName (t) != koruptParamIds[t - Instrument::kKoruptTarget];
+            for (int i = 0; i < kNumLoopParams; ++i) changed += WildbandProcessor::targetName (Instrument::kLoopTarget + i) != loopParamIds[i];
+            for (int a = 0; a < kNumLoopActions; ++a) changed += WildbandProcessor::targetName (Instrument::kLoopActionTarget + a) != loopActionIds[a] || ! Instrument::isAction (Instrument::kLoopActionTarget + a);
+            for (int i = 0; i < kNumLoopParams; ++i) changed += Instrument::isAction (Instrument::kLoopTarget + i);
+            check (changed == 0, "LI-08 the 32 targets of before keep their numbers; LOOP's five knobs (32 to 36) and five actions (37 to 41, actions) follow as loop.* (" + juce::String (changed) + " changed)");
         }
     }
     std::printf ("%d checks, %d failed\n", checks, failures);
