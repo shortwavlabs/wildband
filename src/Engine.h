@@ -384,30 +384,16 @@ public:
             if (tick-- <= 0) { tick = kControlInterval - 1; updateTargets (c); keepVoices (c); }
             smooth();
 
-            // The voice, as its modules and its own stages (docs/p2/ROUTING.md, section 2): the same statements in the same
-            // order as before, so that with no cable it is the P1 instrument sample for sample (RT-01)
+            // The voice, as its modules and its own stages (docs/p2/ROUTING.md, section 2), one step at a time: the P1
+            // instrument's statements in its order, sample for sample (RT-01). The steps run in the voice's order, which is the
+            // default patch's: a plan's own order waits for the modules to read their inputs from the patch (section 10),
+            // as until then a reordered step would read the voice's path before it is written. ROOM's clock runs once a
+            // sample, before and after, wherever its three are (RD15). The master comes last, where no patch reaches it.
             Frame f;
-            radioNode (f, radioL[s], radioR[s]);
-            localNode (f, local[s]);
-            voiceIn (f);
-            loopNode (f);
-            koruptNode (f);
-            voiceKorupt (f);
-            dissolveNode (f);
-            referenceNode (f);
-            ringsNode (f);
-            voiceWait (f);
-            voiceAfter (f);
-            if (spaceRunning)
-            {
-                roomSection.begin();
-                f.pl = f.vl; f.pr = f.vr;
-                roomSection.filter (f.pl, f.pr);
-                roomSection.delay (f.pl, f.pr);
-                roomSection.reverb (f.pl, f.pr);
-                roomSection.end();
-            }
-            voiceOut (f);
+            const bool room = spaceRunning;
+            if (room) roomSection.begin();
+            for (int step = 0; step < kNumSteps; ++step) run (step, f, radioL[s], radioR[s], local[s]);
+            if (room) roomSection.end();      // (after VOICE OUT, which may have cleared it: nothing of a clear is left for end())
             master (f, outL[s], outR[s]);
             bad = bad || ! std::isfinite (outL[s]) || ! std::isfinite (outR[s]);
             peak = std::max (peak, std::max (std::abs (outL[s]), std::abs (outR[s])));
@@ -650,6 +636,29 @@ private:
             f.r = (now.dry * now.xr + (1.0f - now.dry) * (1.0f - now.mix) * now.xr + now.mix * f.vr);
         }
     }
+    /** One step of the plan. Until the modules' ports are wired (ROUTING.md, section 10), LOOP and DISSOLVE carry their places
+        with them, and MIC and the mixer have nothing of their own */
+    void run (int step, Frame& f, float inL, float inR, float loc) noexcept
+    {
+        switch (step)
+        {
+            case kStepRadio:        radioNode (f, inL, inR); break;
+            case kStepLocal:        localNode (f, loc); break;
+            case kStepVoiceIn:      voiceIn (f); break;
+            case kStepLoop:         loopNode (f); break;
+            case kStepKorupt:       koruptNode (f); break;
+            case kStepVoiceKorupt:  voiceKorupt (f); break;
+            case kStepDissolve:     dissolveNode (f); break;
+            case kStepReference:    referenceNode (f); break;
+            case kStepRings:        ringsNode (f); break;
+            case kStepVoiceWet:     voiceWait (f); voiceAfter (f); break;
+            case kStepFilter:       if (spaceRunning) { f.pl = f.vl; f.pr = f.vr; roomSection.filter (f.pl, f.pr); } break;
+            case kStepDelay:        if (spaceRunning) roomSection.delay (f.pl, f.pr); break;
+            case kStepReverb:       if (spaceRunning) roomSection.reverb (f.pl, f.pr); break;
+            case kStepVoiceOut:     voiceOut (f); break;
+            default:                break;
+        }
+    }
     /** The master: LEVEL (RD4), then the ceiling */
     void master (Frame& f, float& outL, float& outR) noexcept
     {
@@ -722,17 +731,19 @@ private:
         staticT = staticMuted ? 0.0f : gapIn * pt[kStatic] * clamp01 (2.0f - gapSeconds * 0.25f);
 
         // ---- the patch: each input reads the output plugged into it, scaled by that cable's signed depth, or nothing.
-        // The plan comes from another thread, so every index and depth is checked here.
+        // The plan comes from another thread, so it is checked here, where it is adopted: one that is not valid leaves the
+        // plan of before (A1). Every depth is checked too.
         // (KORUPT's three, LOCK, TRACKING and GLITCH, read 0 until its ports are built: docs/p2/ROUTING.md, section 10)
+        if (c.plan.valid()) live = c.plan;
         const float cv[kNumCvOuts] = { radioLevel(), radioActivity(), clamp01 (c.room.level), clamp01 (c.room.activity), clamp01 (c.room.brightness) };
-        srcT[0] = c.plan.has (kResAudioIn, kRadioAudioOut) ? 1.0f : 0.0f;
-        srcT[1] = c.plan.has (kResAudioIn, kLocalAudioOut) ? 1.0f : 0.0f;
+        srcT[0] = live.has (kResAudioIn, kRadioAudioOut) ? 1.0f : 0.0f;
+        srcT[1] = live.has (kResAudioIn, kLocalAudioOut) ? 1.0f : 0.0f;
         for (int in = kResPitchIn; in < kCvInputsEnd; ++in)
         {
-            const int from = c.plan.sourceOf (in);
+            const int from = live.sourceOf (in);
             const bool plugged = from >= kFirstCvOut && from < kFirstInput;
             auto& m = mod[(size_t) (in - kFirstInput)];
-            const float depth = plugged ? validDepth (c.plan.depthOf (in)) : 0.0f;
+            const float depth = plugged ? validDepth (live.depthOf (in)) : 0.0f;
             m += aMod * (depth * (plugged ? cv[from - kFirstCvOut] : 0.0f) - m);     // signed; glides when a cable or its depth moves
             if (in == kResExciteIn)
             {
@@ -944,6 +955,7 @@ private:
     static constexpr double kSpaceFadeSeconds = 0.02;
     float spaceW = 0, spaceT = 0, spaceStep = 0;
     bool spaceRunning = false;
+    RoutingPlan live = RoutingPlan::fromGraph (Graph::defaultPatch());      // the plan in use: the last valid one adopted
     int lastSpaceClear = 0;
     korupt::Channel korupt;       // KORUPT (docs/p1/KORUPT.md)
     float koruptW = 0, koruptT = 0, koruptStep = 0, koruptGain = 1.0f, koruptNow[kNumKoruptParams] = {}, koruptTo[kNumKoruptParams] = {};

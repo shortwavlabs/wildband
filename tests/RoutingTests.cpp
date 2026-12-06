@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <algorithm>
+#include <chrono>
 #include <cstring>
 #include <random>
 #include <string>
@@ -422,14 +423,90 @@ static void planRules()
     check (needless == 0 && sus > 0, "A1 every suspension needed: each suspended normal or place would close a loop (" + std::to_string (sus) + " suspensions, " + std::to_string (needless) + " needless)");
 }
 
+// ---- A1 at the engine: a plan is checked where it is adopted, and one that is not valid leaves the engine on the plan it had
+static void renderPlan (const RoutingPlan& plan, Buf& outL, Buf& outR)
+{
+    const double fs = 48000.0;
+    const size_t n = (size_t) fs;
+    Buf radio (n), local (n);
+    outL.assign (n, 0.0f); outR.assign (n, 0.0f);
+    TestSource broadcast, test;
+    broadcast.prepare (fs * 0.73); test.prepare (fs);
+    for (size_t i = 0; i < n; ++i) { radio[i] = 1.6f * broadcast.next(); local[i] = test.next(); }
+    Engine e;
+    e.prepare (fs);
+    Controls c;
+    for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+    c.plan = plan;
+    for (size_t s = 0; s < n; s += kBlock)
+        e.process (radio.data() + s, radio.data() + s, local.data() + s, outL.data() + s, outR.data() + s, (int) std::min<size_t> (kBlock, n - s), c);
+}
+
+static void adoption()
+{
+    std::printf ("A1 at the engine: the plan checked where it is adopted\n");
+    Buf l0, r0, l1, r1, l2, r2;
+    renderPlan (RoutingPlan::fromGraph (Graph::defaultPatch()), l0, r0);
+    auto local = RoutingPlan::fromGraph (swapped());                      // LOCAL into the resonator: valid, and heard
+    renderPlan (local, l1, r1);
+    auto broken = local;
+    broken.order[1] = broken.order[0];                                    // the same patch, with a step twice and one never
+    renderPlan (broken, l2, r2);
+    check (digest (l1, r1) != digest (l0, r0), "A1 a valid plan is heard: LOCAL into the resonator changes the output");
+    check (! broken.valid() && digest (l2, r2) == digest (l0, r0), "A1 a plan that is not valid is refused: the engine stays on the plan it had");
+}
+
+// ---- RT-13's pilot (A4): the full voice, every module running, timed offline at 96 kHz / 32. Not RP-16 (a device sweep
+// at the candidate): it measures what the routing's framework adds, run before and after each change to it.
+static void cost()
+{
+    std::printf ("RT-13 pilot: the full voice at 96 kHz / 32 (KORUPT on, ROOM on, LOOP playing at its knobs at 1, DISSOLVE half and half), best of 3\n");
+    const double fs = 96000.0, period = 32.0 / fs * 1.0e6;
+    for (int model = 0; model < 3; ++model)
+    {
+        double bestMean = 1.0e30, bestWorst = 1.0e30;
+        for (int run = 0; run < 3; ++run)
+        {
+            const size_t n = (size_t) (fs * 12.0);
+            Buf radio (n), outL (n), outR (n);
+            TestSource broadcast;
+            broadcast.prepare (fs * 0.73);
+            for (auto& x : radio) x = 1.6f * broadcast.next();
+            Engine e;
+            e.prepare (fs);
+            Controls c;
+            for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+            c.model = model; c.dissolve = Controls::kPlayedDissolve; c.strum = Controls::kPlayedStrum; c.stereo = Controls::kPlayedStereo;
+            c.strikeResponse = Controls::kPlayedStrikeResponse; c.space = 1; c.korupt = 1;
+            double total = 0.0, worst = 0.0;
+            int blocks = 0;
+            for (size_t s = 0; s + 32 <= n; s += 32)
+            {
+                const double t = (double) s / fs;
+                if (t <= 0.0 && s == 0) ++c.la[kLoopCapture];
+                if (s == (size_t) (2.0 * fs) / 32 * 32) { ++c.la[kLoopCapture]; for (auto& v : c.lp) v = 1.0f; }      // 2 s captured, then played at its knobs at 1
+                const auto a = std::chrono::steady_clock::now();
+                e.process (radio.data() + s, radio.data() + s, radio.data() + s, outL.data() + s, outR.data() + s, 32, c);
+                const double us = std::chrono::duration<double, std::micro> (std::chrono::steady_clock::now() - a).count();
+                if (t >= 2.5) { total += us; worst = std::max (worst, us); ++blocks; }
+            }
+            bestMean = std::min (bestMean, total / blocks);
+            bestWorst = std::min (bestWorst, worst);
+        }
+        std::printf ("  model %d: mean %.2f us per block (%.1f %% of the %.0f us period), worst %.1f us (%.1f %%)\n", model, bestMean, 100.0 * bestMean / period, period, bestWorst, 100.0 * bestWorst / period);
+    }
+}
+
 int main (int argc, char** argv)
 {
     const bool print = argc > 1 && std::string (argv[1]) == "--print-digests";
+    if (argc > 1 && std::string (argv[1]) == "--cost") { cost(); return 0; }
     std::printf ("P2's routing, docs/p2/ROUTING.md\n");
     oracle (print);
     if (print) return 0;
     graphRules();
     planRules();
+    adoption();
     std::printf ("%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;
 }

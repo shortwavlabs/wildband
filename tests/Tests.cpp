@@ -49,11 +49,14 @@ Buf run (Engine& e, const Buf& x, const Controls& c, int block)
 /** A plan nobody would build: arbitrary sources and depths, including NaN, infinity and huge values. */
 RoutingPlan garbagePlan (std::mt19937& rng)
 {
-    RoutingPlan p;
+    // Half with garbage sources, which the engine refuses whole (A1); half the default patch's with garbage depths, which
+    // it adopts, so that every depth is checked where it is read
+    RoutingPlan p = RoutingPlan::fromGraph (Graph::defaultPatch());
+    const bool sources = rng() % 2 == 0;
     static const float nasty[] = { std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity(), -std::numeric_limits<float>::infinity(), 1.0e30f, -1.0e30f, -1.0f, 1.0f, 0.0f };
     for (int i = 0; i < kNumInputs; ++i)
     {
-        for (auto& s : p.source[i]) s = (int8_t) (rng() & 0xff);
+        if (sources) for (auto& s : p.source[i]) s = (int8_t) (rng() & 0xff);
         p.depth[i] = rng() % 3 == 0 ? nasty[rng() % 8] : (float) (rng() % 4001) / 1000.0f - 2.0f;
     }
     return p;
