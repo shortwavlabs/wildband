@@ -322,7 +322,7 @@ void RoomSection::reverb (float in, float& l, float& r) noexcept
     else if (v.heard > 0) --v.heard;
 }
 
-void RoomSection::process (float& l, float& r) noexcept
+void RoomSection::begin() noexcept
 {
     if (tick-- <= 0)
     {
@@ -332,8 +332,13 @@ void RoomSection::process (float& l, float& r) noexcept
         coefficients (false);
     }
     for (Ramp* p : { &wow[0], &wow[1], &lenA, &lenB, &lenC, &mixDry, &mixWet, &revDry, &revWet, &sizeScale, &modL, &modR }) p->next();
+    // the delay's and the reverb's loops hear their input faded in after they were cleared
+    inNow = inGain;
+    if (inGain < 1.0f) inGain = std::min (1.0f, inGain + clearStep);
+}
 
-    // ---- FILTER
+void RoomSection::filter (float& l, float& r) noexcept
+{
     float x[2] = { std::isfinite (l) ? clampf (l, -4.0f, 4.0f) : 0.0f, std::isfinite (r) ? clampf (r, -4.0f, 4.0f) : 0.0f };
     for (int c = 0; c < 2; ++c)
     {
@@ -342,10 +347,12 @@ void RoomSection::process (float& l, float& r) noexcept
         svf2[c] = flush (2.0f * v2 - svf2[c]);
         x[c] = v2 * resGain;
     }
+    l = x[0]; r = x[1];
+}
 
-    // ---- DELAY, then REVERB; their loops hear their input faded in after they were cleared
-    const float in = inGain;
-    if (inGain < 1.0f) inGain = std::min (1.0f, inGain + clearStep);
+void RoomSection::delay (float& l, float& r) noexcept
+{
+    const float in = inNow, x[2] = { l, r };
     float d[2];
     for (int c = 0; c < 2; ++c)
     {
@@ -353,11 +360,20 @@ void RoomSection::process (float& l, float& r) noexcept
         d[c] = mixDry.v * x[c] + mixWet.v * clearGain * wet;
         gate[c] = tape[c].gate;
     }
+    l = d[0]; r = d[1];
+}
+
+void RoomSection::reverb (float& l, float& r) noexcept
+{
+    const float in = inNow, d[2] = { l, r };
     float rl, rr;
     reverb (in * 0.5f * (d[0] + d[1]), rl, rr);
     l = revDry.v * d[0] + revWet.v * clearGain * rl;
     r = revDry.v * d[1] + revWet.v * clearGain * rr;
+}
 
+void RoomSection::end() noexcept
+{
     // ---- CLEAR: the wet parts fade out, then the delay's and the reverb's memory is gone
     if (clearing)
     {

@@ -142,7 +142,14 @@ public:
     void set (const float* controls) noexcept;
     /** The smoothed controls jump to their targets (a new instance's first block). */
     void snap() noexcept;
-    void process (float& l, float& r) noexcept;
+    void process (float& l, float& r) noexcept { begin(); filter (l, r); delay (l, r); reverb (l, r); end(); }
+    /** The three processors apart (docs/p2/ROUTING.md, RD15), on one control clock and one CLEAR. Each sample: begin() once,
+        then any of filter, delay and reverb, each on its own input, then end(). In this order, chained, they are process(). */
+    void begin() noexcept;
+    void filter (float& l, float& r) noexcept;
+    void delay (float& l, float& r) noexcept;
+    void reverb (float& l, float& r) noexcept;
+    void end() noexcept;
     size_t memoryBytes() const noexcept;
 
 private:
@@ -156,7 +163,7 @@ private:
     space::Reverb room;
     float svf1[2] = {}, svf2[2] = {};
     int tick = 0;
-    float clearGain = 1.0f, inGain = 0.0f;      // CLEAR's fade of the wet parts; what the loops hear after they were cleared
+    float clearGain = 1.0f, inGain = 0.0f, inNow = 0.0f;      // CLEAR's fade of the wet parts; what the loops hear after they were cleared (this sample's: inNow)
     bool clearing = false;
 
     // ---- control rate (coefficients), and what is ramped across each control interval
