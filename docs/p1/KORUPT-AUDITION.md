@@ -18,6 +18,7 @@
 - **RP-21:** every failure stays recorded, with unchanged thresholds and qualification requirements.
 - **Kept, with their evidence:** both sealed candidates, `auditions/p1-korupt` and `auditions/p1-korupt-2`.
 - **Next: LOOP.** It is not blocked on the deferred P2 decisions or on pending host qualification; those requirements stay open.
+- **Confirmed (2026-12-06, in LOOP's audition of `auditions/p1-loop`):** KORUPT works as expected; its musical acceptance is confirmed ([KORUPT.md](KORUPT.md) §12).
 
 ## The refinement candidate, `auditions/p1-korupt-2` (2026-12-05)
 
