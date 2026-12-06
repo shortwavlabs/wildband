@@ -472,7 +472,7 @@ The worst case at 44.1 kHz is one setting: modal, note 72, impulses. At 88.2 and
 - LI-05, LI-06 and LI-08 (the plug-in check: 82; the state check: 76; settings: 101);
 - LI-09, both older candidates opening the new state: `p1-korupt-2`, 16 checks, and `46a5101`, 25.
 
-**Not run:** the depth and editor checks, because the screen was locked, so no mouse event reaches a window. LOOP's panel by mouse (LI-07) is still to be run from inside the candidate with the screen unlocked. The last mouse pass was on `5f857f0`'s build, before the candidate (editor 22 of 22, depth 33 of 33); since then `src/` changed only in `Loop.h`'s reel seam (the port's output unchanged: 0 of 45 612 000 samples differ) and the `--measure` sweep, neither of which touches the panel. auval runs on an installed AU only: the owner's step.
+**The mouse checks,** first left out because the screen was locked, were then run from inside the candidate with it unlocked: depth 33 of 33, and editor **22 of 22, LI-07 included**. LOOP's status says EMPTY; CAPTURE, PLAY, MARK, NEXT and CLEAR each press once by mouse; SPEED moves its host parameter; CAPTURE is MIDI-learned. The editor is 980 × 926. **Not run:** auval, which runs on an installed AU only: the owner's step.
 
 **The renders (LD5):** `renders/loop`, 30 files and their report, each pair matched within 0.1 LU, byte-identical to two scratch runs ([evidence](evidence/loop-ab-loudness.txt)).
 

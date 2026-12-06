@@ -79,3 +79,12 @@ Not run here:
     reaches a window and both would be inconclusive (KORUPT's record). LOOP's panel by mouse (LI-07) is to be run from inside
     the candidate with the screen unlocked.
     auval on the AU (RX-21) runs only on an installed AU: the owner's step (LOOP-AUDITION.md, section 3).
+
+Run afterwards from inside the candidate with the screen unlocked (IOConsoleLocked = false), caffeinate -d -i -u around each,
+2026-12-06; SHA256SUMS verified before and after:
+$ build/wildband_depth_check_artefacts/Release/wildband_depth_check.app/Contents/MacOS/wildband_depth_check   (03:41:50Z)
+33 checks, 0 failed
+$ tools/run_editor_check.sh build   (03:42:23Z)
+  pass  the editor is 980 x 926 (980 x 926, the standalone's, with LOOP's panel: LI-07)
+  pass  LI-07 LOOP's status says EMPTY; CAPTURE, PLAY, MARK, NEXT and CLEAR by mouse each press once (5); SPEED's knob moves its host parameter 0.750 to 0.990; in MIDI LEARN, CAPTURE is armed, not pressed, then CC 31 is mapped to it and shown ("CAPTURE cc31")
+22 checks, 0 failed
