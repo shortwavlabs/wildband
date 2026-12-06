@@ -141,6 +141,8 @@ Built and checked on `p1/loop-ui`, in the existing `build/`. Evidence: [loop-edi
 | LE-10 | **Pass.** LI-05 on the built AU and VST3, loaded from `build/` and not installed (`wildband_plugin_check`, 82 of 82). LI-08 passes in the state check. |
 | LE-11 | **LQ-04 re-run, within its record** (six runs, nothing else running). The plain loop costs 14.2 to 15.7 ns per sample (§8 of LOOP.md recorded 15.0 to 15.6). DENSITY 1 at 96 kHz costs 64.5 to 66.9 ns (recorded 63.7 to 66.4). The worst sample after MARK is 8.3 to 22.0 µs, against 12.8 to 22.5 µs in the second before it, where LOOP does nothing new: still the scheduler's noise. LQ-04 measures the loop alone. The engine's publishing (the overview and the snapshot) is measured by LP-14's sweep at the candidate, with the editor open. That waits for the candidate. |
 
+**Outside ctest** (after `235cf18`, every target rebuilt against it): the settings check passes 101 of 101, the panic check 209 of 209 in process and 60 of 60 hosted on the built bundles. No window size is saved, so settings from the 926-high build need no migration.
+
 **A harness fault, found and fixed in the harness.** At first LE-07 failed in the standalone with "no loop to edit". The check pressed CAPTURE right after a prepare, before any callback, and LP-04 does not count such a press. So the second press started a capture instead of ending it. The check now runs one callback first, as the engine tests' rig does. Nothing in the product changed.
 
 **Seen, not changed (a prototype):** the state line is drawn over the waveform's top-left corner.
