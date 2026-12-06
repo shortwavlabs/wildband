@@ -250,16 +250,135 @@ struct KoruptPanel final : juce::Component
     }
 };
 
-/** LOOP (docs/p1/LOOP.md, LI-07): its five actions, its five knobs and a status line. What an action does is the shell's
-    (`onAction`): a press, or MIDI LEARN's arming. CAPTURE and PLAY are lit while the loop captures or plays. */
+/** LOOP's waveform and splice editor (docs/p1/LOOP-EDITOR.md), a functional prototype: the captured waveform, the splices
+    with the current one lit, the playhead with its direction and speed, the grains; edits by mouse (LoopGestures), queued
+    for the audio thread. It reads the engine's snapshot and overview on the UI's timer (show). Never saved. */
+struct LoopWaveform final : juce::Component, juce::SettableTooltipClient
+{
+    LoopWaveform()
+    {
+        setTitle ("LOOP waveform");
+        setTooltip ("Click a splice: play it from its start. Double-click: add a marker there. Drag a marker: move it. "
+                    "Alt-click or right-click a marker: remove it. Never saved");
+    }
+    /** The UI's timer: the latest snapshot and overview. */
+    void show (Instrument& in)
+    {
+        target = &in;
+        view = in.engine.loopView.read();
+        emptied = in.engine.loopEmptied.load();
+        bins = view.capacity == 0 ? 0 : std::min ((size_t) Engine::kLoopBins, (view.used * (size_t) Engine::kLoopBins + view.capacity - 1) / view.capacity);
+        for (size_t b = 0; b < bins; ++b) peaks[b] = in.engine.loopOverview[b].load (std::memory_order_relaxed);
+        repaint();
+    }
+    void mouseDown (const juce::MouseEvent& e) override { send (gestures.down (view, map(), e.position.x, e.mods.isPopupMenu() || e.mods.isAltDown())); }
+    void mouseDrag (const juce::MouseEvent& e) override { gestures.drag (e.position.x); repaint(); }
+    void mouseUp (const juce::MouseEvent& e) override { send (gestures.up (view, map(), e.position.x, e.getNumberOfClicks())); repaint(); }
+    void mouseDoubleClick (const juce::MouseEvent& e) override { send (gestures.doubleClick (view, map(), e.position.x)); }
+
+    void paint (juce::Graphics& g) override
+    {
+        const auto area = plot();
+        g.setColour (kBack);
+        g.fillRoundedRectangle (getLocalBounds().toFloat(), 4.0f);
+        const auto state = (loop::State) view.state;
+        g.setFont (juce::FontOptions (11.0f, juce::Font::bold));
+        if (view.used == 0)
+        {
+            g.setColour (kText.withAlpha (0.5f));
+            g.drawText (emptied ? "EMPTY: the sample rate changed" : "EMPTY: CAPTURE records up to 8 s", area, juce::Justification::centred);
+            return;
+        }
+        const LoopMap m = map();
+        const float top = area.getY(), h = area.getHeight(), mid = area.getCentreY();
+        for (int i = 0; i < view.count; ++i)      // the splices, alternately shaded; the current one lit
+        {
+            const float a = m.x ((double) view.starts[i]), b = m.x ((double) view.starts[i + 1]);
+            const bool current = i == view.current && state != loop::State::capturing;
+            g.setColour (current ? kLoop.withAlpha (0.22f) : kPanel.brighter (i % 2 == 0 ? 0.12f : 0.25f));
+            g.fillRect (juce::Rectangle<float>::leftTopRightBottom (a, top, b, top + h));
+        }
+        float loudest = 0.05f;      // the waveform, scaled to the loop's peak
+        for (size_t b = 0; b < bins; ++b) loudest = std::max (loudest, peaks[b]);
+        g.setColour (kLoop.withAlpha (0.85f));
+        const size_t k = (size_t) Engine::kLoopBins;
+        for (int px = 0; px < (int) area.getWidth(); ++px)
+        {
+            const float x = area.getX() + (float) px;
+            const size_t f0 = m.frame (x), f1 = std::max (f0 + 1, m.frame (x + 1.0f));
+            if (f0 >= view.used) break;
+            float p = 0.0f;
+            for (size_t b = f0 * k / view.capacity; b <= (f1 - 1) * k / view.capacity && b < bins; ++b) p = std::max (p, peaks[b]);
+            const float y = 0.5f * h * std::min (1.0f, p / loudest);
+            g.drawVerticalLine ((int) x, mid - y, mid + y + 1.0f);
+        }
+        for (int i = 1; i < view.count; ++i)      // the markers; the current splice's brighter
+        {
+            const bool edge = (i == view.current || i == view.current + 1) && state != loop::State::capturing;
+            g.setColour (edge ? kText : kText.withAlpha (0.45f));
+            g.fillRect (juce::Rectangle<float> (m.x ((double) view.starts[i]) - (edge ? 1.0f : 0.5f), top, edge ? 2.0f : 1.0f, h));
+        }
+        if (gestures.dragX() >= 0.0f)      // a marker on its way
+        {
+            const float x = juce::jlimit (area.getX(), area.getRight(), gestures.dragX()), dash[] = { 4.0f, 3.0f };
+            g.setColour (juce::Colours::white);
+            g.drawDashedLine ({ x, top, x, top + h }, dash, 2, 1.5f);
+        }
+        juce::String text = state == loop::State::capturing ? "CAPTURING" : state == loop::State::playing ? "PLAYING" : "STOPPED";
+        if (state != loop::State::capturing)
+        {
+            const float x = m.x (view.playhead);      // the playhead, its direction and speed
+            g.setColour (juce::Colour (0xffEF4444).withAlpha (state == loop::State::playing ? 1.0f : 0.4f));
+            g.fillRect (juce::Rectangle<float> (x - 1.0f, top, 2.0f, h));
+            juce::Path arrow;
+            if (view.ratio > 0.0f) arrow.addTriangle (x + 2.0f, top, x + 2.0f, top + 10.0f, x + 9.0f, top + 5.0f);
+            else if (view.ratio < 0.0f) arrow.addTriangle (x - 2.0f, top, x - 2.0f, top + 10.0f, x - 9.0f, top + 5.0f);
+            g.fillPath (arrow);
+            text << "   " << (view.ratio > 0.0f ? "forward x" + juce::String (view.ratio, 2) : view.ratio < 0.0f ? "reverse x" + juce::String (-view.ratio, 2) : juce::String ("speed 0: silent"));
+            if (view.plain) text << "   PLAIN";
+            else
+            {
+                text << "   GRAINS " << view.voices;
+                g.setColour (kOrange);
+                for (int i = 0; i < loop::Loop::kVoices; ++i)      // each grain: a tick as high as its window
+                    if (view.window[i] > 0.0f)
+                        g.fillRect (juce::Rectangle<float> (m.x (view.grain[i]) - 1.0f, top + h * (1.0f - view.window[i]), 2.0f, h * view.window[i]));
+            }
+        }
+        g.setColour (kText);
+        g.drawText (text, area.reduced (4.0f, 1.0f), juce::Justification::topLeft);
+    }
+
+private:
+    juce::Rectangle<float> plot() const { return getLocalBounds().toFloat().reduced (4.0f, 3.0f); }
+    /** During a capture across the reel's capacity, so it fills from the left; otherwise across the loop. */
+    LoopMap map() const
+    {
+        const auto area = plot();
+        return { area.getX(), area.getWidth(), view.state == (int) loop::State::capturing ? view.capacity : view.used };
+    }
+    void send (const std::optional<loop::Edit>& e) { if (e && target != nullptr) target->engine.editLoop (*e); }
+
+    Instrument* target = nullptr;
+    LoopView view;
+    LoopGestures gestures;
+    std::array<float, Engine::kLoopBins> peaks {};
+    size_t bins = 0;
+    bool emptied = false;
+};
+
+/** LOOP (docs/p1/LOOP.md, LI-07): its five actions, its five knobs, a status line and the waveform editor
+    (docs/p1/LOOP-EDITOR.md). What an action does is the shell's (`onAction`): a press, or MIDI LEARN's arming. CAPTURE and
+    PLAY are lit while the loop captures or plays. */
 struct LoopPanel final : juce::Component
 {
     std::array<juce::TextButton, kNumLoopActions> actions;
     std::array<juce::Slider, kNumLoopParams> knobs;
     std::array<juce::Label, kNumLoopParams> names;
     juce::Label status;
+    LoopWaveform waveform;
     std::function<void (int action)> onAction;
-    static constexpr int kHeight = 80;
+    static constexpr int kHeight = 168;      // 80, and the waveform's 88 (LE-D1)
 
     LoopPanel()
     {
@@ -294,6 +413,7 @@ struct LoopPanel final : juce::Component
         status.setFont (juce::FontOptions (12.0f));
         status.setText ("EMPTY", juce::dontSendNotification);
         addAndMakeVisible (status);
+        addAndMakeVisible (waveform);
     }
     /** A knob's name, with its controller or the LEARN prompt under it, as the ten have. */
     void label (int i, int cc, bool waiting)
@@ -306,9 +426,10 @@ struct LoopPanel final : juce::Component
     {
         actions[(size_t) a].setButtonText (juce::String (loopActionNames[a]) + (waiting ? " ?" : cc >= 0 ? " cc" + juce::String (cc) : note >= 0 ? " n" + juce::String (note) : ""));
     }
-    /** What LOOP is doing now (the engine's status). */
-    void show (const Instrument& in)
+    /** What LOOP is doing now (the engine's status and snapshot). */
+    void show (Instrument& in)
     {
+        waveform.show (in);
         const auto& e = in.engine;
         const auto state = (loop::State) e.loopState.load();
         const juce::String splice = "  splice " + juce::String (e.loopSplice.load()) + " of " + juce::String (e.loopSplices.load());
@@ -335,6 +456,8 @@ struct LoopPanel final : juce::Component
     void resized() override
     {
         auto area = getLocalBounds().reduced (8, 6);
+        waveform.setBounds (area.removeFromBottom (82));
+        area.removeFromBottom (6);
         auto side = area.removeFromLeft (84);
         actions[kLoopCapture].setBounds (side.removeFromTop (side.getHeight() / 2).reduced (0, 3));
         actions[kLoopPlay].setBounds (side.reduced (0, 3));

@@ -10,6 +10,8 @@
 // fixed array; every wrap in O(1) with the loop's own result. Floating-point contraction is off in this file, so that as
 // written the port equals the original sample for sample (LQ-01). The corrections (C1, M1, N1 to N4) are switches, all off by
 // default: off is as written; Corrections::all() is what the candidate plays.
+// Added (2026-12-06, docs/p1/LOOP-EDITOR.md): the editor's operations (Edit, the splice list's revision, Splices' indexOf to
+// apply, LoopT's edit and busy), WILDBAND's own, under this file's licence. Bookkeeping on the splice list, not DSP.
 #pragma once
 
 #include <algorithm>
@@ -181,6 +183,15 @@ struct Splice
     bool valid() const noexcept { return end > start; }
 };
 
+/** An editor operation (docs/p1/LOOP-EDITOR.md, WILDBAND's own): by frame, for one revision of the splice list. */
+struct Edit
+{
+    enum Op : int { add, remove, move, select };
+    Op op = add;
+    size_t frame = 0, to = 0;
+    uint32_t revision = 0;
+};
+
 /** S2: the original's splice list, at most kMax in a fixed array. Only what WILDBAND drives: a capture's first splice, MARK
     and NEXT. */
 class Splices
@@ -188,11 +199,13 @@ class Splices
 public:
     static constexpr int kMax = 16;
 
-    void clear() noexcept { count_ = 0; current_ = 0; }
+    void clear() noexcept { count_ = 0; current_ = 0; ++revision_; }
     int count() const noexcept { return count_; }
     int current() const noexcept { return current_; }
     const Splice* at (int i) const noexcept { return i < 0 || i >= count_ ? nullptr : &s_[(size_t) i]; }
     const Splice* currentSplice() const noexcept { return at (current_); }
+    /** Advances on every change of the list (not of the current splice): the editor's edits are for one revision. */
+    uint32_t revision() const noexcept { return revision_; }
 
     /** MARK: splits the splice strictly containing frame. Refused on a boundary, outside every splice and at kMax. */
     bool addMarker (size_t frame) noexcept
@@ -213,6 +226,7 @@ public:
         s_[(size_t) at + 1] = { frame, s_[(size_t) at].end };
         s_[(size_t) at].end = frame;
         ++count_;
+        ++revision_;
         return true;
     }
 
@@ -227,6 +241,7 @@ public:
     {
         if (count_ != 0)
             s_[(size_t) count_ - 1].end = end;
+        ++revision_;
     }
 
     bool addAtEnd (size_t start, size_t end) noexcept
@@ -234,12 +249,89 @@ public:
         if (count_ >= kMax || start >= end)
             return false;
         s_[(size_t) count_++] = { start, end };
+        ++revision_;
         return true;
+    }
+
+    // ---- The editor's operations (docs/p1/LOOP-EDITOR.md), WILDBAND's own
+    /** The splice containing frame, or -1. */
+    int indexOf (size_t frame) const noexcept
+    {
+        for (int i = 0; i < count_; ++i)
+            if (frame >= s_[(size_t) i].start && frame < s_[(size_t) i].end)
+                return i;
+        return -1;
+    }
+
+    /** The splice a marker at frame starts (the loop's start is no marker), or -1. */
+    int markerAt (size_t frame) const noexcept
+    {
+        for (int i = 1; i < count_; ++i)
+            if (s_[(size_t) i].start == frame)
+                return i;
+        return -1;
+    }
+
+    /** The first splice an edit changes (a marker's: the one before it), or -1 if the list refuses it. */
+    int target (const Edit& e) const noexcept
+    {
+        switch (e.op)
+        {
+            case Edit::add:
+            {
+                const int k = indexOf (e.frame);
+                return count_ < kMax && k >= 0 && e.frame > s_[(size_t) k].start ? k : -1;
+            }
+            case Edit::remove:
+            case Edit::move:
+            {
+                const int i = markerAt (e.frame);
+                return i > 0 ? i - 1 : -1;
+            }
+            case Edit::select:
+                return indexOf (e.frame);
+        }
+        return -1;
+    }
+
+    /** Carries out an edit the list accepts. The current splice stays the same one (a split of it: its first half, as with
+        MARK); select makes the edit's current. */
+    void apply (const Edit& e) noexcept
+    {
+        const int k = target (e);
+        if (k < 0)
+            return;
+        const size_t u = (size_t) k;
+        switch (e.op)
+        {
+            case Edit::add:
+                addMarker (e.frame);
+                if (k < current_)
+                    ++current_;
+                break;
+            case Edit::remove:
+                s_[u].end = s_[u + 1].end;
+                for (size_t i = u + 1; i + 1 < (size_t) count_; ++i)
+                    s_[i] = s_[i + 1];
+                --count_;
+                if (current_ > k)
+                    --current_;
+                ++revision_;
+                break;
+            case Edit::move:
+                s_[u].end = s_[u + 1].start = std::clamp (e.to, s_[u].start + 1, s_[u + 1].end - 1);
+                ++revision_;
+                break;
+            case Edit::select:
+                current_ = k;
+                break;
+        }
     }
 
 private:
     std::array<Splice, kMax> s_ {};
     int count_ = 0, current_ = 0;
+    uint32_t revision_ = 0;
 };
 
 /** The original's FastRandom. */
@@ -414,7 +506,7 @@ public:
         else if (pendingStop_)
         {
             pendingStop_ = false;
-            if (! pendingMark_ && ! pendingNext_ && ! pendingClear_)
+            if (! pendingMark_ && ! pendingNext_ && ! pendingClear_ && ! pendingEdit_)
                 fadeDir_ = 1;
         }
         else if (fadesGestures())
@@ -546,6 +638,70 @@ public:
     const ReelT& reel() const noexcept { return reel_; }
     double playhead() const noexcept { return lastAbsolute_; }
 
+    /** An editor operation (docs/p1/LOOP-EDITOR.md, WILDBAND's own: bookkeeping, not DSP; never saved). Refused while EMPTY,
+        CAPTURING or busy (one edit waits at a time), for another revision of the splice list, or where the list refuses it.
+        In plain mode while sounding, one that touches the current splice (and every select) acts after N3's fade, as MARK
+        and NEXT do there; otherwise at once, as they do. Select plays its splice from the start, as NEXT does; from STOPPED,
+        as PLAY does. */
+    bool edit (const Edit& e) noexcept
+    {
+        if (recording_ || reel_.used() == 0 || busy() || e.revision != splices_.revision())
+            return false;
+        const int k = splices_.target (e);
+        if (k < 0)
+            return false;
+        const int c = splices_.current();
+        const bool touches = e.op == Edit::select || k == c || (e.op != Edit::add && k + 1 == c);
+        if (touches && fadesGestures() && plainMode())
+        {
+            pendingEdit_ = true;
+            pending_ = e;
+            fadeDir_ = -1;
+            return true;
+        }
+        splices_.apply (e);
+        if (e.op == Edit::select)
+        {
+            if (! playing_)
+                restart();
+            else
+            {
+                retrigger (scan_);
+                if (const Splice* s = splices_.currentSplice())
+                    setAbsolutePosition ((double) s->start);
+                plainPos_ = 0.0;
+            }
+        }
+        return true;
+    }
+
+    // For the editor's display: as the last sample left them
+    float ratio() const noexcept { return speedState_.stopped ? 0.0f : speedState_.ratio; }      // signed; 0 in the dead zone
+    bool plain() const noexcept { return plainMode(); }
+    int grainVoices() const noexcept { return morph_.voices; }
+    /** Each grain's absolute position, as grains() reads it, and its window (0 when silent). */
+    void grainsView (double (&position)[kVoices], float (&window)[kVoices]) const noexcept
+    {
+        const Splice* s = splices_.currentSplice();
+        const size_t start = s != nullptr && s->valid() ? s->start : 0, end = s != nullptr && s->valid() ? std::min (s->end, reel_.used()) : reel_.used();
+        for (int i = 0; i < kVoices; ++i)
+        {
+            const Voice& v = voices_[(size_t) i];
+            position[i] = (double) start;
+            window[i] = 0.0f;
+            if (end <= start || ! v.active || i >= morph_.voices)
+                continue;
+            const double len = static_cast<double> (end - start);
+            const float gene = std::min (geneSize_, static_cast<float> (end - start));
+            const float slideOffset = slide_ * (static_cast<float> (end - start) - gene);
+            position[i] = static_cast<double> (start) + wrapRelative (slideOffset + v.position, len);
+            window[i] = hann (v.phase);
+        }
+    }
+
+    /** A gesture or an edit waits for N3's fade. */
+    bool busy() const noexcept { return pendingClear_ || pendingMark_ || pendingNext_ || pendingStop_ || pendingEdit_; }
+
 private:
     struct Voice
     {
@@ -622,7 +778,7 @@ private:
     {
         fade_ = fiveMs_;
         fadeDir_ = 0;
-        pendingClear_ = pendingMark_ = pendingNext_ = pendingStop_ = false;
+        pendingClear_ = pendingMark_ = pendingNext_ = pendingStop_ = pendingEdit_ = false;
     }
 
     void fade (float& l, float& r) noexcept
@@ -651,6 +807,8 @@ private:
             empty();
             return true;
         }
+        if (pendingEdit_)      // the editor's: it came before any gesture waiting with it
+            splices_.apply (pending_);
         if (pendingMark_)
             splices_.addMarker (markFrame_);
         if (pendingNext_)
@@ -663,7 +821,7 @@ private:
         const bool stop = pendingStop_;
         if (applyPending())
             return;
-        pendingMark_ = pendingNext_ = pendingStop_ = false;
+        pendingMark_ = pendingNext_ = pendingStop_ = pendingEdit_ = false;
         if (stop)
         {
             playing_ = false;
@@ -868,7 +1026,8 @@ private:
     double plainPos_ = 0.0;
     size_t fiveMs_ = 240, fade_ = 240, markFrame_ = 0;
     int fadeDir_ = 0;
-    bool pendingClear_ = false, pendingMark_ = false, pendingNext_ = false, pendingStop_ = false;
+    bool pendingClear_ = false, pendingMark_ = false, pendingNext_ = false, pendingStop_ = false, pendingEdit_ = false;
+    Edit pending_;
 };
 using Loop = LoopT<Reel>;
 

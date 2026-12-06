@@ -7,6 +7,7 @@
 // test server, so run it through tools/run_editor_check.sh.
 //   wildband_editor_check FOLDER          screenshots go there      (built with -fno-access-control: it reads the editor's members)
 #include "../src/Plugin.cpp"
+#include "LoopEditorCheck.h"
 
 #include <chrono>
 #include <cstdio>
@@ -126,7 +127,7 @@ int main (int argc, char** argv)
 
     // ---- UI-01: size, every control there, nothing on top of anything, and rendered
     std::printf ("UI-01 the interface\n");
-    check (e->getWidth() == 980 && e->getHeight() == 926, "the editor is " + juce::String (e->getWidth()) + " x " + juce::String (e->getHeight()) + " (980 x 926, the standalone's, with LOOP's panel: LI-07)");
+    check (e->getWidth() == 980 && e->getHeight() == 1014, "the editor is " + juce::String (e->getWidth()) + " x " + juce::String (e->getHeight()) + " (980 x 1014, the standalone's, with LOOP's editor: LE-D1)");
     std::vector<std::pair<juce::String, juce::Component*>> controls = {
         { "title", &e->title }, { "status", &e->status }, { "MODEL", &e->models }, { "PANIC", &e->panicButton }, { "LOCAL", &e->localButton }, { "DISSOLVE", &e->places }, { "FEEDBACK mode", &e->feedbackModes },
         { "DRIFT mode", &e->driftModes }, { "<", &e->nav[0] }, { "dial", &e->dialView }, { ">", &e->nav[1] }, { "RECEIVE", &e->receive }, { "RECEIVE LEARN", &e->receiveLearn },
@@ -296,6 +297,15 @@ int main (int argc, char** argv)
         check (empty && pressed == kNumLoopActions && std::abs (after - before) > 0.05f && armed && learnt,
                "LI-07 LOOP's status says EMPTY; CAPTURE, PLAY, MARK, NEXT and CLEAR by mouse each press once (" + juce::String (pressed) + "); SPEED's knob moves its host parameter " + juce::String (before, 3) + " to " + juce::String (after, 3)
                + "; in MIDI LEARN, CAPTURE is armed, not pressed, then CC 31 is mapped to it and shown (\"" + e->loop.actions[kLoopCapture].getButtonText() + "\")");
+    }
+    {   // LE-07 (docs/p1/LOOP-EDITOR.md): LOOP's waveform by mouse, the processor's own callbacks between the gestures
+        juce::AudioBuffer<float> b (2, 512);
+        juce::MidiBuffer none;
+        p.prepareToPlay (48000.0, 512);
+        const auto failed = loopEditorByMouse (mouse, *e, e->loop, p.instrument,
+                                               [&] (double s) { for (int i = 0; i <= (int) (s * 48000.0 / 512.0); ++i) { b.clear(); p.processBlock (b, none); } },
+                                               [&] (const char* name) { snap (*e, name); });
+        check (failed.isEmpty(), "LE-07 LOOP's waveform by mouse: a double-click adds a marker, a click selects a splice, a drag moves a marker, an alt-click removes it" + (failed.isEmpty() ? juce::String() : " (" + failed + ")"));
     }
     {
         mouse.click (mouse.at (e->learn));
