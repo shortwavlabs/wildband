@@ -367,6 +367,7 @@ public:
         refW = 0; tick = 0; ringPhase = refLfo = 0.0f; rFast = rSlow = 0.0f;
         mod = {};
         strikeSeen = strikeEase = strikePlugged = 0.0f;
+        wire = {};
         first = true;
     }
 
@@ -424,6 +425,8 @@ public:
     size_t roomMemoryBytes() const noexcept { return roomSection.memoryBytes(); }
     bool koruptRunning() const noexcept { return koruptRuns; }      // tests
     bool loopRunning() const noexcept { return loopRuns; }          // tests
+    /** An audio output's last sample, left (0) or right (1) (tests). */
+    float output (int port, int side) const noexcept { return port >= 0 && port < kFirstCvOut ? (side == 0 ? wire.l[port] : wire.r[port]) : 0.0f; }
     const loop::Loop& looper() const noexcept { return loop; }      // tests
     /** A restore (LI-06): LOOP empties (after its fade, if it sounds). A press counted before it is not a press (LP-04). Audio thread, before process. */
     void clearLoop() noexcept
@@ -460,6 +463,16 @@ private:
     static float sanitize (float x) noexcept { return std::isfinite (x) ? std::min (4.0f, std::max (-4.0f, x)) : 0.0f; }
     float radioLevel() const noexcept { return clamp01 ((20.0f * std::log10 (rSlow + 1.0e-6f) + 50.0f) / 40.0f); } // -50 .. -10 dBFS
     float radioActivity() const noexcept { return clamp01 ((rFast - rSlow) / (rSlow + 0.01f)); }
+
+    // ---- the patch's wires (A3, A9): each audio output's last sample, and the voice's points that are normals' sources, kept
+    // from one sample to the next, so that a read one sample late finds that point and not a later stage
+    struct Wire
+    {
+        float l[kFirstCvOut] {}, r[kFirstCvOut] {};
+        float inL = 0, inR = 0, loopL = 0, loopR = 0, koruptL = 0, koruptR = 0, exL = 0, exR = 0, wetL = 0, wetR = 0, outL = 0, outR = 0;
+    };
+    Wire wire;
+    void put (int output, float l, float r) noexcept { wire.l[output] = l; wire.r[output] = r; }
 
     // ---- the voice's steps, one sample each (docs/p2/ROUTING.md, section 2). What one step leaves the next.
     struct Waiting { float xl, xr, dl, dr, refL, refR, mix, level, engine, dry, reference, alone, after, trim, staging; Dissolve::Params dissolve; };      // on its way to the mix
@@ -501,6 +514,7 @@ private:
         hears it. While it is EMPTY or STOPPED (its fade ended), none of this runs (LI-01) */
     void loopNode (Frame& f) noexcept
     {
+        put (kLoopAudioOut, 0.0f, 0.0f);
         if (! loopRuns) return;
         for (int i = 0; i < kNumLoopParams; ++i) loopNow[i] += aParam * (loopTo[i] - loopNow[i]);
         setLoopKnobs();
@@ -509,18 +523,24 @@ private:
         float ll, lr;
         loop.process (f.xl, f.xr, ll, lr);
         if (loop.capturedFrames() > loopFolded) foldOverview();      // LOOP's editor: the overview, from the reel
-        if (heard) { f.xl += loopNow[kLoopLevel] * ll; f.xr += loopNow[kLoopLevel] * lr; }
+        if (heard) { f.xl += loopNow[kLoopLevel] * ll; f.xr += loopNow[kLoopLevel] * lr; put (kLoopAudioOut, loopNow[kLoopLevel] * ll, loopNow[kLoopLevel] * lr); }
         loopRuns = loop.capturing() || loop.sounding();
     }
     /** KORUPT, on that excitation: everything after hears it, DRY included (KR-02). Mono in, the same out on both channels */
     void koruptNode (Frame& f) noexcept
     {
+        for (const int o : { kKoruptMixedOut, kKoruptSquareOut, kKoruptOscillatorOut, kKoruptSubharmonicOut }) put (o, 0.0f, 0.0f);
         if (! koruptRuns) return;
         for (int i = 0; i < kNumKoruptParams; ++i) koruptNow[i] += aParam * (koruptTo[i] - koruptNow[i]);
         auto& kp = korupt.params;
         kp.level = koruptNow[kKoruptLevel]; kp.squareMix = koruptNow[kKoruptSquare]; kp.oscillatorMix = koruptNow[kKoruptOscillator];
         kp.subharmonicMix = koruptNow[kKoruptSubharmonic]; kp.rate = koruptNow[kKoruptRate];
-        koruptY = koruptGain * korupt.process (0.5f * (f.xl + f.xr)).mixed;
+        const auto out = korupt.process (0.5f * (f.xl + f.xr));
+        koruptY = koruptGain * out.mixed;
+        put (kKoruptMixedOut, koruptY, koruptY);                       // as the voice hears it; the three voices raw (RD13)
+        put (kKoruptSquareOut, out.square, out.square);
+        put (kKoruptOscillatorOut, out.oscillator, out.oscillator);
+        put (kKoruptSubharmonicOut, out.subharmonic, out.subharmonic);
     }
     /** KORUPT's place: its 20 ms fade (KR-03). Where it is off and has faded, none of this runs (KR-01) */
     void voiceKorupt (Frame& f) noexcept
@@ -636,26 +656,31 @@ private:
             f.r = (now.dry * now.xr + (1.0f - now.dry) * (1.0f - now.mix) * now.xr + now.mix * f.vr);
         }
     }
-    /** One step of the plan. Until the modules' ports are wired (ROUTING.md, section 10), LOOP and DISSOLVE carry their places
-        with them, and MIC and the mixer have nothing of their own */
+    /** One step of the plan. Until the modules read their inputs from the patch (ROUTING.md, section 10), LOOP and DISSOLVE
+        carry their places with them, and MIC and the mixer have nothing of their own. Each step writes its outputs every
+        sample, zeros where its module does not run (A3, A9) */
     void run (int step, Frame& f, float inL, float inR, float loc) noexcept
     {
         switch (step)
         {
-            case kStepRadio:        radioNode (f, inL, inR); break;
-            case kStepLocal:        localNode (f, loc); break;
-            case kStepVoiceIn:      voiceIn (f); break;
+            case kStepRadio:        radioNode (f, inL, inR); put (kRadioAudioOut, f.xl, f.xr); break;
+            case kStepLocal:        localNode (f, loc); put (kLocalAudioOut, f.loc, f.loc); break;
+            case kStepMic:          put (kRoomAudioOut, 0.0f, 0.0f); break;
+            case kStepVoiceIn:      voiceIn (f); wire.inL = f.xl; wire.inR = f.xr; break;
             case kStepLoop:         loopNode (f); break;
+            case kStepVoiceLoop:    wire.loopL = f.xl; wire.loopR = f.xr; break;
             case kStepKorupt:       koruptNode (f); break;
-            case kStepVoiceKorupt:  voiceKorupt (f); break;
-            case kStepDissolve:     dissolveNode (f); break;
+            case kStepVoiceKorupt:  voiceKorupt (f); wire.koruptL = f.xl; wire.koruptR = f.xr; break;
+            case kStepDissolve:     dissolveNode (f); put (kDissolveAudioOut, f.dl, f.dr); break;
+            case kStepVoiceDissolve: wire.exL = f.exL; wire.exR = f.exR; break;
             case kStepReference:    referenceNode (f); break;
-            case kStepRings:        ringsNode (f); break;
-            case kStepVoiceWet:     voiceWait (f); voiceAfter (f); break;
-            case kStepFilter:       if (spaceRunning) { f.pl = f.vl; f.pr = f.vr; roomSection.filter (f.pl, f.pr); } break;
-            case kStepDelay:        if (spaceRunning) roomSection.delay (f.pl, f.pr); break;
-            case kStepReverb:       if (spaceRunning) roomSection.reverb (f.pl, f.pr); break;
-            case kStepVoiceOut:     voiceOut (f); break;
+            case kStepRings:        ringsNode (f); put (kRingsOddOut, 0.5f * f.rl, 0.5f * f.rl); put (kRingsEvenOut, 0.5f * f.rr, 0.5f * f.rr); put (kRingsAudioOut, 0.5f * f.rl, 0.5f * f.rr); break;
+            case kStepVoiceWet:     voiceWait (f); voiceAfter (f); wire.wetL = f.vl; wire.wetR = f.vr; break;
+            case kStepFilter:       put (kFilterAudioOut, 0.0f, 0.0f); if (spaceRunning) { f.pl = f.vl; f.pr = f.vr; roomSection.filter (f.pl, f.pr); put (kFilterAudioOut, f.pl, f.pr); } break;
+            case kStepDelay:        put (kDelayAudioOut, 0.0f, 0.0f); if (spaceRunning) { roomSection.delay (f.pl, f.pr); put (kDelayAudioOut, f.pl, f.pr); } break;
+            case kStepReverb:       put (kReverbAudioOut, 0.0f, 0.0f); if (spaceRunning) { roomSection.reverb (f.pl, f.pr); put (kReverbAudioOut, f.pl, f.pr); } break;
+            case kStepVoiceOut:     voiceOut (f); wire.outL = f.l; wire.outR = f.r; put (kResAudioOut, f.l, f.r); break;
+            case kStepMixer:        put (kMixerMixOut, f.l, f.r); break;
             default:                break;
         }
     }
