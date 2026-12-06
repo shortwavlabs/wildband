@@ -755,6 +755,41 @@ static void cost()
     }
 }
 
+// ---- KORUPT's control outputs (RT-02): LOCK, TRACKING and GLITCH every sample, as its DSP gives them; the control
+// inputs read them at the control rate. A control cable from one wakes KORUPT as an audio cable does (A9)
+static void controlOuts()
+{
+    std::printf ("RT-02 KORUPT's control outputs\n");
+    const size_t n = 24000;
+    Buf s (n), zero (n);
+    TestSource a;
+    a.prepare (48000.0);
+    for (auto& x : s) x = a.next();
+    Setup x; x.radio = zero; x.local = s; x.korupt = 1;
+    x.g.connect (kLocalAudioOut, kKoruptAudioIn);
+    const auto o = probe (x, { kKoruptLockOut, kKoruptTrackingOut, kKoruptGlitchOut });
+    korupt::Channel ch;
+    ch.prepare (48000.0f);
+    ch.reset();
+    ch.corrections = korupt::Corrections::all();
+    ch.params.level = clamp01 (koruptParamDefaults[kKoruptLevel]); ch.params.squareMix = clamp01 (koruptParamDefaults[kKoruptSquare]);
+    ch.params.oscillatorMix = clamp01 (koruptParamDefaults[kKoruptOscillator]); ch.params.subharmonicMix = clamp01 (koruptParamDefaults[kKoruptSubharmonic]);
+    ch.params.rate = clamp01 (koruptParamDefaults[kKoruptRate]);
+    Buf lock (n), tracking (n), glitch (n);
+    for (size_t i = 0; i < n; ++i) { const auto r = ch.process (s[i]); lock[i] = r.lock; tracking[i] = r.tracking; glitch[i] = r.glitch; }
+    check (same (o[0], lock) && same (o[1], lock) && same (o[2], tracking) && same (o[3], tracking) && same (o[4], glitch) && same (o[5], glitch) && sounds (tracking) && sounds (glitch),
+           "RT-02 korupt.lock_out, tracking_out and glitch_out: every sample KORUPT's LOCK, TRACKING and GLITCH, as its DSP driven directly with the same signal");
+
+    Setup off; off.radio = s; off.local = zero;      // KORUPT off
+    const auto voice = probe (off, { kResAudioOut });
+    Setup y = off;
+    y.g.connect (kKoruptTrackingOut, kResPitchIn);
+    bool ran = true;
+    y.after = [&] (size_t i, const Engine& e) { if (i > 100) ran = ran && e.koruptRunning(); };
+    const auto p = probe (y, { kResAudioOut, kKoruptTrackingOut });
+    check (ran && sounds (p[2]) && ! same (p[0], voice[0]), "A9 KORUPT off, heard through a control cable into the resonator's PITCH: it runs, TRACKING moves, and the voice follows it");
+}
+
 // ---- RT-07: feedback. No loop but through LOOP's input, read one sample late (RD8); a place in the voice that would
 // close one is suspended (A1). Restores of a suspended place are RT-10's (step 7); here, its edits.
 static void feedback()
@@ -1001,6 +1036,7 @@ int main (int argc, char** argv)
     adoption();
     portsCarry();
     running();
+    controlOuts();
     feedback();
     repatching();
     std::printf ("%d checks, %d failed\n", checks, failures);

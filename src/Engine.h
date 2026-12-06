@@ -372,6 +372,7 @@ public:
         mod = {};
         strikeSeen = strikeEase = strikePlugged = 0.0f;
         wire = {};
+        std::fill (cvNow, cvNow + kNumCvOuts, 0.0f);
         live = next;                                         // nothing to fade: the plan waited for is adopted
         for (auto& g : gate) g = 1.0f;
         for (auto& g : gateT) g = 1.0f;
@@ -439,7 +440,11 @@ public:
     bool resonatorRunning() const noexcept { return ringsRunning; }
     bool placeSuspended (int place) const noexcept { return live.placeOff[place]; }  // tests
     /** An audio output's last sample, left (0) or right (1) (tests). */
-    float output (int port, int side) const noexcept { return port >= 0 && port < kFirstCvOut ? (side == 0 ? wire.l[port] : wire.r[port]) : 0.0f; }
+    float output (int port, int side) const noexcept
+    {
+        if (port >= 0 && port < kFirstCvOut) return side == 0 ? wire.l[port] : wire.r[port];
+        return port >= kFirstCvOut && port < kFirstInput ? cvNow[port - kFirstCvOut] : 0.0f;
+    }
     const loop::Loop& looper() const noexcept { return loop; }      // tests
     /** A restore (LI-06): LOOP empties (after its fade, if it sounds). A press counted before it is not a press (LP-04). Audio thread, before process. */
     void clearLoop() noexcept
@@ -485,6 +490,7 @@ private:
         float inL = 0, inR = 0, loopL = 0, loopR = 0, koruptL = 0, koruptR = 0, exL = 0, exR = 0, wetL = 0, wetR = 0, outL = 0, outR = 0;
     };
     Wire wire;
+    float cvNow[kNumCvOuts] {};      // the control outputs: the radio's and the room's at the control rate, KORUPT's every sample
     void put (int output, float l, float r) noexcept { wire.l[output] = l; wire.r[output] = r; }
 
     // ---- the voice's steps, one sample each (docs/p2/ROUTING.md, section 2). What one step leaves the next.
@@ -559,6 +565,7 @@ private:
     void koruptNode (Frame&) noexcept
     {
         for (const int o : { kKoruptMixedOut, kKoruptSquareOut, kKoruptOscillatorOut, kKoruptSubharmonicOut }) put (o, 0.0f, 0.0f);
+        for (const int o : { kKoruptLockOut, kKoruptTrackingOut, kKoruptGlitchOut }) cvNow[o - kFirstCvOut] = 0.0f;
         if (! koruptRuns) return;
         for (int i = 0; i < kNumKoruptParams; ++i) koruptNow[i] += aParam * (koruptTo[i] - koruptNow[i]);
         auto& kp = korupt.params;
@@ -572,6 +579,9 @@ private:
         put (kKoruptSquareOut, out.square, out.square);
         put (kKoruptOscillatorOut, out.oscillator, out.oscillator);
         put (kKoruptSubharmonicOut, out.subharmonic, out.subharmonic);
+        cvNow[kKoruptLockOut - kFirstCvOut] = out.lock;                   // read by the control inputs at the control rate
+        cvNow[kKoruptTrackingOut - kFirstCvOut] = out.tracking;
+        cvNow[kKoruptGlitchOut - kFirstCvOut] = out.glitch;
     }
     /** KORUPT's place: its 20 ms fade (KR-03). Where it is off and has faded, none of this runs (KR-01) */
     void voiceKorupt (Frame& f) noexcept
@@ -822,8 +832,8 @@ private:
         gating = true;
     }
     void glide (float& g, float target) const noexcept { g = target > g ? std::min (target, g + gateStep) : std::max (target, g - gateStep); }
-    /** Which modules a cable hears (A9): one whose output is cabled into a module that runs, back from the voice, the mixer
-        and LOOP while it runs, through every module in the voice. ROOM's three are one module here, on one clock (RD15) */
+    /** Which modules a cable hears (A9): one whose output, audio or control, is cabled into a module that runs, back from the
+        voice, the mixer and LOOP while it runs, through every module in the voice. ROOM's three are one module here, on one clock (RD15) */
     void hearing() noexcept
     {
         bool runs[kNumNodes] = {};
@@ -840,7 +850,7 @@ private:
             for (int i = 0; i < kNumInputs; ++i)
             {
                 const int to = ports[kFirstInput + i].node;
-                if (ports[kFirstInput + i].type != PortType::Audio || ! runs[to]) continue;
+                if (! runs[to]) continue;
                 for (int k = 0; k < kMaxFanIn && live.source[i][k] >= 0; ++k)
                 {
                     int from = ports[live.source[i][k]].node;
@@ -925,10 +935,13 @@ private:
         // ---- the patch: each input reads the output plugged into it, scaled by that cable's signed depth, or nothing.
         // The plan comes from another thread, so it is checked here, where it is adopted: one that is not valid leaves the
         // plan of before (A1). Every depth is checked too.
-        // (KORUPT's three, LOCK, TRACKING and GLITCH, read 0 until its ports are built: docs/p2/ROUTING.md, section 10)
+        // (KORUPT's three, LOCK, TRACKING and GLITCH, are its last sample's: docs/p2/ROUTING.md, A14)
         if (c.plan.valid()) next = c.plan;
         adopt();
-        const float cv[kNumCvOuts] = { radioLevel(), radioActivity(), clamp01 (c.room.level), clamp01 (c.room.activity), clamp01 (c.room.brightness) };
+        cvNow[kRadioLevelOut - kFirstCvOut] = radioLevel(); cvNow[kRadioActivityOut - kFirstCvOut] = radioActivity();
+        cvNow[kRoomLevelOut - kFirstCvOut] = clamp01 (c.room.level); cvNow[kRoomActivityOut - kFirstCvOut] = clamp01 (c.room.activity);
+        cvNow[kRoomBrightnessOut - kFirstCvOut] = clamp01 (c.room.brightness);
+        const float* const cv = cvNow;
         for (int o = 0; o < kFirstCvOut; ++o) srcT[o] = live.has (kResAudioIn, o) ? 1.0f : 0.0f;
         for (int in = kResPitchIn; in < kCvInputsEnd; ++in)
         {
