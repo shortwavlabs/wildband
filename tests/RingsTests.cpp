@@ -2066,6 +2066,21 @@ static void outputStage (bool played)      // R7: how hard the output clip works
     maximum. The level surveys take 1 (its defaults) or 2 (its knobs at 1). */
 static int koruptMode = 0;
 static void withKorupt (Controls& c, bool maximum) { if (koruptMode == 0) return; c.korupt = 1; c.kp = koruptDefaults(); if (maximum) c.kp.fill (1.0f); }
+/** LOOP in the path, for RP-21 (docs/p1/LOOP.md, LQ-11 and LQ-12). 0: not used, as every line before LOOP was registered. Otherwise, where LD3 puts it (on
+    the excitation, before KORUPT), it captures the excitation's first second from `from` (CAPTURE one block after it, again a second after it) and plays
+    it beside the live input: 1, at its defaults (the plain loop at unity); 2, at DENSITY 1 (LQ-11's maximum reachable drive: four grains at random
+    pitches); 3, its five knobs at 1 (the levels survey). Called before every block. */
+static int loopMode = 0;
+static std::atomic<int> loopPlayed { 0 }, loopRunsCounted { 0 };      // the survey's own check: runs that end with LOOP playing, of those counted
+static void countLoop (const Engine& e) { if (loopMode == 0) return; ++loopRunsCounted; loopPlayed += e.loopState.load() == (int) loop::State::playing ? 1 : 0; }
+static void withLoop (Controls& c, size_t at, size_t from, double fs)
+{
+    if (loopMode == 0) return;
+    c.lp = loopDefaults();
+    if (loopMode == 2) c.lp[(size_t) kLoopDensity] = 1.0f;
+    if (loopMode == 3) c.lp.fill (1.0f);
+    c.la[(size_t) kLoopCapture] = at < from + 64 ? 0 : at < from + (size_t) fs ? 1 : 2;
+}
 static std::pair<double, double> hardestClip (int staging = 0)      // { with DISSOLVE nowhere, with it anywhere }; staging 0: as when RP-21's drives were registered
 {
     struct Job { int model, dissolve, source; float tone, feedback, pitch; };
@@ -2086,7 +2101,8 @@ static std::pair<double, double> hardestClip (int staging = 0)      // { with DI
         withKorupt (c, koruptMode == 2);
         const Buf x = j.source == 0 ? noiseBuf (48000 * 4, 0.4f, 21) : j.source == 1 ? Buf (48000 * 4, 0.0f) : broadcastLike (48000 * 4, 21);
         Buf l (x.size()), r (x.size());
-        for (size_t at = 0; at + 64 <= x.size(); at += 64) e.process (x.data() + at, x.data() + at, x.data() + at, l.data() + at, r.data() + at, 64, c);
+        for (size_t at = 0; at + 64 <= x.size(); at += 64) { withLoop (c, at, 0, 48000.0); e.process (x.data() + at, x.data() + at, x.data() + at, l.data() + at, r.data() + at, 64, c); }
+        countLoop (e);
         level[k] = db (std::max (rmsOf (l, 96000), rmsOf (r, 96000)) * 100.0);      // 2 LEVEL squared: 0.02 here, 2 at the stop
     } });
     for (auto& t : pool) t.join();
@@ -2316,6 +2332,7 @@ static void play (Controls c, const Buf& x, size_t first, size_t last, bool tune
         const bool on = i >= first && i < last;
         c.gap = tunerStatic && on ? 1.0f : 0.0f;
         if (hits) c.room.activity = on && ((i - first) / 64) % 188 < 6 ? 1.0f : 0.0f;
+        withLoop (c, i, first, fs);
         e.process (x.data() + i, x.data() + i, zero.data(), l.data() + i, r.data() + i, 64, c);
     }
     Tap::now() = nullptr;
@@ -2417,7 +2434,8 @@ static double hardestWithTails (int staging)
             e.prepare (48000.0);
             const Buf x = noiseBuf (48000 * 4, 0.4f, 21);
             Buf l (x.size()), r (x.size());
-            for (size_t i = 0; i + 64 <= x.size(); i += 64) { auto c = ringsControls ((from + (int) (i / 96000)) % 3, place); c.staging = staging; c.p[kFeedback] = 1.0f; c.p[kTone] = 0.3f; c.p[kPitch] = 1.0f; c.p[kLevel] = 0.1f; withKorupt (c, koruptMode == 2); e.process (x.data() + i, x.data() + i, x.data() + i, l.data() + i, r.data() + i, 64, c); }
+            for (size_t i = 0; i + 64 <= x.size(); i += 64) { auto c = ringsControls ((from + (int) (i / 96000)) % 3, place); c.staging = staging; c.p[kFeedback] = 1.0f; c.p[kTone] = 0.3f; c.p[kPitch] = 1.0f; c.p[kLevel] = 0.1f; withKorupt (c, koruptMode == 2); withLoop (c, i, 0, 48000.0); e.process (x.data() + i, x.data() + i, x.data() + i, l.data() + i, r.data() + i, 64, c); }
+            countLoop (e);
             worst = std::max (worst, db (std::max (rmsOf (l, 96000), rmsOf (r, 96000)) * 100.0));
         }
     return worst;
@@ -2442,7 +2460,8 @@ static std::pair<double, double> hardestPlayed()
         withKorupt (c, koruptMode == 2);
         const Buf& x = sources[j.source];
         Buf l (n), r (n);
-        for (size_t a = 0; a + 64 <= n; a += 64) { c.room.activity = (a / 64) % 188 < 6 ? 1.0f : 0.0f; if (j.switching) c.model = (j.model + (int) (a / 48000)) % 3; e->process (&x[a], &x[a], &x[a], &l[a], &r[a], 64, c); }
+        for (size_t a = 0; a + 64 <= n; a += 64) { c.room.activity = (a / 64) % 188 < 6 ? 1.0f : 0.0f; if (j.switching) c.model = (j.model + (int) (a / 48000)) % 3; withLoop (c, a, 0, 48000.0); e->process (&x[a], &x[a], &x[a], &l[a], &r[a], 64, c); }
+        countLoop (*e);
         j.level = db (std::max (rmsOf (l, 96000), rmsOf (r, 96000)) * 100.0);
     });
     double with = -300, alone = -300;
@@ -3129,6 +3148,30 @@ static void koruptLevels()
     }
     koruptMode = 0;
 }
+/** The drives LOOP brings to what follows it (docs/p1/LOOP.md, LQ-12), measured before any product, as koruptLevels(): LOOP not used (the control: the
+    registered figures), then playing at its defaults, at DENSITY 1 and with its five knobs at 1; each with KORUPT off, and with KORUPT's knobs at 1. */
+static void loopLevels()
+{
+    for (int korupt : { 0, 2 })
+        for (int mode : { 0, 1, 2, 3 })
+        {
+            if (korupt != 0 && mode == 0) continue;      // KORUPT's own survey, recorded in docs/p1/KORUPT.md
+            loopMode = mode;
+            koruptMode = korupt;
+            loopPlayed = loopRunsCounted = 0;
+            std::printf ("RP-21's level surveys, LOOP %s, KORUPT %s\n", mode == 0 ? "not used (the registered figures)" : mode == 1 ? "playing at its defaults (the plain loop at unity)" : mode == 2 ? "playing at DENSITY 1" : "playing, its five knobs at 1",
+                         korupt == 0 ? "off" : "on, its knobs at 1");
+            const auto h = hardestClip();
+            const double tails = hardestWithTails (0);
+            std::printf ("into the clip at LEVEL 1.0: %.1f dBFS RMS with DISSOLVE nowhere, %.1f anywhere, %.1f with a switch while ringing\n", h.first, h.second, tails);
+            const auto played = hardestPlayed();
+            std::printf ("as played, with hits, COUPLE and cables: %.1f dBFS RMS into the clip with Rings in the path; %.1f with DISSOLVE alone\n", played.first, played.second);
+            if (mode != 0) std::printf ("LOOP playing at the end of %d of %d runs\n", loopPlayed.load(), loopRunsCounted.load());
+            std::fflush (stdout);
+        }
+    loopMode = 0;
+    koruptMode = 0;
+}
 /** KQ-11 and KQ-12 (docs/p1/KORUPT.md): RP-21's amended method with KORUPT in the path, as registered there before any run. */
 static void koruptGate()
 {
@@ -3195,6 +3238,7 @@ int main (int argc, char** argv)
     if (argc > 1 && std::string (argv[1]) == "--rp21-sustained") { rp21gate::lead = 0.5; rp21gate::sustained(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--rp21-room-pilot") { rp21gate::onlyRate = 44100; rp21gate::room(); std::printf ("PILOT, 44.1 kHz only: for the run's cost, not a result\n"); return 0; }
     if (argc > 1 && std::string (argv[1]) == "--rp21-korupt-levels") { rp21gate::koruptLevels(); return 0; }
+    if (argc > 1 && std::string (argv[1]) == "--rp21-loop-levels") { rp21gate::loopLevels(); return 0; }
     if (argc > 1 && std::string (argv[1]) == "--rp21-korupt-pilot") { rp21gate::onlyRate = 44100; rp21gate::koruptGate(); std::printf ("PILOT, 44.1 kHz only: for the run's cost, not a result\n"); return 0; }
     if (argc > 1 && std::string (argv[1]) == "--rp21-korupt") { rp21gate::method(); rp21gate::koruptGate(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--rp21-room") { rp21gate::room(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
