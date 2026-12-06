@@ -423,3 +423,30 @@ The worst case at 44.1 kHz is one setting: modal, note 72, impulses. At 88.2 and
 - **LQ-11(a): LOOP alone after the resonator, which only P2 can patch.** At its defaults it passes everywhere. At its maximum it fails 9 lines at 44.1, 88.2 and 96 kHz, worst −66.9 dB.
 - **LQ-11(b) fails 32 of 40 lines.** The cubic read is not band-limited. Away from whole frames, and at ×±2 at 44.1 and 48 kHz, it differs from a band-limited read by −5 to −74 dB.
 - **The decision.** Whether these failures are deferred to P2, or answered by a band-limited varispeed (a design change), is the owner's decision. Nothing is reclassified, and no threshold changed.
+
+## 8. Real time: LQ-04's report, and LP-14 registered (2026-12-06, before the sweep runs)
+
+**LQ-04, the cost** (`wildband_loop_tests`, the corrected port, Release flags; six runs on the same machine):
+- The plain loop costs 15.0 to 15.6 ns per sample at every rate.
+- DENSITY 1 (four voices) costs 63.7 to 66.4 ns per sample.
+- At 96 kHz / 32 that is 2.1 µs per callback, 0.6 % of its 333 µs period.
+
+**LQ-04, the worst single sample** at 192 kHz, DENSITY 1, MARK one frame into a full 8 s capture:
+- After MARK: 16.1 to 21.6 µs.
+- In a second capture after it: 0.4 to 19.2 µs.
+- In the 1 s before MARK, where LOOP does nothing new: 0.8 to 19.2 µs. That is the timer and the scheduler.
+- So the worst sample after MARK is **within this measurement's own noise**; it is reported, not resolved. The allocation gate and determinism pass (574 checks, 0 failed).
+
+**LP-14, registered.** RP-16's sweep (`--measure`, `src/Main.cpp`) gains, at 48 and 96 kHz / 32:
+- **LOOP's rows:** each model with DISSOLVE half and half, LOOP playing at its knobs at 1. That is DENSITY 1, the most voices; SIZE 1, the shortest grains; SPEED ×2. Each is paired with the same row without LOOP in the same sweep.
+- **One row with everything at once:** the model switched every second (two engines), ROOM at its heaviest, KORUPT on at its defaults, and LOOP.
+- **The capture.** A rate change empties LOOP, so each row captures 2 s of the excitation while it settles, then plays it through the 20 s window. A column gives the share of the window LOOP was playing.
+- **KORUPT and LOOP pinned in every row.** The sweep previously inherited both from the owner's settings. Now KORUPT is off and LOOP EMPTY in every other row.
+
+**Judged, RP-16's limits:**
+- At 96 kHz / 32, the worst callback of each LOOP row is at most 12 % of the period; the row with everything at once (a tail always ringing) at most 20 %.
+- 0 late callbacks in every row.
+- The positive control's deliberate overrun is counted.
+- LOOP plays through at least 95 % of each of its rows' windows; otherwise the row does not count.
+
+**Reported, not judged:** 48 kHz; the mean deltas against the same rows without LOOP. Run once, from the candidate's own app, on the MiniFuse 1, with the radio live and the machine otherwise idle. If the device is absent, LP-14 stays open.

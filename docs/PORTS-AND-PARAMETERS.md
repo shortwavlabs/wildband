@@ -157,7 +157,7 @@ The port of Tapestry's Korupt ([KORUPT.md](p1/KORUPT.md)), one mono channel. For
 
 Open, for P2: whether LOCK, TRACKING and GLITCH need more smoothing for use as CV (they are computed every sample: LOCK through its own filter, TRACKING from an envelope, GLITCH from LOCK and the detector's latest activity) and whether GLITCH also needs a trigger form; destinations for KORUPT's continuous controls; how a polyphonic or stereo version would be offered. Excluded: nothing of it reaches RECEIVE, permissions or the output protections.
 
-## Planned: LOOP (2026-12-05; *proposed IDs*: the parameters final at the audition candidate, the ports when P2 builds them)
+## LOOP (2026-12-05; the parameters and actions final from the audition candidate `p1-loop`; the ports *proposed*, final when P2 builds them)
 
 The port of Tapestry's DSP ([LOOP.md](p1/LOOP.md)): an independent module with its own stereo input and output. For its audition it sits in a fixed, provisional place, the excitation after the cable and before KORUPT (LD3), with **no sockets**. Its captured audio, splices and state are never saved; a restore gives EMPTY.
 

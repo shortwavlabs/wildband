@@ -891,7 +891,7 @@ private:
     }
 
     // ---- --measure: real CoreAudio callback timing at several rates and buffer sizes, engine working hard
-    struct MeasureStep { double rate; int buffer, model, dissolve; bool switching; bool space = false; };      // switching: to the next model every second, so that a tail rings all the time (two engines); space: ROOM on at its heaviest, which is its defaults (RQ-11, RoomSectionTests --cost)
+    struct MeasureStep { double rate; int buffer, model, dissolve; bool switching; bool space = false, korupt = false, loop = false; };      // korupt: on at its defaults; loop: LOOP playing a 2 s capture at its knobs at 1 (LP-14)      // switching: to the next model every second, so that a tail rings all the time (two engines); space: ROOM on at its heaviest, which is its defaults (RQ-11, RoomSectionTests --cost)
     void beginMeasure()
     {
         instrument.params[kFeedback] = 0.85f; instrument.params[kDrift] = 0.7f; instrument.params[kCouple] = 0.8f;
@@ -902,11 +902,13 @@ private:
             for (int dissolve : { 0, 4 }) measureSteps.add ({ rate, 32, 0, dissolve, true });
             for (int model = 0; model < kNumModels; ++model) measureSteps.add ({ rate, 32, model, 4, false, true });      // RM-13 (docs/p1/ROOM.md): ROOM on at its heaviest, against the same rows without it
             measureSteps.add ({ rate, 32, 0, 4, true, true });
+            for (int model = 0; model < kNumModels; ++model) measureSteps.add ({ rate, 32, model, 4, false, false, false, true });      // LP-14 (docs/p1/LOOP.md): LOOP at DENSITY 1, against the same rows without it
+            measureSteps.add ({ rate, 32, 0, 4, true, true, true, true });      // everything at once: two engines, ROOM at its heaviest, KORUPT and LOOP
         }
         auto* device = devices.getCurrentAudioDevice();
         measureLog << "Device: " << (device != nullptr ? device->getName() : "none") << ", " << juce::SystemStats::getOperatingSystemName() << ", " << juce::SystemStats::getDeviceDescription()
                    << ", " << juce::Time::getCurrentTime().toISO8601 (true) << "\n\n"
-                   << "| model | DISSOLVE | ROOM | rate | buffer (asked/got) | period ms | callbacks | mean us | p99.9 us | max us | max % of period | late callbacks | max host-time gap ms | radio underruns | reconnects | engine faults | radio LIVE % of window | mean radio level 0..1 | MIC on % of window | mean MIC level 0..1 |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n";
+                   << "| model | DISSOLVE | ROOM | rate | buffer (asked/got) | period ms | callbacks | mean us | p99.9 us | max us | max % of period | late callbacks | max host-time gap ms | radio underruns | reconnects | engine faults | radio LIVE % of window | mean radio level 0..1 | MIC on % of window | mean MIC level 0..1 | KORUPT | LOOP playing % of window |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n";
         measureOriginal = devices.getAudioDeviceSetup();
         measureIndex = -1;
         measureNext = juce::Time::getMillisecondCounter() + 6000;      // let the stream start first
@@ -922,6 +924,12 @@ private:
             measureRadioLevel += instrument.engine.meterRadioLevel.load();
             measureRoom += instrument.roomEnabled.load();
             measureRoomLevel += instrument.roomLevel.load();
+            measureLoop += instrument.engine.loopState.load() == (int) ::loop::State::playing;
+        }
+        if (measureSettling && measureIndex >= 0 && measureIndex < measureSteps.size() && measureSteps.getReference (measureIndex).loop)
+        {   // LP-14: a rate change empties LOOP, so each row captures 2 s of the excitation while it settles, then plays it through the window
+            const int left = (int) (measureNext - now);
+            if ((measureLoopPresses == 0 && left < 3500) || (measureLoopPresses == 1 && left < 1500)) { instrument.loopActions[kLoopCapture].fetch_add (1); ++measureLoopPresses; }
         }
         if (now < measureNext) return;
         if (measureStalling)
@@ -935,7 +943,7 @@ private:
             juce::JUCEApplication::quit();
             return;
         }
-        if (measureSettling) { measureTicks = measureLive = measureRoom = 0; measureRadioLevel = measureRoomLevel = 0; instrument.perf.reset(); underruns0 = instrument.radio.underruns.load(); reconnects0 = instrument.radio.reconnects.load(); measureSettling = false; measureNext = now + 20000; return; }
+        if (measureSettling) { measureTicks = measureLive = measureRoom = measureLoop = 0; measureRadioLevel = measureRoomLevel = 0; instrument.perf.reset(); underruns0 = instrument.radio.underruns.load(); reconnects0 = instrument.radio.reconnects.load(); measureSettling = false; measureNext = now + 20000; return; }
         if (measureIndex >= 0)
         {
             const auto& step = measureSteps.getReference (measureIndex);
@@ -946,7 +954,8 @@ private:
                        << " | " << juce::String (period > 0 ? perf.maxUs.load() / (period * 10.0) : 0.0, 1) << " | " << (juce::int64) perf.lateCallbacks.load() << " | " << juce::String (perf.maxGapMs.load(), 2)
                        << " | " << instrument.radio.underruns.load() - underruns0 << " | " << instrument.radio.reconnects.load() - reconnects0 << " | " << instrument.engine.faults.load()
                        << " | " << juce::roundToInt (100.0 * measureLive / juce::jmax (1, measureTicks)) << " | " << juce::String (measureRadioLevel / juce::jmax (1, measureTicks), 2)
-                       << " | " << juce::roundToInt (100.0 * measureRoom / juce::jmax (1, measureTicks)) << " | " << juce::String (measureRoomLevel / juce::jmax (1, measureTicks), 2) << " |\n";
+                       << " | " << juce::roundToInt (100.0 * measureRoom / juce::jmax (1, measureTicks)) << " | " << juce::String (measureRoomLevel / juce::jmax (1, measureTicks), 2)
+                       << " | " << (step.korupt ? "on" : "off") << " | " << juce::roundToInt (100.0 * measureLoop / juce::jmax (1, measureTicks)) << " |\n";
         }
         if (++measureIndex >= measureSteps.size())
         {
@@ -965,6 +974,14 @@ private:
             const bool heavy = measureSteps.getReference (measureIndex).space;
             for (int i = 0; i < kNumSpaceParams; ++i) instrument.space[(size_t) i] = spaceParamDefaults[i];      // the costliest offline (RoomSectionTests --cost)
             instrument.spaceOn = heavy ? 1 : 0;
+        }
+        {   // KORUPT and LOOP as the row says, whatever the owner's settings hold (LP-14): LOOP's knobs at 1, or EMPTY
+            const auto& step = measureSteps.getReference (measureIndex);
+            instrument.koruptOn = step.korupt ? 1 : 0;
+            for (int i = 0; i < kNumKoruptParams; ++i) instrument.korupt[(size_t) i] = koruptParamDefaults[i];
+            for (int i = 0; i < kNumLoopParams; ++i) instrument.loopKnobs[(size_t) i] = step.loop ? 1.0f : loopParamDefaults[i];
+            if (instrument.engine.loopState.load() != (int) ::loop::State::empty) instrument.loopActions[kLoopClear].fetch_add (1);
+            measureLoopPresses = 0;
         }
         devices.setAudioDeviceSetup (setup, true);
         measureSettling = true;
@@ -1013,7 +1030,7 @@ private:
     juce::AudioDeviceManager::AudioDeviceSetup measureOriginal;
     int measureIndex = -1, underruns0 = 0, reconnects0 = 0;
     bool measureSettling = false, measureStalling = false;
-    int measureTicks = 0, measureLive = 0, measureRoom = 0;
+    int measureTicks = 0, measureLive = 0, measureRoom = 0, measureLoop = 0, measureLoopPresses = 0;
     double measureRadioLevel = 0, measureRoomLevel = 0;
     juce::uint32 measureNext = 0;
 
