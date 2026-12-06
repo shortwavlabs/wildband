@@ -285,8 +285,9 @@ public:
         return true;
     }
 
-    /** The original's readStereoInterpolatedBounded, its wraps in O(1) (S4). */
-    void readBounded (double position, size_t startFrame, size_t endFrame, float& outL, float& outR) const noexcept
+    /** The original's readStereoInterpolatedBounded, its wraps in O(1) (S4). `step`, the read's advance per sample, is not used here: LQ-11(b)'s
+        band-limited reference (tests/RingsTests.cpp) reads through a reel of its own that needs it. */
+    void readBounded (double position, size_t startFrame, size_t endFrame, [[maybe_unused]] float step, float& outL, float& outR) const noexcept
     {
         if (used_ == 0 || startFrame >= endFrame)
         {
@@ -336,7 +337,10 @@ struct Corrections
 
 enum class State { empty, capturing, playing, stopped };
 
-class Loop
+/** LOOP. ReelT is Reel in the product (`Loop`, below); LQ-11(b)'s reference gives it a reel that interpolates without the cubic's products, so
+    that everything else (positions, windows, fades, pans, random pitches) is the same code. */
+template <class ReelT>
+class LoopT
 {
 public:
     static constexpr double kSeconds = 8.0;      // S1
@@ -539,7 +543,7 @@ public:
     size_t capturedFrames() const noexcept { return reel_.used(); }
     size_t capacityFrames() const noexcept { return reel_.capacity(); }
     const Splices& splices() const noexcept { return splices_; }
-    const Reel& reel() const noexcept { return reel_; }
+    const ReelT& reel() const noexcept { return reel_; }
     double playhead() const noexcept { return lastAbsolute_; }
 
 private:
@@ -686,12 +690,12 @@ private:
         if (speedState_.stopped)
             return;
         float l, r;
-        reel_.readBounded (static_cast<double> (start) + p, start, end, l, r);
+        reel_.readBounded (static_cast<double> (start) + p, start, end, speedState_.ratio, l, r);
         if (p < static_cast<double> (seam))
         {
             const float w = 0.5f - 0.5f * std::cos (3.14159265359f * static_cast<float> (p / static_cast<double> (seam)));
             float l2, r2;
-            reel_.readBounded (static_cast<double> (start) + p + period, start, end, l2, r2);
+            reel_.readBounded (static_cast<double> (start) + p + period, start, end, speedState_.ratio, l2, r2);
             l = w * l + (1.0f - w) * l2;
             r = w * r + (1.0f - w) * r2;
         }
@@ -780,7 +784,7 @@ private:
             const double readPos = static_cast<double> (start) + slideOffset + v.position;
             const double relPos = wrapRelative (readPos - static_cast<double> (start), len);
             float l, r;
-            reel_.readBounded (static_cast<double> (start) + relPos, start, end, l, r);
+            reel_.readBounded (static_cast<double> (start) + relPos, start, end, speed * v.pitchMod, l, r);
             l *= window * voiceGain;
             r *= window * voiceGain;
             if (morph_.panning && numVoices > 2)
@@ -837,7 +841,7 @@ private:
         }
     }
 
-    Reel reel_;
+    ReelT reel_;
     float sampleRate_ = 48000.0f, rateRatio_ = 1.0f;
     Splices splices_;
     bool recording_ = false;
@@ -866,6 +870,7 @@ private:
     int fadeDir_ = 0;
     bool pendingClear_ = false, pendingMark_ = false, pendingNext_ = false, pendingStop_ = false;
 };
+using Loop = LoopT<Reel>;
 
 } // namespace loop
 

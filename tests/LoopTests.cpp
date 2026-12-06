@@ -138,7 +138,7 @@ static void bufferBasicOperations()
     check (reel.write (0, 0.5f, -0.5f), "write frame 0");
     check (reel.used() == 1, "one frame used");
     float l, r;
-    reel.readBounded (0.0, 0, 1, l, r);      // upstream reads frame 0 without interpolation: here a 1-frame region, exact
+    reel.readBounded (0.0, 0, 1, 1.0f, l, r);      // upstream reads frame 0 without interpolation: here a 1-frame region, exact
     check (near (l, 0.5f, kEpsilon), "read back left");
     check (near (r, -0.5f, kEpsilon), "read back right");
     reel.clear();
@@ -152,9 +152,9 @@ static void bufferBoundedInterpolation()
     for (size_t i = 0; i < 20; ++i)
         reel.write (i, static_cast<float> (i), 0.0f);
     float l, r;
-    reel.readBounded (10.0, 5, 15, l, r);
+    reel.readBounded (10.0, 5, 15, 1.0f, l, r);
     check (near (l, 10.0f, kEpsilon), "within [5, 15) at 10");
-    reel.readBounded (14.5, 5, 15, l, r);
+    reel.readBounded (14.5, 5, 15, 1.0f, l, r);
     check (l >= 5.0f && l < 15.0f, "at the boundary, wrapped within [5, 15)");
 }
 
