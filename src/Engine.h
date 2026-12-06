@@ -13,6 +13,9 @@
 #include <cmath>
 #include <cstdint>
 #include <vector>
+#ifdef WILDBAND_ENGINE_PROBE
+#include <functional>
+#endif
 
 #include "Dissolve.h"
 #include "Korupt.h"
@@ -401,6 +404,9 @@ public:
             // cable these are the P1 instrument's statements in its order, sample for sample (RT-01). ROOM's clock runs once
             // a sample, before and after, wherever its three are (RD15). The master comes last, where no patch reaches it.
             Frame f;
+#ifdef WILDBAND_ENGINE_PROBE
+            std::fill (heardL, heardL + kNumInputs, 0.0f); std::fill (heardR, heardR + kNumInputs, 0.0f);
+#endif
             const bool room = spaceRunning;
             if (room) roomSection.begin();
             for (const auto step : live.order) run (step, f, radioL[s], radioR[s], local[s]);
@@ -408,6 +414,9 @@ public:
             master (f, outL[s], outR[s]);
             bad = bad || ! std::isfinite (outL[s]) || ! std::isfinite (outR[s]);
             peak = std::max (peak, std::max (std::abs (outL[s]), std::abs (outR[s])));
+#ifdef WILDBAND_ENGINE_PROBE
+            if (eachSample) eachSample (*this);
+#endif
         }
 
         if (bad) // cannot happen by construction (every state is bounded); if it ever does, fail silent rather than loud
@@ -446,6 +455,13 @@ public:
         return port >= kFirstCvOut && port < kFirstInput ? cvNow[port - kFirstCvOut] : 0.0f;
     }
     const loop::Loop& looper() const noexcept { return loop; }      // tests
+#ifdef WILDBAND_ENGINE_PROBE
+    /** Tests only, never compiled into the instrument (docs/p2/ROUTING.md, A16): each audio input as its module read it this
+        sample, after RD10's gate (resonator.audio_in: the crossfaded excitation; 0 if nothing read it), and a call after
+        each sample, so that a test reads inputs and outputs sample by sample at any block size. No sample changes. */
+    float heard (int input, int side) const noexcept { return side == 0 ? heardL[input - kFirstInput] : heardR[input - kFirstInput]; }
+    std::function<void (const Engine&)> eachSample;
+#endif
     /** A restore (LI-06): LOOP empties (after its fade, if it sounds). A press counted before it is not a press (LP-04). Audio thread, before process. */
     void clearLoop() noexcept
     {
@@ -533,6 +549,9 @@ private:
         f.xr = srcW[kRadioAudioOut] * wire.r[kRadioAudioOut] + srcW[kLocalAudioOut] * wire.r[kLocalAudioOut];
         for (int o = kLocalAudioOut + 1; o < kFirstCvOut; ++o)
             if (srcW[o] != 0.0f) { f.xl += srcW[o] * sanitize (wire.l[o]); f.xr += srcW[o] * sanitize (wire.r[o]); }
+#ifdef WILDBAND_ENGINE_PROBE
+        heardL[kResAudioIn - kFirstInput] = f.xl; heardR[kResAudioIn - kFirstInput] = f.xr;
+#endif
     }
     /** LOOP: by its normal it hears that excitation, never itself (LI-10). Its output, the playback times LEVEL. While it is
         EMPTY or STOPPED (its fade ended), none of this runs (LI-01) */
@@ -767,6 +786,9 @@ private:
             for (int k = 1; k < kMaxFanIn && from[k] >= 0; ++k) { l += sanitize (wire.l[from[k]]); r += sanitize (wire.r[from[k]]); }
         }
         if (gate[i] != 1.0f) { l *= gate[i]; r *= gate[i]; }      // RD10: on its way out or in
+#ifdef WILDBAND_ENGINE_PROBE
+        heardL[i] = l; heardR[i] = r;
+#endif
     }
     /** ROOM's FILTER, DELAY or REVERB, each on its own input, on ROOM's one clock (RD15) */
     void roomStep (int input, float normalL, float normalR, int output) noexcept
@@ -1184,6 +1206,9 @@ private:
     float loopW = 1.0f, loopT = 1.0f;                      // LOOP's IN VOICE
     RoutingPlan live = RoutingPlan::fromGraph (Graph::defaultPatch());      // the plan in use (RD10: the last valid one adopted)
     RoutingPlan next = live;                                                 // the newest valid plan, adopted once what it changes is silent
+#ifdef WILDBAND_ENGINE_PROBE
+    mutable float heardL[kNumInputs] {}, heardR[kNumInputs] {};
+#endif
     float gate[kNumInputs], gateT[kNumInputs], placeG[kNumPlaces], placeGT[kNumPlaces], gateStep = 0;
     bool gating = false;
     int lastSpaceClear = 0;
