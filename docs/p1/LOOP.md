@@ -375,7 +375,7 @@ Evidence: [loop-rp21.txt](evidence/loop-rp21.txt), every line. Built from `63aa2
 | LQ-12's premises, in the two rows above | 4 | 0 | Rings' own output identical in each run and its reference: **0 differing of 31 176** (off) and **of 30 720** (on). LOOP playing at the end of every run: 70 032 of 70 032 and 69 120 of 69 120 |
 | **LQ-12**, the output clip alone at 10.4 dBFS RMS | 24 | 0 | 44.1 kHz, maximum: onset −80.6 and output onset −80.4: **0.4 dB in hand** |
 | **LQ-12**, the output clip alone at 16.5 dBFS RMS | 24 | **2** | 44.1 kHz, maximum: **onset −77.4** (5 of 6144 cases) and **output onset −75.5** (4 of 6144). Silence first passes at −80.9; the other rates pass |
-| M4 on LQ-12's worst connected case | 2 | **2** | Both passes chose DISSOLVE 4, as played, 44.1 kHz, maximum. **Off: −98.8 and −114.4 dB**, both under the limit and 15.6 dB apart. **On: −86.3 and −88.1**, both under the limit and 1.8 dB apart. The criterion is within 1 dB, or both 30 under |
+| M4 on LQ-12's worst connected case | 2 | **2** | One case, the worst over both passes, from ROOM and KORUPT on (DISSOLVE 4, as played, 44.1 kHz, maximum), played with both on and off. **On: −86.3 and −88.1 dB**, both under the limit and 1.8 dB apart. **Off: −98.8 and −114.4**, both under the limit and 15.6 dB apart. The criterion is within 1 dB, or both 30 under. *Corrected 2026-12-06, before the candidate: this row first said each pass chose its own case* |
 
 **LQ-11(a) at the maximum, cases failing of 6144 (worst, dB):**
 
@@ -411,7 +411,7 @@ The worst case at 44.1 kHz is one setting: modal, note 72, impulses. At 88.2 and
   - The 16.5 line is KORUPT's 16.4 line, 0.1 dB louder, and it fails the same way: −77.4 and −75.5 here, against −77.5 and −75.5 there.
   - On record without either, the clip fails at 11.7 dBFS RMS by one case in each of the same two windows.
   - Of the settings surveyed, 16.5 is reached only as played, DISSOLVE alone, with KORUPT's knobs at 1 and LOOP at its defaults. With LOOP alone at its knobs at 1, the most is 13.3.
-- **M4 on the worst connected case, KORUPT's run:** ROOM on −86.4 and −87.7 (failed, 1.3 dB apart); ROOM off −98.9 and −98.9 (passed). Here the case with ROOM and KORUPT off gives −114.4 with 1 s of silence, against −98.8 with ½ s: **observed, not explained.** Both figures are under the limit, so the verdict against the limit does not change; the registered criterion does not hold.
+- **M4 on the worst connected case, KORUPT's run:** ROOM on −86.4 and −87.7 (failed, 1.3 dB apart); ROOM off −98.9 and −98.9 (passed). Here the same case with ROOM and KORUPT off gives −114.4 with 1 s of silence, against −98.8 with ½ s: **observed, not explained.** Both figures are under the limit, so the verdict against the limit does not change; the registered criterion does not hold. **The off pass's own worst connected case** (−87.3: as played, DISSOLVE 0, 44.1 kHz, silence first) **has no M4 of its own**: the registered M4 was built as one case, the worst over both passes, as KORUPT's was.
 
 **Memory.** The whole process's peak footprint was 8 787 386 072 bytes (8.8 GB), with 18 threads. The registered bound, 221 MB at 192 kHz, is LOOP's own buffers. LOOP's share was not measured apart, so this figure neither confirms the bound nor contradicts it.
 
@@ -419,7 +419,7 @@ The worst case at 44.1 kHz is one setting: modal, note 72, impulses. At 88.2 and
 - **LQ-12, what the candidate plays (LOOP on the excitation, before KORUPT and the resonator):**
   - Every connected line passes, in both passes (240 lines), and every held line.
   - The premise holds in every case with a converter, and LOOP is playing at the end of every run.
-  - **Five lines fail:** the sustained case that already fails on record without LOOP; the output clip at 16.5 dBFS RMS in two onset windows (the clip's own failure, at a level LOOP raises by 0.1 dB); and M4 on the worst connected case, in both passes.
+  - **Five lines fail:** the sustained case that already fails on record without LOOP; the output clip at 16.5 dBFS RMS in two onset windows (the clip's own failure, at a level LOOP raises by 0.1 dB); and M4 on the worst connected case, played with ROOM and KORUPT on and off.
 - **LQ-11(a): LOOP alone after the resonator, which only P2 can patch.** At its defaults it passes everywhere. At its maximum it fails 9 lines at 44.1, 88.2 and 96 kHz, worst −66.9 dB.
 - **LQ-11(b) fails 32 of 40 lines.** The cubic read is not band-limited. Away from whole frames, and at ×±2 at 44.1 and 48 kHz, it differs from a band-limited read by −5 to −74 dB.
 - **The decision.** Whether these failures are deferred to P2, or answered by a band-limited varispeed (a design change), is the owner's decision. Nothing is reclassified, and no threshold changed.
@@ -449,4 +449,4 @@ The worst case at 44.1 kHz is one setting: modal, note 72, impulses. At 88.2 and
 - The positive control's deliberate overrun is counted.
 - LOOP plays through at least 95 % of each of its rows' windows; otherwise the row does not count.
 
-**Reported, not judged:** 48 kHz; the mean deltas against the same rows without LOOP. Run once, from the candidate's own app, on the MiniFuse 1, with the radio live and the machine otherwise idle. If the device is absent, LP-14 stays open.
+**Reported, not judged:** 48 kHz; the mean deltas against the same rows without LOOP. Run once, from the candidate's own app, on the MiniFuse 1, with the radio live and the machine otherwise idle. If the device is absent, LP-14 stays open. Before the candidate, one pilot from `build/` checks that the new rows run and that LOOP plays through their windows: not a result. *The pilot (2026-12-06, `95e9921`'s build, 18 minutes): every row ran; LOOP played through 100 % of each of its rows' windows and 0 % of the others; KORUPT was on only in the row with everything at once; the positive control was counted.*
