@@ -1,0 +1,47 @@
+LOOP as written against what the candidate plays, matched by loudness (docs/p1/LOOP.md, LD5). 2026-12-06.
+Rendered by tools/make_candidate.sh into auditions/p1-loop/renders/loop (build/wildband_voice_lab <folder> loop-ab, built from
+9c655b7 on a clean tree): 30 WAV files and REPORT.md (below), each in the candidate's SHA256SUMS. A scratch run from 95e9921's
+build (the same voice lab and src/) and a second scratch run gave byte-identical files.
+
+# LOOP: as written against what the candidate plays (LD5), matched by loudness
+
+docs/p1/LOOP.md, LD5. `wildband_voice_lab <folder> loop-ab`. LOOP alone, its output only, 8 s at 48 kHz: PLAY pressed first (the module normals it high), CAPTURE at 0 s and at 2 s (a 2 s loop), the source continuing unrecorded. *As written* is the port with every correction off (LQ-01: identical to the original); *corrected* is C1, M1, M2 and N1 to N4, as the candidate plays it. The knobs are the same for both: M2 (SPEED's default) is a default value only, so neither starts stopped. Loudness: ITU-R BS.1770-4 integrated (48 kHz K-weighting, 400 ms blocks, 75 % overlap, gates -70 LKFS and -10 LU). Each pair is brought to one target, -23 LUFS unless a peak above -1 dBFS lowers it for both. Nothing is clipped or limited.
+
+## Settings
+
+- `defaults`: the candidate's defaults: SPEED 0.75, SIZE 0, DENSITY 0.3, SCAN 0
+- `x2`: SPEED 1 (corrected: x2)
+- `reverse`: SPEED 0.25 (corrected: x-1)
+- `grains`: SPEED 0.75, SIZE 0.5, DENSITY 1, SCAN 0.3
+- `gestures`: the defaults; MARK at 3 s, NEXT at 4 s, PLAY at 5 s and 6 s (corrected: STOP, then PLAY)
+
+## The meter's own check
+
+- 997 Hz, full scale, one channel: -3.010 LKFS (expected -3.01)
+- 997 Hz, -23 dBFS, both channels: -23.000 (expected -23.0)
+- the same, then 10 s of silence: -23.066 (expected -23.066: the blocks across the tone's end; -26.0 without the gate)
+- **pass** (each within 0.05 LU)
+
+## The pairs
+
+| source | setting | corrected LUFS | as written LUFS | **as written minus corrected, LU** | peak corrected dBFS | peak as written dBFS | target LUFS | gain corrected, as written dB | written, read back: corrected, as written LUFS | match |
+|---|---|---|---|---|---|---|---|---|---|---|
+| speech-like | defaults | -21.2 | -22.8 | **-1.6** | -9.4 | -9.4 | -23.0 | -1.8, -0.2 | -23.00, -23.00 | yes |
+| speech-like | x2 | -21.6 | -22.6 | **-1.0** | -9.6 | -9.5 | -23.0 | -1.4, -0.4 | -22.91, -23.00 | yes |
+| speech-like | reverse | -21.2 | -23.0 | **-1.8** | -9.4 | -10.2 | -23.0 | -1.8, +0.0 | -23.00, -23.00 | yes |
+| speech-like | grains | -28.8 | -28.1 | **+0.8** | -17.3 | -17.2 | -23.0 | +5.8, +5.1 | -23.00, -23.00 | yes |
+| speech-like | gestures | -21.5 | -26.9 | **-5.4** | -9.4 | -13.5 | -23.0 | -1.5, +3.9 | -23.00, -23.00 | yes |
+| music | defaults | -14.6 | -18.1 | **-3.6** | -4.7 | -5.3 | -23.0 | -8.4, -4.9 | -23.00, -23.00 | yes |
+| music | x2 | -14.0 | -18.1 | **-4.1** | -4.8 | -5.3 | -23.0 | -9.0, -4.9 | -23.00, -23.00 | yes |
+| music | reverse | -14.6 | -18.1 | **-3.5** | -4.7 | -5.0 | -23.0 | -8.4, -4.9 | -23.00, -23.00 | yes |
+| music | grains | -20.2 | -20.0 | **+0.2** | -9.3 | -8.4 | -23.0 | -2.8, -3.0 | -23.00, -23.00 | yes |
+| music | gestures | -14.9 | -18.4 | **-3.5** | -4.7 | -5.1 | -23.0 | -8.1, -4.6 | -23.00, -23.00 | yes |
+| radio-stand-in | defaults | -17.0 | -20.6 | **-3.7** | -7.8 | -8.0 | -23.0 | -6.0, -2.4 | -23.00, -23.00 | yes |
+| radio-stand-in | x2 | -16.6 | -20.5 | **-3.8** | -7.8 | -7.9 | -23.0 | -6.4, -2.5 | -23.00, -23.00 | yes |
+| radio-stand-in | reverse | -17.1 | -20.4 | **-3.4** | -7.8 | -7.9 | -23.0 | -5.9, -2.6 | -23.00, -23.00 | yes |
+| radio-stand-in | grains | -26.7 | -25.0 | **+1.8** | -12.0 | -10.7 | -23.0 | +3.7, +2.0 | -23.00, -23.00 | yes |
+| radio-stand-in | gestures | -17.4 | -21.0 | **-3.6** | -7.8 | -8.1 | -23.0 | -5.6, -2.0 | -23.00, -23.00 | yes |
+
+Nothing to name.
+
+Every written pair matched within 0.1 LU.

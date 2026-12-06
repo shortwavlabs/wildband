@@ -1,0 +1,81 @@
+The LOOP candidate's regression (docs/p1/LOOP.md): every suite run from inside auditions/p1-loop (COMMIT
+9c655b7b6df34df8f882caa2cbdd8ad873235c70, 190 files; its SHA256SUMS has sha256
+421d436a989ac70572e13bc0ae9b0787a854d7ef6c5fabaae2ff9c1599d292fc) against its own build/, 2026-12-06, 02:13 to 02:31Z.
+R=build, V=its VST3, A=its AU. Older candidates: auditions/p1-korupt-2 (0a2db1f, LI-09) and auditions/p1r-ui (46a5101).
+The candidate's SHA256SUMS verified before every step and after the last; auditions/p1-korupt and auditions/p1-korupt-2
+verified unchanged after the seal. Each step's summary lines follow, unchanged; every step exited 0.
+
+$ build/wildband_tests   (02:13:42Z)
+1075 checks, 0 failed
+    exit 0
+$ build/wildband_rings_tests   (02:13:49Z)
+568 checks, 0 failed
+    exit 0
+$ build/wildband_room_section_tests   (02:16:04Z)
+86 checks, 0 failed
+    exit 0
+$ build/wildband_korupt_tests   (02:16:34Z)
+87 checks, 0 failed
+    exit 0
+$ build/wildband_korupt_integration_tests   (02:16:37Z)
+35 checks, 0 failed
+    exit 0
+$ build/wildband_loop_tests   (02:16:47Z)
+574 checks, 0 failed
+    exit 0
+$ build/wildband_loop_integration_tests   (02:16:48Z)
+53 checks, 0 failed
+    exit 0
+$ wildband_state_check   (02:18:31Z)
+76 checks, 0 failed
+    exit 0
+$ wildband_settings_check tests/fixtures/pre-rings-state/standalone.settings   (02:18:36Z)
+101 checks, 0 failed
+    exit 0
+$ wildband_plugin_check vst3=$V au=$A   (02:19:02Z)
+82 checks, 0 failed
+    exit 0
+$ wildband_plugin_check vst3=$V au=$A older=<p1-korupt-2 VST3> olderau=<p1-korupt-2 AU>   (02:19:18Z)
+16 checks, 0 failed
+    exit 0
+$ wildband_plugin_check vst3=$V au=$A older=<46a5101 VST3> olderau=<46a5101 AU>   (02:19:19Z)
+25 checks, 0 failed
+    exit 0
+$ wildband_receive_check   (02:19:20Z)
+41 checks, 0 failed
+    exit 0
+$ tools/run_panic_check.sh build   (02:19:27Z)
+LI-04: 4 cases, 0 not silent with the station heard, 0 inconclusive
+PI-01: 12 cases, 0 not silent with the station heard, 0 inconclusive
+PI-02: 2 cases, 0 not silent with the station heard, 0 inconclusive
+PI-03: 1 cases, 0 not silent with the station heard, 0 inconclusive
+PI-04: 1 cases, 0 not silent with the station heard, 0 inconclusive
+PI-05: 1 cases, 0 not silent with the station heard, 0 inconclusive
+PI-07: 2 cases, 0 not silent with the station heard, 0 inconclusive
+PX-01: 30 cases, 0 not silent with the station heard, 0 inconclusive
+PX-02: 30 cases, 0 not silent with the station heard, 0 inconclusive
+PX-03: 12 cases, 0 not silent with the station heard, 0 inconclusive
+PX-04: 6 cases, 0 not silent with the station heard, 0 inconclusive
+PX-05: 1 cases, 0 not silent with the station heard, 0 inconclusive
+PX-06: 2 cases, 0 not silent with the station heard, 0 inconclusive
+PX-09: 3 cases, 0 not silent with the station heard, 0 inconclusive
+209 checks, 0 failed
+    exit 0
+$ tools/run_panic_check.sh --hosted $V $A build   (02:24:04Z)
+60 checks, 0 failed
+    exit 0
+$ tools/run_plugin_lifecycle_check.sh --built build   (02:26:18Z)
+41 checks, 0 failed
+52 checks, 0 failed
+    exit 0
+$ tools/run_tuner_check.sh build   (02:30:18Z)
+28 checks, 0 failed
+    exit 0
+SHA256SUMS verified after the last step
+done 2026-12-06T02:31:51Z
+
+Not run here:
+    wildband_depth_check and tools/run_editor_check.sh: the screen was locked (IOConsoleLocked = true), so no mouse event
+    reaches a window and both would be inconclusive (KORUPT's record). LOOP's panel by mouse (LI-07) is to be run from inside
+    the candidate with the screen unlocked.
+    auval on the AU (RX-21) runs only on an installed AU: the owner's step (LOOP-AUDITION.md, section 3).

@@ -450,3 +450,30 @@ The worst case at 44.1 kHz is one setting: modal, note 72, impulses. At 88.2 and
 - LOOP plays through at least 95 % of each of its rows' windows; otherwise the row does not count.
 
 **Reported, not judged:** 48 kHz; the mean deltas against the same rows without LOOP. Run once, from the candidate's own app, on the MiniFuse 1, with the radio live and the machine otherwise idle. If the device is absent, LP-14 stays open. Before the candidate, one pilot from `build/` checks that the new rows run and that LOOP plays through their windows: not a result. *The pilot (2026-12-06, `95e9921`'s build, 18 minutes): every row ran; LOOP played through 100 % of each of its rows' windows and 0 % of the others; KORUPT was on only in the row with everything at once; the positive control was counted.*
+
+**LP-14's result (2026-12-06): pass.** The sweep ran from the sealed candidate's own app (`auditions/p1-loop`, `9c655b7`) on the MiniFuse 1, with the radio live and the machine otherwise idle (18 minutes). Evidence: [evidence/coreaudio-loop.md](evidence/coreaudio-loop.md).
+- **Judged, at 96 kHz / 32:**
+  - LOOP's rows: worst callback 8.6 % of the period (modal), 9.5 % (sympathetic strings) and 9.1 % (inharmonic string), against a limit of 12.
+  - The row with everything at once: 9.3 %, against a limit of 20.
+  - 0 late callbacks in all 44 rows, and the positive control's deliberate overrun was counted.
+  - LOOP played through 100 % of each of its rows' windows, and 0 % of the others. KORUPT was on only in the two rows with everything at once.
+- **Reported, not judged:**
+  - The mean callback with LOOP minus the same row without it: +3.5 to +3.7 µs at 96 kHz, and +8.4 to +9.3 µs at 48 kHz. Offline, LOOP costs about 2.1 µs per 32-sample callback at any rate (above). The larger figure at 48 kHz is **observed, not explained**; ROOM's record shows the same pattern.
+  - KORUPT and LOOP together, against the same switched row with ROOM at its heaviest: +7.9 µs at 96 kHz and +9.4 at 48.
+  - The largest callback in any LOOP row was 67 µs at 48 kHz (10.1 % of the period, everything at once).
+  - No row had a radio underrun, a reconnect or an engine fault.
+
+## 9. The candidate (2026-12-06)
+
+**Sealed:** `auditions/p1-loop` (local, outside Git), from `9c655b7` on a clean tree, with `tools/make_candidate.sh`. 190 files, 241 MB; its SHA256SUMS has sha256 `421d436a…92fc`. Nothing is installed. The estimate was about 160 MB plus 46 MB of renders. The rest is the KORUPT renders the script already copies (the candidate's `renders/` is 136 MB in all). `auditions/p1-korupt` and `auditions/p1-korupt-2` verify unchanged.
+
+**The regression,** run from inside it against its own build: 17 steps, **0 failed** ([evidence](evidence/loop-candidate-regression.txt)). It includes:
+- LI-04 (PANIC with LOOP, in process: 209 checks; hosted: 60);
+- LI-05 to LI-08 (the plug-in check: 82; settings: 101);
+- LI-09, both older candidates opening the new state: `p1-korupt-2`, 16 checks, and `46a5101`, 25.
+
+**Not run:** the depth and editor checks, because the screen was locked, so no mouse event reaches a window. LOOP's panel by mouse (LI-07) is still to be run from inside the candidate with the screen unlocked. auval runs on an installed AU only: the owner's step.
+
+**The renders (LD5):** `renders/loop`, 30 files and their report, each pair matched within 0.1 LU, byte-identical to two scratch runs ([evidence](evidence/loop-ab-loudness.txt)).
+
+**The branch after the seal:** everything committed after `9c655b7` is documentation and evidence; `src/`, `tests/`, `research/` and `tools/` are the candidate's.
