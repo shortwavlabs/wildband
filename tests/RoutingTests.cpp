@@ -485,6 +485,155 @@ static void adoption()
     check (! broken.valid() && digest (l2, r2) == digest (l0, r0), "A1 a plan that is not valid is refused: the engine stays on the plan it had");
 }
 
+// ---- RT-02 to RT-05: the modules' ports. Each module driven through a cable is compared with the same module driven by its
+// normal (or, for ROOM's three, with ROOM's section driven directly) with the same signal: exact, sample for sample. The
+// renders run one sample at a time and read the outputs after each. No control cable (noControl), so that the radio
+// reaches nothing but by audio.
+struct Setup
+{
+    Graph g = noControl();
+    Buf radio, local;
+    int korupt = 0, dissolve = 0, space = 0;
+    bool presses = false;      // LOOP: CAPTURE at 1/12 of the render, again at 1/2 (then it plays)
+};
+static std::vector<Buf> probe (const Setup& s, std::initializer_list<int> outs)
+{
+    const size_t n = s.radio.size();
+    Engine e;
+    e.prepare (48000.0);
+    Controls c;
+    for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+    c.korupt = s.korupt; c.dissolve = s.dissolve; c.space = s.space;
+    c.plan = RoutingPlan::fromGraph (s.g);
+    std::vector<Buf> got (2 * outs.size(), Buf (n));
+    for (size_t i = 0; i < n; ++i)
+    {
+        if (s.presses && (i == n / 12 || i == n / 2)) ++c.la[kLoopCapture];
+        float l, r;
+        e.process (&s.radio[i], &s.radio[i], &s.local[i], &l, &r, 1, c);
+        size_t k = 0;
+        for (const int o : outs) { got[k][i] = e.output (o, 0); got[k + 1][i] = e.output (o, 1); k += 2; }
+    }
+    return got;
+}
+static bool same (const Buf& a, const Buf& b) { return a == b; }
+static bool sounds (const Buf& a) { float m = 0; for (const float x : a) m = std::max (m, std::abs (x)); return m > 1.0e-3f; }
+
+static void portsCarry()
+{
+    std::printf ("RT-02 to RT-05 the modules' ports: each through a cable, as through its normal\n");
+    const size_t n = 28800;      // 0.6 s at 48 kHz
+    Buf s (n), r2 (n), zero (n, 0.0f);
+    TestSource a, b;
+    a.prepare (48000.0); b.prepare (48000.0 * 0.73);
+    for (size_t i = 0; i < n; ++i) { s[i] = a.next(); r2[i] = 1.6f * b.next(); }
+    auto cable = [] (Graph g, std::initializer_list<Cable> list) { for (const auto& k : list) g.connect (k.from, k.to); return g; };
+
+    // RADIO and LOCAL carry their inputs (no detune, no static)
+    {
+        Setup x; x.radio = s; x.local = r2;
+        const auto o = probe (x, { kRadioAudioOut, kLocalAudioOut, kRoomAudioOut });
+        check (same (o[0], s) && same (o[1], s) && same (o[2], r2) && same (o[3], r2) && ! sounds (o[4]) && ! sounds (o[5]) && sounds (o[0]),
+               "RT-02 radio.audio_out and local.audio_out carry their inputs; room.audio_out is silent (MIC's audio not yet built)");
+    }
+    // A: each module hears its normal, carrying s. B: the same module hears s through a cable from LOCAL, the radio
+    // elsewhere, every other module on.
+    Setup all; all.radio = r2; all.local = s; all.korupt = 1; all.dissolve = 2; all.space = 1; all.presses = true;
+    struct Module { const char* name; int in; std::vector<int> outs; Setup a; };
+    Setup loopA; loopA.radio = s; loopA.local = zero; loopA.presses = true; loopA.korupt = 1; loopA.dissolve = 2; loopA.space = 1;
+    Setup koruptA; koruptA.radio = s; koruptA.local = zero; koruptA.korupt = 1;
+    Setup dissolveA; dissolveA.radio = s; dissolveA.local = zero; dissolveA.dissolve = 2;
+    Setup ringsA; ringsA.radio = s; ringsA.local = zero; ringsA.dissolve = 3;
+    const Module modules[] = {
+        { "LOOP", kLoopAudioIn, { kLoopAudioOut }, loopA },
+        { "KORUPT", kKoruptAudioIn, { kKoruptMixedOut, kKoruptSquareOut, kKoruptOscillatorOut, kKoruptSubharmonicOut }, koruptA },
+        { "DISSOLVE", kDissolveAudioIn, { kDissolveAudioOut }, dissolveA },
+        { "RINGS", kRingsAudioIn, { kRingsOddOut, kRingsEvenOut, kRingsAudioOut }, ringsA } };
+    Setup fan = all;
+    for (const auto& m : modules) fan.g = cable (fan.g, { { kLocalAudioOut, m.in } });
+    for (const auto& m : modules)
+    {
+        Setup one = all;
+        one.g = cable (one.g, { { kLocalAudioOut, m.in } });
+        const auto list = [&] (const Setup& x) { std::vector<Buf> v; for (const int o : m.outs) { const auto got = probe (x, { o }); v.push_back (got[0]); v.push_back (got[1]); } return v; };
+        const auto viaNormal = list (m.a), viaCable = list (one), viaFan = list (fan);
+        bool equal = true, fanned = true, heard = false;
+        for (size_t k = 0; k < viaNormal.size(); ++k)
+        {
+            equal = equal && same (viaNormal[k], viaCable[k]);
+            fanned = fanned && same (viaCable[k], viaFan[k]);
+            heard = heard || sounds (viaCable[k]);
+        }
+        check (equal && heard, std::string ("RT-02 ") + m.name + ": through a cable from LOCAL, every output the same samples as through its normal (" + std::to_string (m.outs.size()) + " outputs)");
+        check (fanned, std::string ("RT-03 ") + m.name + ": LOCAL into four inputs at once, the same samples as with that cable alone");
+    }
+
+    // ROOM's three, each through a cable from LOCAL at once, against ROOM's section driven directly (RD15: one clock)
+    {
+        Setup x = all;
+        x.g = cable (x.g, { { kLocalAudioOut, kFilterAudioIn }, { kLocalAudioOut, kDelayAudioIn }, { kLocalAudioOut, kReverbAudioIn } });
+        const auto o = probe (x, { kFilterAudioOut, kDelayAudioOut, kReverbAudioOut });
+        Controls c;
+        bool ok = true;
+        for (int which = 0; which < 3; ++which)
+        {
+            RoomSection room;
+            room.prepare (48000.0);
+            room.clear();                  // as the engine's reset() leaves it
+            float sp[kNumSpaceParams];
+            for (int i = 0; i < kNumSpaceParams; ++i) sp[i] = c.sp[(size_t) i];
+            room.set (sp); room.snap();
+            Buf l (n), r (n);
+            for (size_t i = 0; i < n; ++i)
+            {
+                l[i] = s[i]; r[i] = s[i];
+                room.begin();
+                if (which == 0) room.filter (l[i], r[i]); else if (which == 1) room.delay (l[i], r[i]); else room.reverb (l[i], r[i]);
+                room.end();
+            }
+            ok = ok && same (o[2 * (size_t) which], l) && same (o[2 * (size_t) which + 1], r) && sounds (l);
+        }
+        check (ok, "RT-02 ROOM's FILTER, DELAY and REVERB: each through a cable, the samples of ROOM's section driven directly");
+    }
+
+    // the voice and the mixer: the voice's output is the mix with nothing else in it; LOCAL into channel 2 is added to it
+    {
+        Setup x = all;
+        const auto o = probe (x, { kResAudioOut, kMixerMixOut });
+        Setup y = all;
+        y.g = cable (y.g, { { kLocalAudioOut, kMixerIn2 } });
+        const auto p = probe (y, { kResAudioOut, kMixerMixOut });
+        Buf sum (n);
+        for (size_t i = 0; i < n; ++i) sum[i] = p[0][i] + s[i];
+        check (same (o[0], o[2]) && same (o[1], o[3]) && sounds (o[0]) && same (p[2], sum), "RT-02 resonator.audio_out is the mix with nothing else in it; LOCAL into mixer.in_2 is added to it");
+    }
+
+    // RT-04: two cables into one input, summed exactly; a fifth refused
+    {
+        Buf sum (n);
+        for (size_t i = 0; i < n; ++i) sum[i] = s[i] + r2[i];
+        Setup a = koruptA; a.radio = sum;
+        Setup b = koruptA; b.radio = s; b.local = r2;
+        b.g = cable (b.g, { { kRadioAudioOut, kKoruptAudioIn }, { kLocalAudioOut, kKoruptAudioIn } });
+        const auto viaNormal = probe (a, { kKoruptMixedOut }), viaTwo = probe (b, { kKoruptMixedOut });
+        Graph g;
+        ConnectError fifth = ConnectError::None;
+        for (const int from : { (int) kRadioAudioOut, (int) kLocalAudioOut, (int) kRoomAudioOut, (int) kKoruptSquareOut }) g.connect (from, kMixerIn2);
+        fifth = g.connect (kRingsOddOut, kMixerIn2);
+        check (same (viaNormal[0], viaTwo[0]) && sounds (viaTwo[0]) && fifth == ConnectError::FanIn, "RT-04 RADIO and LOCAL into KORUPT: it hears their exact sum; a fifth cable into one input is refused (FanIn)");
+    }
+
+    // RT-05: LOCAL into LOOP's input replaces its normal there (RT-02's LOOP) and nowhere else: LOOP left empty, the output
+    // is the instrument's, every sample
+    {
+        Setup x = all; x.presses = false;
+        Setup y = x;
+        y.g = cable (y.g, { { kLocalAudioOut, kLoopAudioIn } });
+        const auto o = probe (x, { kMixerMixOut }), p = probe (y, { kMixerMixOut });
+        check (same (o[0], p[0]) && same (o[1], p[1]) && sounds (o[0]), "RT-05 LOCAL into loop.audio_in: with LOOP empty, the voice is as with no cable, every sample (the excitation still everywhere else)");
+    }
+}
+
 // ---- RT-13's pilot (A4): the full voice, every module running, timed offline at 96 kHz / 32. Not RP-16 (a device sweep
 // at the candidate): it measures what the routing's framework adds, run before and after each change to it.
 static void cost()
@@ -536,6 +685,7 @@ int main (int argc, char** argv)
     graphRules();
     planRules();
     adoption();
+    portsCarry();
     std::printf ("%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;
 }

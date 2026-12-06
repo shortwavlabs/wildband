@@ -319,6 +319,7 @@ public:
         spaceStep = (float) (1.0 / (kSpaceFadeSeconds * fs));
         korupt.prepare ((float) fs);
         koruptStep = (float) (1.0 / (kSpaceFadeSeconds * fs));
+        gateStep = (float) (1.0 / (0.005 * fs));            // RD10: 5 ms
         loop.corrections = loop::Corrections::all();      // what the candidate plays (LD5)
         loop.prepare (fs);                                 // at the same rate it keeps the loop as it is; at another it empties (LD8)
         loopRuns = loop.capturing() || loop.sounding();
@@ -368,6 +369,12 @@ public:
         mod = {};
         strikeSeen = strikeEase = strikePlugged = 0.0f;
         wire = {};
+        live = next;                                         // nothing to fade: the plan waited for is adopted
+        for (auto& g : gate) g = 1.0f;
+        for (auto& g : gateT) g = 1.0f;
+        for (auto& g : placeG) g = 1.0f;
+        for (auto& g : placeGT) g = 1.0f;
+        gating = false;
         first = true;
     }
 
@@ -385,15 +392,14 @@ public:
             if (tick-- <= 0) { tick = kControlInterval - 1; updateTargets (c); keepVoices (c); }
             smooth();
 
-            // The voice, as its modules and its own stages (docs/p2/ROUTING.md, section 2), one step at a time: the P1
-            // instrument's statements in its order, sample for sample (RT-01). The steps run in the voice's order, which is the
-            // default patch's: a plan's own order waits for the modules to read their inputs from the patch (section 10),
-            // as until then a reordered step would read the voice's path before it is written. ROOM's clock runs once a
-            // sample, before and after, wherever its three are (RD15). The master comes last, where no patch reaches it.
+            // The voice, as its modules and its own stages (docs/p2/ROUTING.md, section 2), in the plan's order. Each step
+            // reads its inputs from the patch: its cables, or its normal. The default patch's order is the voice's, so with no
+            // cable these are the P1 instrument's statements in its order, sample for sample (RT-01). ROOM's clock runs once
+            // a sample, before and after, wherever its three are (RD15). The master comes last, where no patch reaches it.
             Frame f;
             const bool room = spaceRunning;
             if (room) roomSection.begin();
-            for (int step = 0; step < kNumSteps; ++step) run (step, f, radioL[s], radioR[s], local[s]);
+            for (const auto step : live.order) run (step, f, radioL[s], radioR[s], local[s]);
             if (room) roomSection.end();      // (after VOICE OUT, which may have cleared it: nothing of a clear is left for end())
             master (f, outL[s], outR[s]);
             bad = bad || ! std::isfinite (outL[s]) || ! std::isfinite (outR[s]);
@@ -482,6 +488,8 @@ private:
         float dl = 0, dr = 0, exL = 0, exR = 0, refL = 0, refR = 0, rl = 0, rr = 0;
         Waiting now {};
         float wetL = 0, wetR = 0, vl = 0, vr = 0, pl = 0, pr = 0, l = 0, r = 0;
+        float ll = 0, lr = 0;                // LOOP's playback, for its place
+        bool loopHeard = false;
     };
 
     /** RADIO, with the TUNE "detune" ring modulator. While the receiver is fetching a station, synthesized static takes the
@@ -504,14 +512,17 @@ private:
         rSlow += aSlow * (mag - rSlow);
     }
     void localNode (Frame& f, float in) noexcept { f.loc = sanitize (in); }
-    /** The cable into resonator.audio_in (cross-faded, so plugging and pulling it never clicks) */
+    /** The cables into resonator.audio_in, each cross-faded (A2), so plugging and pulling one never clicks. RADIO and LOCAL
+        in P1's arithmetic, not sanitized again (A9); any other, sanitized, added only while it is heard */
     void voiceIn (Frame& f) noexcept
     {
-        f.xl = srcW[0] * f.xl + srcW[1] * f.loc;
-        f.xr = srcW[0] * f.xr + srcW[1] * f.loc;
+        f.xl = srcW[kRadioAudioOut] * wire.l[kRadioAudioOut] + srcW[kLocalAudioOut] * wire.l[kLocalAudioOut];
+        f.xr = srcW[kRadioAudioOut] * wire.r[kRadioAudioOut] + srcW[kLocalAudioOut] * wire.r[kLocalAudioOut];
+        for (int o = kLocalAudioOut + 1; o < kFirstCvOut; ++o)
+            if (srcW[o] != 0.0f) { f.xl += srcW[o] * sanitize (wire.l[o]); f.xr += srcW[o] * sanitize (wire.r[o]); }
     }
-    /** LOOP: it hears that excitation, never itself (LI-10), and adds to it, times LEVEL, before KORUPT: everything after
-        hears it. While it is EMPTY or STOPPED (its fade ended), none of this runs (LI-01) */
+    /** LOOP: by its normal it hears that excitation, never itself (LI-10). Its output, the playback times LEVEL. While it is
+        EMPTY or STOPPED (its fade ended), none of this runs (LI-01) */
     void loopNode (Frame& f) noexcept
     {
         put (kLoopAudioOut, 0.0f, 0.0f);
@@ -519,15 +530,24 @@ private:
         for (int i = 0; i < kNumLoopParams; ++i) loopNow[i] += aParam * (loopTo[i] - loopNow[i]);
         setLoopKnobs();
         if (loop.capturing() && staticGain * srcW[0] > 1.0e-3f) loopHasStatic = true;      // LI-03
-        const bool heard = loop.sounding();
-        float ll, lr;
-        loop.process (f.xl, f.xr, ll, lr);
+        float il, ir;
+        read (kLoopAudioIn, wire.inL, wire.inR, il, ir);
+        f.loopHeard = loop.sounding();
+        loop.process (il, ir, f.ll, f.lr);
         if (loop.capturedFrames() > loopFolded) foldOverview();      // LOOP's editor: the overview, from the reel
-        if (heard) { f.xl += loopNow[kLoopLevel] * ll; f.xr += loopNow[kLoopLevel] * lr; put (kLoopAudioOut, loopNow[kLoopLevel] * ll, loopNow[kLoopLevel] * lr); }
+        if (f.loopHeard) put (kLoopAudioOut, loopNow[kLoopLevel] * f.ll, loopNow[kLoopLevel] * f.lr);
         loopRuns = loop.capturing() || loop.sounding();
     }
+    /** LOOP's place: its playback, times LEVEL, added to the excitation before KORUPT, so that everything after hears it.
+        (The playback, not the output's product, so that the place is P1's arithmetic) */
+    void voiceLoop (Frame& f) noexcept
+    {
+        if (! f.loopHeard || live.placeOff[kPlaceLoop]) return;
+        const float level = placeG[kPlaceLoop] == 1.0f ? loopNow[kLoopLevel] : placeG[kPlaceLoop] * loopNow[kLoopLevel];
+        f.xl += level * f.ll; f.xr += level * f.lr;
+    }
     /** KORUPT, on that excitation: everything after hears it, DRY included (KR-02). Mono in, the same out on both channels */
-    void koruptNode (Frame& f) noexcept
+    void koruptNode (Frame&) noexcept
     {
         for (const int o : { kKoruptMixedOut, kKoruptSquareOut, kKoruptOscillatorOut, kKoruptSubharmonicOut }) put (o, 0.0f, 0.0f);
         if (! koruptRuns) return;
@@ -535,7 +555,9 @@ private:
         auto& kp = korupt.params;
         kp.level = koruptNow[kKoruptLevel]; kp.squareMix = koruptNow[kKoruptSquare]; kp.oscillatorMix = koruptNow[kKoruptOscillator];
         kp.subharmonicMix = koruptNow[kKoruptSubharmonic]; kp.rate = koruptNow[kKoruptRate];
-        const auto out = korupt.process (0.5f * (f.xl + f.xr));
+        float il, ir;
+        read (kKoruptAudioIn, wire.loopL, wire.loopR, il, ir);
+        const auto out = korupt.process (0.5f * (il + ir));
         koruptY = koruptGain * out.mixed;
         put (kKoruptMixedOut, koruptY, koruptY);                       // as the voice hears it; the three voices raw (RD13)
         put (kKoruptSquareOut, out.square, out.square);
@@ -548,15 +570,19 @@ private:
         if (! koruptRuns) return;
         const float y = koruptY;
         koruptW = koruptT > koruptW ? std::min (koruptT, koruptW + koruptStep) : std::max (koruptT, koruptW - koruptStep);
-        f.xl += koruptW * (y - f.xl);
-        f.xr += koruptW * (y - f.xr);
+        if (! live.placeOff[kPlaceKorupt])
+        {
+            const float w = placeG[kPlaceKorupt] == 1.0f ? koruptW : placeG[kPlaceKorupt] * koruptW;
+            f.xl += w * (y - f.xl);
+            f.xr += w * (y - f.xr);
+        }
         if (koruptW == 0.0f && koruptT == 0.0f) { koruptRuns = false; korupt.reset(); }      // off: nothing of it is kept
     }
-    /** DISSOLVE, a rolling granular delay on the same excitation, and its place before the resonator. Where it is nowhere,
-        none of this runs */
+    /** DISSOLVE, a rolling granular delay, by its normal on the same excitation. Its output, the grains (RD3). Where it is
+        nowhere, none of this runs */
     void dissolveNode (Frame& f) noexcept
     {
-        f.dl = 0.0f; f.dr = 0.0f; f.exL = f.xl; f.exR = f.xr;
+        f.dl = 0.0f; f.dr = 0.0f;
         if (dissolveRunning || afterRunning)
         {
             dissolveNow.dissolve += aParam * (dissolveP.dissolve - dissolveNow.dissolve);      // smoothed like every other control
@@ -570,9 +596,20 @@ private:
         if (dissolveRunning)
         {
             dissolveHeard = true;
-            dissolve.process (f.xl, f.xr, f.dl, f.dr, dissolveNow);
-            const float before = voiceW[2] + 0.5f * voiceW[4];
-            f.exL = f.xl + before * (f.dl - f.xl);                             // before the resonator: the grains, not the radio, excite it
+            float il, ir;
+            read (kDissolveAudioIn, wire.koruptL, wire.koruptR, il, ir);
+            dissolve.process (il, ir, f.dl, f.dr, dissolveNow);
+        }
+    }
+    /** DISSOLVE's place before the resonator: the grains, not the radio, excite it */
+    void voiceDissolve (Frame& f) noexcept
+    {
+        f.exL = f.xl; f.exR = f.xr;
+        if (dissolveRunning && ! live.placeOff[kPlaceDissolve])
+        {
+            float before = voiceW[2] + 0.5f * voiceW[4];
+            if (placeG[kPlaceDissolve] != 1.0f) before *= placeG[kPlaceDissolve];
+            f.exL = f.xl + before * (f.dl - f.xl);
             f.exR = f.xr + before * (f.dr - f.xr);
         }
     }
@@ -604,7 +641,10 @@ private:
     void ringsNode (Frame& f) noexcept
     {
         f.rl = 0.0f; f.rr = 0.0f;
-        if (ringsRunning) rings.process (0.5f * (f.exL + f.exR), f.rl, f.rr, ringsP);
+        if (! ringsRunning) return;
+        float il, ir;
+        read (kRingsAudioIn, wire.exL, wire.exR, il, ir);
+        rings.process (0.5f * (il + ir), f.rl, f.rr, ringsP);
     }
     /** Everything else waits for the resonator here, the controls of the mix included, so that dry, wet and what the hands
         and the host do to them stay together */
@@ -612,7 +652,8 @@ private:
     {
         float trim = 1.0f;
         for (int m = 1; m < 5; ++m) trim += voiceW[m] * (kTrim[m] - 1.0f);
-        f.now = { f.xl, f.xr, f.dl, f.dr, f.refL, f.refR, pc[kMix], pc[kLevel], modeW[0], modeW[1], modeW[2], voiceW[1], voiceW[3] + 0.5f * voiceW[4], trim, stagingW, dissolveNow };
+        const float alone = live.placeOff[kPlaceDissolve] ? 0.0f : placeG[kPlaceDissolve] == 1.0f ? voiceW[1] : placeG[kPlaceDissolve] * voiceW[1];
+        f.now = { f.xl, f.xr, f.dl, f.dr, f.refL, f.refR, pc[kMix], pc[kLevel], modeW[0], modeW[1], modeW[2], alone, voiceW[3] + 0.5f * voiceW[4], trim, stagingW, dissolveNow };
         if (late > 0)
         {
             std::swap (f.now, waiting[(size_t) waitAt]);
@@ -642,23 +683,22 @@ private:
     void voiceOut (Frame& f) noexcept
     {
         const auto& now = f.now;
-        if (! spaceRunning)
+        if (spaceRunning) spaceW = spaceT > spaceW ? std::min (spaceT, spaceW + spaceStep) : std::max (spaceT, spaceW - spaceStep);
+        if (! spaceRunning || live.placeOff[kPlaceRoom])
         {
             f.l = (now.dry * now.xl + (1.0f - now.dry) * (1.0f - now.mix) * now.xl + now.mix * (now.engine * f.wetL + now.reference * now.refL));
             f.r = (now.dry * now.xr + (1.0f - now.dry) * (1.0f - now.mix) * now.xr + now.mix * (now.engine * f.wetR + now.reference * now.refR));
         }
         else
         {
-            spaceW = spaceT > spaceW ? std::min (spaceT, spaceW + spaceStep) : std::max (spaceT, spaceW - spaceStep);
-            f.vl += spaceW * (f.pl - f.vl); f.vr += spaceW * (f.pr - f.vr);
-            if (spaceW == 0.0f && spaceT == 0.0f) { spaceRunning = false; roomSection.clear(); }      // off: its tails are gone (RM-02)
+            const float w = placeG[kPlaceRoom] == 1.0f ? spaceW : placeG[kPlaceRoom] * spaceW;
+            f.vl += w * (f.pl - f.vl); f.vr += w * (f.pr - f.vr);
             f.l = (now.dry * now.xl + (1.0f - now.dry) * (1.0f - now.mix) * now.xl + now.mix * f.vl);
             f.r = (now.dry * now.xr + (1.0f - now.dry) * (1.0f - now.mix) * now.xr + now.mix * f.vr);
         }
+        if (spaceRunning && spaceW == 0.0f && spaceT == 0.0f) { spaceRunning = false; roomSection.clear(); }      // off: its tails are gone (RM-02)
     }
-    /** One step of the plan. Until the modules read their inputs from the patch (ROUTING.md, section 10), LOOP and DISSOLVE
-        carry their places with them, and MIC and the mixer have nothing of their own. Each step writes its outputs every
-        sample, zeros where its module does not run (A3, A9) */
+    /** One step of the plan. Each step writes its outputs every sample, zeros where its module does not run (A3, A9) */
     void run (int step, Frame& f, float inL, float inR, float loc) noexcept
     {
         switch (step)
@@ -668,21 +708,59 @@ private:
             case kStepMic:          put (kRoomAudioOut, 0.0f, 0.0f); break;
             case kStepVoiceIn:      voiceIn (f); wire.inL = f.xl; wire.inR = f.xr; break;
             case kStepLoop:         loopNode (f); break;
-            case kStepVoiceLoop:    wire.loopL = f.xl; wire.loopR = f.xr; break;
+            case kStepVoiceLoop:    voiceLoop (f); wire.loopL = f.xl; wire.loopR = f.xr; break;
             case kStepKorupt:       koruptNode (f); break;
             case kStepVoiceKorupt:  voiceKorupt (f); wire.koruptL = f.xl; wire.koruptR = f.xr; break;
             case kStepDissolve:     dissolveNode (f); put (kDissolveAudioOut, f.dl, f.dr); break;
-            case kStepVoiceDissolve: wire.exL = f.exL; wire.exR = f.exR; break;
+            case kStepVoiceDissolve: voiceDissolve (f); wire.exL = f.exL; wire.exR = f.exR; break;
             case kStepReference:    referenceNode (f); break;
             case kStepRings:        ringsNode (f); put (kRingsOddOut, 0.5f * f.rl, 0.5f * f.rl); put (kRingsEvenOut, 0.5f * f.rr, 0.5f * f.rr); put (kRingsAudioOut, 0.5f * f.rl, 0.5f * f.rr); break;
-            case kStepVoiceWet:     voiceWait (f); voiceAfter (f); wire.wetL = f.vl; wire.wetR = f.vr; break;
-            case kStepFilter:       put (kFilterAudioOut, 0.0f, 0.0f); if (spaceRunning) { f.pl = f.vl; f.pr = f.vr; roomSection.filter (f.pl, f.pr); put (kFilterAudioOut, f.pl, f.pr); } break;
-            case kStepDelay:        put (kDelayAudioOut, 0.0f, 0.0f); if (spaceRunning) { roomSection.delay (f.pl, f.pr); put (kDelayAudioOut, f.pl, f.pr); } break;
-            case kStepReverb:       put (kReverbAudioOut, 0.0f, 0.0f); if (spaceRunning) { roomSection.reverb (f.pl, f.pr); put (kReverbAudioOut, f.pl, f.pr); } break;
-            case kStepVoiceOut:     voiceOut (f); wire.outL = f.l; wire.outR = f.r; put (kResAudioOut, f.l, f.r); break;
-            case kStepMixer:        put (kMixerMixOut, f.l, f.r); break;
+            case kStepVoiceWet:     if (live.placeOff[kPlaceRings]) f.rl = f.rr = 0.0f;      // the wet hears nothing of the resonator (A9)
+                                    else if (placeG[kPlaceRings] != 1.0f) { f.rl *= placeG[kPlaceRings]; f.rr *= placeG[kPlaceRings]; }
+                                    voiceWait (f); voiceAfter (f); wire.wetL = f.vl; wire.wetR = f.vr; break;
+            case kStepFilter:       roomStep (kFilterAudioIn, wire.wetL, wire.wetR, kFilterAudioOut); break;
+            case kStepDelay:        roomStep (kDelayAudioIn, wire.l[kFilterAudioOut], wire.r[kFilterAudioOut], kDelayAudioOut); break;
+            case kStepReverb:       roomStep (kReverbAudioIn, wire.l[kDelayAudioOut], wire.r[kDelayAudioOut], kReverbAudioOut); break;
+            case kStepVoiceOut:     f.pl = wire.l[kReverbAudioOut]; f.pr = wire.r[kReverbAudioOut];
+                                    voiceOut (f); wire.outL = f.l; wire.outR = f.r; put (kResAudioOut, f.l, f.r); break;
+            case kStepMixer:        mixer (f); break;
             default:                break;
         }
+    }
+    /** An input: the sum of its cables, each sanitized (RD7, RD12), or its normal, untouched; nothing if its normal is
+        suspended (A1). A cable from a step that runs later in the plan reads that output's last sample: LOOP's late edges */
+    void read (int input, float normalL, float normalR, float& l, float& r) const noexcept
+    {
+        const int i = input - kFirstInput;
+        const int8_t* from = live.source[i];
+        if (from[0] < 0) { if (live.normalOff[i]) l = r = 0.0f; else { l = normalL; r = normalR; } }
+        else
+        {
+            l = sanitize (wire.l[from[0]]); r = sanitize (wire.r[from[0]]);
+            for (int k = 1; k < kMaxFanIn && from[k] >= 0; ++k) { l += sanitize (wire.l[from[k]]); r += sanitize (wire.r[from[k]]); }
+        }
+        if (gate[i] != 1.0f) { l *= gate[i]; r *= gate[i]; }      // RD10: on its way out or in
+    }
+    /** ROOM's FILTER, DELAY or REVERB, each on its own input, on ROOM's one clock (RD15) */
+    void roomStep (int input, float normalL, float normalR, int output) noexcept
+    {
+        put (output, 0.0f, 0.0f);
+        if (! spaceRunning) return;
+        float l, r;
+        read (input, normalL, normalR, l, r);
+        if (output == kFilterAudioOut) roomSection.filter (l, r); else if (output == kDelayAudioOut) roomSection.delay (l, r); else roomSection.reverb (l, r);
+        put (output, l, r);
+    }
+    /** The mixer: channel 1, the voice by its normal, and what is in the other three, added (MX: their laws next). A channel
+        with nothing in it adds nothing (it is skipped) */
+    void mixer (Frame& f) noexcept
+    {
+        float l, r;
+        read (kMixerIn1, wire.outL, wire.outR, l, r);
+        for (int in = kMixerIn2; in <= kMixerIn4; ++in)
+            if (live.source[in - kFirstInput][0] >= 0) { float a, b; read (in, 0.0f, 0.0f, a, b); l += a; r += b; }
+        f.l = l; f.r = r;
+        put (kMixerMixOut, l, r);
     }
     /** The master: LEVEL (RD4), then the ceiling */
     void master (Frame& f, float& outL, float& outR) noexcept
@@ -696,14 +774,53 @@ private:
     /** Control rate (so it does not depend on the host's blocks): what runs, and what is forgotten. Dissolve's history is
         temporary: once the voice is deselected and has faded out, what it heard is erased (in pieces, so no single callback
         pays for it), and it can never be replayed later. */
+    /** RD10, at the control rate. The newest valid plan is the one to adopt. The audio inputs it changes (their sources, or
+        their normal suspended or back; not resonator.audio_in, which has its own crossfade, A2) and the places it suspends or
+        brings back fade out over 5 ms, still reading the plan in use; at their zero the new plan is adopted, and they fade
+        in. A plan that changes none of them, or arrives while nothing waits, is adopted at once. A newer plan arriving
+        during a fade replaces the one waited for: what it changes fades out, what it no longer changes fades back */
+    void adopt() noexcept
+    {
+        bool silent = true;
+        for (int i = 0; i < kNumInputs; ++i)
+        {
+            const int in = kFirstInput + i;
+            const bool changed = in != kResAudioIn && ports[in].type == PortType::Audio
+                              && (std::memcmp (live.source[i], next.source[i], sizeof (live.source[i])) != 0 || live.normalOff[i] != next.normalOff[i]);
+            gateT[i] = changed ? 0.0f : 1.0f;
+            silent = silent && (! changed || gate[i] == 0.0f);
+        }
+        for (int pl = 0; pl < kNumPlaces; ++pl)
+        {
+            const bool changed = live.placeOff[pl] != next.placeOff[pl];
+            placeGT[pl] = changed ? 0.0f : 1.0f;
+            silent = silent && (! changed || placeG[pl] == 0.0f);
+        }
+        if (silent)
+        {
+            live = next;
+            for (auto& g : gateT) g = 1.0f;
+            for (auto& g : placeGT) g = 1.0f;
+        }
+        gating = true;
+    }
+    void glide (float& g, float target) const noexcept { g = target > g ? std::min (target, g + gateStep) : std::max (target, g - gateStep); }
+    /** Where DISSOLVE is in the voice. Its place before the resonator suspended (A1), as with no place there (A9): ALONE and
+        BEFORE count as nowhere, HALF as AFTER (the instance after the resonator is not patchable, RD3) */
+    int dissolvePlace (const Controls& c) const noexcept
+    {
+        if (! live.placeOff[kPlaceDissolve]) return c.dissolve;
+        return c.dissolve == 3 || c.dissolve == 4 ? 3 : 0;
+    }
     void keepVoices (const Controls& c) noexcept
     {
-        const bool alone = c.dissolve == 1, on = alone || c.dissolve == 2 || c.dissolve == 4, faded = voiceW[1] <= 1.0e-4f && voiceW[2] <= 1.0e-4f && voiceW[4] <= 1.0e-4f;
+        const int place = dissolvePlace (c);
+        const bool alone = place == 1, on = alone || place == 2 || place == 4, faded = voiceW[1] <= 1.0e-4f && voiceW[2] <= 1.0e-4f && voiceW[4] <= 1.0e-4f;
         if (! on && faded) { if (dissolveHeard) dissolveHeard = ! dissolve.forgetSome (1024); }
         else if (on && dissolveHeard && faded && ! dissolveRunning) dissolve.reset();      // re-selected mid-erase: finish at once
         dissolveRunning = on || ! faded;
         // the same for the one after the resonator, whose weight is heard `late` samples later
-        const bool onAfter = c.dissolve == 3 || c.dissolve == 4;
+        const bool onAfter = place == 3 || place == 4;
         if (onAfter || voiceW[3] > 1.0e-4f || voiceW[4] > 1.0e-4f) afterIn = late;
         else if (afterIn > 0) afterIn -= kControlInterval;
         const bool heard = afterIn > 0;
@@ -759,10 +876,10 @@ private:
         // The plan comes from another thread, so it is checked here, where it is adopted: one that is not valid leaves the
         // plan of before (A1). Every depth is checked too.
         // (KORUPT's three, LOCK, TRACKING and GLITCH, read 0 until its ports are built: docs/p2/ROUTING.md, section 10)
-        if (c.plan.valid()) live = c.plan;
+        if (c.plan.valid()) next = c.plan;
+        adopt();
         const float cv[kNumCvOuts] = { radioLevel(), radioActivity(), clamp01 (c.room.level), clamp01 (c.room.activity), clamp01 (c.room.brightness) };
-        srcT[0] = live.has (kResAudioIn, kRadioAudioOut) ? 1.0f : 0.0f;
-        srcT[1] = live.has (kResAudioIn, kLocalAudioOut) ? 1.0f : 0.0f;
+        for (int o = 0; o < kFirstCvOut; ++o) srcT[o] = live.has (kResAudioIn, o) ? 1.0f : 0.0f;
         for (int in = kResPitchIn; in < kCvInputsEnd; ++in)
         {
             const int from = live.sourceOf (in);
@@ -861,7 +978,7 @@ private:
 
         // ---- DISSOLVE borrows the panel. TIME <- PITCH (higher = shorter), DISSOLVE <- SHAPE, SPRAY <- DRIFT,
         // regeneration <- FEEDBACK, damping <- TONE, and the same six control inputs under the same names.
-        for (int m = 1; m < 5; ++m) voiceT[m] = c.dissolve == m ? 1.0f : 0.0f;
+        for (int m = 1; m < 5; ++m) voiceT[m] = dissolvePlace (c) == m ? 1.0f : 0.0f;
         dissolveP.time = 1.6f * std::exp2 (-5.7f * pt[kPitch] - cpl * cvIn (kResPitchIn));
         dissolveP.dissolve = clamp01 (pt[kShape] + 0.5f * cpl * cvIn (kResShapeIn));
         dissolveP.spray = clamp01 (drift + 0.5f * cpl * cvIn (kResDriftIn));
@@ -929,9 +1046,15 @@ private:
 
     void smooth() noexcept
     {
+        if (gating)
+        {
+            gating = false;
+            for (int i = 0; i < kNumInputs; ++i) if (gate[i] != gateT[i]) { glide (gate[i], gateT[i]); gating = true; }
+            for (int pl = 0; pl < kNumPlaces; ++pl) if (placeG[pl] != placeGT[pl]) { glide (placeG[pl], placeGT[pl]); gating = true; }
+        }
         for (int i = 0; i < kNumParams; ++i) pc[i] += aParam * (pt[i] - pc[i]);
         for (int m = 0; m < 3; ++m) modeW[m] += aMode * (modeT[m] - modeW[m]);
-        for (int m = 0; m < 2; ++m) srcW[m] += aMode * (srcT[m] - srcW[m]);
+        for (int m = 0; m < kFirstCvOut; ++m) srcW[m] += aMode * (srcT[m] - srcW[m]);
         detune += aParam * (detuneT - detune);
         staticGain += aParam * (staticT - staticGain);
         for (int m = 1; m < 5; ++m) voiceW[m] += aMode * (voiceT[m] - voiceW[m]);
@@ -944,8 +1067,9 @@ private:
         for (int i = 0; i < kNumParams; ++i) pc[i] = clamp01 (c.p[i]);      // first: what follows must not see the values of before
         lastSpaceClear = c.spaceClear;      // CLEAR: a press counts from here on, not the count a state or a host brings with it
         for (int a = 0; a < kNumLoopActions; ++a) lastLoopAction[a] = c.la[(size_t) a];      // LOOP's actions, likewise (LP-04)
+        if (c.plan.valid()) live = next = c.plan;      // the first block's plan, at once: nothing is sounding to fade (RD10)
         updateTargets (c);
-        srcW[0] = srcT[0]; srcW[1] = srcT[1];
+        for (int m = 0; m < kFirstCvOut; ++m) srcW[m] = srcT[m];
         for (int m = 0; m < 3; ++m) modeW[m] = modeT[m];
         for (int m = 1; m < 5; ++m) voiceW[m] = voiceT[m];
         detune = detuneT; damp = dampT; excite = exciteT;
@@ -980,7 +1104,10 @@ private:
     static constexpr double kSpaceFadeSeconds = 0.02;
     float spaceW = 0, spaceT = 0, spaceStep = 0;
     bool spaceRunning = false;
-    RoutingPlan live = RoutingPlan::fromGraph (Graph::defaultPatch());      // the plan in use: the last valid one adopted
+    RoutingPlan live = RoutingPlan::fromGraph (Graph::defaultPatch());      // the plan in use (RD10: the last valid one adopted)
+    RoutingPlan next = live;                                                 // the newest valid plan, adopted once what it changes is silent
+    float gate[kNumInputs], gateT[kNumInputs], placeG[kNumPlaces], placeGT[kNumPlaces], gateStep = 0;
+    bool gating = false;
     int lastSpaceClear = 0;
     korupt::Channel korupt;       // KORUPT (docs/p1/KORUPT.md)
     float koruptW = 0, koruptT = 0, koruptStep = 0, koruptGain = 1.0f, koruptNow[kNumKoruptParams] = {}, koruptTo[kNumKoruptParams] = {};
@@ -1000,7 +1127,7 @@ private:
     float staticGain = 0, staticT = 0, gapSeconds = 0;
     int lastRequest = 0;
     bool staticMuted = false;
-    float srcW[2] = {}, srcT[2] = {}, strikePlugged = 0, strikeSeen = 0, strikeRelease = 0, aMod = 0;
+    float srcW[kFirstCvOut] = {}, srcT[kFirstCvOut] = {}, strikePlugged = 0, strikeSeen = 0, strikeRelease = 0, aMod = 0;
     float strikeEase = 0, strikeReleaseFast = 0, strikeReleaseOrganic = 0, aEaseUp = 0, aEaseDown = 0;
     float aParam = 0, aMode = 0, aFast = 0, aFastRel = 0, aSlow = 0;
 };
