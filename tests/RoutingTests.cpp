@@ -755,6 +755,137 @@ static void cost()
     }
 }
 
+// ---- RT-07: feedback. No loop but through LOOP's input, read one sample late (RD8); a place in the voice that would
+// close one is suspended (A1). Restores of a suspended place are RT-10's (step 7); here, its edits.
+static void feedback()
+{
+    std::printf ("RT-07 feedback: loops refused but through LOOP's input, which runs the same at any block and never builds up\n");
+    // every two- and three-module loop, each output into each input: refused as it closes; through LOOP's input, accepted
+    std::vector<int> outs[kNumNodes], ins[kNumNodes];
+    for (int p = 0; p < kNumPorts; ++p)
+        if (ports[p].type == PortType::Audio && p != kLoopAudioIn)
+            (ports[p].direction == PortDirection::Output ? outs : ins)[ports[p].node].push_back (p);
+    std::vector<int> mods;
+    for (int m = 0; m < kNumNodes; ++m) if (! outs[m].empty() && ! ins[m].empty()) mods.push_back (m);
+    long long loops = 0, wrong = 0, throughWrong = 0;
+    // `cycle` modules in order; each cable from one into the next, the last into the first
+    auto loopsOf = [&] (const std::vector<int>& cycle) {
+        const size_t k = cycle.size();
+        std::vector<size_t> pick (2 * k, 0);
+        for (;;)
+        {
+            Graph g, h;
+            bool open = true;
+            for (size_t e = 0; e + 1 < k; ++e)
+            {
+                const int from = outs[cycle[e]][pick[2 * e]], to = ins[cycle[e + 1]][pick[2 * e + 1]];
+                open = open && g.connect (from, to) == ConnectError::None && h.connect (from, to) == ConnectError::None;
+            }
+            const int last = outs[cycle[k - 1]][pick[2 * k - 2]], first = ins[cycle[0]][pick[2 * k - 1]];
+            ++loops;
+            wrong += ! open || g.connect (last, first) != ConnectError::Cycle;
+            throughWrong += h.connect (last, kLoopAudioIn) != ConnectError::None || h.connect (kLoopAudioOut, first) != ConnectError::None;
+            size_t d = 0;
+            for (; d < 2 * k; ++d)
+            {
+                const auto& set = d % 2 == 0 ? outs[cycle[d / 2]] : ins[cycle[(d / 2 + 1) % k]];
+                if (++pick[d] < set.size()) break;
+                pick[d] = 0;
+            }
+            if (d == 2 * k) return;
+        }
+    };
+    for (const int a : mods) for (const int b : mods) if (a != b) loopsOf ({ a, b });
+    for (const int a : mods) for (const int b : mods) for (const int c : mods) if (a != b && b != c && a != c) loopsOf ({ a, b, c });
+    check (wrong == 0 && loops > 0, "RT-07 every two- and three-module loop refused as it closes, every pair of ports (" + std::to_string (loops) + " loops, " + std::to_string (wrong) + " not)");
+    check (throughWrong == 0, "RT-07 the same loops through LOOP's input accepted (" + std::to_string (throughWrong) + " not)");
+
+    // DP-9 with LOOP in the voice: LOOP records the resonator through ROOM's delay and reverb, and plays into the voice
+    // before it. Every module on, the radio fixture, LOOP capturing and playing in turn
+    const double fs = 48000.0;
+    auto dp9 = [] { Graph g = noControl(); g.connect (kRingsAudioOut, kDelayAudioIn); g.connect (kReverbAudioOut, kLoopAudioIn); g.connect (kLoopAudioOut, kMixerIn2); return g; };
+    auto render = [&] (size_t n, size_t block, size_t every, Buf* loopOut, Buf& radio, int loopVoice) {
+        TestSource a, b;
+        a.prepare (fs * 0.73); b.prepare (fs);
+        radio.assign (n, 0.0f);
+        Buf local (n);
+        for (size_t i = 0; i < n; ++i) { radio[i] = 1.6f * a.next(); local[i] = b.next(); }
+        Engine e;
+        e.prepare (fs);
+        Controls c;
+        for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+        c.korupt = 1; c.dissolve = 2; c.space = 1; c.loopVoice = loopVoice;
+        c.plan = RoutingPlan::fromGraph (dp9());
+        std::array<Buf, 2> y { Buf (n), Buf (n) };
+        for (size_t i = 0; i < n; i += block)
+        {
+            if (i % every == 0 && i > 0) ++c.la[kLoopCapture];      // capture, then play, in turn
+            e.process (&radio[i], &radio[i], &local[i], &y[0][i], &y[1][i], (int) block, c);
+            if (loopOut) (*loopOut)[i] = e.output (kLoopAudioOut, 0);
+        }
+        return y;
+    };
+    {
+        Buf radio;
+        const auto ref = render (6 * 8192, 32, 8192, nullptr, radio, 1);
+        bool same = true, sounds = false;
+        for (const float x : ref[0]) sounds = sounds || std::abs (x) > 1.0e-3f;
+        for (size_t block = 64; block <= 4096; block *= 2) { const auto y = render (6 * 8192, block, 8192, nullptr, radio, 1); same = same && y == ref; }
+        check (same && sounds, "RT-07 DP-9, LOOP in the voice: at 32 to 4096-sample blocks, the same samples");
+    }
+    {
+        // Not met as written (ROUTING.md A13): reported, with the same render without the feedback path (LOOP out of the
+        // voice) beside it, until the owner decides. Asserted: nothing non-finite
+        Buf radio, loopOut (30 * 48000), loopOff (30 * 48000);
+        render (30 * 48000, 1, 72000, &loopOut, radio, 1);       // 30 s, capture and play every 1.5 s
+        render (30 * 48000, 1, 72000, &loopOff, radio, 0);
+        float in = 0, out = 0, off = 0, early = 0, late = 0;
+        bool finite = true;
+        for (const float x : radio) in = std::max (in, std::abs (x));
+        for (size_t i = 0; i < loopOut.size(); ++i)
+        {
+            finite = finite && std::isfinite (loopOut[i]);
+            out = std::max (out, std::abs (loopOut[i])); off = std::max (off, std::abs (loopOff[i]));
+            (i < loopOut.size() / 2 ? early : late) = std::max (i < loopOut.size() / 2 ? early : late, std::abs (loopOut[i]));
+        }
+        std::printf ("  report  RT-07 DP-9, LOOP in the voice, 30 s of capture and play: LOOP's output peak %.4f against the input's %.4f (%+.2f dB); "
+                     "its first 15 s %.4f, its last %.4f; without the feedback path (LOOP out of the voice) %.4f\n",
+                     (double) out, (double) in, 20.0 * std::log10 ((double) out / (double) in), (double) early, (double) late, (double) off);
+        check (finite && out > 1.0e-3f, "RT-07 DP-9, LOOP in the voice, 30 s of capture and play: LOOP sounds, and nothing non-finite");
+    }
+
+    // a place suspended while the cable that would close a loop through it is there, and back after. Suspended and heard
+    // by nothing, its module stops (A9), and it runs again with its place
+    {
+        const size_t n = 48000;
+        Buf s (n), zero (n);
+        TestSource src; src.prepare (fs);
+        for (auto& x : s) x = src.next();
+        struct Case { const char* name; int place; Cable cable; std::function<bool (const Engine&)> runs; };
+        const Case cases[] = {
+            { "KORUPT", kPlaceKorupt, { kRingsAudioOut, kKoruptAudioIn }, [] (const Engine& e) { return e.koruptRunning(); } },
+            { "ROOM", kPlaceRoom, { kMixerMixOut, kFilterAudioIn }, [] (const Engine& e) { return e.roomRunning(); } },
+            { "the resonator", kPlaceRings, { kReverbAudioOut, kRingsAudioIn }, [] (const Engine& e) { return e.resonatorRunning(); } } };
+        for (const auto& k : cases)
+        {
+            Graph cabled = noControl();
+            cabled.connect (k.cable.from, k.cable.to);
+            const bool suspends = RoutingPlan::fromGraph (cabled).placeOff[k.place] && ! RoutingPlan::fromGraph (noControl()).placeOff[k.place];
+            Setup x; x.radio = s; x.local = zero; x.korupt = 1; x.space = 1;
+            x.at = [&] (size_t i, Controls& c) { if (i == n / 3) c.plan = RoutingPlan::fromGraph (cabled); if (i == 2 * n / 3) c.plan = RoutingPlan::fromGraph (noControl()); };
+            bool before = true, during = true, after = true;
+            x.after = [&] (size_t i, const Engine& e) {
+                if (i > 4800 && i < n / 3) before = before && ! e.placeSuspended (k.place) && k.runs (e);
+                if (i > n / 3 + 4800 && i < 2 * n / 3) during = during && e.placeSuspended (k.place) && ! k.runs (e);
+                if (i > 2 * n / 3 + 4800) after = after && ! e.placeSuspended (k.place) && k.runs (e);
+            };
+            probe (x, { kResAudioOut });
+            check (suspends && before && during && after, std::string ("RT-07 ") + k.name + "'s place: suspended while " + ports[k.cable.from].id + " is cabled into "
+                   + ports[k.cable.to].id + ", and back after; suspended and heard by nothing, it stops, and runs again");
+        }
+    }
+}
+
 // ---- RT-08: plugging, pulling and moving a cable at each audio input, while audio runs, everything on. "The steady
 // signal" is the render with the plan before, and the one with the plan after, over the same 100 ms from the change (for
 // LOOP's input, over LOOP's playback of what it captured across the change):
@@ -870,6 +1001,7 @@ int main (int argc, char** argv)
     adoption();
     portsCarry();
     running();
+    feedback();
     repatching();
     std::printf ("%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;

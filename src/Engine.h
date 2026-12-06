@@ -436,7 +436,8 @@ public:
     bool loopRunning() const noexcept { return loopRuns; }          // tests
     bool roomRunning() const noexcept { return spaceRunning; }      // tests
     bool dissolveRunningNow() const noexcept { return dissolveRunning; }     // tests (DISSOLVE's instance before the resonator)
-    bool resonatorRunning() const noexcept { return ringsRunning; }  // tests
+    bool resonatorRunning() const noexcept { return ringsRunning; }
+    bool placeSuspended (int place) const noexcept { return live.placeOff[place]; }  // tests
     /** An audio output's last sample, left (0) or right (1) (tests). */
     float output (int port, int side) const noexcept { return port >= 0 && port < kFirstCvOut ? (side == 0 ? wire.l[port] : wire.r[port]) : 0.0f; }
     const loop::Loop& looper() const noexcept { return loop; }      // tests
@@ -828,10 +829,10 @@ private:
         bool runs[kNumNodes] = {};
         runs[kNodeRadio] = runs[kNodeLocal] = runs[kNodeMic] = runs[kNodeVoice] = runs[kNodeMixer] = true;
         runs[kNodeLoop] = loopRuns;
-        runs[kNodeKorupt] = koruptT > 0.0f || koruptInVoice;
+        runs[kNodeKorupt] = (koruptT > 0.0f && ! live.placeOff[kPlaceKorupt]) || koruptInVoice;
         runs[kNodeDissolve] = dissolveRunning;
         runs[kNodeRings] = ringsRunning;
-        runs[kNodeFilter] = runs[kNodeDelay] = runs[kNodeReverb] = spaceT > 0.0f || spaceInVoice;
+        runs[kNodeFilter] = runs[kNodeDelay] = runs[kNodeReverb] = (spaceT > 0.0f && ! live.placeOff[kPlaceRoom]) || spaceInVoice;
         bool heard[kNumNodes] = {};
         for (bool more = true; more;)
         {
@@ -875,8 +876,9 @@ private:
         if (! heard) { if (afterHeard) afterHeard = ! after.forgetSome (1024); }
         else if (afterHeard && ! afterRunning) after.reset();
         afterRunning = heard;
-        // the resonator rests while DISSOLVE stands in for it, once the last of it has been heard, and then starts empty
-        if (! alone || voiceW[1] < 1.0f - 1.0e-4f || cableHears[kNodeRings]) { ringsRunning = true; restIn = late; }
+        // the resonator rests while DISSOLVE stands in for it, or while its place is suspended and no cable hears it, once the
+        // last of it has been heard, and then starts empty
+        if ((! live.placeOff[kPlaceRings] && (! alone || voiceW[1] < 1.0f - 1.0e-4f)) || cableHears[kNodeRings]) { ringsRunning = true; restIn = late; }
         else if (ringsRunning && (restIn -= kControlInterval) <= 0) { rings.reset(); ringsRunning = false; }
         ringsP.model = c.model;
         ringsP.stereo = c.stereo;
@@ -1011,13 +1013,17 @@ private:
             loopRuns = loop.capturing() || loop.sounding();
         }
         loopT = c.loopVoice == 0 ? 0.0f : 1.0f;
+        // a suspended place is out of the voice (A9), already faded by RD10; back, its module fades in again from nothing
+        if (live.placeOff[kPlaceKorupt]) { koruptInVoice = false; koruptW = 0.0f; }
+        if (live.placeOff[kPlaceRoom]) { spaceInVoice = false; spaceW = 0.0f; }
         hearing();
         // KORUPT and ROOM run while in the voice or heard by a cable; each starts from its reset (A9)
-        if ((koruptT > 0.0f || cableHears[kNodeKorupt]) && ! koruptRuns) { korupt.reset(); std::copy (koruptTo, koruptTo + kNumKoruptParams, koruptNow); koruptRuns = true; }
-        if (koruptT > 0.0f) koruptInVoice = true;
+        const bool koruptPlaced = koruptT > 0.0f && ! live.placeOff[kPlaceKorupt], roomPlaced = spaceT > 0.0f && ! live.placeOff[kPlaceRoom];
+        if ((koruptPlaced || cableHears[kNodeKorupt]) && ! koruptRuns) { korupt.reset(); std::copy (koruptTo, koruptTo + kNumKoruptParams, koruptNow); koruptRuns = true; }
+        if (koruptPlaced) koruptInVoice = true;
         if (koruptRuns && ! koruptInVoice && ! cableHears[kNodeKorupt]) { koruptRuns = false; korupt.reset(); }
-        if ((spaceT > 0.0f || cableHears[kNodeFilter]) && ! spaceRunning) { roomSection.set (roomSp.data()); roomSection.snap(); spaceRunning = true; }
-        if (spaceT > 0.0f) spaceInVoice = true;
+        if ((roomPlaced || cableHears[kNodeFilter]) && ! spaceRunning) { roomSection.set (roomSp.data()); roomSection.snap(); spaceRunning = true; }
+        if (roomPlaced) spaceInVoice = true;
         if (spaceRunning && ! spaceInVoice && ! cableHears[kNodeFilter]) { spaceRunning = false; roomSection.clear(); }
         if (spaceRunning) roomSection.set (roomSp.data());
         if (c.spaceClear != lastSpaceClear) { lastSpaceClear = c.spaceClear; if (spaceRunning) roomSection.startClear(); }
