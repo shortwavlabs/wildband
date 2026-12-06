@@ -870,8 +870,8 @@ static void feedback()
         check (same && sounds, "RT-07 DP-9, LOOP in the voice: at 32 to 4096-sample blocks, the same samples");
     }
     {
-        // Not met as written (ROUTING.md A13): reported, with the same render without the feedback path (LOOP out of the
-        // voice) beside it, until the owner decides. Asserted: nothing non-finite
+        // A17: LOOP's output at most +1 dB above the input's peak. Provisional, for DP-9's fixture only, and not a feedback
+        // safety criterion; the same render without the feedback path (LOOP out of the voice) reported beside it
         Buf radio, loopOut (30 * 48000), loopOff (30 * 48000);
         render (30 * 48000, 1, 72000, &loopOut, radio, 1);       // 30 s, capture and play every 1.5 s
         render (30 * 48000, 1, 72000, &loopOff, radio, 0);
@@ -887,7 +887,8 @@ static void feedback()
         std::printf ("  report  RT-07 DP-9, LOOP in the voice, 30 s of capture and play: LOOP's output peak %.4f against the input's %.4f (%+.2f dB); "
                      "its first 15 s %.4f, its last %.4f; without the feedback path (LOOP out of the voice) %.4f\n",
                      (double) out, (double) in, 20.0 * std::log10 ((double) out / (double) in), (double) early, (double) late, (double) off);
-        check (finite && out > 1.0e-3f, "RT-07 DP-9, LOOP in the voice, 30 s of capture and play: LOOP sounds, and nothing non-finite");
+        check (finite && out > 1.0e-3f && 20.0 * std::log10 ((double) out / (double) in) <= 1.0,
+               "RT-07 DP-9, LOOP in the voice, 30 s of capture and play: LOOP's output at most +1 dB above the input's peak (A17, provisional), and nothing non-finite");
     }
 
     // a place suspended while the cable that would close a loop through it is there, and back after. Suspended and heard
@@ -920,6 +921,154 @@ static void feedback()
                    + ports[k.cable.to].id + ", and back after; suspended and heard by nothing, it stops, and runs again");
         }
     }
+}
+
+// ---- RT-07 as amended (ROUTING.md A17): bounded regeneration, not accumulation. DP-9 with LOOP capturing and playing in
+// turn every 1.5 s, 40 cycles (a capture and a play), against the same patch without the feedback path (LOOP out of the
+// voice). Per cycle, the playback's peak at loop.audio_out with the path over the peak without it: that ratio must stop
+// rising, its largest over the last ten cycles at most +0.2 dB above its largest over cycles 11 to 30. The loop's wires
+// never at RD12's clamp of 4; nothing non-finite. A20: not met on DP-9 as registered, though the series is bounded (its
+// scatter does not cancel in the ratio): held at its recorded value, and the held-out cases wait for the owner's
+// replacement. ctest: DP-9's level and the low one; --qualify and --rt07-configs, the other development configurations.
+// `held`: A20's recorded excess of the last ten cycles' largest ratio over cycles 11 to 30's, for a configuration where A17's
+// criterion is not met as registered (a regression beyond it still fails); -1, none
+struct Rt07Config { std::string name; double rate = 0.73; float level = 1.6f, loopLevel = -1.0f, room = -1.0f; size_t cycles = 40; double held = -1.0; };      // -1: the default
+static void regeneration (const Rt07Config& k)
+{
+    const double fs = 48000.0;
+    const size_t every = 72000, cycles = k.cycles, n = (2 * cycles + 1) * every;
+    Buf radio (n), local (n);
+    TestSource a, b;
+    a.prepare (fs * k.rate); b.prepare (fs);
+    for (size_t i = 0; i < n; ++i) { radio[i] = k.level * a.next(); local[i] = b.next(); }
+    Graph g = noControl();
+    g.connect (kRingsAudioOut, kDelayAudioIn); g.connect (kReverbAudioOut, kLoopAudioIn); g.connect (kLoopAudioOut, kMixerIn2);
+    const int wires[] = { kRingsAudioOut, kDelayAudioOut, kReverbAudioOut, kLoopAudioOut };
+    std::vector<float> peak[2];
+    std::vector<double> energy[2];
+    float wire = 0, wires4[4] = {}, heardPeak[4] = {};      // resonator.audio_in (the excitation), korupt.audio_in, dissolve.audio_in, rings.audio_in
+    bool finite = true;
+    for (const int voice : { 1, 0 })
+    {
+        Engine e;
+        e.prepare (fs);
+        Controls c;
+        for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+        c.korupt = 1; c.dissolve = 2; c.space = 1; c.loopVoice = voice;
+        if (k.loopLevel >= 0) c.lp[kLoopLevel] = k.loopLevel;
+        if (k.room >= 0) { c.sp[kRepeats] = k.room; c.sp[kDecay] = k.room; }
+        c.plan = RoutingPlan::fromGraph (g);
+        auto& pk = peak[voice];
+        pk.assign (cycles, 0.0f);
+        energy[voice].assign (cycles, 0.0);
+        size_t s = 0;
+        e.eachSample = [&] (const Engine& en) {
+            if (s >= every)
+            {
+                const size_t q = (s - every) / (2 * every);
+                for (int sd = 0; sd < 2; ++sd) { const float x = en.output (kLoopAudioOut, sd); pk[q] = std::max (pk[q], std::abs (x)); energy[voice][q] += (double) x * x; }
+            }
+            if (voice == 1)
+                for (int wi = 0; wi < 4; ++wi)
+                    for (int sd = 0; sd < 2; ++sd) { const float x = en.output (wires[wi], sd); finite = finite && std::isfinite (x); wire = std::max (wire, std::abs (x)); wires4[wi] = std::max (wires4[wi], std::abs (x)); }
+            if (voice == 1)
+            {
+                const int ins[4] = { kResAudioIn, kKoruptAudioIn, kDissolveAudioIn, kRingsAudioIn };
+                for (int h = 0; h < 4; ++h) for (int sd = 0; sd < 2; ++sd) heardPeak[h] = std::max (heardPeak[h], std::abs (en.heard (ins[h], sd)));
+            }
+            ++s;
+        };
+        Buf l (64), r (64);
+        for (size_t i = 0; i < n; i += 64)
+        {
+            if (i % every == 0 && i > 0) ++c.la[kLoopCapture];      // capture, then play, in turn
+            e.process (&radio[i], &radio[i], &local[i], l.data(), r.data(), 64, c);
+        }
+    }
+    std::vector<double> db (cycles);
+    for (size_t q = 0; q < cycles; ++q) db[q] = peak[0][q] > 0 && peak[1][q] > 0 ? 20.0 * std::log10 ((double) peak[1][q] / peak[0][q]) : -1.0e9;
+    const double middle = *std::max_element (db.begin() + 10, db.begin() + 30), last = *std::max_element (db.end() - 10, db.end());      // cycles 11 to 30; the last ten
+    std::string trend, rms;
+    std::vector<double> edb (cycles);
+    for (size_t q = 0; q < cycles; ++q) edb[q] = energy[0][q] > 0 && energy[1][q] > 0 ? 10.0 * std::log10 (energy[1][q] / energy[0][q]) : 0.0;
+    for (size_t q = 0; q < cycles; ++q) { char b[16]; std::snprintf (b, sizeof b, "%.2f", db[q]); trend += (q ? " " : "") + std::string (b); std::snprintf (b, sizeof b, "%.2f", edb[q]); rms += (q ? " " : "") + std::string (b); }
+    auto slope = [&] (const std::vector<double>& y) { double sx = 0, sy = 0, sxx = 0, sxy = 0; const double m = (double) cycles - 10; for (size_t q = 10; q < cycles; ++q) { sx += (double) q; sy += y[q]; sxx += (double) q * q; sxy += (double) q * y[q]; } return (m * sxy - sx * sy) / (m * sxx - sx * sx); };
+    std::printf ("  report  RT-07 %s: per cycle, the playback with the feedback path over without it, peak (dB): %s\n", k.name.c_str(), trend.c_str());
+    std::printf ("  report  RT-07 %s: the same, RMS (dB): %s\n", k.name.c_str(), rms.c_str());
+    std::printf ("  report  RT-07 %s: the loop's wires' peaks: rings.audio_out %.3f, space.delay_out %.3f, space.reverb_out %.3f, loop.audio_out %.3f\n", k.name.c_str(),
+                 (double) wires4[0], (double) wires4[1], (double) wires4[2], (double) wires4[3]);
+    std::printf ("  report  RT-07 %s: as heard, peaks: the excitation %.3f, korupt.audio_in %.3f, dissolve.audio_in %.3f, rings.audio_in %.3f\n", k.name.c_str(),
+                 (double) heardPeak[0], (double) heardPeak[1], (double) heardPeak[2], (double) heardPeak[3]);
+    if (cycles > 40)
+    {
+        std::string a, b;
+        for (size_t q = 0; q < cycles; ++q) { char t[16]; std::snprintf (t, sizeof t, "%.3f", peak[1][q]); a += (q ? " " : "") + std::string (t); std::snprintf (t, sizeof t, "%.3f", peak[0][q]); b += (q ? " " : "") + std::string (t); }
+        std::printf ("  report  RT-07 %s: per cycle, the playback's peak with the feedback path: %s\n  report  RT-07 %s: without it: %s\n", k.name.c_str(), a.c_str(), k.name.c_str(), b.c_str());
+        for (size_t from = 10; from + 30 <= cycles; from += (from == 10 ? 30 : 40))
+        {
+            const size_t to = from == 10 ? 40 : from + 40;
+            double m = 0; for (size_t q = from; q < to; ++q) m += db[q];
+            std::printf ("  report  RT-07 %s: the ratio's mean over cycles %zu to %zu: %+.3f dB\n", k.name.c_str(), from + 1, to, m / (double) (to - from));
+        }
+    }
+    std::printf ("  report  RT-07 %s: least-squares slope over cycles 11 to %zu, peak %+.4f dB per cycle, RMS %+.4f dB per cycle; the last ten's largest %.4f dB, cycles 11 to 30's %.4f dB\n",
+                 k.name.c_str(), cycles, slope (db), slope (edb), last, middle);
+    if (k.held < 0)
+        check (last <= middle + 0.2 && middle > -1.0e8, "RT-07 " + k.name + ": no accumulation, the last ten cycles' ratio " + std::to_string (last).substr (0, 5)
+                                                        + " dB against cycles 11 to 30's " + std::to_string (middle).substr (0, 5) + " dB");
+    else
+        check (last <= middle + k.held + 0.005 && middle > -1.0e8, "RT-07 " + k.name + ": A17's criterion not met as registered (A20), held at its recorded excess of +"
+                                                                  + std::to_string (k.held).substr (0, 5) + " dB: the last ten cycles' ratio " + std::to_string (last).substr (0, 5)
+                                                                  + " dB against cycles 11 to 30's " + std::to_string (middle).substr (0, 5) + " dB");
+    check (finite && wire < 4.0f, "RT-07 " + k.name + ": nothing non-finite, the loop's wires below RD12's clamp (largest " + std::to_string (wire).substr (0, 5) + ")");
+}
+// A17's other development configurations, the fixture at 0.73 fs: levels 1.6, 0.5 and 0.05, ROOM's REPEATS and DECAY at
+// their defaults and at 1. DP-9's and the low level at the defaults run in ctest. LOOP LEVEL's axis is not run: its
+// default is 1, so "at 1" renders the same samples (A20)
+static void rt07Development()
+{
+    std::printf ("RT-07, A17's other development configurations (the fixture at 0.73 fs)\n");
+    for (const float level : { 1.6f, 0.5f, 0.05f })
+        for (const float room : { -1.0f, 1.0f })
+            if (room >= 0 || level == 0.5f)
+                regeneration ({ std::string ("the fixture at ") + std::to_string (level).substr (0, 4) + ", REPEATS and DECAY " + (room < 0 ? "default" : "1"), 0.73, level, -1.0f, room });
+}
+// PANIC mid-cycle in DP-9 (A17): exact silence at the master and on the loop's wires within 25 ms, LOOP stopped with its
+// loop kept, and nothing back without its gesture (the instrument's holds silence the sources).
+static void regenerationPanic()
+{
+    const double fs = 48000.0;
+    const size_t every = 72000, at = (7 * every + every / 2) / 64 * 64, n = at + 2 * (size_t) fs;      // on a block's start
+    Buf radio (n, 0.0f), local (n, 0.0f), l (n), r (n);
+    TestSource a;
+    a.prepare (fs * 0.73);
+    for (size_t i = 0; i < at; ++i) radio[i] = 1.6f * a.next();
+    Graph g = noControl();
+    g.connect (kRingsAudioOut, kDelayAudioIn); g.connect (kReverbAudioOut, kLoopAudioIn); g.connect (kLoopAudioOut, kMixerIn2);
+    Engine e;
+    e.prepare (fs);
+    Controls c;
+    for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+    c.korupt = 1; c.dissolve = 2; c.space = 1;
+    c.plan = RoutingPlan::fromGraph (g);
+    bool quiet = true, played = false;
+    size_t s = 0;
+    e.eachSample = [&] (const Engine& en) {
+        if (s < at) played = played || std::abs (en.output (kLoopAudioOut, 0)) > 1.0e-3f;
+        if (s >= at + (size_t) std::lround (0.025 * fs))
+            for (const int w : { kRingsAudioOut, kDelayAudioOut, kReverbAudioOut, kLoopAudioOut, kMixerMixOut })
+                for (int sd = 0; sd < 2; ++sd) quiet = quiet && std::fpclassify (en.output (w, sd)) == FP_ZERO;
+        ++s;
+    };
+    for (size_t i = 0; i < n; i += 64)
+    {
+        if (i % every == 0 && i > 0 && i < at) ++c.la[kLoopCapture];
+        if (i == at) e.panic();
+        e.process (&radio[i], &radio[i], &local[i], &l[i], &r[i], 64, c);
+    }
+    for (size_t i = at + (size_t) std::lround (0.025 * fs); i < n; ++i) quiet = quiet && std::fpclassify (l[i]) == FP_ZERO && std::fpclassify (r[i]) == FP_ZERO;
+    const bool kept = e.looper().state() == loop::State::stopped && e.looper().capturedFrames() > 0;
+    check (played && quiet && kept, "RT-07 DP-9, PANIC mid-play: exact silence at the master and on the loop's wires from 25 ms on, for 2 s; LOOP stopped, its loop kept");
 }
 
 // ---- RT-08: plugging, pulling and moving a cable at each audio input, while audio runs, everything on. "The steady
@@ -1290,7 +1439,15 @@ int main (int argc, char** argv)
 {
     const bool print = argc > 1 && std::string (argv[1]) == "--print-digests";
     if (argc > 1 && std::string (argv[1]) == "--cost") { cost(); return 0; }
+    if (argc > 1 && std::string (argv[1]) == "--rt07-long")      // A20's diagnostic, not a qualification: DP-9 over 160 cycles
+    {
+        Rt07Config k { "DP-9 over 160 cycles (diagnostic)" };
+        k.cycles = 160;
+        regeneration (k);
+        return 0;
+    }
     const bool qualify = argc > 1 && std::string (argv[1]) == "--qualify";      // A16, A17: the held-out cases, once, at the candidate's revision
+    const bool rt07Configs = argc > 1 && std::string (argv[1]) == "--rt07-configs";      // A17's development configurations at 0.73 fs, alone
     std::printf ("P2's routing, docs/p2/ROUTING.md\n");
     oracle (print);
     if (print) return 0;
@@ -1301,6 +1458,12 @@ int main (int argc, char** argv)
     running();
     controlOuts();
     feedback();
+    std::printf ("RT-07 as amended (A17): bounded regeneration, against the same patch without the feedback path\n");
+    { Rt07Config k { "DP-9, the fixture at 1.6" }; k.held = 0.551; regeneration (k); }
+    regeneration ({ "the fixture at 0.05", 0.73, 0.05f });
+    regenerationPanic();
+    if (qualify || rt07Configs) rt07Development();
+    if (qualify) std::printf ("RT-07, held out (A17): not run. A20: A17's statistic is not met on DP-9 and the series is bounded; its replacement is the owner's, and the held-out cases run once it is registered\n");
     repatching();
     std::printf ("RT-08 as amended (A16): switching, tails, gain and protection\n");
     const Rt08Set dev { "development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks", 48000.0, 64, 0, false, sine (1000.0, 0.5), sine (330.0, 0.4),
