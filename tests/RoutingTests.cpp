@@ -541,7 +541,7 @@ static void portsCarry()
         Setup x; x.radio = s; x.local = r2;
         const auto o = probe (x, { kRadioAudioOut, kLocalAudioOut, kRoomAudioOut });
         check (same (o[0], s) && same (o[1], s) && same (o[2], r2) && same (o[3], r2) && ! sounds (o[4]) && ! sounds (o[5]) && sounds (o[0]),
-               "RT-02 radio.audio_out and local.audio_out carry their inputs; room.audio_out is silent (MIC's audio not yet built)");
+               "RT-02 radio.audio_out and local.audio_out carry their inputs; room.audio_out is silent (MIC off by default; no shell hands the engine a stream yet, A18)");
     }
     // A: each module hears its normal, carrying s. B: the same module hears s through a cable from LOCAL, the radio
     // elsewhere, every other module on.
@@ -789,6 +789,85 @@ static void controlOuts()
     y.after = [&] (size_t i, const Engine& e) { if (i > 100) ran = ran && e.koruptRunning(); };
     const auto p = probe (y, { kResAudioOut, kKoruptTrackingOut });
     check (ran && sounds (p[2]) && ! same (p[0], voice[0]), "A9 KORUPT off, heard through a control cable into the resonator's PITCH: it runs, TRACKING moves, and the voice follows it");
+}
+
+// ---- MIC's audio, the engine's part (ROUTING.md A18): room.audio_out carries the stream the shell hands the engine, only
+// while MIC is on, sanitized as a cable (RD12), fading over 5 ms; off by default; PANIC turns it off until its control is
+// seen off and on again; nothing is normalled from it; none handed in (the plug-ins), none out.
+static void micAudio()
+{
+    std::printf ("MIC's audio, the engine's part (A18)\n");
+    const double fs = 48000.0;
+    const size_t n = 24000;
+    Buf micL (n), micR (n), zero (n, 0.0f), l (n), r (n);
+    for (size_t i = 0; i < n; ++i) { micL[i] = 0.3f * std::sin (0.05f * (float) i); micR[i] = -0.2f * std::sin (0.031f * (float) i); }
+    micL[8000] = std::numeric_limits<float>::quiet_NaN(); micL[8001] = 9.0f;      // sanitized as a cable: 0, then 4
+    Graph g = noControl();
+    g.connect (kRoomAudioOut, kMixerIn2);
+    auto run = [&] (const float* ml, const float* mr, const std::function<void (size_t, Controls&, Engine&)>& at, Buf& out) {
+        Engine e;
+        e.prepare (fs);
+        Controls c;
+        for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+        c.plan = RoutingPlan::fromGraph (g);
+        size_t s = 0;
+        e.eachSample = [&] (const Engine& en) { out[s++] = en.output (kRoomAudioOut, 1); };
+        for (size_t i = 0; i < n; i += 64)
+        {
+            at (i, c, e);
+            e.process (&zero[i], &zero[i], &zero[i], ml ? ml + i : nullptr, mr ? mr + i : nullptr, &l[i], &r[i], 64, c);
+        }
+    };
+    Buf out (n), outL (n);
+    // off by default: nothing, though a stream is handed in
+    run (micL.data(), micR.data(), [] (size_t, Controls&, Engine&) {}, out);
+    check (std::all_of (out.begin(), out.end(), [] (float x) { return std::fpclassify (x) == FP_ZERO; }), "MIC off by default: room.audio_out silent with a stream handed in");
+    // on at 0.1 s: the right side, after a 5 ms fade, exactly the stream; the left, sanitized
+    Buf sideL (n);
+    {
+        Engine e;
+        e.prepare (fs);
+        Controls c;
+        for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+        c.plan = RoutingPlan::fromGraph (g);
+        size_t s = 0;
+        e.eachSample = [&] (const Engine& en) { out[s] = en.output (kRoomAudioOut, 1); sideL[s] = en.output (kRoomAudioOut, 0); ++s; };
+        for (size_t i = 0; i < n; i += 64) { c.mic = i >= 4800 ? 1 : 0; e.process (&zero[i], &zero[i], &zero[i], micL.data() + i, micR.data() + i, &l[i], &r[i], 64, c); }
+    }
+    bool exact = true, ramp = true;
+    for (size_t i = 4800 + 16 + 240 + 16; i < n; ++i) exact = exact && out[i] == micR[i];
+    for (size_t i = 4801; i < 4800 + 16 + 240 + 16; ++i) ramp = ramp && std::abs (out[i]) <= std::abs (micR[i]) + 1.0e-7f;
+    check (exact && ramp && std::fpclassify (sideL[8000]) == FP_ZERO && sideL[8001] == 4.0f,
+           "MIC on: room.audio_out the stream exactly after its 5 ms fade, sanitized as a cable (non-finite 0, clamped to 4)");
+    // none handed in (the plug-ins): silent even when on
+    run (nullptr, nullptr, [] (size_t, Controls& c, Engine&) { c.mic = 1; }, out);
+    check (std::all_of (out.begin(), out.end(), [] (float x) { return std::fpclassify (x) == FP_ZERO; }), "MIC on with no stream handed in (the plug-ins): silent");
+    // PANIC: off at once, and kept off while the control stays on; back only after it is seen off, then on
+    size_t panicAt = 9600, offAt = 14400, onAt = 19200;
+    run (micL.data(), micR.data(), [&] (size_t i, Controls& c, Engine& e) { c.mic = i < offAt || i >= onAt ? 1 : 0; if (i == panicAt) e.panic(); }, out);
+    bool held = true, back = false;
+    for (size_t i = panicAt; i < onAt; ++i) held = held && std::fpclassify (out[i]) == FP_ZERO;
+    for (size_t i = onAt + 1000; i < n; ++i) back = back || out[i] != 0.0f;
+    check (held && back, "MIC and PANIC: silent from PANIC on while MIC stays on; back only after its control is seen off and on again");
+    // nothing normalled from it: with MIC on and no cable from room.audio_out, the default patch is unchanged
+    Buf ref (n), refR (n), y (n), yR (n);
+    {
+        Engine a, b;
+        a.prepare (fs); b.prepare (fs);
+        Controls c;
+        for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+        Controls d = c;
+        d.mic = 1;
+        TestSource src; src.prepare (fs);
+        Buf radio (n);
+        for (auto& x : radio) x = src.next();
+        for (size_t i = 0; i < n; i += 64)
+        {
+            a.process (&radio[i], &radio[i], &zero[i], &ref[i], &refR[i], 64, c);
+            b.process (&radio[i], &radio[i], &zero[i], micL.data() + i, micR.data() + i, &y[i], &yR[i], 64, d);
+        }
+    }
+    check (ref == y && refR == yR, "MIC on, no cable from room.audio_out: the default patch's output exactly as without MIC");
 }
 
 // ---- RT-07: feedback. No loop but through LOOP's input, read one sample late (RD8); a place in the voice that would
@@ -1457,6 +1536,7 @@ int main (int argc, char** argv)
     portsCarry();
     running();
     controlOuts();
+    micAudio();
     feedback();
     std::printf ("RT-07 as amended (A17): bounded regeneration, against the same patch without the feedback path\n");
     { Rt07Config k { "DP-9, the fixture at 1.6" }; k.held = 0.551; regeneration (k); }

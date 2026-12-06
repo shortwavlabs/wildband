@@ -281,6 +281,7 @@ struct Controls
     // KORUPT, on the excitation before the resonator (docs/p1/KORUPT.md, KD2): on/off and the five choices are saved
     // configuration, the five knobs are controls. The original (as written) is an audition comparison, never saved (KR-08)
     int korupt = 0;        // 1 = KORUPT on; anything else, off: the engine's output is then exactly as without KORUPT (KR-01)
+    int mic = 0;           // MIC's audio input (docs/p2/ROUTING.md, A18): 1 = on, while the shell hands the engine a stream; anything else, off. Never saved
     int loopVoice = 1;     // LOOP's IN VOICE (docs/p2/ROUTING.md, section 3): 0 = its playback only at loop.audio_out; anything else, in the voice
     std::array<float, kNumKoruptParams> kp = koruptDefaults();
     std::array<int, kNumKoruptChoices> kc {};      // each within koruptChoiceCounts; anything else counts as 0
@@ -346,6 +347,7 @@ public:
     {
         reset();
         staticMuted = true;
+        micHeld = true;          // MIC stays off until its control has been seen off and then on again (A18)
         loop.panic();      // LOOP: exact silence, the loop kept, STOPPED until PLAY (IR8); reset() leaves it as it is (LD8)
         loopRuns = false;
     }
@@ -363,6 +365,7 @@ public:
         spaceW = spaceT = 0.0f; spaceRunning = spaceInVoice = false;
         korupt.reset();           // KORUPT: empty, and silent on silence in the corrected version (KR-05)
         koruptW = koruptT = 0.0f; koruptRuns = koruptInVoice = false;
+        micW = micT = 0.0f;
         for (auto& h : cableHears) h = false;
         loopW = loopT;
         restIn = afterIn = late;
@@ -388,6 +391,12 @@ public:
     /** `radioL/R`: the live source. `local`: the test source (mono). Which of them is heard is up to the patch. */
     void process (const float* radioL, const float* radioR, const float* local, float* outL, float* outR, int n, const Controls& c) noexcept
     {
+        process (radioL, radioR, local, nullptr, nullptr, outL, outR, n, c);
+    }
+    /** With MIC's audio (A18): `micL` and `micR` (the same for a mono input), or null for none. The plug-ins hand it none. */
+    void process (const float* radioL, const float* radioR, const float* local, const float* micL, const float* micR, float* outL, float* outR, int n, const Controls& c) noexcept
+    {
+        micFed = micL != nullptr;
         if (first) { snapControls (c); first = false; }
         if (loopSnap) { for (int a = 0; a < kNumLoopActions; ++a) lastLoopAction[a] = c.la[(size_t) a]; loopSnap = false; }
 
@@ -408,6 +417,8 @@ public:
             std::fill (heardL, heardL + kNumInputs, 0.0f); std::fill (heardR, heardR + kNumInputs, 0.0f);
 #endif
             const bool room = spaceRunning;
+            micW = micT > micW ? std::min (micT, micW + gateStep) : std::max (micT, micW - gateStep);      // 5 ms, on and off (A18)
+            micL_ = micFed ? micW * sanitize (micL[s]) : 0.0f; micR_ = micFed ? micW * sanitize (micR != nullptr ? micR[s] : micL[s]) : 0.0f;
             if (room) roomSection.begin();
             for (const auto step : live.order) run (step, f, radioL[s], radioR[s], local[s]);
             if (room) roomSection.end();      // (after VOICE OUT, which may have cleared it: nothing of a clear is left for end())
@@ -751,7 +762,7 @@ private:
         {
             case kStepRadio:        radioNode (f, inL, inR); put (kRadioAudioOut, f.xl, f.xr); break;
             case kStepLocal:        localNode (f, loc); put (kLocalAudioOut, f.loc, f.loc); break;
-            case kStepMic:          put (kRoomAudioOut, 0.0f, 0.0f); break;
+            case kStepMic:          put (kRoomAudioOut, micL_, micR_); break;      // A18: only while MIC is on; nothing is normalled from it
             case kStepVoiceIn:      voiceIn (f); wire.inL = f.xl; wire.inR = f.xr; break;
             case kStepLoop:         loopNode (f); break;
             case kStepVoiceLoop:    voiceLoop (f); wire.loopL = f.xl; wire.loopR = f.xr; break;
@@ -941,6 +952,8 @@ private:
     void updateTargets (const Controls& c) noexcept
     {
         for (int i = 0; i < kNumParams; ++i) pt[i] = clamp01 (c.p[i]);
+        if (c.mic != 1) micHeld = false;
+        micT = c.mic == 1 && micFed && ! micHeld ? 1.0f : 0.0f;
         detuneT = clamp01 (c.detune);
         for (int m = 0; m < 3; ++m) modeT[m] = (int) c.mode == m ? 1.0f : 0.0f;
 
@@ -1230,6 +1243,8 @@ private:
     float staticGain = 0, staticT = 0, gapSeconds = 0;
     int lastRequest = 0;
     bool staticMuted = false;
+    bool micFed = false, micHeld = false;      // A18: a stream handed in this block; PANIC's hold
+    float micW = 0.0f, micT = 0.0f, micL_ = 0.0f, micR_ = 0.0f;
     float srcW[kFirstCvOut] = {}, srcT[kFirstCvOut] = {}, strikePlugged = 0, strikeSeen = 0, strikeRelease = 0, aMod = 0;
     float strikeEase = 0, strikeReleaseFast = 0, strikeReleaseOrganic = 0, aEaseUp = 0, aEaseDown = 0;
     float aParam = 0, aMode = 0, aFast = 0, aFastRel = 0, aSlow = 0;
