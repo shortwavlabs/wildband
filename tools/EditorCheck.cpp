@@ -126,7 +126,7 @@ int main (int argc, char** argv)
 
     // ---- UI-01: size, every control there, nothing on top of anything, and rendered
     std::printf ("UI-01 the interface\n");
-    check (e->getWidth() == 980 && e->getHeight() == 788, "the editor is " + juce::String (e->getWidth()) + " x " + juce::String (e->getHeight()) + " (980 x 788, the standalone's)");
+    check (e->getWidth() == 980 && e->getHeight() == 838, "the editor is " + juce::String (e->getWidth()) + " x " + juce::String (e->getHeight()) + " (980 x 838, the standalone's, with KORUPT's panel: KR-12)");
     std::vector<std::pair<juce::String, juce::Component*>> controls = {
         { "title", &e->title }, { "status", &e->status }, { "MODEL", &e->models }, { "PANIC", &e->panicButton }, { "LOCAL", &e->localButton }, { "DISSOLVE", &e->places }, { "FEEDBACK mode", &e->feedbackModes },
         { "DRIFT mode", &e->driftModes }, { "<", &e->nav[0] }, { "dial", &e->dialView }, { ">", &e->nav[1] }, { "RECEIVE", &e->receive }, { "RECEIVE LEARN", &e->receiveLearn },
@@ -137,6 +137,11 @@ int main (int argc, char** argv)
     controls.push_back ({ "ROOM on", &e->room.on });
     controls.push_back ({ "ROOM CLEAR", &e->room.clear });
     for (int i = 0; i < kNumSpaceParams; ++i) { controls.push_back ({ juce::String (spaceParamNames[i]) + " knob", &e->room.knobs[(size_t) i] }); controls.push_back ({ juce::String (spaceParamNames[i]) + " name", &e->room.names[(size_t) i] }); }
+    controls.push_back ({ "KORUPT section", &e->korupt });      // KR-12 (docs/p1/KORUPT.md): its switch, ORIGINAL, five knobs and five choices, inside its own section
+    controls.push_back ({ "KORUPT on", &e->korupt.on });
+    controls.push_back ({ "KORUPT ORIGINAL", &e->korupt.original });
+    for (int i = 0; i < kNumKoruptParams; ++i) { controls.push_back ({ juce::String ("KORUPT ") + koruptParamNames[i] + " knob", &e->korupt.knobs[(size_t) i] }); controls.push_back ({ juce::String ("KORUPT ") + koruptParamNames[i] + " name", &e->korupt.names[(size_t) i] }); }
+    for (int i = 0; i < kNumKoruptChoices; ++i) controls.push_back ({ juce::String ("KORUPT ") + koruptChoiceTitles[i], &e->korupt.choices[(size_t) i] });
     auto area = [&] (juce::Component* c) { return e->getLocalArea (c->getParentComponent(), c->getBounds()); };     // in the editor's coordinates
     int missing = 0, outside = 0, overlaps = 0;
     juce::String which;
@@ -231,6 +236,31 @@ int main (int argc, char** argv)
         check (on && std::abs (p.spaceParameter (kDecay).get() - before) > 0.05f && g.begun == 1 && g.ended == 1 && cleared && p.instrument.spaceOn.load() == 0,
                "ROOM on by mouse (the host told there is something to save), DECAY's knob moves its host parameter " + juce::String (before, 3) + " to " + juce::String (p.spaceParameter (kDecay).get(), 3)
                + " as one gesture, CLEAR asks ROOM once and leaves it on, ROOM off again (" + juce::String ((int) on) + ", " + juce::String (g.begun) + "/" + juce::String (g.ended) + ", " + juce::String ((int) cleared) + "; attempt " + juce::String (attempts + 1) + ")");
+    }
+    check (e->korupt.original.getButtonText() == "VINTAGE", "KV-1 (docs/p1/KORUPT.md, section 10) KORUPT's version switch reads VINTAGE (\"" + e->korupt.original.getButtonText() + "\")");
+    {   // KR-12 (docs/p1/KORUPT.md): KORUPT on, VINTAGE (the original as written) and a knob by mouse, a choice as its menu does, through the processor
+        Heard heard;
+        p.addListener (&heard);
+        mouse.click (mouse.at (e->korupt.on));
+        const bool on = p.instrument.koruptOn.load() == 1 && e->korupt.on.getToggleState() && heard.state >= 1;
+        mouse.click (mouse.at (e->korupt.original));
+        const bool original = p.instrument.koruptOriginal.load() && e->korupt.original.getToggleState();
+        const float before = p.koruptParameter (kKoruptRate).get();
+        mouse.stroke (mouse.at (e->korupt.knobs[kKoruptRate]), mouse.at (e->korupt.knobs[kKoruptRate]) + juce::Point<float> (0, -60));
+        const float after = p.koruptParameter (kKoruptRate).get();
+        e->korupt.choices[kKoruptSubProgram].setSelectedId (3, juce::sendNotificationSync);
+        const bool chosen = p.instrument.koruptChoices[kKoruptSubProgram].load() == 2;
+        snap (*e, "1c-korupt-on.png");
+        p.panic();
+        pump (200);
+        const bool panicked = ! p.instrument.koruptOriginal.load() && ! e->korupt.original.getToggleState() && p.instrument.koruptOn.load() == 1;
+        e->korupt.choices[kKoruptSubProgram].setSelectedId (1, juce::sendNotificationSync);
+        p.koruptParameter (kKoruptRate).setValueNotifyingHost (koruptParamDefaults[kKoruptRate]);
+        mouse.click (mouse.at (e->korupt.on));
+        p.removeListener (&heard);
+        check (on && original && std::abs (after - before) > 0.05f && chosen && panicked && p.instrument.koruptOn.load() == 0,
+               "KR-12 KORUPT on by mouse (the host told), VINTAGE on, RATE's knob moves its host parameter " + juce::String (before, 3) + " to " + juce::String (after, 3)
+               + ", SUB /4 chosen; PANIC turns VINTAGE off, as the panel shows, and leaves KORUPT on; KORUPT off again (" + juce::String ((int) on) + juce::String ((int) original) + juce::String ((int) chosen) + juce::String ((int) panicked) + ")");
     }
     {
         mouse.click (mouse.at (e->learn));

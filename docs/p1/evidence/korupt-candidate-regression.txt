@@ -1,0 +1,55 @@
+The KORUPT candidate's regression: every suite run from inside auditions/p1-korupt (COMMIT 75ad26bdce27d946e597f340d9ea4e8f6bba3ed6) against its own build/, 2026-12-04 and 2026-12-05.
+R=build, V=its VST3, A=its AU; older = auditions/p1r-ui (46a5101). The candidate's SHA256SUMS verified before and after.
+
+$R/wildband_tests
+    1075 checks, 0 failed
+$R/wildband_rings_tests
+    568 checks, 0 failed
+$R/wildband_room_section_tests
+    86 checks, 0 failed
+$R/wildband_korupt_tests
+    87 checks, 0 failed
+$R/wildband_korupt_integration_tests                                 (KI-01, KR-01 to KR-05, KR-10, KR-11)
+    35 checks, 0 failed
+wildband_state_check                                                 (KR-06 to KR-09 in process)
+    61 checks, 0 failed
+wildband_settings_check tests/fixtures/pre-rings-state/standalone.settings
+    89 checks, 0 failed
+wildband_depth_check
+    33 checks, 0 failed
+wildband_plugin_check vst3=$V au=$A                                  (KR-06: KORUPT's five the 21st to the 25th, both formats)
+    80 checks, 0 failed
+wildband_plugin_check vst3=$V au=$A older=<46a5101 VST3> olderau=<46a5101 AU>     (MC-04, RQ-12, RM-16; a state with KORUPT off)
+    11 checks, 0 failed
+wildband_receive_check
+    41 checks, 0 failed
+tools/run_panic_check.sh build                                       (KR-05: KORUPT on, either version, by the editor and CC 120)
+    197 checks, 0 failed
+tools/run_panic_check.sh --hosted $V $A build
+    60 checks, 0 failed
+tools/run_plugin_lifecycle_check.sh --built build
+    41 checks, 0 failed
+    52 checks, 0 failed
+      (AU as built: auval, RX-21, not run)
+tools/run_tuner_check.sh build
+    28 checks, 0 failed
+
+tools/run_editor_check.sh build (a real window, real mouse events), three runs:
+  First run: 20 checks, 8 failed. Passed: UI-01 (980 x 838, 80 controls placed, none outside or overlapping, rendered), the
+    mouse cases from before KORUPT (TONE's knob, the dial, ENGINE / DRY / REFERENCE, ROOM on, its DECAY knob and CLEAR), UI-03,
+    UI-04, UI-06's count. KR-12: KORUPT on and ORIGINAL on by mouse, SUB /4 and PANIC passed (flags 1111); RATE's knob, dragged,
+    did not move (0.350 to 0.350), and every mouse case after it failed (MIDI LEARN, the cable and DEPTH, RECEIVE and PANIC,
+    RECEIVE's LEARN, LOCAL, the second instance, UI-06's control).
+  Second run: 20 checks, 12 failed: no mouse case passed, TONE's knob among them (0 of 0 gestures).
+  In both, the mouse events stopped reaching the window: from RATE's drag on in the first, entirely in the second. Their cause
+  was not established. The state of the machine's display is the likely one, since the same cases pass otherwise; that is not
+  proven.
+  Third run (2026-12-05), with the display held awake (caffeinate -d -i -u around the script): 20 checks, 0 failed. KR-12: KORUPT
+    on and ORIGINAL on by mouse, RATE's knob moves its host parameter 0.350 to 0.590 as dragged, SUB /4 chosen, PANIC turns
+    ORIGINAL off as the panel shows and leaves KORUPT on, KORUPT off again. Every other mouse case passes. The candidate's
+    SHA256SUMS verified after it (138 files).
+  What the window shows: KORUPT's panel, ON and ORIGINAL lit, SUB /4.
+  Corrected (2026-12-05): an earlier version of this file gave a cause and a timeline for the first two runs that were not
+  established; they are removed.
+
+Not run here: auval on the AU (RX-21) runs only on an installed AU: the owner's step (KORUPT-AUDITION.md, section 3).

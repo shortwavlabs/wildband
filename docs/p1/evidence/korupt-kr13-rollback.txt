@@ -1,0 +1,77 @@
+KR-13 (docs/p1/KORUPT.md, section 9): the rollback target 46a5101 opens a project saved with KORUPT on. 2026-12-05.
+wildband_plugin_check built in build/ from fc4ffae (first run), d202f68 (second, the playing line amended) and 1c8ae43 (third, the AU too);
+the plug-ins tested are the sealed candidate's own bundles (auditions/p1-korupt, COMMIT 75ad26b), not rebuilt.
+  wildband_plugin_check vst3=<candidate VST3> au=<candidate AU> older=<auditions/p1r-ui VST3> olderau=<auditions/p1r-ui AU>
+Both runs also repeat MC-04, RQ-12 and RM-16. The SHA256SUMS of auditions/p1-korupt and auditions/p1r-ui verified after.
+
+First run (2026-12-05T04:59Z): 18 of 18 pass. Its playing line saw silence (peak 0): RECEIVE off and the radio in IN,
+nothing sounded, so it showed only that the output was finite. Amended before the second run (LOCAL into IN, sound required).
+    pass  MC-04 the newer build (WILDBAND.vst3) writes every target; midiTargets present
+    pass  MC-04 the older build reads it and writes back the same map in format 1, nothing reinterpreted (c20=0 c21=1 c22=2 c23=3 c24=4 c25=5 c26=6 c27=7 c28=8 c29=9 ...)
+    pass  MC-04 and its state has no midiTargets, so a map it re-saves is the one a newer build reads back
+    pass  RQ-12 VST3: the first eleven parameters (name, ID, default, steps, order) are the older build's
+    pass  RQ-12 VST3: and ROOM's nine come after them (the older build has 2092 in all, this one 2106)
+    pass  RQ-12 AudioUnit: the first eleven parameters (name, ID, default, steps, order) are the older build's
+    pass  RQ-12 AudioUnit: and ROOM's nine come after them (the older build has 11 in all, this one 25)
+    pass  RM-16 the newer build's state: ROOM on, a cable into space.time, AGE on CC 21 by name; format 1 has only TONE and NEXT
+    pass  RM-16 the older build drops only the cable into space.time, and keeps the others and their depths (radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|-0.4000)
+    pass  RM-16 it keeps its MIDI map: TONE on CC 20, NEXT on note 70 (c20=3 n70=11)
+    pass  RM-16 and its eleven parameters (TONE 0.800, MODEL 1)
+    pass  KR-13 control: the newer build writes it all back (KORUPT on, its five knobs and five choices away from their defaults, RATE on CC 50 by name; TONE 0.8, MODEL 1, SHAPE's depth -0.4; format 1 has only TONE and NEXT)
+    pass  KR-13 the older build keeps the patch and SHAPE's depth (radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|-0.4000)
+    pass  KR-13 and TONE 0.8, MODEL 1 (TONE 0.800, MODEL 1)
+    pass  KR-13 and its MIDI map in format 1, TONE on CC 20, NEXT on note 70; CC 50 maps nothing (c20=3 n70=11)
+    pass  KR-13 it drops KORUPT: no korupt attribute and none of its ten in the state it writes
+    pass  KR-13 it plays 2 s at 48 kHz: every sample finite, peak 0.0000 (the ceiling is 0.89)
+    pass  KR-13 rolled forward: the newer build finds KORUPT off (its settings lost with the older build's save), TONE, MODEL and the patch kept (KORUPT LEVEL 0.800)
+  18 checks, 0 failed
+
+Second run (2026-12-05T05:00Z), as amended: 18 of 18 pass.
+    pass  MC-04 the newer build (WILDBAND.vst3) writes every target; midiTargets present
+    pass  MC-04 the older build reads it and writes back the same map in format 1, nothing reinterpreted (c20=0 c21=1 c22=2 c23=3 c24=4 c25=5 c26=6 c27=7 c28=8 c29=9 ...)
+    pass  MC-04 and its state has no midiTargets, so a map it re-saves is the one a newer build reads back
+    pass  RQ-12 VST3: the first eleven parameters (name, ID, default, steps, order) are the older build's
+    pass  RQ-12 VST3: and ROOM's nine come after them (the older build has 2092 in all, this one 2106)
+    pass  RQ-12 AudioUnit: the first eleven parameters (name, ID, default, steps, order) are the older build's
+    pass  RQ-12 AudioUnit: and ROOM's nine come after them (the older build has 11 in all, this one 25)
+    pass  RM-16 the newer build's state: ROOM on, a cable into space.time, AGE on CC 21 by name; format 1 has only TONE and NEXT
+    pass  RM-16 the older build drops only the cable into space.time, and keeps the others and their depths (radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|-0.4000)
+    pass  RM-16 it keeps its MIDI map: TONE on CC 20, NEXT on note 70 (c20=3 n70=11)
+    pass  RM-16 and its eleven parameters (TONE 0.800, MODEL 1)
+    pass  KR-13 control: the newer build writes it all back (KORUPT on, its five knobs and five choices away from their defaults, RATE on CC 50 by name; TONE 0.8, MODEL 1, SHAPE's depth -0.4, LOCAL into IN; format 1 has only TONE and NEXT)
+    pass  KR-13 the older build keeps the patch and SHAPE's depth (room.brightness_out|resonator.shape_cv_in|-0.4000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;local.audio_out|resonator.audio_in|1.0000)
+    pass  KR-13 and TONE 0.8, MODEL 1 (TONE 0.800, MODEL 1)
+    pass  KR-13 and its MIDI map in format 1, TONE on CC 20, NEXT on note 70; CC 50 maps nothing (c20=3 n70=11)
+    pass  KR-13 it drops KORUPT: no korupt attribute and none of its ten in the state it writes
+    pass  KR-13 it plays 3 s at 48 kHz, LOCAL into IN: every sample finite, it sounds, peak 0.1875 (the ceiling is 0.89)
+    pass  KR-13 rolled forward: the newer build finds KORUPT off (its settings lost with the older build's save), TONE, MODEL and the patch kept (KORUPT LEVEL 0.800)
+  18 checks, 0 failed
+
+Third run (2026-12-05T05:10Z), KR-13 extended to the AU before it ran (1c8ae43): 25 of 25 pass. The VST3 path as in the
+second run; the AU path passes the plug-in's state inside the receiving AU's own class info (two component codes here, one in a host).
+    pass  MC-04 the newer build (WILDBAND.vst3) writes every target; midiTargets present
+    pass  MC-04 the older build reads it and writes back the same map in format 1, nothing reinterpreted (c20=0 c21=1 c22=2 c23=3 c24=4 c25=5 c26=6 c27=7 c28=8 c29=9 ...)
+    pass  MC-04 and its state has no midiTargets, so a map it re-saves is the one a newer build reads back
+    pass  RQ-12 VST3: the first eleven parameters (name, ID, default, steps, order) are the older build's
+    pass  RQ-12 VST3: and ROOM's nine come after them (the older build has 2092 in all, this one 2106)
+    pass  RQ-12 AudioUnit: the first eleven parameters (name, ID, default, steps, order) are the older build's
+    pass  RQ-12 AudioUnit: and ROOM's nine come after them (the older build has 11 in all, this one 25)
+    pass  RM-16 the newer build's state: ROOM on, a cable into space.time, AGE on CC 21 by name; format 1 has only TONE and NEXT
+    pass  RM-16 the older build drops only the cable into space.time, and keeps the others and their depths (radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|-0.4000)
+    pass  RM-16 it keeps its MIDI map: TONE on CC 20, NEXT on note 70 (c20=3 n70=11)
+    pass  RM-16 and its eleven parameters (TONE 0.800, MODEL 1)
+    pass  KR-13 VST3 control: the newer build writes it all back (KORUPT on, its five knobs and five choices away from their defaults, RATE on CC 50 by name; TONE 0.8, MODEL 1, SHAPE's depth -0.4, LOCAL into IN; format 1 has only TONE and NEXT)
+    pass  KR-13 VST3 the older build keeps the patch and SHAPE's depth (room.brightness_out|resonator.shape_cv_in|-0.4000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;local.audio_out|resonator.audio_in|1.0000)
+    pass  KR-13 VST3 and TONE 0.8, MODEL 1 (TONE 0.800, MODEL 1)
+    pass  KR-13 VST3 and its MIDI map in format 1, TONE on CC 20, NEXT on note 70; CC 50 maps nothing (c20=3 n70=11)
+    pass  KR-13 VST3 it drops KORUPT: no korupt attribute and none of its ten in the state it writes
+    pass  KR-13 VST3 it plays 3 s at 48 kHz, LOCAL into IN: every sample finite, it sounds, peak 0.1875 (the ceiling is 0.89)
+    pass  KR-13 VST3 rolled forward: the newer build finds KORUPT off (its settings lost with the older build's save), TONE, MODEL and the patch kept (KORUPT LEVEL 0.800)
+    pass  KR-13 AudioUnit control: the newer build writes it all back (KORUPT on, its five knobs and five choices away from their defaults, RATE on CC 50 by name; TONE 0.8, MODEL 1, SHAPE's depth -0.4, LOCAL into IN; format 1 has only TONE and NEXT)
+    pass  KR-13 AudioUnit the older build keeps the patch and SHAPE's depth (room.brightness_out|resonator.shape_cv_in|-0.4000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;local.audio_out|resonator.audio_in|1.0000)
+    pass  KR-13 AudioUnit and TONE 0.8, MODEL 1 (TONE 0.800, MODEL 1)
+    pass  KR-13 AudioUnit and its MIDI map in format 1, TONE on CC 20, NEXT on note 70; CC 50 maps nothing (c20=3 n70=11)
+    pass  KR-13 AudioUnit it drops KORUPT: no korupt attribute and none of its ten in the state it writes
+    pass  KR-13 AudioUnit it plays 3 s at 48 kHz, LOCAL into IN: every sample finite, it sounds, peak 0.1875 (the ceiling is 0.89)
+    pass  KR-13 AudioUnit rolled forward: the newer build finds KORUPT off (its settings lost with the older build's save), TONE, MODEL and the patch kept (KORUPT LEVEL 0.800)
+  25 checks, 0 failed

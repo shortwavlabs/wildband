@@ -13,7 +13,8 @@
 //        connections (the positive control, for a build without RECEIVE). Run through tools/run_plugin_lifecycle_check.sh.
 //   wildband_plugin_check vst3=<this build> older=<an older build's VST3>
 //        MC-04 (docs/p1/MIDI-TARGETS.md): the older build restores this build's state with every MIDI target mapped,
-//        and writes back the same map
+//        and writes back the same map; RQ-12 and RM-16 (docs/p1/ROOM.md); KR-13 (docs/p1/KORUPT.md, section 9): a state
+//        with KORUPT on
 //   wildband_plugin_check vst3=<older build> dumpstate=<dir>
 //        writes that build's VST3 state and the installed AU's state (how tests/fixtures/pre-receive-state was made);
 //        showstate=<dir> loads such states and prints every knob;
@@ -82,6 +83,7 @@ const char* const kFrozenVst3Ids = "3571704,106677056,109399969,3565938,79290976
 const char* const kFrozenAuIds = "108124,3565938,3571704,95852457,102865796,106677056,109399969,792909760,1255001710,1955982213";
 const char* const kFrozenVst3Defaults = "0.0833 0.3300 0.4000 0.6000 0.4000 0.2000 0.5500 0.7000 0.5000 0.5000";
 const char* const kFrozenAuDefaults = "0.7000 0.6000 0.0833 0.2000 0.5000 0.3300 0.4000 0.4000 0.5000 0.5500";
+const char* const kFrozenAuKorupt = "KORUPT LEVEL,KORUPT RATE,KORUPT SQUARE,KORUPT SUB,KORUPT OSC";      // KORUPT's five as JUCE orders them for the AU (KR-06), frozen from the first KORUPT build
 const char* const kFrozenAuRoom = "SIZE,TIME,CUTOFF,RESONANCE,REVERB,AGE,DECAY,DELAY,REPEATS";      // ROOM's nine as JUCE orders them for the AU (RM-14: by hashed ID), frozen from the first ROOM build
 
 /** RP-11, RP-15: with the test input (inert unless set), the plugin plays the engine's samples, for automation of every parameter, MODEL included, at block boundaries. */
@@ -267,7 +269,26 @@ void exercise (juce::AudioPluginFormatManager& fm, const juce::String& format, c
         const auto order = format == "VST3" ? juce::String ("CUTOFF,RESONANCE,TIME,REPEATS,AGE,DELAY,SIZE,DECAY,REVERB") : juce::String (kFrozenAuRoom);
         check (roomNames.joinIntoString (",") == order && wrong == 0, "RM-14 ROOM's nine are the 12th to the 20th, in the " + juce::String (format == "VST3" ? "declared" : "frozen AU") + " order, with their defaults: " + roomNames.joinIntoString (", ") + " (" + juce::String (wrong) + " wrong)");
     }
-    const int extra = p->getParameters().size() - 11 - wildband::kNumSpaceParams;
+    // KR-06 (docs/p1/KORUPT.md): KORUPT's five are the 21st to the 25th, after ROOM's: version hint 4. VST3: declared order.
+    // AU: JUCE's order, frozen here from the first KORUPT build, as ROOM's and the ten's are
+    {
+        juce::StringArray koruptNames;
+        int wrong = 0;
+        const int first = 11 + wildband::kNumSpaceParams;
+        for (int i = first; i < std::min (first + wildband::kNumKoruptParams, p->getParameters().size()); ++i)
+        {
+            auto* q = p->getParameters()[i];
+            koruptNames.add (q->getName (32));
+            int k = -1;
+            for (int j = 0; j < wildband::kNumKoruptParams; ++j) if (koruptNames[koruptNames.size() - 1] == juce::String ("KORUPT ") + wildband::koruptParamNames[j]) k = j;
+            wrong += k < 0 || std::abs (q->getDefaultValue() - wildband::koruptParamDefaults[k]) > 1.0e-4f || q->getNumSteps() != juce::AudioProcessor::getDefaultNumParameterSteps();
+        }
+        std::printf ("        KORUPT %s\n", koruptNames.joinIntoString (",").toRawUTF8());
+        const auto order = format == "VST3" ? juce::String ("KORUPT LEVEL,KORUPT SQUARE,KORUPT OSC,KORUPT SUB,KORUPT RATE") : juce::String (kFrozenAuKorupt);
+        check (koruptNames.joinIntoString (",") == order && wrong == 0, "KR-06 KORUPT's five are the 21st to the 25th, in the " + juce::String (format == "VST3" ? "declared" : "frozen AU") + " order, with their defaults: "
+               + koruptNames.joinIntoString (", ") + " (" + juce::String (wrong) + " wrong)");
+    }
+    const int extra = p->getParameters().size() - 11 - wildband::kNumSpaceParams - wildband::kNumKoruptParams;
     if (format == "VST3")   // JUCE adds a bypass parameter and, because VST3 has no MIDI CC events, hidden parameters that carry CCs (so MIDI learn works)
         check (extra == 1 + 16 * 130 || extra >= 1, juce::String (extra) + " further parameters added by JUCE's VST3 wrapper (bypass and MIDI CC emulation)");
     else
@@ -997,6 +1018,81 @@ void roomCompat (juce::AudioPluginFormatManager& fm, const juce::String& newer, 
     check (ox->getStringAttribute ("midiMap") == "c20=3 n70=11", "RM-16 it keeps its MIDI map: TONE on CC 20, NEXT on note 70 (" + ox->getStringAttribute ("midiMap") + ")");
     check (std::abs (ox->getDoubleAttribute ("tone") - 0.8) < 1.0e-4 && ox->getIntAttribute ("model") == 1, "RM-16 and its eleven parameters (TONE " + juce::String (ox->getDoubleAttribute ("tone"), 3) + ", MODEL " + juce::String (ox->getIntAttribute ("model")) + ")");
 }
+/** KR-13 (docs/p1/KORUPT.md, section 9): the rollback target opens a project saved with KORUPT on. It keeps what it knows,
+    drops KORUPT and plays; the newer build reopening what it re-saved finds KORUPT off. The VST3's hosted state passes as it
+    is. The two AUs are registered under two component codes where a host has one, so the plug-in's state passes inside the
+    receiving AU's own class info, as a host would hand it. */
+void koruptCompat (juce::AudioPluginFormatManager& fm, const juce::String& format, const juce::String& newer, const juce::String& older)
+{
+    using namespace wildband;
+    const juce::String kr = "KR-13 " + format;
+    auto n = load (fm, format, newer, 48000.0, 512), o = load (fm, format, older, 48000.0, 512);
+    if (n == nullptr || o == nullptr) { check (false, kr + " both bundles load"); return; }
+    juce::MemoryBlock s0, s1, s2, s3, o0;
+    n->getStateInformation (s0);
+    o->getStateInformation (o0);
+    auto x = stateOf (format, s0);
+    if (x == nullptr) { check (false, kr + " the newer build's hosted state holds a WILDBAND state"); return; }
+    Graph kept = Graph::defaultPatch();
+    kept.setDepth (kept.cableInto (kResShapeIn), kResShapeIn, -0.4f);           // a change the older build knows
+    kept.disconnect (kRadioAudioOut, kResAudioIn);                              // LOCAL into IN, so that it sounds without RECEIVE (amended, section 9)
+    kept.connect (kLocalAudioOut, kResAudioIn);
+    const juce::String patch (savePatch (kept, true));
+    const double knobs[kNumKoruptParams] = { 0.3, 0.2, 0.9, 0.1, 0.59 };          // every one away from its default
+    const int choices[kNumKoruptChoices] = { 3, 2, 5, 1, 1 };                    // x4, every 4th cycle, /7, the oscillator, vibrato
+    x->setAttribute ("patch", patch);
+    x->setAttribute ("midiTargets", "c20=tone c50=korupt.rate n70=next");
+    x->setAttribute ("tone", 0.8);
+    x->setAttribute ("model", 1);
+    x->setAttribute ("korupt", 1);
+    for (int i = 0; i < kNumKoruptParams; ++i) x->setAttribute (koruptParamIds[i], knobs[i]);
+    for (int i = 0; i < kNumKoruptChoices; ++i) x->setAttribute (koruptChoiceIds[i], choices[i]);
+    const auto in = withState (format, s0, *x);
+    n->setStateInformation (in.getData(), (int) in.getSize());
+    n->getStateInformation (s1);                                    // the newer build's own state, KORUPT on
+    const auto nx = stateOf (format, s1);
+    bool written = nx != nullptr && nx->getIntAttribute ("korupt") == 1 && nx->getStringAttribute ("patch") == patch && nx->getStringAttribute ("midiTargets") == "c20=tone c50=korupt.rate n70=next"
+                   && nx->getStringAttribute ("midiMap") == "c20=3 n70=11" && std::abs (nx->getDoubleAttribute ("tone") - 0.8) < 1.0e-4 && nx->getIntAttribute ("model") == 1;
+    for (int i = 0; written && i < kNumKoruptParams; ++i) written = std::abs (nx->getDoubleAttribute (koruptParamIds[i]) - knobs[i]) < 1.0e-4;
+    for (int i = 0; written && i < kNumKoruptChoices; ++i) written = nx->getIntAttribute (koruptChoiceIds[i], -1) == choices[i];
+    check (written, kr + " control: the newer build writes it all back (KORUPT on, its five knobs and five choices away from their defaults, RATE on CC 50 by name; "
+                    "TONE 0.8, MODEL 1, SHAPE's depth -0.4, LOCAL into IN; format 1 has only TONE and NEXT)");
+    if (nx == nullptr) return;
+    const auto toOlder = format == "VST3" ? s1 : withState (format, o0, *nx);
+    o->setStateInformation (toOlder.getData(), (int) toOlder.getSize());      // the project saved with KORUPT on, opened by the rollback target
+    o->getStateInformation (s2);
+    const auto ox = stateOf (format, s2);
+    if (ox == nullptr) { check (false, kr + " the older build writes a state back"); return; }
+    check (ox->getStringAttribute ("patch") == patch, kr + " the older build keeps the patch and SHAPE's depth (" + ox->getStringAttribute ("patch") + ")");
+    check (std::abs (ox->getDoubleAttribute ("tone") - 0.8) < 1.0e-4 && ox->getIntAttribute ("model") == 1, kr + " and TONE 0.8, MODEL 1 (TONE " + juce::String (ox->getDoubleAttribute ("tone"), 3) + ", MODEL " + juce::String (ox->getIntAttribute ("model")) + ")");
+    check (ox->getStringAttribute ("midiMap") == "c20=3 n70=11" && ! ox->hasAttribute ("midiTargets"), kr + " and its MIDI map in format 1, TONE on CC 20, NEXT on note 70; CC 50 maps nothing (" + ox->getStringAttribute ("midiMap") + ")");
+    bool dropped = ! ox->hasAttribute ("korupt");
+    for (int i = 0; i < kNumKoruptParams; ++i) dropped = dropped && ! ox->hasAttribute (koruptParamIds[i]);
+    for (int i = 0; i < kNumKoruptChoices; ++i) dropped = dropped && ! ox->hasAttribute (koruptChoiceIds[i]);
+    check (dropped, kr + " it drops KORUPT: no korupt attribute and none of its ten in the state it writes");
+    o->prepareToPlay (48000.0, 512);
+    juce::AudioBuffer<float> buffer (2, 512);
+    juce::MidiBuffer midi;
+    bool finite = true;
+    float peak = 0;
+    for (int b = 0; b < (int) std::ceil (3.0 * 48000.0 / 512); ++b)
+    {
+        buffer.clear();
+        midi.clear();
+        o->processBlock (buffer, midi);
+        for (int c = 0; c < 2; ++c)
+            for (int i = 0; i < 512; ++i) { const float v = buffer.getSample (c, i); finite = finite && std::isfinite (v); if (std::isfinite (v)) peak = std::max (peak, std::abs (v)); }
+    }
+    o->releaseResources();
+    check (finite && peak > 1.0e-3f && peak <= Engine::kCeiling, kr + " it plays 3 s at 48 kHz, LOCAL into IN: every sample finite, it sounds, peak " + juce::String (peak, 4) + " (the ceiling is " + juce::String (Engine::kCeiling, 2) + ")");
+    const auto toNewer = format == "VST3" ? s2 : withState (format, s1, *ox);
+    n->setStateInformation (toNewer.getData(), (int) toNewer.getSize());      // rolled forward again: the project as the older build re-saved it
+    n->getStateInformation (s3);
+    const auto fx = stateOf (format, s3);
+    check (fx != nullptr && fx->getIntAttribute ("korupt", -1) == 0 && fx->getStringAttribute ("patch") == patch && std::abs (fx->getDoubleAttribute ("tone") - 0.8) < 1.0e-4 && fx->getIntAttribute ("model") == 1,
+           kr + " rolled forward: the newer build finds KORUPT off (its settings lost with the older build's save), TONE, MODEL and the patch kept"
+           + (fx != nullptr ? " (KORUPT LEVEL " + juce::String (fx->getDoubleAttribute (koruptParamIds[0]), 3) + ")" : juce::String()));
+}
 void panicLocalHosted (juce::AudioPluginFormatManager& fm, const juce::String& format, const juce::String& id)
 {
     const double fs = 48000.0;
@@ -1088,6 +1184,8 @@ int main (int argc, char** argv)
     {
         mapCompat (fm, vst3, older);
         roomCompat (fm, vst3, older, olderAu.isNotEmpty() ? au : juce::String(), olderAu);
+        koruptCompat (fm, "VST3", vst3, older);      // KR-13 (docs/p1/KORUPT.md, section 9)
+        if (olderAu.isNotEmpty()) koruptCompat (fm, "AudioUnit", au, olderAu);
         std::printf ("%d checks, %d failed\n", checks, failures);
         return failures;
     }

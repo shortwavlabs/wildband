@@ -1,0 +1,126 @@
+# KORUPT's integration (docs/p1/KORUPT.md section 8, KR-01 to KR-12), on p1/korupt above adb3d79, with the integration's
+# uncommitted changes (the build reads adb3d79a14-dirty). macOS arm64, Release. 2026-12-04.
+# Engine: wildband_korupt_integration_tests (ctest), whole output. Shells: the KORUPT lines of each check, and its total.
+
+== wildband_korupt_integration_tests
+KORUPT in the instrument, docs/p1/KORUPT.md section 8
+KI-01 KORUPT off: the engine before KORUPT, sample for sample
+  pass  KI-01 at 44100 Hz: every render is audible (above -40 dB RMS): 34 of 34
+  pass  KI-01 at 44100 Hz: 34 of 34 renders (ROOM off and on) identical to the engine before KORUPT
+  pass  KI-01 at 48000 Hz: every render is audible (above -40 dB RMS): 34 of 34
+  pass  KI-01 at 48000 Hz: 34 of 34 renders (ROOM off and on) identical to the engine before KORUPT
+  pass  KI-01 at 96000 Hz: every render is audible (above -40 dB RMS): 34 of 34
+  pass  KI-01 at 96000 Hz: 34 of 34 renders (ROOM off and on) identical to the engine before KORUPT
+KR-01 KORUPT turned off no longer runs once faded
+  pass  KR-01 at 44100 Hz: ran while on; stopped 890 samples after the off (limit 898)
+  pass  KR-01 at 48000 Hz: ran while on; stopped 961 samples after the off (limit 976)
+  pass  KR-01 at 96000 Hz: ran while on; stopped 1921 samples after the off (limit 1936)
+KR-02 KORUPT takes the excitation, and DRY is its output
+  pass  KR-02 at 44100 Hz, corrected: largest difference 0.000000 (limit 1e-6), the reference audible
+  pass  KR-02 at 44100 Hz, as written: largest difference 0.000000 (limit 1e-6), the reference audible
+  pass  KR-02 at 48000 Hz, corrected: largest difference 0.000000 (limit 1e-6), the reference audible
+  pass  KR-02 at 48000 Hz, as written: largest difference 0.000000 (limit 1e-6), the reference audible
+  pass  KR-02 at 96000 Hz, corrected: largest difference 0.000000 (limit 1e-6), the reference audible
+  pass  KR-02 at 96000 Hz, as written: largest difference 0.000000 (limit 1e-6), the reference audible
+KR-03 on and off fade over 20 ms
+  pass  KR-03 at 44100 Hz: largest step 1.000000 x the sine's (limit 1.1); silent while on (peak 0.000000); back after off
+  pass  KR-03 at 48000 Hz: largest step 1.000000 x the sine's (limit 1.1); silent while on (peak 0.000000); back after off
+  pass  KR-03 at 96000 Hz: largest step 1.000000 x the sine's (limit 1.1); silent while on (peak 0.000000); back after off
+KR-04 turned on again, KORUPT starts empty
+  pass  KR-04 at 44100 Hz, corrected: bit-identical to a first turn-on
+  pass  KR-04 at 44100 Hz, as written: bit-identical to a first turn-on
+  pass  KR-04 at 48000 Hz, corrected: bit-identical to a first turn-on
+  pass  KR-04 at 48000 Hz, as written: bit-identical to a first turn-on
+  pass  KR-04 at 96000 Hz, corrected: bit-identical to a first turn-on
+  pass  KR-04 at 96000 Hz, as written: bit-identical to a first turn-on
+KR-05 PANIC with KORUPT on
+  pass  KR-05 at 44100 Hz, corrected: exact silence from the first sample after PANIC (peak 0.000000)
+  pass  KR-05 at 44100 Hz, as written: exact silence from the first sample after PANIC (peak 0.000000)
+  pass  KR-05 control at 44100 Hz, as written: the original kept through PANIC sounds on silence (peak 0.199751)
+  pass  KR-05 at 48000 Hz, corrected: exact silence from the first sample after PANIC (peak 0.000000)
+  pass  KR-05 at 48000 Hz, as written: exact silence from the first sample after PANIC (peak 0.000000)
+  pass  KR-05 control at 48000 Hz, as written: the original kept through PANIC sounds on silence (peak 0.201330)
+  pass  KR-05 at 96000 Hz, corrected: exact silence from the first sample after PANIC (peak 0.000000)
+  pass  KR-05 at 96000 Hz, as written: exact silence from the first sample after PANIC (peak 0.000000)
+  pass  KR-05 control at 96000 Hz, as written: the original kept through PANIC sounds on silence (peak 0.196801)
+KR-10 no allocation with KORUPT
+  pass  control: the hook counts an allocation on this thread
+  pass  KR-10 no allocation in the engine's processing with KORUPT on, off, in both versions, at three rates: 0
+KR-11 the level that reaches KORUPT and leaves it (figures, no limit)
+  radio (KI-01's stand-in)   corrected  in: RMS  -18.8 dBFS, peak   -7.8 dBFS; tracking: mean 1.00, fully open 100.0 % of the time; out: RMS   -0.7 dBFS
+  radio (KI-01's stand-in)   as written in: RMS  -18.8 dBFS, peak   -7.8 dBFS; tracking: mean 1.00, fully open 100.0 % of the time; out: RMS   -0.7 dBFS
+  LOCAL                      corrected  in: RMS  -23.3 dBFS, peak  -11.9 dBFS; tracking: mean 1.00, fully open 100.0 % of the time; out: RMS   -1.0 dBFS
+  LOCAL                      as written in: RMS  -23.3 dBFS, peak  -11.9 dBFS; tracking: mean 1.00, fully open 100.0 % of the time; out: RMS   -1.0 dBFS
+  the instrument, ENGINE KORUPT off: out RMS  -25.7 dBFS (left), peak  -13.9 dBFS (the ceiling is -1.0)
+  the instrument, ENGINE KORUPT on : out RMS  -17.0 dBFS (left), peak   -9.5 dBFS (the ceiling is -1.0)
+  the instrument, DRY    KORUPT off: out RMS  -24.9 dBFS (left), peak  -14.0 dBFS (the ceiling is -1.0)
+  the instrument, DRY    KORUPT on : out RMS   -7.7 dBFS (left), peak   -4.9 dBFS (the ceiling is -1.0)
+35 checks, 0 failed
+
+== wildband_state_check (ctest): KORUPT's section and the total
+KORUPT's parameters, state and MIDI targets
+  pass  KR-06 the five after ROOM's nine, in order: IDs korupt.*, version hint 4, their names and upstream's defaults (0 wrong)
+  pass  KR-07 a new instance: KORUPT off, the five at their defaults, every choice the first, the original off (0 0.800 0.700 0.700 0.700 0.350 | 0 0 0 0 0)
+  pass  KR-07 KORUPT on, its five and its choices come back with the state, in the host's parameters too (1 0.150 0.300 0.450 0.600 0.750 | 7 2 5 1 1)
+  pass  KR-07 still version 3: korupt, the five and the five choices by ID are attributes
+  pass  KR-08 the original version is not saved, and a restore turns it off (it was on in the instance restored into)
+  pass  KR-07 a state without KORUPT, restored into an instance with KORUPT on and everything moved: off, at the defaults, the original off (0 0.800 0.700 0.700 0.700 0.350 | 0 0 0 0 0)
+  pass  KR-07 nonsense (korupt "1.0", level -3, square 5, nan, inf; choices 8, -1, 02, 1x, empty) restores KORUPT off, every knob inside 0..1 and every choice the first (0 0.000 1.000 0.000 1.000 0.350 | 0 0 0 0 0)
+  pass  KR-09 MIDI learn on KORUPT's RATE: CC 50, saved by its ID, and not in format 1 (midiTargets="c50=korupt.rate")
+  pass  KR-09 it comes back with the state; CC 50 at 127 moves RATE to 1, and its host parameter follows (1.000)
+  pass  KR-09 the 27 targets of before keep their names and numbers; KORUPT's five follow them as korupt.* (0 changed)
+61 checks, 0 failed
+  pass  they are not host parameters: 25 of those (the ten, MODEL, ROOM's nine, KORUPT's five)
+
+== wildband_plugin_check vst3=<built> au=<built> fixtures=tests/fixtures/pre-rings-state: KR-06 and the total
+  pass  the 10 parameters in the frozen hosted order: TUNE, PITCH, SHAPE, TONE, COUPLE, DRIFT, FEEDBACK, MIX, LEVEL, STATIC
+  pass  RM-14 ROOM's nine are the 12th to the 20th, in the declared order, with their defaults: CUTOFF, RESONANCE, TIME, REPEATS, AGE, DELAY, SIZE, DECAY, REVERB (0 wrong)
+        KORUPT KORUPT LEVEL,KORUPT SQUARE,KORUPT OSC,KORUPT SUB,KORUPT RATE
+  pass  KR-06 KORUPT's five are the 21st to the 25th, in the declared order, with their defaults: KORUPT LEVEL, KORUPT SQUARE, KORUPT OSC, KORUPT SUB, KORUPT RATE (0 wrong)
+  pass  2081 further parameters added by JUCE's VST3 wrapper (bypass and MIDI CC emulation)
+  pass  the 10 parameters in the frozen hosted order: MIX, TONE, TUNE, DRIFT, LEVEL, PITCH, SHAPE, COUPLE, STATIC, FEEDBACK
+  pass  RM-14 ROOM's nine are the 12th to the 20th, in the frozen AU order, with their defaults: SIZE, TIME, CUTOFF, RESONANCE, REVERB, AGE, DECAY, DELAY, REPEATS (0 wrong)
+        KORUPT KORUPT LEVEL,KORUPT RATE,KORUPT SQUARE,KORUPT SUB,KORUPT OSC
+  pass  KR-06 KORUPT's five are the 21st to the 25th, in the frozen AU order, with their defaults: KORUPT LEVEL, KORUPT RATE, KORUPT SQUARE, KORUPT SUB, KORUPT OSC (0 wrong)
+  pass  0 further parameters
+112 checks, 0 failed
+
+== wildband_settings_check tests/fixtures/pre-rings-state/standalone.settings: KR lines and the total
+  pass  nothing saved, a new instrument: KR-07 KORUPT off, its five at their defaults, every choice the first, the original off, as its panel shows (0 wrong)
+  pass  saved before Rings: KR-07 KORUPT off, its five at their defaults, every choice the first, the original off, as its panel shows (0 wrong)
+  pass  saved by R7 (its LAB choices were comparisons and are left behind): KR-07 KORUPT off, its five at their defaults, every choice the first, the original off, as its panel shows (0 wrong)
+  pass  saved by R8: KR-07 KORUPT off, its five at their defaults, every choice the first, the original off, as its panel shows (0 wrong)
+  pass  saved by R8, DISSOLVE off: KR-07 KORUPT off, its five at their defaults, every choice the first, the original off, as its panel shows (0 wrong)
+  pass  nonsense: KR-07 KORUPT off, its five at their defaults, every choice the first, the original off, as its panel shows (0 wrong)
+  pass  KR-07 KORUPT's switch, knobs and choices act on the instrument and mark the settings for saving; ORIGINAL acts
+  pass  KR-07, KR-09 the settings name KORUPT, its knobs and their controllers by ID, and its choices; KR-08 nothing names the original
+  pass  KR-07, KR-09 and KORUPT on, RATE at 0.9, OSC x4, VIBRATO and CC 45 on SQUARE are there again, as its panel shows; KR-08 the original is off
+  pass  KR-07 nonsense settings (korupt 2, level -3, rate nan, choices 8, 01, x, -1, CC 120 on RATE, a name that is no ID): KORUPT off, inside 0..1, every choice the first, nothing mapped (0 wrong)
+89 checks, 0 failed
+
+== tools/run_panic_check.sh build KR-05 PI-01
+  pass  PI-01 LOCAL into IN, modal, FEEDBACK 0.55, editor: 1 s from the origin, every sample 0.0
+  pass  PI-01 LOCAL into IN, modal, FEEDBACK 1.00, editor: 1 s from the origin, every sample 0.0
+  pass  PI-01 LOCAL into IN, sympathetic strings, FEEDBACK 0.55, editor: 1 s from the origin, every sample 0.0
+  pass  PI-01 LOCAL into IN, sympathetic strings, FEEDBACK 1.00, editor: 1 s from the origin, every sample 0.0
+  pass  PI-01 LOCAL into IN, inharmonic string, FEEDBACK 0.55, editor: 1 s from the origin, every sample 0.0
+  pass  PI-01 LOCAL into IN, inharmonic string, FEEDBACK 1.00, editor: 1 s from the origin, every sample 0.0
+  pass  PI-01 LOCAL into IN, modal, FEEDBACK 0.55, CC 120: 1 s from the origin, every sample 0.0
+  pass  PI-01 LOCAL into IN, modal, FEEDBACK 1.00, CC 120: 1 s from the origin, every sample 0.0
+  pass  PI-01 LOCAL into IN, sympathetic strings, FEEDBACK 0.55, CC 120: 1 s from the origin, every sample 0.0
+  pass  PI-01 LOCAL into IN, sympathetic strings, FEEDBACK 1.00, CC 120: 1 s from the origin, every sample 0.0
+  pass  PI-01 LOCAL into IN, inharmonic string, FEEDBACK 0.55, CC 120: 1 s from the origin, every sample 0.0
+  pass  PI-01 LOCAL into IN, inharmonic string, FEEDBACK 1.00, CC 120: 1 s from the origin, every sample 0.0
+  pass  KR-05 LOCAL into IN, KORUPT on, corrected, editor: 1 s from the origin, every sample 0.0; the original off, KORUPT on
+  pass  KR-05 LOCAL into IN, KORUPT on, corrected, CC 120: 1 s from the origin, every sample 0.0; the original off, KORUPT on
+  pass  KR-05 LOCAL into IN, KORUPT on, the original, editor: 1 s from the origin, every sample 0.0; the original off, KORUPT on
+  pass  KR-05 LOCAL into IN, KORUPT on, the original, CC 120: 1 s from the origin, every sample 0.0; the original off, KORUPT on
+  pass  PI-08 and R6 (added after the registration) heap allocations on the plug-in hosts' audio threads inside processBlock, over the whole run: 0 (the counter's positive control saw 1)
+KR-05: 4 cases, 0 not silent with the station heard, 0 inconclusive
+PI-01: 12 cases, 0 not silent with the station heard, 0 inconclusive
+17 checks, 0 failed
+
+== tools/run_editor_check.sh (the screen was locked: macOS delivers no mouse events to the window, so every case driven by mouse failed, those of before KORUPT included; the cases without the mouse:)
+  pass  the editor is 980 x 838 (980 x 838, the standalone's, with KORUPT's panel: KR-12)
+  pass  80 controls: 0 missing, 0 outside, 0 overlapping 
+  pass  rendered: 2418 distinct colours in the editor's own rendering (a blank one has one or two)

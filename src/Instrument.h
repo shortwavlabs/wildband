@@ -45,6 +45,8 @@ public:
         for (int i = 0; i < kNumParams; ++i) params[(size_t) i] = paramDefaults[i];
         params[kTune] = dialCentre (0, kNumStations);
         for (int i = 0; i < kNumSpaceParams; ++i) space[(size_t) i] = spaceParamDefaults[i];
+        for (int i = 0; i < kNumKoruptParams; ++i) korupt[(size_t) i] = koruptParamDefaults[i];
+        for (auto& k : koruptChoices) k = 0;
         for (auto& c : ccMap) c = -1;      // no controller is mapped until MIDI LEARN maps one: no guessed defaults
         for (auto& n : noteMap) n = -1;
         plans.publish (RoutingPlan::fromGraph (Graph::defaultPatch()));
@@ -61,11 +63,19 @@ public:
     // instrument), the nine are knobs; CLEAR counts presses (ROOM only, never saved)
     std::array<std::atomic<float>, kNumSpaceParams> space;
     std::atomic<int> spaceOn { 0 }, spaceClear { 0 };
+    // KORUPT (docs/p1/KORUPT.md): on/off and its five choices are saved configuration (off in a new or migrated instrument),
+    // the five are knobs. The original version is the audition's comparison: never saved, off at start-up and after a
+    // restore, and PANIC turns it off (KR-08)
+    std::array<std::atomic<float>, kNumKoruptParams> korupt;
+    std::array<std::atomic<int>, kNumKoruptChoices> koruptChoices;
+    std::atomic<int> koruptOn { 0 };
+    std::atomic<bool> koruptOriginal { false };
     // Station navigation can be mapped too. Targets from kNumParams up to kSpaceTarget are actions, not knobs: PREVIOUS,
     // NEXT, then one per station slot. A controller fires an action when it rises through half way; a mapped note fires
     // it on note-on (and then no longer sets PITCH). The UI thread performs the action (navSteps / presetRequest).
-    // From kSpaceTarget, ROOM's nine knobs: a controller moves them as it moves the ten.
-    enum Action : int { kActionPrev = kNumParams, kActionNext, kActionPreset, kSpaceTarget = kActionPreset + kNumStations, kNumTargets = kSpaceTarget + kNumSpaceParams };
+    // From kSpaceTarget, ROOM's nine knobs, then KORUPT's five: a controller moves them as it moves the ten.
+    enum Action : int { kActionPrev = kNumParams, kActionNext, kActionPreset, kSpaceTarget = kActionPreset + kNumStations, kKoruptTarget = kSpaceTarget + kNumSpaceParams,
+                        kNumTargets = kKoruptTarget + kNumKoruptParams };
     static constexpr bool isAction (int target) noexcept { return target >= kActionPrev && target < kSpaceTarget; }
     std::array<std::atomic<int8_t>, 128> noteMap;           // note number -> Action, -1 = unmapped
     std::atomic<int> navSteps { 0 }, presetRequest { -1 };
@@ -80,39 +90,17 @@ public:
     Engine engine;
 
     // ---- PANIC for the whole instrument (docs/p1/PANIC-INSTRUMENT.md). Each source it stops stays held until its own
-    // gesture: LOCAL's button (IR4), ROOM's button, RECEIVE in the plug-ins, a station gesture in the standalone (IR7).
+    // gesture: LOCAL's button (IR4), ROOM's button, RECEIVE (in every format since 2026-12-04: docs/p1/STANDALONE-RECEIVE.md).
     enum LocalState : int { kLocalPlaying, kLocalHeld, kLocalRestart };
     std::atomic<int> localState { kLocalPlaying };
-    std::atomic<bool> roomHeld { false }, radioHeld { false }, panicPending { false };      // the last two: the standalone's
-    /** Any thread, the audio and MIDI threads included: atomics only. The holds first, the engine's flag last, so that no
-        block can excite an engine just reset (the callback takes the flag before it reads the holds). */
-    void requestPanic() noexcept { localState = kLocalHeld; roomHeld = true; panic = true; }
+    std::atomic<bool> roomHeld { false }, panicPending { false };      // panicPending: the standalone's (its window turns MIC off)
+    /** Any thread, the audio and MIDI threads included: atomics only. KORUPT's original version off and the holds first,
+        the engine's flag last, so that no block can excite an engine just reset (the callback takes the flag before it
+        reads the holds and KORUPT's version: KR-05). */
+    void requestPanic() noexcept { koruptOriginal = false; localState = kLocalHeld; roomHeld = true; panic = true; }
     /** LOCAL's gesture: while PANIC holds LOCAL, it restarts from its initial state on the next block. */
     bool restartLocal() noexcept { int held = kLocalHeld; return localState.compare_exchange_strong (held, kLocalRestart); }
     bool localHeld() const noexcept { return localState.load() != kLocalPlaying; }
-    /** The standalone's PANIC, message thread: what requestPanic holds, and the radio stopped and held until a station
-        gesture. A station action still queued is dropped: it came before the PANIC. */
-    void panicStandalone()
-    {
-        radio.hush();
-        requestPanic();
-        radioHeld = true;
-        navSteps = 0;
-        presetRequest = -1;
-        const int hushes = radio.hushCount();
-        radio.resume ({});
-        radio.unhush (hushes);
-    }
-    /** The standalone asks for a station. A gesture (a station, PREVIOUS, NEXT, an address) ends the radio's hold; TUNE's
-        own follow is not one, and asks for nothing while the radio is held. True if the station was asked for. */
-    bool tuneStation (const juce::String& url, bool gesture)
-    {
-        if (gesture) radioHeld = false;
-        if (radioHeld.load()) return false;
-        radio.tune (url);
-        return true;
-    }
-
     // ---- callback timing (the instrument itself; host-time gaps are the dropout evidence, as AFTERIMAGE found
     // JUCE's xrun counter does not move on this macOS)
     struct Perf
@@ -180,6 +168,10 @@ public:
         c.space = spaceOn.load (std::memory_order_relaxed);
         for (int i = 0; i < kNumSpaceParams; ++i) c.sp[(size_t) i] = space[(size_t) i].load (std::memory_order_relaxed);
         c.spaceClear = spaceClear.load (std::memory_order_relaxed);
+        c.korupt = koruptOn.load (std::memory_order_relaxed);
+        for (int i = 0; i < kNumKoruptParams; ++i) c.kp[(size_t) i] = korupt[(size_t) i].load (std::memory_order_relaxed);
+        for (int i = 0; i < kNumKoruptChoices; ++i) c.kc[(size_t) i] = koruptChoices[(size_t) i].load (std::memory_order_relaxed);
+        c.koruptOriginal = koruptOriginal.load();      // after the PANIC flag above (requestPanic)
         c.plan = plans.read();                              // whole plan or the previous whole plan, never a mixture
         const auto nowMs = (int64_t) juce::Time::getMillisecondCounter();
 
@@ -235,13 +227,13 @@ public:
     // ---- MIDI (its own thread): controllers move knobs, notes set PITCH
     void handleIncomingMidiMessage (juce::MidiInput*, const juce::MidiMessage& m) override
     {
-        if (m.isController() && m.getControllerNumber() == 120)      // the standalone's PANIC (IR7); never learnt. The plug-in
-        {                                                               // takes CC 120 before it reaches here.
+        if (m.isController() && m.getControllerNumber() == 120)      // PANIC; never learnt. Both shells take CC 120 before it
+        {                                                               // reaches here (ReceiveMidi); this stays as a backstop.
             radio.hush();
             requestPanic();
             navSteps = 0;
             presetRequest = -1;
-            panicPending = true;                                        // the UI timer stops and holds the radio, and turns ROOM off
+            panicPending = true;                                        // the standalone's window carries out its PANIC (RECEIVE revoked, MIC off)
             midiEvents.fetch_add (1);
             return;
         }
@@ -258,7 +250,8 @@ public:
             }
             const int target = ccMap[cc].load();
             if (isAction (target)) { if (value >= 64 && lastCc[cc] < 64) fire (target); }
-            else if (target >= kSpaceTarget && target < kNumTargets) space[(size_t) (target - kSpaceTarget)] = (float) value / 127.0f;
+            else if (target >= kSpaceTarget && target < kKoruptTarget) space[(size_t) (target - kSpaceTarget)] = (float) value / 127.0f;
+            else if (target >= kKoruptTarget && target < kNumTargets) korupt[(size_t) (target - kKoruptTarget)] = (float) value / 127.0f;
             else if (target >= 0 && target < kNumParams) params[(size_t) target] = (float) value / 127.0f;
             lastCc[cc] = (uint8_t) value;
             midiEvents.fetch_add (1);

@@ -1,6 +1,6 @@
 # WILDBAND — Ports and parameters: the inventory
 
-One list, kept through development (owner, 2026-12-01): a change that adds, removes or re-ranges a port, a parameter, a trigger or a saved choice changes this file too. [Requirements](MODULATION-AND-PATCH-FIELD.md). As of `p1/r8-convergence` (P1-R, not merged); checked against the source on 2026-12-01. ROOM's entries ([ROOM.md](p1/ROOM.md)): as of `p1/room`, checked against the source on 2026-12-04.
+One list, kept through development (owner, 2026-12-01): a change that adds, removes or re-ranges a port, a parameter, a trigger or a saved choice changes this file too. [Requirements](MODULATION-AND-PATCH-FIELD.md). As of `p1/r8-convergence` (P1-R, not merged); checked against the source on 2026-12-01. ROOM's entries ([ROOM.md](p1/ROOM.md)): as of `p1/room`, checked against the source on 2026-12-04. KORUPT's ([KORUPT.md](p1/KORUPT.md)): as of `p1/korupt` (not merged), checked against the source on 2026-12-04.
 
 ## What every entry records (owner, 2026-12-01)
 
@@ -39,7 +39,7 @@ Depth × COUPLE × source, depth −1 to +1 per cable, smoothed over 20 ms; eval
 | DRIFT | Position +0.5, or movement up to 4 times faster (slower when negative) | Spray +0.5 | 0 to 1 |
 | FEEDBACK | Damping +0.3 | Regeneration +0.3 | 0 to 1; 0.95 |
 
-## Parameters (the host's twenty; IDs and order frozen)
+## Parameters (the host's twenty-five; IDs and order frozen)
 
 **Adding a host parameter (owner, 2026-12-03; [GLUE.md](p2/GLUE.md), GC-1 to GC-4).** These apply to every module, ROOM first:
 - **Saved MIDI targets are stable first (GC-2).** The plug-in's `midiMap` stores target numbers, and PREVIOUS, NEXT and the stations are numbered after the parameters, so any new parameter would re-point them. They are replaced by stable semantic identifiers, or an explicitly versioned migration, before any parameter is added. Existing knob, navigation and station mappings keep their meaning, and an older build never reinterprets a newer mapping as an unrelated action.
@@ -70,8 +70,15 @@ Depth × COUPLE × source, depth −1 to +1 per cable, smoothed over 20 ms; eval
 | `space.size` | 0–1, 0.45 | The reverb's size, 0.34 to 1.35 of Wyrd's lengths | SIZE |
 | `space.decay` | 0–1, 0.45 | The reverb's decay, 1 to 30 s for 80 dB; 1 holds | DECAY |
 | `space.reverb` | 0–1, 0.25 | The reverb's equal-power crossfade | REVERB |
+| `korupt.level` | 0–1, 0.8 | KORUPT's output, × (0.02 + 1.72x): not silent at 0 | none |
+| `korupt.square` | 0–1, 0.7 | The square's share of the mix, × (0.035x + 0.965x²) | none |
+| `korupt.oscillator` | 0–1, 0.7 | The loop oscillator's share, the same law | none |
+| `korupt.subharmonic` | 0–1, 0.7 | The subharmonic's share, the same law | none |
+| `korupt.rate` | 0–1, 0.35 | The loop's speed: GLIDE 0.45 + 95x² Hz; VIBRATO 0.55 + 18x Hz | none |
 
 **ROOM's nine** (docs/p1/ROOM.md, RM-14): version hint 3, after `model`; their defaults are also their migration defaults (a state or settings file without them restores these, ROOM off), provisional until the audition. Hosted order: the VST3 as declared above; the AU in JUCE's order (hint, then hashed ID), frozen in `tools/PluginCheck.cpp`: SIZE, TIME, CUTOFF, RESONANCE, REVERB, AGE, DECAY, DELAY, REPEATS. MIDI-learnable, saved by ID (`midiTargets`, `space.cutoff` …); format 1 (`midiMap`) cannot name them, so an older build never sees them.
+
+**KORUPT's five** (docs/p1/KORUPT.md, KR-06): version hint 4, after ROOM's; upstream's defaults, which are also their migration defaults (KORUPT off). Hosted order: the VST3 as declared above; the AU in JUCE's order, frozen in `tools/PluginCheck.cpp`: LEVEL, RATE, SQUARE, SUB, OSC (names `KORUPT LEVEL` …). MIDI-learnable after ROOM's, saved by ID (`korupt.level` …, KR-09). No modulation inputs until P2 (its ports: below).
 
 ## Saved choices (not parameters: not automated, not modulated)
 
@@ -80,14 +87,20 @@ Depth × COUPLE × source, depth −1 to +1 per cable, smoothed over 20 ms; eval
 | DISSOLVE's place | off, instead, before, after, **half and half** | `dissolve` | `dissolvePlace` |
 | FEEDBACK in the sympathetic strings | **as upstream**, damped at the output | `feedbackMode` | `feedbackMode` |
 | DRIFT | **a position**, a movement | `driftMode` | `driftMode` |
-| MIDI maps (standalone), RECEIVE's control (plug-in), stations, patch and depths (standalone) | | various | `receiveCc`, `receiveNote` |
+| MIDI maps (standalone), RECEIVE's control (plug-ins and, since 2026-12-04, the standalone), stations, patch and depths (standalone) | | various | `receiveCc`, `receiveNote` (both formats; RECEIVE itself is never saved) |
 | ROOM on/off ([ROOM.md](p1/ROOM.md), RM-16) | **off**; off for anything saved before ROOM | `space`; its nine as `paramCUTOFF` … and `ccCUTOFF` … | `space`; its nine as `space.cutoff` … |
+| KORUPT on/off ([KORUPT.md](p1/KORUPT.md), KR-07) | **off**; off for anything saved before KORUPT | `korupt`; its five as `paramkorupt.level` … and `cckorupt.level` … (by ID: its LEVEL is not the instrument's) | `korupt`; its five as `korupt.level` … |
+| KORUPT's oscillator: ×n, and the input cycles it locks to | **×1** to ×8 (`korupt.oscProgram` 0–7); **every cycle**, every 2nd, every 4th (`korupt.oscRoot` 0–2) | the same IDs | the same IDs |
+| KORUPT's subharmonic: ÷n, and what it divides | **÷2** to ÷9 (`korupt.subProgram` 0–7); **the input**, the oscillator (`korupt.subSource` 0–1) | the same IDs | the same IDs |
+| KORUPT's loop | **glide**, vibrato (`korupt.mode` 0–1) | the same ID | the same ID |
+
+KORUPT's choices are read strictly (decimal digits as written, within range); anything else is the default. ORIGINAL, KORUPT as written (the audition's comparison, KD1), is never saved and never a parameter: off at start-up and after a restore, and PANIC turns it off (KR-08).
 
 Fixed, not choices: STRIKE plucks beside the broadcast, response Organic; the modal centre is stepped over in 5 ms; no output oversampling.
 
 ## Not for modulation
 
-RECEIVE, LEARN, PANIC, MIC's enable and permission, ROOM on/off and CLEAR (a panel button; `space.clear_in` waits for the trigger type, P2), the station addresses, the audio device, ENGINE / DRY / REFERENCE (a listening comparison).
+RECEIVE, LEARN, PANIC, MIC's enable and permission, KORUPT on/off, its choices and VINTAGE (formerly ORIGINAL), ROOM on/off and CLEAR (a panel button; `space.clear_in` waits for the trigger type, P2), the station addresses, the audio device, ENGINE / DRY / REFERENCE (a listening comparison).
 
 ## Planned: DRIFT A and DRIFT B (essential; not implemented; *proposed names and contract*, for the control-contract review)
 
@@ -124,6 +137,25 @@ The master bus compressor after the four-channel mixer ([requirements](p2/GLUE.m
 | Normalled | Always in the path; at 0 % it is bypassed exactly |
 | Indicator | Gain reduction, read-only; not a modulation source (not requested) |
 | Not for modulation | Its bypass at 0 % stays exact; it never replaces or moves the output's protections |
+
+## Planned: KORUPT (owner, 2026-12-04; P2's ports; *proposed IDs*, final when P2 builds them)
+
+The port of Tapestry's Korupt ([KORUPT.md](p1/KORUPT.md)), one mono channel. For its audition it sits in a fixed, temporary place (the excitation, before the resonator; KD2) with **no sockets**: these entries register what P2 must expose so that KORUPT is an independent module (before or after other processors, in parallel, straight to the mixer). Its controls, host parameters and saved choices are listed above, with the others.
+
+**Confirmed by the owner (2026-12-05; [KORUPT.md](p1/KORUPT.md) KP-1):** the square, oscillator, subharmonic and mixed outputs are each independently patchable, into other processors and straight into the mixer. The three voices are raw: they carry DC and bypass the mix's clip, DC block, low-passes and LEVEL. Their level and DC are part of P2's gain staging, and every place they can reach is in KQ-11's scope (KP-2).
+
+| Port | Direction, type | Meaning |
+|---|---|---|
+| `korupt.audio_in` | in, audio, mono | What KORUPT processes. A stereo source is taken as (L + R) / 2 in the temporary place; P2 decides between that, dual mono and a stereo pair |
+| `korupt.mixed_out` | out, audio, mono | The three voices mixed, clipped, filtered and levelled (±1.35 at most) |
+| `korupt.square_out` | out, audio, mono | The input's square (its Schmitt trigger), before the mix |
+| `korupt.oscillator_out` | out, audio, mono | The loop's VCO, before the mix |
+| `korupt.subharmonic_out` | out, audio, mono | The divided subharmonic, before the mix: a square at ÷2, a pulse high for one source cycle in N at ÷3 to ÷9 (read from the code) |
+| `korupt.lock_out` | out, CV, unipolar 0–1 | The loop's confidence |
+| `korupt.tracking_out` | out, CV, unipolar 0–1 | The input's envelope gate (C2: zero on silence) |
+| `korupt.glitch_out` | out, CV, unipolar 0–1 | Derived from LOCK: how much the loop is slipping |
+
+Open, for P2: whether LOCK, TRACKING and GLITCH need more smoothing for use as CV (they are computed every sample: LOCK through its own filter, TRACKING from an envelope, GLITCH from LOCK and the detector's latest activity) and whether GLITCH also needs a trigger form; destinations for KORUPT's continuous controls; how a polyphonic or stereo version would be offered. Excluded: nothing of it reaches RECEIVE, permissions or the output protections.
 
 ## Against the requirements, today
 

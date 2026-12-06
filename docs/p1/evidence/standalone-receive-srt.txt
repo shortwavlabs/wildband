@@ -1,0 +1,66 @@
+Standalone RECEIVE (docs/p1/STANDALONE-RECEIVE.md): its registered tests, red then green. Machine: macOS (Apple silicon), Release build.
+Excerpts: the SRT and PI-07 lines and each run's totals; the rest of each run's output is the existing checks, all passing.
+
+== RED: wildband_settings_check built from be257cb's source plus the SRT tests in tools/SettingsCheck.cpp, then uncommitted (committed in db4cef6); the standalone unchanged. SRT-02 and SRT-04 to SRT-07 need RECEIVE, which that standalone does not have: they are compiled out there (__has_include)
+SRT, RECEIVE in the standalone (docs/p1/STANDALONE-RECEIVE.md): the build before the change, only what it can be asked
+  FAIL  SRT-01 start-up, nothing saved but the stations: 1 connections in 1.5 s (/1)
+  FAIL  SRT-01 start-up, saved before Rings: 1 connections in 1.5 s (/1)
+  FAIL  SRT-01 start-up, saved by R7: 1 connections in 1.5 s (/1)
+  FAIL  SRT-01 start-up, a "receive" key saved as 1: 1 connections in 1.5 s (/1)
+  pass  SRT-03 the selection follows each gesture: NEXT -> 2, PREVIOUS -> 1, the dial, station 4 -> 4, NEXT by MIDI -> 5, preset 3 by MIDI -> 3, TUNE moved to station 6 and rested -> 6, a new address for station 6 -> 6
+  FAIL  SRT-03 with RECEIVE off: 8 connections over those seven gestures (/9)
+  FAIL  SRT-08 LOCAL into IN, ROOM on, RECEIVE off: the output at -20.8 dB RMS; 1 connections
+63 checks, 6 failed
+
+== GREEN: wildband_settings_check after the change (be257cb plus the working tree committed as db4cef6)
+SRT, RECEIVE in the standalone (docs/p1/STANDALONE-RECEIVE.md)
+  pass  SRT-01 start-up, nothing saved but the stations: RECEIVE off, 0 connections in 1.5 s with audio running
+  pass  SRT-01 positive control: RECEIVE on, a connection within 1 s (/1)
+  pass  SRT-01 start-up, saved before Rings: RECEIVE off, 0 connections in 1.5 s with audio running
+  pass  SRT-01 positive control: RECEIVE on, a connection within 1 s (/1)
+  pass  SRT-01 start-up, saved by R7: RECEIVE off, 0 connections in 1.5 s with audio running
+  pass  SRT-01 positive control: RECEIVE on, a connection within 1 s (/1)
+  pass  SRT-01 start-up, a "receive" key saved as 1: RECEIVE off, 0 connections in 1.5 s with audio running
+  pass  SRT-01 positive control: RECEIVE on, a connection within 1 s (/1)
+  pass  SRT-03 the selection follows each gesture: NEXT -> 2, PREVIOUS -> 1, the dial, station 4 -> 4, NEXT by MIDI -> 5, preset 3 by MIDI -> 3, TUNE moved to station 6 and rested -> 6, a new address for station 6 -> 6
+  pass  SRT-03 with RECEIVE off: 0 connections over those seven gestures ()
+  pass  SRT-04 RECEIVE on: a connection within 1 s, to /9 (the selected station's address is /9)
+  pass  SRT-05 RECEIVE off: the receiver idle within 0.1 s; 0 connections over the next 1.5 s
+  pass  SRT-04 while on, a station picked on the dial is tuned to: /2
+  pass  SRT-02 a saved mapping (CC 30) is restored, RECEIVE off, 0 connections
+  pass  SRT-02 read strictly: CC 120 and "07" map nothing (MT-7 to MT-9)
+  pass  SRT-06 the PANIC button while receiving: RECEIVE off, the receiver idle within 0.1 s; then NEXT, a dial pick and TUNE moved: 0 connections
+  pass  SRT-06 the PANIC button: then RECEIVE on connects, to the station selected since (/3)
+  pass  SRT-06 CC 120 while receiving: RECEIVE off, the receiver idle within 0.1 s; then NEXT, a dial pick and TUNE moved: 0 connections
+  pass  SRT-06 CC 120: then RECEIVE on connects, to the station selected since (/3)
+  pass  SRT-07 LEARN then CC 30: mapped; the teaching message toggles nothing (0 connections)
+  pass  SRT-07 CC 30 rising through 64: RECEIVE on, and a connection
+  pass  SRT-07 pressed again: RECEIVE off, idle; then notes, CC 7 and CC 31 (mapped to NEXT, which moved the selection to 2): 0 connections
+  pass  SRT-08 LOCAL into IN, ROOM on, RECEIVE off: the output at -20.8 dB RMS; 0 connections
+79 checks, 0 failed
+
+== tools/run_panic_check.sh build: PI-07 amended to SR-07; every group
+  pass  PI-07 the standalone, its PANIC button: 1 s from the origin, every sample 0.0; the receiver IDLE, RECEIVE off; ROOM's signals neutral
+  pass  PI-07 the standalone, its PANIC button: then the radio patched into IN, TUNE moved and a station gesture: 1.5 s, every sample 0.0, the receiver IDLE, 0 connection(s), RECEIVE off
+  pass  PI-07 the standalone, its PANIC button: then RECEIVE: the station heard again within 8 s
+  pass  PI-07 the standalone, CC 120: 1 s from the origin, every sample 0.0; the receiver IDLE, RECEIVE off; ROOM's signals neutral
+  pass  PI-07 the standalone, CC 120: then the radio patched into IN, TUNE moved and a station gesture: 1.5 s, every sample 0.0, the receiver IDLE, 0 connection(s), RECEIVE off
+  pass  PI-07 the standalone, CC 120: then RECEIVE: the station heard again within 8 s
+PI-07: 2 cases, 0 not silent with the station heard, 0 inconclusive
+193 checks, 0 failed
+
+== wildband_receive_check (the plug-ins, unchanged behaviour; their MIDI scan now shared)
+41 checks, 0 failed
+
+== ctest -C Release (wildband_tests carries RX-07 to RX-09)
+ 1/10 Test  #1: wildband_tests ......................   Passed
+ 2/10 Test  #2: wildband_rings_tests ................   Passed
+ 3/10 Test  #3: wildband_room_section_tests .........   Passed
+ 4/10 Test  #4: wildband_korupt_tests ...............   Passed
+ 5/10 Test  #5: korupt_no_rack ......................   Passed
+ 6/10 Test  #6: wildband_korupt_integration_tests ...   Passed
+ 7/10 Test  #7: wildband_state_check ................   Passed
+ 8/10 Test  #8: build_identity ......................   Passed
+ 9/10 Test  #9: pinned_checkout .....................   Passed
+10/10 Test #10: rings_manifest ......................   Passed
+100% tests passed out of 10

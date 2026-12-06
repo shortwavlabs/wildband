@@ -1,0 +1,27 @@
+wildband_korupt_tests (tests/KoruptTests.cpp), Release, macOS on Apple silicon, 2026-12-04: built from 5950d15 plus KQ-05's qualification on held-out fixtures (committed with this record).
+
+KORUPT, docs/p1/KORUPT.md
+  pass  KQ-03 interval tables
+  pass  KQ-03 audio pot law
+  pass  KQ-03 input stage conditioning
+  pass  KQ-03 4024 counter bits and rising edges
+  pass  KQ-03 4017 counter pulse and reset change
+  pass  KQ-03 silence stays finite
+  pass  KQ-03 extreme parameters stay finite and bounded
+  pass  KQ-03 driven input produces voices
+  pass  KQ-03 voice mixes gate the mixed output
+  pass  KQ-03 input root choice affects the subharmonic voice
+  pass  KQ-03 tracking follows the input envelope
+KORUPT corrections (KQ-04, KQ-05)
+        as written: capacitor 0.120000 to 0.120000, VCO 754.3 to 754.3 Hz; C1 alone: capacitor 0.000000 to 0.089956, VCO 57.0 to 435.0 Hz
+  pass  C1: the leak moves the loop
+  pass  C2, C3: reset, then silence, is exactly zero
+        C1 to C3, 220 Hz at 0.8, 48 kHz: below -120 dBFS after 2.395 s, exactly zero after 4.490 s; without C3: 2.395 s, 12.000000 s
+        held out (440 and 55 Hz at 0.8, noise at 0.5; 3 rates, both modes, RATE 0.35 and 1): worst below -120 dBFS 2.442 s, exactly zero 4.654 s
+  pass  C2, C3: silence settles to exact zero
+KORUPT robustness (KQ-06 to KQ-08)
+        108 cases (inputs x controls x versions): bounded during 108, after 108; reset then equal to fresh 108
+  pass  KQ-06 hostile input and controls
+  pass  KQ-07 reset and rate
+  pass  KQ-08 no allocation
+87 checks, 0 failed

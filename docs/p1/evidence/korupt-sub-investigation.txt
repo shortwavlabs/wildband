@@ -1,0 +1,172 @@
+KORUPT's sub-oscillator investigation (docs/p1/KORUPT.md, section 10, KS), 2026-12-05
+==================================================================================
+
+Source: p1/korupt at e03805b, with research/KoruptRackHost.cpp, research/VoiceLab.cpp (modes korupt-sub and
+korupt-sub-stages) and research/korupt_sub_analysis.py as committed with this file. Machine: macOS 26 (Darwin 25.6.0),
+arm64, Apple clang. Paths are placeholders: $RACK_SDK_DIR (the Rack SDK 2.6.6), $RACK_PLUGIN (Tapestry 2.2.0's installed
+plugin.dylib), $TAPESTRY_DIR (Tapestry, read only), $RUN (a scratch folder).
+
+Commands
+--------
+  build/wildband_voice_lab $RUN korupt-sub              # inputs, cases, P-V and P-C, the instrument's stage renders
+  build/wildband_voice_lab $RUN korupt-sub-stages       # programme through the stages; the staging control
+  c++ -std=c++17 -O2 -Wno-deprecated-declarations -isystem "$RACK_SDK_DIR/include" -isystem "$RACK_SDK_DIR/dep/include" \
+      research/KoruptRackHost.cpp -L"$RACK_SDK_DIR" -lRack -o korupt_rack_host
+  DYLD_LIBRARY_PATH="$RACK_SDK_DIR" korupt_rack_host $RACK_PLUGIN $RUN/cases.tsv $RUN/r1 1          > r1.digests
+  DYLD_LIBRARY_PATH="$RACK_SDK_DIR" korupt_rack_host $RACK_PLUGIN $RUN/cases-noreset.tsv $RUN/r1nr 1 > r1nr.digests
+  (R2, R3: $TAPESTRY_DIR at 48517c8 built out of tree with its Makefile and the SDK's flags; R3 with
+   -O2 -fno-unsafe-math-optimizations -ffp-contract=off appended; driven by the same host)
+  python3 -I research/korupt_sub_analysis.py $RUN measures | stages | stages2
+
+Implementations: R1 the installed module (plugin.dylib SHA-256 63ac67fc66e1bd6cc128a8732f32ab77397f0cc745df677dc93412dab3bd2828);
+R2 Tapestry 48517c8 with the production flags (-O3 -funsafe-math-optimizations -fno-omit-frame-pointer
+-march=armv8-a+fp+simd -fPIC, C++11); R3 the same with KQ-01's flags (the harness's control); P-V and P-C the port as
+written (VINTAGE) and corrected; W the instrument (Engine, KORUPT on). Units: the module's normalized scale (1 = 5 V),
+or dBFS as heard. Rack plays 10 V as full scale, so Rack's AUDIO is heard at the mix x 0.5.
+
+1. The harness and the binaries (FNV-1a of the float32 output samples; 268 cases: 64 at 44.1 kHz, 204 at 48 kHz)
+-----------------------------------------------------------------------------------------------------------------
+  R3 = P-V      every output of every case, bit for bit (268 of 268)        -> the harness is valid
+  R1 = R2       every output of every case, bit for bit (268 of 268)        -> the installed binary is 48517c8 built
+                                                                               with the production flags
+  R1 vs P-V     44.1 kHz: SUB, SQUARE, OSC bit-identical in 64 of 64; AUDIO differs in 64 of 64
+                48 kHz:   every output differs in its float32 bits (204 of 204)
+  The size of those differences, read from the half-precision analysis files:
+    steady inputs, every output: below one half-precision step (the step is 0.0039 V between 4 and 8 V); the steady
+      SUB and OSC files are identical.
+    programme, GLIDE, and SUB alone in VIBRATO: AUDIO's difference is -86.6 to -99.0 dB re the signal (RMS), at most
+      0.004 V (one step).
+    programme, the defaults in VIBRATO: 3 samples of OSC differ by up to 5.5 V, at the same instants in every fixture
+      (in VIBRATO the oscillator does not follow the input): its edges. Through the mix, AUDIO differs in 5 to 7
+      samples by more than 0.1 V (at most 2.47 V); the difference's RMS is -52.9 to -62.6 dB re the signal.
+    the SUB voice on programme material: identical in the half-precision files.
+  Reading: the production flags move a few of the oscillator's edges; the subharmonic voice is the same.
+  Without onReset (as Rack adds a module; 8 cases, SUB /2): SUB bit-identical with source = the input (4 of 4); with
+  source = the oscillator, the oscillator's start state differs (OSC 0 of 8); measures within 0.006 dB except the
+  VIBRATO/oscillator case's fundamental (1.45 dB; its sub wanders, spread 0.28).
+
+2. The isolated voice (the SUBHARMONIC jack; the port's subharmonic x 5 V)
+--------------------------------------------------------------------------
+  R1 against P-V, all 268 cases: the division ratio is the same in every case; frequency, duty, DC, RMS, peak, the
+  fundamental and harmonics 2 to 9 differ by 0.000 (to the measures' precision); the sub's share in the mix by at most
+  0.023 dB. Within the registered rule (divisors equal, duty within 1 point, RMS and harmonics within 0.5 dB): agree.
+
+  R1, 110 Hz sawtooth at +-5 V, SUB alone, source the input, GLIDE, 48 kHz (sine: the same to 0.01 dB):
+    div  f (Hz)  ratio  duty   DC     RMS dB  fund dB  h2     h3     h4     h5     sub share of AUDIO (dB re its RMS)
+    /2   54.98   2.001  .500  +0.000  -0.01   +2.10   -89.3   -9.6  -88.7  -14.1   -0.90
+    /3   36.67   3.000  .327  -0.345  -0.01   +0.85    -6.0  -83.6  -12.0  -14.0   -1.66
+    /4   27.51   3.999  .255  -0.491  -0.00   -0.92    -3.0   -9.5  -71.7  -14.0   -2.85
+    /5   22.00   5.000  .200  -0.600  -0.00   -2.52    -1.8   -5.4  -12.0  -77.8   -3.88
+    /6   18.33   6.000  .164  -0.673  -0.00   -3.92    -1.2   -3.5   -7.3  -14.0   -4.83
+    /7   15.71   7.001  .145  -0.709  -0.00   -5.15    -0.9   -2.5   -5.0   -8.9   -5.84
+    /8   13.75   8.000  .127  -0.746  -0.00   -6.25    -0.7   -1.9   -3.7   -6.3   -6.69
+    /9   12.22   8.999  .109  -0.782  -0.00   -7.22    -0.5   -1.5   -2.9   -4.8   -7.42
+  A square at /2; at /3 to /9 a pulse of duty 1/N with a DC offset, as the code says. Its RMS does not depend on N or
+  on the input's level (the voice is the divider's output, gated by the comparator): at the radio stand-in's RMS
+  (-18.67 dBFS) every measure is the same as at +-5 V.
+
+  Source = the oscillator (SUB /2, 110 Hz): VINTAGE (R1 = P-V) divides the frozen oscillator (F1): OSC 750.0 Hz, SUB
+  378.0 Hz in GLIDE; 774.2 and 390.2 Hz in VIBRATO, wandering (spread 0.28). Corrected's loop moves: OSC 161.1 Hz, SUB
+  74.1 Hz, hunting (spread 0.74). Neither is a sub-octave of the input.
+
+  VINTAGE against corrected, the voice: identical on steady inputs with source = the input (132 cases). On programme
+  material the same frequency and duty; RMS within 0.55 dB (C2's envelope). In the mix the two differ through the
+  OSC voice (corrected's tracks): the sub's share at the defaults differs by up to 2.0 dB on steady inputs (sawtooth
+  /2: -5.83 VINTAGE, -7.29 corrected) and up to 18.5 dB on programme material.
+
+  Tracking on programme material (SUB /2, source the input; 50 ms windows over all but the first 0.5 s):
+    fixture         sub f (Hz)  spread  duty   VINTAGE env median/p10 (dB)   corrected
+    speech-like     1078.7      3.21    .34    -0.0 / -0.2                    -0.0 / -4.9 (4 % of windows >20 dB down)
+    music            242.4      0.59    .51    -0.0 / -0.0                    -0.0 / -0.0
+    percussion      1170.7      2.49    .45    -0.0 / -0.1                    -0.0 / -0.2
+    static          1263.2      0.45    .50    -0.2 / -0.2                    -0.2 / -0.2
+    radio stand-in   189.7      0.42    .51    -0.0 / -0.0                    -0.0 / -0.0
+    LOCAL            138.7      0.42    .52    -0.0 / -0.0                    -0.0 / -0.0
+  The same in R1 and P-V. The tracking envelope holds the voice at full level. On broadband material the "sub" divides
+  the input's zero-crossing rate: about 1.1 to 1.3 kHz on speech, percussion and static; 140 to 240 Hz where a low
+  fundamental dominates.
+
+3. The instrument, stage by stage (W; 48 kHz; 3 s, measured over the last 2 s)
+------------------------------------------------------------------------------
+  Taps: dry-lin = DRY at LEVEL 0.1 (KORUPT's output; LEVEL 0.1 keeps the ceiling linear, figures divided by its gain
+  2 x 0.1^2); res-lin-mN = the resonator alone (MIX 1, DISSOLVE off, Rings model N); played-lin = MIX 0.7, DISSOLVE
+  half and half; instead-lin = DISSOLVE instead of the resonator; dry, played, instead, room = the same at LEVEL 0.5,
+  as heard (dBFS, after the ceiling). Levels at the sub's fundamental (f/N) and the input's (f), Hann-windowed.
+
+  110 Hz sawtooth, SUB alone, /2 (VINTAGE; corrected within 0.06 dB; the sine and native-level fixtures within 1.7 dB):
+    tap           sub f/N (dB)   RMS (dB)
+    dry-lin          -3.07        -2.17      Rack's AUDIO, same input: sub -3.13, RMS -2.23
+    res-lin-m0      -48.24       -21.76
+    res-lin-m1      -31.28       -26.63
+    res-lin-m2      -30.57       -19.04
+    played-lin      -13.65       -12.31      (-10.6 dB: MIX 0.7 leaves 0.3 of DRY; -10.46 dB)
+    instead-lin      +1.29        +2.54      (+4.4 dB: the grains x 1.39 x 0.7, plus 0.3 of DRY)
+    heard: dry -9.65 (peak -7.05); played -19.74; instead -6.74 (peak -1.69); room -19.72
+    Rack's AUDIO as heard: sub -9.15 dBFS. DRY at LEVEL 0.5 is Rack's scale (x 0.5): heard 0.50 dB below it, which
+    is the ceiling's soft clip (0.06 dB before it).
+  At /4 the same pattern: dry-lin -6.41, res-lin -54.57 / -24.81 / -24.30, played-lin -16.97, instead-lin +0.06.
+  ROOM (played with ROOM on) changes the sub by less than 0.1 dB in every fixture.
+
+  The defaults (SUB with SQUARE, OSC and the input), /2, sub minus input at f/N and f (dB): dry-lin -0.08 to +0.02;
+  played-lin -0.04 to +0.05 (VINTAGE). The sub's share of what is heard at the played defaults is its share of
+  KORUPT's output within 0.3 dB (sub minus RMS: dry-lin -5.8, played-lin -6.1).
+  Through the resonator alone, VINTAGE and corrected differ at the defaults (the OSC voice): sawtooth /2, model 2,
+  RMS -19.76 VINTAGE, -27.31 corrected; at 55 Hz -32.81 and -42.89.
+
+  The staging control (KORUPT off; a 55 Hz square where the radio enters, at the radio stand-in's RMS, -18.67 dBFS,
+  and at KORUPT's output RMS with SUB alone /2, -2.17 dBFS): the stage's gain at 55 Hz / in RMS (dB):
+    tap           at the radio's level     at KORUPT's level
+    res-lin-m0     -33.42 /  -5.27          -48.19 / -21.53
+    res-lin-m1     -14.15 /  -7.20          -31.57 / -26.54
+    res-lin-m2     -15.90 /  -3.59          -28.46 / -18.09
+    played-lin     -10.77 /  -6.21          -10.51 / -10.20
+    instead-lin     -1.40 /  -1.35           -3.10 /  -2.37
+    The resonator's output is nearly the same at both levels (heard at LEVEL 0.1: -57.9 and -57.7 dBFS in model 0,
+    -59.9 and -62.7 in model 1, -56.2 and -54.2 in model 2) although its input differs by 16.5 dB: the resonator's
+    path limits. Its gain at 55 Hz is 15 to 17 dB lower at KORUPT's level. KORUPT's output reaches it 16 to 24 dB
+    above the radio it replaces (dry-lin RMS on programme -0.6 to -4.0 dBFS; with KORUPT off the radio stand-in -19.4,
+    the music -16.9, the speech-like -24.9).
+
+  Programme material through the stages (the radio stand-in, music, speech-like; SUB alone and the defaults; both
+  versions; KORUPT off as the control). self = the least-squares gain on DRY's own signal (every stage waits for the
+  resonator, so DRY is aligned with it); rest = everything else, re that part:
+    played-lin, KORUPT on:  self -10.3 to -10.4 dB in every case; rest -11.7 to -15.3 dB
+    played-lin, KORUPT off: self -9.0 to -10.2 dB; rest +0.5 to +4.7 dB (the resonator answers the radio at or above
+                            the radio's share)
+    instead-lin, KORUPT on: self -9.6 to -30.2 dB; rest +12.9 to +33.0 dB (what is heard is the grains, not KORUPT)
+    heard at LEVEL 0.5 (dBFS RMS/peak), e.g. the radio stand-in, the defaults, VINTAGE: dry -7.9/-4.8, played
+    -17.3/-10.7, instead -7.1/-1.2. With KORUPT off: -25.5/-14.0, -31.8/-17.4, -23.2/-9.0.
+    In "instead" the ceiling takes 1 to 2 dB: instead-lin +2.54 dB predicts -3.48 dBFS at LEVEL 0.5; heard -5.66
+    (sawtooth, SUB alone /2), peaks -1.1 to -1.7 dBFS.
+
+4. Reading (the registered rule)
+--------------------------------
+  - The oscillator: KORUPT's subharmonic voice is the VCV module's in every measure and case (R1 = R2 bit for bit;
+    R1 against P-V within the rule everywhere). Not the origin.
+  - The tracking envelope: holds the voice at full level on every programme fixture, in R1 and P-V alike. Not the
+    origin.
+  - KORUPT's output in the instrument: the same as Rack's AUDIO (0.06 dB), and heard DRY at LEVEL 0.5 at Rack's scale
+    within the ceiling's 0.5 dB.
+  - The first stage where the instrument departs from what Rack plays is MIX with the resonator:
+      * at MIX 0.7 KORUPT is heard through DRY's 0.3 share only: all of KORUPT, the sub included, 10.4 dB below DRY;
+      * the resonator, fed 16 to 24 dB above the radio it is staged for, limits: it passes the sub's fundamental
+        18 to 48 dB down (55 Hz in the control: 28 to 48 dB at KORUPT's level, 14 to 33 dB at the radio's) and
+        answers 12 to 15 dB below DRY's share;
+      * "instead of the resonator", KORUPT is heard through DISSOLVE's grains (x 1.39) beside DRY's share, 10 to
+        13 dB louder than with the resonator, with the ceiling taking 1 to 2 dB at peaks: an echo or cloud of KORUPT
+        rather than KORUPT.
+    Origin: outside KORUPT, in the gain structure where its output meets the resonator (MIX, the resonator path's
+    staging) and in DISSOLVE when it replaces the resonator. ROOM is not involved.
+  - Not reproduced as measured: a loss of the sub relative to the rest of KORUPT. At the played defaults the sub's
+    share of what is heard is its share of KORUPT's output (within 0.3 dB on steady tones); the resonator neither
+    carries nor masks it. That the sub sounded "barely audible" because all of KORUPT is 10.4 dB down while the
+    resonator is near silent beside it is INFERRED from these figures, not measured from the owner's session.
+  - Also outside the instrument: on broadcast material the module's sub divides the input's zero-crossing rate
+    (1.1 to 1.3 kHz on speech, percussion and static), identically in R1. With a pitched source in Rack it is a
+    sub-octave; with a broadcast it often is not. And with source = the oscillator, VINTAGE (as the module) divides
+    the frozen oscillator (378 Hz), not the input.
+  Decision by the registered rule: no correction inside KORUPT, no compensation, no change to the other processors.
+  A proposal for the owner (KORUPT.md, section 10, KS results).
+
+Storage: the voice and stage files (about 0.5 GB of half-precision samples in $RUN) are task-owned scratch, deleted
+after this record; the figures are here.

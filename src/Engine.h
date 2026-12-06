@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Stephane P. Pericat
 // The WILDBAND engine. No JUCE, no allocation after prepare(), no locks: driven by the audio callback only.
-// Signal path: radio -> "detune" ring modulator -> [patched audio source] -> resonator (Rings, at 48 kHz: RingsPath.h), with
-// DISSOLVE before it or instead of it -> mix -> safety clip. Which control signal reaches which resonator input is decided by
+// Signal path: radio -> "detune" ring modulator -> [patched audio source] -> KORUPT, when on -> resonator (Rings, at 48 kHz:
+// RingsPath.h), with DISSOLVE before it or instead of it -> mix -> ROOM, when on -> safety clip. Which control signal reaches which resonator input is decided by
 // the patch (Patch.h); COUPLE is the depth of all of them. Everything leaves latency() samples after it entered.
 // docs/p1/RINGS-PRODUCTION-PLAN.md; the instrument's history: docs/p0/ARCHITECTURE.md
 #pragma once
@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "Dissolve.h"
+#include "Korupt.h"
 #include "Patch.h"
 #include "RingsPath.h"
 #include "Room.h"
@@ -218,6 +219,26 @@ inline constexpr const char* driftModeNames[kNumModes] = { "a position", "a move
 /** A saved choice, or this one where none was saved or it makes no sense. */
 inline int choiceOr (int fallback, int saved, int count) noexcept { return saved >= 0 && saved < count ? saved : fallback; }
 
+/** KORUPT (docs/p1/KORUPT.md): its five knobs, host parameters after ROOM's (KR-06), and its five choices, saved by name
+    (KR-07). Their order is fixed: never reorder. Defaults are upstream's. */
+enum KoruptParam : int { kKoruptLevel, kKoruptSquare, kKoruptOscillator, kKoruptSubharmonic, kKoruptRate, kNumKoruptParams };
+inline constexpr const char* koruptParamIds[kNumKoruptParams] = { "korupt.level", "korupt.square", "korupt.oscillator", "korupt.subharmonic", "korupt.rate" };
+inline constexpr const char* koruptParamNames[kNumKoruptParams] = { "LEVEL", "SQUARE", "OSC", "SUB", "RATE" };      // on KORUPT's panel; hosts show "KORUPT " + these
+inline constexpr float koruptParamDefaults[kNumKoruptParams] = { 0.8f, 0.7f, 0.7f, 0.7f, 0.35f };
+inline std::array<float, kNumKoruptParams> koruptDefaults() noexcept { std::array<float, kNumKoruptParams> a {}; for (int i = 0; i < kNumKoruptParams; ++i) a[(size_t) i] = koruptParamDefaults[i]; return a; }
+enum KoruptChoice : int { kKoruptOscProgram, kKoruptOscRoot, kKoruptSubProgram, kKoruptSubSource, kKoruptMode, kNumKoruptChoices };
+inline constexpr const char* koruptChoiceIds[kNumKoruptChoices] = { "korupt.oscProgram", "korupt.oscRoot", "korupt.subProgram", "korupt.subSource", "korupt.mode" };
+inline constexpr const char* koruptChoiceTitles[kNumKoruptChoices] = { "OSC", "OSC ROOT", "SUB", "SUB SOURCE", "MODE" };
+inline constexpr int koruptChoiceCounts[kNumKoruptChoices] = { 8, 3, 8, 2, 2 };
+inline constexpr const char* koruptChoiceNames[kNumKoruptChoices][8] = {
+    { "x1", "x2", "x3", "x4", "x5", "x6", "x7", "x8" },                   // the oscillator: the input's frequency times n
+    { "every cycle", "every 2nd", "every 4th" },                         // which of the input's cycles it locks to
+    { "/2", "/3", "/4", "/5", "/6", "/7", "/8", "/9" },                   // the subharmonic: divided by n
+    { "the input", "the oscillator" },                                   // what the subharmonic divides
+    { "glide", "vibrato" } };
+/** The original as written plays this much louder, to match the corrected version's level (+0.06 dB, KORUPT.md section 7). */
+inline constexpr float kKoruptOriginalTrim = 1.00693f;
+
 struct Controls
 {
     float p[kNumParams] = {};
@@ -241,6 +262,12 @@ struct Controls
     int space = 0;         // 1 = ROOM on; anything else, off: the engine's output is then exactly as without ROOM
     std::array<float, kNumSpaceParams> sp = spaceDefaults();
     int spaceClear = 0;    // changes with every press of CLEAR (ROOM only)
+    // KORUPT, on the excitation before the resonator (docs/p1/KORUPT.md, KD2): on/off and the five choices are saved
+    // configuration, the five knobs are controls. The original (as written) is an audition comparison, never saved (KR-08)
+    int korupt = 0;        // 1 = KORUPT on; anything else, off: the engine's output is then exactly as without KORUPT (KR-01)
+    std::array<float, kNumKoruptParams> kp = koruptDefaults();
+    std::array<int, kNumKoruptChoices> kc {};      // each within koruptChoiceCounts; anything else counts as 0
+    bool koruptOriginal = false;
     RoutingPlan plan = RoutingPlan::fromGraph (Graph::defaultPatch());
 };
 
@@ -273,6 +300,8 @@ public:
         rings.prepare (fs);
         roomSection.prepare (fs);
         spaceStep = (float) (1.0 / (kSpaceFadeSeconds * fs));
+        korupt.prepare ((float) fs);
+        koruptStep = (float) (1.0 / (kSpaceFadeSeconds * fs));
         late = rings.latency();
         waiting.assign ((size_t) late, {});
         gapSeconds = 0.0f;
@@ -305,6 +334,8 @@ public:
         ringsRunning = true;
         roomSection.clear();      // ROOM: exact silence at once (RM-09, RM-11); on or off is snapped at the next block
         spaceW = spaceT = 0.0f; spaceRunning = false;
+        korupt.reset();           // KORUPT: empty, and silent on silence in the corrected version (KR-05)
+        koruptW = koruptT = 0.0f; koruptRuns = false;
         restIn = afterIn = late;
         hitSince = 1.0f; hitArmed = true; hitScan = hitPeak = 0.0f; wander[0] = 0.0f; wander[1] = 1.7f;
         std::fill (waiting.begin(), waiting.end(), Waiting {});
@@ -353,6 +384,21 @@ public:
             const float loc = sanitize (local[s]);
             xl = srcW[0] * xl + srcW[1] * loc;
             xr = srcW[0] * xr + srcW[1] * loc;
+
+            // ---- KORUPT, on that excitation: everything after hears it, DRY included (KR-02). Mono in, the same out on both
+            // channels. Where it is off and has faded, none of this runs (KR-01)
+            if (koruptRuns)
+            {
+                for (int i = 0; i < kNumKoruptParams; ++i) koruptNow[i] += aParam * (koruptTo[i] - koruptNow[i]);
+                auto& kp = korupt.params;
+                kp.level = koruptNow[kKoruptLevel]; kp.squareMix = koruptNow[kKoruptSquare]; kp.oscillatorMix = koruptNow[kKoruptOscillator];
+                kp.subharmonicMix = koruptNow[kKoruptSubharmonic]; kp.rate = koruptNow[kKoruptRate];
+                const float y = koruptGain * korupt.process (0.5f * (xl + xr)).mixed;
+                koruptW = koruptT > koruptW ? std::min (koruptT, koruptW + koruptStep) : std::max (koruptT, koruptW - koruptStep);
+                xl += koruptW * (y - xl);
+                xr += koruptW * (y - xr);
+                if (koruptW == 0.0f && koruptT == 0.0f) { koruptRuns = false; korupt.reset(); }      // off: nothing of it is kept
+            }
 
             // ---- DISSOLVE, a rolling granular delay on the same excitation. Where it is nowhere, none of this runs.
             float dl = 0.0f, dr = 0.0f, exL = xl, exR = xr;
@@ -467,6 +513,7 @@ public:
     float strikeBackoff() const noexcept { return strikePlugged; }                     // 0..1: how far the steady excitation is backed off (tests, LAB)
     size_t dissolveMemoryBytes() const noexcept { return dissolve.memoryBytes() + after.memoryBytes(); }
     size_t roomMemoryBytes() const noexcept { return roomSection.memoryBytes(); }
+    bool koruptRunning() const noexcept { return koruptRuns; }      // tests
     std::atomic<int> faults { 0 };
     std::atomic<float> meterRadioLevel { 0 }, meterRadioActivity { 0 }, meterOut { 0 }, meterStatic { 0 };
 
@@ -596,6 +643,19 @@ private:
         if (spaceT > 0.0f && ! spaceRunning) { roomSection.set (sp); roomSection.snap(); spaceRunning = true; }
         if (spaceRunning) roomSection.set (sp);
         if (c.spaceClear != lastSpaceClear) { lastSpaceClear = c.spaceClear; if (spaceRunning) roomSection.startClear(); }
+        // ---- KORUPT (docs/p1/KORUPT.md): on and off fade over 20 ms (KR-03); each time it is turned on it starts empty, its
+        // knobs where they are (KR-04). The corrected version unless the audition asks for the original (KD1)
+        for (int i = 0; i < kNumKoruptParams; ++i) koruptTo[i] = clamp01 (c.kp[(size_t) i]);
+        koruptT = c.korupt == 1 ? 1.0f : 0.0f;
+        if (koruptT > 0.0f && ! koruptRuns) { korupt.reset(); std::copy (koruptTo, koruptTo + kNumKoruptParams, koruptNow); koruptRuns = true; }
+        auto& kp = korupt.params;
+        kp.oscillatorProgram = choiceOr (0, c.kc[kKoruptOscProgram], koruptChoiceCounts[kKoruptOscProgram]);
+        kp.oscillatorRoot = choiceOr (0, c.kc[kKoruptOscRoot], koruptChoiceCounts[kKoruptOscRoot]);
+        kp.subharmonicProgram = choiceOr (0, c.kc[kKoruptSubProgram], koruptChoiceCounts[kKoruptSubProgram]);
+        kp.subharmonicRoot = choiceOr (0, c.kc[kKoruptSubSource], koruptChoiceCounts[kKoruptSubSource]);
+        kp.vibratoMode = c.kc[kKoruptMode] == 1;
+        korupt.corrections = c.koruptOriginal ? korupt::Corrections {} : korupt::Corrections::all();
+        koruptGain = c.koruptOriginal ? kKoruptOriginalTrim : 1.0f;
         const float cpl = pt[kCouple], drift = pt[kDrift];
 
         rootHz = 440.0f * std::exp2 ((36.0f + 48.0f * pt[kPitch] - 69.0f) / 12.0f);     // C2 .. C6 (REFERENCE)
@@ -660,6 +720,8 @@ private:
         dissolveNow = dissolveP;
         stagingW = stagingT;
         spaceW = spaceT;
+        koruptW = koruptT;
+        std::copy (koruptTo, koruptTo + kNumKoruptParams, koruptNow);
         for (auto& f : waiting) { f.dissolve = dissolveNow; f.staging = stagingW; }      // DISSOLVE after the resonator starts where its controls are, not where they were built
     }
 
@@ -686,6 +748,9 @@ private:
     float spaceW = 0, spaceT = 0, spaceStep = 0;
     bool spaceRunning = false;
     int lastSpaceClear = 0;
+    korupt::Channel korupt;       // KORUPT (docs/p1/KORUPT.md)
+    float koruptW = 0, koruptT = 0, koruptStep = 0, koruptGain = 1.0f, koruptNow[kNumKoruptParams] = {}, koruptTo[kNumKoruptParams] = {};
+    bool koruptRuns = false;
     bool ringsRunning = true;
     struct Waiting { float xl, xr, dl, dr, refL, refR, mix, level, engine, dry, reference, alone, after, trim, staging; Dissolve::Params dissolve; };      // on its way to the mix
     std::vector<Waiting> waiting;

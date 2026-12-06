@@ -18,12 +18,12 @@ This repository holds a **development prototype**: a macOS standalone instrument
 
 | | Standalone | AU / VST3 |
 |---|---|---|
-| Live internet radio (MP3, AAC; http and https), six stations, tuner static while a station really arrives, off-centre tuning | Yes | Yes, **only after an explicit RECEIVE**; plain http inside a host is unverified |
+| Live internet radio (MP3, AAC; http and https), six stations, tuner static while a station really arrives, off-centre tuning. Optional: everything else plays without it | Yes, **only after an explicit RECEIVE** (off whenever it opens and after PANIC) | Yes, **only after an explicit RECEIVE**; plain http inside a host is unverified |
 | Rings (Emilie Gillet, MIT) as the resonator, excited by the broadcast: modal, sympathetic strings, inharmonic string | Yes | Yes |
 | DISSOLVE, a granular delay: off, instead of, before, after, or half before and half after the resonator | Yes | Yes |
 | Patch bay with a signed depth per cable | Yes | Not yet |
 | ROOM (microphone features, through a separate helper app) | Yes, off by default | Not yet |
-| MIDI: learn, notes, station navigation | Yes | Notes and a RECEIVE control; eleven host parameters |
+| MIDI: learn, notes, station navigation, a RECEIVE control | Yes | Notes and a RECEIVE control; eleven host parameters |
 
 Checked automatically: engine, receiver, tuner, concurrency, build identity, and both plugin bundles headless, with `auval`. **Not
 done:** Logic, Live or any other host; physical and reliability checks; signing and notarisation. The owner's listening results
@@ -65,7 +65,7 @@ microphone.
 
 Other tools: `build/wildband_radio_probe_artefacts/Release/wildband_radio_probe <url>...` tests stream addresses
 without an audio device; `WILDBAND.app/Contents/MacOS/WILDBAND --measure=FILE` runs the muted CoreAudio timing
-sweep (it changes the output device's sample rate and puts it back); `--mute` runs silently without touching saved
+sweep (it changes the output device's sample rate and puts it back); `--receive` turns RECEIVE on at start-up, for test runs that need the radio; `--mute` runs silently without touching saved
 settings; `--probe=FILE` logs which CoreAudio operation, if any, makes macOS ask for the microphone. The Blender knob is rebuilt with the two commands at the top of `assets/blender/knob.py`.
 
 ## Licence

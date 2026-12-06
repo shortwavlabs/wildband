@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Stephane P. Pericat
 //
 // RP-12, the standalone: settings saved before Rings became the resonator (tests/fixtures/pre-rings-state/standalone.settings) load with every field.
+// SRT-01 to SRT-08 (docs/p1/STANDALONE-RECEIVE.md): RECEIVE in the standalone, against a listener on 127.0.0.1 that sees each connection.
+// KR-07 to KR-09 (docs/p1/KORUPT.md): KORUPT's settings, migration, the original never saved, and its MIDI targets.
 // The real MainComponent, never shown and muted (so it never saves), on a settings profile of its own that is written and removed here.
 //   wildband_settings_check /path/standalone.settings          (built with -fno-access-control: it reads the app's own members)
 #include <juce_audio_utils/juce_audio_utils.h>
@@ -14,6 +16,245 @@
 using namespace wildband;
 static int fails = 0, n = 0;
 static void check (bool ok, const juce::String& s) { ++n; fails += ! ok; std::printf ("  %s  %s\n", ok ? "pass" : "FAIL", s.toRawUTF8()); }
+
+#if __has_include("../src/StandaloneReceiver.h")
+ #define SRT_RECEIVER 1      // the change is built; without it, only the cases the old standalone can be asked run (its negative control)
+#else
+ #define SRT_RECEIVER 0
+#endif
+
+/** Stations at 127.0.0.1: every connection made to them is counted, with the path it asks for. A connection is held
+    open (nothing is ever sent back), so the receiver waits on it rather than retrying. */
+struct Listener final : juce::Thread
+{
+    juce::StreamingSocket socket;
+    std::vector<std::unique_ptr<juce::StreamingSocket>> held;
+    juce::CriticalSection lock;
+    juce::StringArray paths;
+    Listener() : Thread ("SRT listener") { socket.createListener (0, "127.0.0.1"); startThread(); }
+    ~Listener() override { signalThreadShouldExit(); stopThread (3000); socket.close(); }
+    int port() const { return socket.getBoundPort(); }
+    int count() const { const juce::ScopedLock sl (lock); return paths.size(); }
+    juce::String last() const { const juce::ScopedLock sl (lock); return paths.isEmpty() ? juce::String() : paths[paths.size() - 1]; }
+    void clear() { const juce::ScopedLock sl (lock); paths.clear(); }
+    void run() override
+    {
+        while (! threadShouldExit())
+        {
+            if (socket.waitUntilReady (true, 50) != 1) continue;
+            std::unique_ptr<juce::StreamingSocket> c (socket.waitForNextConnection());
+            if (c == nullptr) continue;
+            juce::String path ("?");
+            char buffer[1024] = {};
+            if (c->waitUntilReady (true, 1000) == 1 && c->read (buffer, (int) sizeof (buffer) - 1, false) > 0)
+                path = juce::String (buffer).upToFirstOccurrenceOf ("\r", false, false).fromFirstOccurrenceOf (" ", false, false).upToFirstOccurrenceOf (" ", false, false);
+            { const juce::ScopedLock sl (lock); paths.add (path); }
+            held.push_back (std::move (c));
+        }
+        held.clear();
+    }
+};
+
+/** The standalone's own 30 Hz work, as its timer does it (the audio device is never opened: `ticks` is past the
+    moment that opens it), with the message loop running in between. */
+static void pumpFor (MainComponent& m, double seconds)
+{
+    const double until = juce::Time::getMillisecondCounterHiRes() + seconds * 1000.0;
+    do { m.timerCallback(); juce::MessageManager::getInstance()->runDispatchLoopUntil (33); } while (juce::Time::getMillisecondCounterHiRes() < until);
+}
+/** Waits up to `seconds` for a connection; true if one came. */
+static bool connectionWithin (MainComponent& m, Listener& l, double seconds)
+{
+    const double until = juce::Time::getMillisecondCounterHiRes() + seconds * 1000.0;
+    do { pumpFor (m, 0.05); if (l.count() > 0) return true; } while (juce::Time::getMillisecondCounterHiRes() < until);
+    return false;
+}
+#if SRT_RECEIVER
+static void pressReceive (MainComponent& m, bool on) { m.receiveButton.setToggleState (on, juce::dontSendNotification); m.receiveButton.onClick(); }
+#endif
+
+static void standaloneReceive (const juce::File& path, const juce::File& fixture)
+{
+    std::printf ("SRT, RECEIVE in the standalone (docs/p1/STANDALONE-RECEIVE.md)%s\n", SRT_RECEIVER ? "" : ": the build before the change, only what it can be asked");
+    Listener listener;
+    const juce::String base = "http://127.0.0.1:" + juce::String (listener.port()) + "/";
+    check (listener.port() > 0, "the listener is open on 127.0.0.1:" + juce::String (listener.port()));
+    auto line = [] (const juce::String& key, const juce::String& value) { return "  <VALUE name=\"" + key + "\" val=\"" + value + "\"/>\n"; };
+    juce::String ours;
+    for (int i = 0; i < kNumStations; ++i) ours << line ("station" + juce::String (i) + "name", "test " + juce::String (i + 1)) << line ("station" + juce::String (i) + "url", base + juce::String (i + 1));
+    auto settings = [&] (const juce::String& extra) { return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\n<PROPERTIES>\n" + ours + extra + "</PROPERTIES>\n"; };
+    auto open = [&] (const juce::String& text)
+    {
+        path.replaceWithText (text);
+        auto m = std::make_unique<MainComponent> (juce::String(), true, -1, juce::String());
+        m->stopTimer();
+        m->ticks = 100;                                       // past the tick that opens the audio device
+        m->instrument.prepareForHost (48000.0, 256);          // the receiver treats this as audio running
+        return m;
+    };
+
+    // SRT-01: start-up. Nothing saved but the stations; the fixtures of earlier builds; a file that holds a "receive" key
+    const auto r7 = fixture.getParentDirectory().getSiblingFile ("r7-settings").getChildFile ("standalone.settings");
+    struct Start { const char* name; juce::String text; };
+    const Start starts[] = { { "nothing saved but the stations", settings ({}) },
+                             { "saved before Rings", fixture.loadFileAsString().replace ("http://127.0.0.1:8765/", base) },
+                             { "saved by R7", r7.loadFileAsString().replace ("http://127.0.0.1:8765/", base) },
+                             { "a \"receive\" key saved as 1", settings (line ("receive", "1") + line ("RECEIVE", "1")) } };
+    for (const auto& k : starts)
+    {
+        listener.clear();
+        auto m = open (k.text);
+        pumpFor (*m, 1.5);
+        const int made = listener.count();
+       #if SRT_RECEIVER
+        check (made == 0 && ! m->receiver.receiving(), "SRT-01 start-up, " + juce::String (k.name) + ": RECEIVE off, " + juce::String (made) + " connections in 1.5 s with audio running");
+        pressReceive (*m, true);
+        check (connectionWithin (*m, listener, 1.0), "SRT-01 positive control: RECEIVE on, a connection within 1 s (" + listener.last() + ")");
+       #else
+        check (made == 0, "SRT-01 start-up, " + juce::String (k.name) + ": " + juce::String (made) + " connections in 1.5 s (" + listener.last() + ")");
+       #endif
+        m.reset();
+    }
+
+    // SRT-03: station navigation with RECEIVE off; the selection follows every gesture
+    {
+        listener.clear();
+        auto m = open (settings (line ("paramTUNE", juce::String (dialCentre (0, kNumStations)))));
+        pumpFor (*m, 0.3);
+        juce::StringArray seen;
+        auto after = [&] (const char* what, int expected)
+        {
+            pumpFor (*m, 0.5);
+            seen.add (juce::String (what) + " -> " + juce::String (m->tuned + 1) + (m->tuned == expected ? "" : " (expected " + juce::String (expected + 1) + ")"));
+            return m->tuned == expected;
+        };
+        int right = 0;
+        m->nav[1].onClick();                                                    right += after ("NEXT", 1);
+        m->nav[0].onClick();                                                    right += after ("PREVIOUS", 0);
+        m->dialView.onPick (3);                                                 right += after ("the dial, station 4", 3);
+        m->instrument.navSteps.fetch_add (1);                                   right += after ("NEXT by MIDI", 4);
+        m->instrument.presetRequest = 2;                                        right += after ("preset 3 by MIDI", 2);
+        m->instrument.params[kTune] = dialCentre (5, kNumStations);             right += after ("TUNE moved to station 6 and rested", 5);
+        m->urlEditor.setText (base + "9", false); m->applyUrl();               right += after ("a new address for station 6", 5);
+        pumpFor (*m, 1.0);
+        const int made = listener.count();
+        check (right == 7, "SRT-03 the selection follows each gesture: " + seen.joinIntoString (", "));
+        check (made == 0, "SRT-03 with RECEIVE off: " + juce::String (made) + " connections over those seven gestures (" + listener.last() + ")");
+       #if SRT_RECEIVER
+        // SRT-04: RECEIVE on connects, to the station selected (its new address)
+        listener.clear();
+        pressReceive (*m, true);
+        const bool came = connectionWithin (*m, listener, 1.0);
+        check (came && listener.last() == "/9" && m->receiver.receiving(), "SRT-04 RECEIVE on: a connection within 1 s, to " + listener.last() + " (the selected station's address is /9)");
+        // SRT-05: RECEIVE off disconnects at once; nothing more
+        pressReceive (*m, false);
+        pumpFor (*m, 0.1);
+        const bool idle = m->instrument.radio.state() == Radio::State::Idle;
+        pumpFor (*m, 0.3);
+        listener.clear();
+        pumpFor (*m, 1.5);
+        check (idle && ! m->receiver.receiving() && listener.count() == 0, juce::String ("SRT-05 RECEIVE off: the receiver ") + (idle ? "idle" : "NOT idle") + " within 0.1 s; " + juce::String (listener.count()) + " connections over the next 1.5 s");
+        // a station chosen while RECEIVE is on retunes to it (unchanged)
+        pressReceive (*m, true);
+        connectionWithin (*m, listener, 1.0);
+        listener.clear();
+        m->dialView.onPick (1);
+        check (connectionWithin (*m, listener, 1.5) && listener.last() == "/2", "SRT-04 while on, a station picked on the dial is tuned to: " + listener.last());
+       #endif
+        m.reset();
+    }
+   #if SRT_RECEIVER
+    // SRT-02: the RECEIVE mapping is configuration: saved and restored; RECEIVE itself is not
+    {
+        listener.clear();
+        auto m = open (settings (line ("receiveCc", "30")));
+        const auto mapped = m->receiver.mapping.current();
+        pumpFor (*m, 1.5);
+        check (mapped.cc == 30 && ! m->receiver.receiving() && listener.count() == 0, "SRT-02 a saved mapping (CC 30) is restored, RECEIVE off, " + juce::String (listener.count()) + " connections");
+        m.reset();
+        auto strict = open (settings (line ("receiveCc", "120") + line ("receiveNote", "07")));
+        const auto none = strict->receiver.mapping.current();
+        check (none.cc < 0 && none.note < 0, "SRT-02 read strictly: CC 120 and \"07\" map nothing (MT-7 to MT-9)");
+        strict.reset();
+    }
+    // SRT-06: PANIC, by its button and by CC 120, revokes RECEIVE; station gestures do not bring it back; RECEIVE does
+    for (const bool midi : { false, true })
+    {
+        const juce::String how = midi ? "CC 120" : "the PANIC button";
+        listener.clear();
+        auto m = open (settings ({}));
+        pressReceive (*m, true);
+        const bool on = connectionWithin (*m, listener, 1.0);
+        if (midi) m->receiver.handleIncomingMidiMessage (nullptr, juce::MidiMessage::allSoundOff (1));
+        else m->panicButton.onClick();
+        pumpFor (*m, 0.1);
+        const bool idle = m->instrument.radio.state() == Radio::State::Idle, off = ! m->receiver.receiving() && ! m->receiveButton.getToggleState();
+        pumpFor (*m, 0.3);
+        listener.clear();
+        m->nav[1].onClick(); pumpFor (*m, 0.4);
+        m->dialView.onPick (4); pumpFor (*m, 0.4);
+        m->instrument.params[kTune] = dialCentre (2, kNumStations); pumpFor (*m, 0.7);
+        check (on && idle && off && listener.count() == 0 && ! m->receiver.receiving(), "SRT-06 " + how + " while receiving: RECEIVE " + (off ? "off" : "STILL ON") + ", the receiver " + (idle ? "idle" : "NOT idle")
+                                                                                         + " within 0.1 s; then NEXT, a dial pick and TUNE moved: " + juce::String (listener.count()) + " connections");
+        pressReceive (*m, true);
+        check (connectionWithin (*m, listener, 1.0) && listener.last() == "/3", "SRT-06 " + how + ": then RECEIVE on connects, to the station selected since (" + listener.last() + ")");
+        m.reset();
+    }
+    // SRT-07: RECEIVE's LEARN and its control; ordinary MIDI connects nothing
+    {
+        listener.clear();
+        auto m = open (settings ({}));
+        auto midi = [&] (const juce::MidiMessage& e) { m->receiver.handleIncomingMidiMessage (nullptr, e); pumpFor (*m, 0.1); };
+        m->receiveLearn.onClick();
+        midi (juce::MidiMessage::controllerEvent (1, 30, 127));
+        const bool learnt = m->receiver.mapping.cc() == 30 && ! m->receiver.receiving();
+        midi (juce::MidiMessage::controllerEvent (1, 30, 0));
+        pumpFor (*m, 0.5);
+        check (learnt && listener.count() == 0, "SRT-07 LEARN then CC 30: mapped; the teaching message toggles nothing (" + juce::String (listener.count()) + " connections)");
+        midi (juce::MidiMessage::controllerEvent (1, 30, 127));
+        const bool pressedOn = m->receiver.receiving() && m->receiveButton.getToggleState();
+        check (pressedOn && connectionWithin (*m, listener, 1.0), "SRT-07 CC 30 rising through 64: RECEIVE on, and a connection");
+        midi (juce::MidiMessage::controllerEvent (1, 30, 0));
+        midi (juce::MidiMessage::controllerEvent (1, 30, 127));
+        pumpFor (*m, 0.1);
+        const bool pressedOff = ! m->receiver.receiving() && m->instrument.radio.state() == Radio::State::Idle;
+        pumpFor (*m, 0.3);
+        listener.clear();
+        m->instrument.ccMap[31] = (int8_t) Instrument::kActionNext;
+        const int before = m->tuned;
+        for (int k = 0; k < 3; ++k) { midi (juce::MidiMessage::noteOn (1, 48 + k, (juce::uint8) 100)); midi (juce::MidiMessage::noteOff (1, 48 + k)); midi (juce::MidiMessage::controllerEvent (1, 7, 20 * k)); }
+        midi (juce::MidiMessage::controllerEvent (1, 31, 0)); midi (juce::MidiMessage::controllerEvent (1, 31, 127));
+        pumpFor (*m, 1.0);
+        check (pressedOff && m->tuned == (before + 1) % kNumStations && listener.count() == 0, "SRT-07 pressed again: RECEIVE off, idle; then notes, CC 7 and CC 31 (mapped to NEXT, which moved the selection to "
+                                                                                              + juce::String (m->tuned + 1) + "): " + juce::String (listener.count()) + " connections");
+        m.reset();
+    }
+   #endif
+    // SRT-08: LOCAL and the other modules play with RECEIVE off and no radio
+    {
+        listener.clear();
+        auto m = open (settings ({}));
+        auto& i = m->instrument;
+        i.plans.publish (RoutingPlan::fromGraph ([] { Graph g = Graph::defaultPatch(); g.disconnect (kRadioAudioOut, kResAudioIn); g.connect (kLocalAudioOut, kResAudioIn); return g; }()));
+        i.params[kLevel] = 0.7f;
+        i.spaceOn = 1;
+        std::vector<float> l (256), r (256);
+        double e = 0;
+        for (int b = 0; b < 375; ++b)       // 2 s
+        {
+            float* out[2] = { l.data(), r.data() };
+            const juce::ScopedNoDenormals mode;
+            i.renderForHost (out, 2, 256);
+            if (b >= 188) for (size_t q = 0; q < 256; ++q) e += (double) l[q] * l[q] + (double) r[q] * r[q];
+            if (b % 12 == 0) pumpFor (*m, 0.0);
+        }
+        const double db = 10.0 * std::log10 (e / (2.0 * 187 * 256) + 1e-30);
+        pumpFor (*m, 0.5);
+        check (db > -50.0 && listener.count() == 0, "SRT-08 LOCAL into IN, ROOM on, RECEIVE off: the output at " + juce::String (db, 1) + " dB RMS; " + juce::String (listener.count()) + " connections");
+        m.reset();
+    }
+    path.deleteFile();
+}
 
 int main (int argc, char** argv)
 {
@@ -120,6 +361,12 @@ int main (int argc, char** argv)
                 for (int q = 0; q < kNumSpaceParams; ++q) wrong += ! juce::exactlyEqual (i.space[(size_t) q].load(), spaceParamDefaults[q]) || std::abs (m.room.knobs[(size_t) q].getValue() - spaceParamDefaults[q]) > 1.0e-6;
                 check (wrong == 0, who + "RM-16 ROOM off, its nine at their defaults, as its panel shows (" + juce::String (wrong) + " wrong)");
             }
+            {   // KR-07, KR-08: settings from before KORUPT open with it off, at upstream's defaults, every choice the first, the original off
+                int wrong = i.koruptOn.load() != 0 || m.korupt.on.getToggleState() || i.koruptOriginal.load() || m.korupt.original.getToggleState();
+                for (int q = 0; q < kNumKoruptParams; ++q) wrong += ! juce::exactlyEqual (i.korupt[(size_t) q].load(), koruptParamDefaults[q]) || std::abs (m.korupt.knobs[(size_t) q].getValue() - koruptParamDefaults[q]) > 1.0e-6;
+                for (int q = 0; q < kNumKoruptChoices; ++q) wrong += i.koruptChoices[(size_t) q].load() != 0 || m.korupt.choices[(size_t) q].getSelectedId() != 1;
+                check (wrong == 0, who + "KR-07 KORUPT off, its five at their defaults, every choice the first, the original off, as its panel shows (" + juce::String (wrong) + " wrong)");
+            }
             {   // cross-format: the standalone plays the engine's own samples, with the centre, the loop and STRIKE's response that are played, whatever a LAB had saved
                 auto& instrument = m.instrument;
                 instrument.prepareForHost (48000.0, 256);
@@ -176,17 +423,60 @@ int main (int argc, char** argv)
                 m.room.knobs[kTime].setValue (0.9, juce::sendNotificationSync);
                 m.instrument.ccMap[44] = (int8_t) (Instrument::kSpaceTarget + kSize);
                 check (m.settingsDirty && m.instrument.spaceOn.load() == 1 && juce::exactlyEqual (m.instrument.space[kTime].load(), 0.9f), "RM-16 ROOM's switch and knobs act on the instrument and mark the settings for saving");
+                check (m.korupt.original.getButtonText() == "VINTAGE", "KV-1 (docs/p1/KORUPT.md, section 10) KORUPT's version switch reads VINTAGE (\"" + m.korupt.original.getButtonText() + "\")");
+                m.settingsDirty = false;      // KORUPT (KR-07 to KR-09): on, RATE, two choices, a controller on SQUARE, and VINTAGE (the original), which is never saved
+                m.korupt.on.setToggleState (true, juce::dontSendNotification);
+                m.korupt.on.onClick();
+                m.korupt.knobs[kKoruptRate].setValue (0.9, juce::sendNotificationSync);
+                m.korupt.choices[kKoruptOscProgram].setSelectedId (4, juce::sendNotificationSync);
+                m.korupt.choices[kKoruptMode].setSelectedId (2, juce::sendNotificationSync);
+                m.korupt.original.setToggleState (true, juce::dontSendNotification);
+                m.korupt.original.onClick();
+                m.instrument.ccMap[45] = (int8_t) (Instrument::kKoruptTarget + kKoruptSquare);
+                check (m.settingsDirty && m.instrument.koruptOn.load() == 1 && juce::exactlyEqual (m.instrument.korupt[kKoruptRate].load(), 0.9f) && m.instrument.koruptChoices[kKoruptOscProgram].load() == 3
+                       && m.instrument.koruptChoices[kKoruptMode].load() == 1 && m.instrument.koruptOriginal.load(), "KR-07 KORUPT's switch, knobs and choices act on the instrument and mark the settings for saving; VINTAGE acts");
                 const_cast<bool&> (m.transient) = false;
                 m.saveSettings();
                 const_cast<bool&> (m.transient) = true;
+                const auto saved = path.loadFileAsString();
+                check (saved.contains ("name=\"korupt\" val=\"1\"") && saved.contains ("name=\"paramkorupt.rate\"") && saved.contains ("name=\"cckorupt.square\" val=\"45\"")
+                       && saved.contains ("name=\"korupt.oscProgram\" val=\"3\"") && saved.contains ("name=\"korupt.mode\" val=\"1\"") && ! saved.containsIgnoreCase ("original") && ! saved.containsIgnoreCase ("vintage"),
+                       "KR-07, KR-09 the settings name KORUPT, its knobs and their controllers by ID, and its choices; KR-08 nothing names the original (VINTAGE)");
             }
             check (m.instrument.dissolve.load() == 3 && m.instrument.decay.load() == 1 && m.instrument.drift.load() == 1, round == 0 ? "the selectors act on the instrument" : "and are there again when it opens");
             if (round == 1)
                 check (m.instrument.spaceOn.load() == 1 && m.room.on.getToggleState() && juce::exactlyEqual (m.instrument.space[kTime].load(), 0.9f) && std::abs (m.room.knobs[kTime].getValue() - 0.9) < 1.0e-6
                        && m.instrument.ccMap[44].load() == Instrument::kSpaceTarget + kSize, "RM-16 and ROOM on, TIME at 0.9 and CC 44 on SIZE are there again, as its panel shows");
+            if (round == 1)
+                check (m.instrument.koruptOn.load() == 1 && m.korupt.on.getToggleState() && juce::exactlyEqual (m.instrument.korupt[kKoruptRate].load(), 0.9f) && std::abs (m.korupt.knobs[kKoruptRate].getValue() - 0.9) < 1.0e-6
+                       && m.instrument.koruptChoices[kKoruptOscProgram].load() == 3 && m.korupt.choices[kKoruptOscProgram].getSelectedId() == 4 && m.instrument.koruptChoices[kKoruptMode].load() == 1
+                       && m.korupt.choices[kKoruptMode].getSelectedId() == 2 && m.instrument.ccMap[45].load() == Instrument::kKoruptTarget + kKoruptSquare
+                       && ! m.instrument.koruptOriginal.load() && ! m.korupt.original.getToggleState(),
+                       "KR-07, KR-09 and KORUPT on, RATE at 0.9, OSC x4, VIBRATO and CC 45 on SQUARE are there again, as its panel shows; KR-08 VINTAGE (the original) is off");
         }
         path.deleteFile();
     }
+    {   // KR-07: nonsense reads as KORUPT off and defaults, never a guess
+        juce::String text = empty.replace ("<PROPERTIES/>", "<PROPERTIES>\n</PROPERTIES>");
+        for (const auto& [key, value] : { std::pair<const char*, const char*> { "korupt", "2" }, { "paramkorupt.level", "-3" }, { "paramkorupt.rate", "nan" }, { "korupt.oscProgram", "8" },
+                                          { "korupt.oscRoot", "01" }, { "korupt.subProgram", "x" }, { "korupt.mode", "-1" }, { "cckorupt.rate", "120" }, { "cckorupt.sub", "7" } })
+            text = text.replace ("</PROPERTIES>", juce::String ("  <VALUE name=\"") + key + "\" val=\"" + value + "\"/>\n</PROPERTIES>");
+        path.replaceWithText (text);
+        {
+            MainComponent m ({}, true, -1, {});
+            m.stopTimer();
+            m.instrument.radio.resume ({});
+            const auto& i = m.instrument;
+            int wrong = i.koruptOn.load() != 0 || ! juce::exactlyEqual (i.korupt[kKoruptLevel].load(), 0.0f) || ! std::isfinite (i.korupt[kKoruptRate].load())
+                        || i.korupt[kKoruptRate].load() < 0.0f || i.korupt[kKoruptRate].load() > 1.0f;
+            for (int q = 0; q < kNumKoruptChoices; ++q) wrong += i.koruptChoices[(size_t) q].load() != 0;
+            for (int q = 0; q < 128; ++q) wrong += i.ccMap[(size_t) q].load() >= Instrument::kKoruptTarget;
+            check (wrong == 0, "KR-07 nonsense settings (korupt 2, level -3, rate nan, choices 8, 01, x, -1, CC 120 on RATE, a name that is no ID): KORUPT off, inside 0..1, every choice the first, nothing mapped ("
+                                   + juce::String (wrong) + " wrong)");
+        }
+        path.deleteFile();
+    }
+    standaloneReceive (path, fixture);
     std::printf ("%d checks, %d failed\n", n, fails);
     return fails;
 }
