@@ -278,6 +278,7 @@ struct Controls
     // KORUPT, on the excitation before the resonator (docs/p1/KORUPT.md, KD2): on/off and the five choices are saved
     // configuration, the five knobs are controls. The original (as written) is an audition comparison, never saved (KR-08)
     int korupt = 0;        // 1 = KORUPT on; anything else, off: the engine's output is then exactly as without KORUPT (KR-01)
+    int loopVoice = 1;     // LOOP's IN VOICE (docs/p2/ROUTING.md, section 3): 0 = its playback only at loop.audio_out; anything else, in the voice
     std::array<float, kNumKoruptParams> kp = koruptDefaults();
     std::array<int, kNumKoruptChoices> kc {};      // each within koruptChoiceCounts; anything else counts as 0
     bool koruptOriginal = false;
@@ -356,9 +357,11 @@ public:
         rings.reset();
         ringsRunning = true;
         roomSection.clear();      // ROOM: exact silence at once (RM-09, RM-11); on or off is snapped at the next block
-        spaceW = spaceT = 0.0f; spaceRunning = false;
+        spaceW = spaceT = 0.0f; spaceRunning = spaceInVoice = false;
         korupt.reset();           // KORUPT: empty, and silent on silence in the corrected version (KR-05)
-        koruptW = koruptT = 0.0f; koruptRuns = false;
+        koruptW = koruptT = 0.0f; koruptRuns = koruptInVoice = false;
+        for (auto& h : cableHears) h = false;
+        loopW = loopT;
         restIn = afterIn = late;
         hitSince = 1.0f; hitArmed = true; hitScan = hitPeak = 0.0f; wander[0] = 0.0f; wander[1] = 1.7f;
         std::fill (waiting.begin(), waiting.end(), Waiting {});
@@ -431,6 +434,9 @@ public:
     size_t roomMemoryBytes() const noexcept { return roomSection.memoryBytes(); }
     bool koruptRunning() const noexcept { return koruptRuns; }      // tests
     bool loopRunning() const noexcept { return loopRuns; }          // tests
+    bool roomRunning() const noexcept { return spaceRunning; }      // tests
+    bool dissolveRunningNow() const noexcept { return dissolveRunning; }     // tests (DISSOLVE's instance before the resonator)
+    bool resonatorRunning() const noexcept { return ringsRunning; }  // tests
     /** An audio output's last sample, left (0) or right (1) (tests). */
     float output (int port, int side) const noexcept { return port >= 0 && port < kFirstCvOut ? (side == 0 ? wire.l[port] : wire.r[port]) : 0.0f; }
     const loop::Loop& looper() const noexcept { return loop; }      // tests
@@ -542,8 +548,10 @@ private:
         (The playback, not the output's product, so that the place is P1's arithmetic) */
     void voiceLoop (Frame& f) noexcept
     {
-        if (! f.loopHeard || live.placeOff[kPlaceLoop]) return;
-        const float level = placeG[kPlaceLoop] == 1.0f ? loopNow[kLoopLevel] : placeG[kPlaceLoop] * loopNow[kLoopLevel];
+        loopW = loopT > loopW ? std::min (loopT, loopW + koruptStep) : std::max (loopT, loopW - koruptStep);      // IN VOICE: 20 ms
+        if (! f.loopHeard || live.placeOff[kPlaceLoop] || loopW == 0.0f) return;
+        const float g = placeG[kPlaceLoop] * loopW;
+        const float level = g == 1.0f ? loopNow[kLoopLevel] : g * loopNow[kLoopLevel];
         f.xl += level * f.ll; f.xr += level * f.lr;
     }
     /** KORUPT, on that excitation: everything after hears it, DRY included (KR-02). Mono in, the same out on both channels */
@@ -567,7 +575,7 @@ private:
     /** KORUPT's place: its 20 ms fade (KR-03). Where it is off and has faded, none of this runs (KR-01) */
     void voiceKorupt (Frame& f) noexcept
     {
-        if (! koruptRuns) return;
+        if (! koruptInVoice) return;
         const float y = koruptY;
         koruptW = koruptT > koruptW ? std::min (koruptT, koruptW + koruptStep) : std::max (koruptT, koruptW - koruptStep);
         if (! live.placeOff[kPlaceKorupt])
@@ -576,7 +584,11 @@ private:
             f.xl += w * (y - f.xl);
             f.xr += w * (y - f.xr);
         }
-        if (koruptW == 0.0f && koruptT == 0.0f) { koruptRuns = false; korupt.reset(); }      // off: nothing of it is kept
+        if (koruptW == 0.0f && koruptT == 0.0f)       // off: nothing of it is kept, unless a cable still hears it (A9)
+        {
+            koruptInVoice = false;
+            if (! cableHears[kNodeKorupt]) { koruptRuns = false; korupt.reset(); }
+        }
     }
     /** DISSOLVE, a rolling granular delay, by its normal on the same excitation. Its output, the grains (RD3). Where it is
         nowhere, none of this runs */
@@ -683,8 +695,8 @@ private:
     void voiceOut (Frame& f) noexcept
     {
         const auto& now = f.now;
-        if (spaceRunning) spaceW = spaceT > spaceW ? std::min (spaceT, spaceW + spaceStep) : std::max (spaceT, spaceW - spaceStep);
-        if (! spaceRunning || live.placeOff[kPlaceRoom])
+        if (spaceInVoice) spaceW = spaceT > spaceW ? std::min (spaceT, spaceW + spaceStep) : std::max (spaceT, spaceW - spaceStep);
+        if (! spaceInVoice || live.placeOff[kPlaceRoom])
         {
             f.l = (now.dry * now.xl + (1.0f - now.dry) * (1.0f - now.mix) * now.xl + now.mix * (now.engine * f.wetL + now.reference * now.refL));
             f.r = (now.dry * now.xr + (1.0f - now.dry) * (1.0f - now.mix) * now.xr + now.mix * (now.engine * f.wetR + now.reference * now.refR));
@@ -696,7 +708,11 @@ private:
             f.l = (now.dry * now.xl + (1.0f - now.dry) * (1.0f - now.mix) * now.xl + now.mix * f.vl);
             f.r = (now.dry * now.xr + (1.0f - now.dry) * (1.0f - now.mix) * now.xr + now.mix * f.vr);
         }
-        if (spaceRunning && spaceW == 0.0f && spaceT == 0.0f) { spaceRunning = false; roomSection.clear(); }      // off: its tails are gone (RM-02)
+        if (spaceInVoice && spaceW == 0.0f && spaceT == 0.0f)      // off: its tails are gone (RM-02), unless a cable still hears it (A9)
+        {
+            spaceInVoice = false;
+            if (! cableHears[kNodeFilter]) { spaceRunning = false; roomSection.clear(); }
+        }
     }
     /** One step of the plan. Each step writes its outputs every sample, zeros where its module does not run (A3, A9) */
     void run (int step, Frame& f, float inL, float inR, float loc) noexcept
@@ -805,6 +821,37 @@ private:
         gating = true;
     }
     void glide (float& g, float target) const noexcept { g = target > g ? std::min (target, g + gateStep) : std::max (target, g - gateStep); }
+    /** Which modules a cable hears (A9): one whose output is cabled into a module that runs, back from the voice, the mixer
+        and LOOP while it runs, through every module in the voice. ROOM's three are one module here, on one clock (RD15) */
+    void hearing() noexcept
+    {
+        bool runs[kNumNodes] = {};
+        runs[kNodeRadio] = runs[kNodeLocal] = runs[kNodeMic] = runs[kNodeVoice] = runs[kNodeMixer] = true;
+        runs[kNodeLoop] = loopRuns;
+        runs[kNodeKorupt] = koruptT > 0.0f || koruptInVoice;
+        runs[kNodeDissolve] = dissolveRunning;
+        runs[kNodeRings] = ringsRunning;
+        runs[kNodeFilter] = runs[kNodeDelay] = runs[kNodeReverb] = spaceT > 0.0f || spaceInVoice;
+        bool heard[kNumNodes] = {};
+        for (bool more = true; more;)
+        {
+            more = false;
+            for (int i = 0; i < kNumInputs; ++i)
+            {
+                const int to = ports[kFirstInput + i].node;
+                if (ports[kFirstInput + i].type != PortType::Audio || ! runs[to]) continue;
+                for (int k = 0; k < kMaxFanIn && live.source[i][k] >= 0; ++k)
+                {
+                    int from = ports[live.source[i][k]].node;
+                    if (from == kNodeDelay || from == kNodeReverb) from = kNodeFilter;
+                    if (heard[from]) continue;
+                    heard[from] = true;
+                    if (! runs[from]) { runs[from] = true; if (from == kNodeFilter) runs[kNodeDelay] = runs[kNodeReverb] = true; more = true; }
+                }
+            }
+        }
+        std::copy (heard, heard + kNumNodes, cableHears);
+    }
     /** Where DISSOLVE is in the voice. Its place before the resonator suspended (A1), as with no place there (A9): ALONE and
         BEFORE count as nowhere, HALF as AFTER (the instance after the resonator is not patchable, RD3) */
     int dissolvePlace (const Controls& c) const noexcept
@@ -815,7 +862,8 @@ private:
     void keepVoices (const Controls& c) noexcept
     {
         const int place = dissolvePlace (c);
-        const bool alone = place == 1, on = alone || place == 2 || place == 4, faded = voiceW[1] <= 1.0e-4f && voiceW[2] <= 1.0e-4f && voiceW[4] <= 1.0e-4f;
+        const bool alone = place == 1, faded = voiceW[1] <= 1.0e-4f && voiceW[2] <= 1.0e-4f && voiceW[4] <= 1.0e-4f;
+        const bool on = alone || place == 2 || place == 4 || cableHears[kNodeDissolve];      // in the voice, or heard by a cable (A9)
         if (! on && faded) { if (dissolveHeard) dissolveHeard = ! dissolve.forgetSome (1024); }
         else if (on && dissolveHeard && faded && ! dissolveRunning) dissolve.reset();      // re-selected mid-erase: finish at once
         dissolveRunning = on || ! faded;
@@ -828,7 +876,7 @@ private:
         else if (afterHeard && ! afterRunning) after.reset();
         afterRunning = heard;
         // the resonator rests while DISSOLVE stands in for it, once the last of it has been heard, and then starts empty
-        if (! alone || voiceW[1] < 1.0f - 1.0e-4f) { ringsRunning = true; restIn = late; }
+        if (! alone || voiceW[1] < 1.0f - 1.0e-4f || cableHears[kNodeRings]) { ringsRunning = true; restIn = late; }
         else if (ringsRunning && (restIn -= kControlInterval) <= 0) { rings.reset(); ringsRunning = false; }
         ringsP.model = c.model;
         ringsP.stereo = c.stereo;
@@ -930,14 +978,11 @@ private:
         float sp[kNumSpaceParams];
         for (int i = 0; i < kNumSpaceParams; ++i) sp[i] = clamp01 (c.sp[(size_t) i] + pt[kCouple] * cvIn (kFirstSpaceIn + i));
         spaceT = c.space == 1 ? 1.0f : 0.0f;
-        if (spaceT > 0.0f && ! spaceRunning) { roomSection.set (sp); roomSection.snap(); spaceRunning = true; }
-        if (spaceRunning) roomSection.set (sp);
-        if (c.spaceClear != lastSpaceClear) { lastSpaceClear = c.spaceClear; if (spaceRunning) roomSection.startClear(); }
+        std::copy (sp, sp + kNumSpaceParams, roomSp.begin());
         // ---- KORUPT (docs/p1/KORUPT.md): on and off fade over 20 ms (KR-03); each time it is turned on it starts empty, its
         // knobs where they are (KR-04). The corrected version unless the audition asks for the original (KD1)
         for (int i = 0; i < kNumKoruptParams; ++i) koruptTo[i] = clamp01 (c.kp[(size_t) i]);
         koruptT = c.korupt == 1 ? 1.0f : 0.0f;
-        if (koruptT > 0.0f && ! koruptRuns) { korupt.reset(); std::copy (koruptTo, koruptTo + kNumKoruptParams, koruptNow); koruptRuns = true; }
         auto& kp = korupt.params;
         kp.oscillatorProgram = choiceOr (0, c.kc[kKoruptOscProgram], koruptChoiceCounts[kKoruptOscProgram]);
         kp.oscillatorRoot = choiceOr (0, c.kc[kKoruptOscRoot], koruptChoiceCounts[kKoruptOscRoot]);
@@ -965,6 +1010,17 @@ private:
             if (pressed[kLoopPlay]) loop.play();
             loopRuns = loop.capturing() || loop.sounding();
         }
+        loopT = c.loopVoice == 0 ? 0.0f : 1.0f;
+        hearing();
+        // KORUPT and ROOM run while in the voice or heard by a cable; each starts from its reset (A9)
+        if ((koruptT > 0.0f || cableHears[kNodeKorupt]) && ! koruptRuns) { korupt.reset(); std::copy (koruptTo, koruptTo + kNumKoruptParams, koruptNow); koruptRuns = true; }
+        if (koruptT > 0.0f) koruptInVoice = true;
+        if (koruptRuns && ! koruptInVoice && ! cableHears[kNodeKorupt]) { koruptRuns = false; korupt.reset(); }
+        if ((spaceT > 0.0f || cableHears[kNodeFilter]) && ! spaceRunning) { roomSection.set (roomSp.data()); roomSection.snap(); spaceRunning = true; }
+        if (spaceT > 0.0f) spaceInVoice = true;
+        if (spaceRunning && ! spaceInVoice && ! cableHears[kNodeFilter]) { spaceRunning = false; roomSection.clear(); }
+        if (spaceRunning) roomSection.set (roomSp.data());
+        if (c.spaceClear != lastSpaceClear) { lastSpaceClear = c.spaceClear; if (spaceRunning) roomSection.startClear(); }
         const float cpl = pt[kCouple], drift = pt[kDrift];
 
         rootHz = 440.0f * std::exp2 ((36.0f + 48.0f * pt[kPitch] - 69.0f) / 12.0f);     // C2 .. C6 (REFERENCE)
@@ -1075,7 +1131,7 @@ private:
         detune = detuneT; damp = dampT; excite = exciteT;
         dissolveNow = dissolveP;
         stagingW = stagingT;
-        spaceW = spaceT;
+        spaceW = spaceT; loopW = loopT;
         koruptW = koruptT;
         std::copy (koruptTo, koruptTo + kNumKoruptParams, koruptNow);
         std::copy (loopTo, loopTo + kNumLoopParams, loopNow);
@@ -1103,7 +1159,10 @@ private:
     RoomSection roomSection;      // ROOM (docs/p1/ROOM.md)
     static constexpr double kSpaceFadeSeconds = 0.02;
     float spaceW = 0, spaceT = 0, spaceStep = 0;
-    bool spaceRunning = false;
+    bool spaceRunning = false, spaceInVoice = false;      // likewise for ROOM
+    std::array<float, kNumSpaceParams> roomSp {};
+    bool cableHears[kNumNodes] = {};                       // the modules a cable hears (hearing())
+    float loopW = 1.0f, loopT = 1.0f;                      // LOOP's IN VOICE
     RoutingPlan live = RoutingPlan::fromGraph (Graph::defaultPatch());      // the plan in use (RD10: the last valid one adopted)
     RoutingPlan next = live;                                                 // the newest valid plan, adopted once what it changes is silent
     float gate[kNumInputs], gateT[kNumInputs], placeG[kNumPlaces], placeGT[kNumPlaces], gateStep = 0;
@@ -1111,7 +1170,7 @@ private:
     int lastSpaceClear = 0;
     korupt::Channel korupt;       // KORUPT (docs/p1/KORUPT.md)
     float koruptW = 0, koruptT = 0, koruptStep = 0, koruptGain = 1.0f, koruptNow[kNumKoruptParams] = {}, koruptTo[kNumKoruptParams] = {};
-    bool koruptRuns = false;
+    bool koruptRuns = false, koruptInVoice = false;      // runs: in the voice or heard by a cable; in the voice: its place on, or fading (A9)
     float koruptY = 0;            // KORUPT's MIXED this sample, VINTAGE's trim applied (as the voice hears it)
     loop::Loop loop;              // LOOP (docs/p1/LOOP.md)
     float loopNow[kNumLoopParams] = {}, loopTo[kNumLoopParams] = {};

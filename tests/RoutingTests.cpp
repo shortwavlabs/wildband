@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstring>
+#include <functional>
 #include <random>
 #include <string>
 #include <vector>
@@ -493,8 +494,10 @@ struct Setup
 {
     Graph g = noControl();
     Buf radio, local;
-    int korupt = 0, dissolve = 0, space = 0;
+    int korupt = 0, dissolve = 0, space = 0, loopVoice = 1;
     bool presses = false;      // LOOP: CAPTURE at 1/12 of the render, again at 1/2 (then it plays)
+    std::function<void (size_t, Controls&)> at;      // before each sample
+    std::function<void (size_t, const Engine&)> after;      // after each sample
 };
 static std::vector<Buf> probe (const Setup& s, std::initializer_list<int> outs)
 {
@@ -503,14 +506,16 @@ static std::vector<Buf> probe (const Setup& s, std::initializer_list<int> outs)
     e.prepare (48000.0);
     Controls c;
     for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
-    c.korupt = s.korupt; c.dissolve = s.dissolve; c.space = s.space;
+    c.korupt = s.korupt; c.dissolve = s.dissolve; c.space = s.space; c.loopVoice = s.loopVoice;
     c.plan = RoutingPlan::fromGraph (s.g);
     std::vector<Buf> got (2 * outs.size(), Buf (n));
     for (size_t i = 0; i < n; ++i)
     {
         if (s.presses && (i == n / 12 || i == n / 2)) ++c.la[kLoopCapture];
+        if (s.at) s.at (i, c);
         float l, r;
         e.process (&s.radio[i], &s.radio[i], &s.local[i], &l, &r, 1, c);
+        if (s.after) s.after (i, e);
         size_t k = 0;
         for (const int o : outs) { got[k][i] = e.output (o, 0); got[k + 1][i] = e.output (o, 1); k += 2; }
     }
@@ -634,6 +639,80 @@ static void portsCarry()
     }
 }
 
+// ---- A9: a module runs while its place is in the voice or a cable hears it; the voice's arithmetic follows the place
+static void running()
+{
+    std::printf ("A9 a module runs while in the voice or heard by a cable; it stops, and forgets, when neither\n");
+    const size_t n = 24000;      // 0.5 s at 48 kHz
+    Buf s (n), r2 (n);
+    TestSource a, b;
+    a.prepare (48000.0); b.prepare (48000.0 * 0.73);
+    for (size_t i = 0; i < n; ++i) { s[i] = a.next(); r2[i] = 1.6f * b.next(); }
+    auto cable = [] (Graph g, std::initializer_list<Cable> list) { for (const auto& k : list) g.connect (k.from, k.to); return g; };
+
+    // each module off, heard only through a cable into mixer.in_2: it runs, it sounds, and the voice is as with no cable
+    struct Case { const char* name; int out; std::function<bool (const Engine&)> runs; };
+    const Case cases[] = {
+        { "KORUPT", kKoruptSquareOut, [] (const Engine& e) { return e.koruptRunning(); } },
+        { "ROOM", kReverbAudioOut, [] (const Engine& e) { return e.roomRunning(); } },
+        { "DISSOLVE", kDissolveAudioOut, [] (const Engine& e) { return e.dissolveRunningNow(); } } };
+    Setup off; off.radio = r2; off.local = s;
+    const auto voice = probe (off, { kResAudioOut });
+    for (const auto& k : cases)
+    {
+        Setup x = off;
+        x.g = cable (x.g, { { k.out, kMixerIn2 } });
+        bool ran = true;
+        x.after = [&] (size_t i, const Engine& e) { if (i > 100) ran = ran && k.runs (e); };
+        const auto o = probe (x, { k.out, kResAudioOut });
+        check (ran && sounds (o[0]) && same (o[2], voice[0]) && same (o[3], voice[1]),
+               std::string ("A9 ") + k.name + " off, heard through a cable into the mixer: it runs and sounds, and the voice is as with no cable, every sample");
+    }
+
+    // the resonator resting while DISSOLVE stands in for it runs again when a cable hears it
+    {
+        Setup x = off; x.dissolve = 1;
+        bool rested = false, back = true;
+        x.after = [&] (size_t i, const Engine& e) { if (i > n / 4 && i < n / 2) rested = rested || ! e.resonatorRunning(); if (i > n / 2 + 1000) back = back && e.resonatorRunning(); };     // after RD10's 5 ms fade adopts the plan
+        x.at = [&] (size_t i, Controls& c) { if (i == n / 2) c.plan = RoutingPlan::fromGraph (cable (noControl(), { { kRingsAudioOut, kMixerIn2 } })); };
+        const auto o = probe (x, { kRingsAudioOut });
+        bool late = false;
+        for (size_t i = n / 2 + 2000; i < n; ++i) late = late || std::abs (o[0][i]) > 1.0e-4f;
+        check (rested && back && late, "A9 the resonator, resting while DISSOLVE is alone, runs and sounds again once a cable into the mixer hears it");
+    }
+
+    // pulled: each stops, and starts again from its reset (KORUPT and ROOM) or having forgotten (DISSOLVE)
+    for (const auto& k : cases)
+    {
+        Setup x = off;
+        x.g = cable (x.g, { { k.out, kMixerIn2 } });
+        bool stopped = false, again = true;
+        x.at = [&] (size_t i, Controls& c) { if (i == n / 3) c.plan = RoutingPlan::fromGraph (noControl()); if (i == 2 * n / 3) c.plan = RoutingPlan::fromGraph (x.g); };
+        x.after = [&] (size_t i, const Engine& e) { if (i > n / 3 + 2000 && i < 2 * n / 3) stopped = stopped || ! k.runs (e); if (i > 2 * n / 3 + 2000) again = again && k.runs (e); };
+        probe (x, { k.out });
+        check (stopped && again, std::string ("A9 ") + k.name + ": its cable pulled, it stops; plugged again, it runs again");
+    }
+    // ... and starts as if new: after the second plugging, KORUPT's output is that of KORUPT plugged then for the first time
+    {
+        Setup x = off;
+        const Graph heard = cable (x.g, { { kKoruptSquareOut, kMixerIn2 } });
+        Setup y = x;
+        x.at = [&] (size_t i, Controls& c) { if (i == 0) c.plan = RoutingPlan::fromGraph (heard); if (i == n / 3) c.plan = RoutingPlan::fromGraph (noControl()); if (i == 2 * n / 3) c.plan = RoutingPlan::fromGraph (heard); };
+        y.at = [&] (size_t i, Controls& c) { if (i == 2 * n / 3) c.plan = RoutingPlan::fromGraph (heard); };
+        const auto o = probe (x, { kKoruptSquareOut }), p = probe (y, { kKoruptSquareOut });
+        Buf tailO (o[0].begin() + (long) (2 * n / 3), o[0].end()), tailP (p[0].begin() + (long) (2 * n / 3), p[0].end());
+        check (same (tailO, tailP) && sounds (tailP), "A9 KORUPT plugged again starts from its reset: the same samples as plugged then for the first time");
+    }
+
+    // LOOP's IN VOICE off: the voice is as with LOOP empty; its output still plays
+    {
+        Setup x = off; x.presses = true; x.loopVoice = 0;
+        Setup y = off;
+        const auto o = probe (x, { kLoopAudioOut, kResAudioOut }), p = probe (y, { kResAudioOut });
+        check (sounds (o[0]) && same (o[2], p[0]) && same (o[3], p[1]), "A9 LOOP's IN VOICE off: LOOP plays at its output, and the voice is as with LOOP empty, every sample");
+    }
+}
+
 // ---- RT-13's pilot (A4): the full voice, every module running, timed offline at 96 kHz / 32. Not RP-16 (a device sweep
 // at the candidate): it measures what the routing's framework adds, run before and after each change to it.
 static void cost()
@@ -686,6 +765,7 @@ int main (int argc, char** argv)
     planRules();
     adoption();
     portsCarry();
+    running();
     std::printf ("%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;
 }

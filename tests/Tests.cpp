@@ -406,7 +406,10 @@ void testPatching()
     for (int seg = 0; seg < 40; ++seg)
     {
         Graph g;
-        for (int tries = 0; tries < 12; ++tries) g.connect ((int) (rng() % kFirstInput), kFirstInput + (int) (rng() % kNumInputs));
+        // P1's ports, the draws as accepted on main. P2's are RT-08's (RoutingTests), whose bound is relative to the steady
+        // signal: a module a cable wakes may step by itself (KORUPT's square), which an absolute bound would call a click
+        constexpr Port p1Out[] = { kRadioAudioOut, kLocalAudioOut, kRadioLevelOut, kRadioActivityOut, kRoomLevelOut, kRoomActivityOut, kRoomBrightnessOut };
+        for (int tries = 0; tries < 12; ++tries) g.connect (p1Out[rng() % 7], kResAudioIn + (int) (rng() % 7));
         if (seg % 2 == 0) g.connect (kRadioAudioOut, kResAudioIn);
         c.plan = RoutingPlan::fromGraph (g);
         Buf l (1200), r (1200);
