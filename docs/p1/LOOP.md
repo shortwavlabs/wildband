@@ -477,3 +477,18 @@ The worst case at 44.1 kHz is one setting: modal, note 72, impulses. At 88.2 and
 **The renders (LD5):** `renders/loop`, 30 files and their report, each pair matched within 0.1 LU, byte-identical to two scratch runs ([evidence](evidence/loop-ab-loudness.txt)).
 
 **The branch after the seal:** everything committed after `9c655b7` is documentation and evidence; `src/`, `tests/`, `research/` and `tools/` are the candidate's.
+
+## 10. The owner's audition verdict (2026-12-06)
+
+The owner auditioned `auditions/p1-loop`.
+- **LOOP is functional and musically promising, but difficult to control with the current interface.**
+- **Provisionally accepted,** pending two improvements, each registered and built on its own branch and draft pull request:
+  - **a waveform and splice editor** in the prototype interface: the captured waveform, the playhead, every splice marker with the active one highlighted, markers added, removed and moved on the waveform, a splice selected and auditioned directly, the state (EMPTY, CAPTURING, PLAYING, STOPPED) and forward, reverse and granular playback made visible, in sync with CAPTURE, PLAY, MARK, NEXT and CLEAR, the MIDI-mappable controls kept. A functional prototype, not the final visual design;
+  - **P2's modular audio routing, brought forward:** LOOP captures from any source or upstream processor, and its output goes to the mixer or into any processor.
+- **The patch bay** (a finding about the whole instrument): its hardcoded audio routing prevents meaningful independent audition of the modules and of their interactions.
+- **Kept:**
+  - the ephemeral policy: captured audio is never saved, in a project, a preset or the settings;
+  - LOOP's current DSP, as the comparison baseline. Neither improvement changes it;
+  - `auditions/p1-loop`, sealed, for comparison and rollback.
+- **RP-21:** every failure and threshold stays on record (§7). The new routing must support systematic qualification of the new signal paths, LOOP's varispeed included. Nothing is reclassified.
+- **The decisions LD1 to LD11 (§5)** were not answered one by one in the verdict. The candidate's answers stay in force, provisionally; LD1, the authorship, stays open.

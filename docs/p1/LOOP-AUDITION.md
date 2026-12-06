@@ -11,6 +11,13 @@
   - **LOOP alone** (after the resonator, which only P2 can patch) passes at its defaults and fails 9 lines at its knobs at 1 (SCAN 0.25).
   - **Its varispeed against a band-limited read** fails 32 of 40 lines, as expected (×2 and ×−2 pass at 96 and 192 kHz, which was not). The cubic read is not band-limited. At speeds other than ×1 and in the grains it differs from a band-limited read, and at ×2 at 44.1 and 48 kHz that difference is aliasing (inferred).
 
+## The owner's verdict (2026-12-06)
+
+- **LOOP is functional and musically promising, but difficult to control with the current interface. It is provisionally accepted,** pending a waveform and splice editor and P2's modular audio routing, brought forward ([LOOP.md](LOOP.md) §10).
+- **The patch bay:** its hardcoded audio routing prevents meaningful independent audition of the modules and their interactions.
+- **KORUPT is accepted:** it works as expected ([KORUPT.md](KORUPT.md) §12).
+- This candidate stays sealed, for comparison and rollback. LOOP's DSP here is the baseline the next candidate is compared with.
+
 ## 1. Before
 
 ```bash
