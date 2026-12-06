@@ -259,3 +259,100 @@ The candidate's working tree is never edited while `make_candidate.sh` runs.
 - `src/Loop.h` and `tests/LoopReference.cpp` carry `SPDX-License-Identifier: GPL-3.0-or-later` and a notice naming their origin.
 - They are combined with WILDBAND's AGPL-3.0 code under GPLv3 §13, as KORUPT is.
 - [LICENSING.md](../LICENSING.md) gets LOOP's row, its provenance and its modifications in the port's commit.
+
+## 7. RP-21 with LOOP, LQ-11 and LQ-12: the run, registered (2026-12-05, before any product is measured)
+
+**LQ-12's premise, checked in every case, not assumed.** RP-21's product is put in where Rings' output leaves its converter (the test tap in `RingsPath.h`). LOOP is on the excitation, before KORUPT and the resonator (LD3), and records the excitation only (LI-10). So in LQ-12 the product cannot reach LOOP. LOOP changes what drives the resonator and everything after it. In each run and its reference, Rings' own output must be identical, sample for sample. This is counted as KQ-12's premise was.
+
+**Drives.**
+
+| | Default drive (limit −90 dB) | Maximum reachable drive (limit −80 dB) |
+|---|---|---|
+| LQ-11(a), LOOP alone | Rings' output at half, LOOP at its defaults: LEVEL 1, SPEED 0.75 (unity), SIZE 0 (the plain loop), DENSITY 0.3, SCAN 0 | Rings' output normalised to −6 dBFS RMS (as KQ-11's), LOOP's knobs at 1 but SCAN at 0.25 (below): the grains at ×2, 1 ms genes, four voices panned with random pitches of ×1 to ×2 |
+| LQ-11(b), LOOP's varispeed | The plain loop at ×2, ×0.5, ×0.2516 (−23.9 semitones, the slowest outside the dead zone) and ×−2, LOOP's defaults otherwise | The grains at DENSITY 1, as §4 registers them, with SIZE 0.5 (unity; random pitches of ×1 to ×2). Added: LOOP's five knobs at 1 |
+| LQ-12, connected | RP-21's default drive (each harness's), LOOP playing at its defaults | RP-21's maximum (as KQ-12's), LOOP's five knobs at 1 |
+
+§4 names "the grains at DENSITY 1" without a SIZE. At SIZE 0, the default, DENSITY does nothing (N1: the plain loop), so the grains are taken at SIZE 0.5. Knobs at 1 is a case added to §4's; no limit changes.
+
+LOOP plays as the candidate plays it: C1, M1, M2 and N1 to N4 on. In LQ-11, one stereo LOOP takes both of Rings' outputs. In LQ-12, LOOP captures the excitation for 1 s, starting 64 samples after the ½ s of silence ends, then plays that capture. In LQ-11(a) the capture starts where the silence ends and holds the whole signal, and playback starts there.
+
+**Why the capture starts after the silence, and SCAN is 0.25 in LQ-11(a).** Both were found before any product was measured.
+- **The arithmetic.** At DENSITY 1 the grains do not move through the splice. Each starts about one gene after SCAN's point, so at SIZE 1 they replay the same few milliseconds. At SCAN 1 that point is past the splice's end and wraps to the capture's start. This is the original's arithmetic, and it is kept.
+- **The silence.** A capture that begins with the ½ s of silence therefore plays silence. The first M1 for LOOP alone at its knobs at 1 gave −106 dBFS, under the method's −60 dBFS minimum. For the same reason, LQ-11(b)'s grains get a fixture that sounds from its first sample.
+- **SCAN in LQ-11(a).** Even when the capture starts where the silence ends, Rings' output is still building up in its first milliseconds. A levels-only pass (`--rp21-loop-alone-levels`: the clean playback's RMS in the settled window at 44.1 kHz, no product computed) found the following clean playbacks under −60 dBFS, of 6144 at each setting:
+
+  | | Under −60 dBFS (of 6144) | Median |
+  |---|---|---|
+  | Knobs at 1 (SCAN 1) | 2955, including all 1536 impulse cases | −57.9 dBFS RMS |
+  | SCAN 0.5 | 78 | −17.5 |
+  | SCAN 0.25 | **14** | −18.2 |
+  | Default drive (LOOP at unity: Rings' own quiet settings) | 419 | −23.4 |
+
+  So LQ-11(a)'s maximum is LOOP's knobs at 1 with SCAN at 0.25 (evidence: [loop-rp21-levels.txt](evidence/loop-rp21-levels.txt), from `72e9e4a`). In LQ-12 the capture is the excitation, which sounds from its start, so there the knobs stay at 1.
+
+**LQ-11(b)'s reference** is the port with its reel's read replaced (`LoopT<SincReel>`), everything else the same code:
+- **The interpolator:** a Kaiser-windowed sinc (β 12, 128 taps). Its cutoff is min (1, 1 ⁄ |step|) of Nyquist, where the step is the read's advance per sample: the speed, times the voice's random pitch. Its taps wrap within the splice, as the cubic's points do.
+- **The null controls**, run before this registration (from `72e9e4a`; [loop-rp21-levels.txt](evidence/loop-rp21-levels.txt), 13 of 13 pass):
+  - The same machinery with the cubic put back (`LoopT<CubicReel>`) plays the port's output sample for sample in every case: 0 of 45 612 000 samples differ. This shows the template seam changes nothing.
+  - The reference itself, its positions, wraps and kernel included: at ×1 and ×−1 the plain loop reads whole frames, where the sinc is the sample. Through the seam, at the four rates, its difference from the port is at the floor.
+- **What the difference contains.** Away from whole frames, it is everything the cubic does differently from the band-limited read. That includes its in-band magnitude and phase error, not only alias and image. A failure is not, by itself, evidence of aliasing.
+- **The fixture:** pink noise or the broadcast-like signal, band-limited as a whole to 20 Hz – min (18 kHz, 0.4 × fs). The limit is circular, so it also holds across the loop's wrap.
+  - **The plain loop's fixture:** 1 s of silence, 2 s of signal, 1 s of silence, played for one pass (at most 10 s). The onset (its silence ends at 1 s ⁄ |ratio|) and the sustain are measured apart.
+  - **The grains' fixture:** 4 s of signal, the sustain measured from 1 s to 4 s.
+- **Rates:** 44.1, 48, 96 and 192 kHz.
+
+**The levels LOOP brings.** These are RP-21's own surveys (`wildband_rings_tests --rp21-loop-levels`), run before any product, with LOOP playing at the end of every survey run (16 341 of 16 341 per setting). The figures are dBFS RMS into the output clip at LEVEL 1.0, as RP-21's registered figures; the survey without LOOP reproduces those exactly.
+
+| | LOOP not used (registered) | At its defaults | The grains at DENSITY 1 (SIZE 0.5) | Knobs at 1 | At its defaults, KORUPT's knobs at 1 | The grains, KORUPT's knobs at 1 | Both at 1 |
+|---|---|---|---|---|---|---|---|
+| DISSOLVE nowhere | −8.8 | −7.4 | −9.0 | −4.5 | −7.2 | −6.7 | −8.0 |
+| Anywhere | 5.6 | 7.2 | 7.3 | **10.4** | 8.2 | 8.4 | 8.4 |
+| A model switch while ringing | 6.2 | 7.2 | 7.4 | 7.4 | 6.7 | 6.7 | 6.9 |
+| As played (hits, COUPLE, cables), the resonator in the path | 5.8 | 5.7 | 5.7 | 7.2 | 5.3 | 5.1 | 3.7 |
+| As played, DISSOLVE alone | 11.7 | 11.8 | 11.7 | 13.3 | **16.5** | 16.4 | 16.4 |
+
+The first survey's "DENSITY 1" setting left SIZE at 0, which is the plain loop (N1), so its figures were the defaults'. It was redefined as the grains at SIZE 0.5 and surveyed again before this registration. Its figures are under the highest of the others. The whole survey was then run again from the harness's commit (`72e9e4a`, a clean code tree): the five settings surveyed before reproduce line for line, and LOOP is playing at the end of 16 341 of 16 341 runs in each of the seven settings. Evidence: [loop-rp21-levels.txt](evidence/loop-rp21-levels.txt), with the levels-only passes below.
+
+So LOOP raises two of RP-21's maximum reachable drives:
+- the output clip's, from 6.2 (8.2 with KORUPT) to **10.4**;
+- the clip at DISSOLVE alone's level, from 11.7 (16.4 with KORUPT) to **16.5**.
+
+**LQ-12 therefore adds the registered isolated set at 10.4 and at 16.5 dBFS RMS into the clip.** The second, like KQ-12's 16.4 line, is production in level and synthetic in signal. These are the highest figures over the settings surveyed, not over every setting: SPEED, SCAN, MARK and NEXT were not surveyed apart.
+
+**The parts** (`wildband_rings_tests --rp21-loop`, RP-21's amended method: ½ s of silence first; the settled, onset and output-onset windows; both channels; 20 Hz to 19.5 kHz):
+- **The method:**
+  - M1 to M5 and M7 as `--rp21-method` runs them (the measuring code, unchanged).
+  - **M1 for LOOP:** LOOP alone, twice, at both drives. The engine with LOOP playing at its knobs at 1, played twice, ROOM and KORUPT off and then on. Each at the floor. Also LQ-11(b)'s null control.
+  - **M4** (½ s and 1 s of silence) on LQ-11(a)'s worst case, and on LQ-12's worst connected case in both passes.
+- **LQ-11(a):**
+  - RP-21's registered isolated set: 3 models; notes 41, 60, 72, 90; 64 settings; pink, sweep, impulses, broadcast-like.
+  - 44.1, 88.2, 96 and 192 kHz.
+  - Its premise is counted: at its defaults, LOOP plays the captured frames exactly. The check excludes 5 ms at each end (N3's fade in, and the seam's fade).
+- **LQ-11(b):** as above.
+- **LQ-12, ROOM and KORUPT off:**
+  - connected as played, and as played with hits and cables;
+  - DISSOLVE off, and half and half;
+  - 44.1, 48, 88.2, 96 and 192 kHz;
+  - KQ-12's sustained runs (settled, and what is carried on) and its 30 s of input. LOOP plays on after the input stops, as it does in the instrument, so "what is carried on" is LOOP's playback driving the resonator, not a decay.
+- **LQ-12, ROOM and KORUPT on:** connected only. Each is at its default drive at the default, and at its maximum at the maximum (ROOM's longest decays below the stop, KORUPT's knobs at 1).
+- **LQ-12, the output clip alone:** at 10.4 and 16.5 dBFS RMS.
+- **LQ-12's premises:** counted in each pass. Rings' own output is the same in each run and its reference, and LOOP is playing at the end of every run.
+- **Not run:**
+  - LOOP as written (LD5: renders only, never in the candidate);
+  - the sustained and 30 s runs with ROOM and KORUPT on (KQ-12 ran them with ROOM on; here the cost goes to LOOP's own lines);
+  - ROOM holding (RQ-15's own);
+  - LOOP's other settings in LQ-11(a) and LQ-12 (only its defaults and its knobs at 1; LQ-11(b) adds the speeds and the grains);
+  - MARK and NEXT.
+
+**Expected, stated before the run:**
+- LQ-11(b) fails at every speed except ±1, and on the grains (§4).
+- In LQ-11(a), at the default drive, LOOP at unity carries the input's products unchanged. At the maximum, the grains (×2 to ×4) add their own aliasing.
+- Any failure is reported as a failure, whatever its class. A deferral or a design change (band-limited varispeed) is the owner's decision.
+
+**Thresholds unchanged.** The harness is `72e9e4a`'s. The run is made from a committed, clean tree with no product or test code changed since then, and its revision and evidence are recorded with the results. A pilot at 44.1 kHz comes first, for the run's cost; its lines are not results. The run stops if it would exceed twice KORUPT's (5342 s elapsed, 85 268 s of CPU).
+
+**Memory at 192 kHz.** A pilot at 44.1 kHz cannot establish this, so the bound is arithmetic:
+- One LOOP's buffer is 8 s × 192 000 × 2 channels × 4 bytes = 12.3 MB.
+- Each of the 18 worker threads holds at most one LOOP at a time: two LOOPs one after the other in LQ-11, one engine in LQ-12.
+- So LOOP adds at most 221 MB at 192 kHz, on a machine with 128 GB.
+- The whole process's peak is measured in the run. The levels survey's peak footprint was 284 MB.

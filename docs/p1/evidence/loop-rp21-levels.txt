@@ -1,0 +1,197 @@
+# LOOP's level surveys for RP-21 (LQ-11 and LQ-12), before any product is measured
+# Built from 72e9e4a, a clean code tree; wildband_rings_tests --rp21-loop-levels, then --rp21-loop-alone-levels at SCAN 1, 0.5 and 0.25, then --rp21-loop-null
+
+RP-21's level surveys, LOOP not used (the registered figures), KORUPT off
+hardest, DISSOLVE 0: -8.8 dBFS RMS at LEVEL 1.0 (with FEEDBACK at 0.6 at most: -10.2)
+hardest, DISSOLVE 1: -6.8 dBFS RMS at LEVEL 1.0 (with FEEDBACK at 0.6 at most: -8.1)
+hardest, DISSOLVE 2: -4.5 dBFS RMS at LEVEL 1.0 (with FEEDBACK at 0.6 at most: -7.4)
+hardest, DISSOLVE 3: 2.0 dBFS RMS at LEVEL 1.0 (with FEEDBACK at 0.6 at most: -2.7)
+hardest, DISSOLVE 4: 5.6 dBFS RMS at LEVEL 1.0 (with FEEDBACK at 0.6 at most: -1.8)
+into the clip at LEVEL 1.0: -8.8 dBFS RMS with DISSOLVE nowhere, 5.6 anywhere, 6.2 with a switch while ringing
+as played, DISSOLVE 0, COUPLE 0.0: -8.6 dBFS RMS into the clip at LEVEL 1.0 (string, source 3, patch 0, TONE 0.3 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 0, COUPLE 0.4: -6.1 dBFS RMS into the clip at LEVEL 1.0 (sympathetic, source 4, patch 0, TONE 0.1 FEEDBACK 0.55 PITCH 1.0)
+as played, DISSOLVE 0, COUPLE 1.0: -6.1 dBFS RMS into the clip at LEVEL 1.0 (sympathetic, source 4, patch 2, TONE 1.0 FEEDBACK 0.55 PITCH 1.0)
+as played, DISSOLVE 1, COUPLE 0.0: -5.5 dBFS RMS into the clip at LEVEL 1.0 (modal, source 4, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 0.5)
+as played, DISSOLVE 1, COUPLE 0.4: 5.8 dBFS RMS into the clip at LEVEL 1.0 (modal, source 1, patch 1, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 1, COUPLE 1.0: 11.7 dBFS RMS into the clip at LEVEL 1.0 (modal, source 1, patch 1, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 2, COUPLE 0.0: -3.4 dBFS RMS into the clip at LEVEL 1.0 (string, source 0, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 2, COUPLE 0.4: -2.2 dBFS RMS into the clip at LEVEL 1.0 (string, source 4, patch 1, TONE 1.0 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 2, COUPLE 1.0: -2.2 dBFS RMS into the clip at LEVEL 1.0 (string, source 4, patch 1, TONE 0.6 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 3, COUPLE 0.0: -1.4 dBFS RMS into the clip at LEVEL 1.0 (sympathetic, source 0, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 3, COUPLE 0.4: -0.9 dBFS RMS into the clip at LEVEL 1.0 (sympathetic, source 1, patch 2, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 3, COUPLE 1.0: 1.8 dBFS RMS into the clip at LEVEL 1.0 (string, source 4, patch 1, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 4, COUPLE 0.0: 2.5 dBFS RMS into the clip at LEVEL 1.0 (string, source 0, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 4, COUPLE 0.4: 4.1 dBFS RMS into the clip at LEVEL 1.0 (string, source 0, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 4, COUPLE 1.0: 5.8 dBFS RMS into the clip at LEVEL 1.0 (sympathetic, source 1, patch 1, TONE 0.3 FEEDBACK 0.55 PITCH 1.0)
+as played, with hits, COUPLE and cables: 5.8 dBFS RMS into the clip with Rings in the path; 11.7 with DISSOLVE alone
+RP-21's level surveys, LOOP playing at its defaults (the plain loop at unity), KORUPT off
+hardest, DISSOLVE 0: -7.4 dBFS RMS at LEVEL 1.0 (with FEEDBACK at 0.6 at most: -9.2)
+hardest, DISSOLVE 1: -4.0 dBFS RMS at LEVEL 1.0 (with FEEDBACK at 0.6 at most: -5.1)
+hardest, DISSOLVE 2: -3.0 dBFS RMS at LEVEL 1.0 (with FEEDBACK at 0.6 at most: -7.3)
+hardest, DISSOLVE 3: 3.5 dBFS RMS at LEVEL 1.0 (with FEEDBACK at 0.6 at most: -3.1)
+hardest, DISSOLVE 4: 7.2 dBFS RMS at LEVEL 1.0 (with FEEDBACK at 0.6 at most: -1.5)
+into the clip at LEVEL 1.0: -7.4 dBFS RMS with DISSOLVE nowhere, 7.2 anywhere, 7.2 with a switch while ringing
+as played, DISSOLVE 0, COUPLE 0.0: -7.4 dBFS RMS into the clip at LEVEL 1.0 (modal, source 1, patch 0, TONE 0.3 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 0, COUPLE 0.4: -6.4 dBFS RMS into the clip at LEVEL 1.0 (modal, source 0, patch 2, TONE 0.3 FEEDBACK 1.00 PITCH 0.5)
+as played, DISSOLVE 0, COUPLE 1.0: -6.3 dBFS RMS into the clip at LEVEL 1.0 (modal, source 3, patch 1, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 1, COUPLE 0.0: -2.8 dBFS RMS into the clip at LEVEL 1.0 (modal, source 4, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 0.5)
+as played, DISSOLVE 1, COUPLE 0.4: 6.2 dBFS RMS into the clip at LEVEL 1.0 (modal, source 1, patch 1, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 1, COUPLE 1.0: 11.8 dBFS RMS into the clip at LEVEL 1.0 (modal, source 1, patch 1, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 2, COUPLE 0.0: -2.5 dBFS RMS into the clip at LEVEL 1.0 (string, source 0, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 2, COUPLE 0.4: -2.2 dBFS RMS into the clip at LEVEL 1.0 (string, source 4, patch 1, TONE 1.0 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 2, COUPLE 1.0: -2.5 dBFS RMS into the clip at LEVEL 1.0 (string, source 4, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 3, COUPLE 0.0: -0.6 dBFS RMS into the clip at LEVEL 1.0 (sympathetic, source 0, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 3, COUPLE 0.4: -0.1 dBFS RMS into the clip at LEVEL 1.0 (string, source 0, patch 2, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 3, COUPLE 1.0: 1.8 dBFS RMS into the clip at LEVEL 1.0 (sympathetic, source 3, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 4, COUPLE 0.0: 3.2 dBFS RMS into the clip at LEVEL 1.0 (string, source 0, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 4, COUPLE 0.4: 4.1 dBFS RMS into the clip at LEVEL 1.0 (string, source 0, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 4, COUPLE 1.0: 5.7 dBFS RMS into the clip at LEVEL 1.0 (sympathetic, source 1, patch 1, TONE 0.3 FEEDBACK 0.55 PITCH 1.0)
+as played, with hits, COUPLE and cables: 5.7 dBFS RMS into the clip with Rings in the path; 11.8 with DISSOLVE alone
+LOOP playing at the end of 16341 of 16341 runs
+RP-21's level surveys, LOOP playing, the grains at DENSITY 1 (SIZE 0.5), KORUPT off
+hardest, DISSOLVE 0: -9.0 dBFS RMS at LEVEL 1.0 (with FEEDBACK at 0.6 at most: -10.4)
+hardest, DISSOLVE 1: -6.4 dBFS RMS at LEVEL 1.0 (with FEEDBACK at 0.6 at most: -7.5)
+hardest, DISSOLVE 2: -2.7 dBFS RMS at LEVEL 1.0 (with FEEDBACK at 0.6 at most: -7.3)
+hardest, DISSOLVE 3: 4.2 dBFS RMS at LEVEL 1.0 (with FEEDBACK at 0.6 at most: -2.3)
+hardest, DISSOLVE 4: 7.3 dBFS RMS at LEVEL 1.0 (with FEEDBACK at 0.6 at most: -1.4)
+into the clip at LEVEL 1.0: -9.0 dBFS RMS with DISSOLVE nowhere, 7.3 anywhere, 7.4 with a switch while ringing
+as played, DISSOLVE 0, COUPLE 0.0: -6.6 dBFS RMS into the clip at LEVEL 1.0 (modal, source 4, patch 0, TONE 0.3 FEEDBACK 1.00 PITCH 0.5)
+as played, DISSOLVE 0, COUPLE 0.4: -6.6 dBFS RMS into the clip at LEVEL 1.0 (modal, source 4, patch 1, TONE 0.1 FEEDBACK 1.00 PITCH 0.5)
+as played, DISSOLVE 0, COUPLE 1.0: -6.3 dBFS RMS into the clip at LEVEL 1.0 (modal, source 3, patch 1, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 1, COUPLE 0.0: -5.1 dBFS RMS into the clip at LEVEL 1.0 (modal, source 4, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 0.5)
+as played, DISSOLVE 1, COUPLE 0.4: 6.0 dBFS RMS into the clip at LEVEL 1.0 (modal, source 1, patch 1, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 1, COUPLE 1.0: 11.7 dBFS RMS into the clip at LEVEL 1.0 (modal, source 1, patch 1, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 2, COUPLE 0.0: -2.3 dBFS RMS into the clip at LEVEL 1.0 (string, source 0, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 2, COUPLE 0.4: -2.2 dBFS RMS into the clip at LEVEL 1.0 (string, source 4, patch 1, TONE 1.0 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 2, COUPLE 1.0: -2.2 dBFS RMS into the clip at LEVEL 1.0 (string, source 4, patch 1, TONE 0.3 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 3, COUPLE 0.0: -0.4 dBFS RMS into the clip at LEVEL 1.0 (sympathetic, source 0, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 3, COUPLE 0.4: 0.4 dBFS RMS into the clip at LEVEL 1.0 (string, source 0, patch 2, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 3, COUPLE 1.0: 1.9 dBFS RMS into the clip at LEVEL 1.0 (sympathetic, source 3, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 4, COUPLE 0.0: 3.4 dBFS RMS into the clip at LEVEL 1.0 (string, source 0, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 4, COUPLE 0.4: 4.1 dBFS RMS into the clip at LEVEL 1.0 (string, source 0, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 4, COUPLE 1.0: 5.7 dBFS RMS into the clip at LEVEL 1.0 (sympathetic, source 1, patch 1, TONE 0.3 FEEDBACK 0.55 PITCH 1.0)
+as played, with hits, COUPLE and cables: 5.7 dBFS RMS into the clip with Rings in the path; 11.7 with DISSOLVE alone
+LOOP playing at the end of 16341 of 16341 runs
+RP-21's level surveys, LOOP playing, its five knobs at 1, KORUPT off
+hardest, DISSOLVE 0: -4.5 dBFS RMS at LEVEL 1.0 (with FEEDBACK at 0.6 at most: -7.7)
+hardest, DISSOLVE 1: 5.6 dBFS RMS at LEVEL 1.0 (with FEEDBACK at 0.6 at most: -4.3)
+hardest, DISSOLVE 2: -2.3 dBFS RMS at LEVEL 1.0 (with FEEDBACK at 0.6 at most: -3.8)
+hardest, DISSOLVE 3: 10.4 dBFS RMS at LEVEL 1.0 (with FEEDBACK at 0.6 at most: 4.0)
+hardest, DISSOLVE 4: 7.8 dBFS RMS at LEVEL 1.0 (with FEEDBACK at 0.6 at most: 3.6)
+into the clip at LEVEL 1.0: -4.5 dBFS RMS with DISSOLVE nowhere, 10.4 anywhere, 7.4 with a switch while ringing
+as played, DISSOLVE 0, COUPLE 0.0: -3.6 dBFS RMS into the clip at LEVEL 1.0 (string, source 4, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 0, COUPLE 0.4: -3.6 dBFS RMS into the clip at LEVEL 1.0 (string, source 4, patch 2, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 0, COUPLE 1.0: -3.6 dBFS RMS into the clip at LEVEL 1.0 (string, source 4, patch 2, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 1, COUPLE 0.0: 5.6 dBFS RMS into the clip at LEVEL 1.0 (modal, source 2, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 1, COUPLE 0.4: 9.6 dBFS RMS into the clip at LEVEL 1.0 (modal, source 2, patch 1, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 1, COUPLE 1.0: 13.3 dBFS RMS into the clip at LEVEL 1.0 (modal, source 2, patch 1, TONE 0.1 FEEDBACK 1.00 PITCH 0.5)
+as played, DISSOLVE 2, COUPLE 0.0: -2.1 dBFS RMS into the clip at LEVEL 1.0 (string, source 3, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 2, COUPLE 0.4: -2.1 dBFS RMS into the clip at LEVEL 1.0 (string, source 4, patch 2, TONE 0.1 FEEDBACK 1.00 PITCH 0.5)
+as played, DISSOLVE 2, COUPLE 1.0: -2.1 dBFS RMS into the clip at LEVEL 1.0 (string, source 4, patch 2, TONE 0.1 FEEDBACK 1.00 PITCH 0.5)
+as played, DISSOLVE 3, COUPLE 0.0: 4.8 dBFS RMS into the clip at LEVEL 1.0 (string, source 4, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 3, COUPLE 0.4: 5.4 dBFS RMS into the clip at LEVEL 1.0 (string, source 4, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 3, COUPLE 1.0: 7.2 dBFS RMS into the clip at LEVEL 1.0 (sympathetic, source 4, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 4, COUPLE 0.0: 3.6 dBFS RMS into the clip at LEVEL 1.0 (string, source 3, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 4, COUPLE 0.4: 4.1 dBFS RMS into the clip at LEVEL 1.0 (string, source 4, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 4, COUPLE 1.0: 5.8 dBFS RMS into the clip at LEVEL 1.0 (string, source 1, patch 1, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, with hits, COUPLE and cables: 7.2 dBFS RMS into the clip with Rings in the path; 13.3 with DISSOLVE alone
+LOOP playing at the end of 16341 of 16341 runs
+RP-21's level surveys, LOOP playing at its defaults (the plain loop at unity), KORUPT on, its knobs at 1
+hardest, DISSOLVE 0: -7.2 dBFS RMS at LEVEL 1.0 (with FEEDBACK at 0.6 at most: -8.4)
+hardest, DISSOLVE 1: 8.2 dBFS RMS at LEVEL 1.0 (with FEEDBACK at 0.6 at most: 7.8)
+hardest, DISSOLVE 2: -4.0 dBFS RMS at LEVEL 1.0 (with FEEDBACK at 0.6 at most: -7.8)
+hardest, DISSOLVE 3: 6.2 dBFS RMS at LEVEL 1.0 (with FEEDBACK at 0.6 at most: -2.6)
+hardest, DISSOLVE 4: 6.5 dBFS RMS at LEVEL 1.0 (with FEEDBACK at 0.6 at most: -2.3)
+into the clip at LEVEL 1.0: -7.2 dBFS RMS with DISSOLVE nowhere, 8.2 anywhere, 6.7 with a switch while ringing
+as played, DISSOLVE 0, COUPLE 0.0: -4.8 dBFS RMS into the clip at LEVEL 1.0 (string, source 3, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 0, COUPLE 0.4: -5.0 dBFS RMS into the clip at LEVEL 1.0 (string, source 3, patch 2, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 0, COUPLE 1.0: -4.7 dBFS RMS into the clip at LEVEL 1.0 (string, source 3, patch 2, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 1, COUPLE 0.0: 10.0 dBFS RMS into the clip at LEVEL 1.0 (modal, source 3, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 1, COUPLE 0.4: 15.6 dBFS RMS into the clip at LEVEL 1.0 (modal, source 1, patch 2, TONE 1.0 FEEDBACK 1.00 PITCH 0.2)
+as played, DISSOLVE 1, COUPLE 1.0: 16.5 dBFS RMS into the clip at LEVEL 1.0 (modal, source 3, patch 1, TONE 0.1 FEEDBACK 1.00 PITCH 0.5)
+as played, DISSOLVE 2, COUPLE 0.0: -2.5 dBFS RMS into the clip at LEVEL 1.0 (string, source 3, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 2, COUPLE 0.4: -2.5 dBFS RMS into the clip at LEVEL 1.0 (string, source 0, patch 2, TONE 0.1 FEEDBACK 1.00 PITCH 0.5)
+as played, DISSOLVE 2, COUPLE 1.0: -2.7 dBFS RMS into the clip at LEVEL 1.0 (string, source 0, patch 2, TONE 0.1 FEEDBACK 1.00 PITCH 0.5)
+as played, DISSOLVE 3, COUPLE 0.0: 4.1 dBFS RMS into the clip at LEVEL 1.0 (string, source 3, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 3, COUPLE 0.4: 4.3 dBFS RMS into the clip at LEVEL 1.0 (string, source 3, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 3, COUPLE 1.0: 5.3 dBFS RMS into the clip at LEVEL 1.0 (sympathetic, source 3, patch 1, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 4, COUPLE 0.0: 3.3 dBFS RMS into the clip at LEVEL 1.0 (string, source 3, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 4, COUPLE 0.4: 3.3 dBFS RMS into the clip at LEVEL 1.0 (string and on, switched every second, source 0, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 4, COUPLE 1.0: 4.1 dBFS RMS into the clip at LEVEL 1.0 (string, source 3, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, with hits, COUPLE and cables: 5.3 dBFS RMS into the clip with Rings in the path; 16.5 with DISSOLVE alone
+LOOP playing at the end of 16341 of 16341 runs
+RP-21's level surveys, LOOP playing, the grains at DENSITY 1 (SIZE 0.5), KORUPT on, its knobs at 1
+hardest, DISSOLVE 0: -6.7 dBFS RMS at LEVEL 1.0 (with FEEDBACK at 0.6 at most: -8.4)
+hardest, DISSOLVE 1: 8.4 dBFS RMS at LEVEL 1.0 (with FEEDBACK at 0.6 at most: 8.0)
+hardest, DISSOLVE 2: -5.0 dBFS RMS at LEVEL 1.0 (with FEEDBACK at 0.6 at most: -6.5)
+hardest, DISSOLVE 3: 4.9 dBFS RMS at LEVEL 1.0 (with FEEDBACK at 0.6 at most: -0.6)
+hardest, DISSOLVE 4: 5.7 dBFS RMS at LEVEL 1.0 (with FEEDBACK at 0.6 at most: -0.3)
+into the clip at LEVEL 1.0: -6.7 dBFS RMS with DISSOLVE nowhere, 8.4 anywhere, 6.7 with a switch while ringing
+as played, DISSOLVE 0, COUPLE 0.0: -5.0 dBFS RMS into the clip at LEVEL 1.0 (string, source 3, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 0, COUPLE 0.4: -5.5 dBFS RMS into the clip at LEVEL 1.0 (string, source 3, patch 2, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 0, COUPLE 1.0: -5.3 dBFS RMS into the clip at LEVEL 1.0 (string, source 3, patch 2, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 1, COUPLE 0.0: 9.6 dBFS RMS into the clip at LEVEL 1.0 (modal, source 3, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 1, COUPLE 0.4: 15.4 dBFS RMS into the clip at LEVEL 1.0 (modal, source 1, patch 2, TONE 1.0 FEEDBACK 1.00 PITCH 0.2)
+as played, DISSOLVE 1, COUPLE 1.0: 16.4 dBFS RMS into the clip at LEVEL 1.0 (modal, source 1, patch 2, TONE 0.1 FEEDBACK 1.00 PITCH 0.5)
+as played, DISSOLVE 2, COUPLE 0.0: -2.5 dBFS RMS into the clip at LEVEL 1.0 (string, source 3, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 2, COUPLE 0.4: -2.6 dBFS RMS into the clip at LEVEL 1.0 (string, source 0, patch 2, TONE 0.1 FEEDBACK 1.00 PITCH 0.5)
+as played, DISSOLVE 2, COUPLE 1.0: -2.9 dBFS RMS into the clip at LEVEL 1.0 (string, source 1, patch 2, TONE 0.1 FEEDBACK 1.00 PITCH 0.5)
+as played, DISSOLVE 3, COUPLE 0.0: 3.9 dBFS RMS into the clip at LEVEL 1.0 (string, source 3, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 3, COUPLE 0.4: 4.2 dBFS RMS into the clip at LEVEL 1.0 (string, source 3, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 3, COUPLE 1.0: 5.1 dBFS RMS into the clip at LEVEL 1.0 (sympathetic, source 3, patch 1, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 4, COUPLE 0.0: 3.2 dBFS RMS into the clip at LEVEL 1.0 (string, source 3, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 4, COUPLE 0.4: 3.3 dBFS RMS into the clip at LEVEL 1.0 (string and on, switched every second, source 0, patch 1, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 4, COUPLE 1.0: 4.0 dBFS RMS into the clip at LEVEL 1.0 (string, source 3, patch 1, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, with hits, COUPLE and cables: 5.1 dBFS RMS into the clip with Rings in the path; 16.4 with DISSOLVE alone
+LOOP playing at the end of 16341 of 16341 runs
+RP-21's level surveys, LOOP playing, its five knobs at 1, KORUPT on, its knobs at 1
+hardest, DISSOLVE 0: -8.0 dBFS RMS at LEVEL 1.0 (with FEEDBACK at 0.6 at most: -8.7)
+hardest, DISSOLVE 1: 8.4 dBFS RMS at LEVEL 1.0 (with FEEDBACK at 0.6 at most: 7.9)
+hardest, DISSOLVE 2: -4.0 dBFS RMS at LEVEL 1.0 (with FEEDBACK at 0.6 at most: -6.5)
+hardest, DISSOLVE 3: 5.4 dBFS RMS at LEVEL 1.0 (with FEEDBACK at 0.6 at most: -1.1)
+hardest, DISSOLVE 4: 6.4 dBFS RMS at LEVEL 1.0 (with FEEDBACK at 0.6 at most: -1.9)
+into the clip at LEVEL 1.0: -8.0 dBFS RMS with DISSOLVE nowhere, 8.4 anywhere, 6.9 with a switch while ringing
+as played, DISSOLVE 0, COUPLE 0.0: -7.4 dBFS RMS into the clip at LEVEL 1.0 (modal, source 4, patch 0, TONE 0.3 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 0, COUPLE 0.4: -6.5 dBFS RMS into the clip at LEVEL 1.0 (string, source 1, patch 2, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 0, COUPLE 1.0: -6.5 dBFS RMS into the clip at LEVEL 1.0 (string, source 1, patch 2, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 1, COUPLE 0.0: 8.6 dBFS RMS into the clip at LEVEL 1.0 (modal, source 4, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 0.2)
+as played, DISSOLVE 1, COUPLE 0.4: 15.5 dBFS RMS into the clip at LEVEL 1.0 (modal, source 1, patch 2, TONE 1.0 FEEDBACK 1.00 PITCH 0.2)
+as played, DISSOLVE 1, COUPLE 1.0: 16.4 dBFS RMS into the clip at LEVEL 1.0 (modal, source 1, patch 2, TONE 0.1 FEEDBACK 1.00 PITCH 0.5)
+as played, DISSOLVE 2, COUPLE 0.0: -2.5 dBFS RMS into the clip at LEVEL 1.0 (string, source 0, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 2, COUPLE 0.4: -2.7 dBFS RMS into the clip at LEVEL 1.0 (string, source 0, patch 2, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 2, COUPLE 1.0: -2.7 dBFS RMS into the clip at LEVEL 1.0 (string, source 1, patch 2, TONE 0.1 FEEDBACK 1.00 PITCH 0.5)
+as played, DISSOLVE 3, COUPLE 0.0: 2.6 dBFS RMS into the clip at LEVEL 1.0 (string, source 1, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 3, COUPLE 0.4: 3.1 dBFS RMS into the clip at LEVEL 1.0 (string, source 1, patch 2, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 3, COUPLE 1.0: 3.1 dBFS RMS into the clip at LEVEL 1.0 (string, source 1, patch 2, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 4, COUPLE 0.0: 3.2 dBFS RMS into the clip at LEVEL 1.0 (string, source 0, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 4, COUPLE 0.4: 3.3 dBFS RMS into the clip at LEVEL 1.0 (string and on, switched every second, source 0, patch 1, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, DISSOLVE 4, COUPLE 1.0: 3.7 dBFS RMS into the clip at LEVEL 1.0 (string and on, switched every second, source 3, patch 0, TONE 0.1 FEEDBACK 1.00 PITCH 1.0)
+as played, with hits, COUPLE and cables: 3.7 dBFS RMS into the clip with Rings in the path; 16.4 with DISSOLVE alone
+LOOP playing at the end of 16341 of 16341 runs
+
+--rp21-loop-alone-levels 1
+LQ-11(a)'s clean playback, 44.1 kHz, default drive (LOOP at its defaults): median -23.4 dBFS RMS, lowest -146.0, 10th percentile -54.1; under -60 dBFS: pink 51 of 1536; sweep 42 of 1536; impulses 268 of 1536; broadcast-like 58 of 1536;
+LQ-11(a)'s clean playback, 44.1 kHz, maximum reachable (LOOP's knobs at 1, SCAN as given): median -57.9 dBFS RMS, lowest -292.2, 10th percentile -107.7; under -60 dBFS: pink 401 of 1536; sweep 413 of 1536; impulses 1536 of 1536; broadcast-like 605 of 1536;
+--rp21-loop-alone-levels 0.5
+LQ-11(a)'s clean playback, 44.1 kHz, default drive (LOOP at its defaults): median -23.4 dBFS RMS, lowest -146.0, 10th percentile -54.1; under -60 dBFS: pink 51 of 1536; sweep 42 of 1536; impulses 268 of 1536; broadcast-like 58 of 1536;
+LQ-11(a)'s clean playback, 44.1 kHz, maximum reachable (LOOP's knobs at 1, SCAN as given): median -17.5 dBFS RMS, lowest -249.3, 10th percentile -29.1; under -60 dBFS: pink 0 of 1536; sweep 12 of 1536; impulses 66 of 1536; broadcast-like 0 of 1536;
+--rp21-loop-alone-levels 0.25
+LQ-11(a)'s clean playback, 44.1 kHz, default drive (LOOP at its defaults): median -23.4 dBFS RMS, lowest -146.0, 10th percentile -54.1; under -60 dBFS: pink 51 of 1536; sweep 42 of 1536; impulses 268 of 1536; broadcast-like 58 of 1536;
+LQ-11(a)'s clean playback, 44.1 kHz, maximum reachable (LOOP's knobs at 1, SCAN as given): median -18.2 dBFS RMS, lowest -143.1, 10th percentile -32.7; under -60 dBFS: pink 6 of 1536; sweep 0 of 1536; impulses 8 of 1536; broadcast-like 0 of 1536;
+
+--rp21-loop-null (the null controls, run before the registration; from 72e9e4a)
+  pass  RP-21 null control, LOOP alone, its defaults, 44.1 kHz, broadcast-like, twice: the output at -14.848357 dBFS, the difference at the floor
+  pass  RP-21 null control, LOOP alone, its knobs at 1, SCAN 0.25, 44.1 kHz, broadcast-like, twice: the output at -25.567931 dBFS, the difference at the floor
+  pass  RP-21 null control, the engine with LOOP playing, its knobs at 1, 44.1 kHz, broadcast-like, played twice: the output at -13.939706 dBFS, the difference at the floor
+  pass  RP-21 null control, the engine with LOOP playing, its knobs at 1, ROOM and KORUPT on, 44.1 kHz, broadcast-like, played twice: the output at -41.964200 dBFS, the difference at the floor
+  pass  LQ-11(b)'s null control: the reference's machinery with the cubic put back plays the port's output in every case: 0 of 45612000 samples differ
+  pass  LQ-11(b)'s reference at x1, the plain loop through its seam, 44.1 kHz: the port's output at -14.8 dBFS, the difference at the floor
+  pass  LQ-11(b)'s reference at x-1, the plain loop through its seam, 44.1 kHz: the port's output at -14.8 dBFS, the difference at the floor
+  pass  LQ-11(b)'s reference at x1, the plain loop through its seam, 48.0 kHz: the port's output at -14.8 dBFS, the difference at the floor
+  pass  LQ-11(b)'s reference at x-1, the plain loop through its seam, 48.0 kHz: the port's output at -14.8 dBFS, the difference at the floor
+  pass  LQ-11(b)'s reference at x1, the plain loop through its seam, 96.0 kHz: the port's output at -14.8 dBFS, the difference at the floor
+  pass  LQ-11(b)'s reference at x-1, the plain loop through its seam, 96.0 kHz: the port's output at -14.8 dBFS, the difference at the floor
+  pass  LQ-11(b)'s reference at x1, the plain loop through its seam, 192.0 kHz: the port's output at -14.9 dBFS, the difference at the floor
+  pass  LQ-11(b)'s reference at x-1, the plain loop through its seam, 192.0 kHz: the port's output at -14.9 dBFS, the difference at the floor
+13 checks, 0 failed
+exit 0
