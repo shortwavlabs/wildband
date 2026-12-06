@@ -384,151 +384,31 @@ public:
             if (tick-- <= 0) { tick = kControlInterval - 1; updateTargets (c); keepVoices (c); }
             smooth();
 
-            // ---- radio, with the TUNE "detune" ring modulator. While the receiver is fetching a station, synthesized
-            // static takes the broadcast's place HERE, at the radio input, so it is detuned, patched and resonated
-            // like one. (Nothing is added when there is no static, so STATIC at 0 leaves every sample as it was.)
-            float xl = sanitize (radioL[s]), xr = sanitize (radioR[s]);
-            if (staticGain > 1.0e-6f || staticT > 0.0f)
+            // The voice, as its modules and its own stages (docs/p2/ROUTING.md, section 2): the same statements in the same
+            // order as before, so that with no cable it is the P1 instrument sample for sample (RT-01)
+            Frame f;
+            radioNode (f, radioL[s], radioR[s]);
+            localNode (f, local[s]);
+            voiceIn (f);
+            loopNode (f);
+            koruptNode (f);
+            voiceKorupt (f);
+            dissolveNode (f);
+            referenceNode (f);
+            ringsNode (f);
+            voiceWait (f);
+            voiceAfter (f);
+            if (spaceRunning)
             {
-                const float hiss = staticGain * tunerStatic.next();
-                xl += hiss; xr += hiss;
+                roomSection.begin();
+                f.pl = f.vl; f.pr = f.vr;
+                roomSection.filter (f.pl, f.pr);
+                roomSection.delay (f.pl, f.pr);
+                roomSection.reverb (f.pl, f.pr);
+                roomSection.end();
             }
-            ringPhase += 2.0f * kPi * (20.0f + 380.0f * detune * detune) / (float) fs;
-            if (ringPhase > 2.0f * kPi) ringPhase -= 2.0f * kPi;
-            const float ring = (1.0f - detune + detune * std::cos (ringPhase)) * (1.0f - 0.4f * detune);
-            xl *= ring; xr *= ring;
-
-            // ---- radio-derived control (PRD P0-04): slow level and transient activity
-            const float mag = 0.5f * std::abs (xl + xr);
-            rFast += (mag > rFast ? aFast : aFastRel) * (mag - rFast);
-            rSlow += aSlow * (mag - rSlow);
-
-            // ---- the cable into resonator.audio_in (cross-faded, so plugging and pulling it never clicks)
-            const float loc = sanitize (local[s]);
-            xl = srcW[0] * xl + srcW[1] * loc;
-            xr = srcW[0] * xr + srcW[1] * loc;
-
-            // ---- LOOP: it hears that excitation, never itself (LI-10), and adds to it, times LEVEL, before KORUPT: everything
-            // after hears it. While it is EMPTY or STOPPED (its fade ended), none of this runs (LI-01)
-            if (loopRuns)
-            {
-                for (int i = 0; i < kNumLoopParams; ++i) loopNow[i] += aParam * (loopTo[i] - loopNow[i]);
-                setLoopKnobs();
-                if (loop.capturing() && staticGain * srcW[0] > 1.0e-3f) loopHasStatic = true;      // LI-03
-                const bool heard = loop.sounding();
-                float ll, lr;
-                loop.process (xl, xr, ll, lr);
-                if (loop.capturedFrames() > loopFolded) foldOverview();      // LOOP's editor: the overview, from the reel
-                if (heard) { xl += loopNow[kLoopLevel] * ll; xr += loopNow[kLoopLevel] * lr; }
-                loopRuns = loop.capturing() || loop.sounding();
-            }
-
-            // ---- KORUPT, on that excitation: everything after hears it, DRY included (KR-02). Mono in, the same out on both
-            // channels. Where it is off and has faded, none of this runs (KR-01)
-            if (koruptRuns)
-            {
-                for (int i = 0; i < kNumKoruptParams; ++i) koruptNow[i] += aParam * (koruptTo[i] - koruptNow[i]);
-                auto& kp = korupt.params;
-                kp.level = koruptNow[kKoruptLevel]; kp.squareMix = koruptNow[kKoruptSquare]; kp.oscillatorMix = koruptNow[kKoruptOscillator];
-                kp.subharmonicMix = koruptNow[kKoruptSubharmonic]; kp.rate = koruptNow[kKoruptRate];
-                const float y = koruptGain * korupt.process (0.5f * (xl + xr)).mixed;
-                koruptW = koruptT > koruptW ? std::min (koruptT, koruptW + koruptStep) : std::max (koruptT, koruptW - koruptStep);
-                xl += koruptW * (y - xl);
-                xr += koruptW * (y - xr);
-                if (koruptW == 0.0f && koruptT == 0.0f) { koruptRuns = false; korupt.reset(); }      // off: nothing of it is kept
-            }
-
-            // ---- DISSOLVE, a rolling granular delay on the same excitation. Where it is nowhere, none of this runs.
-            float dl = 0.0f, dr = 0.0f, exL = xl, exR = xr;
-            if (dissolveRunning || afterRunning)
-            {
-                dissolveNow.dissolve += aParam * (dissolveP.dissolve - dissolveNow.dissolve);      // smoothed like every other control
-                dissolveNow.spray += aParam * (dissolveP.spray - dissolveNow.spray);
-                dissolveNow.regen += aParam * (dissolveP.regen - dissolveNow.regen);
-                dissolveNow.drive += aParam * (dissolveP.drive - dissolveNow.drive);
-                stagingW += aMode * (stagingT - stagingW);
-                dissolveNow.time = dissolveP.time;                                                 // (glides inside Dissolve)
-                dissolveNow.damp = damp;
-            }
-            if (dissolveRunning)
-            {
-                dissolveHeard = true;
-                dissolve.process (xl, xr, dl, dr, dissolveNow);
-                const float before = voiceW[2] + 0.5f * voiceW[4];
-                exL = xl + before * (dl - xl);                             // before the resonator: the grains, not the radio, excite it
-                exR = xr + before * (dr - xr);
-            }
-            // ---- reference chain: an ordinary resonant filter into a feedback delay, for A/B listening
-            float refL = 0.0f, refR = 0.0f;
-            {
-                refLfo += 2.0f * kPi * 0.3f / (float) fs;
-                if (refLfo > 2.0f * kPi) refLfo -= 2.0f * kPi;
-                const float fc = std::min ((float) fs * 0.2f, rootHz * std::exp2 (pc[kDrift] * std::sin (refLfo)));
-                const float g = std::tan (kPi * fc / (float) fs), kq = 1.0f / (0.7f + 11.0f * pc[kShape]);
-                const float a1 = 1.0f / (1.0f + g * (g + kq));
-                const float in[2] = { xl, xr };
-                float* out[2] = { &refL, &refR };
-                for (size_t ch = 0; ch < 2; ++ch)
-                {
-                    const float delayed = refDelay[ch][(size_t) refW];
-                    refLp[ch] += damp * (delayed - refLp[ch]);
-                    const float x = in[ch] + std::tanh (0.9f * pc[kFeedback] * refLp[ch]);
-                    const float v1 = a1 * (svfA[ch] + g * (x - svfB[ch])), v2 = svfB[ch] + g * v1; // TPT state-variable filter
-                    svfA[ch] = 2.0f * v1 - svfA[ch];
-                    svfB[ch] = 2.0f * v2 - svfB[ch];
-                    const float filtered = 0.5f * (v2 + kq * v1);                                    // low-pass + band-pass
-                    refDelay[ch][(size_t) refW] = filtered;
-                    *out[ch] = filtered + 0.6f * delayed;
-                }
-                refW = (refW + 1) % refSize;
-            }
-
-            // ---- the resonator hears the signal now and answers `late` samples later. Everything else waits for it here, the
-            // controls of the mix included, so that dry, wet and what the hands and the host do to them stay together
-            float rl = 0.0f, rr = 0.0f;
-            if (ringsRunning) rings.process (0.5f * (exL + exR), rl, rr, ringsP);
-            float trim = 1.0f;
-            for (int m = 1; m < 5; ++m) trim += voiceW[m] * (kTrim[m] - 1.0f);
-            Waiting now { xl, xr, dl, dr, refL, refR, pc[kMix], pc[kLevel], modeW[0], modeW[1], modeW[2], voiceW[1], voiceW[3] + 0.5f * voiceW[4], trim, stagingW, dissolveNow };
-            if (late > 0)
-            {
-                std::swap (now, waiting[(size_t) waitAt]);
-                if (++waitAt == late) waitAt = 0;
-            }
-
-            // ---- mix, level, safety clip
-            rl *= 0.5f; rr *= 0.5f;
-            if (afterRunning)                                              // after the resonator: what rings dissolves
-            {
-                afterHeard = true;
-                float al, ar;
-                now.dissolve.drive = 1.0f;                                 // (STRIKE has acted on the resonator already)
-                now.dissolve.knee = 1.0f + now.staging * (kKneeAfter - 1.0f);
-                after.process (rl, rr, al, ar, now.dissolve);
-                rl += now.after * (al - rl);
-                rr += now.after * (ar - rr);
-            }
-            const float wetL = now.trim * ((1.0f - now.alone) * rl + now.alone * now.dl), wetR = now.trim * ((1.0f - now.alone) * rr + now.alone * now.dr);
-            const float level = 2.0f * now.level * now.level;
-            float l, r;
-            if (! spaceRunning)      // ROOM off: exactly the expressions of before ROOM (RM-01)
-            {
-                l = level * (now.dry * now.xl + (1.0f - now.dry) * (1.0f - now.mix) * now.xl + now.mix * (now.engine * wetL + now.reference * now.refL));
-                r = level * (now.dry * now.xr + (1.0f - now.dry) * (1.0f - now.mix) * now.xr + now.mix * (now.engine * wetR + now.reference * now.refR));
-            }
-            else      // ROOM: the voice (ENGINE, REFERENCE; nothing in DRY) through FILTER, DELAY and REVERB, before MIX
-            {
-                float vl = now.engine * wetL + now.reference * now.refL, vr = now.engine * wetR + now.reference * now.refR;
-                float pl = vl, pr = vr;
-                roomSection.process (pl, pr);
-                spaceW = spaceT > spaceW ? std::min (spaceT, spaceW + spaceStep) : std::max (spaceT, spaceW - spaceStep);
-                vl += spaceW * (pl - vl); vr += spaceW * (pr - vr);
-                if (spaceW == 0.0f && spaceT == 0.0f) { spaceRunning = false; roomSection.clear(); }      // off: its tails are gone (RM-02)
-                l = level * (now.dry * now.xl + (1.0f - now.dry) * (1.0f - now.mix) * now.xl + now.mix * vl);
-                r = level * (now.dry * now.xr + (1.0f - now.dry) * (1.0f - now.mix) * now.xr + now.mix * vr);
-            }
-            outL[s] = kCeiling * std::tanh (l / kCeiling);
-            outR[s] = kCeiling * std::tanh (r / kCeiling);
+            voiceOut (f);
+            master (f, outL[s], outR[s]);
             bad = bad || ! std::isfinite (outL[s]) || ! std::isfinite (outR[s]);
             peak = std::max (peak, std::max (std::abs (outL[s]), std::abs (outR[s])));
         }
@@ -594,6 +474,190 @@ private:
     static float sanitize (float x) noexcept { return std::isfinite (x) ? std::min (4.0f, std::max (-4.0f, x)) : 0.0f; }
     float radioLevel() const noexcept { return clamp01 ((20.0f * std::log10 (rSlow + 1.0e-6f) + 50.0f) / 40.0f); } // -50 .. -10 dBFS
     float radioActivity() const noexcept { return clamp01 ((rFast - rSlow) / (rSlow + 0.01f)); }
+
+    // ---- the voice's steps, one sample each (docs/p2/ROUTING.md, section 2). What one step leaves the next.
+    struct Waiting { float xl, xr, dl, dr, refL, refR, mix, level, engine, dry, reference, alone, after, trim, staging; Dissolve::Params dissolve; };      // on its way to the mix
+    struct Frame
+    {
+        float xl = 0, xr = 0, loc = 0;       // the excitation, as it goes through the voice; LOCAL's sample
+        float dl = 0, dr = 0, exL = 0, exR = 0, refL = 0, refR = 0, rl = 0, rr = 0;
+        Waiting now {};
+        float wetL = 0, wetR = 0, vl = 0, vr = 0, pl = 0, pr = 0, l = 0, r = 0;
+    };
+
+    /** RADIO, with the TUNE "detune" ring modulator. While the receiver is fetching a station, synthesized static takes the
+        broadcast's place HERE, at the radio input, so it is detuned, patched and resonated like one. (Nothing is added when
+        there is no static, so STATIC at 0 leaves every sample as it was.) And its control (PRD P0-04): slow level and activity */
+    void radioNode (Frame& f, float inL, float inR) noexcept
+    {
+        f.xl = sanitize (inL); f.xr = sanitize (inR);
+        if (staticGain > 1.0e-6f || staticT > 0.0f)
+        {
+            const float hiss = staticGain * tunerStatic.next();
+            f.xl += hiss; f.xr += hiss;
+        }
+        ringPhase += 2.0f * kPi * (20.0f + 380.0f * detune * detune) / (float) fs;
+        if (ringPhase > 2.0f * kPi) ringPhase -= 2.0f * kPi;
+        const float ring = (1.0f - detune + detune * std::cos (ringPhase)) * (1.0f - 0.4f * detune);
+        f.xl *= ring; f.xr *= ring;
+        const float mag = 0.5f * std::abs (f.xl + f.xr);
+        rFast += (mag > rFast ? aFast : aFastRel) * (mag - rFast);
+        rSlow += aSlow * (mag - rSlow);
+    }
+    void localNode (Frame& f, float in) noexcept { f.loc = sanitize (in); }
+    /** The cable into resonator.audio_in (cross-faded, so plugging and pulling it never clicks) */
+    void voiceIn (Frame& f) noexcept
+    {
+        f.xl = srcW[0] * f.xl + srcW[1] * f.loc;
+        f.xr = srcW[0] * f.xr + srcW[1] * f.loc;
+    }
+    /** LOOP: it hears that excitation, never itself (LI-10), and adds to it, times LEVEL, before KORUPT: everything after
+        hears it. While it is EMPTY or STOPPED (its fade ended), none of this runs (LI-01) */
+    void loopNode (Frame& f) noexcept
+    {
+        if (! loopRuns) return;
+        for (int i = 0; i < kNumLoopParams; ++i) loopNow[i] += aParam * (loopTo[i] - loopNow[i]);
+        setLoopKnobs();
+        if (loop.capturing() && staticGain * srcW[0] > 1.0e-3f) loopHasStatic = true;      // LI-03
+        const bool heard = loop.sounding();
+        float ll, lr;
+        loop.process (f.xl, f.xr, ll, lr);
+        if (loop.capturedFrames() > loopFolded) foldOverview();      // LOOP's editor: the overview, from the reel
+        if (heard) { f.xl += loopNow[kLoopLevel] * ll; f.xr += loopNow[kLoopLevel] * lr; }
+        loopRuns = loop.capturing() || loop.sounding();
+    }
+    /** KORUPT, on that excitation: everything after hears it, DRY included (KR-02). Mono in, the same out on both channels */
+    void koruptNode (Frame& f) noexcept
+    {
+        if (! koruptRuns) return;
+        for (int i = 0; i < kNumKoruptParams; ++i) koruptNow[i] += aParam * (koruptTo[i] - koruptNow[i]);
+        auto& kp = korupt.params;
+        kp.level = koruptNow[kKoruptLevel]; kp.squareMix = koruptNow[kKoruptSquare]; kp.oscillatorMix = koruptNow[kKoruptOscillator];
+        kp.subharmonicMix = koruptNow[kKoruptSubharmonic]; kp.rate = koruptNow[kKoruptRate];
+        koruptY = koruptGain * korupt.process (0.5f * (f.xl + f.xr)).mixed;
+    }
+    /** KORUPT's place: its 20 ms fade (KR-03). Where it is off and has faded, none of this runs (KR-01) */
+    void voiceKorupt (Frame& f) noexcept
+    {
+        if (! koruptRuns) return;
+        const float y = koruptY;
+        koruptW = koruptT > koruptW ? std::min (koruptT, koruptW + koruptStep) : std::max (koruptT, koruptW - koruptStep);
+        f.xl += koruptW * (y - f.xl);
+        f.xr += koruptW * (y - f.xr);
+        if (koruptW == 0.0f && koruptT == 0.0f) { koruptRuns = false; korupt.reset(); }      // off: nothing of it is kept
+    }
+    /** DISSOLVE, a rolling granular delay on the same excitation, and its place before the resonator. Where it is nowhere,
+        none of this runs */
+    void dissolveNode (Frame& f) noexcept
+    {
+        f.dl = 0.0f; f.dr = 0.0f; f.exL = f.xl; f.exR = f.xr;
+        if (dissolveRunning || afterRunning)
+        {
+            dissolveNow.dissolve += aParam * (dissolveP.dissolve - dissolveNow.dissolve);      // smoothed like every other control
+            dissolveNow.spray += aParam * (dissolveP.spray - dissolveNow.spray);
+            dissolveNow.regen += aParam * (dissolveP.regen - dissolveNow.regen);
+            dissolveNow.drive += aParam * (dissolveP.drive - dissolveNow.drive);
+            stagingW += aMode * (stagingT - stagingW);
+            dissolveNow.time = dissolveP.time;                                                 // (glides inside Dissolve)
+            dissolveNow.damp = damp;
+        }
+        if (dissolveRunning)
+        {
+            dissolveHeard = true;
+            dissolve.process (f.xl, f.xr, f.dl, f.dr, dissolveNow);
+            const float before = voiceW[2] + 0.5f * voiceW[4];
+            f.exL = f.xl + before * (f.dl - f.xl);                             // before the resonator: the grains, not the radio, excite it
+            f.exR = f.xr + before * (f.dr - f.xr);
+        }
+    }
+    /** REFERENCE: an ordinary resonant filter into a feedback delay, for A/B listening */
+    void referenceNode (Frame& f) noexcept
+    {
+        refLfo += 2.0f * kPi * 0.3f / (float) fs;
+        if (refLfo > 2.0f * kPi) refLfo -= 2.0f * kPi;
+        const float fc = std::min ((float) fs * 0.2f, rootHz * std::exp2 (pc[kDrift] * std::sin (refLfo)));
+        const float g = std::tan (kPi * fc / (float) fs), kq = 1.0f / (0.7f + 11.0f * pc[kShape]);
+        const float a1 = 1.0f / (1.0f + g * (g + kq));
+        const float in[2] = { f.xl, f.xr };
+        float* out[2] = { &f.refL, &f.refR };
+        for (size_t ch = 0; ch < 2; ++ch)
+        {
+            const float delayed = refDelay[ch][(size_t) refW];
+            refLp[ch] += damp * (delayed - refLp[ch]);
+            const float x = in[ch] + std::tanh (0.9f * pc[kFeedback] * refLp[ch]);
+            const float v1 = a1 * (svfA[ch] + g * (x - svfB[ch])), v2 = svfB[ch] + g * v1; // TPT state-variable filter
+            svfA[ch] = 2.0f * v1 - svfA[ch];
+            svfB[ch] = 2.0f * v2 - svfB[ch];
+            const float filtered = 0.5f * (v2 + kq * v1);                                    // low-pass + band-pass
+            refDelay[ch][(size_t) refW] = filtered;
+            *out[ch] = filtered + 0.6f * delayed;
+        }
+        refW = (refW + 1) % refSize;
+    }
+    /** RINGS: the resonator hears the signal now and answers `late` samples later */
+    void ringsNode (Frame& f) noexcept
+    {
+        f.rl = 0.0f; f.rr = 0.0f;
+        if (ringsRunning) rings.process (0.5f * (f.exL + f.exR), f.rl, f.rr, ringsP);
+    }
+    /** Everything else waits for the resonator here, the controls of the mix included, so that dry, wet and what the hands
+        and the host do to them stay together */
+    void voiceWait (Frame& f) noexcept
+    {
+        float trim = 1.0f;
+        for (int m = 1; m < 5; ++m) trim += voiceW[m] * (kTrim[m] - 1.0f);
+        f.now = { f.xl, f.xr, f.dl, f.dr, f.refL, f.refR, pc[kMix], pc[kLevel], modeW[0], modeW[1], modeW[2], voiceW[1], voiceW[3] + 0.5f * voiceW[4], trim, stagingW, dissolveNow };
+        if (late > 0)
+        {
+            std::swap (f.now, waiting[(size_t) waitAt]);
+            if (++waitAt == late) waitAt = 0;
+        }
+    }
+    /** After the resonator: what rings dissolves, and the voice's wet (ENGINE, REFERENCE), as ROOM hears it */
+    void voiceAfter (Frame& f) noexcept
+    {
+        f.rl *= 0.5f; f.rr *= 0.5f;
+        auto& now = f.now;
+        if (afterRunning)
+        {
+            afterHeard = true;
+            float al, ar;
+            now.dissolve.drive = 1.0f;                                 // (STRIKE has acted on the resonator already)
+            now.dissolve.knee = 1.0f + now.staging * (kKneeAfter - 1.0f);
+            after.process (f.rl, f.rr, al, ar, now.dissolve);
+            f.rl += now.after * (al - f.rl);
+            f.rr += now.after * (ar - f.rr);
+        }
+        f.wetL = now.trim * ((1.0f - now.alone) * f.rl + now.alone * now.dl); f.wetR = now.trim * ((1.0f - now.alone) * f.rr + now.alone * now.dr);
+        if (spaceRunning) { f.vl = now.engine * f.wetL + now.reference * now.refL; f.vr = now.engine * f.wetR + now.reference * now.refR; }
+    }
+    /** VOICE OUT: MIX, with ROOM's place (the voice through FILTER, DELAY and REVERB, before MIX; nothing in DRY). ROOM off:
+        exactly the expressions of before ROOM (RM-01). LEVEL is the master's */
+    void voiceOut (Frame& f) noexcept
+    {
+        const auto& now = f.now;
+        if (! spaceRunning)
+        {
+            f.l = (now.dry * now.xl + (1.0f - now.dry) * (1.0f - now.mix) * now.xl + now.mix * (now.engine * f.wetL + now.reference * now.refL));
+            f.r = (now.dry * now.xr + (1.0f - now.dry) * (1.0f - now.mix) * now.xr + now.mix * (now.engine * f.wetR + now.reference * now.refR));
+        }
+        else
+        {
+            spaceW = spaceT > spaceW ? std::min (spaceT, spaceW + spaceStep) : std::max (spaceT, spaceW - spaceStep);
+            f.vl += spaceW * (f.pl - f.vl); f.vr += spaceW * (f.pr - f.vr);
+            if (spaceW == 0.0f && spaceT == 0.0f) { spaceRunning = false; roomSection.clear(); }      // off: its tails are gone (RM-02)
+            f.l = (now.dry * now.xl + (1.0f - now.dry) * (1.0f - now.mix) * now.xl + now.mix * f.vl);
+            f.r = (now.dry * now.xr + (1.0f - now.dry) * (1.0f - now.mix) * now.xr + now.mix * f.vr);
+        }
+    }
+    /** The master: LEVEL (RD4), then the ceiling */
+    void master (Frame& f, float& outL, float& outR) noexcept
+    {
+        const float level = 2.0f * f.now.level * f.now.level;
+        const float l = level * f.l, r = level * f.r;
+        outL = kCeiling * std::tanh (l / kCeiling);
+        outR = kCeiling * std::tanh (r / kCeiling);
+    }
 
     /** Control rate (so it does not depend on the host's blocks): what runs, and what is forgotten. Dissolve's history is
         temporary: once the voice is deselected and has faded out, what it heard is erased (in pieces, so no single callback
@@ -884,6 +948,7 @@ private:
     korupt::Channel korupt;       // KORUPT (docs/p1/KORUPT.md)
     float koruptW = 0, koruptT = 0, koruptStep = 0, koruptGain = 1.0f, koruptNow[kNumKoruptParams] = {}, koruptTo[kNumKoruptParams] = {};
     bool koruptRuns = false;
+    float koruptY = 0;            // KORUPT's MIXED this sample, VINTAGE's trim applied (as the voice hears it)
     loop::Loop loop;              // LOOP (docs/p1/LOOP.md)
     float loopNow[kNumLoopParams] = {}, loopTo[kNumLoopParams] = {};
     int lastLoopAction[kNumLoopActions] = {};
@@ -892,7 +957,6 @@ private:
     LoopView loopViewOut;         // the snapshot being written
     size_t loopFolded = 0;        // frames in the overview
     bool ringsRunning = true;
-    struct Waiting { float xl, xr, dl, dr, refL, refR, mix, level, engine, dry, reference, alone, after, trim, staging; Dissolve::Params dissolve; };      // on its way to the mix
     std::vector<Waiting> waiting;
     int late = 0, waitAt = 0, restIn = 0, afterIn = 0;
     float voiceW[5] = {}, voiceT[5] = {}, stagingW = 1.0f, stagingT = 1.0f;
