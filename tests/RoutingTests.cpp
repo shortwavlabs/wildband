@@ -11,6 +11,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <algorithm>
 #include <cstring>
 #include <random>
 #include <string>
@@ -174,12 +175,261 @@ static void oracle (bool print)
     check (heard == 5 && kOracle[1][kLoopPlain] != kOracle[1][kLoopRoom], "RT-01 control: without LOOP's presses or the swap, those renders differ (" + std::to_string (heard) + " of 5)");
 }
 
+// ---- RT-06: the graph's rules (section 4, A1), from WILDBAND's requirements, over the real registry
+struct Cable { int from, to; };
+/** No loop but through LOOP's input, found by another method than Graph::check's search: processors with nothing coming
+    in are taken away until none can be; a loop is what is left. */
+static bool acyclic (const std::vector<Cable>& cables)
+{
+    bool gone[kNumNodes] = {};
+    for (int round = 0; round < kNumNodes; ++round)
+        for (int n = 0; n < kNumNodes; ++n)
+        {
+            if (gone[n]) continue;
+            bool fed = false;
+            for (const auto& c : cables)
+                fed = fed || (ports[c.to].type == PortType::Audio && c.to != kLoopAudioIn && ports[c.to].node == n && ! gone[ports[c.from].node]);
+            if (! fed) gone[n] = true;
+        }
+    for (const bool g : gone) if (! g) return false;
+    return true;
+}
+static std::vector<Cable> cablesOf (const Graph& g)
+{
+    std::vector<Cable> v;
+    for (int i = 0; i < g.size(); ++i) v.push_back ({ g[i].from, g[i].to });
+    return v;
+}
+/** Section 4's verdict for one more cable, in Graph::check's order of reasons */
+static ConnectError expected (const Graph& g, int from, int to)
+{
+    if (from < 0 || from >= kNumPorts || to < 0 || to >= kNumPorts) return ConnectError::UnknownPort;
+    const auto &a = ports[from], &b = ports[to];
+    const bool aOut = a.direction == PortDirection::Output, bOut = b.direction == PortDirection::Output;
+    if (aOut && bOut) return ConnectError::OutputToOutput;
+    if (! aOut && ! bOut) return ConnectError::InputToInput;
+    if (! aOut) return ConnectError::Reversed;
+    if (a.type != b.type) return ConnectError::TypeMismatch;
+    if (a.node == b.node) return ConnectError::SelfConnection;
+    auto cables = cablesOf (g);
+    int into = 0;
+    for (const auto& c : cables) { if (c.from == from && c.to == to) return ConnectError::Duplicate; into += c.to == to; }
+    if (into >= (b.type == PortType::Audio ? 4 : 1)) return ConnectError::FanIn;                  // RD7: four audio cables, one control
+    if (g.size() >= 64) return ConnectError::Full;
+    cables.push_back ({ from, to });
+    if (! acyclic (cables)) return ConnectError::Cycle;                                            // RD8: only LOOP's input closes a loop
+    return ConnectError::None;
+}
+static bool sameGraph (const Graph& x, const Graph& y)
+{
+    if (x.size() != y.size()) return false;
+    for (int i = 0; i < x.size(); ++i) if (x[i].from != y[i].from || x[i].to != y[i].to || x[i].depth != y[i].depth) return false;
+    return true;
+}
+/** A valid graph is one every cable of which the rest would accept, with no loop, within the limits */
+static bool validGraph (const Graph& g)
+{
+    if (g.size() > Graph::kMaxConnections || ! acyclic (cablesOf (g))) return false;
+    for (int i = 0; i < g.size(); ++i)
+    {
+        Graph rest = g;
+        rest.disconnect (g[i].from, g[i].to);
+        if (rest.check (g[i].from, g[i].to) != ConnectError::None) return false;
+    }
+    return true;
+}
+static Graph randomGraph (std::mt19937& rng, int tries)
+{
+    Graph g;
+    for (int k = 0; k < tries; ++k)
+    {
+        const int from = (int) (rng() % kFirstInput), to = kFirstInput + (int) (rng() % kNumInputs);
+        g.connect (from, to, (float) ((int) (rng() % 201) - 100) / 100.0f);
+    }
+    return g;
+}
+
+static void graphRules()
+{
+    std::printf ("RT-06 the graph's rules (section 4, A1), over the registry's %d ports\n", kNumPorts);
+    std::mt19937 rng (606);
+    // every verdict, for every pair of ports (and a port either side of the registry), on graphs of every size
+    long long pairs = 0, wrong = 0, seen[16] = {}, loopsAllowed = 0;
+    std::vector<Graph> bases { Graph(), Graph::defaultPatch() };
+    for (int k = 0; k < 300; ++k) bases.push_back (randomGraph (rng, 1 + k % 120));
+    for (const auto& g : bases)
+        for (int from = -1; from <= kNumPorts; ++from)
+            for (int to = -1; to <= kNumPorts; ++to)
+            {
+                const auto got = g.check (from, to), want = expected (g, from, to);
+                ++pairs; wrong += got != want; ++seen[(int) got];
+                if (got != want && wrong < 6) std::printf ("    %s -> %s: check %d, section 4 %d\n", from >= 0 && from < kNumPorts ? ports[from].id : "?", to >= 0 && to < kNumPorts ? ports[to].id : "?", (int) got, (int) want);
+                if (got == ConnectError::None && to == kLoopAudioIn) { auto c = cablesOf (g); c.push_back ({ from, to }); Graph h; for (auto& x : c) if (x.to != kLoopAudioIn) h.connect (x.from, x.to); loopsAllowed += h.reaches (ports[to].node, ports[from].node); }
+            }
+    check (wrong == 0, "RT-06 every verdict as section 4 gives it: " + std::to_string (pairs) + " pairs on " + std::to_string (bases.size()) + " graphs, " + std::to_string (wrong) + " wrong");
+    const ConnectError each[] = { ConnectError::None, ConnectError::UnknownPort, ConnectError::OutputToOutput, ConnectError::InputToInput, ConnectError::Reversed,
+                                  ConnectError::TypeMismatch, ConnectError::SelfConnection, ConnectError::Duplicate, ConnectError::FanIn, ConnectError::Cycle };
+    int reasons = 0;
+    for (const auto e : each) reasons += seen[(int) e] > 0;
+    check (reasons == 10 && loopsAllowed > 0, "RT-06 control: each of the 10 reachable verdicts was met (" + std::to_string (reasons) + "), and loops through LOOP's input were accepted (" + std::to_string (loopsAllowed) + ")");
+
+    // random edits: every verdict as section 4 gives it, the graph always valid, and saved, loaded, equal
+    long long edits = 0, wrongEdits = 0, invalid = 0, unequal = 0;
+    for (int seq = 0; seq < 400; ++seq)
+    {
+        Graph g;
+        for (int k = 0; k < 160; ++k)
+        {
+            const int kind = (int) (rng() % 10), from = (int) (rng() % (kNumPorts + 2)) - 1, to = (int) (rng() % (kNumPorts + 2)) - 1;
+            if (kind < 7) { const auto want = expected (g, from, to); wrongEdits += g.connect (from, to, (float) ((int) (rng() % 201) - 100) / 100.0f) != want; }
+            else if (kind < 9 && g.size() > 0) { const auto c = g[(int) (rng() % (unsigned) g.size())]; g.disconnect (c.from, c.to); }
+            else if (g.size() > 0) { const auto c = g[(int) (rng() % (unsigned) g.size())]; g.setDepth (c.from, c.to, (float) ((int) (rng() % 201) - 100) / 100.0f); }
+            ++edits;
+            invalid += ! validGraph (g);
+        }
+        unequal += ! sameGraph (loadPatch (savePatch (g), savePatch (g, true)), g);
+    }
+    check (wrongEdits == 0 && invalid == 0, "RT-06 " + std::to_string (edits) + " random edits: every verdict as section 4 gives it (" + std::to_string (wrongEdits) + " wrong), the graph always valid (" + std::to_string (invalid) + " not)");
+    check (unequal == 0, "RT-06 after each of 400 edit sequences: saved, loaded, equal (" + std::to_string (unequal) + " not)");
+
+    // A1: the same cables in any order give the same patch
+    int refused = 0, differ = 0;
+    for (int k = 0; k < 300; ++k)
+    {
+        const Graph g = randomGraph (rng, 30 + k % 90);
+        std::vector<int> at ((size_t) g.size());
+        for (int i = 0; i < g.size(); ++i) at[(size_t) i] = i;
+        std::shuffle (at.begin(), at.end(), rng);
+        Graph h;
+        for (const int i : at) refused += h.connect (g[i].from, g[i].to, g[i].depth) != ConnectError::None;
+        bool same = h.size() == g.size();
+        for (int i = 0; same && i < g.size(); ++i) same = h.contains (g[i].from, g[i].to) && h.depthInto (g[i].to) == g.depthInto (g[i].to);
+        differ += ! same;
+    }
+    check (refused == 0 && differ == 0, "RT-06 the same cables in another order: every one accepted (" + std::to_string (refused) + " refused), the same patch (" + std::to_string (differ) + " differ)");
+
+    // the most cables a patch can hold: 12 audio inputs of four and 15 control inputs of one, 63, within the 64
+    Graph full;
+    for (int pass = 0; pass < 3; ++pass)
+        for (int from = 0; from < kFirstInput; ++from)
+            for (int to = kFirstInput; to < kNumPorts; ++to) full.connect (from, to);
+    const auto plan = RoutingPlan::fromGraph (full);
+    int planned = 0;
+    for (int i = 0; i < kNumInputs; ++i) for (const auto s : plan.source[i]) planned += s >= 0;
+    check (full.size() <= Graph::kMaxConnections && full.size() >= 60 && planned == full.size() && validGraph (full) && plan.valid(),
+           "RT-06 a patch filled as far as the rules let it: " + std::to_string (full.size()) + " cables (at most 64), every one in the plan (" + std::to_string (planned) + ")");
+}
+
+// ---- A1's plan: normals and places resolved, suspended where they would close a loop; LOOP's input read late where LOOP reaches it
+static Graph cabled (std::initializer_list<Cable> list, bool withDefault = true)
+{
+    Graph g = withDefault ? Graph::defaultPatch() : Graph();
+    for (const auto& c : list) g.connect (c.from, c.to);
+    return g;
+}
+static int suspended (const RoutingPlan& p)
+{
+    int n = 0;
+    for (const bool b : p.normalOff) n += b;
+    for (const bool b : p.placeOff) n += b;
+    return n;
+}
+/** A loop among the plan's edges, LOOP's input's apart, if `extra` (from, to) were one more */
+static bool loopWith (const RoutingPlan& p, int extraFrom, int extraTo)
+{
+    std::vector<std::pair<int, int>> e;
+    p.forEachEdge ([&] (int from, int to, bool, int) { if (to != kStepLoop) e.push_back ({ from, to }); });
+    if (extraFrom >= 0) e.push_back ({ extraFrom, extraTo });
+    bool gone[kNumSteps] = {};
+    for (int round = 0; round < kNumSteps; ++round)
+        for (int s = 0; s < kNumSteps; ++s)
+        {
+            bool fed = false;
+            for (const auto& x : e) fed = fed || (x.second == s && ! gone[x.first]);
+            if (! fed) gone[s] = true;
+        }
+    for (const bool g : gone) if (! g) return true;
+    return false;
+}
+
+static void planRules()
+{
+    std::printf ("A1 the plan: normals and places, suspended where they would close a loop, and LOOP's input\n");
+    const auto def = RoutingPlan::fromGraph (Graph::defaultPatch());
+    bool inOrder = true, early = false;
+    for (int s = 0; s < kNumSteps; ++s) inOrder = inOrder && def.order[s] == s;
+    for (const bool l : def.late) early = early || l;
+    check (suspended (def) == 0 && ! early && inOrder && def.valid(), "A1 the default patch: nothing suspended, nothing late, the steps in the voice's order");
+
+    const int ki = kKoruptAudioIn - kFirstInput, ri = kReverbAudioIn - kFirstInput;
+    auto korupt = RoutingPlan::fromGraph (cabled ({ { kRingsAudioOut, kKoruptAudioIn } }));
+    auto cut = RoutingPlan::fromGraph (cabled ({ { kKoruptMixedOut, kResAudioIn } }));
+    auto rings = RoutingPlan::fromGraph (cabled ({ { kResAudioOut, kRingsAudioIn } }));
+    auto room = RoutingPlan::fromGraph (cabled ({ { kReverbAudioOut, kFilterAudioIn } }));
+    auto voice = RoutingPlan::fromGraph (cabled ({ { kResAudioOut, kKoruptAudioIn } }));
+    check (korupt.placeOff[kPlaceKorupt] && suspended (korupt) == 1, "A1 rings.audio_out -> korupt.audio_in: KORUPT's place suspended, nothing else");
+    check (cut.normalOff[ki] && suspended (cut) == 1, "A1 korupt.mixed_out -> resonator.audio_in: KORUPT's input hears nothing of its normal, nothing else suspended");
+    check (rings.placeOff[kPlaceRings] && suspended (rings) == 1, "A1 resonator.audio_out -> rings.audio_in: the resonator's place suspended, nothing else");
+    check (room.normalOff[ri] && suspended (room) == 1, "A1 space.reverb_out -> space.filter_in: the reverb's normal suspended, nothing else");
+    check (voice.placeOff[kPlaceKorupt] && suspended (voice) == 1, "A1 section 4's example, the resonator patched into KORUPT: KORUPT's place suspended");
+
+    const auto dp9 = RoutingPlan::fromGraph (cabled ({ { kRingsAudioOut, kDelayAudioIn }, { kReverbAudioOut, kLoopAudioIn }, { kLoopAudioOut, kMixerIn2 } }));
+    const auto dp1 = RoutingPlan::fromGraph (cabled ({ { kRadioAudioOut, kLoopAudioIn }, { kLoopAudioOut, kMixerIn2 } }));
+    const auto self = RoutingPlan::fromGraph (cabled ({ { kLoopAudioOut, kResAudioIn } }));
+    check (dp9.late[0] && suspended (dp9) == 0 && dp1.late[0] == false && self.late[kMaxFanIn] && suspended (self) == 0,
+           "A1 LOOP's input: DP-9's reverb read a sample late; DP-1's radio not; the voice's excitation late once LOOP feeds the voice's input");
+
+    // random patches: an order of the steps every edge but LOOP's late ones keeps; each late edge one LOOP reaches; no
+    // loop left but through LOOP's input; and each suspended normal or place one that would close a loop
+    std::mt19937 rng (6061);
+    int bad = 0, lateWrong = 0, needless = 0, sus = 0, lates = 0;
+    for (int k = 0; k < 3000; ++k)
+    {
+        const Graph g = randomGraph (rng, 1 + k % 80);
+        const auto p = RoutingPlan::fromGraph (g);
+        int at[kNumSteps];
+        for (int i = 0; i < kNumSteps; ++i) at[p.order[i]] = i;
+        bool ok = p.valid() && ! loopWith (p, -1, -1);
+        p.forEachEdge ([&] (int from, int to, bool late, int)
+        {
+            if (! late) { ok = ok && at[from] < at[to]; return; }
+            ++lates;
+            // a late edge's source is one LOOP reaches: the edge, read now, would close a loop through LOOP
+            std::vector<int> todo { kStepLoop };
+            bool seenFrom = false; uint32_t seen = 1u << kStepLoop;
+            while (! todo.empty())
+            {
+                const int s = todo.back(); todo.pop_back();
+                seenFrom = seenFrom || s == from;
+                p.forEachEdge ([&] (int f, int t, bool l, int) { if (f == s && ! l && ((seen >> t) & 1u) == 0) { seen |= 1u << t; todo.push_back (t); } });
+            }
+            lateWrong += to != kStepLoop || ! seenFrom;
+        });
+        bad += ! ok;
+        for (int i = 0; i < kNumInputs; ++i)
+            if (p.normalOff[i]) { ++sus; needless += ! loopWith (p, normalOf (kFirstInput + i), stepOf (kFirstInput + i)); }
+        for (int pl = 0; pl < kNumPlaces; ++pl)
+            if (p.placeOff[pl])
+            {
+                ++sus;
+                bool closes = false;
+                for (const auto& e : placeEdges) closes = closes || (e.place == pl && loopWith (p, e.from, e.to));
+                needless += ! closes;
+            }
+    }
+    check (bad == 0, "A1 3000 random patches: every plan valid, in an order its edges keep, with no loop but through LOOP's input (" + std::to_string (bad) + " not)");
+    check (lateWrong == 0 && lates > 0, "A1 every late edge is into LOOP, from a source LOOP reaches (" + std::to_string (lates) + " edges, " + std::to_string (lateWrong) + " not)");
+    check (needless == 0 && sus > 0, "A1 every suspension needed: each suspended normal or place would close a loop (" + std::to_string (sus) + " suspensions, " + std::to_string (needless) + " needless)");
+}
+
 int main (int argc, char** argv)
 {
     const bool print = argc > 1 && std::string (argv[1]) == "--print-digests";
     std::printf ("P2's routing, docs/p2/ROUTING.md\n");
     oracle (print);
     if (print) return 0;
+    graphRules();
+    planRules();
     std::printf ("%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;
 }

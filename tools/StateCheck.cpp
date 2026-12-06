@@ -134,7 +134,7 @@ int main()
     std::printf ("the plug-in's patch and MIDI map\n");
     auto patchText = [] (const Graph& g) { return juce::String (savePatch (g, true)); };
     auto mapText = [] (WildbandProcessor& p) { juce::String s; for (int n = 0; n < 128; ++n) { if (p.instrument.ccMap[(size_t) n].load() >= 0) s << "c" << n << "=" << p.instrument.ccMap[(size_t) n].load() << " "; if (p.instrument.noteMap[(size_t) n].load() >= 0) s << "n" << n << "=" << p.instrument.noteMap[(size_t) n].load() << " "; } return s.trim(); };
-    auto samePlan = [] (WildbandProcessor& p, const Graph& g) { const auto want = RoutingPlan::fromGraph (g); const auto got = p.instrument.plans.read(); for (int i = 0; i < kNumInputs; ++i) if (got.source[i] != want.source[i] || ! juce::exactlyEqual (got.depth[i], want.depth[i])) return false; return true; };
+    auto samePlan = [] (WildbandProcessor& p, const Graph& g) { const auto want = RoutingPlan::fromGraph (g); const auto got = p.instrument.plans.read(); for (int i = 0; i < kNumInputs; ++i) if (std::memcmp (got.source[i], want.source[i], sizeof (want.source[i])) != 0 || ! juce::exactlyEqual (got.depth[i], want.depth[i])) return false; return true; };
     auto block = [] (WildbandProcessor& p, juce::MidiBuffer m) { if (p.instrument.sampleRate.load() <= 0) p.prepareToPlay (48000.0, 256); juce::AudioBuffer<float> b (2, 256); p.processBlock (b, m); };   // prepared first, as a host does
     Graph mine = Graph::defaultPatch();
     mine.disconnect (kRoomBrightnessOut, kResShapeIn);

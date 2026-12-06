@@ -53,7 +53,7 @@ RoutingPlan garbagePlan (std::mt19937& rng)
     static const float nasty[] = { std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity(), -std::numeric_limits<float>::infinity(), 1.0e30f, -1.0e30f, -1.0f, 1.0f, 0.0f };
     for (int i = 0; i < kNumInputs; ++i)
     {
-        p.source[i] = (int8_t) (rng() & 0xff);
+        for (auto& s : p.source[i]) s = (int8_t) (rng() & 0xff);
         p.depth[i] = rng() % 3 == 0 ? nasty[rng() % 8] : (float) (rng() % 4001) / 1000.0f - 2.0f;
     }
     return p;
@@ -522,7 +522,7 @@ void persistence()   // AT-02, AT-12
                                  "room.brightness_out|resonator.shape_cv_in");                    // exactly what P0 wrote for the default patch
     CHECK (old.size() == 7);
     const auto a = RoutingPlan::fromGraph (old), b = RoutingPlan::fromGraph (Graph::defaultPatch());
-    for (int i = 0; i < kNumInputs; ++i) CHECK (a.source[i] == b.source[i] && a.depth[i] == 1.0f && b.depth[i] == 1.0f);
+    for (int i = 0; i < kNumInputs; ++i) CHECK (std::memcmp (a.source[i], b.source[i], sizeof (a.source[i])) == 0 && a.depth[i] == 1.0f && b.depth[i] == 1.0f);
 
     Graph g = Graph::defaultPatch();
     g.setDepth (kRoomLevelOut, kResFeedbackIn, -0.5f);
@@ -553,7 +553,11 @@ void persistence()   // AT-02, AT-12
             old2.connect (base::findPort (cable.substr (0, bar).c_str()), base::findPort (cable.substr (bar + 1).c_str()));
         }
         CHECK (old2.size() == g.size());
-        for (int in = kFirstInput; in < kNumPorts; ++in) CHECK (old2.cableInto (in) == g.cableInto (in));
+        for (int in = base::kFirstInput; in < base::kNumPorts; ++in)                                // by ID: the two registries number ports apart
+        {
+            const int from = old2.cableInto (in);
+            CHECK (g.cableInto (findPort (base::ports[in].id)) == (from < 0 ? -1 : findPort (base::ports[from].id)));
+        }
     }
     CHECK (back.size() == 7 && back.depthInto (kResFeedbackIn) == -0.5f && back.depthInto (kResDampIn) == 0.25f && back.depthInto (kResDriftIn) == 0.0f && back.depthInto (kResPitchIn) == 1.0f);
 
@@ -571,13 +575,15 @@ void persistence()   // AT-02, AT-12
     for (const char* text : bad)
     {
         const Graph g2 = loadPatch (text);
-        CHECK (g2.size() <= kNumInputs);
+        CHECK (g2.size() <= Graph::kMaxConnections);
         for (int i = 0; i < g2.size(); ++i)
         {
             CHECK (Graph().check (g2[i].from, g2[i].to) == ConnectError::None);                     // each cable is one connect() would accept
             CHECK (std::isfinite (g2[i].depth) && g2[i].depth >= -1.0f && g2[i].depth <= 1.0f);
             if (ports[g2[i].to].type == PortType::Audio) CHECK (g2[i].depth == 1.0f);
-            for (int j = 0; j < i; ++j) CHECK (g2[j].to != g2[i].to);                               // one cable per input
+            if (ports[g2[i].to].type == PortType::CV)                                               // one cable per control input; up to four per audio input, summed (RD7, docs/p2/ROUTING.md)
+                for (int j = 0; j < i; ++j) CHECK (g2[j].to != g2[i].to);
+            CHECK (g2.cablesInto (g2[i].to) <= kMaxFanIn);
         }
     }
     CHECK (loadPatch ("radio.level_out|resonator.damp_cv_in|nan").depthInto (kResDampIn) == 1.0f);
@@ -676,9 +682,9 @@ void strikeNeutral()
         for (int i = 0; i < base::kNumParams; ++i) b.p[i] = silentRoom.p[i];
         b.p[kMix] = 1.0f;                                                 // resonators only, so the dimming is not masked by the dry signal
         base::Graph cabled, bare;
-        bare.connect (kRadioAudioOut, kResAudioIn);
-        cabled.connect (kRadioAudioOut, kResAudioIn);
-        cabled.connect (kRoomActivityOut, kResExciteIn);
+        bare.connect (base::kRadioAudioOut, base::kResAudioIn);                    // the frozen registry's own numbers
+        cabled.connect (base::kRadioAudioOut, base::kResAudioIn);
+        cabled.connect (base::kRoomActivityOut, base::kResExciteIn);
         Buf l1 (n), r1 (n), l2 (n), r2 (n);
         base::Engine e1, e2;
         e1.prepare (fs); e2.prepare (fs);
@@ -846,16 +852,16 @@ void coherentHandOff()   // AT-11
     {
         RoutingPlan p;
         const int v = k % 200;
-        for (int i = 0; i < kNumInputs; ++i) { p.source[i] = (int8_t) ((v + i) % 100); p.depth[i] = (float) (v + 3 * i) / 250.0f - 0.5f; }
+        for (int i = 0; i < kNumInputs; ++i) { p.source[i][0] = (int8_t) ((v + i) % 100); p.depth[i] = (float) (v + 3 * i) / 250.0f - 0.5f; }
         return p;
     };
     auto whole = [] (const RoutingPlan& p)
     {
-        const int low = p.source[0];                                         // v % 100: v is low or low + 100
+        const int low = p.source[0][0];                                         // v % 100: v is low or low + 100
         for (int v : { low, low + 100 })
         {
             bool ok = true;
-            for (int i = 0; i < kNumInputs; ++i) ok = ok && p.source[i] == (int8_t) ((v + i) % 100) && p.depth[i] == (float) (v + 3 * i) / 250.0f - 0.5f;
+            for (int i = 0; i < kNumInputs; ++i) ok = ok && p.source[i][0] == (int8_t) ((v + i) % 100) && p.depth[i] == (float) (v + 3 * i) / 250.0f - 0.5f;
             if (ok) return true;
         }
         return false;
@@ -943,7 +949,7 @@ void offCentreRegression()
                 b.mode = (base::Mode) mode;
                 Graph g;                                                  // no cable in STRIKE: that destination has its own tests
                 base::Graph bg;
-                for (auto cable : { std::pair<int, int> { kRadioAudioOut, kResAudioIn }, { kRadioLevelOut, kResDampIn }, { kRadioLevelOut, kResDriftIn } }) { g.connect (cable.first, cable.second); bg.connect (cable.first, cable.second); }
+                for (auto cable : { std::pair<int, int> { kRadioAudioOut, kResAudioIn }, { kRadioLevelOut, kResDampIn }, { kRadioLevelOut, kResDriftIn } }) { g.connect (cable.first, cable.second); bg.connect (base::findPort (ports[cable.first].id), base::findPort (ports[cable.second].id)); }
                 c.plan = RoutingPlan::fromGraph (g);
                 b.plan = base::RoutingPlan::fromGraph (bg);
                 const size_t n = (size_t) fs * 2 / 256 * 256;

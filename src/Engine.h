@@ -723,11 +723,11 @@ private:
 
         // ---- the patch: each input reads the output plugged into it, scaled by that cable's signed depth, or nothing.
         // The plan comes from another thread, so every index and depth is checked here.
+        // (KORUPT's three, LOCK, TRACKING and GLITCH, read 0 until its ports are built: docs/p2/ROUTING.md, section 10)
         const float cv[kNumCvOuts] = { radioLevel(), radioActivity(), clamp01 (c.room.level), clamp01 (c.room.activity), clamp01 (c.room.brightness) };
-        const int audioSource = c.plan.sourceOf (kResAudioIn);
-        srcT[0] = audioSource == kRadioAudioOut ? 1.0f : 0.0f;
-        srcT[1] = audioSource == kLocalAudioOut ? 1.0f : 0.0f;
-        for (int in = kResPitchIn; in < kNumPorts; ++in)
+        srcT[0] = c.plan.has (kResAudioIn, kRadioAudioOut) ? 1.0f : 0.0f;
+        srcT[1] = c.plan.has (kResAudioIn, kLocalAudioOut) ? 1.0f : 0.0f;
+        for (int in = kResPitchIn; in < kCvInputsEnd; ++in)
         {
             const int from = c.plan.sourceOf (in);
             const bool plugged = from >= kFirstCvOut && from < kFirstInput;

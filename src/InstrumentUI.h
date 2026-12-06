@@ -15,7 +15,20 @@ namespace wildband::ui
 // kRoom: the microphone (MIC, `room.*`); kSpace: ROOM, the filter, delay and reverb (`space.*`); kKorupt: KORUPT (`korupt.*`)
 inline const juce::Colour kOrange (0xffF59E0B), kRadio (0xff38BDF8), kRoom (0xff34D399), kSpace (0xffA78BFA), kLocal (0xff9CA3AF), kPanel (0xff1C1917), kBack (0xff0C0A09), kText (0xffE7E5E4),
                           kKorupt (0xffF43F5E), kLoop (0xffA3E635);
-inline juce::Colour moduleColour (int module) { return module == kModRadio ? kRadio : module == kModRoom ? kRoom : module == kModSpace ? kSpace : module == kModLocal ? kLocal : kOrange; }
+inline juce::Colour moduleColour (int module)
+{
+    switch (module)
+    {
+        case kModRadio: return kRadio;
+        case kModRoom: return kRoom;
+        case kModSpace: return kSpace;
+        case kModLocal: return kLocal;
+        case kModLoop: return kLoop;
+        case kModKorupt: return kKorupt;
+        case kModMixer: return kText;
+        default: return kOrange;      // the voice: the resonator, DISSOLVE, RINGS
+    }
+}
 
 // ---------------------------------------------------------------------------------------------------------------------
 struct Look final : juce::LookAndFeel_V4
@@ -479,8 +492,10 @@ struct LoopPanel final : juce::Component
     }
 };
 
-/** Outputs along the top, the resonator's and ROOM's inputs along the bottom, cables in between. Drag from an output to an input to
-    patch; drag a cable off its input to move it, or drop it in space to pull it out. All edits go through Graph. */
+/** Outputs along the top, inputs along the bottom, cables in between. Drag from an output to an input to patch: on a taken
+    input the new cable replaces what is in it, and with Shift held it is one more, summed (an audio input takes four,
+    RD7). Drag a cable off its input to move it, or drop it in space to pull it out. All edits go through Graph.
+    P2's sockets in one row each, labels on two lines: a prototype until the patch field is enlarged (docs/p2/ROUTING.md, section 10) */
 struct PatchBay final : juce::Component, juce::SettableTooltipClient
 {
     Graph graph = Graph::defaultPatch();
@@ -490,15 +505,37 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
     std::function<void (const juce::String&)> onMessage;
     std::function<float (int port)> valueOf;      // live 0..1 value of an output port
 
+    static constexpr float kRing = 22.0f;
+    /** The sockets along each row, module by module in the voice's order (not the registry's, which puts every control
+        output after every audio output) */
+    static constexpr int kRow[kNumPorts] = {
+        kRadioAudioOut, kRadioLevelOut, kRadioActivityOut, kLocalAudioOut, kRoomAudioOut, kRoomLevelOut, kRoomActivityOut, kRoomBrightnessOut,
+        kResAudioOut, kLoopAudioOut, kKoruptMixedOut, kKoruptSquareOut, kKoruptOscillatorOut, kKoruptSubharmonicOut, kKoruptLockOut, kKoruptTrackingOut,
+        kKoruptGlitchOut, kDissolveAudioOut, kRingsOddOut, kRingsEvenOut, kRingsAudioOut, kFilterAudioOut, kDelayAudioOut, kReverbAudioOut, kMixerMixOut,
+        kResAudioIn, kResPitchIn, kResShapeIn, kResDampIn, kResExciteIn, kResDriftIn, kResFeedbackIn, kLoopAudioIn, kKoruptAudioIn, kDissolveAudioIn,
+        kRingsAudioIn, kFilterAudioIn, kSpaceCutoffIn, kSpaceResonanceIn, kDelayAudioIn, kSpaceTimeIn, kSpaceRepeatsIn, kSpaceAgeIn, kSpaceDelayIn,
+        kReverbAudioIn, kSpaceSizeIn, kSpaceDecayIn, kSpaceReverbIn, kMixerIn1, kMixerIn2, kMixerIn3, kMixerIn4 };
+    static constexpr bool everySocketOnce() noexcept
+    {
+        for (int port = 0; port < kNumPorts; ++port)
+        {
+            int n = 0;
+            for (int i = 0; i < kNumPorts; ++i) n += kRow[i] == port && (i < kFirstInput) == (port < kFirstInput);
+            if (n != 1) return false;
+        }
+        return true;
+    }
+    static int placeOf (int port) noexcept { for (int i = 0; i < kNumPorts; ++i) if (kRow[i] == port) return i; return 0; }
     juce::Point<float> socket (int port) const
     {
         const bool out = port < kFirstInput;
-        const int index = out ? port : port - kFirstInput, count = out ? kFirstInput : kNumInputs;
-        return { (float) getWidth() * ((float) index + 0.5f) / (float) count, out ? 52.0f : (float) getHeight() - 44.0f };
+        const int at = placeOf (port), index = out ? at : at - kFirstInput, count = out ? kFirstInput : kNumInputs;
+        return { (float) getWidth() * ((float) index + 0.5f) / (float) count, out ? 50.0f : (float) getHeight() - 50.0f };
     }
     int socketAt (juce::Point<float> p) const
     {
-        for (int i = 0; i < kNumPorts; ++i) if (socket (i).getDistanceFrom (p) < 22.0f) return i;
+        const float reach = std::min (22.0f, 0.5f * (float) getWidth() / (float) kNumInputs);
+        for (int i = 0; i < kNumPorts; ++i) if (socket (i).getDistanceFrom (p) < reach) return i;
         return -1;
     }
     /** Where a cable's signed amount is drawn, if it is: on the selected control cable, and on any not at the default. */
@@ -542,9 +579,9 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
     {
         g.setColour (kPanel);
         g.fillRoundedRectangle (getLocalBounds().toFloat(), 6.0f);
-        g.setFont (11.0f);
-        for (int i = 0; i < kNumPorts; ++i)
+        for (int at = 0; at < kNumPorts; ++at)
         {
+            const int i = kRow[at];
             const auto& spec = ports[i];
             const auto p = socket (i);
             const auto colour = moduleColour (spec.module);
@@ -553,20 +590,26 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
             if (dragFrom >= 0 && ! out) verdict = graph.check (dragFrom, i);
             const bool offered = dragFrom >= 0 && ! out && (verdict == ConnectError::None || verdict == ConnectError::FanIn);
             const float dim = (dragFrom >= 0 && ! out && ! offered) || (roomNeutral && spec.module == kModRoom) ? 0.25f : 1.0f;
-            const auto ring = juce::Rectangle<float> (26.0f, 26.0f).withCentre (p);
+            const auto ring = juce::Rectangle<float> (kRing, kRing).withCentre (p);
             if (out) { g.setColour (colour.withAlpha (0.15f + 0.6f * valueOf (i))); spec.type == PortType::Audio ? g.fillRect (ring.expanded (4.0f)) : g.fillEllipse (ring.expanded (4.0f)); }
             g.setColour (kBack);
             spec.type == PortType::Audio ? g.fillRect (ring) : g.fillEllipse (ring);                   // audio sockets are square, control round
             g.setColour ((offered ? juce::Colours::white : colour).withAlpha (dim));
             spec.type == PortType::Audio ? g.drawRect (ring, offered && i == hover ? 4.0f : 2.0f) : g.drawEllipse (ring, offered && i == hover ? 4.0f : 2.0f);
             g.setColour (kText.withAlpha (dim));
-            g.drawText (spec.label, juce::Rectangle<float> (80.0f, 14.0f).withCentre ({ p.x, out ? p.y - 24.0f : p.y + 24.0f }), juce::Justification::centred);
-            if (i == 0 || ports[i - 1].module != spec.module)
+            g.setFont (10.0f);
+            const float line = (at % 2 == 0 ? 0.0f : 11.0f) * (out ? -1.0f : 1.0f);         // neighbours' labels on two lines
+            g.drawText (spec.label, juce::Rectangle<float> (64.0f, 11.0f).withCentre ({ p.x, (out ? p.y - 20.0f : p.y + 20.0f) + line }), juce::Justification::centred);
+            if (at == 0 || at == kFirstInput || ports[kRow[at - 1]].module != spec.module)
             {
                 g.setColour (colour);
+                g.setFont (11.0f);
                 const bool neutral = roomNeutral && spec.module == kModRoom;
+                int next = at + 1;                                                   // the name stays within its module's sockets
+                while (next < (out ? kFirstInput : kNumPorts) && ports[kRow[next]].module == spec.module) ++next;
+                const float end = next < (out ? kFirstInput : kNumPorts) ? socket (kRow[next]).x - 12.0f : (float) getWidth();
                 g.drawText (neutral ? juce::String ("MIC: not in the plug-in, neutral") : juce::String (moduleNames[spec.module]),
-                            juce::Rectangle<float> (neutral ? 300.0f : 120.0f, 14.0f).withPosition (p.x - 14.0f, out ? 4.0f : (float) getHeight() - 16.0f), juce::Justification::left);
+                            juce::Rectangle<float> (end - (p.x - 10.0f), 12.0f).withPosition (p.x - 10.0f, out ? 1.0f : (float) getHeight() - 13.0f), juce::Justification::left, true);
             }
         }
         for (int i = 0; i < graph.size(); ++i)
@@ -637,10 +680,12 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
         if (const int to = socketAt (e.position); to >= 0 && to != dragFrom)
         {
             auto error = graph.check (dragFrom, to);
-            if (error == ConnectError::FanIn)                                  // the input is taken: the new cable replaces the old one
+            const bool sum = e.mods.isShiftDown() && ports[to].type == PortType::Audio;
+            if (! sum && to >= kFirstInput && graph.cableInto (to) >= 0)     // the input is taken: the new cable replaces what is in it
             {
-                graph.disconnect (graph.cableInto (to), to);
-                error = graph.check (dragFrom, to);
+                Graph trial = graph;
+                for (int from; (from = trial.cableInto (to)) >= 0;) trial.disconnect (from, to);
+                if ((error = trial.check (dragFrom, to)) == ConnectError::None) graph = trial;
             }
             if (error == ConnectError::None) graph.connect (dragFrom, to, dragDepth);
             if (onMessage) onMessage (error == ConnectError::None ? juce::String (ports[dragFrom].id) + " -> " + ports[to].id : juce::String ("Not patched: ") + describe (error));
@@ -659,5 +704,7 @@ private:
     float dragDepth = 1.0f;
     juce::Point<float> dragAt, pressAt;
 };
+
+static_assert (PatchBay::everySocketOnce(), "every socket once, in its row");
 
 } // namespace wildband::ui

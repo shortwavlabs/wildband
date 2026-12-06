@@ -76,6 +76,22 @@ The test is optional because it needs the private repository; WILDBAND builds wi
 | A cable dropped on an occupied input | Rejected (`FanIn`) | The UI pulls the old cable (a validated disconnect) and plugs the new one | Performance gesture; the `Graph` rule itself is unchanged |
 | UI | Three.js WebView, Blender GLB rack | Native JUCE component, drawn sockets and cables | Small and immediate; no WebView in the audio app |
 
+## P2's routing: where WILDBAND's rules depart (2026-12-06)
+
+P2's modular routing ([ROUTING.md](../p2/ROUTING.md), section 4 and amendment A1) makes `Graph`'s rules WILDBAND's own. They are no longer TALORA's rule for rule, and the table above describes P0 and P1.
+
+| Topic | P0 and P1 (as TALORA) | P2 | Reason |
+|---|---|---|---|
+| Cables into one input | One | **Audio: up to four, summed** (RD7); control: one | Summing without the mixer, for parallel paths |
+| What a cable may not join | The same module | **The same processor**: ROOM's filter, delay and reverb are three | ROOM's three processors are patchable apart (RD15) |
+| Cycles | Not needed: no module had both inputs and outputs | **Refused, except through LOOP's input**, counted over processors and audio cables. Control cables close no loop | LOOP is the one declared feedback point, read a sample late (RD8) |
+| Normals | None: the default patch is real cables | **Each new input has one,** resolved in the plan and suspended where it would close a loop. The P1 cables stay real | So that, with no cable, the instrument is P1's (RT-01), and a saved patch loads as it was (A1) |
+| Capacity | 16 cables | **64** (the most a patch can hold is 63) | The registry has 52 ports |
+| A cable dropped on an occupied input | The UI replaces it | **The same; with Shift it is summed** into an audio input | The P1 gesture is kept |
+| The plan | One source per input | **WILDBAND's own steps, their order and LOOP's late edges** | |
+
+**The parity test** (`tests/TaloraParity.cpp`) still compares the two graphs. Where either verdict is one of the two departed rules (a processor, a loop), it counts a departure, not a disagreement. **It has not been run since this change:** it needs TALORA on disk.
+
 ## The patch bay in the prototype
 
 Outputs: `radio.audio_out`, `local.audio_out`, `radio.level_out`, `radio.activity_out`, `room.level_out`,
