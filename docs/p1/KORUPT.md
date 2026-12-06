@@ -554,3 +554,10 @@ After the decision above:
 - **RP-21:** every failure stays recorded, with unchanged thresholds and qualification requirements.
 - **Kept, with their evidence:** both sealed candidates, `auditions/p1-korupt` and `auditions/p1-korupt-2`.
 - **Next: LOOP.** It is not blocked on the deferred P2 decisions or on pending host qualification; those requirements stay open.
+
+## 12. The owner's confirmation (2026-12-06, in LOOP's audition)
+
+The owner auditioned `auditions/p1-loop`, which plays KORUPT as `auditions/p1-korupt-2` does.
+- **KORUPT works as expected; its musical acceptance is confirmed.** KORUPT is accepted.
+- **The patch bay** (a finding about the whole instrument): its hardcoded audio routing prevents meaningful independent audition of the modules and of their interactions. P2's modular audio routing is brought forward, with KORUPT's four outputs exposed independently (KP-1), KORUPT receiving processed audio (KQ-11's broader scope, KP-2) and the gain-staging investigation (§11) run through the new routing. That work is registered and tracked on its own branch and draft pull request, not here.
+- **Unchanged:** both sealed candidates, the algorithms and VINTAGE, the deferred P2 decisions (§11), and every RP-21 failure, with its thresholds.
