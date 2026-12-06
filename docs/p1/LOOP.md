@@ -224,6 +224,9 @@ It has its own DSP boundary (roadmap, 2026-12-04): its own state, controls, proc
 | LD6 | PANIC | **Not a question: registered by the owner** ([PANIC-INSTRUMENT.md](PANIC-INSTRUMENT.md), IR8, 2026-12-03). PANIC stops playback and keeps the capture; PLAY brings it back. *(The first version of this registration, 1957bfc, had PANIC empty the loop; it was corrected here before any code, against IR8.)* |
 | LD7 | Retune during a capture | **Stops it** (L0's first-prototype rule) |
 | LD8 | The host's reset (an AU Reset, a VST3 `setProcessing (false)`) and a re-prepare at the same rate | **Keep the loop as it is.** Emptying it would erase a loop whenever a host resets, possibly at the transport's start, so a loop could not be carried into a recording ("kept by recording it in real time in the host"). A rate change still empties it |
+| LD9 | A restore on an instance that is running (a preset or session recalled in the host, a state set while playing): does the loop empty, or keep playing? *(Added 2026-12-05, while building LI-06.)* | **It empties.** "A restore gives EMPTY" (LP-13) is read as any restore, so a recalled state never carries a loop it did not make. The other reading keeps a playing loop through a preset change in performance |
+| LD10 | The editor's size *(added 2026-12-05, LI-07)* | **980 × 926, 88 higher than before**, with LOOP's panel above KORUPT's, as in the signal; the standalone's window likewise (at least 886 high). P2's interface may arrange the modules differently |
+| LD11 | Whether a host resets the plug-in at the transport's start or stop *(added 2026-12-05; host qualification is pending and does not block LOOP)* | **Not observed yet.** LD8 keeps the loop through a reset either way; the audition guide asks for it to be checked in Logic and Live |
 
 ## 6. Order of work, resources and licence
 
@@ -356,3 +359,67 @@ So LOOP raises two of RP-21's maximum reachable drives:
 - Each of the 18 worker threads holds at most one LOOP at a time: two LOOPs one after the other in LQ-11, one engine in LQ-12.
 - So LOOP adds at most 221 MB at 192 kHz, on a machine with 128 GB.
 - The whole process's peak is measured in the run. The levels survey's peak footprint was 284 MB.
+
+### RP-21 with LOOP, LQ-11 and LQ-12: the results (2026-12-06)
+
+Evidence: [loop-rp21.txt](evidence/loop-rp21.txt), every line. Built from `63aa248`, a clean tree (no product or test code changed since the harness, `72e9e4a`): `wildband_rings_tests --rp21-loop`, 44 minutes elapsed, 11.5 hours of CPU, under the registered stop (5342 s and 85 268 s). The pilot at 44.1 kHz ran before it, 11 minutes (not a result). Thresholds as registered. **410 checks, 47 fail.**
+
+| Part | Lines | Fail | What fails, or the worst |
+|---|---|---|---|
+| The method, M1 to M5 and M7 (LOOP not used) | 13 | 1 | M4, connected at hold: −123.4 and −104.4 dB. The 13 lines are the same, line for line, as KORUPT's run's; the case and figures are on record ([RP-21-INVESTIGATION.md](RP-21-INVESTIGATION.md), "M4"). Not LOOP's |
+| M1 for LOOP, and LQ-11(b)'s null controls | 13 | 0 | LOOP alone twice at both drives; the engine with LOOP's knobs at 1 played twice, ROOM and KORUPT off and then on: the difference at the floor. The cubic put back: 0 of 45 612 000 samples differ. The reference at ×1 and ×−1 through the seam, four rates: at the floor |
+| **LQ-11(a)**, LOOP alone, fed Rings' converted output | 24, the premise and M4 | **9** | Default drive: 12 of 12 pass, worst −115.7 (onset, 88.2 kHz). **Maximum (knobs at 1, SCAN 0.25): fails at 44.1, 88.2 and 96 kHz in all three windows** (below); 192 kHz passes (worst −97.5). The premise: 0 of 6 427 809 792 differ. M4 on the worst case passes (−66.9 and −66.7) |
+| **LQ-11(b)**, LOOP's varispeed against a band-limited read | 40 | **32** | Every line but ×2 and ×−2 at 96 and 192 kHz (below) |
+| **LQ-12**, connected, ROOM and KORUPT off | 120, 24 sustained and held, 2 premises | **1** | Connected: default −101.3 (limit −90); maximum −87.3 (limit −80; as played, DISSOLVE 0, silence first, 44.1 kHz). **Sustained, 44.1 kHz, maximum: −72.4 dB, 1 of 54 cases** (below). The other sustained lines pass (worst −92.2); held 30 s, worst −107.2 |
+| **LQ-12**, connected, ROOM and KORUPT on | 120, 2 premises | 0 | Default −104.5; maximum −85.9 (output onset, hits and cables, DISSOLVE 4, 96 kHz) |
+| LQ-12's premises, in the two rows above | 4 | 0 | Rings' own output identical in each run and its reference: **0 differing of 31 176** (off) and **of 30 720** (on). LOOP playing at the end of every run: 70 032 of 70 032 and 69 120 of 69 120 |
+| **LQ-12**, the output clip alone at 10.4 dBFS RMS | 24 | 0 | 44.1 kHz, maximum: onset −80.6 and output onset −80.4: **0.4 dB in hand** |
+| **LQ-12**, the output clip alone at 16.5 dBFS RMS | 24 | **2** | 44.1 kHz, maximum: **onset −77.4** (5 of 6144 cases) and **output onset −75.5** (4 of 6144). Silence first passes at −80.9; the other rates pass |
+| M4 on LQ-12's worst connected case | 2 | **2** | Both passes chose DISSOLVE 4, as played, 44.1 kHz, maximum. **Off: −98.8 and −114.4 dB**, both under the limit and 15.6 dB apart. **On: −86.3 and −88.1**, both under the limit and 1.8 dB apart. The criterion is within 1 dB, or both 30 under |
+
+**LQ-11(a) at the maximum, cases failing of 6144 (worst, dB):**
+
+| Rate | Silence first | Onset | Output onset |
+|---|---|---|---|
+| 44.1 kHz | 4 (−66.9) | 4 (−68.1) | 4 (−67.1) |
+| 88.2 kHz | 94 (−71.4) | 88 (−74.4) | 94 (−71.2) |
+| 96 kHz | 76 (−72.6) | 70 (−75.8) | 75 (−72.5) |
+| 192 kHz | 0 (−97.7) | 0 (−98.2) | 0 (−97.5) |
+
+The worst case at 44.1 kHz is one setting: modal, note 72, impulses. At 88.2 and 96 kHz the worst cases are string settings on pink noise that RP-21 classes as near-silent. At the default drive LOOP plays the captured frames exactly (the premise), so it carries Rings' products unchanged, as stated before the run, and every line passes. That the failures at the maximum come from the grains' speed-up (×2 to ×4) folding the converter's products above the measured band into it, more at 88.2 and 96 kHz than at 44.1 and 192, is **inferred, not checked**.
+
+**LQ-11(b), the worst of 4 cases per line (two fixtures, two channels), dB:**
+
+| | 44.1 kHz | 48 kHz | 96 kHz | 192 kHz |
+|---|---|---|---|---|
+| The plain loop at ×2 (limit −90), sustain and onset | −12.7, −13.0 | −14.2, −15.1 | pass: −136.7, −136.7 | pass: −136.5, −136.7 |
+| At ×−2 | −13.1, −12.6 | −15.1, −14.0 | pass: −136.7, −136.7 | pass: −136.7, −136.5 |
+| At ×0.5 | −24.5, −23.9 | −26.3, −26.3 | −50.9, −50.6 | −73.8, −73.8 |
+| At ×0.2516 | −23.7, −22.7 | −25.5, −25.1 | −49.8, −49.0 | −72.8, −72.7 |
+| The grains at DENSITY 1, SIZE 0.5 (limit −80), sustain | −17.8 | −21.2 | −50.8 | −73.0 (2 of 4 cases) |
+| LOOP's knobs at 1 (limit −80), sustain | −5.3 | −6.7 | −49.0 | −73.8 |
+
+- **Stated before the run:** LQ-11(b) fails at every speed except ±1, and on the grains. **It was wrong for ×2 and ×−2 at 96 and 192 kHz, which pass.**
+  - At ×±2 the plain loop reads every other frame, where the cubic returns the sample itself. So its difference from the reference is what the reference's low-pass at a quarter of the rate removes: the fixture's content above that, folded.
+  - The fixture reaches 17.6 kHz at 44.1 kHz and 18 kHz at 48, above a quarter of the rate (11.0 and 12.0). At 96 and 192 kHz it stops at 18 kHz, below 24 and 48.
+  - This explanation is **inferred from the arithmetic** and fits the pattern; it was not checked apart. At ×±2 the difference is aliasing.
+- **At ×0.5, ×0.2516 and in the grains,** the reads fall between frames. The difference falls as the rate rises: about −25 dB at 44.1 and 48 kHz, −50 at 96, −73 at 192. It holds the cubic's in-band error as well as its images, and is **not, by itself, evidence of aliasing** (as registered).
+
+**Beside the records without LOOP** (context, not a control: other revisions, and LOOP changes what drives the resonator):
+- **The sustained failure is the case that fails on record without LOOP or KORUPT:** modal, note 78, shape 0.22, tone 0.77, feedback 1.00, drift 0.96, tuner static. On record it gives −74.6 dB, 1 of 108 ([rp21-gate-amended.txt](evidence/rp21-gate-amended.txt), a larger set). With LOOP playing it gives −72.4, 1 of 54: 2.2 dB higher. With KORUPT on, in KORUPT's run, the line passed. That failure stands; LOOP does not change its verdict.
+- **The output clip is measured alone; LOOP sets only its level.**
+  - The 16.5 line is KORUPT's 16.4 line, 0.1 dB louder, and it fails the same way: −77.4 and −75.5 here, against −77.5 and −75.5 there.
+  - On record without either, the clip fails at 11.7 dBFS RMS by one case in each of the same two windows.
+  - Of the settings surveyed, 16.5 is reached only as played, DISSOLVE alone, with KORUPT's knobs at 1 and LOOP at its defaults. With LOOP alone at its knobs at 1, the most is 13.3.
+- **M4 on the worst connected case, KORUPT's run:** ROOM on −86.4 and −87.7 (failed, 1.3 dB apart); ROOM off −98.9 and −98.9 (passed). Here the case with ROOM and KORUPT off gives −114.4 with 1 s of silence, against −98.8 with ½ s: **observed, not explained.** Both figures are under the limit, so the verdict against the limit does not change; the registered criterion does not hold.
+
+**Memory.** The whole process's peak footprint was 8 787 386 072 bytes (8.8 GB), with 18 threads. The registered bound, 221 MB at 192 kHz, is LOOP's own buffers. LOOP's share was not measured apart, so this figure neither confirms the bound nor contradicts it.
+
+**What this means, for the owner.**
+- **LQ-12, what the candidate plays (LOOP on the excitation, before KORUPT and the resonator):**
+  - Every connected line passes, in both passes (240 lines), and every held line.
+  - The premise holds in every case with a converter, and LOOP is playing at the end of every run.
+  - **Five lines fail:** the sustained case that already fails on record without LOOP; the output clip at 16.5 dBFS RMS in two onset windows (the clip's own failure, at a level LOOP raises by 0.1 dB); and M4 on the worst connected case, in both passes.
+- **LQ-11(a): LOOP alone after the resonator, which only P2 can patch.** At its defaults it passes everywhere. At its maximum it fails 9 lines at 44.1, 88.2 and 96 kHz, worst −66.9 dB.
+- **LQ-11(b) fails 32 of 40 lines.** The cubic read is not band-limited. Away from whole frames, and at ×±2 at 44.1 and 48 kHz, it differs from a band-limited read by −5 to −74 dB.
+- **The decision.** Whether these failures are deferred to P2, or answered by a band-limited varispeed (a design change), is the owner's decision. Nothing is reclassified, and no threshold changed.

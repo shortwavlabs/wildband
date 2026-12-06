@@ -161,7 +161,7 @@ Open, for P2: whether LOCK, TRACKING and GLITCH need more smoothing for use as C
 
 The port of Tapestry's DSP ([LOOP.md](p1/LOOP.md)): an independent module with its own stereo input and output. For its audition it sits in a fixed, provisional place, the excitation after the cable and before KORUPT (LD3), with **no sockets**. Its captured audio, splices and state are never saved; a restore gives EMPTY.
 
-**Parameters** (host parameters, appended after KORUPT's with version hint 5; their defaults are also their migration defaults; smoothed as KORUPT's; no modulation inputs until P2):
+**Parameters** (host parameters, appended after KORUPT's with version hint 5; their defaults are also their migration defaults; smoothed as KORUPT's; no modulation inputs until P2). They are the 26th to the 30th host parameters in both formats; the first 25 are unchanged (LI-05). In the AU, JUCE orders them LOOP DENSITY, LOOP SCAN, LOOP SIZE, LOOP LEVEL, LOOP SPEED. That order is frozen from the first LOOP build, as ROOM's and KORUPT's are, since Logic addresses AU parameters by index:
 
 | ID | Range, default | Meaning |
 |---|---|---|
@@ -171,7 +171,7 @@ The port of Tapestry's DSP ([LOOP.md](p1/LOOP.md)): an independent module with i
 | `loop.density` | 0–1, 0.3 | The grains' overlap, voices, panning and random pitch, as written |
 | `loop.scan` | 0–1, 0 | Where the grains read: x × (the splice − the grain) |
 
-**Actions** (not parameters: not automated, never saved; MIDI-learnable, saved by name): CAPTURE, PLAY, MARK, NEXT, CLEAR. CAPTURE's arming is never a modulation destination.
+**Actions** (not parameters: not automated, never saved; MIDI-learnable, saved by name): CAPTURE, PLAY, MARK, NEXT, CLEAR, as `loop.capture`, `loop.play`, `loop.mark`, `loop.next` and `loop.clear` (LI-08). CAPTURE's arming is never a modulation destination.
 
 **P2's ports:**
 
