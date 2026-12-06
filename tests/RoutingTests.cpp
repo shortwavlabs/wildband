@@ -927,7 +927,8 @@ static void feedback()
 // the radio fixture is not stationary, so a window elsewhere in time would not be the same signal. Every render has
 // the same plan while LOOP captures, so that all play the same loop.
 // Not met as written (ROUTING.md A12): the bounds are measured and reported, as --cost is, until the owner decides.
-// Asserted: nothing non-finite, and the control, that each input has a change that alters the output.
+// Asserted: nothing non-finite; the control, that each input has a change that alters the output; and, as a regression
+// guard, the sine's steps, which meet the bound.
 static void repatching()
 {
     std::printf ("RT-08 live repatching at each audio input (A12: the bounds reported, not yet met)\n");
@@ -1019,6 +1020,8 @@ static void repatching()
         std::printf ("  report  RT-08 with %s: worst step %.2f x the steady signal's (%s), worst envelope %+.2f dB (%s); "
                      "%d of %d changes' sides above 1.1 x, %d above +0.5 dB\n",
                      what.c_str(), worstStep, worstStepAt.c_str(), worstDb, worstDbAt.c_str(), clicks, 2 * changes, jumps);
+        if (radio == &sine)      // a regression guard, not RT-08 met (A12): the sine's steps meet the bound, and an instant switch does not (1.68 x)
+            check (clicks == 0, "RT-08 guard with a 1 kHz sine: no change's step above 1.1 x the steady signal's (" + std::to_string (clicks) + " sides)");
         check (broken == 0, "RT-08 with " + what + ": " + std::to_string (changes) + " changes at 12 audio inputs, nothing non-finite");
         check (vacuous.empty(), "RT-08 control with " + what + ": at each input a change alters the output" + (vacuous.empty() ? "" : " (not: " + vacuous + ")"));
     }
