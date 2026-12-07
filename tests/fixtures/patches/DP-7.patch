@@ -1,3 +1,5 @@
 # DP-7: LOOP -> KORUPT -> ROOM -> mixer (docs/p2/ROUTING.md, section 7). The cables are added to the default patch; anything not named is at its default.
 cables=loop.audio_out|korupt.audio_in;korupt.mixed_out|space.delay_in;space.reverb_out|mixer.in_2
 mixer.mute_1=1
+korupt=1
+korupt.voice=0

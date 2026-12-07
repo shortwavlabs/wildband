@@ -1243,6 +1243,7 @@ void routingCompat (juce::AudioPluginFormatManager& fm, const juce::String& form
     const Graph cables = loadPatch ("radio.audio_out|korupt.audio_in;radio.audio_out|dissolve.audio_in;radio.audio_out|space.filter_in;radio.audio_out|loop.audio_in;"
                                     "korupt.mixed_out|mixer.in_2;dissolve.audio_out|mixer.in_3;loop.audio_out|mixer.in_4;space.reverb_out|mixer.in_4");
     for (int i = 0; i < cables.size(); ++i) dp8.connect (cables[i].from, cables[i].to);
+    dp8.setNormal (kDelayAudioIn, false);      // A42: a disconnected normal, `off|`, which no older build has a port for
     const juce::String patch (savePatch (dp8, true)), p1 (savePatch (Graph::defaultPatch(), true));
     float mx[kNumMixerParams];
     for (int i = 0; i < kNumMixerParams; ++i) mx[i] = mixerParamDefaults[i];
@@ -1252,30 +1253,31 @@ void routingCompat (juce::AudioPluginFormatManager& fm, const juce::String& form
     x->setAttribute ("model", 1);
     x->setAttribute ("korupt", 1);
     x->setAttribute ("loop.voice", 0);
+    x->setAttribute ("korupt.voice", 0);
     x->setAttribute (loopParamIds[1], 0.7);
     for (int i = 0; i < kNumMixerParams; ++i) x->setAttribute (mixerParamIds[i], (double) mx[i]);
     const auto in = withState (format, s0, *x);
     n->setStateInformation (in.getData(), (int) in.getSize());
     n->getStateInformation (s1);
     const auto nx = stateOf (format, s1);
-    bool written = nx != nullptr && nx->getStringAttribute ("patch") == patch && nx->getIntAttribute ("korupt") == 1 && nx->getStringAttribute ("loop.voice") == "0"
+    bool written = nx != nullptr && nx->getStringAttribute ("patch") == patch && nx->getIntAttribute ("korupt") == 1 && nx->getStringAttribute ("loop.voice") == "0" && nx->getStringAttribute ("korupt.voice") == "0"
                    && std::abs (nx->getDoubleAttribute ("tone") - 0.8) < 1.0e-4 && nx->getIntAttribute ("model") == 1 && std::abs (nx->getDoubleAttribute (loopParamIds[1]) - 0.7) < 1.0e-4;
     for (int i = 0; written && i < kNumMixerParams; ++i) written = std::abs (nx->getDoubleAttribute (mixerParamIds[i], -1.0) - mx[i]) < 1.0e-4;
-    check (written, rt + " control: the newer build writes it all back (DP-8's cables; LEVEL 2 0.6, PAN 3 0.3, MUTE 1 on; LOOP IN VOICE off; TONE 0.8, MODEL 1, KORUPT on, a LOOP knob 0.7)");
+    check (written, rt + " control: the newer build writes it all back (DP-8's cables, DELAY's normal disconnected; LEVEL 2 0.6, PAN 3 0.3, MUTE 1 on; LOOP and KORUPT IN VOICE off; TONE 0.8, MODEL 1, KORUPT on, a LOOP knob 0.7)");
     if (nx == nullptr) return;
     const auto toOlder = format == "VST3" ? s1 : withState (format, o0, *nx);
     o->setStateInformation (toOlder.getData(), (int) toOlder.getSize());      // the P2 project, opened by the rollback target
     o->getStateInformation (s2);
     const auto ox = stateOf (format, s2);
     if (ox == nullptr) { check (false, rt + " the older build writes a state back"); return; }
-    check (ox->getStringAttribute ("patch") == p1, rt + " the older build drops DP-8's cables and keeps the default patch's (" + ox->getStringAttribute ("patch") + ")");
+    check (ox->getStringAttribute ("patch") == p1, rt + " the older build drops DP-8's cables and the disconnected normal, and keeps the default patch's (" + ox->getStringAttribute ("patch") + ")");
     check (std::abs (ox->getDoubleAttribute ("tone") - 0.8) < 1.0e-4 && ox->getIntAttribute ("model") == 1
                && (knows >= 1 ? ox->getIntAttribute ("korupt", -1) == 1 : ! ox->hasAttribute ("korupt"))
                && (knows >= 2 ? std::abs (ox->getDoubleAttribute (loopParamIds[1], -1.0) - 0.7) < 1.0e-4 : ! ox->hasAttribute (loopParamIds[1])),
            rt + " and keeps TONE 0.8, MODEL 1" + (knows >= 2 ? ", KORUPT on and the LOOP knob" : knows == 1 ? ", KORUPT on; it has no LOOP and drops it (LI-09)" : "; it has neither KORUPT nor LOOP and drops both (KR-13, LI-09)"));
-    bool dropped = ! ox->hasAttribute ("loop.voice");
+    bool dropped = ! ox->hasAttribute ("loop.voice") && ! ox->hasAttribute ("korupt.voice");
     for (int i = 0; i < kNumMixerParams; ++i) dropped = dropped && ! ox->hasAttribute (mixerParamIds[i]);
-    check (dropped, rt + " it drops the mixer and LOOP IN VOICE: none of them in the state it writes");
+    check (dropped, rt + " it drops the mixer and LOOP's and KORUPT's IN VOICE: none of them in the state it writes");
     o->prepareToPlay (48000.0, 512);
     juce::AudioBuffer<float> buffer (2, 512);
     juce::MidiBuffer midi;
@@ -1295,9 +1297,9 @@ void routingCompat (juce::AudioPluginFormatManager& fm, const juce::String& form
     n->setStateInformation (toNewer.getData(), (int) toNewer.getSize());      // rolled forward again
     n->getStateInformation (s3);
     const auto fx = stateOf (format, s3);
-    bool defaults = fx != nullptr && fx->getStringAttribute ("loop.voice") == "1" && fx->getStringAttribute ("patch") == p1 && fx->getIntAttribute ("korupt", -1) == (knows >= 1 ? 1 : 0);
+    bool defaults = fx != nullptr && fx->getStringAttribute ("loop.voice") == "1" && fx->getStringAttribute ("korupt.voice") == "1" && fx->getStringAttribute ("patch") == p1 && fx->getIntAttribute ("korupt", -1) == (knows >= 1 ? 1 : 0);
     for (int i = 0; defaults && i < kNumMixerParams; ++i) defaults = std::abs (fx->getDoubleAttribute (mixerParamIds[i], -1.0) - mixerParamDefaults[i]) < 1.0e-4;
-    check (defaults, rt + " rolled forward: the newer build finds the mixer's defaults and LOOP in the voice, the default patch, and KORUPT " + (knows >= 1 ? "on" : "off (lost with the older build's save)"));
+    check (defaults, rt + " rolled forward: the newer build finds the mixer's defaults, LOOP and KORUPT in the voice, the default patch (every normal connected), and KORUPT " + (knows >= 1 ? "on" : "off (lost with the older build's save)"));
 }
 /** RT-10 (docs/p2/ROUTING.md): a state p1-loop wrote itself (TONE 0.8, MODEL 1, KORUPT on, LOOP's SPEED 0.7), opened by the
     newer build, plays as p1-loop plays it (RT-01): both render 3 s at 48 kHz from it, the test input in the radio's place, and

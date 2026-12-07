@@ -80,6 +80,8 @@ public:
     std::atomic<bool> loopEmpty { false };
     // LOOP's IN VOICE (docs/p2/ROUTING.md, section 3): saved configuration, on in a new or migrated instrument (Controls::loopVoice)
     std::atomic<int> loopVoice { 1 };
+    // KORUPT's IN VOICE (docs/p2/ROUTING.md, section 12, S1): saved configuration, on in a new or migrated instrument (Controls::koruptVoice)
+    std::atomic<int> koruptVoice { 1 };
     // The mixer (section 5): each channel's LEVEL and PAN, knobs, and MUTE (0 or 1), saved; PANIC leaves them (IR5)
     std::array<std::atomic<float>, kNumMixerParams> mixer;
     // Station navigation can be mapped too. Targets from kNumParams up to kSpaceTarget are actions, not knobs: PREVIOUS,
@@ -187,6 +189,7 @@ public:
         c.spaceClear = spaceClear.load (std::memory_order_relaxed);
         c.korupt = koruptOn.load (std::memory_order_relaxed);
         c.loopVoice = loopVoice.load (std::memory_order_relaxed) == 0 ? 0 : 1;
+        c.koruptVoice = koruptVoice.load (std::memory_order_relaxed) == 0 ? 0 : 1;
         for (int i = 0; i < kNumMixerParams; ++i) c.mx[(size_t) i] = mixer[(size_t) i].load (std::memory_order_relaxed);
         for (int i = 0; i < kNumKoruptParams; ++i) c.kp[(size_t) i] = korupt[(size_t) i].load (std::memory_order_relaxed);
         for (int i = 0; i < kNumKoruptChoices; ++i) c.kc[(size_t) i] = koruptChoices[(size_t) i].load (std::memory_order_relaxed);

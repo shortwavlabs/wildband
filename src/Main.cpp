@@ -133,6 +133,7 @@ public:
             k.onDragStart = [this, i] { if (learn.getToggleState()) instrument.learnTarget = Instrument::kKoruptTarget + i; };
         }
         korupt.on.onClick = [this] { instrument.koruptOn = korupt.on.getToggleState() ? 1 : 0; settingsDirty = true; korupt.repaint(); };
+        korupt.inVoice.onClick = [this] { instrument.koruptVoice = korupt.inVoice.getToggleState() ? 1 : 0; settingsDirty = true; };
         korupt.original.onClick = [this] { instrument.koruptOriginal = korupt.original.getToggleState(); };
         for (int i = 0; i < kNumKoruptChoices; ++i)
             korupt.choices[(size_t) i].onChange = [this, i] { instrument.koruptChoices[(size_t) i] = korupt.choices[(size_t) i].getSelectedId() - 1; settingsDirty = true; };
@@ -855,6 +856,7 @@ private:
         // P2 (docs/p2/ROUTING.md, section 3): LOOP's IN VOICE, read strictly, on for anything saved before it; the mixer's twelve as
         // `param` and `cc` + their IDs, absent (older settings) at their defaults, MUTE on only from 0.5
         instrument.loopVoice = p.getValue ("loop.voice") == "0" ? 0 : 1;
+        instrument.koruptVoice = p.getValue ("korupt.voice") == "0" ? 0 : 1;      // KORUPT's (A42, S1), likewise
         for (int i = 0; i < kNumMixerParams; ++i)
         {
             const float v = clamp01 ((float) p.getDoubleValue (juce::String ("param") + mixerParamIds[i], mixerParamDefaults[i]));
@@ -928,6 +930,7 @@ private:
             p.setValue (juce::String ("note") + loopActionIds[a], note);
         }
         p.setValue ("loop.voice", instrument.loopVoice.load() == 0 ? 0 : 1);
+        p.setValue ("korupt.voice", instrument.koruptVoice.load() == 0 ? 0 : 1);
         for (int i = 0; i < kNumMixerParams; ++i)
         {
             p.setValue (juce::String ("param") + mixerParamIds[i], (double) instrument.mixer[(size_t) i].load());

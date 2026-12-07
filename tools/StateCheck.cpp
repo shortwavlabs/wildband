@@ -789,6 +789,41 @@ int main()
             check (changed == 0, "RT-11 the mixer's twelve are MIDI targets 42 to 53, named mixer.*, not actions (" + juce::String (changed) + " changed)");
         }
     }
+    // ---- RT-20e (docs/p2/ROUTING.md, section 12, S1 and S3): disconnected normals and KORUPT's IN VOICE in the plug-in's state
+    std::printf ("RT-20e normals and KORUPT's IN VOICE in the plug-in's state (A42)\n");
+    {
+        auto xmlOf = [] (WildbandProcessor& p) { juce::MemoryBlock mb; p.getStateInformation (mb); return juce::AudioProcessor::getXmlFromBinary (mb.getData(), (int) mb.getSize()); };
+        auto restoreXml = [] (WildbandProcessor& p, const juce::XmlElement& x) { juce::MemoryBlock mb; juce::AudioProcessor::copyXmlToBinary (x, mb); p.setStateInformation (mb.getData(), (int) mb.getSize()); };
+        Graph g = Graph::defaultPatch();
+        g.connect (kLocalAudioOut, kMixerIn2);
+        g.setNormal (kMixerIn1, false);
+        g.setNormal (kDelayAudioIn, false);
+        WildbandProcessor p, q;
+        p.setPatch (g);
+        p.setKoruptVoice (false);
+        pump (50);
+        const auto x = xmlOf (p);
+        restoreXml (q, *x);
+        pump (50);
+        check (x != nullptr && x->getStringAttribute ("patch").contains ("off|mixer.in_1") && x->getStringAttribute ("patch").contains ("off|space.delay_in")
+                   && ! q.patch().normalConnected (kMixerIn1) && ! q.patch().normalConnected (kDelayAudioIn) && q.patch().normalConnected (kReverbAudioIn)
+                   && juce::String (savePatch (q.patch(), true)) == juce::String (savePatch (g, true)) && samePlan (q, g)
+                   && q.instrument.koruptVoice.load() == 0 && x->getStringAttribute ("korupt.voice") == "0",
+               "RT-20e channel 1's and DELAY's normals disconnected and KORUPT's IN VOICE off come back with the state, the plan the engine plays included (patch=\""
+                   + (x != nullptr ? x->getStringAttribute ("patch") : juce::String()) + "\")");
+        WildbandProcessor r, blank;
+        const auto old = stateOf (3, { { "model", 1 } });      // as a build before A42 writes it
+        r.setStateInformation (old.getData(), (int) old.getSize());
+        auto y = xmlOf (blank);
+        y->setAttribute ("korupt.voice", "2");
+        WildbandProcessor s;
+        restoreXml (s, *y);
+        bool every = true;
+        for (int in = kFirstInput; in < kNumPorts; ++in) every = every && r.patch().normalConnected (in);
+        check (every && r.instrument.koruptVoice.load() == 1 && s.instrument.koruptVoice.load() == 1,
+               "RT-20e a state from before A42: every normal connected, KORUPT in the voice; IN VOICE \"2\" reads on");
+    }
+
     // ---- RT-10 (docs/p2/ROUTING.md): every demo patch, as its fixture says, saved and restored in the plug-in
     std::printf ("RT-10 the demo patches in the plug-in's state\n");
     {
@@ -801,13 +836,16 @@ int main()
             p.setPatch (d.graph);
             for (int i = 0; i < kNumMixerParams; ++i) p.mixerParameter (i).setValueNotifyingHost (d.mx[(size_t) i]);
             p.setLoopVoice (d.loopVoice != 0);
+            p.setKorupt (d.korupt != 0);
+            p.setKoruptVoice (d.koruptVoice != 0);
             pump (50);
             juce::MemoryBlock a, b;
             p.getStateInformation (a);
             q.setStateInformation (a.getData(), (int) a.getSize());
             pump (50);
             q.getStateInformation (b);
-            bool same = d.ok && a == b && juce::String (savePatch (q.patch(), true)) == juce::String (savePatch (d.graph, true)) && samePlan (q, d.graph) && q.instrument.loopVoice.load() == d.loopVoice;
+            bool same = d.ok && a == b && juce::String (savePatch (q.patch(), true)) == juce::String (savePatch (d.graph, true)) && samePlan (q, d.graph) && q.instrument.loopVoice.load() == d.loopVoice
+                        && q.instrument.koruptOn.load() == d.korupt && q.instrument.koruptVoice.load() == d.koruptVoice;
             for (int i = 0; i < kNumMixerParams; ++i) same = same && juce::exactlyEqual (q.instrument.mixer[(size_t) i].load(), d.mx[(size_t) i]) && juce::exactlyEqual (q.mixerParameter (i).getValue(), d.mx[(size_t) i]);
             exact += same;
             if (! same) which << " " << d.name;

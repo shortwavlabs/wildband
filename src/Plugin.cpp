@@ -267,6 +267,7 @@ public:
         for (int i = 0; i < kNumLoopParams; ++i) xml.setAttribute (loopParamIds[i], (double) hostLoop[(size_t) i]->get());
         // P2 (docs/p2/ROUTING.md, section 3): LOOP's IN VOICE and the mixer's twelve, optional attributes, which an older build ignores
         xml.setAttribute ("loop.voice", instrument.loopVoice.load() == 0 ? 0 : 1);
+        xml.setAttribute ("korupt.voice", instrument.koruptVoice.load() == 0 ? 0 : 1);      // A42, S1: likewise
         for (int i = 0; i < kNumMixerParams; ++i) xml.setAttribute (mixerParamIds[i], (double) hostMixer[(size_t) i]->getValue());
         const auto m = mapping.current();
         xml.setAttribute ("receiveCc", m.cc);
@@ -343,6 +344,7 @@ public:
         // P2: IN VOICE read strictly, on for anything saved before it; the mixer's twelve, without them their defaults
         // (0.75, 0.5, off: RT-11), MUTE on only from 0.5
         instrument.loopVoice = xml->getStringAttribute ("loop.voice") == "0" ? 0 : 1;
+        instrument.koruptVoice = xml->getStringAttribute ("korupt.voice") == "0" ? 0 : 1;      // KORUPT's (A42, S1), likewise
         for (int i = 0; i < kNumMixerParams; ++i)
         {
             float v = xml->hasAttribute (mixerParamIds[i]) ? clamp01 ((float) xml->getDoubleAttribute (mixerParamIds[i], mixerParamDefaults[i])) : mixerParamDefaults[i];
@@ -372,6 +374,8 @@ public:
     juce::RangedAudioParameter& mixerParameter (int i) { return *hostMixer[(size_t) i]; }
     /** LOOP's IN VOICE: configuration, saved with the project, not automated. From the editor. */
     void setLoopVoice (bool on) { choose (instrument.loopVoice, on ? 1 : 0); }
+    /** KORUPT's IN VOICE (A42, S1), likewise. */
+    void setKoruptVoice (bool on) { choose (instrument.koruptVoice, on ? 1 : 0); }
     /** MUTE pressed in the editor: a gesture the host can record. */
     void setMute (int ch, bool muted)
     {
@@ -734,6 +738,7 @@ public:
             koruptAttachments[(size_t) i] = std::make_unique<juce::SliderParameterAttachment> (owner.koruptParameter (i), korupt.knobs[(size_t) i]);
         }
         korupt.on.onClick = [this] { owner.setKorupt (korupt.on.getToggleState()); };
+        korupt.inVoice.onClick = [this] { owner.setKoruptVoice (korupt.inVoice.getToggleState()); };
         korupt.original.onClick = [this] { owner.instrument.koruptOriginal = korupt.original.getToggleState(); };
         for (int i = 0; i < kNumKoruptChoices; ++i)
             korupt.choices[(size_t) i].onChange = [this, i] { owner.choose (owner.instrument.koruptChoices[(size_t) i], korupt.choices[(size_t) i].getSelectedId() - 1); };

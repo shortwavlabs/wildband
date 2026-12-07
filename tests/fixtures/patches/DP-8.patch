@@ -1,2 +1,4 @@
 # DP-8: one source in parallel through several modules; channel 1 on (the voice as well) (docs/p2/ROUTING.md, section 7). The cables are added to the default patch; anything not named is at its default.
 cables=radio.audio_out|korupt.audio_in;radio.audio_out|dissolve.audio_in;radio.audio_out|space.filter_in;radio.audio_out|loop.audio_in;korupt.mixed_out|mixer.in_2;dissolve.audio_out|mixer.in_3;loop.audio_out|mixer.in_4;space.reverb_out|mixer.in_4
+korupt=1
+korupt.voice=0

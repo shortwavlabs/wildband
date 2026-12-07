@@ -314,7 +314,7 @@ struct Controls
     int spaceClear = 0;    // changes with every press of CLEAR (ROOM only)
     // KORUPT, on the excitation before the resonator (docs/p1/KORUPT.md, KD2): on/off and the five choices are saved
     // configuration, the five knobs are controls. The original (as written) is an audition comparison, never saved (KR-08)
-    int korupt = 0;        // 1 = KORUPT on; anything else, off: the engine's output is then exactly as without KORUPT (KR-01)
+    int korupt = 0;        // 1 = KORUPT on; anything else, bypassed (A42, S1): with no cable into it, the output exactly as without KORUPT (KR-01)
     int mic = 0;           // MIC's audio input (docs/p2/ROUTING.md, A18): 1 = on, while the shell hands the engine a stream; anything else, off. Never saved
     int koruptVoice = 1;   // KORUPT's IN VOICE (docs/p2/ROUTING.md, section 12, S1): 0 = out of the voice; anything else, its MIXED in the voice
     int loopVoice = 1;     // LOOP's IN VOICE (docs/p2/ROUTING.md, section 3): 0 = its playback only at loop.audio_out; anything else, in the voice
@@ -404,7 +404,7 @@ public:
         roomSection.clear();      // ROOM: exact silence at once (RM-09, RM-11); on or off is snapped at the next block
         spaceW = spaceT = 0.0f; spaceRunning = spaceInVoice = false;
         korupt.reset();           // KORUPT: empty, and silent on silence in the corrected version (KR-05)
-        koruptW = koruptT = 0.0f; koruptRuns = koruptInVoice = false;
+        koruptE = koruptET = 0.0f; koruptV = koruptVT; koruptRuns = koruptInVoice = koruptNeeded = false;
         micW = micT = 0.0f;
         for (auto& h : cableHears) h = false;
         loopW = loopT;
@@ -659,46 +659,79 @@ private:
         const float level = g == 1.0f ? loopNow[kLoopLevel] : g * loopNow[kLoopLevel];
         f.xl += level * f.ll; f.xr += level * f.lr;
     }
-    /** KORUPT, on that excitation: everything after hears it, DRY included (KR-02). Mono in, the same out on both channels */
+    /** KORUPT. Its switch is a bypass (A42, S1): on, it processes what its input brings; off, MIXED is that input, in
+        stereo and untouched (neither VINTAGE's trim nor A31's), SQUARE, OSC, SUB and its control outputs nothing, and its
+        DSP does not run. The two cross in 20 ms (KR-03). It reads its input wherever it is needed: in the voice, or heard by
+        a cable. A cable never turns it on. Mono in, the same out on both channels */
     void koruptNode (Frame&) noexcept
     {
         for (const int o : { kKoruptMixedOut, kKoruptSquareOut, kKoruptOscillatorOut, kKoruptSubharmonicOut }) put (o, 0.0f, 0.0f);
         for (const int o : { kKoruptLockOut, kKoruptTrackingOut, kKoruptGlitchOut }) cvNow[o - kFirstCvOut] = 0.0f;
-        if (! koruptRuns) return;
+        if (! koruptNeeded) return;
+        koruptE = koruptET > koruptE ? std::min (koruptET, koruptE + koruptStep) : std::max (koruptET, koruptE - koruptStep);
+        float il, ir;
+        read (kKoruptAudioIn, wire.loopL, wire.loopR, il, ir);
+        koruptIL = il; koruptIR = ir;
+        if (! koruptRuns) { koruptY = 0.0f; put (kKoruptMixedOut, il, ir); return; }      // bypassed
         for (int i = 0; i < kNumKoruptParams; ++i) koruptNow[i] += aParam * (koruptTo[i] - koruptNow[i]);
         auto& kp = korupt.params;
         kp.level = koruptNow[kKoruptLevel]; kp.squareMix = koruptNow[kKoruptSquare]; kp.oscillatorMix = koruptNow[kKoruptOscillator];
         kp.subharmonicMix = koruptNow[kKoruptSubharmonic]; kp.rate = koruptNow[kKoruptRate];
-        float il, ir;
-        read (kKoruptAudioIn, wire.loopL, wire.loopR, il, ir);
         const auto out = korupt.process (0.5f * (il + ir));
         koruptY = koruptGain * out.mixed;
-        const float t = koruptOutTrim;                                  // A31: through a cable only; the voice hears koruptY
-        put (kKoruptMixedOut, t * koruptY, t * koruptY);               // as the voice hears it; the three voices raw (RD13)
-        put (kKoruptSquareOut, t * out.square, t * out.square);
-        put (kKoruptOscillatorOut, t * out.oscillator, t * out.oscillator);
-        put (kKoruptSubharmonicOut, t * out.subharmonic, t * out.subharmonic);
-        cvNow[kKoruptLockOut - kFirstCvOut] = out.lock;                   // read by the control inputs at the control rate
-        cvNow[kKoruptTrackingOut - kFirstCvOut] = out.tracking;
-        cvNow[kKoruptGlitchOut - kFirstCvOut] = out.glitch;
+        const float t = koruptOutTrim, e = koruptE;                    // A31: through a cable only; the voice hears koruptY
+        if (e == 1.0f)
+        {
+            put (kKoruptMixedOut, t * koruptY, t * koruptY);           // as the voice hears it; the three voices raw (RD13)
+            put (kKoruptSquareOut, t * out.square, t * out.square);
+            put (kKoruptOscillatorOut, t * out.oscillator, t * out.oscillator);
+            put (kKoruptSubharmonicOut, t * out.subharmonic, t * out.subharmonic);
+            cvNow[kKoruptLockOut - kFirstCvOut] = out.lock;               // read by the control inputs at the control rate
+            cvNow[kKoruptTrackingOut - kFirstCvOut] = out.tracking;
+            cvNow[kKoruptGlitchOut - kFirstCvOut] = out.glitch;
+        }
+        else      // crossing to or from the bypass
+        {
+            const float g = e * t, ty = t * koruptY;
+            put (kKoruptMixedOut, il + e * (ty - il), ir + e * (ty - ir));
+            put (kKoruptSquareOut, g * out.square, g * out.square);
+            put (kKoruptOscillatorOut, g * out.oscillator, g * out.oscillator);
+            put (kKoruptSubharmonicOut, g * out.subharmonic, g * out.subharmonic);
+            cvNow[kKoruptLockOut - kFirstCvOut] = e * out.lock;
+            cvNow[kKoruptTrackingOut - kFirstCvOut] = e * out.tracking;
+            cvNow[kKoruptGlitchOut - kFirstCvOut] = e * out.glitch;
+        }
+        if (koruptE == 0.0f && koruptET == 0.0f) { koruptRuns = false; korupt.reset(); }     // off and faded: bypassed from here (KR-01)
     }
-    /** KORUPT's place: its 20 ms fade (KR-03). Where it is off and has faded, none of this runs (KR-01) */
+    /** KORUPT's place, its IN VOICE (A42, S1), fading in 20 ms: the voice goes on from KORUPT's MIXED, as the voice hears it
+        (koruptY, no A31 trim), crossed with its input by its switch. Where its input is the voice's own (its normal), this is
+        P1's arithmetic exactly (KR-01 to KR-03); where it is a cable's, the voice goes on from what that cable brings */
     void voiceKorupt (Frame& f) noexcept
     {
         if (! koruptInVoice) return;
-        const float y = koruptY;
-        koruptW = koruptT > koruptW ? std::min (koruptT, koruptW + koruptStep) : std::max (koruptT, koruptW - koruptStep);
+        koruptV = koruptVT > koruptV ? std::min (koruptVT, koruptV + koruptStep) : std::max (koruptVT, koruptV - koruptStep);
         if (! live.placeOff[kPlaceKorupt])
         {
-            const float w = placeG[kPlaceKorupt] == 1.0f ? koruptW : placeG[kPlaceKorupt] * koruptW;
-            f.xl += w * (y - f.xl);
-            f.xr += w * (y - f.xr);
+            const float v = placeG[kPlaceKorupt] == 1.0f ? koruptV : placeG[kPlaceKorupt] * koruptV;
+            const int ki = kKoruptAudioIn - kFirstInput;
+            if (live.source[ki][0] < 0 && ! live.normalOff[ki] && gate[ki] == 1.0f)      // its normal: its input is f.xl, f.xr
+            {
+                const float w = v == 1.0f ? koruptE : v * koruptE;
+                if (w != 0.0f) { f.xl += w * (koruptY - f.xl); f.xr += w * (koruptY - f.xr); }
+            }
+            else if (v != 0.0f)
+            {
+                const float e = koruptE, y = koruptY;
+                if (e == 1.0f) { f.xl += v * (y - f.xl); f.xr += v * (y - f.xr); }              // on: the normal's arithmetic
+                else if (e == 0.0f && v == 1.0f) { f.xl = koruptIL; f.xr = koruptIR; }        // bypassed: what its input brings, exactly
+                else
+                {
+                    const float yl = koruptIL + e * (y - koruptIL), yr = koruptIR + e * (y - koruptIR);
+                    f.xl += v * (yl - f.xl); f.xr += v * (yr - f.xr);
+                }
+            }
         }
-        if (koruptW == 0.0f && koruptT == 0.0f)       // off: nothing of it is kept, unless a cable still hears it (A9)
-        {
-            koruptInVoice = false;
-            if (! cableHears[kNodeKorupt]) { koruptRuns = false; korupt.reset(); }
-        }
+        if (koruptV == 0.0f && koruptVT == 0.0f) koruptInVoice = false;      // out of the voice and faded
     }
     /** DISSOLVE, a rolling granular delay, by its normal on the same excitation. Its output, the grains (RD3). Where it is
         nowhere, none of this runs */
@@ -970,7 +1003,7 @@ private:
         bool runs[kNumNodes] = {};
         runs[kNodeRadio] = runs[kNodeLocal] = runs[kNodeMic] = runs[kNodeVoice] = runs[kNodeMixer] = true;
         runs[kNodeLoop] = loopRuns;
-        runs[kNodeKorupt] = (koruptT > 0.0f && ! live.placeOff[kPlaceKorupt]) || koruptInVoice;
+        runs[kNodeKorupt] = (koruptVT > 0.0f && ! live.placeOff[kPlaceKorupt]) || koruptInVoice;     // in the voice, on or bypassed (A42, S1)
         runs[kNodeDissolve] = dissolveRunning;
         runs[kNodeRings] = ringsRunning;
         runs[kNodeFilter] = runs[kNodeDelay] = runs[kNodeReverb] = (spaceT > 0.0f && ! live.placeOff[kPlaceRoom]) || spaceInVoice;
@@ -1130,7 +1163,8 @@ private:
         // ---- KORUPT (docs/p1/KORUPT.md): on and off fade over 20 ms (KR-03); each time it is turned on it starts empty, its
         // knobs where they are (KR-04). The corrected version unless the audition asks for the original (KD1)
         for (int i = 0; i < kNumKoruptParams; ++i) koruptTo[i] = clamp01 (c.kp[(size_t) i]);
-        koruptT = c.korupt == 1 ? 1.0f : 0.0f;
+        koruptET = c.korupt == 1 ? 1.0f : 0.0f;
+        koruptVT = c.koruptVoice == 0 ? 0.0f : 1.0f;
         auto& kp = korupt.params;
         kp.oscillatorProgram = choiceOr (0, c.kc[kKoruptOscProgram], koruptChoiceCounts[kKoruptOscProgram]);
         kp.oscillatorRoot = choiceOr (0, c.kc[kKoruptOscRoot], koruptChoiceCounts[kKoruptOscRoot]);
@@ -1172,14 +1206,18 @@ private:
                 }
         }
         // a suspended place is out of the voice (A9), already faded by RD10; back, its module fades in again from nothing
-        if (live.placeOff[kPlaceKorupt]) { koruptInVoice = false; koruptW = 0.0f; }
+        if (live.placeOff[kPlaceKorupt]) { koruptInVoice = false; koruptV = 0.0f; }
         if (live.placeOff[kPlaceRoom]) { spaceInVoice = false; spaceW = 0.0f; }
         hearing();
-        // KORUPT and ROOM run while in the voice or heard by a cable; each starts from its reset (A9)
-        const bool koruptPlaced = koruptT > 0.0f && ! live.placeOff[kPlaceKorupt], roomPlaced = spaceT > 0.0f && ! live.placeOff[kPlaceRoom];
-        if ((koruptPlaced || cableHears[kNodeKorupt]) && ! koruptRuns) { korupt.reset(); std::copy (koruptTo, koruptTo + kNumKoruptParams, koruptNow); koruptRuns = true; }
+        // ROOM runs while in the voice or heard by a cable, from its reset (A9). KORUPT is needed there too, and its DSP runs
+        // where it is needed and on, or fading off; a cable never turns it on (A42, S1). Each time it starts it starts empty
+        const bool koruptPlaced = koruptVT > 0.0f && ! live.placeOff[kPlaceKorupt], roomPlaced = spaceT > 0.0f && ! live.placeOff[kPlaceRoom];
         if (koruptPlaced) koruptInVoice = true;
-        if (koruptRuns && ! koruptInVoice && ! cableHears[kNodeKorupt]) { koruptRuns = false; korupt.reset(); }
+        koruptNeeded = koruptInVoice || cableHears[kNodeKorupt];
+        if (! koruptNeeded) koruptE = koruptET;
+        const bool koruptOn = koruptNeeded && (koruptET > 0.0f || koruptE > 0.0f);
+        if (koruptOn && ! koruptRuns) { korupt.reset(); std::copy (koruptTo, koruptTo + kNumKoruptParams, koruptNow); koruptRuns = true; }
+        if (! koruptOn && koruptRuns) { koruptRuns = false; korupt.reset(); }
         if ((roomPlaced || cableHears[kNodeFilter]) && ! spaceRunning) { roomSection.set (roomSp.data()); roomSection.snap(); spaceRunning = true; }
         if (roomPlaced) spaceInVoice = true;
         if (spaceRunning && ! spaceInVoice && ! cableHears[kNodeFilter]) { spaceRunning = false; roomSection.clear(); }
@@ -1299,7 +1337,7 @@ private:
         dissolveNow = dissolveP;
         stagingW = stagingT;
         spaceW = spaceT; loopW = loopT;
-        koruptW = koruptT;
+        koruptE = koruptET; koruptV = koruptVT;
         std::copy (koruptTo, koruptTo + kNumKoruptParams, koruptNow);
         std::copy (loopTo, loopTo + kNumLoopParams, loopNow);
         for (auto& f : waiting) { f.dissolve = dissolveNow; f.staging = stagingW; }      // DISSOLVE after the resonator starts where its controls are, not where they were built
@@ -1343,9 +1381,14 @@ private:
     bool gating = false;
     int lastSpaceClear = 0;
     korupt::Channel korupt;       // KORUPT (docs/p1/KORUPT.md)
-    float koruptW = 0, koruptT = 0, koruptStep = 0, koruptGain = 1.0f, koruptNow[kNumKoruptParams] = {}, koruptTo[kNumKoruptParams] = {};
-    bool koruptRuns = false, koruptInVoice = false;      // runs: in the voice or heard by a cable; in the voice: its place on, or fading (A9)
+    float koruptE = 0, koruptET = 0;      // its switch: 1 on, 0 bypassed (A42, S1), fading 20 ms (KR-03)
+    float koruptV = 1.0f, koruptVT = 1.0f;      // its IN VOICE (A42, S1), likewise
+    float koruptStep = 0, koruptGain = 1.0f, koruptNow[kNumKoruptParams] = {}, koruptTo[kNumKoruptParams] = {};
+    bool koruptRuns = false;      // its DSP: where it is needed, on or fading off
+    bool koruptInVoice = false;   // its place on, or fading (A9)
+    bool koruptNeeded = false;    // in the voice, or heard by a cable: it reads its input
     float koruptY = 0;            // KORUPT's MIXED this sample, VINTAGE's trim applied (as the voice hears it)
+    float koruptIL = 0, koruptIR = 0;      // what its input brought this sample
     loop::Loop loop;              // LOOP (docs/p1/LOOP.md)
     float loopNow[kNumLoopParams] = {}, loopTo[kNumLoopParams] = {};
     int lastLoopAction[kNumLoopActions] = {};

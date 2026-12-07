@@ -179,7 +179,7 @@ struct RoomPanel final : juce::Component
     instrument; on/off, VINTAGE and the choices to the instrument. Nothing here acts by itself. */
 struct KoruptPanel final : juce::Component
 {
-    juce::TextButton on, original;
+    juce::TextButton on, inVoice, original;
     std::array<juce::Slider, kNumKoruptParams> knobs;
     std::array<juce::Label, kNumKoruptParams> names;
     std::array<juce::ComboBox, kNumKoruptChoices> choices;
@@ -191,12 +191,19 @@ struct KoruptPanel final : juce::Component
         on.setClickingTogglesState (true);
         on.setColour (juce::TextButton::buttonOnColourId, kKorupt);
         on.setColour (juce::TextButton::textColourOnId, kBack);
-        on.setTooltip ("KORUPT: a tracking fuzz on what excites the resonator (ROOM comes after it). Off, the instrument sounds exactly as without it. Saved, not automated");
+        on.setTooltip ("KORUPT: a tracking fuzz on what its input brings, by default what excites the resonator (ROOM comes after it). Off, it is a bypass: MIXED is its input at unity, untouched, and SQUARE, OSC and SUB are silent; with nothing patched, the instrument sounds exactly as without it. A cable never turns it on. Saved, not automated");
+        inVoice.setButtonText ("IN VOICE");
+        inVoice.setClickingTogglesState (true);
+        inVoice.setToggleState (true, juce::dontSendNotification);
+        inVoice.setColour (juce::TextButton::buttonOnColourId, kKorupt);
+        inVoice.setColour (juce::TextButton::textColourOnId, kBack);
+        inVoice.setTooltip ("IN VOICE: KORUPT's MIXED takes the place of what excites the resonator, as in P1. Off, KORUPT is heard only through its patch outputs. Saved, not automated");
         original.setButtonText ("VINTAGE");
         original.setClickingTogglesState (true);
         original.setColour (juce::TextButton::buttonOnColourId, kKorupt.withAlpha (0.6f));
         original.setTooltip ("VINTAGE: KORUPT as the original module computes it, which sounds even on silence, at the corrected version's level. Off, KORUPT plays its corrected version. Never saved; off at start-up; PANIC turns it off");
         addAndMakeVisible (on);
+        addAndMakeVisible (inVoice);
         addAndMakeVisible (original);
         for (int i = 0; i < kNumKoruptParams; ++i)
         {
@@ -233,6 +240,7 @@ struct KoruptPanel final : juce::Component
     {
         const bool isOn = in.koruptOn.load() == 1;
         if (on.getToggleState() != isOn) { on.setToggleState (isOn, juce::dontSendNotification); repaint(); }
+        inVoice.setToggleState (in.koruptVoice.load() != 0, juce::dontSendNotification);
         original.setToggleState (in.koruptOriginal.load(), juce::dontSendNotification);
         for (int i = 0; i < kNumKoruptChoices; ++i) choices[(size_t) i].setSelectedId (choiceOr (0, in.koruptChoices[(size_t) i].load(), koruptChoiceCounts[i]) + 1, juce::dontSendNotification);
     }
@@ -247,8 +255,10 @@ struct KoruptPanel final : juce::Component
     {
         auto area = getLocalBounds().reduced (8, 6);
         auto side = area.removeFromLeft (84);
-        on.setBounds (side.removeFromTop (side.getHeight() / 2).reduced (0, 3));
-        original.setBounds (side.reduced (0, 3));
+        const int third = side.getHeight() / 3;
+        on.setBounds (side.removeFromTop (third).reduced (0, 2));
+        inVoice.setBounds (side.removeFromTop (third).reduced (0, 2));
+        original.setBounds (side.reduced (0, 2));
         area.removeFromLeft (8);
         for (int i = 0; i < kNumKoruptParams; ++i)
         {

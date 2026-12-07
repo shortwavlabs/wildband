@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Stephane P. Pericat
 // The demo patches (docs/p2/ROUTING.md, section 7), read from tests/fixtures/patches/DP-<n>.patch: lines of key=value,
-// `#` for comments. `cables` lists the patch's cables (from|to;...), added to the default patch; `mixer.*` and `loop.voice`
-// are the plug-in state's own names. Anything not named is at its default.
+// `#` for comments. `cables` lists the patch's cables (from|to;...), added to the default patch, and its disconnected
+// normals (off|input, A42); `mixer.*`, `loop.voice`, `korupt` and `korupt.voice` are the plug-in state's own names.
+// Anything not named is at its default. A patch that heard KORUPT only through cables names it on and out of the voice
+// (A42, S1: off, it is a bypass).
 #pragma once
 #include "../src/Engine.h"
 #include <fstream>
@@ -20,6 +22,7 @@ struct DemoPatch
     Graph graph;
     std::array<float, kNumMixerParams> mx = mixerDefaults();
     int loopVoice = 1;
+    int korupt = 0, koruptVoice = 1;
     std::map<std::string, std::string> values;      // every key as written, for the shells' states
     bool ok = false;
 };
@@ -41,10 +44,14 @@ inline DemoPatch loadDemoPatch (const std::string& dir, int n)
     const Graph cables = loadPatch (d.values["cables"]);
     int expected = 0;
     for (const auto& c : d.values["cables"]) expected += c == '|';
+    for (size_t at = d.values["cables"].find ("off|"); at != std::string::npos; at = d.values["cables"].find ("off|", at + 1)) --expected;
     for (int i = 0; i < cables.size(); ++i) d.graph.connect (cables[i].from, cables[i].to, cables[i].depth);
+    for (int port = kFirstInput; port < kNumPorts; ++port) if (! cables.normalConnected (port)) d.graph.setNormal (port, false);
     for (int i = 0; i < kNumMixerParams; ++i)
         if (const auto v = d.values.find (mixerParamIds[i]); v != d.values.end()) d.mx[(size_t) i] = std::stof (v->second);
     if (const auto v = d.values.find ("loop.voice"); v != d.values.end()) d.loopVoice = v->second == "0" ? 0 : 1;
+    if (const auto v = d.values.find ("korupt"); v != d.values.end()) d.korupt = v->second == "1" ? 1 : 0;
+    if (const auto v = d.values.find ("korupt.voice"); v != d.values.end()) d.koruptVoice = v->second == "0" ? 0 : 1;
     d.ok = cables.size() == expected && d.graph.size() == Graph::defaultPatch().size() + expected;      // every cable taken
     return d;
 }
