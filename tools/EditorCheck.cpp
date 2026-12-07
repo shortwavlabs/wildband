@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Stephane P. Pericat
 //
-// The plug-ins' editor (docs/p1/PLUGIN-UI.md, UI-01..UI-07; UI-08, routing by mouse: docs/p2/ROUTING.md, A33): the real WildbandProcessor and its editor, in this process,
+// The plug-ins' editor (docs/p1/PLUGIN-UI.md, UI-01..UI-07; UI-08, routing by mouse: docs/p2/ROUTING.md, A33; UI-09, normals and KORUPT's IN VOICE: section 12): the real WildbandProcessor and its editor, in this process,
 // in a real window, driven by mouse events through the window's peer as the DEPTH check does. It writes screenshots of
 // what the editor renders. UI-06 plays the processor in real time on an audio thread of its own against the counting
 // test server, so run it through tools/run_editor_check.sh.
@@ -473,6 +473,73 @@ int main (int argc, char** argv)
         pump (200);
         check (patchText (p.patch()) == patchText (found) && patchText (e->patch.graph) == patchText (found) && ! p.instrument.localHeld(), "left as found: the patch, the mixer and LOCAL playing");
         snap (*e, "7-routing.png");
+    }
+
+    // ---- UI-09 (docs/p2/ROUTING.md, section 12.3; A42, S1 to S3): the patch field's normals by mouse - one disconnected by a
+    // double-click, the engine's plan following it; the dashed normal moved from IN 1 to IN 2 - KORUPT's IN VOICE and its
+    // switch by mouse, all saved and opened in a second instance. What it found it leaves as it was.
+    std::printf ("UI-09 normals and KORUPT's IN VOICE by mouse\n");
+    {
+        const Graph found = p.patch();
+        const bool onFound = p.instrument.koruptOn.load() == 1, voiceFound = p.instrument.koruptVoice.load() != 0;
+        p.setPatch (Graph::defaultPatch());
+        pump (200);
+        const auto socket = [&] (int port) { return mouse.at (e->patch, e->patch.socket (port)); };
+        const auto plays = [&] { return patchText (p.patch()) == patchText (e->patch.graph); };
+        const auto planned = [&]       // the engine's plan is the patch's (as StateCheck's samePlan)
+        {
+            const auto want = RoutingPlan::fromGraph (p.patch());
+            const auto got = p.instrument.plans.read();
+            for (int i = 0; i < kNumInputs; ++i)
+                if (std::memcmp (got.source[i], want.source[i], sizeof (want.source[i])) != 0 || ! juce::exactlyEqual (got.depth[i], want.depth[i])) return false;
+            return true;
+        };
+        const auto twice = [&] (juce::Point<float> at) { mouse.down (at); mouse.up (at); mouse.down (at); mouse.up (at); pump (520); };
+
+        const bool before = p.patch().normalConnected (kMixerIn1) && planned();
+        twice (socket (kMixerIn1));
+        const bool off = ! p.patch().normalConnected (kMixerIn1) && p.patch().normalConnected (kDelayAudioIn) && plays() && planned();
+        twice (socket (kMixerIn1));
+        const bool back = p.patch().normalConnected (kMixerIn1) && plays() && planned();
+        check (before && off && back, "channel 1's normal disconnected by a double-click, and connected again by another: the processor's patch, its patch bay and the engine's plan follow ("
+                                          + juce::String ((int) before) + juce::String ((int) off) + juce::String ((int) back) + ")");
+
+        mouse.stroke (socket (kMixerIn1), socket (kMixerIn2), 16);      // the dashed line picked up by its input end
+        const bool moved = ! p.patch().normalConnected (kMixerIn1) && p.patch().cableInto (kMixerIn2) == kResAudioOut && p.patch().cableInto (kMixerIn1) < 0 && plays() && planned();
+        check (moved, "the dashed normal moved by mouse from IN 1 to IN 2: VOICE OUT cabled into IN 2, channel 1's normal disconnected, the engine's plan following (" + patchText (p.patch()) + ")");
+        snap (*e, "8-normals.png");
+
+        Heard heard;
+        p.addListener (&heard);
+        const bool wasOn = p.instrument.koruptOn.load() == 1, wasIn = p.instrument.koruptVoice.load() != 0;
+        mouse.click (mouse.at (e->korupt.inVoice));
+        const bool voiceOff = (p.instrument.koruptVoice.load() != 0) == ! wasIn && e->korupt.inVoice.getToggleState() == ! wasIn;
+        mouse.click (mouse.at (e->korupt.on));
+        const bool switched = (p.instrument.koruptOn.load() == 1) == ! wasOn && e->korupt.on.getToggleState() == ! wasOn;
+        p.removeListener (&heard);
+        check (voiceOff && switched && heard.state >= 2, "KORUPT's IN VOICE and its switch by mouse: each moves the instrument and its button together, the host told there is something to save ("
+                                                            + juce::String ((int) voiceOff) + juce::String ((int) switched) + ", " + juce::String (heard.state) + ")");
+
+        juce::MemoryBlock mb;
+        p.getStateInformation (mb);
+        WildbandProcessor q;
+        q.setStateInformation (mb.getData(), (int) mb.getSize());
+        std::unique_ptr<juce::AudioProcessorEditor> qe (q.createEditor());
+        pump (300);
+        auto* qd = dynamic_cast<WildbandEditor*> (qe.get());
+        const bool same = qd != nullptr && patchText (q.patch()) == patchText (p.patch()) && patchText (qd->patch.graph) == patchText (p.patch()) && ! q.patch().normalConnected (kMixerIn1)
+                          && q.instrument.koruptOn.load() == p.instrument.koruptOn.load() && q.instrument.koruptVoice.load() == p.instrument.koruptVoice.load()
+                          && qd->korupt.on.getToggleState() == e->korupt.on.getToggleState() && qd->korupt.inVoice.getToggleState() == e->korupt.inVoice.getToggleState();
+        qe.reset();
+        check (same, "saved and opened in a second instance: its patch (channel 1's normal disconnected, VOICE OUT into IN 2), its patch bay, KORUPT's switch and IN VOICE and their buttons as this one's");
+
+        p.setPatch (found);
+        p.setKorupt (onFound);
+        p.setKoruptVoice (voiceFound);
+        pump (200);
+        check (patchText (p.patch()) == patchText (found) && patchText (e->patch.graph) == patchText (found) && (p.instrument.koruptOn.load() == 1) == onFound
+                   && (p.instrument.koruptVoice.load() != 0) == voiceFound && e->korupt.on.getToggleState() == onFound && e->korupt.inVoice.getToggleState() == voiceFound,
+               "left as found: the patch, KORUPT's switch and IN VOICE, and their buttons");
     }
 
     // ---- UI-03: the host's side
