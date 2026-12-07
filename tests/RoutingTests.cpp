@@ -23,6 +23,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <random>
 #include <string>
@@ -439,12 +440,12 @@ static void planRules()
             ++lates;
             // a late edge's source is one LOOP reaches: the edge, read now, would close a loop through LOOP
             std::vector<int> todo { kStepLoop };
-            bool seenFrom = false; uint32_t seen = 1u << kStepLoop;
+            bool seenFrom = false; Mask seen = maskBit (kStepLoop);
             while (! todo.empty())
             {
                 const int s = todo.back(); todo.pop_back();
                 seenFrom = seenFrom || s == from;
-                p.forEachEdge ([&] (int f, int t, bool l, int) { if (f == s && ! l && ((seen >> t) & 1u) == 0) { seen |= 1u << t; todo.push_back (t); } });
+                p.forEachEdge ([&] (int f, int t, bool l, int) { if (f == s && ! l && ! inMask (seen, t)) { seen |= maskBit (t); todo.push_back (t); } });
             }
             lateWrong += to != kStepLoop || ! seenFrom;
         });
@@ -3158,9 +3159,24 @@ static void orderIndependence()
     }
 }
 
+// RT-26 (A48, section 15.2): the routing's sets of inputs, steps and nodes are 64-bit. No input is at index 32 or more
+// yet (Stage 2's ports bring one); the bits are checked here, where a 32-bit shift would lose them.
+static void wideMasks()
+{
+    std::printf ("RT-26 the routing fields at 64 bits (A48)\n");
+    check (std::numeric_limits<Mask>::digits == 64, "a mask holds 64 bits");
+    check (maskBit (0) == 1u && maskBit (31) == 0x80000000ull && maskBit (32) == 0x100000000ull && maskBit (63) == 0x8000000000000000ull,
+           "bits 0, 31, 32 and 63, each where it belongs");
+    check (inMask (maskBit (32), 32) && ! inMask (maskBit (32), 0) && ! inMask (maskBit (31), 32) && inMask (maskBit (63), 63)
+           && ! inMask (maskBit (63), 31) && inMask (maskBit (31) | maskBit (32), 31) && inMask (maskBit (31) | maskBit (32), 32),
+           "membership at bits 31, 32 and 63, none aliased");
+    check (kNumInputs <= 64 && kNumSteps <= 64 && kNumNodes <= 64 && kNumPorts <= 127, "inputs, steps and nodes fit a mask; ports an int8_t");
+}
+
 static void stage1()      // A48 (section 15.2)
 {
     orderIndependence();
+    wideMasks();
 }
 
 int main (int argc, char** argv)

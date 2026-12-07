@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <bit>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -156,7 +157,12 @@ constexpr bool normalled (int input) noexcept
     return input == kLoopAudioIn || input == kKoruptAudioIn || input == kDissolveAudioIn || input == kRingsAudioIn || input == kFilterAudioIn
         || input == kDelayAudioIn || input == kReverbAudioIn || input == kMixerIn1 || input == kMasterAudioIn;
 }
-static_assert (kNumInputs <= 32);
+/** A set of inputs, steps or nodes, one bit each (RT-26, A48). Every shift is 64-bit: no member past bit 31 is lost */
+using Mask = uint64_t;
+constexpr Mask maskBit (int i) noexcept { return Mask { 1 } << i; }
+constexpr bool inMask (Mask m, int i) noexcept { return ((m >> i) & 1u) != 0; }
+static_assert (kNumInputs <= 64);
+static_assert (kNumPorts <= 127);      // a port is an int8_t in a cable and a plan
 
 // TALORA's ConnectError names; Reserved is absent (there are no reserved ports). WILDBAND's own, appended so the shared
 // values keep their numbers: NoDepth, a depth given for a cable that cannot have one; Cycle, a cable that would close a
@@ -209,18 +215,17 @@ public:
         control rate. */
     bool reaches (int from, int to) const noexcept
     {
-        uint32_t seen = 1u << from, todo = seen;
+        Mask seen = maskBit (from), todo = seen;
         while (todo != 0)
         {
-            int n = 0;
-            while ((todo & (1u << n)) == 0) ++n;
-            todo &= ~(1u << n);
+            const int n = std::countr_zero (todo);
+            todo &= ~maskBit (n);
             if (n == to) return true;
             for (int i = 0; i < count; ++i)
             {
                 const auto& c = conns[i];
                 if (c.to == kLoopAudioIn || ports[c.to].type != PortType::Audio || ports[c.from].node != n) continue;
-                const uint32_t next = 1u << ports[c.to].node;
+                const Mask next = maskBit (ports[c.to].node);
                 if ((seen & next) == 0) { seen |= next; todo |= next; }
             }
         }
@@ -261,12 +266,12 @@ public:
     bool normalConnected (int input) const noexcept
     {
         const int i = input - kFirstInput;
-        return i < 0 || i >= kNumInputs || ((normalsOff >> i) & 1u) == 0;
+        return i < 0 || i >= kNumInputs || ! inMask (normalsOff, i);
     }
     bool setNormal (int input, bool connected) noexcept
     {
         if (! normalled (input)) return false;
-        const uint32_t bit = 1u << (input - kFirstInput);
+        const Mask bit = maskBit (input - kFirstInput);
         normalsOff = connected ? normalsOff & ~bit : normalsOff | bit;
         return true;
     }
@@ -308,7 +313,7 @@ public:
 private:
     Connection conns[kMaxConnections];
     int count = 0;
-    uint32_t normalsOff = 0;      // one bit per input (index from kFirstInput): its normal disconnected
+    Mask normalsOff = 0;      // one bit per input (index from kFirstInput): its normal disconnected
 };
 
 /** The plan's steps: each processor, and the voice's own stages between them (docs/p2/ROUTING.md, section 2), in the
@@ -316,7 +321,7 @@ private:
 enum Step : int { kStepRadio, kStepLocal, kStepMic, kStepVoiceIn, kStepLoop, kStepVoiceLoop, kStepKorupt, kStepVoiceKorupt,
                   kStepDissolve, kStepVoiceDissolve, kStepReference, kStepRings, kStepVoiceWet, kStepFilter, kStepDelay,
                   kStepReverb, kStepVoiceOut, kStepMixer, kNumSteps };
-static_assert (kNumSteps <= 32 && kNumNodes <= 32);
+static_assert (kNumSteps <= 64 && kNumNodes <= 64);      // each fits a Mask (RT-26)
 
 /** The step that writes an audio output or reads an audio input; -1 for a control port, and for MASTER IN, which the
     master reads after every step (S7) */
@@ -400,27 +405,26 @@ struct RoutingPlan
         }
         for (int i = 0; i < kNumInputs; ++i) p.depth[i] = g.depthInto (kFirstInput + i);
 
-        uint32_t next[kNumSteps] = {};      // what each step feeds, LOOP's input apart
+        Mask next[kNumSteps] = {};      // what each step feeds, LOOP's input apart
         auto reaches = [&next] (int from, int to)
         {
-            uint32_t seen = 1u << from, todo = seen;
+            Mask seen = maskBit (from), todo = seen;
             while (todo != 0)
             {
-                int s = 0;
-                while ((todo & (1u << s)) == 0) ++s;
-                todo &= ~(1u << s);
+                const int s = std::countr_zero (todo);
+                todo &= ~maskBit (s);
                 if (s == to) return true;
-                const uint32_t fresh = next[s] & ~seen;
+                const Mask fresh = next[s] & ~seen;
                 seen |= fresh; todo |= fresh;
             }
             return false;
         };
-        for (const auto& e : voiceEdges) next[e[0]] |= 1u << e[1];
+        for (const auto& e : voiceEdges) next[e[0]] |= maskBit (e[1]);
         for (int i = 0; i < kNumInputs; ++i)                // cables close no loop but through LOOP's input (Graph::check)
         {
             const int to = stepOf (kFirstInput + i);
             if (to >= 0 && kFirstInput + i != kLoopAudioIn)
-                for (const auto s : p.source[i]) if (s >= 0) next[stepOf (s)] |= 1u << to;
+                for (const auto s : p.source[i]) if (s >= 0) next[stepOf (s)] |= maskBit (to);
         }
         for (int i = 0; i < kNumInputs; ++i)
         {
@@ -428,14 +432,14 @@ struct RoutingPlan
             if (from >= 0 && ! g.normalConnected (in)) { p.normalOff[i] = true; continue; }     // disconnected by its gesture (A42, S3)
             if (from < 0 || to < 0 || p.source[i][0] >= 0 || in == kLoopAudioIn) continue;      // MASTER IN's is no step's: it closes nothing
             if (reaches (to, from)) p.normalOff[i] = true;
-            else next[from] |= 1u << to;
+            else next[from] |= maskBit (to);
         }
         for (int place = 0; place < kNumPlaces; ++place)
         {
             bool closes = false;
             for (const auto& e : placeEdges) closes = closes || (e.place == place && reaches (e.to, e.from));
             p.placeOff[place] = closes;
-            if (! closes) for (const auto& e : placeEdges) if (e.place == place) next[e.from] |= 1u << e.to;
+            if (! closes) for (const auto& e : placeEdges) if (e.place == place) next[e.from] |= maskBit (e.to);
         }
         // LOOP's input: a source LOOP reaches is read a sample late. (An edge into LOOP from a source it does not reach
         // gives LOOP no new path, so adding it as it is decided changes no later decision.)
@@ -445,20 +449,20 @@ struct RoutingPlan
             const int from = k < kMaxFanIn ? stepOf (p.source[li][k]) : p.source[li][0] < 0 && ! p.normalOff[li] ? kStepVoiceIn : -1;
             if (from < 0) continue;
             p.late[k] = reaches (kStepLoop, from);
-            if (! p.late[k]) next[from] |= 1u << kStepLoop;
+            if (! p.late[k]) next[from] |= maskBit (kStepLoop);
         }
         // the order: what a step depends on runs before it; among the steps that are ready, the voice's order
         int waiting[kNumSteps] = {};
-        for (int s = 0; s < kNumSteps; ++s) for (int t = 0; t < kNumSteps; ++t) waiting[t] += (int) ((next[s] >> t) & 1u);
-        uint32_t done = 0;
+        for (int s = 0; s < kNumSteps; ++s) for (int t = 0; t < kNumSteps; ++t) waiting[t] += inMask (next[s], t) ? 1 : 0;
+        Mask done = 0;
         for (int k = 0; k < kNumSteps; ++k)
         {
             int s = 0;
-            while (s < kNumSteps && (((done >> s) & 1u) != 0 || waiting[s] > 0)) ++s;
-            if (s == kNumSteps) for (s = 0; ((done >> s) & 1u) != 0; ++s) {}      // cannot happen (no loop is left): keep it a permutation
+            while (s < kNumSteps && (inMask (done, s) || waiting[s] > 0)) ++s;
+            if (s == kNumSteps) for (s = 0; inMask (done, s); ++s) {}      // cannot happen (no loop is left): keep it a permutation
             p.order[k] = (int8_t) s;
-            done |= 1u << s;
-            for (int t = 0; t < kNumSteps; ++t) if (((next[s] >> t) & 1u) != 0) --waiting[t];
+            done |= maskBit (s);
+            for (int t = 0; t < kNumSteps; ++t) if (inMask (next[s], t)) --waiting[t];
         }
         return p;
     }
@@ -484,11 +488,11 @@ struct RoutingPlan
         where they are used. */
     bool valid() const noexcept
     {
-        uint32_t seen = 0;
+        Mask seen = 0;
         for (const auto s : order)
         {
-            if (s < 0 || s >= kNumSteps || ((seen >> s) & 1u) != 0) return false;
-            seen |= 1u << s;
+            if (s < 0 || s >= kNumSteps || inMask (seen, s)) return false;
+            seen |= maskBit (s);
         }
         for (int i = 0; i < kNumInputs; ++i)
         {

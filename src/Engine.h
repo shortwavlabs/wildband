@@ -270,11 +270,11 @@ inline constexpr float mixerParamDefaults[kNumMixerParams] = { 0.75f, 0.75f, 0.7
     summed at an input are not aligned with each other (RD9). */
 inline std::array<bool, kNumChannels> alignedChannels (const RoutingPlan& p) noexcept
 {
-    uint32_t after = (1u << kStepRings) | (1u << kStepVoiceWet);      // the steps that hear Rings's answer
+    Mask after = maskBit (kStepRings) | maskBit (kStepVoiceWet);      // the steps that hear Rings's answer
     for (bool grew = true; grew;)
     {
         grew = false;
-        p.forEachEdge ([&] (int from, int to, bool, int) { if (((after >> from) & 1u) != 0 && ((after >> to) & 1u) == 0) { after |= 1u << to; grew = true; } });
+        p.forEachEdge ([&] (int from, int to, bool, int) { if (inMask (after, from) && ! inMask (after, to)) { after |= maskBit (to); grew = true; } });
     }
     std::array<bool, kNumChannels> a {};
     for (int ch = 0; ch < kNumChannels; ++ch)
