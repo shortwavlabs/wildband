@@ -1,0 +1,56 @@
+# The owner's audition of 4c68d34: diagnostics before any change (docs/p2/ROUTING.md, section 12.1).
+# Engine at e4ae849 (4c68d34 plus A35's fix). Built from the repository's root:
+#   c++ -O2 -std=gnu++20 -DNDEBUG -I. -isystem third_party/overrides -isystem build/_deps/eurorack-src docs/p2/evidence/AUDITION-3-DIAG.cpp build/libwildband_rings.a build/libwildband_space.a
+# Development evidence only; not a test.
+D1 KORUPT, switched off, patched
+  (a) KORUPT off, MIXED cabled to mixer 2: loop.audio_out -24.4 dB, korupt.mixed_out -18.7 dB, |mixed - loop*trim| max 0.201; sub -18.0 dB; master -24.8 dB
+  (b) KORUPT off, nothing from KORUPT: loop.audio_out -24.4 dB; master with the cable -32.4 dB, without -32.4 dB, max |diff| 0 (0: LOOP unheard)
+D2 the resonator patched alone: rings.audio_out with every switch moved
+  rings.audio_in heard vs LOCAL: max |diff| 0; rings.audio_out -27.4 dB
+  KORUPT on                  max |diff| 0
+  DISSOLVE before            max |diff| 0
+  DISSOLVE instead           max |diff| 0
+  DISSOLVE half              max |diff| 0
+  ROOM on                    max |diff| 0
+  LOOP capturing, in voice   max |diff| 0
+  all                        max |diff| 0
+  the voice (resonator.audio_out) with rings.audio_in <- LOCAL vs default: max |diff| 0.337 (nonzero: the voice's resonator is the patched one)
+D3 the normal of channel 1 coming back
+  master: voice by normal only -25.0 dB; voice on 2 + normal on 1 -19.1 dB (+5.9 dB: two copies); KORUPT on 1, voice on 2 -22.2 dB
+D4 LOOP and IN VOICE (the radio silent once LOOP plays)
+  cable to 2 no  IN VOICE off ch1 on   : loop.audio_out -24.36 dB, the voice -26.40 dB, master -32.43 dB
+  cable to 2 no  IN VOICE on  ch1 on   : loop.audio_out -24.36 dB, the voice -21.57 dB, master -27.60 dB
+  cable to 2 yes IN VOICE off ch1 on   : loop.audio_out -24.36 dB, the voice -26.40 dB, master -28.00 dB
+  cable to 2 yes IN VOICE off ch1 muted: loop.audio_out -24.36 dB, the voice -26.40 dB, master -30.41 dB
+  cable to 2 yes IN VOICE on  ch1 on   : loop.audio_out -24.36 dB, the voice -21.57 dB, master -24.54 dB
+  cable to 2 yes IN VOICE on  ch1 muted: loop.audio_out -24.36 dB, the voice -21.57 dB, master -30.41 dB
+D5 the mixer: the same source into each channel; the voice by normal and by cable
+  LOCAL into IN 1 alone: master -37.381 dB (+0.0000 against IN 1)
+  LOCAL into IN 2 alone: master -37.381 dB (+0.0000 against IN 1)
+  LOCAL into IN 3 alone: master -37.381 dB (+0.0000 against IN 1)
+  LOCAL into IN 4 alone: master -37.381 dB (+0.0000 against IN 1)
+  the voice into IN 1 by normal -25.022 dB, by cable -25.022 dB, max |diff| 0 (after 0.1 s)
+  radio.audio_out          into IN 1: master -29.54 dB (voice by normal -29.25 dB)
+  local.audio_out          into IN 1: master -37.45 dB (voice by normal -29.25 dB)
+  loop.audio_out           into IN 1: master -30.41 dB (voice by normal -29.25 dB)
+  korupt.mixed_out         into IN 1: master -24.71 dB (voice by normal -29.25 dB)
+  korupt.subharmonic_out   into IN 1: master -24.04 dB (voice by normal -29.25 dB)
+  dissolve.audio_out       into IN 1: master -24.80 dB (voice by normal -29.25 dB)
+  rings.audio_out          into IN 1: master -27.13 dB (voice by normal -29.25 dB)
+  space.filter_out         into IN 1: master -27.13 dB (voice by normal -29.25 dB)
+  space.delay_out          into IN 1: master -26.33 dB (voice by normal -29.25 dB)
+  space.reverb_out         into IN 1: master -27.03 dB (voice by normal -29.25 dB)
+  KORUPT on the radio: by cable on 2 -24.65 dB; in the voice (normal on 1) -16.88 dB
+D6 MIX OUT
+  master = ceiling(2 LEVEL^2 x MIX OUT) at LEVEL's default (0.50): max |diff| 7.45e-09; MIX OUT -18.77 dB
+  mixer.mix_out -> loop.audio_in      accepted
+  mixer.mix_out -> korupt.audio_in    accepted
+  mixer.mix_out -> dissolve.audio_in  accepted
+  mixer.mix_out -> rings.audio_in     accepted
+  mixer.mix_out -> space.filter_in    accepted
+  mixer.mix_out -> space.delay_in     accepted
+  mixer.mix_out -> space.reverb_in    accepted
+  mixer.mix_out -> mixer.in_1         refused
+  mixer.mix_out -> mixer.in_2         refused
+  mixer.mix_out -> mixer.in_3         refused
+  mixer.mix_out -> mixer.in_4         refused
