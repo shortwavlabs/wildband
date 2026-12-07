@@ -13,6 +13,7 @@
 static float sanitize (float x) { return std::isfinite (x) ? std::min (4.0f, std::max (-4.0f, x)) : 0.0f; }   // Engine.h
 static volatile float port;      // a cable: the value leaves the expression it was made in
 static float viaPort (float v) { port = v; return sanitize (port); }
+static volatile float vOne = 1.0f, vZero = 0.0f, vHalf = 0.5f, vTrim = 1.39f;      // weights the engine holds at run time: not folded
 
 struct Tally { const char* row; long n = 0, value = 0, bits = 0; double peak = 0, rel = 0; };
 static void count (Tally& t, float a, float b)
@@ -44,7 +45,7 @@ int main()
     {
         const float x = s (r), y = s (r), g = s (r), rl = s (r), ref = s (r), ll = s (r), loc = s (r);
         { // 1: f.xl = srcW[R] * wire.l[R] + srcW[L] * wire.l[L]; against the radio's port read by the next input
-            const float wR = 1.0f, wL = 0.0f;
+            const float wR = vOne, wL = vZero;
             float old = wR * x + wL * loc;
             count (t1, old, viaPort (x));
         }
@@ -56,7 +57,7 @@ int main()
             count (t2, old, l);
         }
         { // 3: f.xl += w * (koruptY - f.xl); against KORUPT's MIXED output, in + e (y - in), read by the next input
-            const float w = 1.0f;
+            const float w = vOne;
             float old = x; old += w * (y - old);
             count (t3, old, viaPort (x + w * (y - x)));
             count (t3s, old, viaPort (y));
@@ -65,7 +66,7 @@ int main()
             count (t3f, oldf, viaPort (x + e * (y - x)));
         }
         { // 4: f.exL = f.xl + before * (f.dl - f.xl); against DISSOLVE's output in + m (g - in)
-            for (const float m : { 1.0f, 0.5f })
+            for (const float m : { (float) vOne, (float) vHalf })
             {
                 const float old = x + m * (g - x);
                 count (m == 1.0f ? t4 : t4h, old, viaPort (x + m * (g - x)));
@@ -73,9 +74,9 @@ int main()
         }
         { // 6: f.wetL = trim * ((1 - alone) * rl + alone * dl), alone 1; against VOICE WET's trim * ENGINE, ENGINE being
           // DISSOLVE's output in + 1 (g - in)
-            const float trim = 1.39f, alone = 1.0f;
+            const float trim = vTrim, alone = vOne, m = vOne;
             const float old = trim * ((1.0f - alone) * rl + alone * g);
-            const float E = viaPort (x + 1.0f * (g - x));
+            const float E = viaPort (x + m * (g - x));
             count (t6, old, trim * E);
         }
         { // 9: f.wetL = trim * ((1 - alone) * rl + alone * dl), alone 0;
@@ -84,9 +85,9 @@ int main()
           //    out = dry * DRY + (1 - dry) * (1 - mix) * DRY + mix * WET
             for (const bool engineOnly : { false, true })
             {
-                const float mix = u (r), trim = 1.0f, alone = 0.0f;
+                const float mix = u (r), trim = vOne, alone = vZero;
                 float engine = u (r), dry = u (r), reference = u (r);
-                if (engineOnly) { engine = 1.0f; dry = 0.0f; reference = 0.0f; }
+                if (engineOnly) { engine = vOne; dry = vZero; reference = vZero; }
                 const float wet = trim * ((1.0f - alone) * rl + alone * g);
                 const float old = dry * x + (1.0f - dry) * (1.0f - mix) * x + mix * (engine * wet + reference * ref);
                 const float E = viaPort (rl), R = viaPort (ref);
