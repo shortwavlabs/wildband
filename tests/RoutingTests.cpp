@@ -1356,13 +1356,17 @@ static void repatching()
 //     +0.5 dB above the replay's at the same time, for every change at every input but mixer.in_1; superposition is not
 //     used (A29), the replay being exact whatever the module. mixer.in_1 has no replay (its normal, the voice, is not
 //     aligned, and a cable is, so no plan held reproduces what came before the handover): reported only, as every input
-//     is, against the larger of the plans' renders (A16). Negative control: ROOM's delay output 1 dB higher from the
-//     handover in a transition only, which RT-08b must flag (A29).
+//     is, against the larger of the plans' renders (A16). Negative controls (A36, replacing A29's): at the measurement
+//     point, the mix 1 dB higher from the handover in the transition only, for the plug at every input with a replay,
+//     which RT-08b must flag whatever the sources' shares of the mix; and end to end, through a module, ROOM's delay
+//     output 1 dB higher from the handover with the delay alone in the mix (cabled into channel 2, channel 1 muted; LOCAL
+//     moved to the radio at its input, so the channel keeps its class), predicted at +1.00 dB, which RT-08b must flag and
+//     measure within 0.05 dB of the prediction. A control not met invalidates that set's RT-08b verdict (A36).
 //  c) Accumulation and protection: accumulation().
 // The second change (A29) comes at its sample, 3 ms after the first (in its fade-out: the plan waited for is replaced and
 // never adopted) or 7.5 ms after (in its fade-in, after its adoption), the host's block split there.
-// ctest runs the development sets; --rt08-dev the development signals at other rates and blocks; --qualify adds A29's
-// held-out sets, run once, at the candidate's revision.
+// ctest runs the development sets; --rt08-dev the development signals at other rates and blocks; --qualify adds A38's
+// held-out set, run once, at the candidate's revision; --spent the held-out sets already run (A34), as development evidence.
 struct Rt08Set
 {
     std::string name;
@@ -1423,15 +1427,17 @@ struct Rt08Trace { std::array<Buf, 2> in, mix, out; };
 // The plan `from` until the handover h, `to` from there, `then` from h2, where the host's block is split (as a host splits
 // its block at a change it renders sample-accurately). With `replay`: no change at all, the plan `from` throughout, and
 // `input` reading the replay's samples whatever its plan says (the probe's override, A29). `bump`: an output raised 1 dB from
-// the handover (RT-08b's negative control; the probe's output hook)
+// the handover (RT-08b's negative controls; the probe's output hook; kMixerMixOut: the mix, RT-08b's measurement point)
 static Rt08Trace rt08Render (const Rt08Set& s, bool korupt, int input, const Graph& from, const Graph& to, const Graph* then,
-                             size_t n, size_t h, size_t h2, const Buf& radio, const Buf& local, const std::array<Buf, 2>* replay = nullptr, int bump = -1)
+                             size_t n, size_t h, size_t h2, const Buf& radio, const Buf& local, const std::array<Buf, 2>* replay = nullptr, int bump = -1,
+                             bool mute1 = false)
 {
     Engine e;
     e.prepare (s.fs);
     Controls c;
     for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
     c.korupt = korupt ? 1 : 0; c.dissolve = 2; c.space = 1;
+    if (mute1) c.mx[kMixMute1] = 1.0f;      // channel 1, the voice, adds an exact zero (A36's end-to-end control)
     Rt08Trace t;
     for (auto* b : { &t.in, &t.mix, &t.out }) for (auto& x : *b) x.assign (n, 0.0f);
     size_t k = 0;
@@ -1463,9 +1469,9 @@ static void switching (const Rt08Set& s)
                            kMixerIn1, kMixerIn2, kMixerIn3, kMixerIn4 };
     for (const bool korupt : { true, false })
     {
-        int cases = 0, fails = 0, vacuous = 0, broken = 0, unreferenced = 0, envelopes = 0, envFails = 0, replays = 0, same = 0;
-        double worst = 0, worstEnv = -1.0e9, worstPlug = -1.0e9;
-        std::string worstAt, worstEnvAt, worstPlugAt, failed, empty, differ;
+        int cases = 0, fails = 0, vacuous = 0, broken = 0, unreferenced = 0, envelopes = 0, envFails = 0, replays = 0, same = 0, atMix = 0, atMixSeen = 0;
+        double worst = 0, worstEnv = -1.0e9, worstPlug = -1.0e9, atMixLeast = 1.0e9, atMixMost = -1.0e9;
+        std::string worstAt, worstEnvAt, worstPlugAt, failed, empty, differ, atMixMissed;
         for (const int in : inputs)
         {
             Graph g0 = noControl();
@@ -1533,6 +1539,16 @@ static void switching (const Rt08Set& s)
                         if (ratio > 1.1) { ++fails; failed += (failed.empty() ? "" : "; ") + here + " " + decimals (ratio, 3) + " x"; }
                     }
                 if (! exact) continue;
+                if (replayed && k.from == &g0)      // RT-08b's control at its measurement point (A36): the plug, the mix 1 dB higher from the handover
+                {
+                    const auto f = rt08Render (s, korupt, in, *k.from, *k.to, k.then, n, h, h2, radio, local, nullptr, kMixerMixOut);
+                    double db = -1.0e9;
+                    for (int sd = 0; sd < 2; ++sd) db = std::max (db, envelopeExcess (f.mix[(size_t) sd], replay.mix[(size_t) sd], h, span, fs));
+                    const bool seen = f.in == y.in && db > 0.5;      // the input read as without it, so the replay is still its reference
+                    ++atMix; atMixSeen += seen;
+                    atMixLeast = std::min (atMixLeast, db); atMixMost = std::max (atMixMost, db);
+                    if (! seen) atMixMissed += (atMixMissed.empty() ? "" : "; ") + change + " " + decimals (db, 2) + " dB" + (f.in == y.in ? "" : " (its input changed)");
+                }
                 for (int sd = 0; sd < 2; ++sd)      // b) the envelope at the mix against the replay's; and, reported, against the plans' renders
                 {
                     const float level = std::max ({ maxEnvelope (k.before->mix[(size_t) sd], h, span, fs), maxEnvelope (k.mid->mix[(size_t) sd], h, span, fs),
@@ -1549,17 +1565,27 @@ static void switching (const Rt08Set& s)
             }
         }
         const std::string what = s.name + ", KORUPT " + (korupt ? "on" : "off");
-        {   // RT-08b's negative control (A29): the radio plugged into ROOM's delay, its output 1 dB higher from the handover in the
-            // transition only. The replay, made from what the input read, does not hold it, so RT-08b must flag it.
+        const bool atMixMet = atMix > 0 && atMixSeen == atMix;
+        check (atMixMet, "RT-08b's control at its measurement point (A36), " + what + ": the mix 1 dB higher from the handover, at the plug into each of "
+                         + std::to_string (atMix) + " inputs, flagged in every one (" + std::to_string (atMixSeen) + "; measured " + decimals (atMixLeast, 2) + " to "
+                         + decimals (atMixMost, 2) + " dB above the replay)" + (atMixMissed.empty() ? "" : "; not: " + atMixMissed));
+        bool moduleMet = false;
+        {   // RT-08b's end-to-end control (A36): ROOM's delay alone in the mix (channel 2; channel 1 muted), LOCAL moved to the
+            // radio at its input (the channel's class kept), its output 1 dB higher from the handover in the transition only.
+            // The replay, made from what the input read, does not hold it: predicted +1.00 dB at the mix.
             Graph g0 = noControl();
             g0.disconnect (kRadioAudioOut, kDelayAudioIn);
+            g0.connect (kDelayAudioOut, kMixerIn2);
             Graph g1 = g0;
+            g0.connect (kLocalAudioOut, kDelayAudioIn);
             g1.connect (kRadioAudioOut, kDelayAudioIn);
-            const auto y = rt08Render (s, korupt, kDelayAudioIn, g0, g1, nullptr, n, h, h2, radio, local, nullptr, kDelayAudioOut);
-            const auto replay = rt08Render (s, korupt, kDelayAudioIn, g1, g1, nullptr, n, h, h2, radio, local, &y.in);
+            const auto y = rt08Render (s, korupt, kDelayAudioIn, g0, g1, nullptr, n, h, h2, radio, local, nullptr, kDelayAudioOut, true);
+            const auto replay = rt08Render (s, korupt, kDelayAudioIn, g1, g1, nullptr, n, h, h2, radio, local, &y.in, -1, true);
             double db = -1.0e9;
             for (int sd = 0; sd < 2; ++sd) db = std::max (db, envelopeExcess (y.mix[(size_t) sd], replay.mix[(size_t) sd], h, span, fs));
-            check (db > 0.5, "RT-08b's negative control, " + what + ": ROOM's delay output 1 dB higher from the handover, in the transition only, is flagged (" + decimals (db, 2) + " dB above the replay)");
+            moduleMet = db > 0.5 && std::abs (db - 20.0 * std::log10 (1.12201845)) <= 0.05;
+            check (moduleMet, "RT-08b's end-to-end control (A36), " + what + ": ROOM's delay alone in the mix, its output 1 dB higher from the handover, in the transition only, "
+                              "flagged and measured as predicted (" + decimals (db, 3) + " dB above the replay; predicted 1.000, within 0.05)");
         }
         std::printf ("  report  RT-08a %s: worst step %.3f x (%s); %d vacuous (no instant switch above 1.1 x there): %s\n", what.c_str(), worst, worstAt.c_str(), vacuous, empty.empty() ? "none" : empty.c_str());
         check (fails == 0 && unreferenced == 0 && cases > 0, "RT-08a switching, " + what + ": " + std::to_string (cases) + " measures (inputs and the mixer's paths against the plans' renders, "
@@ -1568,19 +1594,24 @@ static void switching (const Rt08Set& s)
         std::printf ("  report  RT-08 %s: %d of %d replays equal the transition at the mix throughout (the change touched nothing but what its input reads); the others: %s\n",
                      what.c_str(), same, replays, differ.empty() ? "none" : differ.c_str());
         std::printf ("  report  RT-08b %s: the envelope at the mix over the larger of the plans' renders, at most %+.2f dB (%s)\n", what.c_str(), worstPlug, worstPlugAt.c_str());
-        check (envFails == 0 && unreferenced == 0 && envelopes > 0, "RT-08b gain, " + what + ": " + std::to_string (envelopes) + " envelopes at the mix over 1 s within +0.5 dB of the replay's (every input but mixer.in_1, reported) (worst "
-                                                                    + decimals (worstEnv, 3) + " dB, " + worstEnvAt + ")");
+        const bool controlsMet = atMixMet && moduleMet;      // A36: a control not met, and the verdict has no working control
+        check (controlsMet && envFails == 0 && unreferenced == 0 && envelopes > 0, "RT-08b gain, " + what + ": " + std::to_string (envelopes) + " envelopes at the mix over 1 s within +0.5 dB of the replay's (every input but mixer.in_1, reported) (worst "
+                                                                    + decimals (worstEnv, 3) + " dB, " + worstEnvAt + ")" + (controlsMet ? "" : "; INVALID: a control was not met (A36)"));
     }
 }
 
-// ---- RT-08c as amended (A29): accumulation and protection, at the mix (before LEVEL and the ceiling, which would hide it).
-// The 36 changes (each audio input plugged, pulled, moved), one every 250 ms, cycled 20 times; every fifth abandoned 3 ms
-// into its fade (the plan before it comes back), at its sample, the block split there. Sustained accumulation, from each
-// cycle's peak and RMS at the mix in dB from the first cycle's: the least-squares trend projected over the 19 cycles from
-// the first to the last at most +0.5 dB, and the last five cycles' mean at most +0.5 dB above the first five's, for both.
-// It replaces A16's bound on every cycle against the first (A26: the cycles scatter). Positive control: the same, with
-// KORUPT on and every channel's LEVEL rising 0.1 dB a cycle (1.9 dB in all), must exceed it. The master never above the
-// ceiling; nothing non-finite. Then PANIC 3 ms into a fade, at its sample: exact silence at the master within 25 ms, and
+// ---- RT-08c as amended (A29, A37, A41): accumulation and protection, at the mix (before LEVEL and the ceiling, which would
+// hide it). The 36 changes (each audio input plugged, pulled, moved), one every 250 ms, cycled 256 times (A41; A37's 64,
+// A29's 20); every fifth abandoned 3 ms into its fade (the plan before it comes back), at its sample, the block split there.
+// Each cycle's peak and RMS at the mix, in dB from the first cycle's. Sustained accumulation, for both (A37): the
+// least-squares trend projected over the 255 cycles from the first to the last at most +0.5 dB, and the mean of the last 128
+// cycles at most +0.5 dB above the first 128's. Each half spans two periods or more of any cycle-to-cycle variation with a
+// period up to 64 cycles: a slower one is not told from growth here, and fails. (A41: over 64 cycles, 5 of 101 development
+// frequencies failed without growth, four by the trend's scatter and one by a swing of about 43 cycles; over 256, none.)
+// A29's statistics over the first 20 cycles (the trend; the last five over the first five) are reported, not judged.
+// Positive control: KORUPT on, each change leaving every channel's LEVEL higher, compounding to +1.9 dB over the 255 cycles
+// (A29's total); both statistics, peak and RMS, must exceed +0.5 dB, or the set's verdicts are invalid (A37). The master
+// never above the ceiling; nothing non-finite. Then PANIC 3 ms into a fade, at its sample: exact silence at the master within 25 ms, and
 // nothing back without its gesture (the instrument's holds silence RADIO and LOCAL, so the sources here go silent with it).
 static void accumulation (const Rt08Set& s)
 {
@@ -1597,10 +1628,10 @@ static void accumulation (const Rt08Set& s)
         g2.connect (kLocalAudioOut, in);
         for (const Graph* g : { &g1, &g0, &g2 }) plans.push_back (RoutingPlan::fromGraph (*g));
     }
-    const size_t every = (size_t) std::lround (0.25 * fs), cycle = plans.size() * every, start = (size_t) (1.5 * fs), n = start + 20 * cycle;
+    constexpr size_t kCycles = 256;      // A41 (A37: 64)
+    const size_t every = (size_t) std::lround (0.25 * fs), cycle = plans.size() * every, start = (size_t) (1.5 * fs), n = start + kCycles * cycle;
     const size_t late = (size_t) std::lround (0.003 * fs), press1 = (size_t) (fs / 6.0), warm = (size_t) fs;
-    Buf radio (n), local (n), l (n), r (n);
-    for (size_t i = 0; i < n; ++i) { radio[i] = s.radio ((double) i / fs); local[i] = s.local ((double) i / fs); }
+    Buf radio (s.block), local (s.block), l (s.block), r (s.block);      // one block at a time (A41's length: 9216 changes)
     const RoutingPlan common = RoutingPlan::fromGraph (noControl());
     struct Run { std::vector<double> peak, rms; bool inside = true; };
     auto run = [&] (bool korupt, bool grow) {
@@ -1609,9 +1640,10 @@ static void accumulation (const Rt08Set& s)
         Controls c;
         for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
         c.korupt = korupt ? 1 : 0; c.dissolve = 2; c.space = 1;
-        std::vector<float> pk (20, 0.0f);
-        std::vector<double> en (20, 0.0);
+        std::vector<float> pk (kCycles, 0.0f);
+        std::vector<double> en (kCycles, 0.0);
         size_t k = 0;
+        bool inside = true;
         e.eachSample = [&] (const Engine& x) {
             if (k >= start) { const size_t q = (k - start) / cycle; for (int sd = 0; sd < 2; ++sd) { const float v = x.output (kMixerMixOut, sd); pk[q] = std::max (pk[q], std::abs (v)); en[q] += (double) v * v; } }
             ++k;
@@ -1628,47 +1660,59 @@ static void accumulation (const Rt08Set& s)
                 const size_t j = (i - start) / every, into = (i - start) % every;
                 c.plan = (j % 5 == 4 && into >= late) ? plans[(j + plans.size() - 1) % plans.size()] : plans[j % plans.size()];
             }
-            if (grow)
+            if (grow)      // A37: each change leaves the LEVELs higher, from -1.9 dB to unity at the last cycle's start
             {
-                const float q = i < start ? 0.0f : (float) ((i - start) / cycle);
-                for (int ch = 0; ch < kNumChannels; ++ch) c.mx[(size_t) (kMixLevel1 + ch)] = 0.75f * std::pow (10.0f, (-1.9f + 0.1f * q) / 40.0f);      // gain (x / 0.75)^2
+                const double j = i < start ? 0.0 : (double) ((i - start) / every), all = (double) ((kCycles - 1) * plans.size());
+                for (int ch = 0; ch < kNumChannels; ++ch) c.mx[(size_t) (kMixLevel1 + ch)] = 0.75f * (float) std::pow (10.0, (-1.9 + 1.9 * std::min (1.0, j / all)) / 40.0);      // gain (x / 0.75)^2
             }
             for (const size_t p : { press1, warm }) if (p >= i && p < end) ++c.la[kLoopCapture];
-            e.process (&radio[i], &radio[i], &local[i], &l[i], &r[i], (int) (end - i), c);
+            for (size_t j = i; j < end; ++j) { radio[j - i] = s.radio ((double) j / fs); local[j - i] = s.local ((double) j / fs); }
+            e.process (radio.data(), radio.data(), local.data(), l.data(), r.data(), (int) (end - i), c);
+            for (size_t j = 0; j < end - i; ++j) inside = inside && std::isfinite (l[j]) && std::isfinite (r[j]) && std::abs (l[j]) <= Engine::kCeiling && std::abs (r[j]) <= Engine::kCeiling;
             i = end;
         }
         Run out;
-        for (size_t i = 0; i < n; ++i) out.inside = out.inside && std::isfinite (l[i]) && std::isfinite (r[i]) && std::abs (l[i]) <= Engine::kCeiling && std::abs (r[i]) <= Engine::kCeiling;
-        for (size_t q = 0; q < 20; ++q) { out.peak.push_back (20.0 * std::log10 ((double) pk[q] / pk[0])); out.rms.push_back (10.0 * std::log10 (en[q] / en[0])); }
+        out.inside = inside;
+        for (size_t q = 0; q < kCycles; ++q) { out.peak.push_back (20.0 * std::log10 ((double) pk[q] / pk[0])); out.rms.push_back (10.0 * std::log10 (en[q] / en[0])); }
         return out;
     };
-    auto stats = [] (const Run& x) { return std::array<double, 4> { lsSlope (x.peak, 0, 20) * 19.0, lsSlope (x.rms, 0, 20) * 19.0, mean (x.peak, 15, 20) - mean (x.peak, 0, 5),
-                                                                     mean (x.rms, 15, 20) - mean (x.rms, 0, 5) }; };
-    auto said = [] (const std::array<double, 4>& a) { return "trend over the 20 cycles peak " + decimals (a[0], 2) + ", RMS " + decimals (a[1], 2) + " dB; the last five over the first five, peak "
+    auto stats = [] (const Run& x) { const size_t m = x.peak.size(), half = m / 2;      // A37: the trend over the observation, and its halves
+                                     return std::array<double, 4> { lsSlope (x.peak, 0, m) * (double) (m - 1), lsSlope (x.rms, 0, m) * (double) (m - 1),
+                                                                    mean (x.peak, half, m) - mean (x.peak, 0, half), mean (x.rms, half, m) - mean (x.rms, 0, half) }; };
+    auto said = [] (const std::array<double, 4>& a) { return "trend over the " + std::to_string (kCycles) + " cycles peak " + decimals (a[0], 2) + ", RMS " + decimals (a[1], 2) + " dB; the last "
+                                                             + std::to_string (kCycles / 2) + " over the first " + std::to_string (kCycles / 2) + ", peak "
                                                              + decimals (a[2], 2) + ", RMS " + decimals (a[3], 2) + " dB"; };
+    auto a29 = [] (const Run& x) { return "trend over the first 20 cycles peak " + decimals (lsSlope (x.peak, 0, 20) * 19.0, 2) + ", RMS " + decimals (lsSlope (x.rms, 0, 20) * 19.0, 2)
+                                          + " dB; their last five over their first five, peak " + decimals (mean (x.peak, 15, 20) - mean (x.peak, 0, 5), 2) + ", RMS "
+                                          + decimals (mean (x.rms, 15, 20) - mean (x.rms, 0, 5), 2) + " dB"; };
+    bool controlSeen = false;
+    {
+        const auto a = stats (run (true, true));
+        controlSeen = *std::min_element (a.begin(), a.end()) > 0.5;
+        check (controlSeen, "RT-08c " + s.name + ": the positive control, KORUPT on, each change leaving every channel's LEVEL higher (+1.9 dB over the " + std::to_string (kCycles - 1) + " cycles), is seen by both statistics, peak and RMS ("
+                            + said (a) + "; each above +0.5)");
+    }
     for (const bool korupt : { true, false })
     {
         const Run x = run (korupt, false);
         const auto a = stats (x);
         const std::string what = s.name + ", KORUPT " + (korupt ? "on" : "off");
         std::string pt, rt;
-        for (size_t q = 0; q < 20; ++q) { pt += (q ? " " : "") + decimals (x.peak[q], 2); rt += (q ? " " : "") + decimals (x.rms[q], 2); }
+        for (size_t q = 0; q < kCycles; ++q) { pt += (q ? " " : "") + decimals (x.peak[q], 2); rt += (q ? " " : "") + decimals (x.rms[q], 2); }
         std::printf ("  report  RT-08c %s: each cycle at the mix, dB from the first's: peak %s; RMS %s\n", what.c_str(), pt.c_str(), rt.c_str());
+        std::printf ("  report  RT-08c %s: A29's statistics, not judged (A37): %s\n", what.c_str(), a29 (x).c_str());
         const double most = *std::max_element (a.begin(), a.end());
-        check (most <= 0.5, "RT-08c " + what + ": 720 changes, no sustained accumulation at the mix (" + said (a) + "; at most +0.5)");
+        check (controlSeen && most <= 0.5, "RT-08c " + what + ": " + std::to_string (kCycles * plans.size()) + " changes, no sustained accumulation at the mix (" + said (a) + "; at most +0.5)"
+                                           + (controlSeen ? "" : "; INVALID: its positive control was not seen (A37)"));
         check (x.inside, "RT-08c " + what + ": the master never above the ceiling, nothing non-finite");
-    }
-    {
-        const auto a = stats (run (true, true));
-        check (*std::max_element (a.begin(), a.end()) > 0.5, "RT-08c " + s.name + ": the positive control, KORUPT on and every channel's LEVEL rising 0.1 dB a cycle, is seen (" + said (a) + ")");
     }
     {      // PANIC 3 ms into a moved cable's fade, at its sample, everything on
         Graph g1 = noControl(), g2 = noControl();
         g1.connect (kRadioAudioOut, kMixerIn2); g2.connect (kLocalAudioOut, kMixerIn2);
         const RoutingPlan p1 = RoutingPlan::fromGraph (g1), p2 = RoutingPlan::fromGraph (g2);
         const size_t h = (start + s.block - 1) / s.block * s.block, p = h + late, m2 = p + (size_t) fs;
-        Buf src (radio.begin(), radio.begin() + (long) m2), loc (local.begin(), local.begin() + (long) m2);
-        std::fill (src.begin() + (long) p, src.end(), 0.0f); std::fill (loc.begin() + (long) p, loc.end(), 0.0f);
+        Buf src (m2, 0.0f), loc (m2, 0.0f), l (m2), r (m2);
+        for (size_t i = 0; i < p; ++i) { src[i] = s.radio ((double) i / fs); loc[i] = s.local ((double) i / fs); }
         Engine e;
         e.prepare (fs);
         Controls c;
@@ -1776,7 +1820,9 @@ static void latency()
 // Plugged again in the same class at any moment around the pull's adoption: the same. Plugged again from after Rings (the
 // other class) while the line drains: no step larger than the input's own plus the 5 ms crossover's (|dy| <= max |dx| +
 // 2 gateStep max |x|, as y = (1 - w) x[n] + w x[n - late]). PANIC at any moment of the drain, the shells' holds silencing
-// the sources: exact silence from there on. Development signals (1 kHz and 700 Hz radio, 330 Hz LOCAL), not RT-08's sets
+// the sources: exact silence from there on. Plugged into a channel with nothing in it (A35), never used or its line drained:
+// heard at its own class's delay from its first sample, there being nothing to cross from (the radio, exactly `late` samples
+// later; rings.audio_out, exactly at once). Development signals (1 kHz and 700 Hz radio, 330 Hz LOCAL), not RT-08's sets
 static void draining()
 {
     std::printf ("RT-09 the mixer's alignment through a pulled cable (A26, first kind)\n");
@@ -1797,7 +1843,7 @@ static void draining()
         const RoutingPlan pIn = RoutingPlan::fromGraph (plugged), pOut = RoutingPlan::fromGraph (base), pOther = RoutingPlan::fromGraph (other);
         std::array<Buf, 2> x, y;
         int late = 0;
-        auto run = [&] (size_t block, const RoutingPlan& after, size_t again, size_t panicAt)
+        auto run = [&] (size_t block, const RoutingPlan& after, size_t again, size_t panicAt, bool fresh = false)      // fresh: nothing in mixer.in_3 before `again`
         {
             Engine e;
             e.prepare (fs);
@@ -1811,7 +1857,7 @@ static void draining()
             Buf l (n), r (n);
             for (size_t i = 0; i < n; i += block)
             {
-                c.plan = i < pull ? pIn : i < again ? pOut : after;
+                c.plan = i < pull && ! fresh ? pIn : i < again ? pOut : after;
                 if (i == panicAt) e.panic();
                 const bool held = i >= panicAt;
                 e.process (held ? &zero[i] : &radioL[i], held ? &zero[i] : &radioR[i], held ? &zero[i] : &local[i], &l[i], &r[i], (int) std::min (block, n - i), c);
@@ -1865,6 +1911,30 @@ static void draining()
             }
             check (wrong == 0 && heard == runs, "RT-09 " + rate + ": pulled, then rings.audio_out plugged in while the line drains (" + std::to_string (runs)
                                                 + " moments): no step beyond the input's own and the crossover's (" + std::to_string (wrong) + " sides beyond), the resonator heard after");
+        }
+        // A35: into a channel with nothing in it. The radio into channel 3 never used: exactly delayed throughout, at blocks
+        // of 8 (every 8th sample from the pull's moment to 64 after), 37 and 64. rings.audio_out into channel 3 after its line
+        // drained (every 8th sample from 8 to 64 after): the radio exactly delayed before, rings.audio_out exactly at once after
+        {
+            int wrong = 0, runs = 0;
+            for (size_t again = pull; again <= pull + 64; again += 8, ++runs) { run (8, pIn, again, n, true); wrong += ! delayed(); }
+            for (const size_t block : { (size_t) 37, (size_t) 64 }) { run (block, pIn, pull, n, true); wrong += ! delayed(); ++runs; }
+            check (wrong == 0, "RT-09 " + rate + ": the radio plugged into channel 3 never used, at " + std::to_string (runs) + " moments and blocks: exactly delayed from its first sample in every one ("
+                               + std::to_string (wrong) + " not)");
+        }
+        {
+            int wrong = 0, runs = 0;
+            for (size_t again = pull + fade + 16 + (size_t) late + 8; again <= pull + fade + 16 + (size_t) late + 64; again += 8, ++runs)
+            {
+                run (8, pOther, again, n);
+                bool ok = true;
+                for (int sd = 0; sd < 2; ++sd)
+                    for (size_t i = 0; i < n; ++i)
+                        ok = ok && y[(size_t) sd][i] == (i >= again ? x[(size_t) sd][i] : i >= (size_t) late ? x[(size_t) sd][i - (size_t) late] : 0.0f);
+                wrong += ! ok;
+            }
+            check (wrong == 0, "RT-09 " + rate + ": rings.audio_out plugged into channel 3 after its line drained, at " + std::to_string (runs)
+                               + " moments: the radio exactly delayed before, rings.audio_out exactly at once after, in every one (" + std::to_string (wrong) + " not)");
         }
         // PANIC at every 8th sample of the drain: exact silence from there on
         {
@@ -2277,7 +2347,8 @@ int main (int argc, char** argv)
     const bool print = argc > 1 && std::string (argv[1]) == "--print-digests";
     if (argc > 1 && std::string (argv[1]) == "--cost") { cost(); return 0; }
     if (argc > 2 && std::string (argv[1]) == "--gain") { gainReport (argv[2]); return 0; }      // RT-16's report (section 8)
-    const bool qualify = argc > 1 && std::string (argv[1]) == "--qualify";      // A16, A17: the held-out cases, once, at the candidate's revision
+    const bool qualify = argc > 1 && std::string (argv[1]) == "--qualify";      // A38: the held-out sets not yet run, once, at the candidate's revision
+    const bool spent = argc > 1 && std::string (argv[1]) == "--spent";      // A34: the held-out sets already run (RT-07's, A30; RT-08's second, A29), as development evidence
     const bool rt07Configs = argc > 1 && std::string (argv[1]) == "--rt07-configs";      // A30's other development configurations and its positive control
     const bool rt08Dev = argc > 1 && std::string (argv[1]) == "--rt08-dev";      // A29: the development signals at other rates and blocks
     std::printf ("P2's routing, docs/p2/ROUTING.md\n");
@@ -2301,10 +2372,10 @@ int main (int argc, char** argv)
     std::printf ("RT-07 as amended (A30): sustained accumulation against the same patch without the feedback path; the free decay; the clamp\n");
     for (const bool korupt : { true, false }) regeneration ({ std::string ("DP-9, the fixture at 1.6, KORUPT ") + (korupt ? "on" : "off"), 0.73, 1.6f, korupt });
     regenerationPanic();
-    if (qualify || rt07Configs) rt07Development();
-    if (qualify)
+    if (rt07Configs || spent) rt07Development();
+    if (spent)
     {
-        std::printf ("RT-07, held out (A17, A30): run once, at the candidate's revision\n");
+        std::printf ("RT-07, A30's held-out set, run once at 4c68d34 (A34): spent, development evidence only, not a qualification\n");
         for (const double rate : { 0.61, 0.25 })
             for (const float level : kRt07Levels)
                 for (const bool korupt : { true, false })
@@ -2339,9 +2410,9 @@ int main (int argc, char** argv)
                 if (tm.block == 37) accumulation (d);
             }
     }
-    if (qualify)
+    if (spent)
     {
-        std::printf ("RT-08, held out (A29): run once, at the candidate's revision\n");
+        std::printf ("RT-08, A29's second held-out set, run once at 4c68d34 (A34): spent, development evidence only, not a qualification\n");
         const std::pair<const char*, std::function<float (double)>> radios[] = {
             { "199 Hz at 0.7", sine (199.0, 0.7) }, { "3.31 kHz at 0.2", sine (3310.0, 0.2) },
             { "587 Hz and 1.73 kHz at 0.35", [] (double t) { return sine (587.0, 0.35) (t) + sine (1730.0, 0.35) (t); } } };
@@ -2353,8 +2424,30 @@ int main (int argc, char** argv)
             for (const auto& tm : timings)
             {
                 const double fs = rates[k % 3];
-                const Rt08Set s { std::string ("held out: ") + rad.first + ", LOCAL 277 Hz at 0.45, " + (fs == 44100.0 ? "44.1" : fs == 48000.0 ? "48" : "96") + " kHz, " + tm.name,
+                const Rt08Set s { std::string ("spent (A34): ") + rad.first + ", LOCAL 277 Hz at 0.45, " + (fs == 44100.0 ? "44.1" : fs == 48000.0 ? "48" : "96") + " kHz, " + tm.name,
                                   fs, tm.block, tm.offset, tm.second, rad.second, sine (277.0, 0.45) };
+                switching (s);
+                mixing (s);
+                if (k == 2 || k == 9) accumulation (s);
+                ++k;
+            }
+    }
+    if (qualify)
+    {      // A38: registered before it runs, its signals, rates and timings in none of the earlier sets, development or held out
+        std::printf ("RT-08, held out (A38): run once, at the candidate's revision\n");
+        const std::pair<const char*, std::function<float (double)>> radios[] = {
+            { "113 Hz at 0.75", sine (113.0, 0.75) }, { "4.73 kHz at 0.15", sine (4730.0, 0.15) },
+            { "311 Hz and 2.09 kHz at 0.32", [] (double t) { return sine (311.0, 0.32) (t) + sine (2090.0, 0.32) (t); } } };
+        const Timing timings[] = { { "1-sample blocks, 5 samples after a control tick", 1, 5, 0.0 }, { "43-sample blocks, 2003 samples after a control tick", 43, 2003, 0.0 },
+                                   { "480-sample blocks, a second change 2 ms in", 480, 0, 0.002 }, { "2048-sample blocks, a second change 8.5 ms in", 2048, 0, 0.0085 } };
+        const double rates[] = { 44100.0, 48000.0, 96000.0 };
+        int k = 0;
+        for (const auto& rad : radios)
+            for (const auto& tm : timings)
+            {
+                const double fs = rates[k % 3];
+                const Rt08Set s { std::string ("held out (A38): ") + rad.first + ", LOCAL 389 Hz at 0.5, " + (fs == 44100.0 ? "44.1" : fs == 48000.0 ? "48" : "96") + " kHz, " + tm.name,
+                                  fs, tm.block, tm.offset, tm.second, rad.second, sine (389.0, 0.5) };
                 switching (s);
                 mixing (s);
                 if (k == 2 || k == 9) accumulation (s);
