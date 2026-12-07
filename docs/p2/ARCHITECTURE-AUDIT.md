@@ -29,9 +29,10 @@ path competing with the patch bay." The principles this audit checks against:
    - Four of its joins are blends of the form x + w(y − x).
    - One input needs the resonator's latency, and the dry path is aligned with it.
    - It can be expressed if VOICE keeps that arithmetic as a module whose inputs and outputs are ordinary ports, with
-     the places becoming normals into those inputs. RT-01's digests can then stay unchanged, given one owner decision,
-     on KORUPT's trim. The other decisions it raises (§9) concern what the switches mean and how they fade, not the
-     default sound.
+     the places becoming normals into those inputs (inferred, §3: no such code exists).
+   - Two returns cannot keep RT-01's digests from their sources' output samples alone. RT-01 renders through both
+     LOOP's and KORUPT's places, KORUPT's switched mid-render. Either those returns also receive their operands (a
+     declared coupling of VOICE with LOOP and KORUPT), or RT-01's digests are re-baselined (R3, the owner's).
 4. **One latent execution-order fault was found, by experiment** (§2.5).
    - RADIO's step writes the voice's excitation buffer.
    - With the radio cabled nowhere and LOCAL into VOICE IN, 5 of 12 legal plan orders put the radio's sound where
@@ -53,6 +54,7 @@ path competing with the patch bay." The principles this audit checks against:
 - **Labels:**
   - **measured**: by the experiment, or by earlier evidence that is cited;
   - **read**: from the code, not run;
+  - **inferred**: reasoned from the code about code not written;
   - **proposed**: not decided.
 - **Effort estimates** are planning ranges, based on this branch's own pace (§8). They are not measurements.
 
@@ -185,6 +187,8 @@ order-free. The master runs after every step (S7). LOOP's late edges are one sam
 - With its before-place suspended, its selector collapses: ALONE and BEFORE count as nowhere, HALF as AFTER.
 
 **The other modules**
+- **LOOP** marks a capture as holding static (LI-03) from RADIO's static gain times VOICE IN's weight for the radio,
+  whatever cable LOOP IN hears: state read across modules, outside the graph.
 - **RINGS:** with its place suspended, the wet hears nothing of the resonator.
 - **ROOM's place** reads REVERB OUT, whatever FILTER IN hears.
 - **The normals and the cables:** normals are not sanitized, and cables are clamped at ±4 (RD12).
@@ -239,7 +243,9 @@ order-free. The master runs after every step (S7). LOOP's late edges are one sam
 ## 3. Can the graph express the default voice? (requirement 3)
 
 **The test is RT-01.** The default patch must stay the P1 instrument sample for sample, with its digests unchanged.
-Each of the voice's joins is checked two ways:
+RT-01's configurations render through LOOP's place (LOOP capturing and playing), KORUPT's (on, and switched mid-render)
+and DISSOLVE's and ROOM's (switched mid-render), so transitions count as well as steady state. Each of the voice's
+joins is checked two ways (column (b) is **inferred**: no such code exists):
 - **(a)** as a plain cable or normal into today's inputs;
 - **(b)** as a normal into an input of a VOICE module that keeps today's arithmetic for that join.
 
@@ -251,8 +257,8 @@ Each of the voice's joins is checked two ways:
 
 | The join | Arithmetic today | (a) A plain cable or normal | (b) A VOICE input with the same arithmetic |
 |---|---|---|---|
-| LOOP's return | x + g·LEVEL·playback; IN VOICE fades over 20 ms | **T**: a fan-in sum is exact below the ±4 clamp, but RD10's 5 + 5 ms gate replaces the 20 ms fade | **E**, if the input declares its own 20 ms fade (as A2 declares one for VOICE IN) |
-| KORUPT's return | x + w(y − x), y untrimmed; bypassed, x | **—** and **D**. A blend is not a cable. A cable carries 0.126 · y (A31), and even untrimmed, x + (y − x) is not always exactly y in floating point | **D**. **E** only if the input reads MIXED untrimmed: where A31's trim lives is the owner's decision |
+| LOOP's return | x + (g · LEVEL) · playback, one expression; IN VOICE fades over 20 ms. The engine's comment: the place uses "the playback, not the output's product, so that the place is P1's arithmetic" | **Not shown exact.** LOOP OUT is the stored product LEVEL · playback; x + that product need not round as the voice's expression does (the compiler may fuse it). And RD10's 5 + 5 ms gate replaces the 20 ms fade | **E** only if the return receives the operands (the playback and LEVEL) and declares its own 20 ms fade. From LOOP OUT alone: not shown exact, so RT-01 re-baselined (R3) |
+| KORUPT's return | x + (v · e)(y − x): y untrimmed, e its switch's 20 ms cross (KR-03), v IN VOICE's; bypassed, x | **—** and **D**. A blend is not a cable. A cable carries 0.126 · y (A31), and even untrimmed, x + (y − x) is not always exactly y in floating point | **Not from MIXED.** MIXED already holds the bypass's cross, il + e(t · y − il), so a return reading it cannot reproduce the voice's cross, whatever is decided about the trim. **E** only if the return receives y and e (a declared coupling), with **D** on the trim (A31) for what the cable carries. Otherwise RT-01 re-baselined (R3) |
 | DISSOLVE before | x + b(d − x), b from the place weights | **—** | **E** |
 | DISSOLVE instead | wet = trim · ((1 − a) · r + a · d), with d delayed by `late` | **—**: no input of a module is aligned | **E**: the input aligns, as the voice's line does now |
 | DISSOLVE after | Internal (RD3) | Not a join | **E**: unchanged |
@@ -267,10 +273,16 @@ Each of the voice's joins is checked two ways:
 **Verdict.**
 - **(a) does not hold.** With today's cables and normals alone, the default voice cannot be expressed: four joins are
   blends, one is an aligned input, and the dry path is aligned.
-- **(b) holds.** VOICE keeps that arithmetic as a module. Its sends and returns become ordinary ports, and each place
-  becomes a normal into a return. Then every inter-module path is an explicit, inspectable, disconnectable connection,
-  and RT-01's digests can stay unchanged.
+- **(b) holds, inferred, with two qualifications.** VOICE keeps that arithmetic as a module. Its sends and returns
+  become ordinary ports, and each place becomes a normal into a return. Then every inter-module path is an explicit,
+  inspectable, disconnectable connection.
+  - For DISSOLVE's, RINGS' and ROOM's returns, the source's output sample is exactly the operand the voice uses now.
+  - For LOOP's and KORUPT's, it is not. RT-01's digests stay unchanged only if those two returns also receive their
+    operands (LOOP's playback and LEVEL; KORUPT's untrimmed y and its switch's e): a coupling between VOICE and those
+    two modules, declared in the port inventory, beside the cable that is seen. Otherwise the digests that render
+    through them are re-baselined, an R3 decision for the owner.
 - **The cost of (b):**
+  - LOOP's and KORUPT's operands, declared, or RT-01 re-baselined (D7);
   - one owner decision, on KORUPT's trim (D2);
   - one declared exception, LEVEL's alignment, the owner's to keep or drop (D4);
   - each return declaring its own fade law, or the owner accepting RD10's (D5).
@@ -400,7 +412,10 @@ VOICE OUT ┄normal┄▶ MIXER IN 1;   MIX OUT ┄normal┄▶ MASTER IN ──
 - **The host's parameters** keep their IDs and order (`kTune` to `kStatic`). The switches are not host parameters but
   state attributes, so no automation changes.
 - **The panel's coupling and COUPLE** are unchanged.
-- **MIDI targets** (GC-2) name the parameters, not the routing, so they are unaffected.
+- **MIDI targets** (GC-2) are saved by name: the ten knobs, ROOM's nine, KORUPT's five knobs and five choices, LOOP's
+  five knobs and five actions, and the mixer's (the ID tables in `Engine.h` and `Room.h`). None is a place switch:
+  `space`, `korupt`, `loop.voice`, `korupt.voice` and `dissolvePlace` are settings saved beside them. So Option 2
+  changes no MIDI target.
 
 **The master and PANIC, under every option**
 - **Every path to the output** goes through MASTER IN, LEVEL, GLUE's place and the ceiling, in that order. The master
@@ -454,7 +469,9 @@ touches the voice itself, every place, the state, the patch field and every demo
 review, an audition and a held-out run: about 3 to 6 days.
 
 **Qualification impact**
-- **RT-01 is the gate:** bit-exact by design (§3 (b)). If it cannot be kept, the work stops and goes to the owner.
+- **RT-01 is the gate.** Bit-exact by design only with LOOP's and KORUPT's operands declared (§3). Without them, RT-01's
+  digests through those places are re-baselined, an R3 decision, before the work goes on. If exactness cannot be kept
+  where it was planned, the work stops and goes to the owner.
 - **RT-07:** carried over only with its lines byte for byte (A38, A46), otherwise qualified again.
 - **RT-08:** the place switches keep their 20 ms law if their inputs declare it. Otherwise RT-08's transitions are
   measured again, which is R3 if a criterion is touched.
@@ -505,6 +522,8 @@ Every held-out set would be needed again, and RT-07 and RT-08 qualified again.
   0.5 ms earlier.
 - **D5:** whether the switches keep their 20 ms fades, or take RD10's 5 + 5 ms.
 - **D6:** what the empty patch disconnects, and whether MASTER IN's normal is among it.
+- **D7:** LOOP's and KORUPT's returns: their operands declared as a coupling with VOICE (RT-01 exact), or read from
+  their outputs alone (RT-01's digests through them re-baselined, R3).
 
 **What this audit does not settle:**
 - Whether two latent modules will ever exist. Graph-wide compensation would then be reconsidered.
