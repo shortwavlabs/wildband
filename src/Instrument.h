@@ -49,6 +49,7 @@ public:
         for (auto& k : koruptChoices) k = 0;
         for (int i = 0; i < kNumLoopParams; ++i) loopKnobs[(size_t) i] = loopParamDefaults[i];
         for (auto& a : loopActions) a = 0;
+        for (int i = 0; i < kNumMixerParams; ++i) mixer[(size_t) i] = mixerParamDefaults[i];
         for (auto& c : ccMap) c = -1;      // no controller is mapped until MIDI LEARN maps one: no guessed defaults
         for (auto& n : noteMap) n = -1;
         plans.publish (RoutingPlan::fromGraph (Graph::defaultPatch()));
@@ -77,15 +78,23 @@ public:
     std::array<std::atomic<float>, kNumLoopParams> loopKnobs;
     std::array<std::atomic<int>, kNumLoopActions> loopActions;
     std::atomic<bool> loopEmpty { false };
+    // LOOP's IN VOICE (docs/p2/ROUTING.md, section 3): saved configuration, on in a new or migrated instrument (Controls::loopVoice)
+    std::atomic<int> loopVoice { 1 };
+    // KORUPT's IN VOICE (docs/p2/ROUTING.md, section 12, S1): saved configuration, on in a new or migrated instrument (Controls::koruptVoice)
+    std::atomic<int> koruptVoice { 1 };
+    // The mixer (section 5): each channel's LEVEL and PAN, knobs, and MUTE (0 or 1), saved; PANIC leaves them (IR5)
+    std::array<std::atomic<float>, kNumMixerParams> mixer;
     // Station navigation can be mapped too. Targets from kNumParams up to kSpaceTarget are actions, not knobs: PREVIOUS,
     // NEXT, then one per station slot. A controller fires an action when it rises through half way; a mapped note fires
     // it on note-on (and then no longer sets PITCH). The UI thread performs the action (navSteps / presetRequest).
     // From kSpaceTarget, ROOM's nine knobs, then KORUPT's five, then LOOP's five: a controller moves them as it moves the ten.
     // Then LOOP's five actions (CAPTURE, PLAY, MARK, NEXT, CLEAR), which the audio thread carries out (loopActions).
+    // Then the mixer's twelve (MixerParam): a controller moves LEVEL and PAN as a knob, and MUTE is on from 64.
     enum Action : int { kActionPrev = kNumParams, kActionNext, kActionPreset, kSpaceTarget = kActionPreset + kNumStations, kKoruptTarget = kSpaceTarget + kNumSpaceParams,
-                        kLoopTarget = kKoruptTarget + kNumKoruptParams, kLoopActionTarget = kLoopTarget + kNumLoopParams, kNumTargets = kLoopActionTarget + kNumLoopActions };
+                        kLoopTarget = kKoruptTarget + kNumKoruptParams, kLoopActionTarget = kLoopTarget + kNumLoopParams, kMixerTarget = kLoopActionTarget + kNumLoopActions,
+                        kNumTargets = kMixerTarget + kNumMixerParams };
     static_assert (kNumTargets <= 127, "a target is kept in an int8_t (ccMap, noteMap)");
-    static constexpr bool isAction (int target) noexcept { return (target >= kActionPrev && target < kSpaceTarget) || (target >= kLoopActionTarget && target < kNumTargets); }
+    static constexpr bool isAction (int target) noexcept { return (target >= kActionPrev && target < kSpaceTarget) || (target >= kLoopActionTarget && target < kMixerTarget); }
     std::array<std::atomic<int8_t>, 128> noteMap;           // note number -> Action, -1 = unmapped
     std::atomic<int> navSteps { 0 }, presetRequest { -1 };
     std::array<std::atomic<int8_t>, 128> ccMap;             // controller number -> Param or Action, -1 = unmapped
@@ -179,6 +188,9 @@ public:
         for (int i = 0; i < kNumSpaceParams; ++i) c.sp[(size_t) i] = space[(size_t) i].load (std::memory_order_relaxed);
         c.spaceClear = spaceClear.load (std::memory_order_relaxed);
         c.korupt = koruptOn.load (std::memory_order_relaxed);
+        c.loopVoice = loopVoice.load (std::memory_order_relaxed) == 0 ? 0 : 1;
+        c.koruptVoice = koruptVoice.load (std::memory_order_relaxed) == 0 ? 0 : 1;
+        for (int i = 0; i < kNumMixerParams; ++i) c.mx[(size_t) i] = mixer[(size_t) i].load (std::memory_order_relaxed);
         for (int i = 0; i < kNumKoruptParams; ++i) c.kp[(size_t) i] = korupt[(size_t) i].load (std::memory_order_relaxed);
         for (int i = 0; i < kNumKoruptChoices; ++i) c.kc[(size_t) i] = koruptChoices[(size_t) i].load (std::memory_order_relaxed);
         c.koruptOriginal = koruptOriginal.load();      // after the PANIC flag above (requestPanic)
@@ -265,6 +277,8 @@ public:
             else if (target >= kSpaceTarget && target < kKoruptTarget) space[(size_t) (target - kSpaceTarget)] = (float) value / 127.0f;
             else if (target >= kKoruptTarget && target < kLoopTarget) korupt[(size_t) (target - kKoruptTarget)] = (float) value / 127.0f;
             else if (target >= kLoopTarget && target < kLoopActionTarget) loopKnobs[(size_t) (target - kLoopTarget)] = (float) value / 127.0f;
+            else if (target >= kMixerTarget && target < kNumTargets)
+                mixer[(size_t) (target - kMixerTarget)] = target - kMixerTarget >= kMixMute1 ? (value >= 64 ? 1.0f : 0.0f) : (float) value / 127.0f;
             else if (target >= 0 && target < kNumParams) params[(size_t) target] = (float) value / 127.0f;
             lastCc[cc] = (uint8_t) value;
             midiEvents.fetch_add (1);
@@ -297,7 +311,7 @@ private:
         if (action == kActionPrev) navSteps.fetch_sub (1);
         else if (action == kActionNext) navSteps.fetch_add (1);
         else if (action >= kActionPreset && action < kSpaceTarget) presetRequest = action - kActionPreset;
-        else if (action >= kLoopActionTarget && action < kNumTargets) loopActions[(size_t) (action - kLoopActionTarget)].fetch_add (1);
+        else if (action >= kLoopActionTarget && action < kMixerTarget) loopActions[(size_t) (action - kLoopActionTarget)].fetch_add (1);
     }
     std::array<uint8_t, 128> lastCc {};      // MIDI thread only
     static constexpr int kScratch = 2048;

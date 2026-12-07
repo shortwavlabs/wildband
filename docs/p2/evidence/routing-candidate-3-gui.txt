@@ -1,0 +1,118 @@
+The editor's and the depth checks by mouse (docs/p2/ROUTING.md, A33, A42's UI-09, A44), from inside the third sealed
+candidate (auditions/p2-routing-3, COMMIT 44c662f; its SHA256SUMS verified before each check and after the last, its file
+list the same as SHA256SUMS's before and after), the owner hands off, 2026-12-07. One attempt, run once. The candidate has
+no source tree, so UI-07 (read from the source) is not run here; it passed from the checkout (A33). Lines beginning
+"JUCE" are left out; nothing else is.
+
+--- wildband_depth_check, 2026-12-07T20:56:57Z to 2026-12-07T20:57:33Z (exit 0) ---
+window content 980 x 1098, patch bay 12 898 956 188
+control: a button and a knob respond to the harness's mouse
+1. selecting each control cable with the mouse
+  pass  click the cable into PITCH: selected, strip visible: "DEPTH  MIC HITS > PITCH" at 100 %
+  pass  click the cable into SHAPE: selected, strip visible: "DEPTH  MIC BRIGHT > SHAPE" at 100 %
+  pass  click the cable into TONE: selected, strip visible: "DEPTH  RADIO LEVEL > TONE" at 100 %
+  pass  click the cable into STRIKE: selected, strip visible: "DEPTH  RADIO HITS > STRIKE" at 100 %
+  pass  click the cable into DRIFT: selected, strip visible: "DEPTH  RADIO LEVEL > DRIFT" at 100 %
+  pass  click the cable into FEEDBACK: selected, strip visible: "DEPTH  MIC LEVEL > FEEDBACK" at 100 %
+2. the box on the cable (the badge)
+  ....  badge centre is over: patch bay; badge size 46 x 16
+  ....  after clicking the badge: selected the same cable
+  ....  clicking the badge: changes nothing
+  ....  dragging the badge sideways: changes nothing
+  ....  dragging the badge up: changes nothing
+  ....  double-clicking the badge: changes nothing
+  pass  pressing a selected cable's badge keeps that cable selected (0 of 6 selected another:)
+3. the DEPTH strip
+  ....  strip: route label 12 864 250 26, slider 266 864 698 26, of which track 616 px for 200 steps, value box 640 2 58 22
+  ....  distance from the badge to the slider: 500 px; from the click on the cable: 505 px
+  ....  route text width 155 px in a 250 px label
+  ....  hit test at 586, 877: DEPTH slider
+  ....  hit test at 891, 877: DEPTH slider
+  ....  hit test at 281, 877: DEPTH slider
+  pass  drag the thumb from +100 to +50: graph 50 %, published to the audio thread 50 % (aimed at 50)
+  pass  drag on to 0: graph 0 %, published to the audio thread 0 % (aimed at 0)
+  pass  drag on to -75: graph -75 %, published to the audio thread -75 % (aimed at -75)
+  pass  all depths now: IN=100 PITCH=100 SHAPE=100 TONE=-75 STRIKE=100 DRIFT=100 FEEDBACK=100 
+  pass  every other cable still at +100 %
+  pass  a click on the track jumps there: graph 30 %, published to the audio thread 30 % (aimed at 30)
+  pass  a double-click on the slider returns to 0: graph 0 %, published to the audio thread 0 % (aimed at 0)
+  ....  value box hit test: DEPTH value box
+  pass  one click on the value box opens it for typing
+  pass  typing -40: graph -40 %, published to the audio thread -40 % (aimed at -40)
+4. deselecting and switching
+  pass  a click on empty space deselects and hides the strip
+  pass  another cable shows its own value (100 %)
+  pass  back to the first: its value is kept (-40 %)
+  pass  clicking an occupied input socket selects its cable
+  ....  selecting the audio cable: strip hidden, hint "Audio cables have no depth. Select a round (control) cable."
+5. at other window sizes
+  ....  860 x 1058: track 496 px, value box 58 px, route label 250 px
+  pass     the DEPTH track is at least 200 px (one per step)
+  pass     the longest route name fits its label
+  pass     drag end to end reaches -100 %
+  ....  980 x 1098: track 616 px, value box 58 px, route label 250 px
+  pass     the DEPTH track is at least 200 px (one per step)
+  pass     the longest route name fits its label
+  pass     drag end to end reaches -100 %
+  ....  1600 x 1000: track 1236 px, value box 58 px, route label 250 px
+  pass     the DEPTH track is at least 200 px (one per step)
+  pass     the longest route name fits its label
+  pass     drag end to end reaches -100 %
+6. the selectors (docs/p1/RINGS-R8.md), with the mouse
+  pass  each of DISSOLVE's five places, chosen from its menu (0 wrong)
+  pass  FEEDBACK: damps the strings, and back
+  pass  DRIFT: a movement, and back
+  pass  the model: the third, and back to the first
+7. LOOP's waveform editor (docs/p1/LOOP-EDITOR.md, LE-07), the instrument's callbacks run here (no audio device)
+  pass  LE-07 LOOP's waveform by mouse: a double-click adds a marker, a click selects a splice, a drag moves a marker, an alt-click removes it
+34 checks, 0 failed
+
+--- tools/run_editor_check.sh build <screenshot folder>, 2026-12-07T20:57:37Z to 2026-12-07T20:58:26Z (exit 0) ---
+UI-07 nothing in the editor calls the radio: tune and resume only in the processor's timer and its cancellation
+  ....  (no source here: UI-07 is read from the source tree, not from a candidate folder)
+the plug-ins' editor (docs/p1/PLUGIN-UI.md), build 44c662fdf6b581a6f3ca6782411c43d40fe77bee
+UI-01 the interface
+  pass  the editor is 980 x 1098 (980 x 1098, the standalone's, with LOOP's editor and the mixer: LE-D1, P2)
+  pass  119 controls: 0 missing, 0 outside, 0 overlapping 
+  pass  rendered: 3006 distinct colours in the editor's own rendering (a blank one has one or two)
+UI-02 by mouse
+  pass  a knob (TONE) moves its host parameter, 0.600 to 0.840, as one gesture (1/1; attempt 1)
+  pass  the dial strip's fourth station, then >, then < twice, move TUNE (0.5833, 0.7500, 0.4167)
+  pass  ENGINE / DRY / REFERENCE set the engine's mode (1, 2, 0)
+  pass  MODEL is its host parameter; the three choices are the processor's (selected as the menus do)
+  pass  ROOM on by mouse (the host told there is something to save), DECAY's knob moves its host parameter 0.450 to 0.690 as one gesture, CLEAR asks ROOM once and leaves it on, ROOM off again (1, 1/1, 1; attempt 1)
+  pass  KV-1 (docs/p1/KORUPT.md, section 10) KORUPT's version switch reads VINTAGE ("VINTAGE")
+  pass  KR-12 KORUPT on by mouse (the host told), VINTAGE on, RATE's knob moves its host parameter 0.350 to 0.590, SUB /4 chosen; PANIC turns VINTAGE off, as the panel shows, and leaves KORUPT on; KORUPT off again (1111)
+  pass  LI-07 LOOP's status says EMPTY; CAPTURE, PLAY, MARK, NEXT and CLEAR by mouse each press once (5); SPEED's knob moves its host parameter 0.750 to 0.990; in MIDI LEARN, CAPTURE is armed, not pressed, then CC 31 is mapped to it and shown ("CAPTURE cc31")
+  pass  LE-07 LOOP's waveform by mouse: a double-click adds a marker, a click selects a splice, a drag moves a marker, an alt-click removes it
+  pass  MIDI LEARN, then a touch on PITCH, then CC 30 from the host: mapped, shown ("PITCH  cc 30"), LEARN off again
+  pass  a cable dragged from RADIO HITS to SHAPE is the processor's patch; its DEPTH, dragged, is too (-47 %)
+  pass  RECEIVE by mouse; then PANIC by mouse is the processor's PANIC (the radio hushed, RECEIVE off, shown)
+  pass  RECEIVE's LEARN arms its MIDI mapping
+  pass  PANIC by mouse holds LOCAL and enables its button; LOCAL by mouse restarts it on the next block, and the button greys out (held 1, asked 1)
+UI-08 routing by mouse
+  pass  the mixer's LEVEL and PAN by mouse move their host parameters, each as one gesture: mixer.level_2 0.75 to 0.91 (1/1) mixer.pan_3 0.50 to 0.66 (1/1)
+  pass  MUTE 2 by mouse: on, then off, its host parameter and its button together
+  pass  audio cables by mouse, from module outputs straight into the mixer: KORUPT SUB into channel 2, LOCAL and, with shift, DISSOLVE summed into channel 3; the processor's patch (radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|1.0000;korupt.subharmonic_out|mixer.in_2|1.0000;local.audio_out|mixer.in_3|1.0000;dissolve.audio_out|mixer.in_3|1.0000)
+  pass  the engine hears them: channel 3's meter 0.1331 (LOCAL and DISSOLVE)
+  pass  a cable moved by mouse from channel 2 to channel 4, then dropped in space: pulled out, the others kept (radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|1.0000;dissolve.audio_out|mixer.in_3|1.0000;local.audio_out|mixer.in_3|1.0000)
+  pass  saved and opened in a second instance: its engine's patch, its patch bay, its mixer's parameters and MUTE buttons as this one's
+  pass  PANIC (CC 120) while a cable lifted from channel 3 is dragged to channel 2: sound before (0.1232); the drag completes as patched, the patch and the mixer otherwise unchanged; exact silence after it (loudest 0)
+  pass  left as found: the patch, the mixer and LOCAL playing
+UI-09 normals and KORUPT's IN VOICE by mouse
+  pass  channel 1's normal disconnected by a double-click, and connected again by another: the processor's patch, its patch bay and the engine's plan follow (111)
+  pass  the dashed normal moved by mouse from IN 1 to IN 2: VOICE OUT cabled into IN 2, channel 1's normal disconnected, the engine's plan following (radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|1.0000;resonator.audio_out|mixer.in_2|1.0000;off|mixer.in_1)
+  pass  KORUPT's IN VOICE and its switch by mouse: each moves the instrument and its button together, the host told there is something to save (11, 2)
+  pass  saved and opened in a second instance: its patch (channel 1's normal disconnected, VOICE OUT into IN 2), its patch bay, KORUPT's switch and IN VOICE and their buttons as this one's
+  pass  left as found: the patch, KORUPT's switch and IN VOICE, and their buttons
+UI-03 the host's side
+  pass  DRIFT set by the host: its knob follows (0.900)
+  pass  a restored state shows its patch and choices, and nothing is written back (0 notifications)
+UI-04 closed and opened again
+  pass  five times closed and opened again: no crash, each shows the same knobs, patch and choices
+UI-05 two instances
+  pass  the second instance's knob, cable, DRY and RECEIVE act on it alone; the first's MIDI map is its own
+UI-06 no connection without RECEIVE
+  pass  RECEIVE off, the host playing: three station clicks, < >, and TUNE dragged open 0 connections at the server (0 attempts)
+  pass  control: RECEIVE on connects (1 opened), and the station plays
+36 checks, 0 failed

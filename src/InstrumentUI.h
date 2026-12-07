@@ -15,7 +15,20 @@ namespace wildband::ui
 // kRoom: the microphone (MIC, `room.*`); kSpace: ROOM, the filter, delay and reverb (`space.*`); kKorupt: KORUPT (`korupt.*`)
 inline const juce::Colour kOrange (0xffF59E0B), kRadio (0xff38BDF8), kRoom (0xff34D399), kSpace (0xffA78BFA), kLocal (0xff9CA3AF), kPanel (0xff1C1917), kBack (0xff0C0A09), kText (0xffE7E5E4),
                           kKorupt (0xffF43F5E), kLoop (0xffA3E635);
-inline juce::Colour moduleColour (int module) { return module == kModRadio ? kRadio : module == kModRoom ? kRoom : module == kModSpace ? kSpace : module == kModLocal ? kLocal : kOrange; }
+inline juce::Colour moduleColour (int module)
+{
+    switch (module)
+    {
+        case kModRadio: return kRadio;
+        case kModRoom: return kRoom;
+        case kModSpace: return kSpace;
+        case kModLocal: return kLocal;
+        case kModLoop: return kLoop;
+        case kModKorupt: return kKorupt;
+        case kModMixer: return kText;
+        default: return kOrange;      // the voice: the resonator, DISSOLVE, RINGS
+    }
+}
 
 // ---------------------------------------------------------------------------------------------------------------------
 struct Look final : juce::LookAndFeel_V4
@@ -166,7 +179,7 @@ struct RoomPanel final : juce::Component
     instrument; on/off, VINTAGE and the choices to the instrument. Nothing here acts by itself. */
 struct KoruptPanel final : juce::Component
 {
-    juce::TextButton on, original;
+    juce::TextButton on, inVoice, original;
     std::array<juce::Slider, kNumKoruptParams> knobs;
     std::array<juce::Label, kNumKoruptParams> names;
     std::array<juce::ComboBox, kNumKoruptChoices> choices;
@@ -178,12 +191,19 @@ struct KoruptPanel final : juce::Component
         on.setClickingTogglesState (true);
         on.setColour (juce::TextButton::buttonOnColourId, kKorupt);
         on.setColour (juce::TextButton::textColourOnId, kBack);
-        on.setTooltip ("KORUPT: a tracking fuzz on what excites the resonator (ROOM comes after it). Off, the instrument sounds exactly as without it. Saved, not automated");
+        on.setTooltip ("KORUPT: a tracking fuzz on what its input brings, by default what excites the resonator (ROOM comes after it). Off, it is a bypass: MIXED is its input at unity, untouched, and SQUARE, OSC and SUB are silent; with nothing patched, the instrument sounds exactly as without it. A cable never turns it on. Saved, not automated");
+        inVoice.setButtonText ("IN VOICE");
+        inVoice.setClickingTogglesState (true);
+        inVoice.setToggleState (true, juce::dontSendNotification);
+        inVoice.setColour (juce::TextButton::buttonOnColourId, kKorupt);
+        inVoice.setColour (juce::TextButton::textColourOnId, kBack);
+        inVoice.setTooltip ("IN VOICE: KORUPT's MIXED takes the place of what excites the resonator, as in P1. Off, KORUPT is heard only through its patch outputs. Saved, not automated");
         original.setButtonText ("VINTAGE");
         original.setClickingTogglesState (true);
         original.setColour (juce::TextButton::buttonOnColourId, kKorupt.withAlpha (0.6f));
         original.setTooltip ("VINTAGE: KORUPT as the original module computes it, which sounds even on silence, at the corrected version's level. Off, KORUPT plays its corrected version. Never saved; off at start-up; PANIC turns it off");
         addAndMakeVisible (on);
+        addAndMakeVisible (inVoice);
         addAndMakeVisible (original);
         for (int i = 0; i < kNumKoruptParams; ++i)
         {
@@ -220,6 +240,7 @@ struct KoruptPanel final : juce::Component
     {
         const bool isOn = in.koruptOn.load() == 1;
         if (on.getToggleState() != isOn) { on.setToggleState (isOn, juce::dontSendNotification); repaint(); }
+        inVoice.setToggleState (in.koruptVoice.load() != 0, juce::dontSendNotification);
         original.setToggleState (in.koruptOriginal.load(), juce::dontSendNotification);
         for (int i = 0; i < kNumKoruptChoices; ++i) choices[(size_t) i].setSelectedId (choiceOr (0, in.koruptChoices[(size_t) i].load(), koruptChoiceCounts[i]) + 1, juce::dontSendNotification);
     }
@@ -234,8 +255,10 @@ struct KoruptPanel final : juce::Component
     {
         auto area = getLocalBounds().reduced (8, 6);
         auto side = area.removeFromLeft (84);
-        on.setBounds (side.removeFromTop (side.getHeight() / 2).reduced (0, 3));
-        original.setBounds (side.reduced (0, 3));
+        const int third = side.getHeight() / 3;
+        on.setBounds (side.removeFromTop (third).reduced (0, 2));
+        inVoice.setBounds (side.removeFromTop (third).reduced (0, 2));
+        original.setBounds (side.reduced (0, 2));
         area.removeFromLeft (8);
         for (int i = 0; i < kNumKoruptParams; ++i)
         {
@@ -376,6 +399,7 @@ struct LoopPanel final : juce::Component
     std::array<juce::Slider, kNumLoopParams> knobs;
     std::array<juce::Label, kNumLoopParams> names;
     juce::Label status;
+    juce::TextButton inVoice;      // IN VOICE (docs/p2/ROUTING.md, section 3): saved configuration, bound by each shell
     LoopWaveform waveform;
     std::function<void (int action)> onAction;
     static constexpr int kHeight = 168;      // 80, and the waveform's 88 (LE-D1)
@@ -410,6 +434,13 @@ struct LoopPanel final : juce::Component
             names[(size_t) i].setText (loopParamNames[i], juce::dontSendNotification);
             addAndMakeVisible (names[(size_t) i]);
         }
+        inVoice.setButtonText ("IN VOICE");
+        inVoice.setClickingTogglesState (true);
+        inVoice.setToggleState (true, juce::dontSendNotification);
+        inVoice.setColour (juce::TextButton::buttonOnColourId, kLoop);
+        inVoice.setColour (juce::TextButton::textColourOnId, kBack);
+        inVoice.setTooltip ("IN VOICE: LOOP's playback is added to the voice, as in P1. Off, it is heard only through a cable from loop.audio_out. Saved, not automated");
+        addAndMakeVisible (inVoice);
         status.setFont (juce::FontOptions (12.0f));
         status.setText ("EMPTY", juce::dontSendNotification);
         addAndMakeVisible (status);
@@ -426,6 +457,8 @@ struct LoopPanel final : juce::Component
     {
         actions[(size_t) a].setButtonText (juce::String (loopActionNames[a]) + (waiting ? " ?" : cc >= 0 ? " cc" + juce::String (cc) : note >= 0 ? " n" + juce::String (note) : ""));
     }
+    /** IN VOICE as the shell holds it (a restore changes it). */
+    void showVoice (bool on) { if (inVoice.getToggleState() != on) inVoice.setToggleState (on, juce::dontSendNotification); }
     /** What LOOP is doing now (the engine's status and snapshot). */
     void show (Instrument& in)
     {
@@ -475,12 +508,127 @@ struct LoopPanel final : juce::Component
             actions[(size_t) a].setBounds (row.removeFromLeft (90).reduced (0, 3));
             row.removeFromLeft (6);
         }
+        row.removeFromLeft (12);
+        inVoice.setBounds (row.removeFromLeft (90).reduced (0, 3));
         status.setBounds (area);
     }
 };
 
-/** Outputs along the top, the resonator's and ROOM's inputs along the bottom, cables in between. Drag from an output to an input to
-    patch; drag a cable off its input to move it, or drop it in space to pull it out. All edits go through Graph. */
+/** The mixer (docs/p2/ROUTING.md, section 5): four channels, each a LEVEL and a PAN knob, MUTE and a meter, the peak after
+    LEVEL, PAN and MUTE as the engine holds it (decaying; PANIC clears it). Channel 1 is the voice by its normal; the others
+    hear what is patched into them. Each shell binds the knobs and MUTE: the plug-ins' to their host parameters, the
+    standalone's to the instrument. Nothing here acts by itself. Prototype, not the design. */
+struct MixerPanel final : juce::Component
+{
+    std::array<juce::Slider, 2 * kNumChannels> knobs;      // LEVEL 1 to 4, then PAN 1 to 4 (MixerParam's order)
+    std::array<juce::Label, 2 * kNumChannels> names;
+    std::array<juce::TextButton, kNumChannels> mutes;
+    std::array<float, kNumChannels> meters {};
+    std::function<void (int ch)> onMute;                    // a press of MUTE (its toggle state is the new value)
+    static constexpr int kHeight = 76;
+
+    MixerPanel()
+    {
+        for (int i = 0; i < 2 * kNumChannels; ++i)
+        {
+            auto& k = knobs[(size_t) i];
+            k.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+            k.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+            k.setTitle (juce::String ("MIXER ") + mixerParamNames[i]);
+            if (i >= kNumChannels) k.getProperties().set ("bipolar", true);
+            addAndMakeVisible (k);
+            names[(size_t) i].setJustificationType (juce::Justification::centredTop);
+            names[(size_t) i].setFont (juce::FontOptions (11.0f, juce::Font::bold));
+            addAndMakeVisible (names[(size_t) i]);
+            label (i, -1, false);
+        }
+        for (int ch = 0; ch < kNumChannels; ++ch)
+        {
+            auto& m = mutes[(size_t) ch];
+            m.setClickingTogglesState (true);
+            m.setColour (juce::TextButton::buttonOnColourId, kOrange);
+            m.setColour (juce::TextButton::textColourOnId, kBack);
+            m.setTooltip (ch == 0 ? "MUTE 1: silences channel 1, the voice, over 5 ms" : "MUTE " + juce::String (ch + 1) + ": silences what is patched into channel " + juce::String (ch + 1) + ", over 5 ms");
+            m.onClick = [this, ch] { if (onMute) onMute (ch); };
+            addAndMakeVisible (m);
+            labelMute (ch, -1, false);
+        }
+    }
+    /** A knob's name (LEVEL or PAN), with its controller or the LEARN prompt, as the ten have. `i`: MixerParam, below kMixMute1. */
+    void label (int i, int cc, bool waiting)
+    {
+        names[(size_t) i].setText (juce::String (i < kNumChannels ? "LEVEL" : "PAN") + "\n" + (waiting ? "move a control" : cc >= 0 ? "cc " + juce::String (cc) : ""), juce::dontSendNotification);
+        waiting ? (void) knobs[(size_t) i].getProperties().set ("learn", true) : (void) knobs[(size_t) i].getProperties().remove ("learn");
+    }
+    /** MUTE's name, with its controller or the LEARN prompt, as LOOP's actions have. */
+    void labelMute (int ch, int cc, bool waiting)
+    {
+        mutes[(size_t) ch].setButtonText ("MUTE " + juce::String (ch + 1) + (waiting ? " ?" : cc >= 0 ? " cc" + juce::String (cc) : ""));
+    }
+    /** MUTE as the shell holds it (a restore, the host or MIDI change it). */
+    void showMute (int ch, bool muted) { if (mutes[(size_t) ch].getToggleState() != muted) mutes[(size_t) ch].setToggleState (muted, juce::dontSendNotification); }
+    /** The meters, from the engine. */
+    void show (const Instrument& in)
+    {
+        for (int ch = 0; ch < kNumChannels; ++ch) meters[(size_t) ch] = in.engine.meterChannel[(size_t) ch].load (std::memory_order_relaxed);
+        repaint();
+    }
+    void paint (juce::Graphics& g) override
+    {
+        g.setColour (kPanel);
+        g.fillRoundedRectangle (getLocalBounds().toFloat(), 6.0f);
+        g.setColour (kText.withAlpha (0.3f));
+        g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 6.0f, 1.0f);
+        g.setFont (juce::FontOptions (13.0f, juce::Font::bold));
+        for (int ch = 0; ch < kNumChannels; ++ch)
+        {
+            g.setColour (kText.withAlpha (0.8f));
+            g.drawText (ch == 0 ? "1 VOICE" : juce::String (ch + 1), number[(size_t) ch], juce::Justification::centredLeft);
+            // the meter: -60 to +6 dB of the peak, full scale (1) marked
+            const auto r = meter[(size_t) ch].toFloat();
+            g.setColour (kBack);
+            g.fillRect (r);
+            const float db = 20.0f * std::log10 (std::max (meters[(size_t) ch], 1.0e-6f)), at = juce::jlimit (0.0f, 1.0f, (db + 60.0f) / 66.0f);
+            g.setColour (db > 0.0f ? juce::Colours::orangered : kRoom);
+            g.fillRect (r.withTrimmedTop (r.getHeight() * (1.0f - at)));
+            g.setColour (kText.withAlpha (0.5f));
+            g.fillRect (r.getX(), r.getY() + r.getHeight() * (6.0f / 66.0f), r.getWidth(), 1.0f);
+        }
+    }
+    void resized() override
+    {
+        auto area = getLocalBounds().reduced (8, 4);
+        const int w = area.getWidth() / kNumChannels;
+        for (int ch = 0; ch < kNumChannels; ++ch)
+        {
+            auto strip = area.removeFromLeft (w).reduced (4, 0);
+            number[(size_t) ch] = strip.removeFromLeft (54);
+            meter[(size_t) ch] = strip.removeFromRight (8).reduced (0, 4);
+            strip.removeFromRight (6);
+            mutes[(size_t) ch].setBounds (strip.removeFromRight (62).withSizeKeepingCentre (62, 26));
+            const int kw = strip.getWidth() / 2;
+            for (int k = 0; k < 2; ++k)
+            {
+                auto cell = strip.removeFromLeft (kw);
+                const int i = ch + k * kNumChannels;
+                names[(size_t) i].setBounds (cell.removeFromBottom (26));
+                knobs[(size_t) i].setBounds (cell);
+            }
+        }
+    }
+
+private:
+    std::array<juce::Rectangle<int>, kNumChannels> number, meter;
+};
+
+/** Outputs along the top, inputs along the bottom, cables in between. Drag from an output to an input to patch: on a taken
+    input the new cable replaces what is in it, and with Shift held it is one more, summed (an audio input takes four,
+    RD7). Drag a cable off its input to move it, or drop it in space to pull it out. All edits go through Graph.
+    Normals (A42, S3), apart from cables: an active one is a thin dashed line from its source where that is a socket (VOICE
+    OUT into IN 1, FILTER into DELAY, DELAY into REVERB), a dot on its input otherwise; a disconnected one is crossed.
+    Double-click an input to disconnect or reconnect its normal; drag the dashed line's input end to move it (the normal
+    disconnected, a cable from its source where it is dropped). Each module's place in the voice is named on the field.
+    P2's sockets in one row each, labels on two lines: a prototype until the patch field is enlarged (docs/p2/ROUTING.md, section 10) */
 struct PatchBay final : juce::Component, juce::SettableTooltipClient
 {
     Graph graph = Graph::defaultPatch();
@@ -489,17 +637,45 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
     std::function<void()> onChange, onSelect;
     std::function<void (const juce::String&)> onMessage;
     std::function<float (int port)> valueOf;      // live 0..1 value of an output port
+    const Instrument* instrument = nullptr;        // the shells': each module's place in the voice, named (A42, S3)
 
+    static constexpr float kRing = 22.0f;
+    /** The sockets along each row, module by module in the voice's order (not the registry's, which puts every control
+        output after every audio output) */
+    static constexpr int kRow[kNumPorts] = {
+        kRadioAudioOut, kRadioLevelOut, kRadioActivityOut, kLocalAudioOut, kRoomAudioOut, kRoomLevelOut, kRoomActivityOut, kRoomBrightnessOut,
+        kLoopAudioOut, kKoruptMixedOut, kKoruptSquareOut, kKoruptOscillatorOut, kKoruptSubharmonicOut, kKoruptLockOut, kKoruptTrackingOut,
+        kKoruptGlitchOut, kDissolveAudioOut, kRingsOddOut, kRingsEvenOut, kRingsAudioOut, kFilterAudioOut, kDelayAudioOut, kReverbAudioOut, kResAudioOut, kMixerMixOut,
+        kResAudioIn, kResPitchIn, kResShapeIn, kResDampIn, kResExciteIn, kResDriftIn, kResFeedbackIn, kLoopAudioIn, kKoruptAudioIn, kDissolveAudioIn,
+        kRingsAudioIn, kFilterAudioIn, kSpaceCutoffIn, kSpaceResonanceIn, kDelayAudioIn, kSpaceTimeIn, kSpaceRepeatsIn, kSpaceAgeIn, kSpaceDelayIn,
+        kReverbAudioIn, kSpaceSizeIn, kSpaceDecayIn, kSpaceReverbIn, kMixerIn1, kMixerIn2, kMixerIn3, kMixerIn4 };
+    static constexpr bool everySocketOnce() noexcept
+    {
+        for (int port = 0; port < kNumPorts; ++port)
+        {
+            int n = 0;
+            for (int i = 0; i < kNumPorts; ++i) n += kRow[i] == port && (i < kFirstInput) == (port < kFirstInput);
+            if (n != 1) return false;
+        }
+        return true;
+    }
+    static int placeOf (int port) noexcept { for (int i = 0; i < kNumPorts; ++i) if (kRow[i] == port) return i; return 0; }
     juce::Point<float> socket (int port) const
     {
         const bool out = port < kFirstInput;
-        const int index = out ? port : port - kFirstInput, count = out ? kFirstInput : kNumInputs;
-        return { (float) getWidth() * ((float) index + 0.5f) / (float) count, out ? 52.0f : (float) getHeight() - 44.0f };
+        const int at = placeOf (port), index = out ? at : at - kFirstInput, count = out ? kFirstInput : kNumInputs;
+        return { (float) getWidth() * ((float) index + 0.5f) / (float) count, out ? 50.0f : (float) getHeight() - 50.0f };
     }
     int socketAt (juce::Point<float> p) const
     {
-        for (int i = 0; i < kNumPorts; ++i) if (socket (i).getDistanceFrom (p) < 22.0f) return i;
+        const float reach = std::min (22.0f, 0.5f * (float) getWidth() / (float) kNumInputs);
+        for (int i = 0; i < kNumPorts; ++i) if (socket (i).getDistanceFrom (p) < reach) return i;
         return -1;
+    }
+    /** The output a normal comes from where it is a socket (A42, S3), or -1 */
+    static int normalSocket (int input) noexcept
+    {
+        return input == kMixerIn1 ? kResAudioOut : input == kDelayAudioIn ? kFilterAudioOut : input == kReverbAudioIn ? kDelayAudioOut : -1;
     }
     /** Where a cable's signed amount is drawn, if it is: on the selected control cable, and on any not at the default. */
     juce::Rectangle<float> badge (int input) const
@@ -542,9 +718,9 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
     {
         g.setColour (kPanel);
         g.fillRoundedRectangle (getLocalBounds().toFloat(), 6.0f);
-        g.setFont (11.0f);
-        for (int i = 0; i < kNumPorts; ++i)
+        for (int at = 0; at < kNumPorts; ++at)
         {
+            const int i = kRow[at];
             const auto& spec = ports[i];
             const auto p = socket (i);
             const auto colour = moduleColour (spec.module);
@@ -553,20 +729,26 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
             if (dragFrom >= 0 && ! out) verdict = graph.check (dragFrom, i);
             const bool offered = dragFrom >= 0 && ! out && (verdict == ConnectError::None || verdict == ConnectError::FanIn);
             const float dim = (dragFrom >= 0 && ! out && ! offered) || (roomNeutral && spec.module == kModRoom) ? 0.25f : 1.0f;
-            const auto ring = juce::Rectangle<float> (26.0f, 26.0f).withCentre (p);
+            const auto ring = juce::Rectangle<float> (kRing, kRing).withCentre (p);
             if (out) { g.setColour (colour.withAlpha (0.15f + 0.6f * valueOf (i))); spec.type == PortType::Audio ? g.fillRect (ring.expanded (4.0f)) : g.fillEllipse (ring.expanded (4.0f)); }
             g.setColour (kBack);
             spec.type == PortType::Audio ? g.fillRect (ring) : g.fillEllipse (ring);                   // audio sockets are square, control round
             g.setColour ((offered ? juce::Colours::white : colour).withAlpha (dim));
             spec.type == PortType::Audio ? g.drawRect (ring, offered && i == hover ? 4.0f : 2.0f) : g.drawEllipse (ring, offered && i == hover ? 4.0f : 2.0f);
             g.setColour (kText.withAlpha (dim));
-            g.drawText (spec.label, juce::Rectangle<float> (80.0f, 14.0f).withCentre ({ p.x, out ? p.y - 24.0f : p.y + 24.0f }), juce::Justification::centred);
-            if (i == 0 || ports[i - 1].module != spec.module)
+            g.setFont (10.0f);
+            const float line = (at % 2 == 0 ? 0.0f : 11.0f) * (out ? -1.0f : 1.0f);         // neighbours' labels on two lines
+            g.drawText (spec.label, juce::Rectangle<float> (64.0f, 11.0f).withCentre ({ p.x, (out ? p.y - 20.0f : p.y + 20.0f) + line }), juce::Justification::centred);
+            if (at == 0 || at == kFirstInput || ports[kRow[at - 1]].module != spec.module)
             {
                 g.setColour (colour);
+                g.setFont (11.0f);
                 const bool neutral = roomNeutral && spec.module == kModRoom;
+                int next = at + 1;                                                   // the name stays within its module's sockets
+                while (next < (out ? kFirstInput : kNumPorts) && ports[kRow[next]].module == spec.module) ++next;
+                const float end = next < (out ? kFirstInput : kNumPorts) ? socket (kRow[next]).x - 12.0f : (float) getWidth();
                 g.drawText (neutral ? juce::String ("MIC: not in the plug-in, neutral") : juce::String (moduleNames[spec.module]),
-                            juce::Rectangle<float> (neutral ? 300.0f : 120.0f, 14.0f).withPosition (p.x - 14.0f, out ? 4.0f : (float) getHeight() - 16.0f), juce::Justification::left);
+                            juce::Rectangle<float> (end - (p.x - 10.0f), 12.0f).withPosition (p.x - 10.0f, out ? 1.0f : (float) getHeight() - 13.0f), juce::Justification::left, true);
             }
         }
         for (int i = 0; i < graph.size(); ++i)
@@ -596,6 +778,45 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
                 g.drawText (text, box, juce::Justification::centred);
             }
         }
+        for (int in = kFirstInput; in < kNumPorts; ++in)      // normals: dashed or a dot while active, crossed while disconnected
+        {
+            if (! normalled (in)) continue;
+            const auto mark = socket (in).translated (0.0f, -0.5f * kRing - 9.0f);
+            if (! graph.normalConnected (in))
+            {
+                const auto box = juce::Rectangle<float> (8.0f, 8.0f).withCentre (mark);
+                g.setColour (kText.withAlpha (0.9f));
+                g.drawLine ({ box.getTopLeft(), box.getBottomRight() }, 1.5f);
+                g.drawLine ({ box.getBottomLeft(), box.getTopRight() }, 1.5f);
+            }
+            else if (graph.cableInto (in) < 0)
+            {
+                if (const int from = normalSocket (in); from >= 0)
+                {
+                    juce::Path dashed;
+                    const float dashes[] = { 4.0f, 4.0f };
+                    juce::PathStrokeType (1.5f).createDashedStroke (dashed, cable (socket (from), socket (in)), dashes, 2);
+                    g.setColour (moduleColour (ports[from].module).withAlpha (0.7f));
+                    g.fillPath (dashed);
+                }
+                else
+                {
+                    g.setColour (moduleColour (ports[in].module).withAlpha (0.8f));
+                    g.fillEllipse (juce::Rectangle<float> (6.0f, 6.0f).withCentre (mark));
+                }
+            }
+        }
+        if (instrument != nullptr)      // each module's place in the voice
+        {
+            const auto& in = *instrument;
+            const juce::String text = juce::String ("IN THE VOICE:  LOOP ") + (in.loopVoice.load() != 0 ? "in" : "out")
+                                    + "   KORUPT " + (in.koruptVoice.load() != 0 ? "in" : "out") + (in.koruptOn.load() == 1 ? ", on" : ", bypassed")
+                                    + "   ROOM " + (in.spaceOn.load() == 1 ? "on" : "off")
+                                    + "   DISSOLVE " + dissolveNames[choiceOr (0, in.dissolve.load(), kNumDissolves)];
+            g.setColour (kText.withAlpha (0.6f));
+            g.setFont (10.0f);
+            g.drawText (text, juce::Rectangle<float> ((float) getWidth() - 20.0f, 12.0f).withPosition (10.0f, 70.0f), juce::Justification::left, true);
+        }
         if (dragFrom >= 0)
         {
             g.setColour (juce::Colours::white.withAlpha (0.8f));
@@ -613,10 +834,28 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
         if (port < 0) return select (cableAt (e.position));                    // a cable, or empty space (deselects)
         if (port < kFirstInput) { dragFrom = port; dragDepth = 1.0f; }
         else if (graph.cableInto (port) >= 0) pendingInput = port;             // decided on release: click selects, drag picks up
+        else if (normalSocket (port) >= 0 && graph.normalConnected (port)) pendingNormal = port;      // its dashed normal, picked up by a drag
+        repaint();
+    }
+    void mouseDoubleClick (const juce::MouseEvent& e) override      // an input's normal, disconnected or connected again
+    {
+        const int port = socketAt (e.position);
+        if (port < kFirstInput || ! graph.setNormal (port, ! graph.normalConnected (port))) return;
+        if (onMessage) onMessage (juce::String (graph.normalConnected (port) ? "Normal connected: " : "Normal disconnected: ") + ports[port].id);
+        changed();
         repaint();
     }
     void mouseDrag (const juce::MouseEvent& e) override
     {
+        if (pendingNormal >= 0 && e.position.getDistanceFrom (pressAt) > 6.0f)  // the dashed normal moved: disconnected, its source in hand
+        {
+            normalFrom = pendingNormal;
+            pendingNormal = -1;
+            graph.setNormal (normalFrom, false);
+            dragFrom = normalSocket (normalFrom);
+            dragDepth = 1.0f;
+            changed();
+        }
         if (pendingInput >= 0 && e.position.getDistanceFrom (pressAt) > 6.0f)  // it is a drag: pick the cable up by its input end
         {
             dragFrom = graph.cableInto (pendingInput);
@@ -632,15 +871,26 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
     }
     void mouseUp (const juce::MouseEvent& e) override
     {
+        const int fromNormal = std::exchange (normalFrom, -1);
+        pendingNormal = -1;
         if (pendingInput >= 0) { const int input = pendingInput; pendingInput = -1; return select (input); }
         if (dragFrom < 0) return;
+        if (fromNormal >= 0 && socketAt (e.position) == fromNormal)       // the normal put back where it was
+        {
+            graph.setNormal (fromNormal, true);
+            changed();
+            dragFrom = hover = -1;
+            return repaint();
+        }
         if (const int to = socketAt (e.position); to >= 0 && to != dragFrom)
         {
             auto error = graph.check (dragFrom, to);
-            if (error == ConnectError::FanIn)                                  // the input is taken: the new cable replaces the old one
+            const bool sum = e.mods.isShiftDown() && ports[to].type == PortType::Audio;
+            if (! sum && to >= kFirstInput && graph.cableInto (to) >= 0)     // the input is taken: the new cable replaces what is in it
             {
-                graph.disconnect (graph.cableInto (to), to);
-                error = graph.check (dragFrom, to);
+                Graph trial = graph;
+                for (int from; (from = trial.cableInto (to)) >= 0;) trial.disconnect (from, to);
+                if ((error = trial.check (dragFrom, to)) == ConnectError::None) graph = trial;
             }
             if (error == ConnectError::None) graph.connect (dragFrom, to, dragDepth);
             if (onMessage) onMessage (error == ConnectError::None ? juce::String (ports[dragFrom].id) + " -> " + ports[to].id : juce::String ("Not patched: ") + describe (error));
@@ -648,6 +898,7 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
             dragFrom = hover = -1;
             return select (error == ConnectError::None ? to : -1);             // a new cable is selected, ready for DEPTH
         }
+        if (fromNormal >= 0 && onMessage) onMessage (juce::String ("Normal disconnected: ") + ports[fromNormal].id);
         dragFrom = hover = -1;
         if (selected >= 0 && graph.cableInto (selected) < 0) select (-1);
         repaint();
@@ -655,9 +906,11 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
 
 private:
     void changed() { if (onChange) onChange(); }
-    int dragFrom = -1, hover = -1, pendingInput = -1;
+    int dragFrom = -1, hover = -1, pendingInput = -1, pendingNormal = -1, normalFrom = -1;
     float dragDepth = 1.0f;
     juce::Point<float> dragAt, pressAt;
 };
+
+static_assert (PatchBay::everySocketOnce(), "every socket once, in its row");
 
 } // namespace wildband::ui

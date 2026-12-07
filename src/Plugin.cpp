@@ -57,6 +57,15 @@ public:
         for (int i = 0; i < kNumLoopParams; ++i)
             addParameter (hostLoop[(size_t) i] = new juce::AudioParameterFloat (juce::ParameterID { loopParamIds[i], 5 }, juce::String ("LOOP ") + loopParamNames[i],
                                                                                 juce::NormalisableRange<float> (0.0f, 1.0f), loopParamDefaults[i]));
+        // The mixer's twelve (docs/p2/ROUTING.md, section 3, RT-11): version hint 6, so they come after LOOP's. LEVEL and PAN
+        // are knobs, MUTE a switch. Never reorder, rename or re-hint one
+        for (int i = 0; i < kNumMixerParams; ++i)
+        {
+            const juce::ParameterID id { mixerParamIds[i], 6 };
+            const auto name = juce::String ("MIXER ") + mixerParamNames[i];
+            if (i >= kMixMute1) addParameter (hostMixer[(size_t) i] = new juce::AudioParameterBool (id, name, mixerParamDefaults[i] >= 0.5f));
+            else addParameter (hostMixer[(size_t) i] = new juce::AudioParameterFloat (id, name, juce::NormalisableRange<float> (0.0f, 1.0f), mixerParamDefaults[i]));
+        }
         for (int i = 0; i < kNumStations; ++i) stations[(size_t) i] = kDefaultStations[i];
         // Test aid (inert unless set): WILDBAND_TEST_STATIONS="url1,url2,..." replaces the default stations, so a
         // local server can count connections. It changes only where a station request would go, never when.
@@ -192,6 +201,15 @@ public:
                 instrument.loopKnobs[(size_t) i].store (v, std::memory_order_relaxed);
             }
         }
+        for (int i = 0; i < kNumMixerParams; ++i)      // the range is 0..1 (MUTE 0 or 1), so normalised = plain
+        {
+            const float v = hostMixer[(size_t) i]->getValue();
+            if (! juce::exactlyEqual (v, lastMixer[(size_t) i].load (std::memory_order_relaxed)))
+            {
+                lastMixer[(size_t) i].store (v, std::memory_order_relaxed);
+                instrument.mixer[(size_t) i].store (v, std::memory_order_relaxed);
+            }
+        }
         const bool offline = isNonRealtime();
         uint32_t toggles = 0;
         bool panicSeen = false;
@@ -247,6 +265,10 @@ public:
         for (int i = 0; i < kNumKoruptChoices; ++i) xml.setAttribute (koruptChoiceIds[i], choiceOr (0, instrument.koruptChoices[(size_t) i].load(), koruptChoiceCounts[i]));
         // LOOP (LI-06): its five, optional attributes of version 3. What it captured, its splices and its state are never saved (LP-13)
         for (int i = 0; i < kNumLoopParams; ++i) xml.setAttribute (loopParamIds[i], (double) hostLoop[(size_t) i]->get());
+        // P2 (docs/p2/ROUTING.md, section 3): LOOP's IN VOICE and the mixer's twelve, optional attributes, which an older build ignores
+        xml.setAttribute ("loop.voice", instrument.loopVoice.load() == 0 ? 0 : 1);
+        xml.setAttribute ("korupt.voice", instrument.koruptVoice.load() == 0 ? 0 : 1);      // A42, S1: likewise
+        for (int i = 0; i < kNumMixerParams; ++i) xml.setAttribute (mixerParamIds[i], (double) hostMixer[(size_t) i]->getValue());
         const auto m = mapping.current();
         xml.setAttribute ("receiveCc", m.cc);
         xml.setAttribute ("receiveNote", m.note);
@@ -319,6 +341,18 @@ public:
             lastLoop[(size_t) i] = v;
             hostLoop[(size_t) i]->setValueNotifyingHost (v);
         }
+        // P2: IN VOICE read strictly, on for anything saved before it; the mixer's twelve, without them their defaults
+        // (0.75, 0.5, off: RT-11), MUTE on only from 0.5
+        instrument.loopVoice = xml->getStringAttribute ("loop.voice") == "0" ? 0 : 1;
+        instrument.koruptVoice = xml->getStringAttribute ("korupt.voice") == "0" ? 0 : 1;      // KORUPT's (A42, S1), likewise
+        for (int i = 0; i < kNumMixerParams; ++i)
+        {
+            float v = xml->hasAttribute (mixerParamIds[i]) ? clamp01 ((float) xml->getDoubleAttribute (mixerParamIds[i], mixerParamDefaults[i])) : mixerParamDefaults[i];
+            if (i >= kMixMute1) v = v >= 0.5f ? 1.0f : 0.0f;
+            instrument.mixer[(size_t) i] = v;
+            lastMixer[(size_t) i] = v;
+            hostMixer[(size_t) i]->setValueNotifyingHost (v);
+        }
         // a state without them (saved before they existed) is the instrument as it was: the default patch, no MIDI map
         applyPatch (xml->hasAttribute ("patch") ? loadPatch (xml->getStringAttribute ("patch").toStdString()) : Graph::defaultPatch());
         if (xml->hasAttribute ("midiTargets")) restoreMidiMap (xml->getStringAttribute ("midiTargets"), true);
@@ -337,6 +371,19 @@ public:
     void setSpace (bool on) { choose (instrument.spaceOn, on ? 1 : 0); }
     juce::AudioParameterFloat& koruptParameter (int i) { return *hostKorupt[(size_t) i]; }
     juce::AudioParameterFloat& loopParameter (int i) { return *hostLoop[(size_t) i]; }
+    juce::RangedAudioParameter& mixerParameter (int i) { return *hostMixer[(size_t) i]; }
+    /** LOOP's IN VOICE: configuration, saved with the project, not automated. From the editor. */
+    void setLoopVoice (bool on) { choose (instrument.loopVoice, on ? 1 : 0); }
+    /** KORUPT's IN VOICE (A42, S1), likewise. */
+    void setKoruptVoice (bool on) { choose (instrument.koruptVoice, on ? 1 : 0); }
+    /** MUTE pressed in the editor: a gesture the host can record. */
+    void setMute (int ch, bool muted)
+    {
+        auto& m = *hostMixer[(size_t) (kMixMute1 + ch)];
+        m.beginChangeGesture();
+        m.setValueNotifyingHost (muted ? 1.0f : 0.0f);
+        m.endChangeGesture();
+    }
     /** KORUPT on or off, and its choices: configuration, saved with the project, not automated. From the editor. */
     void setKorupt (bool on) { choose (instrument.koruptOn, on ? 1 : 0); }
     /** CLEAR: ROOM's delay and reverb emptied (ROOM only). Never saved. */
@@ -365,7 +412,8 @@ private:
         if (target >= Instrument::kSpaceTarget && target < Instrument::kKoruptTarget) return spaceParamIds[target - Instrument::kSpaceTarget];
         if (target >= Instrument::kKoruptTarget && target < Instrument::kLoopTarget) return koruptParamIds[target - Instrument::kKoruptTarget];
         if (target >= Instrument::kLoopTarget && target < Instrument::kLoopActionTarget) return loopParamIds[target - Instrument::kLoopTarget];
-        if (target >= Instrument::kLoopActionTarget && target < Instrument::kNumTargets) return loopActionIds[target - Instrument::kLoopActionTarget];
+        if (target >= Instrument::kLoopActionTarget && target < Instrument::kMixerTarget) return loopActionIds[target - Instrument::kLoopActionTarget];
+        if (target >= Instrument::kMixerTarget && target < Instrument::kNumTargets) return mixerParamIds[target - Instrument::kMixerTarget];
         return {};
     }
     static int targetNamed (const juce::String& name)
@@ -486,6 +534,15 @@ private:
                 hostLoop[(size_t) i]->setValueNotifyingHost (mine);
             }
         }
+        for (int i = 0; i < kNumMixerParams; ++i)      // and the mixer's twelve
+        {
+            const float mine = instrument.mixer[(size_t) i].load(), host = hostMixer[(size_t) i]->getValue();
+            if (std::abs (mine - host) > 1.0e-5f && juce::exactlyEqual (host, lastMixer[(size_t) i].load()))
+            {
+                lastMixer[(size_t) i] = mine;
+                hostMixer[(size_t) i]->setValueNotifyingHost (mine);
+            }
+        }
 
         // MIDI mapped to a station or to PREVIOUS / NEXT (Instrument::fire) moves TUNE; a learnt mapping is something to save
         if (const int steps = instrument.navSteps.exchange (0); steps != 0) tuneToStation (dial (hostParams[kTune]->get(), kNumStations).station + steps);
@@ -568,6 +625,8 @@ private:
     std::array<std::atomic<float>, kNumKoruptParams> lastKorupt {};
     std::array<juce::AudioParameterFloat*, kNumLoopParams> hostLoop {};
     std::array<std::atomic<float>, kNumLoopParams> lastLoop {};
+    std::array<juce::RangedAudioParameter*, kNumMixerParams> hostMixer {};
+    std::array<std::atomic<float>, kNumMixerParams> lastMixer {};
     std::array<Station, kNumStations> stations;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (WildbandProcessor)
@@ -580,7 +639,7 @@ private:
 class WildbandEditor final : public juce::AudioProcessorEditor, private juce::Timer
 {
 public:
-    static constexpr int kWidth = 980, kHeight = 1014;      // the standalone's default window (LOOP's editor: LE-D1)
+    static constexpr int kWidth = 980, kHeight = 1098;      // the standalone's default window (LOOP's editor: LE-D1; the mixer, 84 more)
 
     explicit WildbandEditor (WildbandProcessor& p) : AudioProcessorEditor (p), owner (p)
     {
@@ -679,6 +738,7 @@ public:
             koruptAttachments[(size_t) i] = std::make_unique<juce::SliderParameterAttachment> (owner.koruptParameter (i), korupt.knobs[(size_t) i]);
         }
         korupt.on.onClick = [this] { owner.setKorupt (korupt.on.getToggleState()); };
+        korupt.inVoice.onClick = [this] { owner.setKoruptVoice (korupt.inVoice.getToggleState()); };
         korupt.original.onClick = [this] { owner.instrument.koruptOriginal = korupt.original.getToggleState(); };
         for (int i = 0; i < kNumKoruptChoices; ++i)
             korupt.choices[(size_t) i].onChange = [this, i] { owner.choose (owner.instrument.koruptChoices[(size_t) i], korupt.choices[(size_t) i].getSelectedId() - 1); };
@@ -694,8 +754,27 @@ public:
             if (learn.getToggleState()) { owner.instrument.learnTarget = Instrument::kLoopActionTarget + a; return flash ("Now press the button, pad or key on your controller for this."); }
             owner.instrument.loopActions[(size_t) a].fetch_add (1);
         };
+        loop.inVoice.onClick = [this] { owner.setLoopVoice (loop.inVoice.getToggleState()); };
+        // the mixer (docs/p2/ROUTING.md, section 5): LEVEL and PAN through their host parameters; MUTE a gesture on its own,
+        // or in MIDI LEARN armed instead (and left as it was)
+        for (int i = 0; i < 2 * kNumChannels; ++i)
+        {
+            mixer.knobs[(size_t) i].onDragStart = [this, i] { if (learn.getToggleState()) owner.instrument.learnTarget = Instrument::kMixerTarget + i; };
+            mixerAttachments[(size_t) i] = std::make_unique<juce::SliderParameterAttachment> (owner.mixerParameter (i), mixer.knobs[(size_t) i]);
+        }
+        mixer.onMute = [this] (int ch)
+        {
+            if (learn.getToggleState())
+            {
+                mixer.showMute (ch, owner.mixerParameter (kMixMute1 + ch).getValue() >= 0.5f);
+                owner.instrument.learnTarget = Instrument::kMixerTarget + (int) kMixMute1 + ch;
+                return flash ("Now press the button or move a control on your controller for this.");
+            }
+            owner.setMute (ch, mixer.mutes[(size_t) ch].getToggleState());
+        };
+        for (int ch = 0; ch < kNumChannels; ++ch) mixer.showMute (ch, owner.mixerParameter (kMixMute1 + ch).getValue() >= 0.5f);      // as the host has them
 
-        for (auto* c : std::initializer_list<juce::Component*> { &learn, &models, &panicButton, &localButton, &dialView, &status, &hint, &patch, &title, &receive, &receiveLearn, &receiveMapping, &absent, &loop, &korupt, &room })
+        for (auto* c : std::initializer_list<juce::Component*> { &learn, &models, &panicButton, &localButton, &dialView, &status, &hint, &patch, &title, &receive, &receiveLearn, &receiveMapping, &absent, &loop, &korupt, &room, &mixer })
             addAndMakeVisible (c);
         title.setText ("WILDBAND  " WILDBAND_BUILD_SHORT, juce::dontSendNotification);
         title.setTooltip ("Build " WILDBAND_BUILD_COMMIT ". Prototype interface (docs/p1/PLUGIN-UI.md), not the instrument's design.");
@@ -707,6 +786,7 @@ public:
         receiveMapping.setFont (juce::FontOptions (12.0f));
 
         patch.roomNeutral = true;
+        patch.instrument = &owner.instrument;
         patch.graph = owner.patch();
         patchSeen = owner.patchVersion();
         mapSeen = owner.midiMapVersion();
@@ -819,6 +899,8 @@ private:
         korupt.setBounds (area.removeFromTop (ui::KoruptPanel::kHeight));
         area.removeFromTop (8);
         room.setBounds (area.removeFromTop (110));
+        area.removeFromTop (8);
+        mixer.setBounds (area.removeFromTop (ui::MixerPanel::kHeight));
 
         area.removeFromTop (6);
         auto line = area.removeFromTop (26);
@@ -905,6 +987,17 @@ private:
             loop.labelAction (a, cc, note, in.learnTarget.load() == target);
         }
         loop.show (in);
+        loop.showVoice (in.loopVoice.load() != 0);      // a restored state changes it
+        for (int i = 0; i < kNumMixerParams; ++i)
+        {
+            const int target = Instrument::kMixerTarget + i;
+            int cc = -1;
+            for (int n = 0; n < 128; ++n) if (in.ccMap[(size_t) n].load() == target) cc = n;
+            const bool waiting = in.learnTarget.load() == target;
+            if (i < kMixMute1) mixer.label (i, cc, waiting);
+            else { mixer.labelMute (i - kMixMute1, cc, waiting); mixer.showMute (i - kMixMute1, owner.mixerParameter (i).getValue() >= 0.5f); }
+        }
+        mixer.show (in);
         if (const int v = owner.midiMapVersion(); v != mapSeen) { mapSeen = v; learn.setToggleState (false, juce::dontSendNotification); }   // a mapping was learnt, or a state restored
 
         const int tuned = owner.tunedStation(), under = currentStation();
@@ -964,6 +1057,8 @@ private:
     std::array<std::unique_ptr<juce::SliderParameterAttachment>, kNumKoruptParams> koruptAttachments;    // after the panel: destroyed first
     ui::RoomPanel room;
     std::array<std::unique_ptr<juce::SliderParameterAttachment>, kNumSpaceParams> spaceAttachments;      // after the panel: destroyed first
+    ui::MixerPanel mixer;
+    std::array<std::unique_ptr<juce::SliderParameterAttachment>, 2 * kNumChannels> mixerAttachments;      // after the panel: destroyed first
     std::array<juce::TextButton, 3> modes;
     juce::ToggleButton learn;
     juce::TextButton panicButton, localButton, receive, receiveLearn;

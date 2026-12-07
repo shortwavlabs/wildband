@@ -24,7 +24,8 @@ for d in WILDBAND_artefacts/$R/WILDBAND.app "WILDBAND_artefacts/$R/WILDBAND Room
          wildband_plugin_check_artefacts/$R/wildband_plugin_check wildband_receive_check_artefacts/$R/wildband_receive_check wildband_state_check_artefacts/$R/wildband_state_check \
          wildband_tuner_check_artefacts/$R/wildband_tuner_check wildband_settings_check_artefacts/$R/wildband_settings_check.app wildband_depth_check_artefacts/$R/wildband_depth_check.app \
          wildband_panic_check_artefacts/$R/wildband_panic_check wildband_editor_check_artefacts/$R/wildband_editor_check.app \
-         wildband_tests wildband_rings_tests wildband_room_section_tests wildband_korupt_tests wildband_korupt_integration_tests wildband_loop_tests wildband_loop_integration_tests; do
+         wildband_tests wildband_rings_tests wildband_room_section_tests wildband_korupt_tests wildband_korupt_integration_tests wildband_loop_tests wildband_loop_integration_tests \
+         wildband_routing_tests; do
     mkdir -p "$DEST/build/$(dirname "$d")"
     ditto "build/$d" "$DEST/build/$d"
 done
@@ -34,8 +35,12 @@ cp docs/p1/LOGIC-OWNER-CHECKLIST.md docs/p1/PANIC-HOST-TEST.md docs/p1/PLUGIN-UI
 [ -f docs/p1/ROOM-AUDITION.md ] && cp docs/p1/ROOM-AUDITION.md "$DEST/"      # ROOM's candidate (docs/p1/ROOM.md)
 [ -f docs/p1/KORUPT-AUDITION.md ] && cp docs/p1/KORUPT-AUDITION.md "$DEST/"      # KORUPT's candidate (docs/p1/KORUPT.md)
 [ -f docs/p1/LOOP-AUDITION.md ] && cp docs/p1/LOOP-AUDITION.md "$DEST/"      # LOOP's candidate (docs/p1/LOOP.md)
+[ -f docs/p2/ROUTING-AUDITION.md ] && cp docs/p2/ROUTING-AUDITION.md docs/p2/ROUTING.md "$DEST/"      # P2 routing's candidate, and the design it links to
+[ -f docs/p2/evidence/RT-16-GAIN.md ] && mkdir -p "$DEST/evidence" && cp docs/p2/evidence/RT-16-GAIN.md "$DEST/evidence/"      # the gain report both link to
+[ -f docs/p2/evidence/RT-16-TRIM.md ] && cp docs/p2/evidence/RT-16-TRIM.md "$DEST/evidence/"      # KORUPT's trim and the DC blockers, measured (ROUTING.md, A31)
 build/wildband_voice_lab "$DEST/renders" korupt-port > /dev/null      # the port's renders, beside the original's preserved ones (KORUPT-AUDITION.md, K15)
 build/wildband_voice_lab "$DEST/renders/loop" loop-ab > /dev/null      # LOOP as written against what the candidate plays, matched by loudness (LOOP.md, LD5)
+build/wildband_voice_lab "$DEST/renders/gain" routing-gain > /dev/null      # KORUPT's patch outputs untrimmed, trimmed, and with DC blockers, matched by loudness (ROUTING.md, A31)
 echo "$COMMIT" > "$DEST/COMMIT"
 (cd "$DEST" && find . -type f ! -name SHA256SUMS ! -name .DS_Store | LC_ALL=C sort | tr '\n' '\0' | xargs -0 shasum -a 256 > SHA256SUMS && shasum -a 256 -c --quiet SHA256SUMS)
 echo "candidate $COMMIT in $DEST, $(wc -l < "$DEST/SHA256SUMS" | tr -d ' ') files"

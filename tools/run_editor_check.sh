@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright (C) 2026 Stephane P. Pericat
-# The plug-ins' editor (docs/p1/PLUGIN-UI.md): UI-07 read from the source, then wildband_editor_check (UI-01..UI-06) in a
+# The plug-ins' editor (docs/p1/PLUGIN-UI.md): UI-07 read from the source, then wildband_editor_check (UI-01..UI-06, UI-08) in a
 # real window against the counting test server on a port of its own (8767). Screenshots go to the folder given.
 #   tools/run_editor_check.sh [build-dir] [screenshot-folder]
 set -e

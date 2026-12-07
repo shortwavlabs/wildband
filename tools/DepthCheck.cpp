@@ -13,6 +13,7 @@
 #include "LoopEditorCheck.h"
 
 #include <cstdio>
+#include <cstdlib>
 
 using namespace wildband;
 static int fails = 0, n = 0;
@@ -138,17 +139,25 @@ int main (int argc, char** argv)
     }
     std::printf ("6. the selectors (docs/p1/RINGS-R8.md), with the mouse\n");
     w.setContentComponentSize (980, kDefaultHeight); pump (200);
-    auto pick = [&] (juce::Component& opener, int row)      // opens a menu by clicking what opens it, then clicks its row-th entry (headers and separators count)
+    // Opens a menu by clicking what opens it, then clicks its row-th entry (headers and separators count). JUCE closes a menu
+    // when the process leaves the foreground, so the menu is held by a SafePointer and checked before every event: a menu
+    // that closes by itself mid-pick makes the run inconclusive (exit 99), never a pass or a product failure.
+    auto inconclusive = [] (const char* why) { std::printf ("INCONCLUSIVE: %s (foreground %d) - run again hands off\n", why, (int) juce::Process::isForegroundProcess()); std::fflush (stdout); std::exit (99); };
+    auto pick = [&] (juce::Component& opener, int row)
     {
         mouse.down (opener.getBounds().toFloat().getCentre()); mouse.up (opener.getBounds().toFloat().getCentre());
         pump (400);
-        juce::Component* menu = nullptr;
+        juce::Component::SafePointer<juce::Component> menu;
         for (int i = 0; i < juce::Desktop::getInstance().getNumComponents(); ++i) if (auto* c = juce::Desktop::getInstance().getComponent (i); c != &w && c->isVisible() && c->getPeer() != nullptr) menu = c;
+        if (menu == nullptr && ! juce::Process::isForegroundProcess()) inconclusive ("no menu opened while the process was in the background");
         if (menu == nullptr || row >= menu->getNumChildComponents()) return false;
-        Mouse inMenu { *menu, menu->getPeer() };
         const auto at = menu->getChildComponent (row)->getBounds().toFloat().getCentre();
-        inMenu.move (at - juce::Point<float> (6, 0)); pump (120); inMenu.move (at); pump (120); inMenu.down (at); pump (60); inMenu.up (at);
-        pump (400);
+        auto send = [&] (juce::Point<float> p, int mods, int ms)      // one event, then a pump that may close the menu
+        {
+            if (menu == nullptr || menu->getPeer() == nullptr) inconclusive ("the menu closed before its entry was clicked");
+            Mouse { *menu, menu->getPeer() }.send (p, mods); pump (ms);
+        };
+        send (at - juce::Point<float> (6, 0), 0, 120); send (at, 0, 120); send (at, juce::ModifierKeys::leftButtonModifier, 60); send (at, 0, 400);
         return true;
     };
     snap ("8-selectors.png");

@@ -11,6 +11,7 @@
 #undef START_JUCE_APPLICATION
 #define START_JUCE_APPLICATION(X)
 #include "../src/Main.cpp"
+#include "../tests/DemoPatches.h"
 
 #include <cstdio>
 
@@ -326,6 +327,219 @@ int main (int argc, char** argv)
         }
         path.deleteFile();
     }
+    // UI-09 without a window (docs/p2/ROUTING.md, section 12.3; development evidence before the hands-off run): the standalone's
+    // patch field's own mouse handlers, called as a window would call them - a double-click on IN 1, twice; the dashed normal
+    // dragged from IN 1 to IN 2; another dragged off DELAY's input and dropped back on it - and KORUPT's buttons as a click
+    // leaves them; the standalone's plan following. wildband_editor_check delivers real events through a window (UI-09 proper).
+    {
+        path.replaceWithText ("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\n<PROPERTIES/>\n");
+        MainComponent m ({}, true, -1, {});
+        m.stopTimer();
+        m.instrument.radio.resume ({});
+        auto& bay = m.patch;
+        auto& field = static_cast<juce::Component&> (bay);
+        const auto source = juce::Desktop::getInstance().getMainMouseSource();
+        const auto now = juce::Time::getCurrentTime();
+        const auto event = [&] (juce::Point<float> at, juce::Point<float> down, int clicks, bool dragged)
+        { return juce::MouseEvent (source, at, juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier), 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &bay, &bay, now, down, now, clicks, dragged); };
+        const auto planned = [&]
+        {
+            const auto want = RoutingPlan::fromGraph (bay.graph), got = m.instrument.plans.read();
+            for (int i = 0; i < kNumInputs; ++i) if (std::memcmp (got.source[i], want.source[i], sizeof (want.source[i])) != 0 || ! juce::exactlyEqual (got.depth[i], want.depth[i])) return false;
+            return true;
+        };
+        const auto twice = [&] (juce::Point<float> at)
+        {
+            field.mouseDown (event (at, at, 1, false));
+            field.mouseUp (event (at, at, 1, false));
+            field.mouseDown (event (at, at, 2, false));
+            field.mouseDoubleClick (event (at, at, 2, false));
+            field.mouseUp (event (at, at, 2, false));
+        };
+        const auto stroke = [&] (juce::Point<float> a, juce::Point<float> b)
+        {
+            field.mouseDown (event (a, a, 1, false));
+            for (int i = 1; i <= 12; ++i) field.mouseDrag (event (a + (b - a) * ((float) i / 12.0f), a, 1, true));
+            field.mouseUp (event (b, a, 1, true));
+        };
+        const auto in1 = bay.socket (kMixerIn1), in2 = bay.socket (kMixerIn2), delay = bay.socket (kDelayAudioIn);
+        const bool before = bay.graph.normalConnected (kMixerIn1) && planned();
+        twice (in1);
+        const bool off = ! bay.graph.normalConnected (kMixerIn1) && bay.graph.normalConnected (kDelayAudioIn) && planned();
+        twice (in1);
+        const bool back = bay.graph.normalConnected (kMixerIn1) && planned();
+        check (before && off && back, "UI-09 (development, no window) a double-click on IN 1 disconnects its normal, another connects it again; the standalone's plan follows ("
+                                          + juce::String ((int) before) + juce::String ((int) off) + juce::String ((int) back) + ")");
+        stroke (in1, in2);
+        const bool moved = ! bay.graph.normalConnected (kMixerIn1) && bay.graph.cableInto (kMixerIn2) == kResAudioOut && bay.graph.cableInto (kMixerIn1) < 0 && planned();
+        check (moved, "UI-09 (development, no window) the dashed normal dragged from IN 1 to IN 2: VOICE OUT cabled into IN 2, channel 1's normal disconnected, the plan following ("
+                          + juce::String (savePatch (bay.graph, true)) + ")");
+        stroke (delay, delay + juce::Point<float> (40.0f, 30.0f));
+        const bool lifted = ! bay.graph.normalConnected (kDelayAudioIn) && planned();
+        field.mouseDown (event (delay, delay, 1, false));      // a crossed normal is not picked up: a drag from it starts nothing
+        field.mouseUp (event (delay, delay, 1, false));
+        stroke (bay.socket (kFilterAudioOut), delay);
+        const bool cabled = bay.graph.cableInto (kDelayAudioIn) == kFilterAudioOut && ! bay.graph.normalConnected (kDelayAudioIn) && planned();
+        check (lifted && cabled, "UI-09 (development, no window) DELAY's dashed normal dropped in space: disconnected and crossed; then FILTER cabled into DELAY by hand, the normal still disconnected ("
+                                     + juce::String ((int) lifted) + juce::String ((int) cabled) + ")");
+        const bool wasIn = m.instrument.koruptVoice.load() != 0, wasOn = m.instrument.koruptOn.load() == 1;
+        m.korupt.inVoice.setToggleState (! m.korupt.inVoice.getToggleState(), juce::dontSendNotification);      // what a click on a toggling button does, then its onClick
+        if (m.korupt.inVoice.onClick) m.korupt.inVoice.onClick();
+        m.korupt.on.setToggleState (! m.korupt.on.getToggleState(), juce::dontSendNotification);
+        if (m.korupt.on.onClick) m.korupt.on.onClick();
+        check ((m.instrument.koruptVoice.load() != 0) == ! wasIn && (m.instrument.koruptOn.load() == 1) == ! wasOn,
+               "UI-09 (development, no window) KORUPT's IN VOICE and switch, as a click leaves them, move the standalone's instrument");
+    }
+
+    // RT-10 (docs/p2/ROUTING.md): every demo patch in the standalone: its cables, mixer and IN VOICE saved, opened again exactly
+    {
+        int exact = 0, plays = 0;
+        juce::String which, heardAs;
+        for (int n = 1; n <= wildband::kNumDemoPatches; ++n)
+        {
+            const auto d = loadDemoPatch (WILDBAND_FIXTURES "/patches", n);
+            juce::String first;
+            path.replaceWithText ("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\n<PROPERTIES/>\n");      // a new instrument: with no file, the app would start from the owner's own settings
+            {
+                MainComponent m ({}, true, -1, {});
+                m.stopTimer();
+                m.instrument.radio.resume ({});
+                m.patch.graph = d.graph;
+                m.patch.onChange();
+                for (int i = 0; i < kNumMixerParams; ++i) m.instrument.mixer[(size_t) i] = d.mx[(size_t) i];
+                m.instrument.loopVoice = d.loopVoice;
+                m.instrument.koruptOn = d.korupt;
+                m.instrument.koruptVoice = d.koruptVoice;
+                m.settingsDirty = true;
+                const_cast<bool&> (m.transient) = false;
+                m.saveSettings();
+                const_cast<bool&> (m.transient) = true;
+                first = path.loadFileAsString();
+            }
+            bool same = d.ok && first.isNotEmpty();
+            {
+                MainComponent m ({}, true, -1, {});
+                m.stopTimer();
+                m.instrument.radio.resume ({});
+                const auto want = RoutingPlan::fromGraph (d.graph), got = m.instrument.plans.read();
+                for (int i = 0; i < kNumInputs; ++i) same = same && std::memcmp (got.source[i], want.source[i], sizeof (want.source[i])) == 0 && juce::exactlyEqual (got.depth[i], want.depth[i]);
+                same = same && juce::String (savePatch (m.patch.graph, true)) == juce::String (savePatch (d.graph, true)) && m.instrument.loopVoice.load() == d.loopVoice && m.loop.inVoice.getToggleState() == (d.loopVoice != 0)
+                            && m.instrument.koruptOn.load() == d.korupt && m.instrument.koruptVoice.load() == d.koruptVoice && m.korupt.inVoice.getToggleState() == (d.koruptVoice != 0);
+                for (int i = 0; i < kNumMixerParams; ++i) same = same && juce::exactlyEqual (m.instrument.mixer[(size_t) i].load(), d.mx[(size_t) i]);
+                for (int ch = 0; ch < kNumChannels; ++ch) same = same && m.mixer.mutes[(size_t) ch].getToggleState() == (d.mx[(size_t) (kMixMute1 + ch)] >= 0.5f);
+                m.settingsDirty = true;
+                const_cast<bool&> (m.transient) = false;
+                m.saveSettings();
+                const_cast<bool&> (m.transient) = true;
+                same = same && path.loadFileAsString() == first;
+                // RT-15: the reopened standalone plays it, the test input in the radio's place; LOOP captures 1 s from 0.25 s, then plays
+                auto& in = m.instrument;
+                in.params[kLevel] = paramDefaults[kLevel];      // this check's window is transient, which sets LEVEL to 0 (nothing heard); offline here, LEVEL as a new instrument has it
+                in.prepareForHost (48000.0, 256);
+                std::vector<float> l (256), r (256);
+                float* out[2] = { l.data(), r.data() };
+                float peak = 0, seen[kNumChannels] = {};
+                for (int bl = 0; bl < 563; ++bl)
+                {
+                    if (bl == 47 || bl == 234) m.loop.actions[kLoopCapture].onClick();
+                    in.renderForHost (out, 2, 256);
+                    for (int i = 0; i < 256; ++i) peak = std::max ({ peak, std::abs (l[(size_t) i]), std::abs (r[(size_t) i]) });
+                    if (bl > 375) for (int ch = 0; ch < kNumChannels; ++ch) seen[ch] = std::max (seen[ch], in.engine.meterChannel[(size_t) ch].load());
+                }
+                std::string why;
+                plays += playsAsPatched (d, peak, seen, why);
+                heardAs << " " << juce::String (why);
+            }
+            path.deleteFile();
+            exact += same;
+            if (! same) which << " " << d.name;
+        }
+        check (exact == wildband::kNumDemoPatches, "RT-10 the " + juce::String (wildband::kNumDemoPatches) + " demo patches (cables, mixer, IN VOICE) saved and opened again in the standalone: the plan, the patch, the mixer and IN VOICE as the panels show, and the file saved again unchanged ("
+                            + juce::String (exact) + " of " + juce::String (wildband::kNumDemoPatches) + which + ")");
+        check (plays == wildband::kNumDemoPatches, "RT-15 the " + juce::String (wildband::kNumDemoPatches) + " demo patches, opened from the saved settings, play in the standalone (the test input in the radio's place, LOOP captured with the panel's CAPTURE and playing): sound, and the mixer's meters read where the patch sends sound to an unmuted channel and nothing elsewhere ("
+                            + juce::String (plays) + " of " + juce::String (wildband::kNumDemoPatches) + ";" + heardAs + ")");
+    }
+    // RT-10 (docs/p2/ROUTING.md): a settings file in p1-loop's form, which is what this build writes less the keys P2 added
+    // (IN VOICE, and the mixer's twelve values and their CCs): all that p1-loop's writer lacks (saveSettings, git diff 9c655b7).
+    // It opens with the mixer at its defaults, LOOP in the voice and everything else as saved; saved again, it is the same file
+    // plus those keys at their defaults; and it plays (the instrument as RT-01 has it)
+    {
+        auto strip = [] (const juce::String& text, int& removed) {
+            auto x = juce::XmlDocument::parse (text);
+            removed = 0;
+            if (x == nullptr) return juce::String();
+            juce::StringArray added { "loop.voice", "korupt.voice" };      // korupt.voice: A42, S1
+            for (int i = 0; i < kNumMixerParams; ++i) { added.add (juce::String ("param") + mixerParamIds[i]); added.add (juce::String ("cc") + mixerParamIds[i]); }
+            for (auto* v = x->getFirstChildElement(); v != nullptr;)
+            {
+                auto* next = v->getNextElement();
+                if (added.contains (v->getStringAttribute ("name"))) { x->removeChildElement (v, true); ++removed; }
+                v = next;
+            }
+            return x->toString();
+        };
+        auto save = [&] (MainComponent& m) { m.settingsDirty = true; const_cast<bool&> (m.transient) = false; m.saveSettings(); const_cast<bool&> (m.transient) = true; return path.loadFileAsString(); };
+        juce::String full, patched;
+        path.replaceWithText ("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\n<PROPERTIES/>\n");      // a new instrument: with no file, the app would start from the owner's own settings
+        {
+            MainComponent m ({}, true, -1, {});
+            m.stopTimer();
+            m.instrument.radio.resume ({});
+            patched = juce::String (savePatch (m.patch.graph, true));
+            m.instrument.params[kTone] = 0.8f;
+            m.instrument.mixer[kMixLevel2] = 0.6f;
+            m.instrument.mixer[kMixMute1] = 1.0f;
+            m.instrument.loopVoice = 0;
+            m.instrument.koruptVoice = 0;
+            full = save (m);
+        }
+        int removed = 0, again = 0;
+        const auto old = strip (full, removed);
+        path.replaceWithText (old);
+        bool opens = removed == 2 + 2 * kNumMixerParams, same = false;
+        juce::String seen;
+        float peak = 0;
+        bool finite = true;
+        {
+            MainComponent m ({}, true, -1, {});
+            m.stopTimer();
+            m.instrument.radio.resume ({});
+            opens = opens && m.instrument.loopVoice.load() == 1 && m.loop.inVoice.getToggleState() && m.instrument.koruptVoice.load() == 1 && m.korupt.inVoice.getToggleState() && std::abs (m.instrument.params[kTone].load() - 0.8f) < 1.0e-6f
+                    && juce::String (savePatch (m.patch.graph, true)) == patched;
+            for (int i = 0; i < kNumMixerParams; ++i) opens = opens && juce::exactlyEqual (m.instrument.mixer[(size_t) i].load(), mixerParamDefaults[i]);
+            seen << "IN VOICE " << m.instrument.loopVoice.load() << (m.loop.inVoice.getToggleState() ? " (shown on)" : " (shown off)") << ", TONE " << juce::String (m.instrument.params[kTone].load(), 4)
+                 << ", LEVEL 2 " << juce::String (m.instrument.mixer[kMixLevel2].load(), 3) << ", MUTE 1 " << juce::String (m.instrument.mixer[kMixMute1].load(), 1)
+                 << (juce::String (savePatch (m.patch.graph, true)) == patched ? ", the patch as saved" : ", another patch")
+                 << (patched == juce::String (savePatch (Graph::defaultPatch(), true)) ? " (the default patch)" : " (not the default patch)");
+            const auto resaved = save (m);
+            same = strip (resaved, again) == old && again == 2 + 2 * kNumMixerParams;
+            auto rx = juce::XmlDocument::parse (resaved);
+            for (auto* v = rx != nullptr ? rx->getFirstChildElement() : nullptr; v != nullptr; v = v->getNextElement())
+            {
+                const auto name = v->getStringAttribute ("name");
+                if (name == "loop.voice" || name == "korupt.voice") same = same && v->getIntAttribute ("val") == 1;
+                for (int i = 0; i < kNumMixerParams; ++i)
+                {
+                    if (name == juce::String ("param") + mixerParamIds[i]) same = same && std::abs (v->getDoubleAttribute ("val") - mixerParamDefaults[i]) < 1.0e-6;
+                    if (name == juce::String ("cc") + mixerParamIds[i]) same = same && v->getIntAttribute ("val") == -1;
+                }
+            }
+            auto& in = m.instrument;
+            in.params[kLevel] = paramDefaults[kLevel];      // the check's window is transient, which sets LEVEL to 0
+            in.prepareForHost (48000.0, 256);
+            std::vector<float> l (256), r (256);
+            float* out[2] = { l.data(), r.data() };
+            for (int bl = 0; bl < 563; ++bl)
+            {
+                in.renderForHost (out, 2, 256);
+                for (int i = 0; i < 256; ++i) { finite = finite && std::isfinite (l[(size_t) i]) && std::isfinite (r[(size_t) i]); peak = std::max ({ peak, std::abs (l[(size_t) i]), std::abs (r[(size_t) i]) }); }
+            }
+        }
+        path.deleteFile();
+        check (opens, "RT-10 a settings file in p1-loop's form (" + juce::String (removed) + " keys fewer: LOOP's and KORUPT's IN VOICE and the mixer's): the mixer at its defaults, LOOP and KORUPT in the voice, TONE 0.8 and the patch as saved (" + seen + ")");
+        check (same, "RT-10 saved again: the same file, plus both IN VOICE on and the mixer's twelve at their defaults, unmapped");
+        check (finite && peak > 1.0e-3f, "RT-10 and it plays 3 s, the test input in the radio's place: every sample finite, peak " + juce::String (peak, 4));
+    }
     // R8: the choices every shell offers. What opens with nothing saved, with R7's file, with choices saved, with nonsense (docs/p1/RINGS-R8.md)
     const juce::File r7 = fixture.getParentDirectory().getSiblingFile ("r7-settings").getChildFile ("standalone.settings");
     check (r7.existsAsFile(), "R7's settings are there: " + r7.getFullPathName());
@@ -374,6 +588,13 @@ int main (int argc, char** argv)
                 int wrong = 0;
                 for (int q = 0; q < kNumLoopParams; ++q) wrong += ! juce::exactlyEqual (i.loopKnobs[(size_t) q].load(), loopParamDefaults[q]) || std::abs (m.loop.knobs[(size_t) q].getValue() - loopParamDefaults[q]) > 1.0e-6;
                 check (wrong == 0 && i.engine.loopState.load() == (int) loop::State::empty, who + "LI-06 LOOP's five at their defaults, as its panel shows, and LOOP EMPTY (" + juce::String (wrong) + " wrong)");
+            }
+            {   // RT-11 (docs/p2/ROUTING.md): settings from before the mixer open with its twelve at their defaults and IN VOICE on
+                int wrong = i.loopVoice.load() != 1 || ! m.loop.inVoice.getToggleState();
+                for (int q = 0; q < kNumMixerParams; ++q) wrong += ! juce::exactlyEqual (i.mixer[(size_t) q].load(), mixerParamDefaults[q]);
+                for (int q = 0; q < 2 * kNumChannels; ++q) wrong += std::abs (m.mixer.knobs[(size_t) q].getValue() - mixerParamDefaults[q]) > 1.0e-6;
+                for (int q = 0; q < kNumChannels; ++q) wrong += m.mixer.mutes[(size_t) q].getToggleState();
+                check (wrong == 0, who + "RT-11 the mixer's twelve at their defaults and IN VOICE on, as the panels show (" + juce::String (wrong) + " wrong)");
             }
             {   // cross-format: the standalone plays the engine's own samples, with the centre, the loop and STRIKE's response that are played, whatever a LAB had saved
                 auto& instrument = m.instrument;
@@ -469,6 +690,19 @@ int main (int argc, char** argv)
                     check (frames > 20000 && in.engine.loopState.load() == (int) loop::State::playing && m.loop.status.getText().startsWith ("PLAYING"),
                            "LP-13 the panel's CAPTURE, twice: " + juce::String ((int) frames) + " frames captured, PLAYING, as its status shows (\"" + m.loop.status.getText() + "\")");
                 }
+                {   // RT-11: the mixer's LEVEL 2 and MUTE 3 operated, a controller on PAN 4, IN VOICE off
+                    const bool was = m.settingsDirty;
+                    m.settingsDirty = false;
+                    m.mixer.knobs[kMixLevel2].setValue (0.4, juce::sendNotificationSync);
+                    m.mixer.mutes[2].setToggleState (true, juce::dontSendNotification);
+                    m.mixer.onMute (2);
+                    m.loop.inVoice.setToggleState (false, juce::dontSendNotification);
+                    m.loop.inVoice.onClick();
+                    m.instrument.ccMap[48] = (int8_t) (Instrument::kMixerTarget + kMixPan4);
+                    check (m.settingsDirty && juce::exactlyEqual (m.instrument.mixer[kMixLevel2].load(), 0.4f) && juce::exactlyEqual (m.instrument.mixer[kMixMute3].load(), 1.0f) && m.instrument.loopVoice.load() == 0,
+                           "RT-11 the mixer's LEVEL and MUTE and LOOP's IN VOICE act on the instrument and mark the settings for saving");
+                    m.settingsDirty = m.settingsDirty || was;
+                }
                 check (m.settingsDirty && m.instrument.koruptOn.load() == 1 && juce::exactlyEqual (m.instrument.korupt[kKoruptRate].load(), 0.9f) && m.instrument.koruptChoices[kKoruptOscProgram].load() == 3
                        && m.instrument.koruptChoices[kKoruptMode].load() == 1 && m.instrument.koruptOriginal.load(), "KR-07 KORUPT's switch, knobs and choices act on the instrument and mark the settings for saving; VINTAGE acts");
                 const_cast<bool&> (m.transient) = false;
@@ -480,6 +714,8 @@ int main (int argc, char** argv)
                        "KR-07, KR-09 the settings name KORUPT, its knobs and their controllers by ID, and its choices; KR-08 nothing names the original (VINTAGE)");
                 check (saved.contains ("name=\"paramloop.speed\" val=\"0.75\"") && saved.contains ("name=\"ccloop.scan\" val=\"46\"") && saved.contains ("name=\"ccloop.capture\" val=\"47\"")
                        && saved.contains ("name=\"noteloop.play\" val=\"73\""), "LI-06, LI-08 the settings name LOOP's knobs, their controllers and its actions' controllers and notes by ID");
+                check (saved.contains ("name=\"parammixer.level_2\" val=\"0.4") && saved.contains ("name=\"parammixer.mute_3\" val=\"1") && saved.contains ("name=\"ccmixer.pan_4\" val=\"48\"")
+                       && saved.contains ("name=\"loop.voice\" val=\"0\""), "RT-11 the settings name the mixer's twelve and their controllers by ID, and LOOP's IN VOICE");
                 juce::MemoryBlock bytes;
                 path.loadFileAsData (bytes);
                 const auto* data = static_cast<const char*> (bytes.getData());
@@ -502,6 +738,10 @@ int main (int argc, char** argv)
                        && m.instrument.ccMap[47].load() == Instrument::kLoopActionTarget + kLoopCapture && m.instrument.noteMap[73].load() == Instrument::kLoopActionTarget + kLoopPlay
                        && m.instrument.engine.loopState.load() == (int) loop::State::empty,
                        "LI-06, LI-08 and LOOP's SPEED, CC 46 on SCAN, CC 47 on CAPTURE and note 73 on PLAY are there again; the loop is not (EMPTY)");
+            if (round == 1)
+                check (juce::exactlyEqual (m.instrument.mixer[kMixLevel2].load(), 0.4f) && std::abs (m.mixer.knobs[kMixLevel2].getValue() - 0.4) < 1.0e-6 && juce::exactlyEqual (m.instrument.mixer[kMixMute3].load(), 1.0f)
+                       && m.mixer.mutes[2].getToggleState() && m.instrument.ccMap[48].load() == Instrument::kMixerTarget + kMixPan4 && m.instrument.loopVoice.load() == 0 && ! m.loop.inVoice.getToggleState(),
+                       "RT-11 and the mixer's LEVEL 2 at 0.4, MUTE 3 on, CC 48 on PAN 4 and IN VOICE off are there again, as the panels show");
         }
         path.deleteFile();
     }
@@ -509,7 +749,8 @@ int main (int argc, char** argv)
         juce::String text = empty.replace ("<PROPERTIES/>", "<PROPERTIES>\n</PROPERTIES>");
         for (const auto& [key, value] : { std::pair<const char*, const char*> { "korupt", "2" }, { "paramkorupt.level", "-3" }, { "paramkorupt.rate", "nan" }, { "korupt.oscProgram", "8" },
                                           { "korupt.oscRoot", "01" }, { "korupt.subProgram", "x" }, { "korupt.mode", "-1" }, { "cckorupt.rate", "120" }, { "cckorupt.sub", "7" },
-                                          { "paramloop.level", "-3" }, { "paramloop.speed", "nan" }, { "ccloop.capture", "120" }, { "ccloop.play", "07" }, { "noteloop.level", "60" }, { "noteloop.mark", "x" } })
+                                          { "paramloop.level", "-3" }, { "paramloop.speed", "nan" }, { "ccloop.capture", "120" }, { "ccloop.play", "07" }, { "noteloop.level", "60" }, { "noteloop.mark", "x" },
+                                          { "parammixer.level_1", "-3" }, { "parammixer.pan_2", "nan" }, { "parammixer.mute_1", "0.4" }, { "ccmixer.level_3", "07" }, { "loop.voice", "2" } })
             text = text.replace ("</PROPERTIES>", juce::String ("  <VALUE name=\"") + key + "\" val=\"" + value + "\"/>\n</PROPERTIES>");
         path.replaceWithText (text);
         {
@@ -523,7 +764,9 @@ int main (int argc, char** argv)
             for (int q = 0; q < 128; ++q) wrong += i.ccMap[(size_t) q].load() >= Instrument::kKoruptTarget;
             wrong += ! juce::exactlyEqual (i.loopKnobs[kLoopLevel].load(), 0.0f) || ! std::isfinite (i.loopKnobs[kLoopSpeed].load()) || i.loopKnobs[kLoopSpeed].load() < 0.0f || i.loopKnobs[kLoopSpeed].load() > 1.0f;
             for (int q = 0; q < 128; ++q) wrong += i.noteMap[(size_t) q].load() >= 0;
-            check (wrong == 0, "KR-07, LI-06, LI-08 nonsense settings (korupt 2, level -3, rate nan, choices 8, 01, x, -1, CC 120 on RATE and on CAPTURE, \"07\", a note on a LOOP knob, a name that is no ID): KORUPT off, inside 0..1, every choice the first, nothing mapped ("
+            wrong += ! juce::exactlyEqual (i.mixer[kMixLevel1].load(), 0.0f) || ! std::isfinite (i.mixer[kMixPan2].load()) || i.mixer[kMixPan2].load() < 0.0f || i.mixer[kMixPan2].load() > 1.0f
+                     || ! juce::exactlyEqual (i.mixer[kMixMute1].load(), 0.0f) || i.loopVoice.load() != 1;
+            check (wrong == 0, "KR-07, LI-06, LI-08, RT-11 nonsense settings (korupt 2, level -3, rate nan, choices 8, 01, x, -1, CC 120 on RATE and on CAPTURE, \"07\", a note on a LOOP knob, a name that is no ID): KORUPT off, inside 0..1, every choice the first, nothing mapped ("
                                    + juce::String (wrong) + " wrong)");
         }
         path.deleteFile();

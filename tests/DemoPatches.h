@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Stephane P. Pericat
+// The demo patches (docs/p2/ROUTING.md, section 7), read from tests/fixtures/patches/DP-<n>.patch: lines of key=value,
+// `#` for comments. `cables` lists the patch's cables (from|to;...), added to the default patch, and its disconnected
+// normals (off|input, A42); `mixer.*`, `loop.voice`, `korupt` and `korupt.voice` are the plug-in state's own names.
+// Anything not named is at its default. A patch that heard KORUPT only through cables names it on and out of the voice
+// (A42, S1: off, it is a bypass).
+#pragma once
+#include "../src/Engine.h"
+#include <fstream>
+#include <map>
+#include <string>
+
+namespace wildband
+{
+/** DP-1 to DP-14 (DP-11 to 14: A32). */
+inline constexpr int kNumDemoPatches = 14;
+
+struct DemoPatch
+{
+    std::string name;      // "DP-1" ...
+    Graph graph;
+    std::array<float, kNumMixerParams> mx = mixerDefaults();
+    int loopVoice = 1;
+    int korupt = 0, koruptVoice = 1;
+    std::map<std::string, std::string> values;      // every key as written, for the shells' states
+    bool ok = false;
+};
+
+inline DemoPatch loadDemoPatch (const std::string& dir, int n)
+{
+    DemoPatch d;
+    d.name = "DP-" + std::to_string (n);
+    std::ifstream in (dir + "/" + d.name + ".patch");
+    if (! in) return d;
+    for (std::string line; std::getline (in, line);)
+    {
+        if (line.empty() || line[0] == '#') continue;
+        const size_t eq = line.find ('=');
+        if (eq == std::string::npos) return d;
+        d.values[line.substr (0, eq)] = line.substr (eq + 1);
+    }
+    d.graph = Graph::defaultPatch();
+    const Graph cables = loadPatch (d.values["cables"]);
+    int expected = 0;
+    for (const auto& c : d.values["cables"]) expected += c == '|';
+    for (size_t at = d.values["cables"].find ("off|"); at != std::string::npos; at = d.values["cables"].find ("off|", at + 1)) --expected;
+    for (int i = 0; i < cables.size(); ++i) d.graph.connect (cables[i].from, cables[i].to, cables[i].depth);
+    for (int port = kFirstInput; port < kNumPorts; ++port) if (! cables.normalConnected (port)) d.graph.setNormal (port, false);
+    for (int i = 0; i < kNumMixerParams; ++i)
+        if (const auto v = d.values.find (mixerParamIds[i]); v != d.values.end()) d.mx[(size_t) i] = std::stof (v->second);
+    if (const auto v = d.values.find ("loop.voice"); v != d.values.end()) d.loopVoice = v->second == "0" ? 0 : 1;
+    if (const auto v = d.values.find ("korupt"); v != d.values.end()) d.korupt = v->second == "1" ? 1 : 0;
+    if (const auto v = d.values.find ("korupt.voice"); v != d.values.end()) d.koruptVoice = v->second == "0" ? 0 : 1;
+    d.ok = cables.size() == expected && d.graph.size() == Graph::defaultPatch().size() + expected;      // every cable taken
+    return d;
+}
+
+/** RT-15 (docs/p2/ROUTING.md): what a render of a demo patch shows: sound at the output (`peak`), and each mixer channel's
+    meter (`seen`, once LOOP plays) above -60 dBFS where the channel has a source and is not muted, exactly nothing where it
+    is empty or muted. `why` says what was seen */
+inline bool playsAsPatched (const DemoPatch& d, float peak, const float* seen, std::string& why)
+{
+    const auto plan = RoutingPlan::fromGraph (d.graph);
+    bool ok = d.ok && std::isfinite (peak) && peak > 1.0e-3f;
+    why = d.name + ": peak " + std::to_string (peak) + ", meters";
+    for (int ch = 0; ch < kNumChannels; ++ch)
+    {
+        const int i = kMixerIn1 + ch - kFirstInput;
+        const bool has = plan.source[i][0] >= 0 || (ch == 0 && ! plan.normalOff[i]);
+        const bool on = has && d.mx[(size_t) (kMixMute1 + ch)] < 0.5f;
+        ok = ok && (on ? seen[ch] > 1.0e-3f : seen[ch] == 0.0f);
+        why += " " + std::to_string (seen[ch]);
+    }
+    return ok;
+}
+} // namespace wildband

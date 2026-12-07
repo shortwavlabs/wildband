@@ -455,7 +455,8 @@ void loopPanic (bool capturing, bool midi)
     const int64_t from = h.begun.load() * h.n;
     for (const int note : { 48, 60, 72 }) { h.send (juce::MidiMessage::noteOn (1, note, (juce::uint8) 100)); pump (0.05); h.send (juce::MidiMessage::noteOff (1, note)); }
     for (const int cc : { 1, 7, 64, 74 }) h.send (juce::MidiMessage::controllerEvent (1, cc, 127));
-    for (auto* q : h.p.getParameters()) if (q->getName (16) != "MODEL") q->setValueNotifyingHost (q->getName (16) == "TUNE" ? 0.62f : 0.8f);
+    for (auto* q : h.p.getParameters())      // every parameter but MODEL; the mixer's MUTEs to off, so that PLAY below is heard (P2)
+        if (q->getName (16) != "MODEL") q->setValueNotifyingHost (q->getName (16) == "TUNE" ? 0.62f : q->getName (16).startsWith ("MIXER MUTE") ? 0.0f : 0.8f);
     pump (0.3);
     h.hostCycle();
     pump (0.3);
@@ -475,6 +476,55 @@ void loopPanic (bool capturing, bool midi)
     pump (0.3);
     check (! back.silent() && before == loop::State::playing && state() == loop::State::playing,
            what + ": then PLAY: " + (back.silent() ? juce::String ("SILENT") : "peak " + juce::String (back.peak, 4)) + " within 0.5 s; LOOP " + named() + " after the host's release, prepare and reset");
+}
+
+/** RT-12 (docs/p2/ROUTING.md) in the plug-in: DP-8 (every module heard by a cable) and DP-9 (LOOP recording the resonator
+    through ROOM, the feedback point; channel 1 muted), as tests/fixtures/patches has them but with LOCAL in the radio's
+    place; LOOP playing; PANIC from the editor's path or CC 120. Exact silence for 1 s from the origin; LOOP stopped and
+    kept; the patch and the mixer unchanged (IR5); notes, controllers and the host's release, prepare and reset bring
+    nothing back for 2 s (IR2, IR3). */
+void demoPanic (int dp, bool midi)
+{
+    auto& t = tally["RT-12"];
+    ++t.cases;
+    const juce::String what = "RT-12 DP-" + juce::String (dp) + " (LOCAL for the radio), LOOP playing, " + how (midi);
+    Host h (48000.0, 64);
+    Graph g = localIntoIn (false);
+    const Graph cables = loadPatch (dp == 8 ? "local.audio_out|korupt.audio_in;local.audio_out|dissolve.audio_in;local.audio_out|space.filter_in;local.audio_out|loop.audio_in;"
+                                              "korupt.mixed_out|mixer.in_2;dissolve.audio_out|mixer.in_3;loop.audio_out|mixer.in_4;space.reverb_out|mixer.in_4"
+                                            : "rings.audio_out|space.delay_in;space.reverb_out|loop.audio_in;loop.audio_out|mixer.in_2");
+    for (int i = 0; i < cables.size(); ++i) g.connect (cables[i].from, cables[i].to);
+    h.p.setPatch (g);
+    if (dp == 9) h.p.mixerParameter (kMixMute1).setValueNotifyingHost (1.0f);
+    auto& e = h.p.instrument.engine;
+    auto state = [&] { return (loop::State) e.loopState.load(); };
+    auto press = [&] (int a) { h.p.instrument.loopActions[(size_t) a].fetch_add (1); pump (0.1); };
+    h.until (h.samples (0.5));      // the host running first: DP-9 has nothing to hear until LOOP plays
+    press (kLoopCapture);
+    pump (1.0);
+    press (kLoopCapture);
+    if (state() != loop::State::playing) { ++t.inconclusive; check (false, what + ": INCONCLUSIVE, LOOP not playing (state " + juce::String ((int) state()) + ", " + juce::String (e.loopSeconds.load(), 2) + " s)"); return; }
+    if (! h.sounding (3.0)) { ++t.inconclusive; check (false, what + ": INCONCLUSIVE, nothing heard within 3 s of LOOP playing"); return; }      // DP-9 sounds only once LOOP plays (channel 1 muted)
+    const juce::String patchBefore (savePatch (h.p.patch(), true));
+    juce::String mixBefore, mixAfter;
+    for (int i = 0; i < kNumMixerParams; ++i) mixBefore << " " << juce::String (h.p.mixerParameter (i).getValue(), 3);
+    const int64_t origin = h.panic (midi);
+    h.until (origin + h.samples (1.0));
+    const auto s = h.span (origin, origin + h.samples (1.0));
+    const float kept = e.loopSeconds.load();
+    for (int i = 0; i < kNumMixerParams; ++i) mixAfter << " " << juce::String (h.p.mixerParameter (i).getValue(), 3);
+    t.sounded += ! s.silent();
+    check (s.silent() && state() == loop::State::stopped && kept > 0.5f && juce::String (savePatch (h.p.patch(), true)) == patchBefore && mixAfter == mixBefore,
+           what + ": 1 s from the origin, " + s.str() + "; LOOP stopped with " + juce::String (kept, 2) + " s kept; the patch and the mixer (" + mixAfter + ") unchanged");
+    const int64_t from = h.begun.load() * h.n;
+    for (const int note : { 48, 60, 72 }) { h.send (juce::MidiMessage::noteOn (1, note, (juce::uint8) 100)); pump (0.05); h.send (juce::MidiMessage::noteOff (1, note)); }
+    for (const int cc : { 1, 7, 64, 74 }) h.send (juce::MidiMessage::controllerEvent (1, cc, 127));
+    pump (0.3);
+    h.hostCycle();
+    h.until (from + h.samples (2.0));
+    const auto quiet = h.span (from, from + h.samples (2.0));
+    t.sounded += ! quiet.silent();
+    check (quiet.silent() && state() == loop::State::stopped, what + ": then notes, controllers and the host's release, prepare and reset: 2 s, " + quiet.str());
 }
 
 /** PI-02: LOCAL into IN and the radio playing, its HITS into STRIKE; R3 for 1 s, and RECEIVE off. */
@@ -522,7 +572,7 @@ void nothingRearms()
     step ("notes", [&] { for (const int note : { 48, 60, 72 }) { h.send (juce::MidiMessage::noteOn (1, note, (juce::uint8) 100)); pump (0.05); h.send (juce::MidiMessage::noteOff (1, note)); } });
     step ("controllers 1, 7, 64, 74 and 120", [&] { for (const int cc : { 1, 7, 64, 74, 120 }) h.send (juce::MidiMessage::controllerEvent (1, cc, 127)); });
     step ("automation of the ten knobs (TUNE across a station) and MODEL", [&]
-          { for (auto* q : h.p.getParameters()) if (q->getName (16) != "MODEL") q->setValueNotifyingHost (q->getName (16) == "TUNE" ? 0.62f : 0.8f);
+          { for (auto* q : h.p.getParameters()) if (q->getName (16) != "MODEL") q->setValueNotifyingHost (q->getName (16) == "TUNE" ? 0.62f : q->getName (16).startsWith ("MIXER MUTE") ? 0.0f : 0.8f);
             h.model (2); });
     step ("the same state restored", [&] { h.p.setStateInformation (same.getData(), (int) same.getSize()); });
     step ("the host's release, prepare and reset", [&] { h.hostCycle(); });
@@ -662,6 +712,7 @@ int main (int argc, char** argv)
     if (wanted ("PI-05")) localGesture();
     if (wanted ("KR-05")) for (const bool original : { false, true }) for (const bool midi : { false, true }) koruptPanic (original, midi);
     if (wanted ("LI-04")) for (const bool capturing : { false, true }) for (const bool midi : { false, true }) loopPanic (capturing, midi);
+    if (wanted ("RT-12")) for (const int dp : { 8, 9 }) for (const bool midi : { false, true }) demoPanic (dp, midi);
     {
         Host h (48000.0, 64);
         h.p.setReceive (true);
