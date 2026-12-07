@@ -40,9 +40,10 @@ struct PortSpec
 };
 
 // kModRoom is the microphone (`room.*`, shown as MIC); kModSpace is ROOM, the filter, delay and reverb (`space.*`, docs/p1/ROOM.md).
-// kModResonator is the voice (docs/p2/ROUTING.md, section 2). Appended, so the P1 modules keep their numbers
+// kModResonator is the voice (docs/p2/ROUTING.md, section 2), shown as VOICE; kModRings, the resonator alone, as RESONATOR
+// (section 12, S2: names only, every ID kept). Appended, so the P1 modules keep their numbers
 enum Module : int { kModRadio, kModLocal, kModRoom, kModResonator, kModSpace, kModLoop, kModKorupt, kModDissolve, kModRings, kModMixer, kNumModules };
-inline constexpr const char* moduleNames[kNumModules] = { "RADIO", "LOCAL", "MIC", "RESONATOR", "ROOM", "LOOP", "KORUPT", "DISSOLVE", "RINGS", "MIXER" };
+inline constexpr const char* moduleNames[kNumModules] = { "RADIO", "LOCAL", "MIC", "VOICE", "ROOM", "LOOP", "KORUPT", "DISSOLVE", "RESONATOR", "MIXER" };
 
 /** The processors: each module once, ROOM's three apart (RD15). A module's audio inputs reach its audio outputs, so a
     cycle is counted over these, through cables (A1). The voice is one: its input reaches its output */
