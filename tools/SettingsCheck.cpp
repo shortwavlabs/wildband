@@ -331,7 +331,7 @@ int main (int argc, char** argv)
     {
         int exact = 0, plays = 0;
         juce::String which, heardAs;
-        for (int n = 1; n <= 10; ++n)
+        for (int n = 1; n <= wildband::kNumDemoPatches; ++n)
         {
             const auto d = loadDemoPatch (WILDBAND_FIXTURES "/patches", n);
             juce::String first;
@@ -387,10 +387,10 @@ int main (int argc, char** argv)
             exact += same;
             if (! same) which << " " << d.name;
         }
-        check (exact == 10, "RT-10 the ten demo patches (cables, mixer, IN VOICE) saved and opened again in the standalone: the plan, the patch, the mixer and IN VOICE as the panels show, and the file saved again unchanged ("
-                            + juce::String (exact) + " of 10" + which + ")");
-        check (plays == 10, "RT-15 the ten demo patches, opened from the saved settings, play in the standalone (the test input in the radio's place, LOOP captured with the panel's CAPTURE and playing): sound, and the mixer's meters read where the patch sends sound to an unmuted channel and nothing elsewhere ("
-                            + juce::String (plays) + " of 10;" + heardAs + ")");
+        check (exact == wildband::kNumDemoPatches, "RT-10 the " + juce::String (wildband::kNumDemoPatches) + " demo patches (cables, mixer, IN VOICE) saved and opened again in the standalone: the plan, the patch, the mixer and IN VOICE as the panels show, and the file saved again unchanged ("
+                            + juce::String (exact) + " of " + juce::String (wildband::kNumDemoPatches) + which + ")");
+        check (plays == wildband::kNumDemoPatches, "RT-15 the " + juce::String (wildband::kNumDemoPatches) + " demo patches, opened from the saved settings, play in the standalone (the test input in the radio's place, LOOP captured with the panel's CAPTURE and playing): sound, and the mixer's meters read where the patch sends sound to an unmuted channel and nothing elsewhere ("
+                            + juce::String (plays) + " of " + juce::String (wildband::kNumDemoPatches) + ";" + heardAs + ")");
     }
     // RT-10 (docs/p2/ROUTING.md): a settings file in p1-loop's form, which is what this build writes less the keys P2 added
     // (IN VOICE, and the mixer's twelve values and their CCs): all that p1-loop's writer lacks (saveSettings, git diff 9c655b7).

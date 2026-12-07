@@ -11,6 +11,9 @@
 
 namespace wildband
 {
+/** DP-1 to DP-14 (DP-11 to 14: A32). */
+inline constexpr int kNumDemoPatches = 14;
+
 struct DemoPatch
 {
     std::string name;      // "DP-1" ...

@@ -794,7 +794,7 @@ int main()
     {
         int exact = 0, plays = 0;
         juce::String which, heardAs;
-        for (int n = 1; n <= 10; ++n)
+        for (int n = 1; n <= wildband::kNumDemoPatches; ++n)
         {
             const auto d = loadDemoPatch (WILDBAND_FIXTURES "/patches", n);
             WildbandProcessor p, q;
@@ -828,10 +828,10 @@ int main()
             plays += playsAsPatched (d, peak, seen, why);
             heardAs << " " << juce::String (why);
         }
-        check (exact == 10, "RT-10 the ten demo patches (cables, mixer, IN VOICE) saved and restored: the patch the engine plays, the mixer, its host parameters and the state's bytes exactly as saved ("
-                            + juce::String (exact) + " of 10" + which + ")");
-        check (plays == 10, "RT-15 the ten demo patches, restored from their states, play in the plug-in (the test input in the radio's place, LOOP captured and playing): sound, and the mixer's meters read where the patch sends sound to an unmuted channel and nothing elsewhere ("
-                            + juce::String (plays) + " of 10;" + heardAs + ")");
+        check (exact == wildband::kNumDemoPatches, "RT-10 the " + juce::String (wildband::kNumDemoPatches) + " demo patches (cables, mixer, IN VOICE) saved and restored: the patch the engine plays, the mixer, its host parameters and the state's bytes exactly as saved ("
+                            + juce::String (exact) + " of " + juce::String (wildband::kNumDemoPatches) + which + ")");
+        check (plays == wildband::kNumDemoPatches, "RT-15 the " + juce::String (wildband::kNumDemoPatches) + " demo patches, restored from their states, play in the plug-in (the test input in the radio's place, LOOP captured and playing): sound, and the mixer's meters read where the patch sends sound to an unmuted channel and nothing elsewhere ("
+                            + juce::String (plays) + " of " + juce::String (wildband::kNumDemoPatches) + ";" + heardAs + ")");
     }
     std::printf ("%d checks, %d failed\n", checks, failures);
     return failures;

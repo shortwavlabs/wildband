@@ -243,6 +243,9 @@ inline constexpr const char* koruptChoiceNames[kNumKoruptChoices][8] = {
     { "glide", "vibrato" } };
 /** The original as written plays this much louder, to match the corrected version's level (+0.06 dB, KORUPT.md section 7). */
 inline constexpr float kKoruptOriginalTrim = 1.00693f;
+/** KORUPT's four patch outputs leave through a cable this much lower than KORUPT makes them, near the other modules' level
+    (docs/p2/ROUTING.md, A31: the owner's starting point for audition, about -18 dB). Its place in the voice is not trimmed. */
+inline constexpr float kKoruptOutTrim = 0.12589254f;      // 10^(-18 / 20)
 
 /** LOOP (docs/p1/LOOP.md): its five knobs, host parameters after KORUPT's (LI-05), saved by name; and its five actions,
     MIDI-learnable, never host parameters (automation must never capture) and never saved. Their order is fixed. */
@@ -516,6 +519,16 @@ public:
         each sample, so that a test reads inputs and outputs sample by sample at any block size. No sample changes. */
     float heard (int input, int side) const noexcept { return side == 0 ? heardL[input - kFirstInput] : heardR[input - kFirstInput]; }
     std::function<void (const Engine&)> eachSample;
+    /** Tests only (A29, A30): what an input reads this sample, replaced after RD10's gate (a replay of a recorded input, or a
+        gain in a loop for RT-07's positive control). Unset, it changes nothing */
+    std::function<void (int input, float& l, float& r)> replace;
+    /** Tests and the lab only (A31): the trim on KORUPT's patch outputs; at 1, the outputs untrimmed, to compare with */
+    float koruptOutTrim = kKoruptOutTrim;
+    /** The lab only (A31): what an output carries, changed as it is written (a DC blocker under evaluation). A step may write
+        its output more than once a sample (zero first, then its value): the last write stands. Unset, it changes nothing */
+    std::function<void (int output, float& l, float& r)> shape;
+#else
+    static constexpr float koruptOutTrim = kKoruptOutTrim;
 #endif
     /** A restore (LI-06): LOOP empties (after its fade, if it sounds). A press counted before it is not a press (LP-04). Audio thread, before process. */
     void clearLoop() noexcept
@@ -565,7 +578,13 @@ private:
     };
     Wire wire;
     float cvNow[kNumCvOuts] {};      // the control outputs: the radio's and the room's at the control rate, KORUPT's every sample
-    void put (int output, float l, float r) noexcept { wire.l[output] = l; wire.r[output] = r; }
+    void put (int output, float l, float r) noexcept
+    {
+#ifdef WILDBAND_ENGINE_PROBE
+        if (shape) shape (output, l, r);
+#endif
+        wire.l[output] = l; wire.r[output] = r;
+    }
 
     // ---- the voice's steps, one sample each (docs/p2/ROUTING.md, section 2). What one step leaves the next.
     struct Waiting { float xl, xr, dl, dr, refL, refR, mix, level, engine, dry, reference, alone, after, trim, staging; Dissolve::Params dissolve; };      // on its way to the mix
@@ -608,6 +627,7 @@ private:
         for (int o = kLocalAudioOut + 1; o < kFirstCvOut; ++o)
             if (srcW[o] != 0.0f) { f.xl += srcW[o] * sanitize (wire.l[o]); f.xr += srcW[o] * sanitize (wire.r[o]); }
 #ifdef WILDBAND_ENGINE_PROBE
+        if (replace) replace (kResAudioIn, f.xl, f.xr);
         heardL[kResAudioIn - kFirstInput] = f.xl; heardR[kResAudioIn - kFirstInput] = f.xr;
 #endif
     }
@@ -652,10 +672,11 @@ private:
         read (kKoruptAudioIn, wire.loopL, wire.loopR, il, ir);
         const auto out = korupt.process (0.5f * (il + ir));
         koruptY = koruptGain * out.mixed;
-        put (kKoruptMixedOut, koruptY, koruptY);                       // as the voice hears it; the three voices raw (RD13)
-        put (kKoruptSquareOut, out.square, out.square);
-        put (kKoruptOscillatorOut, out.oscillator, out.oscillator);
-        put (kKoruptSubharmonicOut, out.subharmonic, out.subharmonic);
+        const float t = koruptOutTrim;                                  // A31: through a cable only; the voice hears koruptY
+        put (kKoruptMixedOut, t * koruptY, t * koruptY);               // as the voice hears it; the three voices raw (RD13)
+        put (kKoruptSquareOut, t * out.square, t * out.square);
+        put (kKoruptOscillatorOut, t * out.oscillator, t * out.oscillator);
+        put (kKoruptSubharmonicOut, t * out.subharmonic, t * out.subharmonic);
         cvNow[kKoruptLockOut - kFirstCvOut] = out.lock;                   // read by the control inputs at the control rate
         cvNow[kKoruptTrackingOut - kFirstCvOut] = out.tracking;
         cvNow[kKoruptGlitchOut - kFirstCvOut] = out.glitch;
@@ -845,6 +866,7 @@ private:
         }
         if (gate[i] != 1.0f) { l *= gate[i]; r *= gate[i]; }      // RD10: on its way out or in
 #ifdef WILDBAND_ENGINE_PROBE
+        if (replace) replace (input, l, r);
         heardL[i] = l; heardR[i] = r;
 #endif
     }

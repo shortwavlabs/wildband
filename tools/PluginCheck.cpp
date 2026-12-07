@@ -1371,7 +1371,7 @@ void demoPatchesHosted (juce::AudioPluginFormatManager& fm, const juce::String& 
     using namespace wildband;
     int good = 0;
     juce::String seen;
-    for (int k = 1; k <= 10; ++k)
+    for (int k = 1; k <= wildband::kNumDemoPatches; ++k)
     {
         const auto d = loadDemoPatch (dir.toStdString(), k);
         auto p = load (fm, format, id, 48000.0, 512);
@@ -1405,8 +1405,8 @@ void demoPatchesHosted (juce::AudioPluginFormatManager& fm, const juce::String& 
         good += d.ok && finite && peak > 1.0e-3f && peak <= Engine::kCeiling;
         seen << " " << juce::String (d.name) << " " << juce::String (peak, 3);
     }
-    check (good == 10, "RT-15 " + format + " the ten demo patches, set through the state, play 3 s (LOOP captured on CC 60 and playing): every sample finite, sound, at most the ceiling ("
-                       + juce::String (good) + " of 10;" + seen + ")");
+    check (good == wildband::kNumDemoPatches, "RT-15 " + format + " the " + juce::String (wildband::kNumDemoPatches) + " demo patches, set through the state, play 3 s (LOOP captured on CC 60 and playing): every sample finite, sound, at most the ceiling ("
+                       + juce::String (good) + " of " + juce::String (wildband::kNumDemoPatches) + ";" + seen + ")");
 }
 void panicLocalHosted (juce::AudioPluginFormatManager& fm, const juce::String& format, const juce::String& id)
 {

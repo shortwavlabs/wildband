@@ -805,6 +805,60 @@ static void controlOuts()
 // ---- MIC's audio, the engine's part (ROUTING.md A18): room.audio_out carries the stream the shell hands the engine, only
 // while MIC is on, sanitized as a cable (RD12), fading over 5 ms; off by default; PANIC turns it off until its control is
 // seen off and on again; nothing is normalled from it; none handed in (the plug-ins), none out.
+// ---- KORUPT's patch outputs trimmed (A31, the owner's decision of 2026-12-07): mixed_out, square_out, oscillator_out and
+// subharmonic_out leave through a cable 18 dB lower than KORUPT makes them; its place in the voice (VINTAGE included) is
+// untouched. Each output exactly the trim times the untrimmed render's (the probe's koruptOutTrim at 1), the voice and every
+// other output the same to the bit, at the defaults and in VINTAGE, KORUPT in the voice and out of it
+static std::string decimals (double x, int d);
+static void koruptTrim()
+{
+    std::printf ("KORUPT's patch outputs, trimmed (A31)\n");
+    check (std::abs (20.0 * std::log10 ((double) kKoruptOutTrim) + 18.0) < 1.0e-4, "A31 the trim on KORUPT's patch outputs is -18 dB (" + decimals (20.0 * std::log10 ((double) kKoruptOutTrim), 4) + ")");
+    const double fs = 48000.0;
+    const size_t n = 96000;
+    Buf radio (n), zero (n, 0.0f), l (n), r (n);
+    TestSource a;
+    a.prepare (fs * 0.73);
+    for (size_t i = 0; i < n; ++i) radio[i] = 1.6f * a.next();
+    Graph g = noControl();
+    g.connect (kKoruptMixedOut, kMixerIn2); g.connect (kKoruptSquareOut, kMixerIn3); g.connect (kKoruptSubharmonicOut, kMixerIn4); g.connect (kKoruptOscillatorOut, kMixerIn4);
+    const int ko[] = { kKoruptMixedOut, kKoruptSquareOut, kKoruptOscillatorOut, kKoruptSubharmonicOut };
+    for (const int korupt : { 1, 0 })
+        for (const bool vintage : { false, true })
+        {
+            std::vector<std::array<float, 2 * kFirstCvOut>> y[2];
+            for (int t = 0; t < 2; ++t)
+            {
+                Engine e;
+                e.prepare (fs);
+                if (t == 1) e.koruptOutTrim = 1.0f;
+                Controls c;
+                for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+                c.korupt = korupt; c.koruptOriginal = vintage; c.plan = RoutingPlan::fromGraph (g);
+                y[t].resize (n);
+                size_t s = 0;
+                e.eachSample = [&] (const Engine& en) { for (int o = 0; o < kFirstCvOut; ++o) for (int sd = 0; sd < 2; ++sd) y[t][s][(size_t) (2 * o + sd)] = en.output (o, sd); ++s; };
+                for (size_t i = 0; i < n; i += 64) e.process (&radio[i], &radio[i], &zero[i], &l[i], &r[i], 64, c);
+            }
+            int wrong = 0, other = 0;
+            float loud = 0;
+            for (size_t i = 0; i < n; ++i)
+                for (int o = 0; o < kFirstCvOut; ++o)
+                {
+                    const bool isKorupt = std::find (std::begin (ko), std::end (ko), o) != std::end (ko);
+                    if (o == kMixerMixOut) continue;      // the mix hears the trimmed outputs: it differs by design
+                    for (int sd = 0; sd < 2; ++sd)
+                    {
+                        const float trimmed = y[0][i][(size_t) (2 * o + sd)], raw = y[1][i][(size_t) (2 * o + sd)];
+                        if (isKorupt) { wrong += trimmed != kKoruptOutTrim * raw; loud = std::max (loud, std::abs (raw)); }
+                        else other += trimmed != raw;
+                    }
+                }
+            const std::string what = std::string ("KORUPT ") + (korupt ? "in the voice" : "out of it") + (vintage ? ", VINTAGE" : "");
+            check (wrong == 0 && loud > 0.1f, "A31 " + what + ": its four patch outputs exactly the trim times the untrimmed ones (" + std::to_string (wrong) + " samples not; largest untrimmed " + decimals (loud, 3) + ")");
+            check (other == 0, "A31 " + what + ": the voice and every other output the same to the bit (" + std::to_string (other) + " samples not)");
+        }
+}
 static void micAudio()
 {
     std::printf ("MIC's audio, the engine's part (A18)\n");
@@ -1013,59 +1067,80 @@ static void feedback()
     }
 }
 
-// ---- RT-07 as amended (ROUTING.md A17): bounded regeneration, not accumulation. DP-9 with LOOP capturing and playing in
-// turn every 1.5 s, 40 cycles (a capture and a play), against the same patch without the feedback path (LOOP out of the
-// voice). Per cycle, the playback's peak at loop.audio_out with the path over the peak without it: that ratio must stop
-// rising, its largest over the last ten cycles at most +0.2 dB above its largest over cycles 11 to 30. The loop's wires
-// never at RD12's clamp of 4; nothing non-finite. A20: not met on DP-9 as registered, though the series is bounded (its
-// scatter does not cancel in the ratio): held at its recorded value, and the held-out cases wait for the owner's
-// replacement. ctest: DP-9's level and the low one; --qualify and --rt07-configs, the other development configurations.
-// `held`: A20's recorded excess of the last ten cycles' largest ratio over cycles 11 to 30's, for a configuration where A17's
-// criterion is not met as registered (a regression beyond it still fails); -1, none
-struct Rt07Config { std::string name; double rate = 0.73; float level = 1.6f, loopLevel = -1.0f, room = -1.0f; size_t cycles = 40; double held = -1.0; };      // -1: the default
-static void regeneration (const Rt07Config& k)
+// ---- RT-07 as amended (ROUTING.md A30, replacing A17's statistic, which A20 found fails by chance on a bounded series):
+// bounded regeneration, not accumulation. DP-9, LOOP capturing and playing in turn every 1.5 s (a cycle: a capture and a
+// play, 3 s), against the same patch without the feedback path (LOOP out of the voice). 120 cycles driven by the radio
+// fixture, then 40 with the sources silent (the free decay). Per cycle, the playback at loop.audio_out with the path over
+// without it, as peak and as RMS, in dB. Sustained accumulation, over cycles 21 to 120 (the first 20 settle): the
+// least-squares trend projected over those 99 cycles at most +1 dB, and cycles 101 to 120's mean at most +1 dB above cycles
+// 21 to 40's, for the peak and for the RMS. The loop's wires never at RD12's clamp of 4 (boundedness never rests on the
+// emergency clamp); nothing non-finite. Reported, for what bounds the loop: its free decay (dB a cycle with the path: below
+// 0, the loop's gain at its own level is below unity; near 0, it sustains itself, held by a level-limiting element), its
+// settled level against the excitation, and the wires' peaks. Excitation: the fixture at 0.16 (low, -20 dB), 1.6 (DP-9's,
+// nominal) and 4 (high, +8 dB: the excitation at about full scale), KORUPT on and off.
+// room -1: the default. gain and ramp: RT-07's positive controls only, on what loop.audio_in reads (the probe's override), never in
+// the instrument: a fixed gain in both renders, and a rise in dB a cycle in the render with the path. topology 0: DP-9's loop,
+// through the voice; 1: through cables alone, LOOP into ROOM's delay and the delay into LOOP, LOOP out of the voice
+struct Rt07Config { std::string name; double rate = 0.73; float level = 1.6f; bool korupt = true; float room = -1.0f, gain = 1.0f, ramp = 0.0f; int topology = 0; };
+struct Rt07Result { double growth[2] = {}, blocks[2] = {}, decay = 0, settled = 0; float wire = 0; bool finite = true; };      // [0] the peak, [1] the RMS
+static const float kRt07Levels[] = { 0.16f, 1.6f, 4.0f };
+static double lsSlope (const std::vector<double>& y, size_t from, size_t to)      // least squares, over [from, to)
+{
+    double sx = 0, sy = 0, sxx = 0, sxy = 0;
+    const double m = (double) (to - from);
+    for (size_t q = from; q < to; ++q) { sx += (double) q; sy += y[q]; sxx += (double) q * q; sxy += (double) q * y[q]; }
+    return (m * sxy - sx * sy) / (m * sxx - sx * sx);
+}
+static double mean (const std::vector<double>& y, size_t from, size_t to) { double s = 0; for (size_t q = from; q < to; ++q) s += y[q]; return s / (double) (to - from); }
+static std::string decimals (double x, int d) { char b[32]; std::snprintf (b, sizeof b, "%.*f", d, x); return b; }
+static double rt07Worst (const Rt07Result& r) { return std::max ({ r.growth[0], r.growth[1], r.blocks[0], r.blocks[1] }); }
+static bool flagged (const Rt07Result& r) { return rt07Worst (r) > 1.0 || ! r.finite || r.wire >= 4.0f; }
+static Rt07Result regeneration (const Rt07Config& k, bool judge = true)
 {
     const double fs = 48000.0;
-    const size_t every = 72000, cycles = k.cycles, n = (2 * cycles + 1) * every;
-    Buf radio (n), local (n);
+    const size_t every = 72000, driven = 120, cycles = driven + 40, n = (2 * cycles + 1) * every, quiet = (2 * driven + 1) * every;
+    Buf radio (n, 0.0f), local (n, 0.0f);
     TestSource a, b;
     a.prepare (fs * k.rate); b.prepare (fs);
-    for (size_t i = 0; i < n; ++i) { radio[i] = k.level * a.next(); local[i] = b.next(); }
+    for (size_t i = 0; i < quiet; ++i) { radio[i] = k.level * a.next(); local[i] = b.next(); }
     Graph g = noControl();
-    g.connect (kRingsAudioOut, kDelayAudioIn); g.connect (kReverbAudioOut, kLoopAudioIn); g.connect (kLoopAudioOut, kMixerIn2);
+    if (k.topology == 0) { g.connect (kRingsAudioOut, kDelayAudioIn); g.connect (kReverbAudioOut, kLoopAudioIn); g.connect (kLoopAudioOut, kMixerIn2); }
+    else { g.connect (kRadioAudioOut, kDelayAudioIn); g.connect (kDelayAudioOut, kLoopAudioIn); g.connect (kLoopAudioOut, kMixerIn2); }
+    Graph gWith = g;
+    if (k.topology == 1) gWith.connect (kLoopAudioOut, kDelayAudioIn);
     const int wires[] = { kRingsAudioOut, kDelayAudioOut, kReverbAudioOut, kLoopAudioOut };
     std::vector<float> peak[2];
     std::vector<double> energy[2];
-    float wire = 0, wires4[4] = {}, heardPeak[4] = {};      // resonator.audio_in (the excitation), korupt.audio_in, dissolve.audio_in, rings.audio_in
-    bool finite = true;
+    float wires4[4] = {};
+    Rt07Result res;
     for (const int voice : { 1, 0 })
     {
         Engine e;
         e.prepare (fs);
         Controls c;
         for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
-        c.korupt = 1; c.dissolve = 2; c.space = 1; c.loopVoice = voice;
-        if (k.loopLevel >= 0) c.lp[kLoopLevel] = k.loopLevel;
+        c.korupt = k.korupt ? 1 : 0; c.dissolve = 2; c.space = 1; c.loopVoice = k.topology == 0 ? voice : 0;
         if (k.room >= 0) { c.sp[kRepeats] = k.room; c.sp[kDecay] = k.room; }
-        c.plan = RoutingPlan::fromGraph (g);
-        auto& pk = peak[voice];
-        pk.assign (cycles, 0.0f);
+        c.plan = RoutingPlan::fromGraph (k.topology == 1 && voice == 1 ? gWith : g);
+        peak[voice].assign (cycles, 0.0f);
         energy[voice].assign (cycles, 0.0);
         size_t s = 0;
+        if (k.gain != 1.0f || k.ramp != 0.0f)
+            e.replace = [&k, &s, voice] (int in, float& l, float& r) {
+                if (in != kLoopAudioIn) return;
+                const float q = s < every ? 0.0f : (float) ((s - every) / (2 * every));
+                const float g = k.gain * (voice == 1 && k.ramp != 0.0f ? std::pow (10.0f, k.ramp * q / 20.0f) : 1.0f);
+                l *= g; r *= g;
+            };
         e.eachSample = [&] (const Engine& en) {
             if (s >= every)
             {
                 const size_t q = (s - every) / (2 * every);
-                for (int sd = 0; sd < 2; ++sd) { const float x = en.output (kLoopAudioOut, sd); pk[q] = std::max (pk[q], std::abs (x)); energy[voice][q] += (double) x * x; }
+                for (int sd = 0; sd < 2; ++sd) { const float x = en.output (kLoopAudioOut, sd); peak[voice][q] = std::max (peak[voice][q], std::abs (x)); energy[voice][q] += (double) x * x; }
             }
             if (voice == 1)
                 for (int wi = 0; wi < 4; ++wi)
-                    for (int sd = 0; sd < 2; ++sd) { const float x = en.output (wires[wi], sd); finite = finite && std::isfinite (x); wire = std::max (wire, std::abs (x)); wires4[wi] = std::max (wires4[wi], std::abs (x)); }
-            if (voice == 1)
-            {
-                const int ins[4] = { kResAudioIn, kKoruptAudioIn, kDissolveAudioIn, kRingsAudioIn };
-                for (int h = 0; h < 4; ++h) for (int sd = 0; sd < 2; ++sd) heardPeak[h] = std::max (heardPeak[h], std::abs (en.heard (ins[h], sd)));
-            }
+                    for (int sd = 0; sd < 2; ++sd) { const float x = en.output (wires[wi], sd); res.finite = res.finite && std::isfinite (x); wires4[wi] = std::max (wires4[wi], std::abs (x)); }
             ++s;
         };
         Buf l (64), r (64);
@@ -1075,53 +1150,51 @@ static void regeneration (const Rt07Config& k)
             e.process (&radio[i], &radio[i], &local[i], l.data(), r.data(), 64, c);
         }
     }
-    std::vector<double> db (cycles);
-    for (size_t q = 0; q < cycles; ++q) db[q] = peak[0][q] > 0 && peak[1][q] > 0 ? 20.0 * std::log10 ((double) peak[1][q] / peak[0][q]) : -1.0e9;
-    const double middle = *std::max_element (db.begin() + 10, db.begin() + 30), last = *std::max_element (db.end() - 10, db.end());      // cycles 11 to 30; the last ten
-    std::string trend, rms;
-    std::vector<double> edb (cycles);
-    for (size_t q = 0; q < cycles; ++q) edb[q] = energy[0][q] > 0 && energy[1][q] > 0 ? 10.0 * std::log10 (energy[1][q] / energy[0][q]) : 0.0;
-    for (size_t q = 0; q < cycles; ++q) { char b[16]; std::snprintf (b, sizeof b, "%.2f", db[q]); trend += (q ? " " : "") + std::string (b); std::snprintf (b, sizeof b, "%.2f", edb[q]); rms += (q ? " " : "") + std::string (b); }
-    auto slope = [&] (const std::vector<double>& y) { double sx = 0, sy = 0, sxx = 0, sxy = 0; const double m = (double) cycles - 10; for (size_t q = 10; q < cycles; ++q) { sx += (double) q; sy += y[q]; sxx += (double) q * q; sxy += (double) q * y[q]; } return (m * sxy - sx * sy) / (m * sxx - sx * sx); };
-    std::printf ("  report  RT-07 %s: per cycle, the playback with the feedback path over without it, peak (dB): %s\n", k.name.c_str(), trend.c_str());
-    std::printf ("  report  RT-07 %s: the same, RMS (dB): %s\n", k.name.c_str(), rms.c_str());
-    std::printf ("  report  RT-07 %s: the loop's wires' peaks: rings.audio_out %.3f, space.delay_out %.3f, space.reverb_out %.3f, loop.audio_out %.3f\n", k.name.c_str(),
-                 (double) wires4[0], (double) wires4[1], (double) wires4[2], (double) wires4[3]);
-    std::printf ("  report  RT-07 %s: as heard, peaks: the excitation %.3f, korupt.audio_in %.3f, dissolve.audio_in %.3f, rings.audio_in %.3f\n", k.name.c_str(),
-                 (double) heardPeak[0], (double) heardPeak[1], (double) heardPeak[2], (double) heardPeak[3]);
-    if (cycles > 40)
+    std::vector<double> db[2] = { std::vector<double> (driven), std::vector<double> (driven) }, level (cycles);
+    for (size_t q = 0; q < driven; ++q)
     {
-        std::string a, b;
-        for (size_t q = 0; q < cycles; ++q) { char t[16]; std::snprintf (t, sizeof t, "%.3f", peak[1][q]); a += (q ? " " : "") + std::string (t); std::snprintf (t, sizeof t, "%.3f", peak[0][q]); b += (q ? " " : "") + std::string (t); }
-        std::printf ("  report  RT-07 %s: per cycle, the playback's peak with the feedback path: %s\n  report  RT-07 %s: without it: %s\n", k.name.c_str(), a.c_str(), k.name.c_str(), b.c_str());
-        for (size_t from = 10; from + 30 <= cycles; from += (from == 10 ? 30 : 40))
-        {
-            const size_t to = from == 10 ? 40 : from + 40;
-            double m = 0; for (size_t q = from; q < to; ++q) m += db[q];
-            std::printf ("  report  RT-07 %s: the ratio's mean over cycles %zu to %zu: %+.3f dB\n", k.name.c_str(), from + 1, to, m / (double) (to - from));
-        }
+        db[0][q] = peak[0][q] > 0 && peak[1][q] > 0 ? 20.0 * std::log10 ((double) peak[1][q] / peak[0][q]) : -1.0e9;
+        db[1][q] = energy[0][q] > 0 && energy[1][q] > 0 ? 10.0 * std::log10 (energy[1][q] / energy[0][q]) : -1.0e9;
     }
-    std::printf ("  report  RT-07 %s: least-squares slope over cycles 11 to %zu, peak %+.4f dB per cycle, RMS %+.4f dB per cycle; the last ten's largest %.4f dB, cycles 11 to 30's %.4f dB\n",
-                 k.name.c_str(), cycles, slope (db), slope (edb), last, middle);
-    if (k.held < 0)
-        check (last <= middle + 0.2 && middle > -1.0e8, "RT-07 " + k.name + ": no accumulation, the last ten cycles' ratio " + std::to_string (last).substr (0, 5)
-                                                        + " dB against cycles 11 to 30's " + std::to_string (middle).substr (0, 5) + " dB");
-    else
-        check (last <= middle + k.held + 0.005 && middle > -1.0e8, "RT-07 " + k.name + ": A17's criterion not met as registered (A20), held at its recorded excess of +"
-                                                                  + std::to_string (k.held).substr (0, 5) + " dB: the last ten cycles' ratio " + std::to_string (last).substr (0, 5)
-                                                                  + " dB against cycles 11 to 30's " + std::to_string (middle).substr (0, 5) + " dB");
-    check (finite && wire < 4.0f, "RT-07 " + k.name + ": nothing non-finite, the loop's wires below RD12's clamp (largest " + std::to_string (wire).substr (0, 5) + ")");
+    for (size_t q = 0; q < cycles; ++q) level[q] = energy[1][q] > 0 ? 10.0 * std::log10 (energy[1][q] / (4.0 * (double) every)) : -200.0;      // dBFS, both sides
+    for (int m = 0; m < 2; ++m) { res.growth[m] = lsSlope (db[m], 20, driven) * 99.0; res.blocks[m] = mean (db[m], 100, driven) - mean (db[m], 20, 40); }
+    size_t last = driven;
+    while (last < cycles && level[last] > -150.0) ++last;
+    res.decay = last - driven >= 3 ? lsSlope (level, driven, last) : level[driven] - level[driven - 1];      // over the silent cycles above -150 dBFS
+    res.settled = mean (level, 20, driven);
+    res.wire = std::max ({ wires4[0], wires4[1], wires4[2], wires4[3] });
+    std::printf ("  report  RT-07 %s: with the path over without it, cycles 21 to 120: trend peak %+.3f, RMS %+.3f dB; cycles 101 to 120 over 21 to 40, peak %+.3f, RMS %+.3f dB\n",
+                 k.name.c_str(), res.growth[0], res.growth[1], res.blocks[0], res.blocks[1]);
+    std::printf ("  report  RT-07 %s: settled %.1f dBFS RMS (cycles 21 to 120, with the path); free decay %+.3f dB a cycle (%zu silent cycles above -150 dBFS); wires' peaks: rings.audio_out %.3f, "
+                 "space.delay_out %.3f, space.reverb_out %.3f, loop.audio_out %.3f\n", k.name.c_str(), res.settled, res.decay, last - driven, (double) wires4[0], (double) wires4[1], (double) wires4[2], (double) wires4[3]);
+    if (judge)
+    {
+        check (rt07Worst (res) <= 1.0, "RT-07 " + k.name + ": no sustained accumulation (trend peak " + decimals (res.growth[0], 2) + ", RMS " + decimals (res.growth[1], 2) + " dB; blocks peak "
+                                       + decimals (res.blocks[0], 2) + ", RMS " + decimals (res.blocks[1], 2) + " dB; at most +1)");
+        check (res.finite && res.wire < 4.0f, "RT-07 " + k.name + ": nothing non-finite, the loop's wires below RD12's clamp (largest " + decimals (res.wire, 3) + ")");
+    }
+    return res;
 }
-// A17's other development configurations, the fixture at 0.73 fs: levels 1.6, 0.5 and 0.05, ROOM's REPEATS and DECAY at
-// their defaults and at 1. DP-9's and the low level at the defaults run in ctest. LOOP LEVEL's axis is not run: its
-// default is 1, so "at 1" renders the same samples (A20)
+// A30's other development configurations, the fixture at 0.73 fs: the low and high excitations with KORUPT on and off, and
+// ROOM's REPEATS and DECAY at 1 at the nominal one (DP-9's nominal pair runs in ctest); the contrast, the loop through cables
+// alone (no Rings, no voice) at the nominal excitation, ROOM at its defaults and at 1. Then two positive controls, each
+// calibrated on the development set and registered (A30). 1, the statistic: DP-9 at the low excitation, KORUPT off, with
+// what loop.audio_in reads rising 0.03 dB a cycle in the render with the path (+2.97 dB over cycles 21 to 120); RT-07's
+// statistic must exceed +1 dB. 2, a runaway: the loop through cables alone at 0.0016 with x 40 at loop.audio_in (its gain
+// round the loop above unity); RT-07's criteria must flag it (the statistic, the clamp or a non-finite sample)
 static void rt07Development()
 {
-    std::printf ("RT-07, A17's other development configurations (the fixture at 0.73 fs)\n");
-    for (const float level : { 1.6f, 0.5f, 0.05f })
-        for (const float room : { -1.0f, 1.0f })
-            if (room >= 0 || level == 0.5f)
-                regeneration ({ std::string ("the fixture at ") + std::to_string (level).substr (0, 4) + ", REPEATS and DECAY " + (room < 0 ? "default" : "1"), 0.73, level, -1.0f, room });
+    std::printf ("RT-07 (A30): the other development configurations (the fixture at 0.73 fs), the contrast and the positive controls\n");
+    for (const float level : { kRt07Levels[0], kRt07Levels[2] })
+        for (const bool korupt : { true, false })
+            regeneration ({ "the fixture at " + decimals (level, 2) + ", KORUPT " + (korupt ? "on" : "off"), 0.73, level, korupt });
+    for (const bool korupt : { true, false }) regeneration ({ std::string ("the fixture at 1.6, REPEATS and DECAY at 1, KORUPT ") + (korupt ? "on" : "off"), 0.73, 1.6f, korupt, 1.0f });
+    for (const float room : { -1.0f, 1.0f })
+        regeneration ({ std::string ("the loop through cables alone, the fixture at 1.6") + (room > 0 ? ", REPEATS and DECAY at 1" : ""), 0.73, 1.6f, false, room, 1.0f, 0.0f, 1 });
+    const auto a = regeneration ({ "positive control 1: DP-9 at 0.16, KORUPT off, loop.audio_in rising 0.03 dB a cycle with the path", 0.73, kRt07Levels[0], false, -1.0f, 1.0f, 0.03f }, false);
+    check (rt07Worst (a) > 1.0, "RT-07's positive control 1: a rise of 0.03 dB a cycle in the loop is seen by the statistic (largest " + decimals (rt07Worst (a), 2) + " dB, above +1)");
+    const auto b = regeneration ({ "positive control 2: the loop through cables alone at 0.0016, x 40 at loop.audio_in", 0.73, 0.0016f, false, -1.0f, 40.0f, 0.0f, 1 }, false);
+    check (flagged (b), "RT-07's positive control 2: a runaway loop is flagged (largest statistic " + decimals (rt07Worst (b), 2) + " dB, wires " + decimals (b.wire, 3) + ", finite " + (b.finite ? "yes" : "no") + ")");
 }
 // PANIC mid-cycle in DP-9 (A17): exact silence at the master and on the loop's wires within 25 ms, LOOP stopped with its
 // loop kept, and nothing back without its gesture (the instrument's holds silence the sources).
@@ -1267,27 +1340,43 @@ static void repatching()
     }
 }
 
-// ---- RT-08 as amended (ROUTING.md A16): three parts, from the same renders where they can be.
-//  a) Switching, with deterministic sines, inside windows set by each mechanism (RD10: 15 ms; A2's crossfade into
-//     resonator.audio_in: 150 ms), the same for a transition and its references: the largest sample-to-sample step at
-//     most 1.1 x the larger of the before and after renders'. Measured at the input as its module reads it, and at the
-//     mix: for mixer.in_1 to in_4 a path with no memory, for every other input its switch through the modules. Each
-//     case's negative control: before and after spliced at the before render's largest sample in the window must exceed
-//     1.1 x, or the case is reported vacuous. LOOP's input is measured where LOOP reads it: what it records is that.
-//  b) Evolution and tails, at the mix, over the second after the change: a moved cable against superposition (the old
-//     source faded out alone, plus the new faded in alone, minus neither), its 10 ms envelope at most +0.5 dB above
-//     superposition's; plugged and pulled reported against the larger of before and after.
-//  c) Gain and protection: accumulation().
-// ctest runs the development set; --qualify adds the held-out sets, run once, at the candidate's revision.
+// ---- RT-08 as amended (ROUTING.md A16; A29: the second change, the paths through the modules, the gain, accumulation).
+//  a) Switching, with deterministic sines, inside windows set by each mechanism (RD10: 15 ms; A2's crossfade at
+//     resonator.audio_in: 150 ms), the same for a transition and its references. At the input as its module reads it, and
+//     at the mix for mixer.in_1 to in_4 (paths with no memory): the largest sample-to-sample step at most 1.1 x the largest
+//     of the renders with each plan of the change held, the intermediate one included (A29); negative control, before and
+//     after spliced at the before render's largest sample. At the mix through the modules (every other input, LOOP's
+//     included), against the replay (A29): the same render with no change at all, the input reading what it read in the
+//     transition (the probe's override), which is the modules' own response to what they heard, their tails meeting the
+//     new input included. The transition's largest step at most 1.1 x the replay's. The replay must equal the transition
+//     to the sample before the handover, or the case has no reference and fails. Negative control: the replay with the
+//     input switched at once (the before render's input, then the after render's, from the before's largest sample in the
+//     window). A case whose control is not above 1.1 x is vacuous, and listed.
+//  b) Gain, at the mix, over the second from the handover: the transition's 10 ms envelope (hop 1 ms) never more than
+//     +0.5 dB above the replay's at the same time, for every change at every input but mixer.in_1; superposition is not
+//     used (A29), the replay being exact whatever the module. mixer.in_1 has no replay (its normal, the voice, is not
+//     aligned, and a cable is, so no plan held reproduces what came before the handover): reported only, as every input
+//     is, against the larger of the plans' renders (A16). Negative control: ROOM's delay output 1 dB higher from the
+//     handover in a transition only, which RT-08b must flag (A29).
+//  c) Accumulation and protection: accumulation().
+// The second change (A29) comes at its sample, 3 ms after the first (in its fade-out: the plan waited for is replaced and
+// never adopted) or 7.5 ms after (in its fade-in, after its adoption), the host's block split there.
+// ctest runs the development sets; --rt08-dev the development signals at other rates and blocks; --qualify adds A29's
+// held-out sets, run once, at the candidate's revision.
 struct Rt08Set
 {
     std::string name;
     double fs = 48000.0;
-    size_t block = 64, offset = 0;      // the change at 1.5 s + offset samples
-    bool second = false;                // a second change, 3 ms into the first's fade
+    size_t block = 64, offset = 0;      // the change `offset` samples after the control tick at or before 1.5 s, handed over at the next block's start
+    double second = 0;                  // a second change this long after the first, in seconds (0: none)
     std::function<float (double)> radio, local;      // of time in seconds
-    std::vector<std::pair<std::string, double>> findings;      // KORUPT off: steps above 1.1 x at the mix inside the window, for the owner (A19)
 };
+static size_t handover (const Rt08Set& s)
+{
+    const size_t at = (size_t) (1.5 * s.fs) / Engine::kControlInterval * Engine::kControlInterval + s.offset;
+    return (at + s.block - 1) / s.block * s.block;
+}
+static size_t secondChange (const Rt08Set& s, size_t h) { return s.second > 0 ? h + (size_t) std::lround (s.second * s.fs) : 0; }
 static std::function<float (double)> sine (double hz, double amp) { return [=] (double t) { return (float) (amp * std::sin (2.0 * 3.141592653589793 * hz * t)); }; }
 static float maxStep (const Buf& y, size_t from, size_t w)
 {
@@ -1315,9 +1404,28 @@ static float maxEnvelope (const Buf& y, size_t from, size_t len, double fs)     
     }
     return m;
 }
+// the largest excess in dB of y's 10 ms RMS over ref's at the same time, hop 1 ms; where both are below -100 dBFS, none
+static double envelopeExcess (const Buf& y, const Buf& ref, size_t from, size_t len, double fs)
+{
+    const size_t w = (size_t) std::lround (0.010 * fs), hop = (size_t) std::lround (0.001 * fs);
+    double worst = -1.0e9;
+    for (size_t i = from; i + w <= from + len && i + w <= y.size(); i += hop)
+    {
+        double a = 0, b = 0;
+        for (size_t k = i; k < i + w; ++k) { a += (double) y[k] * y[k]; b += (double) ref[k] * ref[k]; }
+        a = std::sqrt (a / (double) w); b = std::sqrt (b / (double) w);
+        if (a < 1.0e-5 && b < 1.0e-5) continue;
+        worst = std::max (worst, b < 1.0e-5 ? 1.0e9 : 20.0 * std::log10 (std::max (a, 1.0e-12) / b));
+    }
+    return worst;
+}
 struct Rt08Trace { std::array<Buf, 2> in, mix, out; };
+// The plan `from` until the handover h, `to` from there, `then` from h2, where the host's block is split (as a host splits
+// its block at a change it renders sample-accurately). With `replay`: no change at all, the plan `from` throughout, and
+// `input` reading the replay's samples whatever its plan says (the probe's override, A29). `bump`: an output raised 1 dB from
+// the handover (RT-08b's negative control; the probe's output hook)
 static Rt08Trace rt08Render (const Rt08Set& s, bool korupt, int input, const Graph& from, const Graph& to, const Graph* then,
-                             size_t n, size_t h, size_t h2, const Buf& radio, const Buf& local)
+                             size_t n, size_t h, size_t h2, const Buf& radio, const Buf& local, const std::array<Buf, 2>* replay = nullptr, int bump = -1)
 {
     Engine e;
     e.prepare (s.fs);
@@ -1328,35 +1436,36 @@ static Rt08Trace rt08Render (const Rt08Set& s, bool korupt, int input, const Gra
     for (auto* b : { &t.in, &t.mix, &t.out }) for (auto& x : *b) x.assign (n, 0.0f);
     size_t k = 0;
     e.eachSample = [&] (const Engine& en) { for (int sd = 0; sd < 2; ++sd) { t.in[(size_t) sd][k] = en.heard (input, sd); t.mix[(size_t) sd][k] = en.output (kMixerMixOut, sd); } ++k; };
+    if (replay != nullptr) e.replace = [&] (int in, float& l, float& r) { if (in == input) { l = (*replay)[0][k]; r = (*replay)[1][k]; } };
+    if (bump >= 0) e.shape = [&] (int o, float& l, float& r) { if (o == bump && k >= h) { l *= 1.12201845f; r *= 1.12201845f; } };
     const RoutingPlan pCommon = RoutingPlan::fromGraph (noControl()), pFrom = RoutingPlan::fromGraph (from), pTo = RoutingPlan::fromGraph (to),
                       pThen = RoutingPlan::fromGraph (then ? *then : to);
     const size_t warm = (size_t) s.fs, press1 = (size_t) (s.fs / 6.0);
-    for (size_t i = 0; i < n; i += s.block)
+    for (size_t i = 0; i < n;)
     {
-        const size_t m = std::min (s.block, n - i);
-        c.plan = i < warm ? pCommon : i < h ? pFrom : (then && i >= h2) ? pThen : pTo;
-        for (const size_t p : { press1, warm }) if (p >= i && p < i + m) ++c.la[kLoopCapture];      // LOOP captures, then plays, with every render's same plan
-        e.process (&radio[i], &radio[i], &local[i], &t.out[0][i], &t.out[1][i], (int) m, c);
+        size_t end = std::min (n, (i / s.block + 1) * s.block);
+        if (then != nullptr && replay == nullptr && i < h2) end = std::min (end, h2);
+        c.plan = i < warm ? pCommon : (replay != nullptr || i < h) ? pFrom : (then != nullptr && i >= h2) ? pThen : pTo;
+        for (const size_t p : { press1, warm }) if (p >= i && p < end) ++c.la[kLoopCapture];      // LOOP captures, then plays, with every render's same plan
+        e.process (&radio[i], &radio[i], &local[i], &t.out[0][i], &t.out[1][i], (int) (end - i), c);
+        i = end;
     }
     return t;
 }
 static void switching (const Rt08Set& s)
 {
     const double fs = s.fs;
-    const size_t at = (size_t) (1.5 * fs) + s.offset;
-    const size_t h = (at + s.block - 1) / s.block * s.block;                                     // where the plan is handed over
-    const size_t h2 = (h + (size_t) std::lround (0.003 * fs) + s.block - 1) / s.block * s.block;    // the second change's
-    const size_t span = (size_t) fs, n = (s.second ? h2 : h) + span + 64;
+    const size_t h = handover (s), h2 = secondChange (s, h);
+    const size_t span = (size_t) fs, n = std::max (h, h2) + span + 64;
     Buf radio (n), local (n);
     for (size_t i = 0; i < n; ++i) { radio[i] = s.radio ((double) i / fs); local[i] = s.local ((double) i / fs); }
     const int inputs[] = { kResAudioIn, kLoopAudioIn, kKoruptAudioIn, kDissolveAudioIn, kRingsAudioIn, kFilterAudioIn, kDelayAudioIn, kReverbAudioIn,
                            kMixerIn1, kMixerIn2, kMixerIn3, kMixerIn4 };
     for (const bool korupt : { true, false })
     {
-        int cases = 0, fails = 0, tails = 0, tailFails = 0, broken = 0;
-        double worst = 0, worstTail = -1.0e9, worstPlug = -1.0e9;
-        std::string worstAt, worstTailAt, worstPlugAt, failed, empty, known;
-        int vacuous = 0, found = 0;
+        int cases = 0, fails = 0, vacuous = 0, broken = 0, unreferenced = 0, envelopes = 0, envFails = 0, replays = 0, same = 0;
+        double worst = 0, worstEnv = -1.0e9, worstPlug = -1.0e9;
+        std::string worstAt, worstEnvAt, worstPlugAt, failed, empty, differ;
         for (const int in : inputs)
         {
             Graph g0 = noControl();
@@ -1365,80 +1474,114 @@ static void switching (const Rt08Set& s)
             Graph g1 = g0, g2 = g0;
             g1.connect (kRadioAudioOut, in);
             g2.connect (kLocalAudioOut, in);
-            const size_t w = (size_t) std::lround ((in == kResAudioIn ? 0.150 : 0.015) * fs), len = (s.second ? h2 - h : 0) + w;
-            auto go = [&] (const Graph& a, const Graph& b, const Graph* c) { return rt08Render (s, korupt, in, a, b, c, n, h, h2, radio, local); };
+            const bool memoryless = in >= kMixerIn1 && in <= kMixerIn4;
+            const size_t w = (size_t) std::lround ((in == kResAudioIn ? 0.150 : 0.015) * fs), len = (h2 > 0 ? h2 - h : 0) + w;
+            auto go = [&] (const Graph& a, const Graph& b, const Graph* c, const std::array<Buf, 2>* replay = nullptr) { return rt08Render (s, korupt, in, a, b, c, n, h, h2, radio, local, replay); };
             const auto s0 = go (g0, g0, nullptr), s1 = go (g1, g1, nullptr), s2 = go (g2, g2, nullptr);
-            struct Change { const char* name; const Graph *from, *to, *then; const Rt08Trace *before, *after; };
-            const Change changes[] = { { "plugged", &g0, &g1, s.second ? &g2 : nullptr, &s0, s.second ? &s2 : &s1 },
-                                       { "pulled", &g1, &g0, s.second ? &g2 : nullptr, &s1, s.second ? &s2 : &s0 },
-                                       { "moved", &g1, &g2, s.second ? &g0 : nullptr, &s1, s.second ? &s0 : &s2 } };
-            Rt08Trace pulled, fadedIn;
+            const bool two = h2 > 0;
+            struct Change { const char* name; const Graph *from, *to, *then; const Rt08Trace *before, *mid, *after; };
+            const Change changes[] = { { "plugged", &g0, &g1, two ? &g2 : nullptr, &s0, &s1, two ? &s2 : &s1 },
+                                       { "pulled", &g1, &g0, two ? &g2 : nullptr, &s1, &s0, two ? &s2 : &s0 },
+                                       { "moved", &g1, &g2, two ? &g0 : nullptr, &s1, &s2, two ? &s0 : &s2 } };
             for (const auto& k : changes)
             {
                 const auto y = go (*k.from, *k.to, k.then);
                 for (int sd = 0; sd < 2; ++sd) for (const float x : y.out[(size_t) sd]) broken += ! std::isfinite (x);
-                for (int point = 0; point < 2; ++point)      // 0: at the input; 1: at the mix
+                const std::string change = std::string (ports[in].id) + " " + k.name;
+                const bool replayed = in != kMixerIn1;      // channel 1's normal (the voice) is not aligned and a cable is: no replay can be exact (A29)
+                const auto replay = replayed ? go (g1, g1, nullptr, &y.in) : Rt08Trace {};      // g1: `in` has a cable, so it is read
+                bool exact = true;
+                if (replayed) for (int sd = 0; sd < 2; ++sd) for (size_t i = 0; i < h; ++i) exact = exact && replay.mix[(size_t) sd][i] == y.mix[(size_t) sd][i];
+                if (! exact) { ++unreferenced; failed += (failed.empty() ? "" : "; ") + change + ": its replay differs before the handover"; }
+                else if (replayed)      // the same throughout: the change touched nothing but what the input reads
                 {
-                    if (point == 1 && in == kLoopAudioIn) continue;
+                    ++replays;
+                    if (replay.mix == y.mix) ++same;
+                    else differ += (differ.empty() ? "" : "; ") + change;
+                }
+                Rt08Trace instant;
+                if (! memoryless && exact)
+                {
+                    size_t cut = h;
+                    for (size_t i = h; i < h + len; ++i) if (std::abs (k.before->in[0][i]) > std::abs (k.before->in[0][cut])) cut = i;
+                    std::array<Buf, 2> spliced = k.before->in;
+                    for (int sd = 0; sd < 2; ++sd)
+                        std::copy (k.after->in[(size_t) sd].begin() + (std::ptrdiff_t) cut, k.after->in[(size_t) sd].end(), spliced[(size_t) sd].begin() + (std::ptrdiff_t) cut);
+                    instant = go (g1, g1, nullptr, &spliced);
+                }
+                for (int point = 0; point < 2; ++point)      // 0: at the input; 1: at the mix
                     for (int sd = 0; sd < 2; ++sd)
                     {
-                        const Buf& got = (point == 0 ? y.in : y.mix)[(size_t) sd];
-                        const Buf& b = (point == 0 ? k.before->in : k.before->mix)[(size_t) sd];
-                        const Buf& a = (point == 0 ? k.after->in : k.after->mix)[(size_t) sd];
-                        const float steady = std::max (maxStep (b, h, len), maxStep (a, h, len));
-                        const std::string here = std::string (ports[in].id) + " " + k.name + (point == 0 ? " at the input" : " at the mix") + (sd ? " (R)" : " (L)");
-                        if (steady <= 0.0f || splicedStep (b, a, h, len) <= 1.1f * steady) { ++vacuous; empty += (empty.empty() ? "" : "; ") + here; continue; }
-                        const double ratio = (double) maxStep (got, h, len) / (double) steady;
+                        const std::string here = change + (point == 0 ? " at the input" : " at the mix") + (sd ? " (R)" : " (L)");
+                        auto at = [&] (const Rt08Trace& t) -> const Buf& { return (point == 0 ? t.in : t.mix)[(size_t) sd]; };
+                        float ref, control;
+                        if (point == 0 || memoryless)      // A16, the intermediate plan's render among the references (A29)
+                        {
+                            ref = std::max ({ maxStep (at (*k.before), h, len), maxStep (at (*k.mid), h, len), maxStep (at (*k.after), h, len) });
+                            control = splicedStep (at (*k.before), at (*k.after), h, len);
+                        }
+                        else      // A29: through the modules, against their own response to what they heard
+                        {
+                            if (! exact) continue;
+                            ref = maxStep (replay.mix[(size_t) sd], h, len);
+                            control = maxStep (instant.mix[(size_t) sd], h, len);
+                        }
+                        if (ref <= 0.0f || control <= 1.1f * ref) { ++vacuous; empty += (empty.empty() ? "" : "; ") + here; continue; }
+                        const double ratio = (double) maxStep (at (y), h, len) / (double) ref;
                         ++cases;
                         if (ratio > worst) { worst = ratio; worstAt = here; }
-                        if (ratio <= 1.1) continue;
-                        const auto f = std::find_if (s.findings.begin(), s.findings.end(), [&] (const auto& x) { return x.first == here; });
-                        if (! korupt && f != s.findings.end() && ratio <= f->second + 0.005) { ++found; known += (known.empty() ? "" : "; ") + here + " " + std::to_string (ratio).substr (0, 5) + " x"; continue; }
-                        ++fails; failed += (failed.empty() ? "" : "; ") + here + " " + std::to_string (ratio).substr (0, 5) + " x";
+                        if (ratio > 1.1) { ++fails; failed += (failed.empty() ? "" : "; ") + here + " " + decimals (ratio, 3) + " x"; }
                     }
-                }
-                if (s.second) continue;
-                // b) at the mix over the second after the change
-                if (std::string (k.name) == "pulled") pulled = y;
-                for (int sd = 0; sd < 2; ++sd)
+                if (! exact) continue;
+                for (int sd = 0; sd < 2; ++sd)      // b) the envelope at the mix against the replay's; and, reported, against the plans' renders
                 {
-                    const float en = maxEnvelope (y.mix[(size_t) sd], h, span, fs);
-                    if (std::string (k.name) != "moved")
-                    {
-                        const float level = std::max (maxEnvelope (k.before->mix[(size_t) sd], h, span, fs), maxEnvelope (k.after->mix[(size_t) sd], h, span, fs));
-                        const double db = level > 0 && en > 0 ? 20.0 * std::log10 ((double) en / level) : -1.0e9;
-                        if (db > worstPlug) { worstPlug = db; worstPlugAt = std::string (ports[in].id) + " " + k.name + (sd ? " (R)" : " (L)"); }
-                        continue;
-                    }
-                    if (sd == 0) fadedIn = go (g0, g2, nullptr);         // the new source faded in alone
-                    Buf sup (n);
-                    for (size_t i = 0; i < n; ++i) sup[i] = pulled.mix[(size_t) sd][i] + fadedIn.mix[(size_t) sd][i] - s0.mix[(size_t) sd][i];
-                    const float ref = maxEnvelope (sup, h, span, fs);
-                    const double db = ref > 0 && en > 0 ? 20.0 * std::log10 ((double) en / ref) : (en > 0 ? 1.0e9 : 0.0);
-                    ++tails;
-                    if (db > worstTail) { worstTail = db; worstTailAt = std::string (ports[in].id) + (sd ? " (R)" : " (L)"); }
-                    tailFails += db > 0.5;
+                    const float level = std::max ({ maxEnvelope (k.before->mix[(size_t) sd], h, span, fs), maxEnvelope (k.mid->mix[(size_t) sd], h, span, fs),
+                                                    maxEnvelope (k.after->mix[(size_t) sd], h, span, fs) }),
+                                en = maxEnvelope (y.mix[(size_t) sd], h, span, fs);
+                    const double rel = level > 0 && en > 0 ? 20.0 * std::log10 ((double) en / level) : -1.0e9;
+                    if (rel > worstPlug) { worstPlug = rel; worstPlugAt = change + (sd ? " (R)" : " (L)"); }
+                    if (! replayed) continue;
+                    const double db = envelopeExcess (y.mix[(size_t) sd], replay.mix[(size_t) sd], h, span, fs);
+                    ++envelopes;
+                    if (db > worstEnv) { worstEnv = db; worstEnvAt = change + (sd ? " (R)" : " (L)"); }
+                    envFails += db > 0.5;
                 }
             }
         }
         const std::string what = s.name + ", KORUPT " + (korupt ? "on" : "off");
+        {   // RT-08b's negative control (A29): the radio plugged into ROOM's delay, its output 1 dB higher from the handover in the
+            // transition only. The replay, made from what the input read, does not hold it, so RT-08b must flag it.
+            Graph g0 = noControl();
+            g0.disconnect (kRadioAudioOut, kDelayAudioIn);
+            Graph g1 = g0;
+            g1.connect (kRadioAudioOut, kDelayAudioIn);
+            const auto y = rt08Render (s, korupt, kDelayAudioIn, g0, g1, nullptr, n, h, h2, radio, local, nullptr, kDelayAudioOut);
+            const auto replay = rt08Render (s, korupt, kDelayAudioIn, g1, g1, nullptr, n, h, h2, radio, local, &y.in);
+            double db = -1.0e9;
+            for (int sd = 0; sd < 2; ++sd) db = std::max (db, envelopeExcess (y.mix[(size_t) sd], replay.mix[(size_t) sd], h, span, fs));
+            check (db > 0.5, "RT-08b's negative control, " + what + ": ROOM's delay output 1 dB higher from the handover, in the transition only, is flagged (" + decimals (db, 2) + " dB above the replay)");
+        }
         std::printf ("  report  RT-08a %s: worst step %.3f x (%s); %d vacuous (no instant switch above 1.1 x there): %s\n", what.c_str(), worst, worstAt.c_str(), vacuous, empty.empty() ? "none" : empty.c_str());
-        if (found > 0) std::printf ("  finding RT-08a %s, for the owner (A19): %s\n", what.c_str(), known.c_str());
-        check (fails == 0 && cases > 0, "RT-08a switching, " + what + ": " + std::to_string (cases) + " measures, " + std::to_string (fails) + " above 1.1 x"
-                                         + (found > 0 ? " beside the " + std::to_string (found) + " findings recorded in A19 and A23, none worse" : "") + (failed.empty() ? "" : " (" + failed + ")"));
+        check (fails == 0 && unreferenced == 0 && cases > 0, "RT-08a switching, " + what + ": " + std::to_string (cases) + " measures (inputs and the mixer's paths against the plans' renders, "
+                                                             "the modules' paths against the replay), " + std::to_string (fails) + " above 1.1 x" + (failed.empty() ? "" : " (" + failed + ")"));
         check (broken == 0, "RT-08 " + what + ": nothing non-finite");
-        if (s.second) continue;
-        std::printf ("  report  RT-08b %s: plugged and pulled, envelope at most %+.2f dB over the larger of before and after (%s)\n", what.c_str(), worstPlug, worstPlugAt.c_str());
-        check (tailFails == 0 && tails > 0, "RT-08b tails, " + what + ": a moved cable's envelope within +0.5 dB of superposition's (worst "
-                                             + std::to_string (worstTail).substr (0, 5) + " dB, " + worstTailAt + ")");
+        std::printf ("  report  RT-08 %s: %d of %d replays equal the transition at the mix throughout (the change touched nothing but what its input reads); the others: %s\n",
+                     what.c_str(), same, replays, differ.empty() ? "none" : differ.c_str());
+        std::printf ("  report  RT-08b %s: the envelope at the mix over the larger of the plans' renders, at most %+.2f dB (%s)\n", what.c_str(), worstPlug, worstPlugAt.c_str());
+        check (envFails == 0 && unreferenced == 0 && envelopes > 0, "RT-08b gain, " + what + ": " + std::to_string (envelopes) + " envelopes at the mix over 1 s within +0.5 dB of the replay's (every input but mixer.in_1, reported) (worst "
+                                                                    + decimals (worstEnv, 3) + " dB, " + worstEnvAt + ")");
     }
 }
 
-// ---- RT-08c (A16): gain and protection, at the mix (before LEVEL and the ceiling, which would hide it). The 36 changes
-// (each audio input plugged, pulled, moved), one every 250 ms, cycled 20 times; every fifth abandoned 3 ms into its fade
-// (the plan before it comes back). Each cycle's peak at most +0.5 dB above the first's; the master never above the
-// ceiling; nothing non-finite. Then PANIC 3 ms into a fade: exact silence at the master within 25 ms, and nothing back
-// without its gesture (the instrument's holds silence RADIO and LOCAL, so the sources here go silent with it).
+// ---- RT-08c as amended (A29): accumulation and protection, at the mix (before LEVEL and the ceiling, which would hide it).
+// The 36 changes (each audio input plugged, pulled, moved), one every 250 ms, cycled 20 times; every fifth abandoned 3 ms
+// into its fade (the plan before it comes back), at its sample, the block split there. Sustained accumulation, from each
+// cycle's peak and RMS at the mix in dB from the first cycle's: the least-squares trend projected over the 19 cycles from
+// the first to the last at most +0.5 dB, and the last five cycles' mean at most +0.5 dB above the first five's, for both.
+// It replaces A16's bound on every cycle against the first (A26: the cycles scatter). Positive control: the same, with
+// KORUPT on and every channel's LEVEL rising 0.1 dB a cycle (1.9 dB in all), must exceed it. The master never above the
+// ceiling; nothing non-finite. Then PANIC 3 ms into a fade, at its sample: exact silence at the master within 25 ms, and
+// nothing back without its gesture (the instrument's holds silence RADIO and LOCAL, so the sources here go silent with it).
 static void accumulation (const Rt08Set& s)
 {
     const double fs = s.fs;
@@ -1459,22 +1602,25 @@ static void accumulation (const Rt08Set& s)
     Buf radio (n), local (n), l (n), r (n);
     for (size_t i = 0; i < n; ++i) { radio[i] = s.radio ((double) i / fs); local[i] = s.local ((double) i / fs); }
     const RoutingPlan common = RoutingPlan::fromGraph (noControl());
-    for (const bool korupt : { true, false })
-    {
+    struct Run { std::vector<double> peak, rms; bool inside = true; };
+    auto run = [&] (bool korupt, bool grow) {
         Engine e;
         e.prepare (fs);
         Controls c;
         for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
         c.korupt = korupt ? 1 : 0; c.dissolve = 2; c.space = 1;
-        std::vector<float> peak (20, 0.0f);
+        std::vector<float> pk (20, 0.0f);
+        std::vector<double> en (20, 0.0);
         size_t k = 0;
-        e.eachSample = [&] (const Engine& en) {
-            if (k >= start) { auto& p = peak[(k - start) / cycle]; p = std::max (p, std::max (std::abs (en.output (kMixerMixOut, 0)), std::abs (en.output (kMixerMixOut, 1)))); }
+        e.eachSample = [&] (const Engine& x) {
+            if (k >= start) { const size_t q = (k - start) / cycle; for (int sd = 0; sd < 2; ++sd) { const float v = x.output (kMixerMixOut, sd); pk[q] = std::max (pk[q], std::abs (v)); en[q] += (double) v * v; } }
             ++k;
         };
-        for (size_t i = 0; i < n; i += s.block)
+        for (size_t i = 0; i < n;)
         {
-            const size_t m = std::min (s.block, n - i);
+            size_t end = std::min (n, (i / s.block + 1) * s.block);
+            if (i < start) end = std::min (end, start);
+            else { const size_t base = i - (i - start) % every; if (base + late > i) end = std::min (end, base + late); end = std::min (end, base + every); }
             if (i < warm) c.plan = common;
             else if (i < start) c.plan = plans.back();
             else
@@ -1482,27 +1628,45 @@ static void accumulation (const Rt08Set& s)
                 const size_t j = (i - start) / every, into = (i - start) % every;
                 c.plan = (j % 5 == 4 && into >= late) ? plans[(j + plans.size() - 1) % plans.size()] : plans[j % plans.size()];
             }
-            for (const size_t p : { press1, warm }) if (p >= i && p < i + m) ++c.la[kLoopCapture];
-            e.process (&radio[i], &radio[i], &local[i], &l[i], &r[i], (int) m, c);
+            if (grow)
+            {
+                const float q = i < start ? 0.0f : (float) ((i - start) / cycle);
+                for (int ch = 0; ch < kNumChannels; ++ch) c.mx[(size_t) (kMixLevel1 + ch)] = 0.75f * std::pow (10.0f, (-1.9f + 0.1f * q) / 40.0f);      // gain (x / 0.75)^2
+            }
+            for (const size_t p : { press1, warm }) if (p >= i && p < end) ++c.la[kLoopCapture];
+            e.process (&radio[i], &radio[i], &local[i], &l[i], &r[i], (int) (end - i), c);
+            i = end;
         }
-        bool inside = true;
-        for (size_t i = 0; i < n; ++i) inside = inside && std::isfinite (l[i]) && std::isfinite (r[i]) && std::abs (l[i]) <= Engine::kCeiling && std::abs (r[i]) <= Engine::kCeiling;
-        double rise = -1.0e9;
-        size_t worstCycle = 0;
-        for (size_t q = 1; q < peak.size(); ++q) if (20.0 * std::log10 ((double) peak[q] / peak[0]) > rise) { rise = 20.0 * std::log10 ((double) peak[q] / peak[0]); worstCycle = q; }
+        Run out;
+        for (size_t i = 0; i < n; ++i) out.inside = out.inside && std::isfinite (l[i]) && std::isfinite (r[i]) && std::abs (l[i]) <= Engine::kCeiling && std::abs (r[i]) <= Engine::kCeiling;
+        for (size_t q = 0; q < 20; ++q) { out.peak.push_back (20.0 * std::log10 ((double) pk[q] / pk[0])); out.rms.push_back (10.0 * std::log10 (en[q] / en[0])); }
+        return out;
+    };
+    auto stats = [] (const Run& x) { return std::array<double, 4> { lsSlope (x.peak, 0, 20) * 19.0, lsSlope (x.rms, 0, 20) * 19.0, mean (x.peak, 15, 20) - mean (x.peak, 0, 5),
+                                                                     mean (x.rms, 15, 20) - mean (x.rms, 0, 5) }; };
+    auto said = [] (const std::array<double, 4>& a) { return "trend over the 20 cycles peak " + decimals (a[0], 2) + ", RMS " + decimals (a[1], 2) + " dB; the last five over the first five, peak "
+                                                             + decimals (a[2], 2) + ", RMS " + decimals (a[3], 2) + " dB"; };
+    for (const bool korupt : { true, false })
+    {
+        const Run x = run (korupt, false);
+        const auto a = stats (x);
         const std::string what = s.name + ", KORUPT " + (korupt ? "on" : "off");
-        std::string trend;
-        for (const float x : peak) trend += (trend.empty() ? "" : " ") + std::to_string (20.0 * std::log10 ((double) x / peak[0])).substr (0, 5);
-        std::printf ("  report  RT-08c %s: each cycle's peak at the mix, dB from the first's: %s\n", what.c_str(), trend.c_str());
-        check (peak[0] > 0 && rise <= 0.5, "RT-08c " + what + ": 720 changes, no cycle's peak at the mix above the first's by more than 0.5 dB (worst "
-                                           + std::to_string (rise).substr (0, 5) + " dB, cycle " + std::to_string (worstCycle + 1) + ")");
-        check (inside, "RT-08c " + what + ": the master never above the ceiling, nothing non-finite");
+        std::string pt, rt;
+        for (size_t q = 0; q < 20; ++q) { pt += (q ? " " : "") + decimals (x.peak[q], 2); rt += (q ? " " : "") + decimals (x.rms[q], 2); }
+        std::printf ("  report  RT-08c %s: each cycle at the mix, dB from the first's: peak %s; RMS %s\n", what.c_str(), pt.c_str(), rt.c_str());
+        const double most = *std::max_element (a.begin(), a.end());
+        check (most <= 0.5, "RT-08c " + what + ": 720 changes, no sustained accumulation at the mix (" + said (a) + "; at most +0.5)");
+        check (x.inside, "RT-08c " + what + ": the master never above the ceiling, nothing non-finite");
     }
-    {      // PANIC 3 ms into a moved cable's fade, everything on
+    {
+        const auto a = stats (run (true, true));
+        check (*std::max_element (a.begin(), a.end()) > 0.5, "RT-08c " + s.name + ": the positive control, KORUPT on and every channel's LEVEL rising 0.1 dB a cycle, is seen (" + said (a) + ")");
+    }
+    {      // PANIC 3 ms into a moved cable's fade, at its sample, everything on
         Graph g1 = noControl(), g2 = noControl();
         g1.connect (kRadioAudioOut, kMixerIn2); g2.connect (kLocalAudioOut, kMixerIn2);
         const RoutingPlan p1 = RoutingPlan::fromGraph (g1), p2 = RoutingPlan::fromGraph (g2);
-        const size_t h = (start + s.block - 1) / s.block * s.block, p = (h + late + s.block - 1) / s.block * s.block, m2 = p + (size_t) fs;
+        const size_t h = (start + s.block - 1) / s.block * s.block, p = h + late, m2 = p + (size_t) fs;
         Buf src (radio.begin(), radio.begin() + (long) m2), loc (local.begin(), local.begin() + (long) m2);
         std::fill (src.begin() + (long) p, src.end(), 0.0f); std::fill (loc.begin() + (long) p, loc.end(), 0.0f);
         Engine e;
@@ -1510,18 +1674,20 @@ static void accumulation (const Rt08Set& s)
         Controls c;
         for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
         c.korupt = 1; c.dissolve = 2; c.space = 1;
-        for (size_t i = 0; i < m2; i += s.block)
+        for (size_t i = 0; i < m2;)
         {
-            const size_t m = std::min (s.block, m2 - i);
+            size_t end = std::min (m2, (i / s.block + 1) * s.block);
+            if (i < p) end = std::min (end, p);
             c.plan = i < warm ? common : i < h ? p1 : p2;
-            for (const size_t q : { press1, warm }) if (q >= i && q < i + m) ++c.la[kLoopCapture];
+            for (const size_t q : { press1, warm }) if (q >= i && q < end) ++c.la[kLoopCapture];
             if (i == p) e.panic();
-            e.process (&src[i], &src[i], &loc[i], &l[i], &r[i], (int) m, c);
+            e.process (&src[i], &src[i], &loc[i], &l[i], &r[i], (int) (end - i), c);
+            i = end;
         }
         bool silent = true, sounded = false;
         for (size_t i = 0; i < p; ++i) sounded = sounded || std::abs (l[i]) > 1.0e-3f;
         for (size_t i = p + (size_t) std::lround (0.025 * fs); i < m2; ++i) silent = silent && std::fpclassify (l[i]) == FP_ZERO && std::fpclassify (r[i]) == FP_ZERO;
-        check (sounded && silent, "RT-08c " + s.name + ": PANIC 3 ms into a fade, exact silence at the master from 25 ms on, for 1 s");
+        check (sounded && silent, "RT-08c " + s.name + ": PANIC 3 ms into a fade, at its sample, exact silence at the master from 25 ms on, for 1 s");
     }
 }
 
@@ -1539,7 +1705,7 @@ static void latency()
         for (const double fs : kRates)
         {
             int late = -1;
-            for (int n = 1; n <= 10; ++n)
+            for (int n = 1; n <= kNumDemoPatches; ++n)
             {
                 const auto d = loadDemoPatch (fixtures(), n);
                 Engine e;
@@ -1554,7 +1720,7 @@ static void latency()
             }
             seen += (seen.empty() ? "" : ", ") + std::to_string (late);
         }
-        check (all, "RT-09 the ten demo patches load and each reports `late`, by the rate alone (" + seen + " samples at 44.1, 48 and 96 kHz)");
+        check (all, "RT-09 the " + std::to_string (kNumDemoPatches) + " demo patches load and each reports `late`, by the rate alone (" + seen + " samples at 44.1, 48 and 96 kHz)");
     }
     for (const double fs : kRates)
     {
@@ -1730,7 +1896,7 @@ static void panicPatches()
     for (size_t i = 0; i < at; ++i) { radio[i] = a.next(); local[i] = 0.5f * b.next(); }
     int quiet = 0, kept = 0, played = 0;
     std::string which;
-    for (int k = 1; k <= 10; ++k)
+    for (int k = 1; k <= kNumDemoPatches; ++k)
     {
         const auto d = loadDemoPatch (fixtures(), k);
         Engine e;
@@ -1759,8 +1925,8 @@ static void panicPatches()
         quiet += silent; kept += stopped; played += sounded;
         if (! silent || ! stopped || ! sounded) which += " " + d.name;
     }
-    check (quiet == 10 && kept == 10 && played == 10, "RT-12 the ten demo patches, ROOM and KORUPT on, LOOP playing: sound before; from 25 ms after PANIC, exact silence at the master and every audio output for 1 s; LOOP stopped, its loop kept ("
-                                                       + std::to_string (quiet) + ", " + std::to_string (kept) + ", " + std::to_string (played) + " of 10" + which + ")");
+    check (quiet == kNumDemoPatches && kept == kNumDemoPatches && played == kNumDemoPatches, "RT-12 the " + std::to_string (kNumDemoPatches) + " demo patches, ROOM and KORUPT on, LOOP playing: sound before; from 25 ms after PANIC, exact silence at the master and every audio output for 1 s; LOOP stopped, its loop kept ("
+                                                       + std::to_string (quiet) + ", " + std::to_string (kept) + ", " + std::to_string (played) + " of " + std::to_string (kNumDemoPatches) + which + ")");
 }
 
 // ---- RT-14: two instances in one process, different patches and loops, rendered interleaved block by block: each
@@ -1915,13 +2081,11 @@ static void mixer()
 // ---- MX-03 (A16): MUTE, LEVEL (0 to 1 and back) and PAN (0 to 1 and back) on each channel, moved at once, measured at
 // the mix as RT-08a measures a switch: the largest step in the window (MUTE 15 ms, LEVEL and PAN 75 ms) at most 1.1 x the
 // larger of the before and after renders', with the instant switch as the negative control. Channel 1 hears RADIO by a
-// cable, the others LOCAL, so every channel is a sine of 100 Hz and up.
+// cable, the others LOCAL, so every channel is a sine of 100 Hz and up. A second change (A29) moves it back, at its sample.
 static void mixing (const Rt08Set& s)
 {
     const double fs = s.fs;
-    const size_t at = (size_t) (1.5 * fs) + s.offset, h = (at + s.block - 1) / s.block * s.block;
-    const size_t h2 = (h + (size_t) std::lround (0.003 * fs) + s.block - 1) / s.block * s.block;
-    const size_t n = h + (size_t) (0.5 * fs);
+    const size_t h = handover (s), h2 = secondChange (s, h), n = std::max (h, h2) + (size_t) (0.5 * fs);
     Buf radio (n), local (n);
     for (size_t i = 0; i < n; ++i) { radio[i] = s.radio ((double) i / fs); local[i] = s.local ((double) i / fs); }
     Graph g = noControl();
@@ -1939,10 +2103,13 @@ static void mixing (const Rt08Set& s)
         size_t k = 0;
         e.eachSample = [&] (const Engine& en) { for (int sd = 0; sd < 2; ++sd) mix[(size_t) sd][k] = en.output (kMixerMixOut, sd); ++k; };
         Buf l (s.block), r (s.block);
-        for (size_t i = 0; i < n; i += s.block)
+        for (size_t i = 0; i < n;)
         {
-            c.mx[(size_t) p] = i < h ? a : (s.second && i >= h2) ? a : b;
-            e.process (&radio[i], &radio[i], &local[i], l.data(), r.data(), (int) std::min (s.block, n - i), c);
+            size_t end = std::min (n, (i / s.block + 1) * s.block);
+            if (h2 > 0 && i < h2) end = std::min (end, h2);
+            c.mx[(size_t) p] = i < h ? a : (h2 > 0 && i >= h2) ? a : b;
+            e.process (&radio[i], &radio[i], &local[i], l.data(), r.data(), (int) (end - i), c);
+            i = end;
         }
         return mix;
     };
@@ -1955,7 +2122,7 @@ static void mixing (const Rt08Set& s)
             {
                 const int p = (kind == 0 ? kMixMute1 : kind == 1 ? kMixLevel1 : kMixPan1) + ch;
                 const float a = back ? 1.0f : 0.0f, b = back ? 0.0f : 1.0f;
-                const size_t w = (size_t) std::lround ((kind == 0 ? 0.015 : 0.075) * fs) + (s.second ? h2 - h : 0);
+                const size_t w = (size_t) std::lround ((kind == 0 ? 0.015 : 0.075) * fs) + (h2 > 0 ? h2 - h : 0);
                 const auto x = render (p, a, b), before = render (p, a, a), after = render (p, b, b);
                 for (int sd = 0; sd < 2; ++sd)
                 {
@@ -2042,7 +2209,7 @@ static void gainReport (const std::string& file)
 }
 
 // ---- RT-13's "no allocation (the existing counter)": malloc_logger, as RingsTests.cpp's RP-07 and LoopIntegrationTests.cpp's
-// LQ-04 use it, on a thread that has never run the engine. The ten demo patches in turn (their plans, mixers and IN VOICE,
+// LQ-04 use it, on a thread that has never run the engine. The demo patches in turn (their plans, mixers and IN VOICE,
 // as the shells hand them over), every module running, the models switched, the mixer moved, LOOP capturing and playing,
 // PANIC. "No lock" is by construction: the engine's headers take none, and the plan comes through Mailbox's atomics.
 using MallocLogger = void (uint32_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uint32_t);
@@ -2056,7 +2223,7 @@ static void routedAllocation()
     std::printf ("RT-13 no allocation through the demo patches\n");
     std::vector<DemoPatch> dps;
     std::vector<RoutingPlan> plans;
-    for (int n = 1; n <= 10; ++n) { dps.push_back (loadDemoPatch (fixtures(), n)); plans.push_back (RoutingPlan::fromGraph (dps.back().graph)); }
+    for (int n = 1; n <= kNumDemoPatches; ++n) { dps.push_back (loadDemoPatch (fixtures(), n)); plans.push_back (RoutingPlan::fromGraph (dps.back().graph)); }
     constexpr int blocks = 3000, m = 64;
     int total = 0, played = 0;
     float loudest = 0.0f;
@@ -2078,7 +2245,7 @@ static void routedAllocation()
             watched = pthread_self(); allocs = 0; malloc_logger = countAllocs;
             for (int b = 0; b < blocks; ++b)
             {
-                const auto k = (size_t) ((b / 150) % 10);
+                const auto k = (size_t) ((b / 150) % kNumDemoPatches);
                 c.plan = plans[k]; c.mx = dps[k].mx; c.loopVoice = dps[k].loopVoice;
                 c.mx[(size_t) (b % kNumMixerParams)] = (float) (b % 17) / 16.0f;
                 c.model = (b / 40) % 3;
@@ -2100,7 +2267,7 @@ static void routedAllocation()
         t.join();
         check (during == 1, "RT-13 control: the counter sees an allocation on a fresh thread");
     }
-    check (total == 0 && played > 0 && loudest > 0.01f, "RT-13 no allocation in process() or panic(), on a thread that never ran the engine: the ten demo patches in turn, every module running, "
+    check (total == 0 && played > 0 && loudest > 0.01f, "RT-13 no allocation in process() or panic(), on a thread that never ran the engine: the " + std::to_string (kNumDemoPatches) + " demo patches in turn, every module running, "
                        "the models switched, the mixer moved, LOOP capturing and playing (" + std::to_string (played) + " blocks), PANIC; 3000 blocks of 64 at 44.1, 48 and 96 kHz ("
                        + each + "; the output's peak " + std::to_string (loudest) + ")");
 }
@@ -2110,15 +2277,9 @@ int main (int argc, char** argv)
     const bool print = argc > 1 && std::string (argv[1]) == "--print-digests";
     if (argc > 1 && std::string (argv[1]) == "--cost") { cost(); return 0; }
     if (argc > 2 && std::string (argv[1]) == "--gain") { gainReport (argv[2]); return 0; }      // RT-16's report (section 8)
-    if (argc > 1 && std::string (argv[1]) == "--rt07-long")      // A20's diagnostic, not a qualification: DP-9 over 160 cycles
-    {
-        Rt07Config k { "DP-9 over 160 cycles (diagnostic)" };
-        k.cycles = 160;
-        regeneration (k);
-        return 0;
-    }
     const bool qualify = argc > 1 && std::string (argv[1]) == "--qualify";      // A16, A17: the held-out cases, once, at the candidate's revision
-    const bool rt07Configs = argc > 1 && std::string (argv[1]) == "--rt07-configs";      // A17's development configurations at 0.73 fs, alone
+    const bool rt07Configs = argc > 1 && std::string (argv[1]) == "--rt07-configs";      // A30's other development configurations and its positive control
+    const bool rt08Dev = argc > 1 && std::string (argv[1]) == "--rt08-dev";      // A29: the development signals at other rates and blocks
     std::printf ("P2's routing, docs/p2/ROUTING.md\n");
     oracle (print);
     if (print) return 0;
@@ -2129,6 +2290,7 @@ int main (int argc, char** argv)
     running();
     controlOuts();
     micAudio();
+    koruptTrim();
     mixer();
     latency();
     draining();
@@ -2136,41 +2298,67 @@ int main (int argc, char** argv)
     twoInstances();
     routedAllocation();
     feedback();
-    std::printf ("RT-07 as amended (A17): bounded regeneration, against the same patch without the feedback path\n");
-    { Rt07Config k { "DP-9, the fixture at 1.6" }; k.held = 0.551; regeneration (k); }
-    regeneration ({ "the fixture at 0.05", 0.73, 0.05f });
+    std::printf ("RT-07 as amended (A30): sustained accumulation against the same patch without the feedback path; the free decay; the clamp\n");
+    for (const bool korupt : { true, false }) regeneration ({ std::string ("DP-9, the fixture at 1.6, KORUPT ") + (korupt ? "on" : "off"), 0.73, 1.6f, korupt });
     regenerationPanic();
     if (qualify || rt07Configs) rt07Development();
-    if (qualify) std::printf ("RT-07, held out (A17): not run. A20: A17's statistic is not met on DP-9 and the series is bounded; its replacement is the owner's, and the held-out cases run once it is registered\n");
+    if (qualify)
+    {
+        std::printf ("RT-07, held out (A17, A30): run once, at the candidate's revision\n");
+        for (const double rate : { 0.61, 0.25 })
+            for (const float level : kRt07Levels)
+                for (const bool korupt : { true, false })
+                    regeneration ({ "held out: the fixture at " + decimals (rate, 2) + " fs, " + decimals (level, 2) + ", KORUPT " + (korupt ? "on" : "off"), rate, level, korupt });
+    }
     repatching();
-    std::printf ("RT-08 as amended (A16): switching, tails, gain and protection\n");
-    const Rt08Set dev { "development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks", 48000.0, 64, 0, false, sine (1000.0, 0.5), sine (330.0, 0.4),
-                        { { "korupt.audio_in plugged at the mix (L)", 1.133 }, { "rings.audio_in plugged at the mix (R)", 1.149 }, { "rings.audio_in pulled at the mix (R)", 1.319 },
-                          { "space.filter_in plugged at the mix (R)", 1.168 }, { "space.delay_in plugged at the mix (R)", 1.181 }, { "space.reverb_in plugged at the mix (L)", 1.115 },
-                          { "space.reverb_in plugged at the mix (R)", 1.160 },
-                          { "korupt.audio_in plugged at the mix (R)", 1.133 } } };      // A23: KORUPT's channel aligned by RD9, the same change seen at R
+    std::printf ("RT-08 as amended (A16, A29): switching, gain, accumulation and protection\n");
+    const Rt08Set dev { "development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks", 48000.0, 64, 0, 0.0, sine (1000.0, 0.5), sine (330.0, 0.4) };
     switching (dev);
     accumulation (dev);
     mixing (dev);
+    for (const double second : { 0.003, 0.0075 })
+    {
+        Rt08Set d = dev;
+        d.second = second;
+        d.name += second < 0.005 ? ", a second change 3 ms in (the first's fade-out)" : ", a second change 7.5 ms in (the first's fade-in)";
+        switching (d);
+        mixing (d);
+    }
+    struct Timing { const char* name; size_t block, offset; double second; };
+    if (rt08Dev)
+    {
+        std::printf ("RT-08, the development signals at other rates and blocks (A29)\n");
+        const Timing timings[] = { { "37-sample blocks", 37, 0, 0.0 }, { "512-sample blocks, a second change 3 ms in", 512, 0, 0.003 },
+                                   { "1024-sample blocks, a second change 7.5 ms in", 1024, 0, 0.0075 } };
+        for (const double fs : { 44100.0, 96000.0 })
+            for (const auto& tm : timings)
+            {
+                const Rt08Set d { std::string ("development signals, ") + (fs == 44100.0 ? "44.1" : "96") + " kHz, " + tm.name, fs, tm.block, tm.offset, tm.second, sine (1000.0, 0.5), sine (330.0, 0.4) };
+                switching (d);
+                mixing (d);
+                if (tm.block == 37) accumulation (d);
+            }
+    }
     if (qualify)
     {
-        std::printf ("RT-08, held out (A16): run once, at the candidate's revision\n");
+        std::printf ("RT-08, held out (A29): run once, at the candidate's revision\n");
         const std::pair<const char*, std::function<float (double)>> radios[] = {
-            { "157 Hz at 0.8", sine (157.0, 0.8) }, { "2.93 kHz at 0.25", sine (2930.0, 0.25) },
-            { "440 Hz and 1.25 kHz at 0.3", [] (double t) { return sine (440.0, 0.3) (t) + sine (1250.0, 0.3) (t); } } };
-        struct Timing { const char* name; size_t block, offset; bool second; };
-        const Timing timings[] = { { "1-sample blocks, 7 samples after a tick", 1, 7, false }, { "37-sample blocks, 4999 samples late", 37, 4999, false },
-                                   { "512-sample blocks, a second change mid-fade", 512, 0, true } };
+            { "199 Hz at 0.7", sine (199.0, 0.7) }, { "3.31 kHz at 0.2", sine (3310.0, 0.2) },
+            { "587 Hz and 1.73 kHz at 0.35", [] (double t) { return sine (587.0, 0.35) (t) + sine (1730.0, 0.35) (t); } } };
+        const Timing timings[] = { { "1-sample blocks, 11 samples after a control tick", 1, 11, 0.0 }, { "29-sample blocks, 3001 samples after a control tick", 29, 3001, 0.0 },
+                                   { "256-sample blocks, a second change 3 ms in", 256, 0, 0.003 }, { "1024-sample blocks, a second change 7.5 ms in", 1024, 0, 0.0075 } };
+        const double rates[] = { 44100.0, 48000.0, 96000.0 };
         int k = 0;
         for (const auto& rad : radios)
             for (const auto& tm : timings)
             {
-                const double fs = (k++ % 2 == 0) ? 44100.0 : 96000.0;
-                const Rt08Set s { std::string ("held out: ") + rad.first + ", LOCAL 523 Hz at 0.6, " + (fs == 44100.0 ? "44.1" : "96") + " kHz, " + tm.name,
-                                  fs, tm.block, tm.offset, tm.second, rad.second, sine (523.0, 0.6), {} };
+                const double fs = rates[k % 3];
+                const Rt08Set s { std::string ("held out: ") + rad.first + ", LOCAL 277 Hz at 0.45, " + (fs == 44100.0 ? "44.1" : fs == 48000.0 ? "48" : "96") + " kHz, " + tm.name,
+                                  fs, tm.block, tm.offset, tm.second, rad.second, sine (277.0, 0.45) };
                 switching (s);
                 mixing (s);
                 if (k == 2 || k == 9) accumulation (s);
+                ++k;
             }
     }
     std::printf ("%d checks, %d failed\n", checks, failures);

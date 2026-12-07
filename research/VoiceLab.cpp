@@ -11,6 +11,7 @@
 // -DTAPESTRY_DIR (Wyrd, Drift) and -DRACK_SDK_DIR (Korupt); none of their code is in this repository.
 // The output is research material for listening on this machine: it is written to the build tree and not committed.
 #include "../src/Engine.h"
+#include "../tests/DemoPatches.h"
 
 #include <chrono>
 #include <cstdio>
@@ -890,6 +891,156 @@ int koruptSubAb (const std::string& dir, const std::string& scratch, const std::
     std::printf ("%s", report.c_str());
     return bad == 0 ? 0 : 1;
 }
+// ---- routing-gain: KORUPT's patch outputs trimmed, and DC blockers under evaluation (docs/p2/ROUTING.md, A31) -----------
+// The demo patches that route KORUPT or LOOP through a cable, and KORUPT's sub-oscillator straight into the mixer, each in
+// three versions: A, this engine with the trim at 1 (KORUPT's patch outputs as e9fa44c gave them); B, as built (KORUPT's patch outputs at -18 dB); C, B with a one-pole
+// DC blocker (5 Hz) on KORUPT's four patch outputs and LOOP's, the lab's only (the probe's output hook). The radio's
+// stand-in as RT-16 (1.6 x the test source at 0.73 fs), LOCAL silent, KORUPT and ROOM on, LOOP capturing at 0.5 s and
+// playing from 1.5 s; 12 s, measured from 2 s. Each version as played (LUFS, peak, DC, the share below 40 Hz, the crest
+// factor), and its wires; then the three matched by loudness as korupt-ab.
+constexpr double kDcCorner = 5.0;
+struct GainCase { std::string name, what; Graph g; std::array<float, kNumMixerParams> mx; int loopVoice; bool loopAt1 = false; };      // loopAt1: LOOP's knobs at 1 (RT-16's DC)
+struct Routed { Stereo out; double wireRms[kFirstCvOut] = {}, wirePeak[kFirstCvOut] = {}, wireDc[kFirstCvOut] = {}; };
+Routed routedRender (const GainCase& k, const Buf& radio, int version)
+{
+    Engine e;
+    e.prepare (fs);
+    e.koruptOutTrim = version == 0 ? 1.0f : kKoruptOutTrim;
+    struct Hp { double x1 = 0, y1 = 0, sx1 = 0, sy1 = 0; size_t at = (size_t) -1; };
+    std::vector<std::array<Hp, 2>> hp (kFirstCvOut);
+    const double R = 1.0 - 2.0 * M_PI * kDcCorner / fs;
+    size_t now = 0;
+    if (version == 2)
+        e.shape = [&] (int o, float& l, float& r) {
+            if (o != kLoopAudioOut && (o < kKoruptMixedOut || o > kKoruptSubharmonicOut)) return;
+            for (int sd = 0; sd < 2; ++sd)
+            {
+                auto& h = hp[(size_t) o][(size_t) sd];
+                if (h.at == now) { h.x1 = h.sx1; h.y1 = h.sy1; }      // written again this sample: the last write stands
+                else { h.sx1 = h.x1; h.sy1 = h.y1; h.at = now; }
+                float& v = sd ? r : l;
+                const double y = (double) v - h.x1 + R * h.y1;
+                h.x1 = v; h.y1 = y; v = (float) y;
+            }
+        };
+    Controls c;
+    for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+    c.plan = RoutingPlan::fromGraph (k.g); c.mx = k.mx; c.loopVoice = k.loopVoice;
+    c.korupt = 1; c.space = 1;
+    if (k.loopAt1) for (auto& v : c.lp) v = 1.0f;
+    Routed res { { Buf (N), Buf (N) } };
+    const size_t from = (size_t) (2.0 * fs);
+    double sq[kFirstCvOut] = {}, sum[kFirstCvOut] = {};
+    e.eachSample = [&] (const Engine& en) {
+        if (now >= from)
+            for (int o = 0; o < kFirstCvOut; ++o)
+                for (int sd = 0; sd < 2; ++sd) { const double x = en.output (o, sd); sq[o] += x * x; sum[o] += x; res.wirePeak[o] = std::max (res.wirePeak[o], std::abs (x)); }
+        ++now;
+    };
+    const Buf silent (N, 0.0f);
+    for (size_t i = 0; i < N; i += 64)
+    {
+        if (i == (size_t) (0.5 * fs) / 64 * 64 || i == (size_t) (1.5 * fs) / 64 * 64) ++c.la[kLoopCapture];      // capture 1 s, then play
+        e.process (&radio[i], &radio[i], &silent[i], &res.out.l[i], &res.out.r[i], 64, c);
+    }
+    const double m = 2.0 * (double) (N - from);
+    for (int o = 0; o < kFirstCvOut; ++o) { res.wireRms[o] = std::sqrt (sq[o] / m); res.wireDc[o] = sum[o] / m; }
+    return res;
+}
+double dbOf (double x) { return x > 0 ? 20.0 * std::log10 (x) : -180.0; }
+int routingGain (const std::string& dir, const Buf& radio)
+{
+    std::string report = "# KORUPT's patch outputs at -18 dB, and DC blockers, matched by loudness\n\n"
+                         "docs/p2/ROUTING.md, A31. `wildband_voice_lab <folder> routing-gain`. Each patch in three versions: **A** this engine with the trim at 1 (KORUPT's patch outputs as `e9fa44c` gave them, the rest as built); "
+                         "**B** as built (KORUPT's four patch outputs at -18 dB; its place in the voice unchanged); **C** B with a one-pole DC blocker at 5 Hz on KORUPT's four patch outputs and on LOOP's, "
+                         "in this lab only (not in the candidate). The radio's stand-in (1.6 x the test source at 0.73 fs, as RT-16), LOCAL silent, KORUPT and ROOM on, LOOP capturing at 0.5 s and playing from 1.5 s; "
+                         "12 s at 48 kHz, measured from 2 s. Loudness: ITU-R BS.1770-4 integrated. The files: the three versions of a patch brought to one target, -23 LUFS unless a peak above -1 dBFS lowers it "
+                         "for all three. Nothing is clipped or limited after the instrument.\n\n## The meter's own check\n\n";
+    if (! meterCheck (report)) { std::printf ("the meter fails its own check: nothing rendered\n"); return 1; }
+    const auto patch = [] (int n) {
+        const auto d = loadDemoPatch (WILDBAND_FIXTURES "/patches", n);
+        return GainCase { d.name, d.values.count ("cables") ? d.values.at ("cables") : "", d.graph, d.mx, d.loopVoice };
+    };
+    std::vector<GainCase> cases = { patch (3), patch (4), patch (7), patch (8), patch (1) };
+    {
+        GainCase sub { "sub-direct", "korupt.subharmonic_out|mixer.in_2 (channel 1 muted)", Graph::defaultPatch(), mixerDefaults(), 1 };
+        sub.g.connect (kKoruptSubharmonicOut, kMixerIn2);
+        sub.mx[(size_t) kMixMute1] = 1.0f;
+        cases.push_back (sub);
+        GainCase loud = patch (1);      // RT-16 found LOOP's output mostly DC at its knobs at 1
+        loud.name = "DP-1-loop-at-1"; loud.what += " (LOOP's knobs at 1)"; loud.loopAt1 = true;
+        cases.push_back (loud);
+    }
+    for (const auto& k : cases) if (k.g.size() <= Graph::defaultPatch().size()) { std::printf ("%s: not loaded\n", k.name.c_str()); return 1; }
+    const char* names[3] = { "A-untrimmed", "B-trimmed", "C-trimmed-dc5" };
+    const int wires[] = { kKoruptMixedOut, kKoruptSquareOut, kKoruptOscillatorOut, kKoruptSubharmonicOut, kLoopAudioOut };
+    std::string table = "## At the master, as played\n\n| patch | version | LUFS | peak dBFS | dB below the ceiling | DC L / R | below 40 Hz, dB of the whole | crest dB |\n|---|---|---|---|---|---|---|---|\n";
+    std::string wiresTable = "## The routed outputs, as played (RMS / peak dBFS, DC; both sides)\n\n| patch | version |";
+    for (const int o : wires) wiresTable += std::string (" `") + ports[o].id + "` |";
+    wiresTable += "\n|---|---|";
+    for (size_t i = 0; i < std::size (wires); ++i) wiresTable += "---|";
+    wiresTable += "\n";
+    std::string match = "## Matched by loudness (the files)\n\n| patch | target LUFS | gains A, B, C dB | written, read back LUFS A, B, C | match |\n|---|---|---|---|---|\n";
+    int bad = 0;
+    char line[2048];
+    const double kPeakLimit = std::pow (10.0, -1.0 / 20.0);
+    for (const auto& k : cases)
+    {
+        Routed y[3] = { routedRender (k, radio, 0), routedRender (k, radio, 1), routedRender (k, radio, 2) };
+        double L[3], P[3];
+        for (int v = 0; v < 3; ++v)
+        {
+            Stereo cut { Buf (y[v].out.l.begin() + (long) (2.0 * fs), y[v].out.l.end()), Buf (y[v].out.r.begin() + (long) (2.0 * fs), y[v].out.r.end()) };
+            if (! finite (cut)) { std::printf ("%s %s: NOT FINITE\n", k.name.c_str(), names[v]); ++bad; }
+            L[v] = lufs (kPowers (cut)); P[v] = peak (cut);
+            double dc[2] = {}, all = 0, low = 0;
+            for (int sd = 0; sd < 2; ++sd)
+            {
+                const Buf& x = sd ? cut.r : cut.l;
+                Biquad lp { 0, 0, 0, 0, 0 };      // 40 Hz Butterworth low-pass (RBJ)
+                { const double w = 2.0 * M_PI * 40.0 / fs, al = std::sin (w) / std::sqrt (2.0), a0 = 1.0 + al; lp = { (1.0 - std::cos (w)) / 2.0 / a0, (1.0 - std::cos (w)) / a0, (1.0 - std::cos (w)) / 2.0 / a0, -2.0 * std::cos (w) / a0, (1.0 - al) / a0 }; }
+                for (const float v2 : x) { dc[sd] += v2; all += (double) v2 * v2; const double q = lp (v2); low += q * q; }
+                dc[sd] /= (double) x.size();
+            }
+            const double rms = std::sqrt (all / (2.0 * (double) cut.l.size()));
+            std::snprintf (line, sizeof (line), "| %s | %s | %.1f | %.1f | %.1f | %+.4f / %+.4f | %.1f | %.1f |\n", k.name.c_str(), names[v], L[v], dbOf (P[v]), dbOf (Engine::kCeiling) - dbOf (P[v]),
+                           dc[0], dc[1], all > 0 ? 10.0 * std::log10 (low / all + 1e-30) : -180.0, dbOf (P[v]) - dbOf (rms));
+            table += line;
+            wiresTable += "| " + k.name + " | " + names[v] + " |";
+            for (const int o : wires)
+            {
+                std::snprintf (line, sizeof (line), " %.1f / %.1f, %+.3f |", dbOf (y[v].wireRms[o]), dbOf (y[v].wirePeak[o]), y[v].wireDc[o]);
+                wiresTable += line;
+            }
+            wiresTable += "\n";
+        }
+        if (! std::isfinite (L[0]) || ! std::isfinite (L[1]) || ! std::isfinite (L[2])) { match += "| " + k.name + " | not matched (a version is silent) | | | |\n"; continue; }
+        double target = -23.0, g[3];
+        for (int v = 0; v < 3; ++v) g[v] = std::pow (10.0, (target - L[v]) / 20.0);
+        double loudest = 0;
+        for (int v = 0; v < 3; ++v) loudest = std::max (loudest, P[v] * g[v]);
+        if (loudest > kPeakLimit) { const double down = 20.0 * std::log10 (kPeakLimit / loudest); target += down; for (double& v : g) v *= std::pow (10.0, down / 20.0); }
+        double W[3];
+        for (int v = 0; v < 3; ++v)
+        {
+            Stereo z { Buf (y[v].out.l.begin() + (long) (2.0 * fs), y[v].out.l.end()), Buf (y[v].out.r.begin() + (long) (2.0 * fs), y[v].out.r.end()) };
+            for (size_t i = 0; i < z.l.size(); ++i) { z.l[i] *= (float) g[v]; z.r[i] *= (float) g[v]; }
+            const std::string path = dir + "/" + k.name + "__" + names[v] + ".wav";
+            writeWav (path, z);
+            W[v] = lufs (kPowers (readWav16 (path)));
+        }
+        const bool ok = std::abs (W[0] - target) <= 0.1 && std::abs (W[1] - target) <= 0.1 && std::abs (W[2] - target) <= 0.1;
+        bad += ! ok;
+        std::snprintf (line, sizeof (line), "| %s | %.1f | %+.1f, %+.1f, %+.1f | %.2f, %.2f, %.2f | %s |\n", k.name.c_str(), target, dbOf (g[0]), dbOf (g[1]), dbOf (g[2]), W[0], W[1], W[2], ok ? "yes" : "**NO**");
+        match += line;
+    }
+    report += "## The patches\n\n";
+    for (const auto& k : cases) report += "- **" + k.name + "**: `" + k.what + "`\n";
+    report += "\n" + table + "\n" + wiresTable + "\n" + match + "\n" + (bad == 0 ? std::string ("Every written set matched within 0.1 LU.") : std::string ("SOME SETS FAILED: see above.")) + "\n";
+    if (FILE* f = std::fopen ((dir + "/REPORT.md").c_str(), "w")) { std::fputs (report.c_str(), f); std::fclose (f); }
+    std::printf ("%s", report.c_str());
+    return bad == 0 ? 0 : 1;
+}
 } // namespace
 
 int main (int argc, char** argv)
@@ -910,6 +1061,12 @@ int main (int argc, char** argv)
         sources.emplace_back ("radio-stand-in", radio);
         sources.emplace_back ("local", local);
         return koruptAB (dir, sources);
+    }
+    if (argc > 2 && std::string (argv[2]) == "routing-gain")      // docs/p2/ROUTING.md, A31: KORUPT's patch outputs trimmed; DC blockers, the lab's only
+    {
+        Buf radio (N);
+        { TestSource b; b.prepare (fs * 0.73); for (auto& v : radio) v = 1.6f * b.next(); }      // as RT-16
+        return routingGain (dir, radio);
     }
     if (argc > 2 && std::string (argv[2]) == "loop-ab")      // docs/p1/LOOP.md, LD5: LOOP alone, as written against corrected
     {

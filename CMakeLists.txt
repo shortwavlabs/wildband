@@ -239,6 +239,9 @@ target_link_libraries(wildband_tuner_check PRIVATE juce::juce_core "-framework A
 #   -DRACK_SDK_DIR=/path/to/Rack-SDK        (with TAPESTRY_DIR) adds Korupt, which uses Rack SDK headers
 add_executable(wildband_voice_lab research/VoiceLab.cpp)
 target_compile_options(wildband_voice_lab PRIVATE -O2)
+# routing-gain (docs/p2/ROUTING.md, A31): the probe's trim and output hook, and the demo patches. With the probe defined, the lab's
+# korupt-port and loop-ab renders were byte-identical to auditions/p2-routing's (72 files, 2026-12-07)
+target_compile_definitions(wildband_voice_lab PRIVATE WILDBAND_ENGINE_PROBE=1 WILDBAND_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
 if(TAPESTRY_DIR)
     target_sources(wildband_voice_lab PRIVATE ${TAPESTRY_DIR}/src/dsp/generated/wyrd_core.cpp ${TAPESTRY_DIR}/src/dsp/generated/drift_core.cpp ${TAPESTRY_DIR}/src/dsp/generated/vultin.cpp)
     target_include_directories(wildband_voice_lab PRIVATE ${TAPESTRY_DIR}/src ${TAPESTRY_DIR}/src/dsp)
