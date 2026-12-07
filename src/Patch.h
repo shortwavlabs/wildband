@@ -419,6 +419,7 @@ struct RoutingPlan
         for (int i = 0; i < kNumInputs; ++i)
         {
             const int in = kFirstInput + i, from = normalOf (in), to = stepOf (in);
+            if (from >= 0 && ! g.normalConnected (in)) { p.normalOff[i] = true; continue; }     // disconnected by its gesture (A42, S3)
             if (from < 0 || p.source[i][0] >= 0 || in == kLoopAudioIn) continue;
             if (reaches (to, from)) p.normalOff[i] = true;
             else next[from] |= 1u << to;
@@ -435,7 +436,7 @@ struct RoutingPlan
         const int li = kLoopAudioIn - kFirstInput;
         for (int k = 0; k <= kMaxFanIn; ++k)
         {
-            const int from = k < kMaxFanIn ? stepOf (p.source[li][k]) : p.source[li][0] < 0 ? kStepVoiceIn : -1;
+            const int from = k < kMaxFanIn ? stepOf (p.source[li][k]) : p.source[li][0] < 0 && ! p.normalOff[li] ? kStepVoiceIn : -1;
             if (from < 0) continue;
             p.late[k] = reaches (kStepLoop, from);
             if (! p.late[k]) next[from] |= 1u << kStepLoop;
@@ -544,6 +545,8 @@ inline std::string savePatch (const Graph& g, bool withDepths = false)
         if (withDepths) std::snprintf (depth, sizeof (depth), "|%.4f", (double) g[i].depth);
         text += std::string (i ? ";" : "") + ports[g[i].from].id + "|" + ports[g[i].to].id + depth;
     }
+    for (int in = kFirstInput; in < kNumPorts; ++in)      // a disconnected normal (A42, S3): `off|` names no port, so older builds drop it
+        if (! g.normalConnected (in)) text += std::string (text.empty() ? "" : ";") + "off|" + ports[in].id;
     return text;
 }
 
@@ -565,6 +568,7 @@ inline Graph loadPatch (const std::string& text)
             const double value = std::strtod (cable.c_str() + bar2 + 1, &parsed);
             if (parsed != cable.c_str() + bar2 + 1) depth = validDepth ((float) value);     // unreadable: keep +1
         }
+        if (from == "off") { g.setNormal (findPort (to.c_str()), false); continue; }      // ignored unless that input has a normal
         g.connect (findPort (from.c_str()), findPort (to.c_str()), depth);                  // every rule of connect() applies
     }
     return g;
