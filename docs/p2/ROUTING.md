@@ -564,4 +564,5 @@ The patch text saves cables and normals by port ID, not by index, so moving indi
 
 ### 15.4 Development evidence
 
-(Stage 1's, as it is built.)
+- **RT-25, RED** (`2640859`, [A48-RED.txt](evidence/A48-RED.txt)): the audit's two cases failed, 5 of 12 orders each, first at the same value and order as the audit's. The other 21 cases and the 14 demo patches' loads passed.
+- **RT-25, fixed:** RADIO kept its working values in the frame's excitation, which VOICE IN writes. When RADIO is cabled nowhere, or not into VOICE IN, no edge orders it before VOICE IN, so it could overwrite VOICE IN's excitation before LOOP's place read it. It now keeps them to itself and writes only its output, with the same arithmetic. `--a48`: 37 checks, 0 failed. The full suite (`ctest`): 16 of 16 passed, RT-01's oracle and digests among them, exactly.

@@ -601,22 +601,24 @@ private:
 
     /** RADIO, with the TUNE "detune" ring modulator. While the receiver is fetching a station, synthesized static takes the
         broadcast's place HERE, at the radio input, so it is detuned, patched and resonated like one. (Nothing is added when
-        there is no static, so STATIC at 0 leaves every sample as it was.) And its control (PRD P0-04): slow level and activity */
-    void radioNode (Frame& f, float inL, float inR) noexcept
+        there is no static, so STATIC at 0 leaves every sample as it was.) And its control (PRD P0-04): slow level and activity.
+        It writes only its outputs, never the frame: the voice's excitation is VOICE IN's (RT-25, A48) */
+    void radioNode (float inL, float inR) noexcept
     {
-        f.xl = sanitize (inL); f.xr = sanitize (inR);
+        float l = sanitize (inL), r = sanitize (inR);
         if (staticGain > 1.0e-6f || staticT > 0.0f)
         {
             const float hiss = staticGain * tunerStatic.next();
-            f.xl += hiss; f.xr += hiss;
+            l += hiss; r += hiss;
         }
         ringPhase += 2.0f * kPi * (20.0f + 380.0f * detune * detune) / (float) fs;
         if (ringPhase > 2.0f * kPi) ringPhase -= 2.0f * kPi;
         const float ring = (1.0f - detune + detune * std::cos (ringPhase)) * (1.0f - 0.4f * detune);
-        f.xl *= ring; f.xr *= ring;
-        const float mag = 0.5f * std::abs (f.xl + f.xr);
+        l *= ring; r *= ring;
+        const float mag = 0.5f * std::abs (l + r);
         rFast += (mag > rFast ? aFast : aFastRel) * (mag - rFast);
         rSlow += aSlow * (mag - rSlow);
+        put (kRadioAudioOut, l, r);
     }
     void localNode (Frame& f, float in) noexcept { f.loc = sanitize (in); }
     /** The cables into resonator.audio_in, each cross-faded (A2), so plugging and pulling one never clicks. RADIO and LOCAL
@@ -862,7 +864,7 @@ private:
     {
         switch (step)
         {
-            case kStepRadio:        radioNode (f, inL, inR); put (kRadioAudioOut, f.xl, f.xr); break;
+            case kStepRadio:        radioNode (inL, inR); break;
             case kStepLocal:        localNode (f, loc); put (kLocalAudioOut, f.loc, f.loc); break;
             case kStepMic:          put (kRoomAudioOut, micL_, micR_); break;      // A18: only while MIC is on; nothing is normalled from it
             case kStepVoiceIn:      voiceIn (f); wire.inL = f.xl; wire.inR = f.xr; break;
