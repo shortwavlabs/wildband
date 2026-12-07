@@ -1857,10 +1857,80 @@ static void mixing (const Rt08Set& s)
                                     + " above 1.1 x (worst " + std::to_string (worst).substr (0, 5) + " x, " + where + "); " + std::to_string (vacuous) + " vacuous by the negative control");
 }
 
+// ---- RT-16 (section 8): gain staging, measured, not changed. Each audio output at its jack, cabled into channel 2 so that
+// its module runs (A9), with the radio fixture (1.6 x the test source at 0.73 fs, as RT-07 and RT-08), LOCAL (the test
+// source) into the resonator in the radio's place, and silence; at the defaults, and with every knob of that output's
+// module at 1 (the voice's, KORUPT's, LOOP's, ROOM's; the mixer's four LEVELs for the mixer) and channel 2's LEVEL at 1.
+// LOOP captures at 0.25 s and plays from 1 s. RMS, peak and DC over 1 to 4 s, 48 kHz. A report, not a check.
+static void gainReport (const std::string& file)
+{
+    const double fs = 48000.0;
+    const size_t n = (size_t) (4.0 * fs), from = (size_t) fs;
+    Buf radio (n), local (n), zero (n, 0.0f);
+    TestSource a, b;
+    a.prepare (fs * 0.73); b.prepare (fs);
+    for (size_t i = 0; i < n; ++i) { radio[i] = 1.6f * a.next(); local[i] = b.next(); }
+    auto db = [] (double x) { char s[16]; std::snprintf (s, sizeof (s), "%.1f", x > 1.0e-9 ? 20.0 * std::log10 (x) : -180.0); return std::string (s); };
+    auto num = [] (double x) { char s[16]; std::snprintf (s, sizeof (s), "%+.4f", x); return std::string (s); };
+    std::string out = "| output | source | settings | RMS dBFS L / R | peak dBFS L / R | DC L / R |\n|---|---|---|---|---|---|\n";
+    for (int p = 0; p < kFirstInput; ++p)
+    {
+        if (ports[p].type != PortType::Audio) continue;
+        const int node = ports[p].node;
+        for (int src = 0; src < 3; ++src)
+            for (int loud = 0; loud < 2; ++loud)
+            {
+                Graph g = Graph::defaultPatch();
+                if (src == 1) { g.disconnect (kRadioAudioOut, kResAudioIn); g.connect (kLocalAudioOut, kResAudioIn); }
+                if (node != kNodeMixer && node != kNodeVoice) g.connect (p, kMixerIn2);
+                Engine e;
+                e.prepare (fs);
+                Controls c;
+                for (int i = 0; i < kNumParams; ++i) c.p[i] = loud && (node == kNodeVoice || node == kNodeRings) ? 1.0f : paramDefaults[i];
+                if (loud && node == kNodeKorupt) for (auto& k : c.kp) k = 1.0f;
+                if (loud && node == kNodeLoop) for (auto& k : c.lp) k = 1.0f;
+                if (loud && (node == kNodeFilter || node == kNodeDelay || node == kNodeReverb)) for (auto& k : c.sp) k = 1.0f;
+                if (loud) { c.mx[kMixLevel2] = 1.0f; if (node == kNodeMixer) for (int ch = 0; ch < kNumChannels; ++ch) c.mx[(size_t) (kMixLevel1 + ch)] = 1.0f; }
+                c.plan = RoutingPlan::fromGraph (g);
+                double sum[2] = {}, sq[2] = {};
+                float peak[2] = {};
+                size_t s = 0;
+                bool finite = true;
+                e.eachSample = [&] (const Engine& en) {
+                    if (s >= from)
+                        for (int sd = 0; sd < 2; ++sd)
+                        {
+                            const float x = en.output (p, sd);
+                            finite = finite && std::isfinite (x);
+                            sum[sd] += x; sq[sd] += (double) x * x; peak[sd] = std::max (peak[sd], std::abs (x));
+                        }
+                    ++s;
+                };
+                Buf l (n), r (n);
+                const Buf& in = src == 0 ? radio : zero;
+                for (size_t i = 0; i < n; i += 64)
+                {
+                    if (node == kNodeLoop && (i == (size_t) (0.25 * fs) / 64 * 64 || i == from / 64 * 64)) ++c.la[kLoopCapture];
+                    e.process (&in[i], &in[i], src == 1 ? &local[i] : &zero[i], &l[i], &r[i], 64, c);
+                }
+                const double m = (double) (n - from);
+                out += std::string ("| `") + ports[p].id + "` | " + (src == 0 ? "radio fixture" : src == 1 ? "LOCAL" : "silence") + " | " + (loud ? "knobs at 1" : "defaults") + " | "
+                     + (finite ? db (std::sqrt (sq[0] / m)) + " / " + db (std::sqrt (sq[1] / m)) + " | " + db (peak[0]) + " / " + db (peak[1]) + " | " + num (sum[0] / m) + " / " + num (sum[1] / m)
+                               : std::string ("non-finite | | ")) + " |\n";
+            }
+    }
+    std::FILE* f = std::fopen (file.c_str(), "w");
+    if (f == nullptr) { std::printf ("cannot write %s\n", file.c_str()); return; }
+    std::fputs (out.c_str(), f);
+    std::fclose (f);
+    std::printf ("RT-16 the gain report written to %s\n", file.c_str());
+}
+
 int main (int argc, char** argv)
 {
     const bool print = argc > 1 && std::string (argv[1]) == "--print-digests";
     if (argc > 1 && std::string (argv[1]) == "--cost") { cost(); return 0; }
+    if (argc > 2 && std::string (argv[1]) == "--gain") { gainReport (argv[2]); return 0; }      // RT-16's report (section 8)
     if (argc > 1 && std::string (argv[1]) == "--rt07-long")      // A20's diagnostic, not a qualification: DP-9 over 160 cycles
     {
         Rt07Config k { "DP-9 over 160 cycles (diagnostic)" };

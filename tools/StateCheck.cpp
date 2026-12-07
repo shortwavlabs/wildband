@@ -7,6 +7,7 @@
 // (docs/p1/ROOM.md; docs/p1/KORUPT.md, KR-06 to KR-09); LOOP's (docs/p1/LOOP.md: LI-05, LI-06, LI-08, LP-13). No host, no network.
 //   wildband_state_check          (built with -fno-access-control: it operates the editor's own members)
 #include "../src/Plugin.cpp"
+#include "../tests/DemoPatches.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -787,6 +788,50 @@ int main()
             for (int i = 0; i < kNumMixerParams; ++i) changed += WildbandProcessor::targetName (Instrument::kMixerTarget + i) != mixerParamIds[i] || Instrument::isAction (Instrument::kMixerTarget + i);
             check (changed == 0, "RT-11 the mixer's twelve are MIDI targets 42 to 53, named mixer.*, not actions (" + juce::String (changed) + " changed)");
         }
+    }
+    // ---- RT-10 (docs/p2/ROUTING.md): every demo patch, as its fixture says, saved and restored in the plug-in
+    std::printf ("RT-10 the demo patches in the plug-in's state\n");
+    {
+        int exact = 0, plays = 0;
+        juce::String which, heardAs;
+        for (int n = 1; n <= 10; ++n)
+        {
+            const auto d = loadDemoPatch (WILDBAND_FIXTURES "/patches", n);
+            WildbandProcessor p, q;
+            p.setPatch (d.graph);
+            for (int i = 0; i < kNumMixerParams; ++i) p.mixerParameter (i).setValueNotifyingHost (d.mx[(size_t) i]);
+            p.setLoopVoice (d.loopVoice != 0);
+            pump (50);
+            juce::MemoryBlock a, b;
+            p.getStateInformation (a);
+            q.setStateInformation (a.getData(), (int) a.getSize());
+            pump (50);
+            q.getStateInformation (b);
+            bool same = d.ok && a == b && juce::String (savePatch (q.patch(), true)) == juce::String (savePatch (d.graph, true)) && samePlan (q, d.graph) && q.instrument.loopVoice.load() == d.loopVoice;
+            for (int i = 0; i < kNumMixerParams; ++i) same = same && juce::exactlyEqual (q.instrument.mixer[(size_t) i].load(), d.mx[(size_t) i]) && juce::exactlyEqual (q.mixerParameter (i).getValue(), d.mx[(size_t) i]);
+            exact += same;
+            if (! same) which << " " << d.name;
+            // RT-15: the restored instance plays it, the test input in the radio's place; LOOP captures 1 s from 0.25 s, then plays
+            q.prepareToPlay (48000.0, 256);
+            float peak = 0, seen[kNumChannels] = {};
+            for (int bl = 0; bl < 563; ++bl)
+            {
+                if (bl == 47 || bl == 234) q.instrument.loopActions[kLoopCapture].fetch_add (1);
+                juce::AudioBuffer<float> buf (2, 256);
+                buf.clear();
+                juce::MidiBuffer none;
+                q.processBlock (buf, none);
+                peak = std::max (peak, buf.getMagnitude (0, 256));
+                if (bl > 375) for (int ch = 0; ch < kNumChannels; ++ch) seen[ch] = std::max (seen[ch], q.instrument.engine.meterChannel[(size_t) ch].load());
+            }
+            std::string why;
+            plays += playsAsPatched (d, peak, seen, why);
+            heardAs << " " << juce::String (why);
+        }
+        check (exact == 10, "RT-10 the ten demo patches (cables, mixer, IN VOICE) saved and restored: the patch the engine plays, the mixer, its host parameters and the state's bytes exactly as saved ("
+                            + juce::String (exact) + " of 10" + which + ")");
+        check (plays == 10, "RT-15 the ten demo patches, restored from their states, play in the plug-in (the test input in the radio's place, LOOP captured and playing): sound, and the mixer's meters read where the patch sends sound to an unmuted channel and nothing elsewhere ("
+                            + juce::String (plays) + " of 10;" + heardAs + ")");
     }
     std::printf ("%d checks, %d failed\n", checks, failures);
     return failures;

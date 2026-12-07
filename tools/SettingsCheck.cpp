@@ -11,6 +11,7 @@
 #undef START_JUCE_APPLICATION
 #define START_JUCE_APPLICATION(X)
 #include "../src/Main.cpp"
+#include "../tests/DemoPatches.h"
 
 #include <cstdio>
 
@@ -325,6 +326,70 @@ int main (int argc, char** argv)
                                                        + w.joinIntoString (" ") + " (expected " + expected + ")");
         }
         path.deleteFile();
+    }
+    // RT-10 (docs/p2/ROUTING.md): every demo patch in the standalone: its cables, mixer and IN VOICE saved, opened again exactly
+    {
+        int exact = 0, plays = 0;
+        juce::String which, heardAs;
+        for (int n = 1; n <= 10; ++n)
+        {
+            const auto d = loadDemoPatch (WILDBAND_FIXTURES "/patches", n);
+            juce::String first;
+            {
+                MainComponent m ({}, true, -1, {});
+                m.stopTimer();
+                m.instrument.radio.resume ({});
+                m.patch.graph = d.graph;
+                m.patch.onChange();
+                for (int i = 0; i < kNumMixerParams; ++i) m.instrument.mixer[(size_t) i] = d.mx[(size_t) i];
+                m.instrument.loopVoice = d.loopVoice;
+                m.settingsDirty = true;
+                const_cast<bool&> (m.transient) = false;
+                m.saveSettings();
+                const_cast<bool&> (m.transient) = true;
+                first = path.loadFileAsString();
+            }
+            bool same = d.ok && first.isNotEmpty();
+            {
+                MainComponent m ({}, true, -1, {});
+                m.stopTimer();
+                m.instrument.radio.resume ({});
+                const auto want = RoutingPlan::fromGraph (d.graph), got = m.instrument.plans.read();
+                for (int i = 0; i < kNumInputs; ++i) same = same && std::memcmp (got.source[i], want.source[i], sizeof (want.source[i])) == 0 && juce::exactlyEqual (got.depth[i], want.depth[i]);
+                same = same && juce::String (savePatch (m.patch.graph, true)) == juce::String (savePatch (d.graph, true)) && m.instrument.loopVoice.load() == d.loopVoice && m.loop.inVoice.getToggleState() == (d.loopVoice != 0);
+                for (int i = 0; i < kNumMixerParams; ++i) same = same && juce::exactlyEqual (m.instrument.mixer[(size_t) i].load(), d.mx[(size_t) i]);
+                for (int ch = 0; ch < kNumChannels; ++ch) same = same && m.mixer.mutes[(size_t) ch].getToggleState() == (d.mx[(size_t) (kMixMute1 + ch)] >= 0.5f);
+                m.settingsDirty = true;
+                const_cast<bool&> (m.transient) = false;
+                m.saveSettings();
+                const_cast<bool&> (m.transient) = true;
+                same = same && path.loadFileAsString() == first;
+                // RT-15: the reopened standalone plays it, the test input in the radio's place; LOOP captures 1 s from 0.25 s, then plays
+                auto& in = m.instrument;
+                in.params[kLevel] = paramDefaults[kLevel];      // this check's window is transient, which sets LEVEL to 0 (nothing heard); offline here, LEVEL as a new instrument has it
+                in.prepareForHost (48000.0, 256);
+                std::vector<float> l (256), r (256);
+                float* out[2] = { l.data(), r.data() };
+                float peak = 0, seen[kNumChannels] = {};
+                for (int bl = 0; bl < 563; ++bl)
+                {
+                    if (bl == 47 || bl == 234) m.loop.actions[kLoopCapture].onClick();
+                    in.renderForHost (out, 2, 256);
+                    for (int i = 0; i < 256; ++i) peak = std::max ({ peak, std::abs (l[(size_t) i]), std::abs (r[(size_t) i]) });
+                    if (bl > 375) for (int ch = 0; ch < kNumChannels; ++ch) seen[ch] = std::max (seen[ch], in.engine.meterChannel[(size_t) ch].load());
+                }
+                std::string why;
+                plays += playsAsPatched (d, peak, seen, why);
+                heardAs << " " << juce::String (why);
+            }
+            path.deleteFile();
+            exact += same;
+            if (! same) which << " " << d.name;
+        }
+        check (exact == 10, "RT-10 the ten demo patches (cables, mixer, IN VOICE) saved and opened again in the standalone: the plan, the patch, the mixer and IN VOICE as the panels show, and the file saved again unchanged ("
+                            + juce::String (exact) + " of 10" + which + ")");
+        check (plays == 10, "RT-15 the ten demo patches, opened from the saved settings, play in the standalone (the test input in the radio's place, LOOP captured with the panel's CAPTURE and playing): sound, and the mixer's meters read where the patch sends sound to an unmuted channel and nothing elsewhere ("
+                            + juce::String (plays) + " of 10;" + heardAs + ")");
     }
     // R8: the choices every shell offers. What opens with nothing saved, with R7's file, with choices saved, with nonsense (docs/p1/RINGS-R8.md)
     const juce::File r7 = fixture.getParentDirectory().getSiblingFile ("r7-settings").getChildFile ("standalone.settings");

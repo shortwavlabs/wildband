@@ -958,7 +958,7 @@ private:
     }
 
     // ---- --measure: real CoreAudio callback timing at several rates and buffer sizes, engine working hard
-    struct MeasureStep { double rate; int buffer, model, dissolve; bool switching; bool space = false, korupt = false, loop = false; };      // korupt: on at its defaults; loop: LOOP playing a 2 s capture at its knobs at 1 (LP-14)      // switching: to the next model every second, so that a tail rings all the time (two engines); space: ROOM on at its heaviest, which is its defaults (RQ-11, RoomSectionTests --cost)
+    struct MeasureStep { double rate; int buffer, model, dissolve; bool switching; bool space = false, korupt = false, loop = false, dp8 = false; };      // korupt: on at its defaults; loop: LOOP playing a 2 s capture at its knobs at 1 (LP-14)      // switching: to the next model every second, so that a tail rings all the time (two engines); space: ROOM on at its heaviest, which is its defaults (RQ-11, RoomSectionTests --cost)
     void beginMeasure()
     {
         instrument.params[kFeedback] = 0.85f; instrument.params[kDrift] = 0.7f; instrument.params[kCouple] = 0.8f;
@@ -971,11 +971,12 @@ private:
             measureSteps.add ({ rate, 32, 0, 4, true, true });
             for (int model = 0; model < kNumModels; ++model) measureSteps.add ({ rate, 32, model, 4, false, false, false, true });      // LP-14 (docs/p1/LOOP.md): LOOP at DENSITY 1, against the same rows without it
             measureSteps.add ({ rate, 32, 0, 4, true, true, true, true });      // everything at once: two engines, ROOM at its heaviest, KORUPT and LOOP
+            measureSteps.add ({ rate, 32, 0, 4, true, true, true, true, true });      // RT-13 (docs/p2/ROUTING.md): the same through DP-8, every module running
         }
         auto* device = devices.getCurrentAudioDevice();
         measureLog << "Device: " << (device != nullptr ? device->getName() : "none") << ", " << juce::SystemStats::getOperatingSystemName() << ", " << juce::SystemStats::getDeviceDescription()
                    << ", " << juce::Time::getCurrentTime().toISO8601 (true) << "\n\n"
-                   << "| model | DISSOLVE | ROOM | rate | buffer (asked/got) | period ms | callbacks | mean us | p99.9 us | max us | max % of period | late callbacks | max host-time gap ms | radio underruns | reconnects | engine faults | radio LIVE % of window | mean radio level 0..1 | MIC on % of window | mean MIC level 0..1 | KORUPT | LOOP playing % of window |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n";
+                   << "| model | DISSOLVE | ROOM | rate | buffer (asked/got) | period ms | callbacks | mean us | p99.9 us | max us | max % of period | late callbacks | max host-time gap ms | radio underruns | reconnects | engine faults | radio LIVE % of window | mean radio level 0..1 | MIC on % of window | mean MIC level 0..1 | KORUPT | LOOP playing % of window | patch |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n";
         measureOriginal = devices.getAudioDeviceSetup();
         measureIndex = -1;
         measureNext = juce::Time::getMillisecondCounter() + 6000;      // let the stream start first
@@ -1022,7 +1023,7 @@ private:
                        << " | " << instrument.radio.underruns.load() - underruns0 << " | " << instrument.radio.reconnects.load() - reconnects0 << " | " << instrument.engine.faults.load()
                        << " | " << juce::roundToInt (100.0 * measureLive / juce::jmax (1, measureTicks)) << " | " << juce::String (measureRadioLevel / juce::jmax (1, measureTicks), 2)
                        << " | " << juce::roundToInt (100.0 * measureRoom / juce::jmax (1, measureTicks)) << " | " << juce::String (measureRoomLevel / juce::jmax (1, measureTicks), 2)
-                       << " | " << (step.korupt ? "on" : "off") << " | " << juce::roundToInt (100.0 * measureLoop / juce::jmax (1, measureTicks)) << " |\n";
+                       << " | " << (step.korupt ? "on" : "off") << " | " << juce::roundToInt (100.0 * measureLoop / juce::jmax (1, measureTicks)) << " | " << (step.dp8 ? "DP-8" : "as set") << " |\n";
         }
         if (++measureIndex >= measureSteps.size())
         {
@@ -1049,6 +1050,18 @@ private:
             for (int i = 0; i < kNumLoopParams; ++i) instrument.loopKnobs[(size_t) i] = step.loop ? 1.0f : loopParamDefaults[i];
             if (instrument.engine.loopState.load() != (int) ::loop::State::empty) instrument.loopActions[kLoopClear].fetch_add (1);
             measureLoopPresses = 0;
+            // RT-13: DP-8 (tests/fixtures/patches/DP-8.patch: the radio into KORUPT, DISSOLVE, ROOM and LOOP, each into the
+            // mixer, channel 1 on), or the patch as set
+            Graph g = patch.graph;
+            if (step.dp8)
+            {
+                g = Graph::defaultPatch();
+                const Graph cables = loadPatch ("radio.audio_out|korupt.audio_in;radio.audio_out|dissolve.audio_in;radio.audio_out|space.filter_in;radio.audio_out|loop.audio_in;"
+                                                "korupt.mixed_out|mixer.in_2;dissolve.audio_out|mixer.in_3;loop.audio_out|mixer.in_4;space.reverb_out|mixer.in_4");
+                for (int i = 0; i < cables.size(); ++i) g.connect (cables[i].from, cables[i].to);
+            }
+            instrument.plans.publish (RoutingPlan::fromGraph (g));
+            for (int i = 0; i < kNumMixerParams; ++i) instrument.mixer[(size_t) i] = mixerParamDefaults[i];
         }
         devices.setAudioDeviceSetup (setup, true);
         measureSettling = true;

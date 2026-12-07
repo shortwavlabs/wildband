@@ -28,6 +28,7 @@
 #include <AudioToolbox/AudioToolbox.h>
 
 #include "../src/Engine.h"
+#include "../tests/DemoPatches.h"
 
 #include <cmath>
 #include <cstdio>
@@ -1220,6 +1221,130 @@ void loopCompat (juce::AudioPluginFormatManager& fm, const juce::String& format,
     check (defaults && fx->getIntAttribute ("korupt", -1) == 1 && fx->getStringAttribute ("patch") == patch && fx->getStringAttribute ("midiTargets") == known,
            li + " rolled forward: the newer build finds LOOP's defaults (its settings and mappings lost with the older build's save), KORUPT, the patch and the other mappings kept");
 }
+/** RT-10 (docs/p2/ROUTING.md): a P2 state opened by an older build: p1-loop (`knows` 2: KORUPT and LOOP), p1-korupt-2
+    (1: KORUPT) or 46a5101 (p1r-ui, the installed rollback target, 0: neither), none with the mixer or P2's ports. A project saved with DP-8's cables, the mixer away from its defaults and LOOP IN VOICE off: the older build
+    drops the cables it has no ports for and keeps the default patch's, keeps what it knows, and plays the P1 instrument.
+    The newer build reopening what it re-saved finds the mixer's defaults and LOOP in the voice. */
+void routingCompat (juce::AudioPluginFormatManager& fm, const juce::String& format, const juce::String& newer, const juce::String& older, int knows)
+{
+    using namespace wildband;
+    const juce::String rt = "RT-10 " + format;
+    const bool given = std::getenv ("WILDBAND_TEST_INPUT") != nullptr;
+    setenv ("WILDBAND_TEST_INPUT", "1", 1);      // the play check: the test input in the radio's place, read as the instruments are made (offline, the radio has nothing in 3 s)
+    auto n = load (fm, format, newer, 48000.0, 512), o = load (fm, format, older, 48000.0, 512);
+    if (! given) unsetenv ("WILDBAND_TEST_INPUT");
+    if (n == nullptr || o == nullptr) { check (false, rt + " both bundles load"); return; }
+    juce::MemoryBlock s0, s1, s2, s3, o0;
+    n->getStateInformation (s0);
+    o->getStateInformation (o0);
+    auto x = stateOf (format, s0);
+    if (x == nullptr) { check (false, rt + " the newer build's hosted state holds a WILDBAND state"); return; }
+    Graph dp8 = Graph::defaultPatch();      // tests/fixtures/patches/DP-8.patch
+    const Graph cables = loadPatch ("radio.audio_out|korupt.audio_in;radio.audio_out|dissolve.audio_in;radio.audio_out|space.filter_in;radio.audio_out|loop.audio_in;"
+                                    "korupt.mixed_out|mixer.in_2;dissolve.audio_out|mixer.in_3;loop.audio_out|mixer.in_4;space.reverb_out|mixer.in_4");
+    for (int i = 0; i < cables.size(); ++i) dp8.connect (cables[i].from, cables[i].to);
+    const juce::String patch (savePatch (dp8, true)), p1 (savePatch (Graph::defaultPatch(), true));
+    float mx[kNumMixerParams];
+    for (int i = 0; i < kNumMixerParams; ++i) mx[i] = mixerParamDefaults[i];
+    mx[kMixLevel2] = 0.6f; mx[kMixPan3] = 0.3f; mx[kMixMute1] = 1.0f;
+    x->setAttribute ("patch", patch);
+    x->setAttribute ("tone", 0.8);
+    x->setAttribute ("model", 1);
+    x->setAttribute ("korupt", 1);
+    x->setAttribute ("loop.voice", 0);
+    x->setAttribute (loopParamIds[1], 0.7);
+    for (int i = 0; i < kNumMixerParams; ++i) x->setAttribute (mixerParamIds[i], (double) mx[i]);
+    const auto in = withState (format, s0, *x);
+    n->setStateInformation (in.getData(), (int) in.getSize());
+    n->getStateInformation (s1);
+    const auto nx = stateOf (format, s1);
+    bool written = nx != nullptr && nx->getStringAttribute ("patch") == patch && nx->getIntAttribute ("korupt") == 1 && nx->getStringAttribute ("loop.voice") == "0"
+                   && std::abs (nx->getDoubleAttribute ("tone") - 0.8) < 1.0e-4 && nx->getIntAttribute ("model") == 1 && std::abs (nx->getDoubleAttribute (loopParamIds[1]) - 0.7) < 1.0e-4;
+    for (int i = 0; written && i < kNumMixerParams; ++i) written = std::abs (nx->getDoubleAttribute (mixerParamIds[i], -1.0) - mx[i]) < 1.0e-4;
+    check (written, rt + " control: the newer build writes it all back (DP-8's cables; LEVEL 2 0.6, PAN 3 0.3, MUTE 1 on; LOOP IN VOICE off; TONE 0.8, MODEL 1, KORUPT on, a LOOP knob 0.7)");
+    if (nx == nullptr) return;
+    const auto toOlder = format == "VST3" ? s1 : withState (format, o0, *nx);
+    o->setStateInformation (toOlder.getData(), (int) toOlder.getSize());      // the P2 project, opened by the rollback target
+    o->getStateInformation (s2);
+    const auto ox = stateOf (format, s2);
+    if (ox == nullptr) { check (false, rt + " the older build writes a state back"); return; }
+    check (ox->getStringAttribute ("patch") == p1, rt + " the older build drops DP-8's cables and keeps the default patch's (" + ox->getStringAttribute ("patch") + ")");
+    check (std::abs (ox->getDoubleAttribute ("tone") - 0.8) < 1.0e-4 && ox->getIntAttribute ("model") == 1
+               && (knows >= 1 ? ox->getIntAttribute ("korupt", -1) == 1 : ! ox->hasAttribute ("korupt"))
+               && (knows >= 2 ? std::abs (ox->getDoubleAttribute (loopParamIds[1], -1.0) - 0.7) < 1.0e-4 : ! ox->hasAttribute (loopParamIds[1])),
+           rt + " and keeps TONE 0.8, MODEL 1" + (knows >= 2 ? ", KORUPT on and the LOOP knob" : knows == 1 ? ", KORUPT on; it has no LOOP and drops it (LI-09)" : "; it has neither KORUPT nor LOOP and drops both (KR-13, LI-09)"));
+    bool dropped = ! ox->hasAttribute ("loop.voice");
+    for (int i = 0; i < kNumMixerParams; ++i) dropped = dropped && ! ox->hasAttribute (mixerParamIds[i]);
+    check (dropped, rt + " it drops the mixer and LOOP IN VOICE: none of them in the state it writes");
+    o->prepareToPlay (48000.0, 512);
+    juce::AudioBuffer<float> buffer (2, 512);
+    juce::MidiBuffer midi;
+    bool finite = true;
+    float peak = 0;
+    for (int b = 0; b < (int) std::ceil (3.0 * 48000.0 / 512); ++b)
+    {
+        buffer.clear();
+        midi.clear();
+        o->processBlock (buffer, midi);
+        for (int c = 0; c < 2; ++c)
+            for (int i = 0; i < 512; ++i) { const float v = buffer.getSample (c, i); finite = finite && std::isfinite (v); if (std::isfinite (v)) peak = std::max (peak, std::abs (v)); }
+    }
+    o->releaseResources();
+    check (finite && peak > 1.0e-3f && peak <= Engine::kCeiling, rt + " it plays 3 s at 48 kHz, the test input in the radio's place: every sample finite, it sounds, peak " + juce::String (peak, 4));
+    const auto toNewer = format == "VST3" ? s2 : withState (format, s1, *ox);
+    n->setStateInformation (toNewer.getData(), (int) toNewer.getSize());      // rolled forward again
+    n->getStateInformation (s3);
+    const auto fx = stateOf (format, s3);
+    bool defaults = fx != nullptr && fx->getStringAttribute ("loop.voice") == "1" && fx->getStringAttribute ("patch") == p1 && fx->getIntAttribute ("korupt", -1) == (knows >= 1 ? 1 : 0);
+    for (int i = 0; defaults && i < kNumMixerParams; ++i) defaults = std::abs (fx->getDoubleAttribute (mixerParamIds[i], -1.0) - mixerParamDefaults[i]) < 1.0e-4;
+    check (defaults, rt + " rolled forward: the newer build finds the mixer's defaults and LOOP in the voice, the default patch, and KORUPT " + (knows >= 1 ? "on" : "off (lost with the older build's save)"));
+}
+/** RT-15 (docs/p2/ROUTING.md) in the built plug-ins: each demo patch (tests/fixtures/patches, given as rt15=<folder>), set
+    through the state as a project holds it, renders 3 s at 48 kHz: the test input in the radio's place (set before loading),
+    LOOP's CAPTURE mapped to CC 60 and pressed at 0.25 s and 1.25 s. Every sample finite, sound, at most the ceiling. The
+    mixer's meters are checked in process (StateCheck, SettingsCheck) */
+void demoPatchesHosted (juce::AudioPluginFormatManager& fm, const juce::String& format, const juce::String& id, const juce::String& dir)
+{
+    using namespace wildband;
+    int good = 0;
+    juce::String seen;
+    for (int k = 1; k <= 10; ++k)
+    {
+        const auto d = loadDemoPatch (dir.toStdString(), k);
+        auto p = load (fm, format, id, 48000.0, 512);
+        if (p == nullptr) { check (false, "RT-15 " + format + " the bundle loads"); return; }
+        juce::MemoryBlock s0;
+        p->getStateInformation (s0);
+        auto x = stateOf (format, s0);
+        if (x == nullptr) { check (false, "RT-15 " + format + " the hosted state holds a WILDBAND state"); return; }
+        x->setAttribute ("patch", juce::String (savePatch (d.graph, true)));
+        for (int i = 0; i < kNumMixerParams; ++i) x->setAttribute (mixerParamIds[i], (double) d.mx[(size_t) i]);
+        x->setAttribute ("loop.voice", d.loopVoice);
+        x->setAttribute ("midiTargets", "c60=loop.capture");
+        const auto in = withState (format, s0, *x);
+        p->setStateInformation (in.getData(), (int) in.getSize());
+        p->prepareToPlay (48000.0, 512);
+        juce::AudioBuffer<float> buffer (2, 512);
+        juce::MidiBuffer midi;
+        bool finite = true;
+        float peak = 0;
+        for (int b = 0; b < (int) std::ceil (3.0 * 48000.0 / 512); ++b)
+        {
+            buffer.clear();
+            midi.clear();
+            if (b == 23 || b == 117) midi.addEvent (juce::MidiMessage::controllerEvent (1, 60, 127), 0);
+            if (b == 24 || b == 118) midi.addEvent (juce::MidiMessage::controllerEvent (1, 60, 0), 0);
+            p->processBlock (buffer, midi);
+            for (int c = 0; c < 2; ++c)
+                for (int i = 0; i < 512; ++i) { const float v = buffer.getSample (c, i); finite = finite && std::isfinite (v); if (std::isfinite (v)) peak = std::max (peak, std::abs (v)); }
+        }
+        p->releaseResources();
+        good += d.ok && finite && peak > 1.0e-3f && peak <= Engine::kCeiling;
+        seen << " " << juce::String (d.name) << " " << juce::String (peak, 3);
+    }
+    check (good == 10, "RT-15 " + format + " the ten demo patches, set through the state, play 3 s (LOOP captured on CC 60 and playing): every sample finite, sound, at most the ceiling ("
+                       + juce::String (good) + " of 10;" + seen + ")");
+}
 void panicLocalHosted (juce::AudioPluginFormatManager& fm, const juce::String& format, const juce::String& id)
 {
     const double fs = 48000.0;
@@ -1274,7 +1399,7 @@ void panicLocalHosted (juce::AudioPluginFormatManager& fm, const juce::String& f
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
-    juce::String vst3, log, older, olderAu, au = "AudioUnit:Synths/aumu,Wldb,SwLb";      // the installed one, unless au= names a built bundle
+    juce::String vst3, log, older, olderAu, rt15, au = "AudioUnit:Synths/aumu,Wldb,SwLb";      // the installed one, unless au= names a built bundle
     bool control = false, dumpOnly = false, distinct = false, show = false, panicOnly = false, editorOnly = false;
     static const char* const kKnobs[10] = { "TUNE", "PITCH", "SHAPE", "TONE", "COUPLE", "DRIFT", "FEEDBACK", "MIX", "LEVEL", "STATIC" };
     if (const char* cc = std::getenv ("WILDBAND_TEST_RECEIVE_CC")) receiveCc = juce::String (cc).getIntValue();
@@ -1289,6 +1414,7 @@ int main (int argc, char** argv)
         if (a == "panic=1") panicOnly = true;
         if (a == "editor=1") editorOnly = true;
         if (a.startsWith ("older=")) older = a.fromFirstOccurrenceOf ("=", false, false);
+        if (a.startsWith ("rt15=")) rt15 = a.fromFirstOccurrenceOf ("=", false, false);
         if (a.startsWith ("olderau=")) { if (! registerBuiltAu (a.substring (8), 'Wldo')) { std::printf ("could not register %s\n", a.toRawUTF8()); return 1; } olderAu = "AudioUnit:Synths/aumu,Wldo,SwLb"; }
         if (a.startsWith ("shots=")) editorShots = juce::File (a.fromFirstOccurrenceOf ("=", false, false));
         if (a.startsWith ("expect=")) { expectedWidth = a.fromFirstOccurrenceOf ("=", false, false).upToFirstOccurrenceOf ("x", false, false).getIntValue(); expectedHeight = a.fromLastOccurrenceOf ("x", false, false).getIntValue(); }
@@ -1307,10 +1433,22 @@ int main (int argc, char** argv)
         std::printf ("%d checks, %d failed\n", checks, failures);
         return failures;
     }
+    if (rt15.isNotEmpty())      // RT-15 (docs/p2/ROUTING.md): the demo patches in the built plug-ins
+    {
+        setenv ("WILDBAND_TEST_INPUT", "1", 1);      // before any plug-in is loaded: the instrument reads it as it is made
+        demoPatchesHosted (fm, "VST3", vst3, rt15);
+        if (au.contains (",Wldt,")) demoPatchesHosted (fm, "AudioUnit", au, rt15);      // a built AU (au=), never the installed one
+        std::printf ("%d checks, %d failed\n", checks, failures);
+        return failures;
+    }
     if (older.isNotEmpty() && [&] { auto o = load (fm, "VST3", older, 48000.0, 512); return o != nullptr && hostedList (*o, 25).joinIntoString (" ").contains ("KORUPT"); }())
-    {               // the rollback target knows KORUPT (p1-korupt-2): LI-09 (docs/p1/LOOP.md), with olderau= and au= too
-        loopCompat (fm, "VST3", vst3, older);
-        if (olderAu.isNotEmpty()) loopCompat (fm, "AudioUnit", au, olderAu);
+    {               // the rollback target knows KORUPT (p1-korupt-2): LI-09 (docs/p1/LOOP.md), with olderau= and au= too, unless it knows
+                    // LOOP as well (p1-loop); and RT-10 (docs/p2/ROUTING.md) for either
+        const bool loopToo = [&] { auto o = load (fm, "VST3", older, 48000.0, 512); return hostedList (*o, 25 + wildband::kNumLoopParams).joinIntoString (" ").contains ("LOOP "); }();
+        if (! loopToo) loopCompat (fm, "VST3", vst3, older);
+        if (! loopToo && olderAu.isNotEmpty()) loopCompat (fm, "AudioUnit", au, olderAu);
+        routingCompat (fm, "VST3", vst3, older, loopToo ? 2 : 1);
+        if (olderAu.isNotEmpty()) routingCompat (fm, "AudioUnit", au, olderAu, loopToo ? 2 : 1);
         std::printf ("%d checks, %d failed\n", checks, failures);
         return failures;
     }
@@ -1320,6 +1458,8 @@ int main (int argc, char** argv)
         roomCompat (fm, vst3, older, olderAu.isNotEmpty() ? au : juce::String(), olderAu);
         koruptCompat (fm, "VST3", vst3, older);      // KR-13 (docs/p1/KORUPT.md, section 9)
         if (olderAu.isNotEmpty()) koruptCompat (fm, "AudioUnit", au, olderAu);
+        routingCompat (fm, "VST3", vst3, older, 0);      // RT-10 (docs/p2/ROUTING.md): 46a5101, the installed rollback target
+        if (olderAu.isNotEmpty()) routingCompat (fm, "AudioUnit", au, olderAu, 0);
         std::printf ("%d checks, %d failed\n", checks, failures);
         return failures;
     }

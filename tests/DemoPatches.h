@@ -45,4 +45,23 @@ inline DemoPatch loadDemoPatch (const std::string& dir, int n)
     d.ok = cables.size() == expected && d.graph.size() == Graph::defaultPatch().size() + expected;      // every cable taken
     return d;
 }
+
+/** RT-15 (docs/p2/ROUTING.md): what a render of a demo patch shows: sound at the output (`peak`), and each mixer channel's
+    meter (`seen`, once LOOP plays) above -60 dBFS where the channel has a source and is not muted, exactly nothing where it
+    is empty or muted. `why` says what was seen */
+inline bool playsAsPatched (const DemoPatch& d, float peak, const float* seen, std::string& why)
+{
+    const auto plan = RoutingPlan::fromGraph (d.graph);
+    bool ok = d.ok && std::isfinite (peak) && peak > 1.0e-3f;
+    why = d.name + ": peak " + std::to_string (peak) + ", meters";
+    for (int ch = 0; ch < kNumChannels; ++ch)
+    {
+        const int i = kMixerIn1 + ch - kFirstInput;
+        const bool has = plan.source[i][0] >= 0 || (ch == 0 && ! plan.normalOff[i]);
+        const bool on = has && d.mx[(size_t) (kMixMute1 + ch)] < 0.5f;
+        ok = ok && (on ? seen[ch] > 1.0e-3f : seen[ch] == 0.0f);
+        why += " " + std::to_string (seen[ch]);
+    }
+    return ok;
+}
 } // namespace wildband
