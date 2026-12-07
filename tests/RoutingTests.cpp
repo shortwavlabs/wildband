@@ -2947,24 +2947,33 @@ static void masterIn()
         }
         const Graph normal = noControl(), local = withCables (noControl(), { { kLocalAudioOut, kMaster } });
         const struct { const char* name; Graph g; int source; } swaps[] = { { "the insert (REVERB OUT)", insert, kReverbAudioOut }, { "LOCAL", local, kLocalAudioOut } };
+        const size_t d = (size_t) (0.04 * fs);
         for (const auto& w : swaps)
         {
             Took took[2];
+            size_t kTo = to, kFrom = from;      // the control's instants: MIX OUT's largest sample in the 40 ms after each change (as
+                                                // RT-08a's splice: 0.4 s and 0.8 s are whole periods of both sines, so a switch there measures nothing)
             for (const int instant : { 0, 1 })
             {
                 Rig s;
-                s.radioL = sine1k; s.radioR = sine1k; s.local = sineLocal; s.g = normal;
+                s.radioL = sine1k; s.radioR = sine1k; s.local = sineLocal; s.g = normal; s.outs = { kMixerMixOut };
                 size_t now = 0;
                 s.at = [&, instant] (size_t i, Controls& c, Engine& e)
                 {
                     now = i;
                     if (i == 0 && instant == 1)      // after RD10's gate, MASTER IN reads the new source at once, ungated
-                        e.replace = [&e, &now, &w, kMaster, to, from] (int in, float& l, float& r)
-                        { if (in != kMaster) return; const int p = now >= to && now < from ? w.source : kMixerMixOut; l = e.output (p, 0); r = e.output (p, 1); };
+                        e.replace = [&e, &now, &w, kMaster, &kTo, &kFrom] (int in, float& l, float& r)
+                        { if (in != kMaster) return; const int p = now >= kTo && now < kFrom ? w.source : kMixerMixOut; l = e.output (p, 0); r = e.output (p, 1); };
                     if (i == to) c.plan = RoutingPlan::fromGraph (w.g);
                     if (i == from) c.plan = RoutingPlan::fromGraph (normal);
                 };
                 took[instant] = take (s);
+                if (instant == 0)      // MIX OUT is the same in every run: a cable into MASTER IN changes nothing before it
+                    for (size_t i = 0; i < d; ++i)
+                    {
+                        if (std::abs (took[0].o[0][to + i]) > std::abs (took[0].o[0][kTo])) kTo = to + i;
+                        if (std::abs (took[0].o[0][from + i]) > std::abs (took[0].o[0][kFrom])) kFrom = from + i;
+                    }
             }
             const auto& t = took[0];
             std::string a, b;
@@ -2975,7 +2984,7 @@ static void masterIn()
             for (size_t i = to; i + win < to + (size_t) (0.04 * fs); i += 48) { double q = 0; for (size_t k = i; k < i + win; ++k) q += (double) t.l[k] * t.l[k]; dip = std::min (dip, (float) std::sqrt (q / (double) win)); }
             check (port && ok, std::string ("RT-24f MASTER IN's normal swapped live for ") + w.name + " and back: RT-08's bounds (" + a + "; " + b + "); RD10's dip, the smallest 10 ms RMS against the steady: "
                    + decimals (20.0 * std::log10 ((dip + 1e-12) / (steady + 1e-12)), 1) + " dB (reported)");
-            const size_t span = (size_t) (0.1 * fs), d = (size_t) (0.04 * fs);
+            const size_t span = (size_t) (0.1 * fs);
             const auto& u = took[1];
             const float atTo = maxStep (u.l, to, d) / std::max (1.0e-9f, std::max (maxStep (u.l, to - span, span), maxStep (u.l, to + (size_t) (0.06 * fs), span)));
             const float atFrom = maxStep (u.l, from, d) / std::max (1.0e-9f, std::max (maxStep (u.l, from - span, span), maxStep (u.l, from + (size_t) (0.06 * fs), span)));

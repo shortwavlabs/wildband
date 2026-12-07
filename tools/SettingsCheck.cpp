@@ -400,6 +400,16 @@ int main (int argc, char** argv)
             const bool dashed = port && normalled (kMaster) && bay.normalSocket (kMaster) == kMixerMixOut && bay.graph.normalConnected (kMaster) && bay.graph.cableInto (kMaster) < 0;
             check (named && dashed, "UI-10 (development, no window) MASTER's socket on the field, named MASTER and IN, its normal dashed from MIX ("
                                         + juce::String ((int) named) + juce::String ((int) dashed) + ")");
+            const auto shot = [&] (const char* name)      // WILDBAND_SHOTS=FOLDER: the field as drawn, for a look (development)
+            {
+                if (const char* d = std::getenv ("WILDBAND_SHOTS"))
+                {
+                    juce::FileOutputStream o { juce::File (juce::String (d)).getChildFile (name) };
+                    o.setPosition (0); o.truncate();
+                    juce::PNGImageFormat().writeImageToStream (field.createComponentSnapshot (field.getLocalBounds(), true, 2.0f), o);
+                }
+            };
+            shot ("ui10-normal.png");
             bool off = false, back = false, cabled = false;
             if (port)
             {
@@ -409,6 +419,7 @@ int main (int argc, char** argv)
                 back = bay.graph.normalConnected (kMaster) && planned();
                 stroke (bay.socket (kReverbAudioOut), bay.socket (kMaster));
                 cabled = bay.graph.cableInto (kMaster) == kReverbAudioOut && planned();
+                shot ("ui10-cabled.png");
             }
             check (off && back && cabled, "UI-10 (development, no window) a double-click on MASTER IN disconnects its normal, another connects it again; a stroke from REVERB OUT cables it in; the standalone's plan follows ("
                                               + juce::String ((int) off) + juce::String ((int) back) + juce::String ((int) cabled) + ")");
