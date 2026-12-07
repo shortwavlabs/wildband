@@ -222,6 +222,7 @@ static void oracle (bool print)
 /** A51: RT-01's renders kept sample for sample, before Stage 2 changes the engine, so that D7 can measure what changes
     (EXPLICIT-PATCHING.md §6). Each is checked against the oracle's digest first: the files are the oracle's samples.
     One file per configuration and rate, stereo interleaved, 32-bit float, little-endian (rt01-CONFIG-RATE.f32). */
+static std::string fixtures();
 static int dumpOracle (const std::string& dir)
 {
     static_assert (std::endian::native == std::endian::little);
@@ -242,6 +243,55 @@ static int dumpOracle (const std::string& dir)
             std::printf ("%s  %s, %s at %d Hz: digest %s the oracle's, %zu frames\n", same && written ? "ok  " : "FAIL", path.c_str(),
                          oracleNames[config], (int) kRates[ri], same ? "equals" : "DIFFERS FROM", l.size());
         }
+    // Not in the oracle: DISSOLVE's four places held (the default patch, the knobs at their defaults), and the 14 demo patches
+    // as saved (LOOP capturing at 0.5 s, playing from 1.5 s), 4 s each. No digest to check them against: each is rendered
+    // twice and the two must be the same, sample for sample.
+    auto extra = [&] (const std::string& name, double fs, const std::function<void (Controls&)>& set)
+    {
+        const size_t n = (size_t) (fs * 4.0);
+        Buf radio (n), local (n), l[2], r[2];
+        TestSource broadcast, test;
+        broadcast.prepare (fs * 0.73); test.prepare (fs);
+        for (size_t i = 0; i < n; ++i) { radio[i] = 1.6f * broadcast.next(); local[i] = test.next(); }
+        for (int t = 0; t < 2; ++t)
+        {
+            Engine e;
+            e.prepare (fs);
+            Controls c;
+            for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+            c.strum = Controls::kPlayedStrum; c.stereo = Controls::kPlayedStereo; c.strikeResponse = Controls::kPlayedStrikeResponse;
+            set (c);
+            l[t].assign (n, 0.0f); r[t].assign (n, 0.0f);
+            for (size_t i = 0; i < n; i += kBlock)
+            {
+                if (i == (size_t) (0.5 * fs) / kBlock * kBlock || i == (size_t) (1.5 * fs) / kBlock * kBlock) ++c.la[kLoopCapture];
+                const int block = (int) std::min<size_t> (kBlock, n - i);
+                e.process (&radio[i], &radio[i], &local[i], &l[t][i], &r[t][i], block, c);
+            }
+        }
+        const bool same = digest (l[0], r[0]) == digest (l[1], r[1]);
+        std::vector<float> lr (2 * n);
+        for (size_t i = 0; i < n; ++i) { lr[2 * i] = l[0][i]; lr[2 * i + 1] = r[0][i]; }
+        const std::string path = dir + "/" + name + "-" + std::to_string ((int) fs) + ".f32";
+        std::ofstream f (path, std::ios::binary);
+        f.write (reinterpret_cast<const char*> (lr.data()), (std::streamsize) (lr.size() * sizeof (float)));
+        const bool written = (bool) f;
+        bad += ! same || ! written;
+        std::printf ("%s  %s: rendered twice, %s, digest %016llx, %zu frames\n", same && written ? "ok  " : "FAIL", path.c_str(),
+                     same ? "the same" : "DIFFERENT", (unsigned long long) digest (l[0], r[0]), n);
+    };
+    for (const double fs : kRates)
+    {
+        for (int place = 1; place <= 4; ++place)
+            extra ("dissolve-" + std::to_string (place), fs, [&] (Controls& c) { c.dissolve = place; c.plan = RoutingPlan::fromGraph (Graph::defaultPatch()); });
+        for (int k = 1; k <= kNumDemoPatches; ++k)
+        {
+            const auto d = loadDemoPatch (fixtures(), k);
+            bad += ! d.ok;
+            extra ("dp-" + std::to_string (k), fs, [&] (Controls& c) {
+                c.plan = RoutingPlan::fromGraph (d.graph); c.mx = d.mx; c.loopVoice = d.loopVoice; c.korupt = d.korupt; c.koruptVoice = d.koruptVoice; });
+        }
+    }
     return bad == 0 ? 0 : 1;
 }
 
