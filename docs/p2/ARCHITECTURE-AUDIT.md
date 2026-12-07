@@ -328,7 +328,7 @@ joins is checked two ways (column (b) is **inferred**: no such code exists):
    together, and COUPLE scales them. This is control coupling. **It stays, declared.**
 4. **It aligns LEVEL.** This belongs to the master. It is kept as a declared exception, or dropped (**D**).
 
-**The factory patch under Option 2.** Proposed: the names are illustrative, and nothing here is registered.
+**The factory patch under Option 2.** Proposed: the names are illustrative, and nothing here is registered. **Withdrawn (A49):** the owner's clarification removes every normal; VOICE's functions are assigned again in [EXPLICIT-PATCHING.md](EXPLICIT-PATCHING.md) §1.
 
 ```
 RADIO AUDIO ──cable──▶ VOICE IN
