@@ -219,6 +219,32 @@ static void oracle (bool print)
     check (heard == 7 && kOracle[1][kLoopPlain] != kOracle[1][kLoopRoom], "RT-01 control: without LOOP's presses, the swap, the switches or the static, those renders differ (" + std::to_string (heard) + " of 7)");
 }
 
+/** A51: RT-01's renders kept sample for sample, before Stage 2 changes the engine, so that D7 can measure what changes
+    (EXPLICIT-PATCHING.md §6). Each is checked against the oracle's digest first: the files are the oracle's samples.
+    One file per configuration and rate, stereo interleaved, 32-bit float, little-endian (rt01-CONFIG-RATE.f32). */
+static int dumpOracle (const std::string& dir)
+{
+    static_assert (std::endian::native == std::endian::little);
+    int bad = 0;
+    for (int ri = 0; ri < kRatesN; ++ri)
+        for (int config = 0; config < kOracles; ++config)
+        {
+            Buf l, r;
+            render (kRates[ri], config, l, r);
+            const bool same = digest (l, r) == kOracle[ri][config];
+            std::vector<float> lr (2 * l.size());
+            for (size_t i = 0; i < l.size(); ++i) { lr[2 * i] = l[i]; lr[2 * i + 1] = r[i]; }
+            const std::string path = dir + "/rt01-" + std::to_string (config) + "-" + std::to_string ((int) kRates[ri]) + ".f32";
+            std::ofstream f (path, std::ios::binary);
+            f.write (reinterpret_cast<const char*> (lr.data()), (std::streamsize) (lr.size() * sizeof (float)));
+            const bool written = (bool) f;
+            bad += ! same || ! written;
+            std::printf ("%s  %s, %s at %d Hz: digest %s the oracle's, %zu frames\n", same && written ? "ok  " : "FAIL", path.c_str(),
+                         oracleNames[config], (int) kRates[ri], same ? "equals" : "DIFFERS FROM", l.size());
+        }
+    return bad == 0 ? 0 : 1;
+}
+
 // ---- RT-06: the graph's rules (section 4, A1), from WILDBAND's requirements, over the real registry
 struct Cable { int from, to; };
 /** No loop but through LOOP's input, found by another method than Graph::check's search: processors with nothing coming
@@ -3215,6 +3241,7 @@ int main (int argc, char** argv)
 {
     const bool print = argc > 1 && std::string (argv[1]) == "--print-digests";
     if (argc > 1 && std::string (argv[1]) == "--cost") { cost(); return 0; }
+    if (argc > 2 && std::string (argv[1]) == "--dump-oracle") return dumpOracle (argv[2]);      // A51: RT-01's renders as samples
     if (argc > 2 && std::string (argv[1]) == "--gain") { gainReport (argv[2]); return 0; }      // RT-16's report (section 8)
     const bool qualify = argc > 1 && std::string (argv[1]) == "--qualify";      // A38: the held-out sets not yet run, once, at the candidate's revision
     const bool spent = argc > 1 && std::string (argv[1]) == "--spent";      // A34: the held-out sets already run (RT-07's, A30; RT-08's second, A29), as development evidence

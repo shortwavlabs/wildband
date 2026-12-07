@@ -1,2 +1,4 @@
 build*/
 .DS_Store
+# A51 (2026-12-07): RT-01's renders as samples, about 108 MB, kept locally as evidence; their digests and sha256 are committed in docs/p2/evidence/A51-oracle-renders.txt
+/docs/p2/evidence/renders/

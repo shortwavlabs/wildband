@@ -1,0 +1,80 @@
+A51: RT-01's renders as samples, kept before Stage 2 changes the engine (EXPLICIT-PATCHING.md §6, D7).
+Rendered 2026-12-07T23:47:31Z by: build/wildband_routing_tests --dump-oracle docs/p2/evidence/renders/a51-rt01
+Source: the --dump-oracle mode committed with this file; src/ as at 0cd1e86 (Engine.h and Patch.h unchanged since 4803334). Release build (-O3), Apple clang version 21.0.0 (clang-2100.4.1.1).
+Format: one file per configuration and rate, stereo interleaved, 32-bit float, little-endian; 6 s each. Kept locally (ignored by .gitignore, about 103 MB); these lines identify them.
+Each render's digest was checked against RT-01's oracle (RoutingOracleDigests.inc) before it was written: 36 of 36 equal, exit 0.
+
+ok    docs/p2/evidence/renders/a51-rt01/rt01-0-44100.f32, LOOP at 44100 Hz: digest equals the oracle's, 264600 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-1-44100.f32, LOOP, ROOM on at 44100 Hz: digest equals the oracle's, 264600 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-2-44100.f32, LOOP, KORUPT on at 44100 Hz: digest equals the oracle's, 264600 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-3-44100.f32, LOOP, ROOM and KORUPT on at 44100 Hz: digest equals the oracle's, 264600 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-4-44100.f32, LOOP, DRY at 44100 Hz: digest equals the oracle's, 264600 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-5-44100.f32, a swap to LOCAL and back at 44100 Hz: digest equals the oracle's, 264600 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-6-44100.f32, a swap to LOCAL and back, ROOM and KORUPT on at 44100 Hz: digest equals the oracle's, 264600 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-7-44100.f32, no control cable at 44100 Hz: digest equals the oracle's, 264600 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-8-44100.f32, other control cables at 44100 Hz: digest equals the oracle's, 264600 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-9-44100.f32, the default patch, the microphone moving at 44100 Hz: digest equals the oracle's, 264600 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-10-44100.f32, DISSOLVE's places, the mode, KORUPT and ROOM switched at 44100 Hz: digest equals the oracle's, 264600 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-11-44100.f32, tuner static, retunes and PANIC at 44100 Hz: digest equals the oracle's, 264600 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-0-48000.f32, LOOP at 48000 Hz: digest equals the oracle's, 288000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-1-48000.f32, LOOP, ROOM on at 48000 Hz: digest equals the oracle's, 288000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-2-48000.f32, LOOP, KORUPT on at 48000 Hz: digest equals the oracle's, 288000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-3-48000.f32, LOOP, ROOM and KORUPT on at 48000 Hz: digest equals the oracle's, 288000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-4-48000.f32, LOOP, DRY at 48000 Hz: digest equals the oracle's, 288000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-5-48000.f32, a swap to LOCAL and back at 48000 Hz: digest equals the oracle's, 288000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-6-48000.f32, a swap to LOCAL and back, ROOM and KORUPT on at 48000 Hz: digest equals the oracle's, 288000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-7-48000.f32, no control cable at 48000 Hz: digest equals the oracle's, 288000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-8-48000.f32, other control cables at 48000 Hz: digest equals the oracle's, 288000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-9-48000.f32, the default patch, the microphone moving at 48000 Hz: digest equals the oracle's, 288000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-10-48000.f32, DISSOLVE's places, the mode, KORUPT and ROOM switched at 48000 Hz: digest equals the oracle's, 288000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-11-48000.f32, tuner static, retunes and PANIC at 48000 Hz: digest equals the oracle's, 288000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-0-96000.f32, LOOP at 96000 Hz: digest equals the oracle's, 576000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-1-96000.f32, LOOP, ROOM on at 96000 Hz: digest equals the oracle's, 576000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-2-96000.f32, LOOP, KORUPT on at 96000 Hz: digest equals the oracle's, 576000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-3-96000.f32, LOOP, ROOM and KORUPT on at 96000 Hz: digest equals the oracle's, 576000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-4-96000.f32, LOOP, DRY at 96000 Hz: digest equals the oracle's, 576000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-5-96000.f32, a swap to LOCAL and back at 96000 Hz: digest equals the oracle's, 576000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-6-96000.f32, a swap to LOCAL and back, ROOM and KORUPT on at 96000 Hz: digest equals the oracle's, 576000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-7-96000.f32, no control cable at 96000 Hz: digest equals the oracle's, 576000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-8-96000.f32, other control cables at 96000 Hz: digest equals the oracle's, 576000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-9-96000.f32, the default patch, the microphone moving at 96000 Hz: digest equals the oracle's, 576000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-10-96000.f32, DISSOLVE's places, the mode, KORUPT and ROOM switched at 96000 Hz: digest equals the oracle's, 576000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-11-96000.f32, tuner static, retunes and PANIC at 96000 Hz: digest equals the oracle's, 576000 frames
+
+sha256:
+aeeaea30ce9df0a151a55ce323158e50e24dc7a385febdeb66936138da67b64f  rt01-0-44100.f32
+15e5da35479370ca55453bed662360a367cd8c3c48bec894f4f20151e470ac6e  rt01-0-48000.f32
+952bc675988b87add2aaef22d0f82d1e0510e9b650b73b868b9886d765f0b645  rt01-0-96000.f32
+91580528d5a898d975a12d96955b49069a2fe5e15267df54aec046bc1000749e  rt01-1-44100.f32
+8d06b908ee1bd4b84a22d430776efd1c45f723dcd7cd440e83b5653b4f415ea2  rt01-1-48000.f32
+63087a5b4213b527c03394535eb6213f775b945df3e4d7c3156fed9dd5be21cb  rt01-1-96000.f32
+40cc88f78f95c459ee04b774c9da98852d77c38734fb3de7daa81f6fd3296bc8  rt01-10-44100.f32
+3635edf30957791abae19a0c908446f5ecdc911b481aadd89c11212a6ba3efd4  rt01-10-48000.f32
+b1dbdf9465b39ed0d305729e40324d5e8bc80bd14ac29b4ba84c61044ba6b2db  rt01-10-96000.f32
+97c1491174fdf3b1a86adc072d0b630033c26892d5516c72fffd457a93e890ed  rt01-11-44100.f32
+99a6dc2c65745abe6b23902ee85d017bd209f9c0940e29a17e84459479623103  rt01-11-48000.f32
+b47208ca344122a6b4492e134f628e587bf5cfce705a49a590be9e250d972d3d  rt01-11-96000.f32
+8689d03dacc0892a0d98d5ca03ebbb680fabf71e799a96a54c6754a444fdec61  rt01-2-44100.f32
+5be99cad0edd2ce2ae8e94ae822690b9201d4ab909b447af695fac08c87f0f83  rt01-2-48000.f32
+edc2c24f1fa1bed7a0f9acf83531c121eb79221a66a6fa046496a47e7e22817e  rt01-2-96000.f32
+7fb598cb4df06a68878562cb0f6b637d5b670e3e66cc41be6d0715583813e0bb  rt01-3-44100.f32
+ab580f0c00dc8a2ec5b0d6e08950ff9abcba9f965fe959dbbfdbdb8140dff071  rt01-3-48000.f32
+7644d8a714f3cff6ae5c019b7affdc6c25a2ce168e1de09bbd0ef5545e425213  rt01-3-96000.f32
+bd5ee6f121a547dc3a5e3b08ab253a104bb65ee60ce8e46ab89b04629cf375ae  rt01-4-44100.f32
+96b3bb7a96a7c47b0bf38ea49c7bbf8967aff3c72c8a0f443c153916abd74d05  rt01-4-48000.f32
+6449f7466167c1cff5e23e733143c5a363cd3d9f4bf06d6a22747e13fde4639d  rt01-4-96000.f32
+94f6b7415b80e5388657deee043286a558a33ba79fe2d5c8cf4863013af845f4  rt01-5-44100.f32
+432bc1acf238f94a926b0cbf305b1f2b209f5accfa8c8d2e2aaf2dbe093d6fba  rt01-5-48000.f32
+37d8c99fbd48e387aa6161a25c67ffc34327eb1469df3bd6441b2f866036ba61  rt01-5-96000.f32
+cfe2d560c3b30a349f689085234ff60c799b09a347f427e97a53ea58fb560914  rt01-6-44100.f32
+f831d94ba46420b3b9001fb5cf06e81ee180641974d3be3c663d08a1a953b028  rt01-6-48000.f32
+1a925c728a69c6e0e8ee08739d94ee01329dc404e49727cb1f9b6909f4726167  rt01-6-96000.f32
+eaf8c5f8e0af0a6e2b64e93434172db1e671efcb1995d1e90979baa1dc86f855  rt01-7-44100.f32
+0e9e85504483a8ade7081f2268abab88c75d2821d2e9ad22b111903b5e64beb5  rt01-7-48000.f32
+d29c2ee3100b243b91fd1471c40f37c2207a1c6a57a7603fb46b9a7c4293ab3b  rt01-7-96000.f32
+96aa4eec881dbbde8e13fb72741d3a42e454a76c2976bcb3a2652414a17a66a6  rt01-8-44100.f32
+87c15331277c44810b1b97eebdcbb69cba261c95c38bda9fe17097d6fc4ba898  rt01-8-48000.f32
+752517cbc805f7d1c64558cde4aa401ebfd27efa880cf778111a7432fce3d192  rt01-8-96000.f32
+22d584f3e028925dfdb9791ab79ccff09fa0d31f668612dedf8fe9e60d1e333c  rt01-9-44100.f32
+69775069f3ee86bd243053bcf7d9cce205aea73de791e60a227f5abefa118217  rt01-9-48000.f32
+9608b7c3ec0962536ff1dfa49776d626c2b53546ab2154689ac8e3b4dc41a659  rt01-9-96000.f32
