@@ -1,7 +1,9 @@
 RT-13 (docs/p2/ROUTING.md, A24): RP-16's CoreAudio sweep with LP-14's rows and DP-8's row, from the sealed candidate's own app
 (auditions/p2-routing, COMMIT e9fa44c; its SHA256SUMS verified before and after): WILDBAND.app --measure=<file> --receive, muted by
---measure, on the MiniFuse 1, the radio live, 2026-12-07T01:11:28Z to 01:30:50Z. The screen was locked and no other work of this
-session ran during the sweep; other activity on the machine was not observed. The app's output follows, unchanged.
+--measure, on the MiniFuse 1, the radio live, 2026-12-07T01:11:28Z to 01:30:50Z. The screen was locked. This session ran three
+short commands in the sweep's first 21 seconds (01:11:31Z to 01:11:48Z: reading PR #52's text and editing a text file) and
+none after; other activity on the machine was not observed. (Corrected 2026-12-07: this header first said that no other
+work of this session ran during the sweep.) The app's output follows, unchanged.
 
 Device: MiniFuse 1, Mac OSX 26.6.2, Mac17,6, 2026-12-06T19:11:29.838-06:00
 
