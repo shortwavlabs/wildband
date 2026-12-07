@@ -1,4 +1,4 @@
-A51, ROUTING.md section 16.4 step 2: the full suite at a240412 (the engine as at 4803334), before Stage 2 changes it. Every check's last pass, the withdrawn ones among them (section 16.2).
+A51, ROUTING.md section 16.4 step 2: the full suite built and run at c223746 (a240412 changed documents only; the engine as at 4803334), before Stage 2 changes it. Every check's last pass, the withdrawn ones among them (section 16.2).
 Command, in the build directory: nice ctest -j 4 -V (after a full build); exit 0, 16 of 16. The checkout's path is written <checkout>.
 
 UpdateCTestConfiguration  from :<checkout>/build/DartConfiguration.tcl
