@@ -1600,15 +1600,16 @@ static void switching (const Rt08Set& s)
     }
 }
 
-// ---- RT-08c as amended (A29, A37): accumulation and protection, at the mix (before LEVEL and the ceiling, which would hide
-// it). The 36 changes (each audio input plugged, pulled, moved), one every 250 ms, cycled 64 times (A37; A29's 20); every
-// fifth abandoned 3 ms into its fade (the plan before it comes back), at its sample, the block split there. Each cycle's
-// peak and RMS at the mix, in dB from the first cycle's. Sustained accumulation, for both (A37): the least-squares trend
-// projected over the 63 cycles from the first to the last at most +0.5 dB, and the mean of the last 32 cycles at most
-// +0.5 dB above the first 32's. Each half spans two periods or more of any cycle-to-cycle variation with a period up to 16
-// cycles (the development configurations' ran from 2.4 to 12.8): a slower one is not told from growth here, and fails.
+// ---- RT-08c as amended (A29, A37, A41): accumulation and protection, at the mix (before LEVEL and the ceiling, which would
+// hide it). The 36 changes (each audio input plugged, pulled, moved), one every 250 ms, cycled 256 times (A41; A37's 64,
+// A29's 20); every fifth abandoned 3 ms into its fade (the plan before it comes back), at its sample, the block split there.
+// Each cycle's peak and RMS at the mix, in dB from the first cycle's. Sustained accumulation, for both (A37): the
+// least-squares trend projected over the 255 cycles from the first to the last at most +0.5 dB, and the mean of the last 128
+// cycles at most +0.5 dB above the first 128's. Each half spans two periods or more of any cycle-to-cycle variation with a
+// period up to 64 cycles: a slower one is not told from growth here, and fails. (A41: over 64 cycles, 5 of 101 development
+// frequencies failed without growth, four by the trend's scatter and one by a swing of about 43 cycles; over 256, none.)
 // A29's statistics over the first 20 cycles (the trend; the last five over the first five) are reported, not judged.
-// Positive control: KORUPT on, each change leaving every channel's LEVEL higher, compounding to +1.9 dB over the 63 cycles
+// Positive control: KORUPT on, each change leaving every channel's LEVEL higher, compounding to +1.9 dB over the 255 cycles
 // (A29's total); both statistics, peak and RMS, must exceed +0.5 dB, or the set's verdicts are invalid (A37). The master
 // never above the ceiling; nothing non-finite. Then PANIC 3 ms into a fade, at its sample: exact silence at the master within 25 ms, and
 // nothing back without its gesture (the instrument's holds silence RADIO and LOCAL, so the sources here go silent with it).
@@ -1627,11 +1628,10 @@ static void accumulation (const Rt08Set& s)
         g2.connect (kLocalAudioOut, in);
         for (const Graph* g : { &g1, &g0, &g2 }) plans.push_back (RoutingPlan::fromGraph (*g));
     }
-    constexpr size_t kCycles = 64;      // A37
+    constexpr size_t kCycles = 256;      // A41 (A37: 64)
     const size_t every = (size_t) std::lround (0.25 * fs), cycle = plans.size() * every, start = (size_t) (1.5 * fs), n = start + kCycles * cycle;
     const size_t late = (size_t) std::lround (0.003 * fs), press1 = (size_t) (fs / 6.0), warm = (size_t) fs;
-    Buf radio (n), local (n), l (n), r (n);
-    for (size_t i = 0; i < n; ++i) { radio[i] = s.radio ((double) i / fs); local[i] = s.local ((double) i / fs); }
+    Buf radio (s.block), local (s.block), l (s.block), r (s.block);      // one block at a time (A41's length: 9216 changes)
     const RoutingPlan common = RoutingPlan::fromGraph (noControl());
     struct Run { std::vector<double> peak, rms; bool inside = true; };
     auto run = [&] (bool korupt, bool grow) {
@@ -1643,6 +1643,7 @@ static void accumulation (const Rt08Set& s)
         std::vector<float> pk (kCycles, 0.0f);
         std::vector<double> en (kCycles, 0.0);
         size_t k = 0;
+        bool inside = true;
         e.eachSample = [&] (const Engine& x) {
             if (k >= start) { const size_t q = (k - start) / cycle; for (int sd = 0; sd < 2; ++sd) { const float v = x.output (kMixerMixOut, sd); pk[q] = std::max (pk[q], std::abs (v)); en[q] += (double) v * v; } }
             ++k;
@@ -1665,18 +1666,21 @@ static void accumulation (const Rt08Set& s)
                 for (int ch = 0; ch < kNumChannels; ++ch) c.mx[(size_t) (kMixLevel1 + ch)] = 0.75f * (float) std::pow (10.0, (-1.9 + 1.9 * std::min (1.0, j / all)) / 40.0);      // gain (x / 0.75)^2
             }
             for (const size_t p : { press1, warm }) if (p >= i && p < end) ++c.la[kLoopCapture];
-            e.process (&radio[i], &radio[i], &local[i], &l[i], &r[i], (int) (end - i), c);
+            for (size_t j = i; j < end; ++j) { radio[j - i] = s.radio ((double) j / fs); local[j - i] = s.local ((double) j / fs); }
+            e.process (radio.data(), radio.data(), local.data(), l.data(), r.data(), (int) (end - i), c);
+            for (size_t j = 0; j < end - i; ++j) inside = inside && std::isfinite (l[j]) && std::isfinite (r[j]) && std::abs (l[j]) <= Engine::kCeiling && std::abs (r[j]) <= Engine::kCeiling;
             i = end;
         }
         Run out;
-        for (size_t i = 0; i < n; ++i) out.inside = out.inside && std::isfinite (l[i]) && std::isfinite (r[i]) && std::abs (l[i]) <= Engine::kCeiling && std::abs (r[i]) <= Engine::kCeiling;
+        out.inside = inside;
         for (size_t q = 0; q < kCycles; ++q) { out.peak.push_back (20.0 * std::log10 ((double) pk[q] / pk[0])); out.rms.push_back (10.0 * std::log10 (en[q] / en[0])); }
         return out;
     };
     auto stats = [] (const Run& x) { const size_t m = x.peak.size(), half = m / 2;      // A37: the trend over the observation, and its halves
                                      return std::array<double, 4> { lsSlope (x.peak, 0, m) * (double) (m - 1), lsSlope (x.rms, 0, m) * (double) (m - 1),
                                                                     mean (x.peak, half, m) - mean (x.peak, 0, half), mean (x.rms, half, m) - mean (x.rms, 0, half) }; };
-    auto said = [] (const std::array<double, 4>& a) { return "trend over the 64 cycles peak " + decimals (a[0], 2) + ", RMS " + decimals (a[1], 2) + " dB; the last 32 over the first 32, peak "
+    auto said = [] (const std::array<double, 4>& a) { return "trend over the " + std::to_string (kCycles) + " cycles peak " + decimals (a[0], 2) + ", RMS " + decimals (a[1], 2) + " dB; the last "
+                                                             + std::to_string (kCycles / 2) + " over the first " + std::to_string (kCycles / 2) + ", peak "
                                                              + decimals (a[2], 2) + ", RMS " + decimals (a[3], 2) + " dB"; };
     auto a29 = [] (const Run& x) { return "trend over the first 20 cycles peak " + decimals (lsSlope (x.peak, 0, 20) * 19.0, 2) + ", RMS " + decimals (lsSlope (x.rms, 0, 20) * 19.0, 2)
                                           + " dB; their last five over their first five, peak " + decimals (mean (x.peak, 15, 20) - mean (x.peak, 0, 5), 2) + ", RMS "
@@ -1685,7 +1689,7 @@ static void accumulation (const Rt08Set& s)
     {
         const auto a = stats (run (true, true));
         controlSeen = *std::min_element (a.begin(), a.end()) > 0.5;
-        check (controlSeen, "RT-08c " + s.name + ": the positive control, KORUPT on, each change leaving every channel's LEVEL higher (+1.9 dB over the 63 cycles), is seen by both statistics, peak and RMS ("
+        check (controlSeen, "RT-08c " + s.name + ": the positive control, KORUPT on, each change leaving every channel's LEVEL higher (+1.9 dB over the " + std::to_string (kCycles - 1) + " cycles), is seen by both statistics, peak and RMS ("
                             + said (a) + "; each above +0.5)");
     }
     for (const bool korupt : { true, false })
@@ -1707,8 +1711,8 @@ static void accumulation (const Rt08Set& s)
         g1.connect (kRadioAudioOut, kMixerIn2); g2.connect (kLocalAudioOut, kMixerIn2);
         const RoutingPlan p1 = RoutingPlan::fromGraph (g1), p2 = RoutingPlan::fromGraph (g2);
         const size_t h = (start + s.block - 1) / s.block * s.block, p = h + late, m2 = p + (size_t) fs;
-        Buf src (radio.begin(), radio.begin() + (long) m2), loc (local.begin(), local.begin() + (long) m2);
-        std::fill (src.begin() + (long) p, src.end(), 0.0f); std::fill (loc.begin() + (long) p, loc.end(), 0.0f);
+        Buf src (m2, 0.0f), loc (m2, 0.0f), l (m2), r (m2);
+        for (size_t i = 0; i < p; ++i) { src[i] = s.radio ((double) i / fs); loc[i] = s.local ((double) i / fs); }
         Engine e;
         e.prepare (fs);
         Controls c;
