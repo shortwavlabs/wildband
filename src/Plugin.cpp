@@ -786,6 +786,7 @@ public:
         receiveMapping.setFont (juce::FontOptions (12.0f));
 
         patch.roomNeutral = true;
+        patch.instrument = &owner.instrument;
         patch.graph = owner.patch();
         patchSeen = owner.patchVersion();
         mapSeen = owner.midiMapVersion();

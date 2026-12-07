@@ -277,6 +277,7 @@ public:
         depthRoute.setFont (juce::FontOptions (12.0f, juce::Font::bold));
         depthRoute.setJustificationType (juce::Justification::centredRight);
         patch.onMessage = [this] (const juce::String& m) { flash (m); };
+        patch.instrument = &instrument;
         patch.onChange();
 
         openMidiInputs();
