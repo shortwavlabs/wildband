@@ -15,7 +15,7 @@
 //        MC-04 (docs/p1/MIDI-TARGETS.md): the older build restores this build's state with every MIDI target mapped,
 //        and writes back the same map; RQ-12 and RM-16 (docs/p1/ROOM.md); KR-13 (docs/p1/KORUPT.md, section 9): a state
 //        with KORUPT on. Against a build that has KORUPT (p1-korupt-2), LI-09 (docs/p1/LOOP.md) in place of these; au= and
-//        olderau= add the AUs
+//        olderau= add the AUs. Against a P2 build from before A42 (p2-routing, p2-routing-2), RT-20e in their place
 //   wildband_plugin_check vst3=<older build> dumpstate=<dir>
 //        writes that build's VST3 state and the installed AU's state (how tests/fixtures/pre-receive-state was made);
 //        showstate=<dir> loads such states and prints every knob;
@@ -1221,6 +1221,52 @@ void loopCompat (juce::AudioPluginFormatManager& fm, const juce::String& format,
     check (defaults && fx->getIntAttribute ("korupt", -1) == 1 && fx->getStringAttribute ("patch") == patch && fx->getStringAttribute ("midiTargets") == known,
            li + " rolled forward: the newer build finds LOOP's defaults (its settings and mappings lost with the older build's save), KORUPT, the patch and the other mappings kept");
 }
+/** RT-20e (docs/p2/ROUTING.md, section 12, S1 and S3): a state with two normals disconnected and KORUPT's IN VOICE off,
+    opened by a P2 build from before A42 (p2-routing, p2-routing-2). It has no port named `off` and no IN VOICE for KORUPT:
+    it keeps the cables and drops the `off|` entries and `korupt.voice`, so it plays both normals; the newer build reopening
+    what it re-saved finds every normal connected and KORUPT in the voice. */
+void normalsCompat (juce::AudioPluginFormatManager& fm, const juce::String& format, const juce::String& newer, const juce::String& older)
+{
+    using namespace wildband;
+    const juce::String rt = "RT-20e " + format;
+    auto n = load (fm, format, newer, 48000.0, 512), o = load (fm, format, older, 48000.0, 512);
+    if (n == nullptr || o == nullptr) { check (false, rt + " both bundles load"); return; }
+    juce::MemoryBlock s0, s1, s2, s3, o0;
+    n->getStateInformation (s0);
+    o->getStateInformation (o0);
+    auto x = stateOf (format, s0);
+    if (x == nullptr) { check (false, rt + " the newer build's hosted state holds a WILDBAND state"); return; }
+    Graph cabled = Graph::defaultPatch();
+    cabled.connect (kLocalAudioOut, kMixerIn2);
+    Graph g = cabled;
+    g.setNormal (kMixerIn1, false);
+    g.setNormal (kDelayAudioIn, false);
+    const juce::String patch (savePatch (g, true)), kept (savePatch (cabled, true));
+    x->setAttribute ("patch", patch);
+    x->setAttribute ("korupt", 1);
+    x->setAttribute ("korupt.voice", 0);
+    const auto in = withState (format, s0, *x);
+    n->setStateInformation (in.getData(), (int) in.getSize());
+    n->getStateInformation (s1);
+    const auto nx = stateOf (format, s1);
+    check (nx != nullptr && nx->getStringAttribute ("patch") == patch && nx->getStringAttribute ("korupt.voice") == "0" && nx->getIntAttribute ("korupt") == 1,
+           rt + " control: the newer build writes it back (" + (nx != nullptr ? nx->getStringAttribute ("patch") : juce::String()) + "; KORUPT on, IN VOICE off)");
+    if (nx == nullptr) return;
+    const auto toOlder = format == "VST3" ? s1 : withState (format, o0, *nx);
+    o->setStateInformation (toOlder.getData(), (int) toOlder.getSize());
+    o->getStateInformation (s2);
+    const auto ox = stateOf (format, s2);
+    if (ox == nullptr) { check (false, rt + " the older build writes a state back"); return; }
+    check (ox->getStringAttribute ("patch") == kept && ! ox->hasAttribute ("korupt.voice") && ox->getIntAttribute ("korupt", -1) == 1,
+           rt + " the older P2 build keeps LOCAL's cable and KORUPT on, and drops both `off|` entries and KORUPT's IN VOICE (" + ox->getStringAttribute ("patch") + ")");
+    const auto toNewer = format == "VST3" ? s2 : withState (format, s1, *ox);
+    n->setStateInformation (toNewer.getData(), (int) toNewer.getSize());
+    n->getStateInformation (s3);
+    const auto fx = stateOf (format, s3);
+    check (fx != nullptr && fx->getStringAttribute ("patch") == kept && fx->getStringAttribute ("korupt.voice") == "1",
+           rt + " rolled forward: every normal connected and KORUPT in the voice, LOCAL's cable kept");
+}
+
 /** RT-10 (docs/p2/ROUTING.md): a P2 state opened by an older build: p1-loop (`knows` 2: KORUPT and LOOP), p1-korupt-2
     (1: KORUPT) or 46a5101 (p1r-ui, the installed rollback target, 0: neither), none with the mixer or P2's ports. A project saved with DP-8's cables, the mixer away from its defaults and LOOP IN VOICE off: the older build
     drops the cables it has no ports for and keeps the default patch's, keeps what it knows, and plays the P1 instrument.
@@ -1385,6 +1431,8 @@ void demoPatchesHosted (juce::AudioPluginFormatManager& fm, const juce::String& 
         x->setAttribute ("patch", juce::String (savePatch (d.graph, true)));
         for (int i = 0; i < kNumMixerParams; ++i) x->setAttribute (mixerParamIds[i], (double) d.mx[(size_t) i]);
         x->setAttribute ("loop.voice", d.loopVoice);
+        x->setAttribute ("korupt", d.korupt);      // A42, S1: KORUPT on or bypassed, and its IN VOICE, as the fixture says
+        x->setAttribute ("korupt.voice", d.koruptVoice);
         x->setAttribute ("midiTargets", "c60=loop.capture");
         const auto in = withState (format, s0, *x);
         p->setStateInformation (in.getData(), (int) in.getSize());
@@ -1503,6 +1551,13 @@ int main (int argc, char** argv)
         setenv ("WILDBAND_TEST_INPUT", "1", 1);      // before any plug-in is loaded: the instrument reads it as it is made
         demoPatchesHosted (fm, "VST3", vst3, rt15);
         if (au.contains (",Wldt,")) demoPatchesHosted (fm, "AudioUnit", au, rt15);      // a built AU (au=), never the installed one
+        std::printf ("%d checks, %d failed\n", checks, failures);
+        return failures;
+    }
+    if (older.isNotEmpty() && [&] { auto o = load (fm, "VST3", older, 48000.0, 512); return o != nullptr && hostedList (*o, 25 + wildband::kNumLoopParams + wildband::kNumMixerParams).joinIntoString (" ").contains ("MIXER "); }())
+    {               // a P2 build from before A42 (p2-routing, p2-routing-2): RT-20e
+        normalsCompat (fm, "VST3", vst3, older);
+        if (olderAu.isNotEmpty()) normalsCompat (fm, "AudioUnit", au, olderAu);
         std::printf ("%d checks, %d failed\n", checks, failures);
         return failures;
     }
