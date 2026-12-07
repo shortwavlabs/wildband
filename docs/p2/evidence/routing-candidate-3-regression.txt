@@ -1,0 +1,122 @@
+P2 routing's third candidate's regression (docs/p2/ROUTING.md, section 12.4): every suite run from inside auditions/p2-routing-3
+(COMMIT 44c662fdf6b581a6f3ca6782411c43d40fe77bee, 231 files; its SHA256SUMS has sha256
+4cfe582dd8afaff15b70959e3de49823f1e4f9ed17f0d93ae1bb9235f8885a74) against its own build/, 2026-12-07, 19:25 to 19:50Z.
+R=build, V=its VST3, A=its AU. Older candidates, loaded read only: auditions/p1-loop (9c655b7), auditions/p1-korupt-2
+(0a2db1f), auditions/p1r-ui (46a5101), auditions/p2-routing (e9fa44c) and auditions/p2-routing-2 (4c68d34); the last two
+for RT-20e (a state with normals disconnected and KORUPT's IN VOICE off, opened by a P2 build from before A42). Each
+verified unchanged afterwards, as was auditions/p1-korupt. The candidate's SHA256SUMS verified before every step and after
+the last; afterwards its file list was the same as SHA256SUMS's (no file added or removed). The routing tests read the demo
+patches from the checkout (their fixtures' path is compiled in), clean at the candidate's commit throughout; identical to
+the candidate's copy (diff -r). No file under src/ changed between 16a6c59 (the development runs, section 12.5) and the
+candidate's commit; the routing suite's 19 RT-07 development lines are those of 16a6c59's run.
+Each step's summary lines follow, unchanged, with the count of passing RT lines in its log (RT-20e's six lines in each
+P2 compatibility step count under none of the four named). In the routing tests' log, RT-13's allocation check over the
+fourteen demo patches:
+  pass  RT-13 control: the counter sees an allocation on a fresh thread
+  pass  RT-13 no allocation in process() or panic(), on a thread that never ran the engine: the 14 demo patches in turn, every module running, the models switched, the mixer moved, LOOP capturing and playing (3978 blocks), PANIC; 3000 blocks of 64 at 44.1, 48 and 96 kHz (0, 0, 0; the output's peak 0.331891)
+
+$ build/wildband_tests   (19:25:22Z)
+1122 checks, 0 failed
+    RT lines passed: 0 (RT-10 0, RT-11 0, RT-12 0, RT-15 0)
+    exit 0
+$ build/wildband_rings_tests   (19:25:32Z)
+568 checks, 0 failed
+    RT lines passed: 0 (RT-10 0, RT-11 0, RT-12 0, RT-15 0)
+    exit 0
+$ build/wildband_room_section_tests   (19:28:45Z)
+86 checks, 0 failed
+    RT lines passed: 0 (RT-10 0, RT-11 0, RT-12 0, RT-15 0)
+    exit 0
+$ build/wildband_korupt_tests   (19:29:23Z)
+87 checks, 0 failed
+    RT lines passed: 0 (RT-10 0, RT-11 0, RT-12 0, RT-15 0)
+    exit 0
+$ build/wildband_korupt_integration_tests   (19:29:26Z)
+35 checks, 0 failed
+    RT lines passed: 0 (RT-10 0, RT-11 0, RT-12 0, RT-15 0)
+    exit 0
+$ build/wildband_loop_tests   (19:29:39Z)
+574 checks, 0 failed
+    RT lines passed: 0 (RT-10 0, RT-11 0, RT-12 0, RT-15 0)
+    exit 0
+$ build/wildband_loop_integration_tests   (19:29:40Z)
+53 checks, 0 failed
+    RT lines passed: 0 (RT-10 0, RT-11 0, RT-12 0, RT-15 0)
+    exit 0
+$ build/wildband_routing_tests   (19:31:51Z)
+189 checks, 0 failed
+    RT lines passed: 147 (RT-10 0, RT-11 0, RT-12 1, RT-15 0)
+    exit 0
+$ wildband_state_check   (19:35:48Z)
+89 checks, 0 failed
+    RT lines passed: 12 (RT-10 1, RT-11 8, RT-12 0, RT-15 1)
+    exit 0
+$ wildband_settings_check tests/fixtures/pre-rings-state/standalone.settings   (19:35:57Z)
+119 checks, 0 failed
+    RT lines passed: 8 (RT-10 4, RT-11 3, RT-12 0, RT-15 1)
+    exit 0
+$ wildband_plugin_check vst3=$V au=$A   (19:36:25Z)
+84 checks, 0 failed
+    RT lines passed: 2 (RT-10 0, RT-11 2, RT-12 0, RT-15 0)
+    exit 0
+$ wildband_plugin_check vst3=$V au=$A rt15=tests/fixtures/patches   (19:36:42Z)
+2 checks, 0 failed
+    RT lines passed: 2 (RT-10 0, RT-11 0, RT-12 0, RT-15 2)
+    exit 0
+$ wildband_plugin_check vst3=$V au=$A older=<p1-loop VST3> olderau=<p1-loop AU>   (19:36:44Z)
+14 checks, 0 failed
+    RT lines passed: 14 (RT-10 14, RT-11 0, RT-12 0, RT-15 0)
+    exit 0
+$ wildband_plugin_check vst3=$V au=$A older=<p1-korupt-2 VST3> olderau=<p1-korupt-2 AU>   (19:36:45Z)
+28 checks, 0 failed
+    RT lines passed: 12 (RT-10 12, RT-11 0, RT-12 0, RT-15 0)
+    exit 0
+$ wildband_plugin_check vst3=$V au=$A older=<46a5101 VST3> olderau=<46a5101 AU>   (19:36:46Z)
+37 checks, 0 failed
+    RT lines passed: 12 (RT-10 12, RT-11 0, RT-12 0, RT-15 0)
+    exit 0
+$ wildband_plugin_check vst3=$V au=$A older=<e9fa44c VST3> olderau=<e9fa44c AU>   (19:36:46Z)
+6 checks, 0 failed
+    RT lines passed: 6 (RT-10 0, RT-11 0, RT-12 0, RT-15 0)
+    exit 0
+$ wildband_plugin_check vst3=$V au=$A older=<4c68d34 VST3> olderau=<4c68d34 AU>   (19:36:47Z)
+6 checks, 0 failed
+    RT lines passed: 6 (RT-10 0, RT-11 0, RT-12 0, RT-15 0)
+    exit 0
+$ wildband_receive_check   (19:36:48Z)
+41 checks, 0 failed
+    RT lines passed: 0 (RT-10 0, RT-11 0, RT-12 0, RT-15 0)
+    exit 0
+$ tools/run_panic_check.sh build   (19:36:55Z)
+PI-01: 12 cases, 0 not silent with the station heard, 0 inconclusive
+PI-02: 2 cases, 0 not silent with the station heard, 0 inconclusive
+PI-03: 1 cases, 0 not silent with the station heard, 0 inconclusive
+PI-04: 1 cases, 0 not silent with the station heard, 0 inconclusive
+PI-05: 1 cases, 0 not silent with the station heard, 0 inconclusive
+PI-07: 2 cases, 0 not silent with the station heard, 0 inconclusive
+PX-01: 30 cases, 0 not silent with the station heard, 0 inconclusive
+PX-02: 30 cases, 0 not silent with the station heard, 0 inconclusive
+PX-03: 12 cases, 0 not silent with the station heard, 0 inconclusive
+PX-04: 6 cases, 0 not silent with the station heard, 0 inconclusive
+PX-05: 1 cases, 0 not silent with the station heard, 0 inconclusive
+PX-06: 2 cases, 0 not silent with the station heard, 0 inconclusive
+PX-09: 3 cases, 0 not silent with the station heard, 0 inconclusive
+RT-12: 4 cases, 0 not silent with the station heard, 0 inconclusive
+217 checks, 0 failed
+    RT lines passed: 8 (RT-10 0, RT-11 0, RT-12 8, RT-15 0)
+    exit 0
+$ tools/run_panic_check.sh --hosted $V $A build   (19:41:51Z)
+60 checks, 0 failed
+    RT lines passed: 0 (RT-10 0, RT-11 0, RT-12 0, RT-15 0)
+    exit 0
+$ tools/run_plugin_lifecycle_check.sh --built build   (19:44:05Z)
+41 checks, 0 failed
+52 checks, 0 failed
+    RT lines passed: 0 (RT-10 0, RT-11 0, RT-12 0, RT-15 0)
+    exit 0
+$ tools/run_tuner_check.sh build   (19:48:05Z)
+28 checks, 0 failed
+    RT lines passed: 0 (RT-10 0, RT-11 0, RT-12 0, RT-15 0)
+    exit 0
+SHA256SUMS verified after the last step
+done 2026-12-07T19:49:39Z
