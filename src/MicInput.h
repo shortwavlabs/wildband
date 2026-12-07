@@ -4,9 +4,10 @@
 // MIC's audio through its own helper (docs/p2/MIC-INPUT.md, section 2): the ring the helper writes into shared memory, and the
 // instrument's reader. The reader converts from the helper's rate to the instrument's with Resampler.h's filter at a variable
 // ratio; a slow servo holds the ring's fill at a target; a fill out of bounds is re-primed, faded out and in over 5 ms. One
-// writer, one reader: neither locks, allocates or calls the system in its callback. The servo reads the fill against the
-// writer's time stamp, the middle of the sawtooth its blocks make, so their arriving between the reader's callbacks does not
-// modulate the ratio (MI-03's sidebands at the beat of the two callback rates).
+// writer, one reader: neither locks, allocates or calls the system in its callback. The servo reads the fill from the middle
+// of the sawtooth the writer's blocks make, found from the writer's time stamps, so their arriving between the reader's
+// callbacks does not modulate the ratio (MI-03's sidebands at the beat of the two callback rates). The two sides' stamps may
+// be a constant apart (an input buffer's time against an output buffer's): only the lag's variation about its mean is used.
 #pragma once
 
 #include "Resampler.h"
@@ -93,7 +94,8 @@ public:
         primed = false;
         ip = 0;
         fp = 0.0;
-        averaged = integral = correction = 0.0;
+        averaged = integral = correction = lagMean = 0.0;
+        lagCount = 0;
         lastCallbacks = 0;
         for (auto* a : { &primes_, &reprimes_, &underruns_, &lost_, &quiet_ }) a->store (0);
         fill_ = target_ = position_ = 0.0;
@@ -103,13 +105,18 @@ public:
     void process (float* l, float* r, int n, double now) noexcept
     {
         const uint64_t w = ring->end();
-        double centre = (double) w;      // the middle of the writer's sawtooth: its last stamp carried forward at its rate (at most
-        {                                // one of its blocks), less half a block; while the writer changes the pair, `w` instead
-            const double half = 0.5 * ring->block.load (std::memory_order_relaxed);
+        double centre = (double) w;      // the middle of the writer's sawtooth: its last stamp carried forward by the lag since it,
+        {                                // less the lag's mean (at most a block either way); while the writer changes the pair, `w`
+            const double block = ring->block.load (std::memory_order_relaxed);
             const uint64_t a = ring->stamped.load (std::memory_order_acquire);
             const double t = ring->stamp.load (std::memory_order_acquire);
             if (a != 0 && a == ring->stamped.load (std::memory_order_acquire))
-                centre = (double) a + std::clamp ((now - t) * inRate, 0.0, 2.0 * half) - half;
+            {
+                const double lag = now - t;
+                ++lagCount;      // the plain mean of the readings so far, until that weighs less than the slow average's
+                lagMean += (lag - lagMean) * std::min (1.0, std::max (n / outRate / kLagAverage, 1.0 / (double) lagCount));
+                centre = (double) a + std::clamp ((lag - lagMean) * inRate, -block, block);
+            }
         }
         const uint64_t cb = ring->callbacks.load (std::memory_order_acquire);
         if (cb != lastCallbacks) { lastCallbacks = cb; quiet_.store (0, std::memory_order_relaxed); }
@@ -190,6 +197,7 @@ private:
     static constexpr double kPi = 3.14159265358979323846;
     // The servo, in the fill's error over the writer's rate: natural frequency 0.05 Hz, damping 0.9; the fill averaged over 0.5 s
     static constexpr double kOmega = 2.0 * kPi * 0.05, kKp = 2.0 * 0.9 * kOmega, kKi = kOmega * kOmega, kAverage = 0.5;
+    static constexpr double kLagAverage = 10.0;      // seconds: the mean lag from the writer's stamp to the reader's
 
     MicRing* ring = nullptr;
     std::vector<float> table;
@@ -199,8 +207,8 @@ private:
     bool playing = false, primed = false;
     int fadePos = 0;
     int64_t ip = 0;
-    double fp = 0.0, averaged = 0.0, integral = 0.0, correction = 0.0;
-    uint64_t lastCallbacks = 0;
+    double fp = 0.0, averaged = 0.0, integral = 0.0, correction = 0.0, lagMean = 0.0;
+    uint64_t lastCallbacks = 0, lagCount = 0;
     std::atomic<uint64_t> primes_ { 0 }, reprimes_ { 0 }, underruns_ { 0 }, lost_ { 0 }, quiet_ { 0 };
     std::atomic<double> fill_ { 0.0 }, target_ { 0.0 }, position_ { 0.0 };
 };

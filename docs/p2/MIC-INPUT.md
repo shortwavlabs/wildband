@@ -92,27 +92,30 @@ On `p2/mic-input`, from `p2/routing` after `auditions/p2-routing-2` was sealed (
 
 The products were sidebands of the tone, not aliases. For 48 into 44.1 kHz with 256-frame callbacks they sat at ±5, ±15.2 and ±30.4 Hz (−66.8, −63.7 and −81.9 dB), with the harmonics near −160 dB. The writer's blocks arrive between the reader's callbacks at the beat of the two callback rates (187.5 − 172.3 = 15.2 Hz), so the fill the reader sees is a sawtooth; the servo followed it and modulated the ratio. MI-03 was not changed.
 
-**The correction.** The writer stamps each callback with its buffer's host time, as a pair with its count of frames written. The servo holds the middle of the writer's sawtooth at the target: the last stamp carried forward at the writer's rate (at most one block), less half a block. A pair the writer is changing is not read; that callback falls back to the raw count. A first version held the writer's estimated position at the target, not the sawtooth's middle ([MIC-GREEN-2.txt](evidence/MIC-GREEN-2.txt)). MI-03 passed, but MI-02 failed 8 of 18: with 1024-frame writer blocks the fill sat at 63 to 100 % of its target (±25 % allowed), the setpoint half a block high. MI-02 was not changed.
+**The correction.** The writer stamps each callback with its buffer's host time, as a pair with its count of frames written. The servo holds the middle of the writer's sawtooth at the target. Its second version found that middle as the last stamp carried forward at the writer's rate (at most one block), less half a block; the present one is described below. A pair the writer is changing is not read; that callback falls back to the raw count. A first version held the writer's estimated position at the target, not the sawtooth's middle ([MIC-GREEN-2.txt](evidence/MIC-GREEN-2.txt)). MI-03 passed, but MI-02 failed 8 of 18: with 1024-frame writer blocks the fill sat at 63 to 100 % of its target (±25 % allowed), the setpoint half a block high. MI-02 was not changed.
 
-**The stamps are the buffers' own host times**, from Core Audio's time stamps: in the helper, its IO proc's input time; in the instrument, the callback context's `hostTimeNs`, which JUCE takes from Core Audio's time stamp (`juce_CoreAudio_mac.cpp`, pinned). Neither is a clock read at the callback's entry. In the tests the stamps are exact. Read with a random error, MI-03 falls, so this is reported (not judged):
+**The two sides' stamps are a constant apart.** The helper stamps its IO proc's input time (when its buffer was captured). The instrument reads its callback context's `hostTimeNs`, which JUCE takes from Core Audio's *output* time stamp when there are outputs (`juce_CoreAudio_mac.cpp`, pinned): when its buffer will be heard. A second version clamped the lag from the writer's stamp to the reader's to one block; reported with the reader's stamps a constant 5 or 20 ms later or earlier ([MIC-GREEN-3.txt](evidence/MIC-GREEN-3.txt)), the clamp pinned and MI-03 fell back to the first code's 68.8 to 77.3 dB at the same three pairs. The simulation had shared one ideal clock, so its 58 passing checks could not show this. **Now** the reader uses only the lag's variation about its mean: the plain mean of its readings at first, then a 10 s average. A first try with the 10 s average alone failed MI-02 once and MI-04 three times, both from its slow start (the fill at 74 %; the fade's steps above the tone's own in the sixth decimal); neither criterion was changed.
 
-| Error (standard deviation) | MI-03 over the nine pairs |
+Reported, not judged, MI-03 over the nine pairs:
+
+| The stamps | MI-03 |
 |---|---|
-| none | 111.1 dB or more |
-| 0.1 ms | 92.8 to 106.0 dB |
-| 1 ms | 75.7 to 87.6 dB, under 80 at six pairs |
+| exact | 107.9 dB or more |
+| the reader's a constant −20, −5, +5 or +20 ms from the writer's | 107.9 dB or more, the same as exact at each pair |
+| read with a random error of 0.1 ms (standard deviation) | 92.8 to 106.1 dB |
+| read with a random error of 1 ms | 72.9 to 86.1 dB, under 80 at six pairs |
 
-What error the real time stamps carry is not measured yet; it is to be measured with the helper.
+What error the real time stamps carry is not measured yet; it is to be measured with the helper (an open item of the helper's stage).
 
 **Now** ([MIC-GREEN.txt](evidence/MIC-GREEN.txt), from `wildband_mic_tests` at this commit): 58 checks, 0 failed.
 
 - **MI-01:** 10^7 frames, every frame read once, in order, or counted as lost. 0 allocations on the reader's thread, its processing included, at the nine pairs of rates.
-- **MI-02:** in 18 runs of 10 minutes, no re-prime after 10 s. The fill stays at 76.0 to 120.4 % of its target. 997 Hz is read at 997 Hz, within 0.00001 % (0.01 allowed).
-- **MI-03:** at least 111.1 dB at every pair (80 required). MI-03b is reported, not judged (§5): at least 102.5 dB, at 15 kHz, 48 into 44.1 kHz.
+- **MI-02:** in 18 runs of 10 minutes, no re-prime after 10 s. The fill stays at 76.0 to 120.4 % of its target (75 to 125 allowed). 997 Hz is read at 997 Hz, within 0.00001 % (0.01 allowed).
+- **MI-03:** at least 107.9 dB at every pair (80 required), the least at 48 into 48 kHz. MI-03b is reported, not judged (§5): at least 90.5 dB, at 19 kHz, 44.1 into 44.1 kHz.
 - **MI-04:** the output stays exactly zero from the point it reaches zero to the end, never before the writer stops, with no step above the input's own. Status reads stopped 0.98 to 1.04 s after the writer's last callback (3 allowed).
 
 **MI-04's reading, for the owner.** The output reaches exact zero 0.9 to 21.9 ms *before* the ring runs dry: the reader fades out when the fill falls below its reserve, while frames remain. The test reads "within 10 ms of the ring running dry" as "silent by then", one-sided. If it should also bound how early, that is a change to MI-04, the owner's.
 
-**Shared with the engine.** Resampler.h's filter design and its dot product are now static functions the reader calls. The whole ctest suite passes at this commit (17 of 17), RT-01's digests of every output sample at 44.1, 48 and 96 kHz and the Rings tests among them: the engine's output is unchanged.
+**Shared with the engine.** Resampler.h's filter design and its dot product are now static functions the reader calls. The whole ctest suite passed at `13635f8` (17 of 17), RT-01's digests of every output sample at 44.1, 48 and 96 kHz and the Rings tests among them: the engine's output is unchanged. Since then only `MicInput.h` and its tests changed, which nothing else includes.
 
-**Which test file.** RED and GREEN-1 ran the test file before the clock argument was added to `write` and `process`; it has the same checks. GREEN-2 ran it with the argument. GREEN ran the file committed here, which adds the clock-error report.
+**Which test file.** RED and GREEN-1 ran the test file before the clock argument was added to `write` and `process`; it has the same checks. GREEN-2 ran it with the argument. GREEN-3 ran the second version's reader with the file that adds the clock-error and offset reports; GREEN, the reader and the file committed here.

@@ -46,6 +46,7 @@ struct Sim
     int blockIn, blockOut;
     double stopAt = 1.0e30;
     double jitter = 0.0;      // seconds (standard deviation): white noise on the clock both sides read, not on the callbacks' times
+    double offset = 0.0;      // seconds: the reader's stamps this much later than the writer's (an output buffer's time against an input buffer's)
 };
 struct SimResult
 {
@@ -97,7 +98,7 @@ static SimResult simulate (const Sim& s, double seconds)
             tw += s.blockIn / trueIn;
             continue;
         }
-        reader.process (l.data(), r.data(), s.blockOut, read (tr));
+        reader.process (l.data(), r.data(), s.blockOut, read (tr) + s.offset);
         res.out.insert (res.out.end(), l.begin(), l.end());
         res.fillAt.push_back (tr);
         res.fillRatio.push_back (reader.target() > 0 ? reader.fill() / reader.target() : 0.0);
@@ -329,6 +330,16 @@ static void mi03()
                             + (res.reprimes ? " (" + std::to_string (res.reprimes) + " re-primes)" : "");
             }
             std::printf ("  report  MI-03 %s, the clock read with a random error (standard deviation), not judged: %s\n", pair.c_str(), jittered.c_str());
+            std::string offset;      // the two sides' stamps a constant apart: reported, not judged
+            for (const double d : { -0.020, -0.005, 0.005, 0.020 })
+            {
+                Sim s { fsIn, fsOut, 200.0, 997.0, 0.5, 256, 256 };
+                s.offset = d;
+                const auto res = simulate (s, 40.0);
+                offset += (offset.empty() ? "" : ", ") + num (d * 1000.0, 0) + " ms " + num (cleanliness (res.out.data() + (size_t) (30.0 * fsOut), kN, fsOut, 997.0), 1) + " dB"
+                          + (res.reprimes ? " (" + std::to_string (res.reprimes) + " re-primes)" : "");
+            }
+            std::printf ("  report  MI-03 %s, the reader's stamps a constant later than the writer's, not judged: %s\n", pair.c_str(), offset.c_str());
         }
 }
 
