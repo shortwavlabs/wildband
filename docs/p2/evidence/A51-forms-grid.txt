@@ -1,0 +1,13 @@
+A51 forms grid: docs/p2/evidence/A51-forms-grid.cpp at 4803334 (Engine.h unchanged since 4803334)
+Built: /usr/bin/c++ -std=c++20 -O3 -Wall -Wextra (Apple clang version 21.0.0 (clang-2100.4.1.1)), default -ffp-contract; run 2026-12-07T23:40:08Z, seed 51, exit 0
+
+1 VOICE IN (RADIO at 1, LOCAL at 0)           1000000 samples,       0 differ in value (0.00 %),       0 in bits, peak 0, peak relative 0
+2 LOOP's place, LEVEL random                  1000000 samples,  200138 differ in value (20.01 %),  200138 in bits, peak 1.19e-07, peak relative 0.00117
+3 KORUPT, e = 1, form in + e(y - in)          1000000 samples,       0 differ in value (0.00 %),       0 in bits, peak 0, peak relative 0
+3' KORUPT, e = 1, output y itself             1000000 samples,   96398 differ in value (9.64 %),   96398 in bits, peak 5.96e-08, peak relative 4.36e-05
+3 KORUPT, e fading (0..1)                     1000000 samples,       0 differ in value (0.00 %),       0 in bits, peak 0, peak relative 0
+4 DISSOLVE before, m = 1                      1000000 samples,       0 differ in value (0.00 %),       0 in bits, peak 0, peak relative 0
+4 DISSOLVE half, m = 0.5                      1000000 samples,       0 differ in value (0.00 %),       0 in bits, peak 0, peak relative 0
+6 DISSOLVE instead, through m = 1's form      1000000 samples,   81397 differ in value (8.14 %),   81397 in bits, peak 1.19e-07, peak relative 9.31e-05
+9 wet and MIX, modes and MIX random           1000000 samples,       0 differ in value (0.00 %),       0 in bits, peak 0, peak relative 0
+9 wet and MIX, ENGINE, MIX random             1000000 samples,       0 differ in value (0.00 %),       0 in bits, peak 0, peak relative 0

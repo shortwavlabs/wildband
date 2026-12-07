@@ -40,20 +40,19 @@ VOICE today is the excitation's path from VOICE IN to VOICE OUT, built in seven 
 - **an explicit utility node.**
 
 **"Expected exact"** means the same samples as today in the reconstructed patch (§4).
-- **Inferred** from the arithmetic as written, except row 2, which was measured (in a development experiment).
-- **Each is measured before 2a's code:** a grid of the old forms against the new, for rows 3, 4, 6, 9 and 10 with ROOM off, as D7's first step.
+- **Measured** for rows 1, 2, 3, 4, 6 and 9 (ROOM off) by the forms grid of §10 (A51), D7's first step. The others are inferred from the arithmetic as written.
 
 | # | VOICE today | Becomes | Expected exact? |
 |---|---|---|---|
 | 1 | **VOICE IN:** its cables summed, each faded by RD10 | Gone. Every destination sums its own cables (RD7). | Yes: the radio passes at weight 1 |
 | 2 | **LOOP's place:** the excitation plus playback × LEVEL | A cable, LOOP OUT into the next input, summed there (RD7) | **No, by rounding.** The voice fuses the multiply and the add; across a port it cannot. Measured in development: about 20 % of samples differ in the last bit. Quantified as D7 asks (§6). |
-| 3 | **KORUPT's place:** the voice crosses from KORUPT's input to its output by the switch and IN VOICE | KORUPT's own true bypass (D3). Its MIXED output is `in + e · (y − in)`, `e` its 20 ms switch, which is the voice's own form. IN VOICE is a cable. | Yes, at KORUPT's voice gain (Q5) |
-| 4 | **DISSOLVE before, and half:** the resonator hears `x + b · (grains − x)` | DISSOLVE's output, `in + m · (grains − in)`; "before" is m = 1, "half" m = 0.5 (Q2) | Yes |
+| 3 | **KORUPT's place:** the voice crosses from KORUPT's input to its output by the switch and IN VOICE | KORUPT's own true bypass (D3). Its MIXED output is `in + e · (y − in)`, `e` its 20 ms switch, which is the voice's own form. IN VOICE is a cable. | **Yes (measured),** at KORUPT's voice gain (Q5), and only if MIXED keeps this form at `e` = 1 (§10) |
+| 4 | **DISSOLVE before, and half:** the resonator hears `x + b · (grains − x)` | DISSOLVE's output, `in + m · (grains − in)`; "before" is m = 1, "half" m = 0.5 (Q2) | **Yes (measured)** |
 | 5 | **DISSOLVE after, and half:** a second, hidden DISSOLVE on the resonator's output, sharing the panel | **DISSOLVE B**, an explicit second instance with its own sockets. Its fixed settings are kept as its own DSP (drive 1, the saturating knee); its controls are shared with DISSOLVE A or its own (Q3). | Yes |
-| 6 | **DISSOLVE instead:** the grains replace the wet, aligned with the resonator's latency | A cable, DISSOLVE OUT into VOICE WET's ENGINE input; aligned by VOICE BLEND's rule (#9) | **No, by rounding.** The voice uses the grains `g` themselves; DISSOLVE's output in row 4's form gives `in + 1 · (g − in)`. One output form cannot give both. |
+| 6 | **DISSOLVE instead:** the grains replace the wet, aligned with the resonator's latency | A cable, DISSOLVE OUT into VOICE WET's ENGINE input; aligned by VOICE BLEND's rule (#9) | **No, by rounding.** The voice uses the grains `g` themselves; DISSOLVE's output in row 4's form gives `in + 1 · (g − in)`. One output form cannot give both. **Measured: 8.1 % of samples, 1 ULP (§10).** |
 | 7 | **The trims** (×1, 1.39, 1.16, 1.43, 1.58), chosen by DISSOLVE's place | If the selector goes (Q2), nothing is left to choose them. Proposed: a LEVEL on VOICE WET, which each factory patch sets (Q6). | Yes |
 | 8 | **REFERENCE** and **MODE** (ENGINE, DRY, REFERENCE) | REFERENCE becomes a module (IN, OUT).<br>MODE crosses VOICE WET's ENGINE and REFERENCE inputs, and sets VOICE BLEND's dry. It is one panel control acting on two nodes (Q8), and stays a UI setting, as now. | Yes |
-| 9 | **The wet and MIX:** the wet chosen (ENGINE or REFERENCE) and trimmed, then blended with the dry, the dry and the controls waiting for the resonator's latency | **Two utility nodes,** as the engine's VoiceWet and VoiceOut steps already are:<br>• **VOICE WET:** inputs ENGINE and REFERENCE, one output; MODE and LEVEL.<br>• **VOICE BLEND:** inputs DRY and WET, one output; MIX and MODE's dry.<br>One node with a send and a return cannot work: the graph refuses a cable from a node into itself, and refuses a return through ROOM as a cycle.<br>**The alignment comes from the graph,** by the rule the mixer already uses (RD9): an input whose path never passes the resonator waits `late` samples. So do the controls of every node after the resonator, as now. | Yes |
+| 9 | **The wet and MIX:** the wet chosen (ENGINE or REFERENCE) and trimmed, then blended with the dry, the dry and the controls waiting for the resonator's latency | **Two utility nodes,** as the engine's VoiceWet and VoiceOut steps already are:<br>• **VOICE WET:** inputs ENGINE and REFERENCE, one output; MODE and LEVEL.<br>• **VOICE BLEND:** inputs DRY and WET, one output; MIX and MODE's dry.<br>One node with a send and a return cannot work: the graph refuses a cable from a node into itself, and refuses a return through ROOM as a cycle.<br>**The alignment comes from the graph,** by the rule the mixer already uses (RD9): an input whose path never passes the resonator waits `late` samples. So do the controls of every node after the resonator, as now. | **Yes (measured)** |
 | 10 | **ROOM's place:** the voice crosses from its wet to REVERB OUT | Cables: VOICE WET → FILTER → DELAY → REVERB → VOICE BLEND's WET. A patch without ROOM cables VOICE WET → VOICE BLEND. ROOM's switch becomes its true bypass (D3). FILTER → DELAY → REVERB become cables (Q4). | **No, by rounding, with ROOM on:** VOICE BLEND hears REVERB OUT itself, where the voice computes `v + 1 · (r − v)`. The 20 ms switch then fades in ROOM rather than in VOICE (Q4). |
 | 11 | **VOICE OUT → MIXER IN 1** and **MIX OUT → MASTER IN**, both normals | Cables | Yes |
 | 12 | **LEVEL**, aligned with the voice | MASTER's (D4). The timing contract stays until the owner decides on the evidence D4 asks for. | Yes, unchanged |
@@ -114,7 +113,8 @@ The new ports are DISSOLVE B's IN and OUT, REFERENCE's IN and OUT, VOICE WET's E
 ## 6. Qualification
 
 - **RT-01 under D7:** the reconstruction is rendered against the oracle, which is kept with its failures.
-  - **Expected (inferred):** exact wherever LOOP is not playing, ROOM is off and DISSOLVE is not instead. Rounding-level differences elsewhere (§1 #2, #6 and #10).
+  - **Expected:** exact wherever LOOP is not playing, ROOM is off and DISSOLVE is not instead, while every port's signal stays within sanitize's ±4. Rounding-level differences elsewhere (§1 #2, #6 and #10). The forms are measured (§10); the renders decide.
+  - **Certain, as for the selector: the source swap.** A5's swap to LOCAL and back crossfades in 30 ms at VOICE IN (A2). In the reconstruction the source enters at more than one input (LOOP IN and KORUPT IN), each a cable on RD10's 5 ms fades (Q7). The swap digest's transient changes with it, and needs the same R3 re-baseline, proposed with the evidence.
   - **Certain, not conditional, if DISSOLVE's selector goes (Q2):** RT-01's moving configuration (`kMoves`) and LI-01's switching cases change their transients. A move of DISSOLVE's place becomes several cable edits on RD10's 5 ms fades, where the selector moved smoothed weights. Those digests then need an R3 re-baseline, proposed with the evidence.
   - **Each difference is quantified:** its peak and its level against the signal, separated from gain, timing, transient and spectral differences, through the resonator and ROOM.
   - **The renders:** level-matched, where musically relevant.
@@ -222,3 +222,28 @@ These are controls, not signals. A panel knob sets parameters of several modules
   - D2's and D4's comparisons, about half a day;
   - qualification time: A47's re-registration and run (30 to 90 minutes, §14.4 of ROUTING.md), sealing the candidate, and RT-13 on the audio interface with the owner.
 - **The UI requirements milestone, December 24, stays in view.** Any further regression is reported when it is found.
+
+## 10. The forms grid (A51, D7's first step)
+
+**What was measured.** VOICE's arithmetic today against the forms this plan gives it, for rows 1, 2, 3, 4, 6 and 9 of §1, ROOM off.
+- **The harness:** [evidence/A51-forms-grid.cpp](evidence/A51-forms-grid.cpp). Each old form is written as `Engine.h` writes it, statement for statement, so the compiler contracts the same expressions. A port is a float in memory, read back through the engine's `sanitize`.
+- **The build:** as the tests are, `-O3` with Apple clang's default contraction. One million samples per row, seed 51.
+- **The output:** [evidence/A51-forms-grid.txt](evidence/A51-forms-grid.txt).
+- **Its limit:** it measures the expressions, not the engine. The renders against RT-01's oracle decide (§6).
+
+| Row | Old against new | Samples that differ | Peak |
+|---|---|---|---|
+| 1 | VOICE IN, RADIO at 1 and LOCAL at 0, against RADIO's port read by the next input | 0 | 0 |
+| 2 | LOOP's place against LOOP OUT summed at the next input | 20.0 % | 1.19e-7 (1 ULP at 1.0) |
+| 3 | KORUPT, `x + e(y − x)`, at `e` = 1 and fading, against MIXED in the same form | 0 | 0 |
+| 3′ | The same at `e` = 1, against MIXED as `y` itself (today's cable output, without A31's trim) | 9.6 % | 5.96e-8 |
+| 4 | DISSOLVE before (`m` = 1) and half (`m` = 0.5) | 0 | 0 |
+| 6 | DISSOLVE instead, through `m` = 1's form, against the grains themselves | 8.1 % | 1.19e-7 |
+| 9 | The wet and MIX, against VOICE WET then VOICE BLEND; modes and MIX random, and ENGINE alone | 0 | 0 |
+
+**What follows:**
+- **Rows 1, 3, 4 and 9 hold exactly,** as inferred. They depend on two conditions, which the engine's tests carry:
+  - **KORUPT's MIXED keeps `in + e(y − in)` at every `e`, 1 included.** Row 3′ shows why. The new form changes a cabled MIXED by rounding at `e` = 1; its gain already changes by Q5.
+  - **Every port's signal stays within `sanitize`'s ±4.** Where the voice passed a value unclamped, a port clamps it.
+- **Rows 2 and 6 differ by rounding,** as inferred: one ULP at peak, in 20 % and 8 % of samples. D7 quantifies what that becomes through the resonator and ROOM.
+- **Row 10, ROOM on, was not run.** Its arithmetic is row 3′'s (`v + 1 · (r − v)` against `r`), so it is expected to differ by rounding in the same way.
