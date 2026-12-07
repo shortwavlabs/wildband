@@ -1160,9 +1160,15 @@ private:
         loopT = c.loopVoice == 0 ? 0.0f : 1.0f;
         for (int i = 0; i < 2 * kNumChannels; ++i) mixT[i] = clamp01 (c.mx[(size_t) i]);
         for (int ch = 0; ch < kNumChannels; ++ch) muteT[ch] = c.mx[(size_t) (kMixMute1 + ch)] >= 0.5f ? 0.0f : 1.0f;
-        {      // RD9, for the plan in use; a channel with nothing in it keeps its own, so that its line plays out exactly (A26)
+        {      // RD9, for the plan in use; a channel with nothing in it keeps its own, so that its line plays out exactly (A26).
+               // One whose line is empty (never filled, or drained: `drain` at 0) takes its new class at once, having nothing to cross from (A35)
             const auto a = alignedChannels (live);
-            for (int ch = 0; ch < kNumChannels; ++ch) if (ch == 0 || live.source[kMixerIn1 + ch - kFirstInput][0] >= 0) alignT[ch] = a[(size_t) ch] ? 1.0f : 0.0f;
+            for (int ch = 0; ch < kNumChannels; ++ch)
+                if (ch == 0 || live.source[kMixerIn1 + ch - kFirstInput][0] >= 0)
+                {
+                    alignT[ch] = a[(size_t) ch] ? 1.0f : 0.0f;
+                    if (ch > 0 && drain[ch] == 0) alignW[ch] = alignT[ch];
+                }
         }
         // a suspended place is out of the voice (A9), already faded by RD10; back, its module fades in again from nothing
         if (live.placeOff[kPlaceKorupt]) { koruptInVoice = false; koruptW = 0.0f; }
