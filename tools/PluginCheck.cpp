@@ -221,6 +221,8 @@ void legacyState (juce::AudioPluginFormatManager& fm, const juce::String& format
     for (auto* m : q->getParameters()) if (m->getName (16) == "MODEL") check (m->getValue() == 0.5f, "RP-12 the state carries the model (" + juce::String (m->getValue(), 2) + ")");
 }
 
+std::unique_ptr<juce::XmlElement> stateOf (const juce::String& format, const juce::MemoryBlock& hosted);
+juce::MemoryBlock withState (const juce::String& format, const juce::MemoryBlock& hosted, const juce::XmlElement& x);
 void exercise (juce::AudioPluginFormatManager& fm, const juce::String& format, const juce::String& id)
 {
     std::printf ("%s\n", format.toRawUTF8());
@@ -411,10 +413,45 @@ void exercise (juce::AudioPluginFormatManager& fm, const juce::String& format, c
         for (int i = 0; i < 11 + wildband::kNumSpaceParams && i < p->getParameters().size(); ++i) same = same && std::abs (other->getParameters()[i]->getValue() - p->getParameters()[i]->getValue()) < 1.0e-4f;
         check (same, "state restores every parameter in a second instance");
     }
-    // (the hosting layer wraps the plugin's own XML in each format's container - a VST3 state block, an AU class-info
-    // plist - so only its size and its round trip are checked here)
-    check (state.getSize() < 2048, "state as the host stores it is " + juce::String ((int) state.getSize()) + " bytes (settings only; no audio could fit)");
     p->releaseResources();
+    // PA-06's "no audio in the state", by its property (docs/p2/ROUTING.md, A43; it was a bound of 2048 bytes, which the
+    // settings outgrew): the state as the host stores it - the plug-in's XML in each format's container - is byte for byte
+    // the same before and after 3 s played with CC 60, mapped to LOOP's capture, pressed twice (RT-15's sequence). LP-13 searches
+    // the captured frames themselves in the plug-in's own state (StateCheck).
+    auto q = load (fm, format, id, 48000.0, 512);
+    if (q == nullptr) { check (false, "PA-06 a second instance loads"); return; }
+    juce::MemoryBlock s0, before, after;
+    q->getStateInformation (s0);
+    auto x = stateOf (format, s0);
+    if (x != nullptr)
+    {
+        wildband::Graph g = wildband::Graph::defaultPatch();      // LOCAL into the resonator: sound without the station
+        g.disconnect (wildband::kRadioAudioOut, wildband::kResAudioIn);
+        g.connect (wildband::kLocalAudioOut, wildband::kResAudioIn);
+        x->setAttribute ("patch", juce::String (savePatch (g, true)));
+        x->setAttribute ("midiTargets", "c60=loop.capture");
+        const auto in = withState (format, s0, *x);
+        q->setStateInformation (in.getData(), (int) in.getSize());
+    }
+    q->prepareToPlay (48000.0, 512);
+    q->getStateInformation (before);
+    juce::AudioBuffer<float> buffer (2, 512);
+    juce::MidiBuffer midi;
+    float peak = 0;
+    for (int b = 0; b < (int) std::ceil (3.0 * 48000.0 / 512); ++b)
+    {
+        buffer.clear();
+        midi.clear();
+        if (b == 23 || b == 117) midi.addEvent (juce::MidiMessage::controllerEvent (1, 60, 127), 0);
+        if (b == 24 || b == 118) midi.addEvent (juce::MidiMessage::controllerEvent (1, 60, 0), 0);
+        q->processBlock (buffer, midi);
+        peak = std::max (peak, buffer.getMagnitude (0, 512));
+    }
+    q->getStateInformation (after);
+    q->releaseResources();
+    check (x != nullptr && peak > 1.0e-3f && before == after,
+           "PA-06 state as the host stores it is " + juce::String ((int) after.getSize()) + " bytes, byte for byte the same before and after 3 s played (peak "
+               + juce::String (peak, 3) + "; the bytes " + (before == after ? "the same" : "differ") + ") with LOCAL into the resonator and CC 60, LOOP's capture, pressed twice (RT-15's sequence): no audio in it (A43)");
 }
 // ---- receiver lifecycle, counted at the server ----------------------------------------------------------------------
 juce::File serverLog;
