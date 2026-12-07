@@ -104,6 +104,8 @@ RECEIVE, LEARN, PANIC, MIC's enable and permission, KORUPT on/off, its choices a
 
 ## Planned: DRIFT A and DRIFT B (essential; not implemented; *proposed names and contract*, for the control-contract review)
 
+**The owner's increment (2026-12-07), which supersedes the outputs below:** two independent generators, A and B; three simultaneous patchable outputs, A, B and C, where C is the normalized sum of A and B; one sample-and-hold utility; no dedicated clock or sequencer. The per-generator outputs in the table (`random_out`, `mixed_out`, `out`, `activity_out`) were a proposal; which of them survive beside A, B and C, and the final IDs, are registered with DRIFT's tests. What "normalized" means for C is registered there too.
+
 Two instances of one implementation, derived from Tapestry's Drift; nothing shared between them. `X` is `a` or `b`. Final IDs are given when the module is built, and never renamed after. The existing DRIFT knob (`drift`, `resonator.drift_cv_in`) is another thing; the name clash is for that review.
 
 | Port | Direction, type | Meaning |
@@ -117,6 +119,16 @@ Two instances of one implementation, derived from Tapestry's Drift; nothing shar
 | `drift_X.reseed_in` | in, trigger | A new trajectory, rate limited *(proposed; the source has none)* |
 
 Open: bipolar outputs need the CV type to carry sign (today's is unipolar, 0 to 1); which rate it is evaluated at; one generator modulating the other, and itself only through a delayed, bounded path; how a seed is saved so that a session comes back as it was; what reset, PANIC and an offline bounce do to the trajectory. Parameters (SPEED, RANGE, OFFSET, MIX, per instance): ranges and laws after the Vult audit. Excluded: nothing of it reaches RECEIVE, permissions or the output protections.
+
+## Planned: the sample-and-hold (S&H; the owner's, 2026-12-07; not implemented, names proposed)
+
+| Port | Direction, type | Meaning |
+|---|---|---|
+| SIGNAL IN | in, CV *(type open)* | What is sampled: any CV output, DRIFT's A, B and C among them |
+| TRIGGER IN | in, trigger *(type open)* | When it samples. It must accept HITS (`radio.activity_out`, `room.activity_out`), which are CV outputs today |
+| HOLD OUT | out, CV | The value held since the last trigger |
+
+Open: the patch field has no trigger type (`space.clear_in` and `drift_X.reseed_in` wait for it too), so a HITS cable into TRIGGER IN needs either that type or a detection on the input, as STRIKE's (a rise through 0.35 after falling below 0.2, at least 80 ms apart); which, and the S&H's IDs, are registered with its tests ([ARCHITECTURE-AUDIT.md](p2/ARCHITECTURE-AUDIT.md)). Whether SIGNAL IN also takes audio is open.
 
 ## Planned: GLUE (owner-approved, 2026-12-03; built with the mixer; *proposed IDs*, final when built)
 
