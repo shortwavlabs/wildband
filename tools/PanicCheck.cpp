@@ -455,7 +455,8 @@ void loopPanic (bool capturing, bool midi)
     const int64_t from = h.begun.load() * h.n;
     for (const int note : { 48, 60, 72 }) { h.send (juce::MidiMessage::noteOn (1, note, (juce::uint8) 100)); pump (0.05); h.send (juce::MidiMessage::noteOff (1, note)); }
     for (const int cc : { 1, 7, 64, 74 }) h.send (juce::MidiMessage::controllerEvent (1, cc, 127));
-    for (auto* q : h.p.getParameters()) if (q->getName (16) != "MODEL") q->setValueNotifyingHost (q->getName (16) == "TUNE" ? 0.62f : 0.8f);
+    for (auto* q : h.p.getParameters())      // every parameter but MODEL; the mixer's MUTEs to off, so that PLAY below is heard (P2)
+        if (q->getName (16) != "MODEL") q->setValueNotifyingHost (q->getName (16) == "TUNE" ? 0.62f : q->getName (16).startsWith ("MIXER MUTE") ? 0.0f : 0.8f);
     pump (0.3);
     h.hostCycle();
     pump (0.3);
@@ -522,7 +523,7 @@ void nothingRearms()
     step ("notes", [&] { for (const int note : { 48, 60, 72 }) { h.send (juce::MidiMessage::noteOn (1, note, (juce::uint8) 100)); pump (0.05); h.send (juce::MidiMessage::noteOff (1, note)); } });
     step ("controllers 1, 7, 64, 74 and 120", [&] { for (const int cc : { 1, 7, 64, 74, 120 }) h.send (juce::MidiMessage::controllerEvent (1, cc, 127)); });
     step ("automation of the ten knobs (TUNE across a station) and MODEL", [&]
-          { for (auto* q : h.p.getParameters()) if (q->getName (16) != "MODEL") q->setValueNotifyingHost (q->getName (16) == "TUNE" ? 0.62f : 0.8f);
+          { for (auto* q : h.p.getParameters()) if (q->getName (16) != "MODEL") q->setValueNotifyingHost (q->getName (16) == "TUNE" ? 0.62f : q->getName (16).startsWith ("MIXER MUTE") ? 0.0f : 0.8f);
             h.model (2); });
     step ("the same state restored", [&] { h.p.setStateInformation (same.getData(), (int) same.getSize()); });
     step ("the host's release, prepare and reset", [&] { h.hostCycle(); });

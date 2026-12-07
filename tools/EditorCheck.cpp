@@ -127,7 +127,7 @@ int main (int argc, char** argv)
 
     // ---- UI-01: size, every control there, nothing on top of anything, and rendered
     std::printf ("UI-01 the interface\n");
-    check (e->getWidth() == 980 && e->getHeight() == 1014, "the editor is " + juce::String (e->getWidth()) + " x " + juce::String (e->getHeight()) + " (980 x 1014, the standalone's, with LOOP's editor: LE-D1)");
+    check (e->getWidth() == 980 && e->getHeight() == 1098, "the editor is " + juce::String (e->getWidth()) + " x " + juce::String (e->getHeight()) + " (980 x 1098, the standalone's, with LOOP's editor and the mixer: LE-D1, P2)");
     std::vector<std::pair<juce::String, juce::Component*>> controls = {
         { "title", &e->title }, { "status", &e->status }, { "MODEL", &e->models }, { "PANIC", &e->panicButton }, { "LOCAL", &e->localButton }, { "DISSOLVE", &e->places }, { "FEEDBACK mode", &e->feedbackModes },
         { "DRIFT mode", &e->driftModes }, { "<", &e->nav[0] }, { "dial", &e->dialView }, { ">", &e->nav[1] }, { "RECEIVE", &e->receive }, { "RECEIVE LEARN", &e->receiveLearn },
@@ -147,6 +147,10 @@ int main (int argc, char** argv)
     for (int a = 0; a < kNumLoopActions; ++a) controls.push_back ({ juce::String ("LOOP ") + loopActionNames[a], &e->loop.actions[(size_t) a] });
     for (int i = 0; i < kNumLoopParams; ++i) { controls.push_back ({ juce::String ("LOOP ") + loopParamNames[i] + " knob", &e->loop.knobs[(size_t) i] }); controls.push_back ({ juce::String ("LOOP ") + loopParamNames[i] + " name", &e->loop.names[(size_t) i] }); }
     controls.push_back ({ "LOOP status", &e->loop.status });
+    controls.push_back ({ "LOOP IN VOICE", &e->loop.inVoice });
+    controls.push_back ({ "mixer section", &e->mixer });      // P2 (docs/p2/ROUTING.md, section 5): four channels' LEVEL, PAN and MUTE
+    for (int i = 0; i < 2 * kNumChannels; ++i) { controls.push_back ({ juce::String ("mixer ") + mixerParamNames[i] + " knob", &e->mixer.knobs[(size_t) i] }); controls.push_back ({ juce::String ("mixer ") + mixerParamNames[i] + " name", &e->mixer.names[(size_t) i] }); }
+    for (int ch = 0; ch < kNumChannels; ++ch) controls.push_back ({ juce::String ("mixer ") + mixerParamNames[kMixMute1 + ch], &e->mixer.mutes[(size_t) ch] });
     auto area = [&] (juce::Component* c) { return e->getLocalArea (c->getParentComponent(), c->getBounds()); };     // in the editor's coordinates
     int missing = 0, outside = 0, overlaps = 0;
     juce::String which;

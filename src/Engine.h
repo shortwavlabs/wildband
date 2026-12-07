@@ -254,6 +254,15 @@ inline std::array<float, kNumLoopParams> loopDefaults() noexcept { std::array<fl
 enum LoopAction : int { kLoopCapture, kLoopPlay, kLoopMark, kLoopNext, kLoopClear, kNumLoopActions };
 inline constexpr const char* loopActionNames[kNumLoopActions] = { "CAPTURE", "PLAY", "MARK", "NEXT", "CLEAR" };
 inline constexpr const char* loopActionIds[kNumLoopActions] = { "loop.capture", "loop.play", "loop.mark", "loop.next", "loop.clear" };      // MIDI targets, saved by name (LI-08)
+/** The mixer (docs/p2/ROUTING.md, section 5): each channel's LEVEL, PAN and MUTE, host parameters after LOOP's (RT-11,
+    version hint 6), MIDI-learnable, saved by name. MUTE is a switch, on from 0.5. Their order is fixed. */
+enum MixerParam : int { kMixLevel1, kMixLevel2, kMixLevel3, kMixLevel4, kMixPan1, kMixPan2, kMixPan3, kMixPan4, kMixMute1, kMixMute2, kMixMute3, kMixMute4, kNumMixerParams };
+constexpr int kNumChannels = 4;
+inline constexpr const char* mixerParamIds[kNumMixerParams] = { "mixer.level_1", "mixer.level_2", "mixer.level_3", "mixer.level_4", "mixer.pan_1", "mixer.pan_2", "mixer.pan_3",
+                                                                "mixer.pan_4", "mixer.mute_1", "mixer.mute_2", "mixer.mute_3", "mixer.mute_4" };
+inline constexpr const char* mixerParamNames[kNumMixerParams] = { "LEVEL 1", "LEVEL 2", "LEVEL 3", "LEVEL 4", "PAN 1", "PAN 2", "PAN 3", "PAN 4", "MUTE 1", "MUTE 2", "MUTE 3", "MUTE 4" };   // hosts show "MIXER " + these
+inline constexpr float mixerParamDefaults[kNumMixerParams] = { 0.75f, 0.75f, 0.75f, 0.75f, 0.5f, 0.5f, 0.5f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f };      // unity, centre, on (MX-01)
+inline std::array<float, kNumMixerParams> mixerDefaults() noexcept { std::array<float, kNumMixerParams> a {}; for (int i = 0; i < kNumMixerParams; ++i) a[(size_t) i] = mixerParamDefaults[i]; return a; }
 
 struct Controls
 {
@@ -290,6 +299,7 @@ struct Controls
     // changes with every press, applied at the next control tick (one of each per tick at most), never saved
     std::array<float, kNumLoopParams> lp = loopDefaults();
     std::array<int, kNumLoopActions> la {};
+    std::array<float, kNumMixerParams> mx = mixerDefaults();      // the mixer (section 5): LEVEL, PAN, MUTE (on from 0.5)
     RoutingPlan plan = RoutingPlan::fromGraph (Graph::defaultPatch());
 };
 
@@ -348,6 +358,7 @@ public:
         reset();
         staticMuted = true;
         micHeld = true;          // MIC stays off until its control has been seen off and then on again (A18)
+        for (auto& m : meterChannel) m = 0.0f;      // MX-04
         loop.panic();      // LOOP: exact silence, the loop kept, STOPPED until PLAY (IR8); reset() leaves it as it is (LD8)
         loopRuns = false;
     }
@@ -439,6 +450,12 @@ public:
             peak = 0.0f;
         }
         meterRadioLevel = radioLevel(); meterRadioActivity = radioActivity(); meterOut = peak; meterStatic = staticGain;
+        const float fall = std::exp (-(float) n / (0.3f * (float) fs));
+        for (int ch = 0; ch < kNumChannels; ++ch)
+        {
+            meterChannel[(size_t) ch] = std::max (bad ? 0.0f : chanPeak[ch], fall * meterChannel[(size_t) ch].load (std::memory_order_relaxed));
+            chanPeak[ch] = 0.0f;
+        }
         const loop::State ls = loop.state();
         loopState = (int) ls; loopSeconds = (float) ((double) loop.capturedFrames() / fs);
         loopSplice = loop.splices().current() + 1; loopSplices = loop.splices().count();
@@ -502,6 +519,9 @@ public:
         return false;
     }
     std::atomic<float> meterRadioLevel { 0 }, meterRadioActivity { 0 }, meterOut { 0 }, meterStatic { 0 };
+    /** The mixer's meters (MX-04): each channel's peak after LEVEL, PAN and MUTE, held per block and decaying (20 dB in
+        about 0.7 s); PANIC clears them */
+    std::array<std::atomic<float>, kNumChannels> meterChannel {};
 
 private:
     static constexpr double kRefDelaySeconds = 0.33;
@@ -811,14 +831,23 @@ private:
         if (output == kFilterAudioOut) roomSection.filter (l, r); else if (output == kDelayAudioOut) roomSection.delay (l, r); else roomSection.reverb (l, r);
         put (output, l, r);
     }
-    /** The mixer: channel 1, the voice by its normal, and what is in the other three, added (MX: their laws next). A channel
-        with nothing in it adds nothing (it is skipped) */
+    /** The mixer (section 5): channel 1, the voice by its normal, and what is in the other three, each through LEVEL
+        ((x / 0.75)²), PAN (a balance) and MUTE, then added. A channel with nothing in it adds nothing (it is skipped). At
+        their defaults every gain is exactly 1, so channel 1 passes the voice bit for bit (MX-01, RT-01) */
+    void channel (int ch, float& l, float& r) noexcept
+    {
+        const float x = mixNow[ch] / 0.75f, g = x * x * muteW[ch], p = mixNow[kNumChannels + ch];
+        l *= g * std::min (1.0f, 2.0f * (1.0f - p));
+        r *= g * std::min (1.0f, 2.0f * p);
+        chanPeak[ch] = std::max (chanPeak[ch], std::max (std::abs (l), std::abs (r)));
+    }
     void mixer (Frame& f) noexcept
     {
         float l, r;
         read (kMixerIn1, wire.outL, wire.outR, l, r);
+        channel (0, l, r);
         for (int in = kMixerIn2; in <= kMixerIn4; ++in)
-            if (live.source[in - kFirstInput][0] >= 0) { float a, b; read (in, 0.0f, 0.0f, a, b); l += a; r += b; }
+            if (live.source[in - kFirstInput][0] >= 0) { float a, b; read (in, 0.0f, 0.0f, a, b); channel (in - kMixerIn1, a, b); l += a; r += b; }
         f.l = l; f.r = r;
         put (kMixerMixOut, l, r);
     }
@@ -1061,6 +1090,8 @@ private:
             loopRuns = loop.capturing() || loop.sounding();
         }
         loopT = c.loopVoice == 0 ? 0.0f : 1.0f;
+        for (int i = 0; i < 2 * kNumChannels; ++i) mixT[i] = clamp01 (c.mx[(size_t) i]);
+        for (int ch = 0; ch < kNumChannels; ++ch) muteT[ch] = c.mx[(size_t) (kMixMute1 + ch)] >= 0.5f ? 0.0f : 1.0f;
         // a suspended place is out of the voice (A9), already faded by RD10; back, its module fades in again from nothing
         if (live.placeOff[kPlaceKorupt]) { koruptInVoice = false; koruptW = 0.0f; }
         if (live.placeOff[kPlaceRoom]) { spaceInVoice = false; spaceW = 0.0f; }
@@ -1163,6 +1194,8 @@ private:
             for (int pl = 0; pl < kNumPlaces; ++pl) if (placeG[pl] != placeGT[pl]) { glide (placeG[pl], placeGT[pl]); gating = true; }
         }
         for (int i = 0; i < kNumParams; ++i) pc[i] += aParam * (pt[i] - pc[i]);
+        for (int i = 0; i < 2 * kNumChannels; ++i) mixNow[i] += aParam * (mixT[i] - mixNow[i]);      // LEVEL and PAN, 15 ms
+        for (int ch = 0; ch < kNumChannels; ++ch) glide (muteW[ch], muteT[ch]);      // MUTE, 5 ms (none once there)
         for (int m = 0; m < 3; ++m) modeW[m] += aMode * (modeT[m] - modeW[m]);
         for (int m = 0; m < kFirstCvOut; ++m) srcW[m] += aMode * (srcT[m] - srcW[m]);
         detune += aParam * (detuneT - detune);
@@ -1182,6 +1215,7 @@ private:
         for (int m = 0; m < kFirstCvOut; ++m) srcW[m] = srcT[m];
         for (int m = 0; m < 3; ++m) modeW[m] = modeT[m];
         for (int m = 1; m < 5; ++m) voiceW[m] = voiceT[m];
+        std::copy (mixT, mixT + 2 * kNumChannels, mixNow); std::copy (muteT, muteT + kNumChannels, muteW);
         detune = detuneT; damp = dampT; excite = exciteT;
         dissolveNow = dissolveP;
         stagingW = stagingT;
@@ -1198,6 +1232,7 @@ private:
     std::array<std::vector<float>, 2> refDelay;
     std::array<float, 2> svfA {}, svfB {}, refLp {};
     float pc[kNumParams] = {}, pt[kNumParams] = {}, modeW[3] = {}, modeT[3] = {};
+    float mixNow[2 * kNumChannels] = {}, mixT[2 * kNumChannels] = {}, muteW[kNumChannels] = {}, muteT[kNumChannels] = {}, chanPeak[kNumChannels] = {};      // the mixer
     float detune = 0, detuneT = 0, damp = 0.5f, dampT = 0.5f;
     float excite = 0, exciteT = 0, rootHz = 110;
     float ringPhase = 0, refLfo = 0, rFast = 0, rSlow = 0;

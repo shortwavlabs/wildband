@@ -375,6 +375,13 @@ int main (int argc, char** argv)
                 for (int q = 0; q < kNumLoopParams; ++q) wrong += ! juce::exactlyEqual (i.loopKnobs[(size_t) q].load(), loopParamDefaults[q]) || std::abs (m.loop.knobs[(size_t) q].getValue() - loopParamDefaults[q]) > 1.0e-6;
                 check (wrong == 0 && i.engine.loopState.load() == (int) loop::State::empty, who + "LI-06 LOOP's five at their defaults, as its panel shows, and LOOP EMPTY (" + juce::String (wrong) + " wrong)");
             }
+            {   // RT-11 (docs/p2/ROUTING.md): settings from before the mixer open with its twelve at their defaults and IN VOICE on
+                int wrong = i.loopVoice.load() != 1 || ! m.loop.inVoice.getToggleState();
+                for (int q = 0; q < kNumMixerParams; ++q) wrong += ! juce::exactlyEqual (i.mixer[(size_t) q].load(), mixerParamDefaults[q]);
+                for (int q = 0; q < 2 * kNumChannels; ++q) wrong += std::abs (m.mixer.knobs[(size_t) q].getValue() - mixerParamDefaults[q]) > 1.0e-6;
+                for (int q = 0; q < kNumChannels; ++q) wrong += m.mixer.mutes[(size_t) q].getToggleState();
+                check (wrong == 0, who + "RT-11 the mixer's twelve at their defaults and IN VOICE on, as the panels show (" + juce::String (wrong) + " wrong)");
+            }
             {   // cross-format: the standalone plays the engine's own samples, with the centre, the loop and STRIKE's response that are played, whatever a LAB had saved
                 auto& instrument = m.instrument;
                 instrument.prepareForHost (48000.0, 256);
@@ -469,6 +476,19 @@ int main (int argc, char** argv)
                     check (frames > 20000 && in.engine.loopState.load() == (int) loop::State::playing && m.loop.status.getText().startsWith ("PLAYING"),
                            "LP-13 the panel's CAPTURE, twice: " + juce::String ((int) frames) + " frames captured, PLAYING, as its status shows (\"" + m.loop.status.getText() + "\")");
                 }
+                {   // RT-11: the mixer's LEVEL 2 and MUTE 3 operated, a controller on PAN 4, IN VOICE off
+                    const bool was = m.settingsDirty;
+                    m.settingsDirty = false;
+                    m.mixer.knobs[kMixLevel2].setValue (0.4, juce::sendNotificationSync);
+                    m.mixer.mutes[2].setToggleState (true, juce::dontSendNotification);
+                    m.mixer.onMute (2);
+                    m.loop.inVoice.setToggleState (false, juce::dontSendNotification);
+                    m.loop.inVoice.onClick();
+                    m.instrument.ccMap[48] = (int8_t) (Instrument::kMixerTarget + kMixPan4);
+                    check (m.settingsDirty && juce::exactlyEqual (m.instrument.mixer[kMixLevel2].load(), 0.4f) && juce::exactlyEqual (m.instrument.mixer[kMixMute3].load(), 1.0f) && m.instrument.loopVoice.load() == 0,
+                           "RT-11 the mixer's LEVEL and MUTE and LOOP's IN VOICE act on the instrument and mark the settings for saving");
+                    m.settingsDirty = m.settingsDirty || was;
+                }
                 check (m.settingsDirty && m.instrument.koruptOn.load() == 1 && juce::exactlyEqual (m.instrument.korupt[kKoruptRate].load(), 0.9f) && m.instrument.koruptChoices[kKoruptOscProgram].load() == 3
                        && m.instrument.koruptChoices[kKoruptMode].load() == 1 && m.instrument.koruptOriginal.load(), "KR-07 KORUPT's switch, knobs and choices act on the instrument and mark the settings for saving; VINTAGE acts");
                 const_cast<bool&> (m.transient) = false;
@@ -480,6 +500,8 @@ int main (int argc, char** argv)
                        "KR-07, KR-09 the settings name KORUPT, its knobs and their controllers by ID, and its choices; KR-08 nothing names the original (VINTAGE)");
                 check (saved.contains ("name=\"paramloop.speed\" val=\"0.75\"") && saved.contains ("name=\"ccloop.scan\" val=\"46\"") && saved.contains ("name=\"ccloop.capture\" val=\"47\"")
                        && saved.contains ("name=\"noteloop.play\" val=\"73\""), "LI-06, LI-08 the settings name LOOP's knobs, their controllers and its actions' controllers and notes by ID");
+                check (saved.contains ("name=\"parammixer.level_2\" val=\"0.4") && saved.contains ("name=\"parammixer.mute_3\" val=\"1") && saved.contains ("name=\"ccmixer.pan_4\" val=\"48\"")
+                       && saved.contains ("name=\"loop.voice\" val=\"0\""), "RT-11 the settings name the mixer's twelve and their controllers by ID, and LOOP's IN VOICE");
                 juce::MemoryBlock bytes;
                 path.loadFileAsData (bytes);
                 const auto* data = static_cast<const char*> (bytes.getData());
@@ -502,6 +524,10 @@ int main (int argc, char** argv)
                        && m.instrument.ccMap[47].load() == Instrument::kLoopActionTarget + kLoopCapture && m.instrument.noteMap[73].load() == Instrument::kLoopActionTarget + kLoopPlay
                        && m.instrument.engine.loopState.load() == (int) loop::State::empty,
                        "LI-06, LI-08 and LOOP's SPEED, CC 46 on SCAN, CC 47 on CAPTURE and note 73 on PLAY are there again; the loop is not (EMPTY)");
+            if (round == 1)
+                check (juce::exactlyEqual (m.instrument.mixer[kMixLevel2].load(), 0.4f) && std::abs (m.mixer.knobs[kMixLevel2].getValue() - 0.4) < 1.0e-6 && juce::exactlyEqual (m.instrument.mixer[kMixMute3].load(), 1.0f)
+                       && m.mixer.mutes[2].getToggleState() && m.instrument.ccMap[48].load() == Instrument::kMixerTarget + kMixPan4 && m.instrument.loopVoice.load() == 0 && ! m.loop.inVoice.getToggleState(),
+                       "RT-11 and the mixer's LEVEL 2 at 0.4, MUTE 3 on, CC 48 on PAN 4 and IN VOICE off are there again, as the panels show");
         }
         path.deleteFile();
     }
@@ -509,7 +535,8 @@ int main (int argc, char** argv)
         juce::String text = empty.replace ("<PROPERTIES/>", "<PROPERTIES>\n</PROPERTIES>");
         for (const auto& [key, value] : { std::pair<const char*, const char*> { "korupt", "2" }, { "paramkorupt.level", "-3" }, { "paramkorupt.rate", "nan" }, { "korupt.oscProgram", "8" },
                                           { "korupt.oscRoot", "01" }, { "korupt.subProgram", "x" }, { "korupt.mode", "-1" }, { "cckorupt.rate", "120" }, { "cckorupt.sub", "7" },
-                                          { "paramloop.level", "-3" }, { "paramloop.speed", "nan" }, { "ccloop.capture", "120" }, { "ccloop.play", "07" }, { "noteloop.level", "60" }, { "noteloop.mark", "x" } })
+                                          { "paramloop.level", "-3" }, { "paramloop.speed", "nan" }, { "ccloop.capture", "120" }, { "ccloop.play", "07" }, { "noteloop.level", "60" }, { "noteloop.mark", "x" },
+                                          { "parammixer.level_1", "-3" }, { "parammixer.pan_2", "nan" }, { "parammixer.mute_1", "0.4" }, { "ccmixer.level_3", "07" }, { "loop.voice", "2" } })
             text = text.replace ("</PROPERTIES>", juce::String ("  <VALUE name=\"") + key + "\" val=\"" + value + "\"/>\n</PROPERTIES>");
         path.replaceWithText (text);
         {
@@ -523,7 +550,9 @@ int main (int argc, char** argv)
             for (int q = 0; q < 128; ++q) wrong += i.ccMap[(size_t) q].load() >= Instrument::kKoruptTarget;
             wrong += ! juce::exactlyEqual (i.loopKnobs[kLoopLevel].load(), 0.0f) || ! std::isfinite (i.loopKnobs[kLoopSpeed].load()) || i.loopKnobs[kLoopSpeed].load() < 0.0f || i.loopKnobs[kLoopSpeed].load() > 1.0f;
             for (int q = 0; q < 128; ++q) wrong += i.noteMap[(size_t) q].load() >= 0;
-            check (wrong == 0, "KR-07, LI-06, LI-08 nonsense settings (korupt 2, level -3, rate nan, choices 8, 01, x, -1, CC 120 on RATE and on CAPTURE, \"07\", a note on a LOOP knob, a name that is no ID): KORUPT off, inside 0..1, every choice the first, nothing mapped ("
+            wrong += ! juce::exactlyEqual (i.mixer[kMixLevel1].load(), 0.0f) || ! std::isfinite (i.mixer[kMixPan2].load()) || i.mixer[kMixPan2].load() < 0.0f || i.mixer[kMixPan2].load() > 1.0f
+                     || ! juce::exactlyEqual (i.mixer[kMixMute1].load(), 0.0f) || i.loopVoice.load() != 1;
+            check (wrong == 0, "KR-07, LI-06, LI-08, RT-11 nonsense settings (korupt 2, level -3, rate nan, choices 8, 01, x, -1, CC 120 on RATE and on CAPTURE, \"07\", a note on a LOOP knob, a name that is no ID): KORUPT off, inside 0..1, every choice the first, nothing mapped ("
                                    + juce::String (wrong) + " wrong)");
         }
         path.deleteFile();

@@ -1514,6 +1514,179 @@ static void accumulation (const Rt08Set& s)
     }
 }
 
+// ---- The mixer (MX, section 5). Channel 2 hears a cable; channel 1 is muted, so the mix is channel 2 alone, exactly (a
+// muted channel adds an exact zero). Controls given at the first block are where the engine starts (no glide).
+struct MixRender { std::array<Buf, 2> in, mix; float meter[kNumChannels] = {}; };
+static MixRender mixRender (int source, const std::array<float, kNumMixerParams>& mx, size_t n, const Buf& radioL, const Buf& radioR, const Buf& local)
+{
+    Engine e;
+    e.prepare (48000.0);
+    Controls c;
+    for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+    c.mx = mx;
+    Graph g = noControl();
+    if (source >= 0) g.connect (source, kMixerIn2);
+    c.plan = RoutingPlan::fromGraph (g);
+    MixRender r;
+    for (auto* b : { &r.in, &r.mix }) for (auto& x : *b) x.assign (n, 0.0f);
+    size_t k = 0;
+    e.eachSample = [&] (const Engine& en) { for (int sd = 0; sd < 2; ++sd) { r.in[(size_t) sd][k] = en.heard (kMixerIn2, sd); r.mix[(size_t) sd][k] = en.output (kMixerMixOut, sd); } ++k; };
+    Buf l (n), rr (n);
+    for (size_t i = 0; i < n; i += 64) e.process (&radioL[i], &radioR[i], &local[i], &l[i], &rr[i], (int) std::min<size_t> (64, n - i), c);
+    for (int ch = 0; ch < kNumChannels; ++ch) r.meter[ch] = e.meterChannel[(size_t) ch].load();
+    return r;
+}
+static void mixer()
+{
+    std::printf ("The mixer (MX, section 5)\n");
+    const size_t n = 9600;
+    Buf radioL (n), radioR (n), local (n), zero (n, 0.0f);
+    for (size_t i = 0; i < n; ++i)
+    {
+        const double t = (double) i / 48000.0;
+        radioL[i] = (float) (0.5 * std::sin (2.0 * 3.141592653589793 * 1000.0 * t)); radioR[i] = (float) (0.3 * std::sin (2.0 * 3.141592653589793 * 700.0 * t));
+        local[i] = (float) (0.4 * std::sin (2.0 * 3.141592653589793 * 330.0 * t));
+    }
+    // MX-01: at the defaults a channel passes its input bit for bit; an empty channel adds nothing (RT-01 the rest)
+    {
+        bool exact = true, heard = false;
+        for (const int ch : { 0, 1, 2, 3 })
+        {
+            Engine e;
+            e.prepare (48000.0);
+            Controls c;
+            for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+            Graph g = noControl();
+            g.connect (kRadioAudioOut, kMixerIn1 + ch);
+            c.plan = RoutingPlan::fromGraph (g);
+            if (ch > 0) c.mx[kMixMute1] = 1.0f;      // channel 1, the voice, muted: it adds an exact zero
+            e.eachSample = [&] (const Engine& en) {
+                for (int sd = 0; sd < 2; ++sd)
+                {
+                    const float x = en.heard (kMixerIn1 + ch, sd), y = en.output (kMixerMixOut, sd);
+                    exact = exact && y == x;
+                    heard = heard || std::abs (x) > 0.1f;
+                }
+            };
+            Buf l (n), r (n);
+            for (size_t i = 0; i < n; i += 64) e.process (&radioL[i], &radioR[i], &zero[i], &l[i], &r[i], 64, c);
+        }
+        check (exact && heard, "MX-01 each channel at LEVEL 0.75 and PAN 0.5 passes its input bit for bit (the others muted or empty)");
+    }
+    // MX-02: LEVEL's and PAN's laws, stereo (the radio) and mono (LOCAL), at 0, 0.25, 0.5, 0.75 and 1, within 0.01 dB; a
+    // gain of 0 gives exact zeros
+    {
+        double worst = 0;
+        int wrongZero = 0, measured = 0;
+        for (const int source : { (int) kRadioAudioOut, (int) kLocalAudioOut })
+            for (const float x : { 0.0f, 0.25f, 0.5f, 0.75f, 1.0f })
+                for (const float p : { 0.0f, 0.25f, 0.5f, 0.75f, 1.0f })
+                {
+                    auto mx = mixerDefaults();
+                    mx[kMixMute1] = 1.0f; mx[kMixLevel2] = x; mx[kMixPan2] = p;
+                    const auto r = mixRender (source, mx, 4800, radioL, radioR, local);
+                    const double g = (x / 0.75) * (x / 0.75), want[2] = { g * std::min (1.0, 2.0 * (1.0 - p)), g * std::min (1.0, 2.0 * p) };
+                    for (int sd = 0; sd < 2; ++sd)
+                        for (size_t i = 64; i < 4800; ++i)
+                        {
+                            const float in = r.in[(size_t) sd][i], out = r.mix[(size_t) sd][i];
+                            if (want[sd] == 0.0) { wrongZero += out != 0.0f; continue; }
+                            if (std::abs (in) < 1.0e-3f) continue;
+                            worst = std::max (worst, std::abs (20.0 * std::log10 (std::abs ((double) out / in)) - 20.0 * std::log10 (want[sd])));
+                            ++measured;
+                        }
+                }
+        check (worst <= 0.01 && wrongZero == 0 && measured > 0, "MX-02 LEVEL (x / 0.75)^2 and PAN's balance, stereo and mono, 0 to 1: worst " + std::to_string (worst).substr (0, 7)
+                                                                + " dB from section 5 (" + std::to_string (measured) + " samples), " + std::to_string (wrongZero) + " not exactly 0 where the gain is");
+    }
+    // MX-04: a known peak reads within 0.1 dB (0.5 from the radio's 1 kHz, every 48th sample at 48 kHz; at LEVEL 1, x 16/9),
+    // and PANIC clears the meters at once
+    {
+        bool known = true;
+        for (const float x : { 0.75f, 1.0f })
+        {
+            auto mx = mixerDefaults();
+            mx[kMixMute1] = 1.0f; mx[kMixLevel2] = x;
+            const auto r = mixRender (kRadioAudioOut, mx, 4800, radioL, radioL, local);
+            const double want = 0.5 * (x / 0.75) * (x / 0.75);
+            known = known && std::abs (20.0 * std::log10 (r.meter[1] / want)) <= 0.1 && r.meter[0] == 0.0f && r.meter[2] == 0.0f;
+        }
+        Engine e;
+        e.prepare (48000.0);
+        Controls c;
+        for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+        Graph g = noControl();
+        g.connect (kRadioAudioOut, kMixerIn2);
+        c.plan = RoutingPlan::fromGraph (g);
+        Buf l (n), r (n);
+        for (size_t i = 0; i < 4800; i += 64) e.process (&radioL[i], &radioL[i], &local[i], &l[i], &r[i], 64, c);
+        const bool before = e.meterChannel[1].load() > 0.4f;
+        e.panic();
+        bool cleared = true;
+        for (auto& m : e.meterChannel) cleared = cleared && m.load() == 0.0f;
+        check (known && before && cleared, "MX-04 a known peak reads within 0.1 dB at LEVEL 0.75 and 1; PANIC clears every meter at once");
+    }
+}
+// ---- MX-03 (A16): MUTE, LEVEL (0 to 1 and back) and PAN (0 to 1 and back) on each channel, moved at once, measured at
+// the mix as RT-08a measures a switch: the largest step in the window (MUTE 15 ms, LEVEL and PAN 75 ms) at most 1.1 x the
+// larger of the before and after renders', with the instant switch as the negative control. Channel 1 hears RADIO by a
+// cable, the others LOCAL, so every channel is a sine of 100 Hz and up.
+static void mixing (const Rt08Set& s)
+{
+    const double fs = s.fs;
+    const size_t at = (size_t) (1.5 * fs) + s.offset, h = (at + s.block - 1) / s.block * s.block;
+    const size_t h2 = (h + (size_t) std::lround (0.003 * fs) + s.block - 1) / s.block * s.block;
+    const size_t n = h + (size_t) (0.5 * fs);
+    Buf radio (n), local (n);
+    for (size_t i = 0; i < n; ++i) { radio[i] = s.radio ((double) i / fs); local[i] = s.local ((double) i / fs); }
+    Graph g = noControl();
+    g.connect (kRadioAudioOut, kMixerIn1);
+    for (int in = kMixerIn2; in <= kMixerIn4; ++in) g.connect (kLocalAudioOut, in);
+    const RoutingPlan plan = RoutingPlan::fromGraph (g);
+    // the mix with `p` at `a` before h, at `b` from h (and at `a` again from h2 with a second change)
+    auto render = [&] (int p, float a, float b) {
+        Engine e;
+        e.prepare (fs);
+        Controls c;
+        for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+        c.plan = plan;
+        std::array<Buf, 2> mix { Buf (n), Buf (n) };
+        size_t k = 0;
+        e.eachSample = [&] (const Engine& en) { for (int sd = 0; sd < 2; ++sd) mix[(size_t) sd][k] = en.output (kMixerMixOut, sd); ++k; };
+        Buf l (s.block), r (s.block);
+        for (size_t i = 0; i < n; i += s.block)
+        {
+            c.mx[(size_t) p] = i < h ? a : (s.second && i >= h2) ? a : b;
+            e.process (&radio[i], &radio[i], &local[i], l.data(), r.data(), (int) std::min (s.block, n - i), c);
+        }
+        return mix;
+    };
+    int cases = 0, fails = 0, vacuous = 0;
+    float worst = 0;
+    std::string where;
+    for (int ch = 0; ch < kNumChannels; ++ch)
+        for (const int kind : { 0, 1, 2 })      // MUTE, LEVEL, PAN
+            for (const bool back : { false, true })
+            {
+                const int p = (kind == 0 ? kMixMute1 : kind == 1 ? kMixLevel1 : kMixPan1) + ch;
+                const float a = back ? 1.0f : 0.0f, b = back ? 0.0f : 1.0f;
+                const size_t w = (size_t) std::lround ((kind == 0 ? 0.015 : 0.075) * fs) + (s.second ? h2 - h : 0);
+                const auto x = render (p, a, b), before = render (p, a, a), after = render (p, b, b);
+                for (int sd = 0; sd < 2; ++sd)
+                {
+                    const float ref = std::max (maxStep (before[(size_t) sd], h, w), maxStep (after[(size_t) sd], h, w)), step = maxStep (x[(size_t) sd], h, w);
+                    if (ref <= 0.0f) continue;      // silent on this side either way (PAN at an end, LEVEL 0 to 0)
+                    ++cases;
+                    if (splicedStep (before[(size_t) sd], after[(size_t) sd], h, w) <= 1.1f * ref) ++vacuous;
+                    const float ratio = step / ref;
+                    if (ratio > worst) { worst = ratio; where = std::string (mixerParamNames[p]) + (back ? " back" : "") + (sd == 0 ? " (L)" : " (R)"); }
+                    fails += ratio > 1.1f;
+                }
+            }
+    check (fails == 0 && cases > 0, "MX-03 " + s.name + ": MUTE, LEVEL and PAN moved at once on each channel, " + std::to_string (cases) + " measures, " + std::to_string (fails)
+                                    + " above 1.1 x (worst " + std::to_string (worst).substr (0, 5) + " x, " + where + "); " + std::to_string (vacuous) + " vacuous by the negative control");
+}
+
 int main (int argc, char** argv)
 {
     const bool print = argc > 1 && std::string (argv[1]) == "--print-digests";
@@ -1537,6 +1710,7 @@ int main (int argc, char** argv)
     running();
     controlOuts();
     micAudio();
+    mixer();
     feedback();
     std::printf ("RT-07 as amended (A17): bounded regeneration, against the same patch without the feedback path\n");
     { Rt07Config k { "DP-9, the fixture at 1.6" }; k.held = 0.551; regeneration (k); }
@@ -1552,6 +1726,7 @@ int main (int argc, char** argv)
                           { "space.reverb_in plugged at the mix (R)", 1.160 } } };
     switching (dev);
     accumulation (dev);
+    mixing (dev);
     if (qualify)
     {
         std::printf ("RT-08, held out (A16): run once, at the candidate's revision\n");
@@ -1569,6 +1744,7 @@ int main (int argc, char** argv)
                 const Rt08Set s { std::string ("held out: ") + rad.first + ", LOCAL 523 Hz at 0.6, " + (fs == 44100.0 ? "44.1" : "96") + " kHz, " + tm.name,
                                   fs, tm.block, tm.offset, tm.second, rad.second, sine (523.0, 0.6), {} };
                 switching (s);
+                mixing (s);
                 if (k == 2 || k == 9) accumulation (s);
             }
     }

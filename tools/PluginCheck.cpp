@@ -85,6 +85,7 @@ const char* const kFrozenAuIds = "108124,3565938,3571704,95852457,102865796,1066
 const char* const kFrozenVst3Defaults = "0.0833 0.3300 0.4000 0.6000 0.4000 0.2000 0.5500 0.7000 0.5000 0.5000";
 const char* const kFrozenAuDefaults = "0.7000 0.6000 0.0833 0.2000 0.5000 0.3300 0.4000 0.4000 0.5000 0.5500";
 const char* const kFrozenAuKorupt = "KORUPT LEVEL,KORUPT RATE,KORUPT SQUARE,KORUPT SUB,KORUPT OSC";      // KORUPT's five as JUCE orders them for the AU (KR-06), frozen from the first KORUPT build
+const char* const kFrozenAuMixer = "MIXER LEVEL 1,MIXER LEVEL 2,MIXER LEVEL 3,MIXER LEVEL 4,MIXER MUTE 1,MIXER MUTE 2,MIXER MUTE 3,MIXER MUTE 4,MIXER PAN 1,MIXER PAN 2,MIXER PAN 3,MIXER PAN 4";      // the mixer's twelve as JUCE orders them for the AU (RT-11), observed in the first mixer build (2026-12-06) and frozen: never change it
 const char* const kFrozenAuLoop = "LOOP DENSITY,LOOP SCAN,LOOP SIZE,LOOP LEVEL,LOOP SPEED";      // LOOP's five as JUCE orders them for the AU (LI-05), frozen from the first LOOP build, as observed
 const char* const kFrozenAuRoom = "SIZE,TIME,CUTOFF,RESONANCE,REVERB,AGE,DECAY,DELAY,REPEATS";      // ROOM's nine as JUCE orders them for the AU (RM-14: by hashed ID), frozen from the first ROOM build
 
@@ -309,7 +310,30 @@ void exercise (juce::AudioPluginFormatManager& fm, const juce::String& format, c
         check (loopNames.joinIntoString (",") == order && wrong == 0, "LI-05 LOOP's five are the 26th to the 30th, in the " + juce::String (format == "VST3" ? "declared" : "frozen AU") + " order, with their defaults: "
                + loopNames.joinIntoString (", ") + " (" + juce::String (wrong) + " wrong)");
     }
-    const int extra = p->getParameters().size() - 11 - wildband::kNumSpaceParams - wildband::kNumKoruptParams - wildband::kNumLoopParams;
+    // RT-11 (docs/p2/ROUTING.md, section 3): the mixer's twelve are the 31st to the 42nd, after LOOP's: version hint 6. VST3:
+    // declared order. AU: JUCE's order, frozen here from the first mixer build (kFrozenAuMixer), as LOOP's is. LEVEL and PAN
+    // knobs at 0.75 and 0.5, MUTE a switch, off
+    {
+        juce::StringArray mixerNames;
+        int wrong = 0;
+        const int first = 11 + wildband::kNumSpaceParams + wildband::kNumKoruptParams + wildband::kNumLoopParams;
+        for (int i = first; i < std::min (first + wildband::kNumMixerParams, p->getParameters().size()); ++i)
+        {
+            auto* q = p->getParameters()[i];
+            mixerNames.add (q->getName (32));
+            int k = -1;
+            for (int j = 0; j < wildband::kNumMixerParams; ++j) if (mixerNames[mixerNames.size() - 1] == juce::String ("MIXER ") + wildband::mixerParamNames[j]) k = j;
+            const int steps = k >= wildband::kMixMute1 ? 2 : juce::AudioProcessor::getDefaultNumParameterSteps();
+            wrong += k < 0 || std::abs (q->getDefaultValue() - wildband::mixerParamDefaults[k]) > 1.0e-4f || q->getNumSteps() != steps;
+        }
+        std::printf ("        MIXER %s\n", mixerNames.joinIntoString (",").toRawUTF8());
+        juce::StringArray declared;
+        for (int j = 0; j < wildband::kNumMixerParams; ++j) declared.add (juce::String ("MIXER ") + wildband::mixerParamNames[j]);
+        const auto order = format == "VST3" ? declared.joinIntoString (",") : juce::String (kFrozenAuMixer);
+        check (mixerNames.joinIntoString (",") == order && wrong == 0, "RT-11 the mixer's twelve are the 31st to the 42nd, in the " + juce::String (format == "VST3" ? "declared" : "frozen AU") + " order, with their defaults and steps: "
+               + mixerNames.joinIntoString (", ") + " (" + juce::String (wrong) + " wrong)");
+    }
+    const int extra = p->getParameters().size() - 11 - wildband::kNumSpaceParams - wildband::kNumKoruptParams - wildband::kNumLoopParams - wildband::kNumMixerParams;
     if (format == "VST3")   // JUCE adds a bypass parameter and, because VST3 has no MIDI CC events, hidden parameters that carry CCs (so MIDI learn works)
         check (extra == 1 + 16 * 130 || extra >= 1, juce::String (extra) + " further parameters added by JUCE's VST3 wrapper (bypass and MIDI CC emulation)");
     else

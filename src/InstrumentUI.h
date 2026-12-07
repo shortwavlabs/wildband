@@ -389,6 +389,7 @@ struct LoopPanel final : juce::Component
     std::array<juce::Slider, kNumLoopParams> knobs;
     std::array<juce::Label, kNumLoopParams> names;
     juce::Label status;
+    juce::TextButton inVoice;      // IN VOICE (docs/p2/ROUTING.md, section 3): saved configuration, bound by each shell
     LoopWaveform waveform;
     std::function<void (int action)> onAction;
     static constexpr int kHeight = 168;      // 80, and the waveform's 88 (LE-D1)
@@ -423,6 +424,13 @@ struct LoopPanel final : juce::Component
             names[(size_t) i].setText (loopParamNames[i], juce::dontSendNotification);
             addAndMakeVisible (names[(size_t) i]);
         }
+        inVoice.setButtonText ("IN VOICE");
+        inVoice.setClickingTogglesState (true);
+        inVoice.setToggleState (true, juce::dontSendNotification);
+        inVoice.setColour (juce::TextButton::buttonOnColourId, kLoop);
+        inVoice.setColour (juce::TextButton::textColourOnId, kBack);
+        inVoice.setTooltip ("IN VOICE: LOOP's playback is added to the voice, as in P1. Off, it is heard only through a cable from loop.audio_out. Saved, not automated");
+        addAndMakeVisible (inVoice);
         status.setFont (juce::FontOptions (12.0f));
         status.setText ("EMPTY", juce::dontSendNotification);
         addAndMakeVisible (status);
@@ -439,6 +447,8 @@ struct LoopPanel final : juce::Component
     {
         actions[(size_t) a].setButtonText (juce::String (loopActionNames[a]) + (waiting ? " ?" : cc >= 0 ? " cc" + juce::String (cc) : note >= 0 ? " n" + juce::String (note) : ""));
     }
+    /** IN VOICE as the shell holds it (a restore changes it). */
+    void showVoice (bool on) { if (inVoice.getToggleState() != on) inVoice.setToggleState (on, juce::dontSendNotification); }
     /** What LOOP is doing now (the engine's status and snapshot). */
     void show (Instrument& in)
     {
@@ -488,8 +498,117 @@ struct LoopPanel final : juce::Component
             actions[(size_t) a].setBounds (row.removeFromLeft (90).reduced (0, 3));
             row.removeFromLeft (6);
         }
+        row.removeFromLeft (12);
+        inVoice.setBounds (row.removeFromLeft (90).reduced (0, 3));
         status.setBounds (area);
     }
+};
+
+/** The mixer (docs/p2/ROUTING.md, section 5): four channels, each a LEVEL and a PAN knob, MUTE and a meter, the peak after
+    LEVEL, PAN and MUTE as the engine holds it (decaying; PANIC clears it). Channel 1 is the voice by its normal; the others
+    hear what is patched into them. Each shell binds the knobs and MUTE: the plug-ins' to their host parameters, the
+    standalone's to the instrument. Nothing here acts by itself. Prototype, not the design. */
+struct MixerPanel final : juce::Component
+{
+    std::array<juce::Slider, 2 * kNumChannels> knobs;      // LEVEL 1 to 4, then PAN 1 to 4 (MixerParam's order)
+    std::array<juce::Label, 2 * kNumChannels> names;
+    std::array<juce::TextButton, kNumChannels> mutes;
+    std::array<float, kNumChannels> meters {};
+    std::function<void (int ch)> onMute;                    // a press of MUTE (its toggle state is the new value)
+    static constexpr int kHeight = 76;
+
+    MixerPanel()
+    {
+        for (int i = 0; i < 2 * kNumChannels; ++i)
+        {
+            auto& k = knobs[(size_t) i];
+            k.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+            k.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+            k.setTitle (juce::String ("MIXER ") + mixerParamNames[i]);
+            if (i >= kNumChannels) k.getProperties().set ("bipolar", true);
+            addAndMakeVisible (k);
+            names[(size_t) i].setJustificationType (juce::Justification::centredTop);
+            names[(size_t) i].setFont (juce::FontOptions (11.0f, juce::Font::bold));
+            addAndMakeVisible (names[(size_t) i]);
+            label (i, -1, false);
+        }
+        for (int ch = 0; ch < kNumChannels; ++ch)
+        {
+            auto& m = mutes[(size_t) ch];
+            m.setClickingTogglesState (true);
+            m.setColour (juce::TextButton::buttonOnColourId, kOrange);
+            m.setColour (juce::TextButton::textColourOnId, kBack);
+            m.setTooltip (ch == 0 ? "MUTE 1: silences channel 1, the voice, over 5 ms" : "MUTE " + juce::String (ch + 1) + ": silences what is patched into channel " + juce::String (ch + 1) + ", over 5 ms");
+            m.onClick = [this, ch] { if (onMute) onMute (ch); };
+            addAndMakeVisible (m);
+            labelMute (ch, -1, false);
+        }
+    }
+    /** A knob's name (LEVEL or PAN), with its controller or the LEARN prompt, as the ten have. `i`: MixerParam, below kMixMute1. */
+    void label (int i, int cc, bool waiting)
+    {
+        names[(size_t) i].setText (juce::String (i < kNumChannels ? "LEVEL" : "PAN") + "\n" + (waiting ? "move a control" : cc >= 0 ? "cc " + juce::String (cc) : ""), juce::dontSendNotification);
+        waiting ? (void) knobs[(size_t) i].getProperties().set ("learn", true) : (void) knobs[(size_t) i].getProperties().remove ("learn");
+    }
+    /** MUTE's name, with its controller or the LEARN prompt, as LOOP's actions have. */
+    void labelMute (int ch, int cc, bool waiting)
+    {
+        mutes[(size_t) ch].setButtonText ("MUTE " + juce::String (ch + 1) + (waiting ? " ?" : cc >= 0 ? " cc" + juce::String (cc) : ""));
+    }
+    /** MUTE as the shell holds it (a restore, the host or MIDI change it). */
+    void showMute (int ch, bool muted) { if (mutes[(size_t) ch].getToggleState() != muted) mutes[(size_t) ch].setToggleState (muted, juce::dontSendNotification); }
+    /** The meters, from the engine. */
+    void show (const Instrument& in)
+    {
+        for (int ch = 0; ch < kNumChannels; ++ch) meters[(size_t) ch] = in.engine.meterChannel[(size_t) ch].load (std::memory_order_relaxed);
+        repaint();
+    }
+    void paint (juce::Graphics& g) override
+    {
+        g.setColour (kPanel);
+        g.fillRoundedRectangle (getLocalBounds().toFloat(), 6.0f);
+        g.setColour (kText.withAlpha (0.3f));
+        g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 6.0f, 1.0f);
+        g.setFont (juce::FontOptions (13.0f, juce::Font::bold));
+        for (int ch = 0; ch < kNumChannels; ++ch)
+        {
+            g.setColour (kText.withAlpha (0.8f));
+            g.drawText (ch == 0 ? "1 VOICE" : juce::String (ch + 1), number[(size_t) ch], juce::Justification::centredLeft);
+            // the meter: -60 to +6 dB of the peak, full scale (1) marked
+            const auto r = meter[(size_t) ch].toFloat();
+            g.setColour (kBack);
+            g.fillRect (r);
+            const float db = 20.0f * std::log10 (std::max (meters[(size_t) ch], 1.0e-6f)), at = juce::jlimit (0.0f, 1.0f, (db + 60.0f) / 66.0f);
+            g.setColour (db > 0.0f ? juce::Colours::orangered : kRoom);
+            g.fillRect (r.withTrimmedTop (r.getHeight() * (1.0f - at)));
+            g.setColour (kText.withAlpha (0.5f));
+            g.fillRect (r.getX(), r.getY() + r.getHeight() * (6.0f / 66.0f), r.getWidth(), 1.0f);
+        }
+    }
+    void resized() override
+    {
+        auto area = getLocalBounds().reduced (8, 4);
+        const int w = area.getWidth() / kNumChannels;
+        for (int ch = 0; ch < kNumChannels; ++ch)
+        {
+            auto strip = area.removeFromLeft (w).reduced (4, 0);
+            number[(size_t) ch] = strip.removeFromLeft (54);
+            meter[(size_t) ch] = strip.removeFromRight (8).reduced (0, 4);
+            strip.removeFromRight (6);
+            mutes[(size_t) ch].setBounds (strip.removeFromRight (62).withSizeKeepingCentre (62, 26));
+            const int kw = strip.getWidth() / 2;
+            for (int k = 0; k < 2; ++k)
+            {
+                auto cell = strip.removeFromLeft (kw);
+                const int i = ch + k * kNumChannels;
+                names[(size_t) i].setBounds (cell.removeFromBottom (26));
+                knobs[(size_t) i].setBounds (cell);
+            }
+        }
+    }
+
+private:
+    std::array<juce::Rectangle<int>, kNumChannels> number, meter;
 };
 
 /** Outputs along the top, inputs along the bottom, cables in between. Drag from an output to an input to patch: on a taken

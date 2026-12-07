@@ -69,7 +69,7 @@ int main()
     {
         WildbandProcessor p;
         check (choices (p) == "4/0/0", "a new instance: half and half, as upstream, a position (" + choices (p) + ")");
-        check (p.getParameters().size() == kNumParams + 1 + kNumSpaceParams + kNumKoruptParams + kNumLoopParams, "they are not host parameters: " + juce::String (p.getParameters().size()) + " of those (the ten, MODEL, ROOM's nine, KORUPT's five, LOOP's five)");
+        check (p.getParameters().size() == kNumParams + 1 + kNumSpaceParams + kNumKoruptParams + kNumLoopParams + kNumMixerParams, "they are not host parameters: " + juce::String (p.getParameters().size()) + " of those (the ten, MODEL, ROOM's nine, KORUPT's five, LOOP's five, the mixer's twelve)");
     }
     struct Old { const char* name; juce::MemoryBlock state; const char* want; int model; };
     const Old olds[] = { { "version 1, before Rings", stateOf (1, {}), "0/0/0", 0 }, { "version 2, with the model", stateOf (2, { { "model", 2 } }), "0/0/0", 2 },
@@ -697,12 +697,95 @@ int main()
             check (r.instrument.noteMap[62].load() == Instrument::kLoopActionTarget + kLoopCapture && others == 0,
                    "LI-08 a note on a LOOP knob, an unknown loop.* name and another spelling are skipped; a note on CAPTURE is restored (" + juce::String (others) + " others)");
             // every target of before keeps its name and its number; LOOP's knobs, then its actions, follow
-            int changed = Instrument::kLoopTarget != 32 || Instrument::kLoopActionTarget != 37 || Instrument::kNumTargets != 42;
+            int changed = Instrument::kLoopTarget != 32 || Instrument::kLoopActionTarget != 37 || Instrument::kMixerTarget != 42;      // P2: the mixer's twelve follow
             for (int t = Instrument::kKoruptTarget; t < Instrument::kKoruptTarget + kNumKoruptParams; ++t) changed += WildbandProcessor::targetName (t) != koruptParamIds[t - Instrument::kKoruptTarget];
             for (int i = 0; i < kNumLoopParams; ++i) changed += WildbandProcessor::targetName (Instrument::kLoopTarget + i) != loopParamIds[i];
             for (int a = 0; a < kNumLoopActions; ++a) changed += WildbandProcessor::targetName (Instrument::kLoopActionTarget + a) != loopActionIds[a] || ! Instrument::isAction (Instrument::kLoopActionTarget + a);
             for (int i = 0; i < kNumLoopParams; ++i) changed += Instrument::isAction (Instrument::kLoopTarget + i);
             check (changed == 0, "LI-08 the 32 targets of before keep their numbers; LOOP's five knobs (32 to 36) and five actions (37 to 41, actions) follow as loop.* (" + juce::String (changed) + " changed)");
+        }
+    }
+    // ---- the mixer (docs/p2/ROUTING.md, section 5; RT-11): its twelve host parameters, its state and its MIDI targets; LOOP's IN VOICE
+    std::printf ("The mixer's parameters, state and MIDI targets; LOOP's IN VOICE\n");
+    {
+        auto xmlOf = [] (WildbandProcessor& p) { juce::MemoryBlock mb; p.getStateInformation (mb); return juce::AudioProcessor::getXmlFromBinary (mb.getData(), (int) mb.getSize()); };
+        auto restoreXml = [] (WildbandProcessor& p, const juce::XmlElement& x) { juce::MemoryBlock mb; juce::AudioProcessor::copyXmlToBinary (x, mb); p.setStateInformation (mb.getData(), (int) mb.getSize()); };
+        auto values = [] (WildbandProcessor& p) { juce::String s; for (int i = 0; i < kNumMixerParams; ++i) s << " " << juce::String (p.instrument.mixer[(size_t) i].load(), 3); return s; };
+        auto hosted = [] (WildbandProcessor& p) { juce::String s; for (int i = 0; i < kNumMixerParams; ++i) s << " " << juce::String (p.mixerParameter (i).getValue(), 3); return s; };
+        auto moved = [] (int i) { return i >= kMixMute1 ? (i % 2 == 0 ? 1.0f : 0.0f) : 0.05f + 0.1f * (float) i; };
+        juce::String defaults, configured;
+        for (int i = 0; i < kNumMixerParams; ++i) { defaults << " " << juce::String (mixerParamDefaults[i], 3); configured << " " << juce::String (moved (i), 3); }
+        const int first = kNumParams + 1 + kNumSpaceParams + kNumKoruptParams + kNumLoopParams;
+        {
+            WildbandProcessor p;
+            int wrong = 0;
+            for (int i = 0; i < kNumMixerParams; ++i)
+            {
+                auto* q = dynamic_cast<juce::RangedAudioParameter*> (p.getParameters()[first + i]);
+                const bool isBool = dynamic_cast<juce::AudioParameterBool*> (q) != nullptr;
+                wrong += q == nullptr || q->getParameterID() != mixerParamIds[i] || q->getVersionHint() != 6 || q->getName (64) != juce::String ("MIXER ") + mixerParamNames[i]
+                         || isBool != (i >= kMixMute1) || ! juce::exactlyEqual (q->getValue(), mixerParamDefaults[i]);
+            }
+            check (wrong == 0, "RT-11 the twelve after LOOP's five, in order: IDs mixer.*, version hint 6, named MIXER *, MUTE a switch, at their defaults (" + juce::String (wrong) + " wrong)");
+            check (values (p) == defaults && hosted (p) == defaults && p.instrument.loopVoice.load() == 1, "RT-11 a new instance: the twelve at their defaults, IN VOICE on (" + values (p) + ")");
+        }
+        {
+            WildbandProcessor p, q;
+            for (int i = 0; i < kNumMixerParams; ++i) p.mixerParameter (i).setValueNotifyingHost (moved (i));
+            p.setLoopVoice (false);
+            const auto x = xmlOf (p);
+            restoreXml (q, *x);
+            check (values (q) == configured && hosted (q) == configured && q.instrument.loopVoice.load() == 0 && x->getStringAttribute ("loop.voice") == "0",
+                   "RT-11 the twelve and IN VOICE off come back with the state, in the host's parameters too (" + values (q) + ")");
+            const auto old = stateOf (3, { { "model", 1 } });      // as a build before the mixer writes it
+            q.setStateInformation (old.getData(), (int) old.getSize());
+            check (values (q) == defaults && hosted (q) == defaults && q.instrument.loopVoice.load() == 1, "RT-11 a state without them: their defaults, IN VOICE on (" + values (q) + ")");
+            WildbandProcessor r, blank;
+            auto y = xmlOf (blank);
+            y->setAttribute ("mixer.level_1", -3.0);
+            y->setAttribute ("mixer.pan_2", 5.0);
+            y->setAttribute ("mixer.level_3", "nan");
+            y->setAttribute ("mixer.mute_1", 0.4);
+            y->setAttribute ("mixer.mute_2", 0.6);
+            y->setAttribute ("loop.voice", "2");
+            restoreXml (r, *y);
+            bool inside = true;
+            for (auto& v : r.instrument.mixer) inside = inside && std::isfinite (v.load()) && v.load() >= 0.0f && v.load() <= 1.0f;
+            check (inside && juce::exactlyEqual (r.instrument.mixer[kMixLevel1].load(), 0.0f) && juce::exactlyEqual (r.instrument.mixer[kMixPan2].load(), 1.0f)
+                       && juce::exactlyEqual (r.instrument.mixer[kMixMute1].load(), 0.0f) && juce::exactlyEqual (r.instrument.mixer[kMixMute2].load(), 1.0f) && r.instrument.loopVoice.load() == 1,
+                   "RT-11 nonsense (level -3, pan 5, nan, MUTE 0.4 and 0.6, IN VOICE 2) restores inside 0..1, MUTE snapped, IN VOICE on (" + values (r) + ")");
+        }
+        {   // MIDI: LEVEL by a controller, MUTE by a controller (on from 64), saved by their IDs, restored and acting
+            WildbandProcessor p;
+            juce::MidiBuffer m;
+            p.instrument.learnTarget = Instrument::kMixerTarget + kMixLevel2;
+            m.addEvent (juce::MidiMessage::controllerEvent (1, 80, 10), 0);
+            block (p, m);
+            p.instrument.learnTarget = Instrument::kMixerTarget + kMixMute3;
+            m.clear();
+            m.addEvent (juce::MidiMessage::controllerEvent (1, 81, 10), 0);
+            block (p, m);
+            pump (200);
+            const auto x = xmlOf (p);
+            check (x->getStringAttribute ("midiTargets").contains ("c80=mixer.level_2") && x->getStringAttribute ("midiTargets").contains ("c81=mixer.mute_3"),
+                   "RT-11 MIDI learn on a LEVEL and a MUTE: saved by their IDs (midiTargets=\"" + x->getStringAttribute ("midiTargets") + "\")");
+            WildbandProcessor q;
+            restoreXml (q, *x);
+            m.clear();
+            m.addEvent (juce::MidiMessage::controllerEvent (1, 80, 127), 0);
+            m.addEvent (juce::MidiMessage::controllerEvent (1, 81, 64), 1);
+            block (q, m);
+            pump (200);
+            const bool on = juce::exactlyEqual (q.instrument.mixer[kMixLevel2].load(), 1.0f) && juce::exactlyEqual (q.mixerParameter (kMixLevel2).getValue(), 1.0f)
+                            && juce::exactlyEqual (q.instrument.mixer[kMixMute3].load(), 1.0f) && juce::exactlyEqual (q.mixerParameter (kMixMute3).getValue(), 1.0f);
+            m.clear();
+            m.addEvent (juce::MidiMessage::controllerEvent (1, 81, 63), 0);
+            block (q, m);
+            pump (200);
+            check (on && juce::exactlyEqual (q.instrument.mixer[kMixMute3].load(), 0.0f), "RT-11 restored, CC 80 at 127 moves LEVEL 2 to 1 and its host parameter follows; CC 81 mutes from 64, unmutes below");
+            int changed = Instrument::kNumTargets != 54;
+            for (int i = 0; i < kNumMixerParams; ++i) changed += WildbandProcessor::targetName (Instrument::kMixerTarget + i) != mixerParamIds[i] || Instrument::isAction (Instrument::kMixerTarget + i);
+            check (changed == 0, "RT-11 the mixer's twelve are MIDI targets 42 to 53, named mixer.*, not actions (" + juce::String (changed) + " changed)");
         }
     }
     std::printf ("%d checks, %d failed\n", checks, failures);

@@ -37,7 +37,7 @@ juce::String statusLogPath; // --log=FILE (test aid): one status line every 5 s
  #define WILDBAND_PROFILE "integration"
 #endif
 juce::String settingsProfile = WILDBAND_PROFILE;
-constexpr int kDefaultHeight = 1014, kMinHeight = 974;     // of the window's content (LOOP's editor: LE-D1)
+constexpr int kDefaultHeight = 1098, kMinHeight = 1058;     // of the window's content (LOOP's editor: LE-D1; the mixer, 84 more)
 bool navTest = false;       // --nav-test (test aid): NEXT at 12 s, five quick NEXTs at 22 s, PREVIOUS at 32 s
 bool switchTest = false;    // --switch-test (test aid): move the output to the built-in speakers and back while playing
 
@@ -153,6 +153,32 @@ public:
             if (learn.getToggleState()) { instrument.learnTarget = Instrument::kLoopActionTarget + a; return flash ("Now press the button or pad on your controller for this."); }
             instrument.loopActions[(size_t) a].fetch_add (1);
         };
+        loop.inVoice.onClick = [this] { instrument.loopVoice = loop.inVoice.getToggleState() ? 1 : 0; settingsDirty = true; };
+        loop.showVoice (instrument.loopVoice.load() != 0);
+        // the mixer (docs/p2/ROUTING.md, section 5): the same panel as the plug-ins', bound to the instrument; MUTE in MIDI
+        // LEARN is armed instead (and left as it was)
+        for (int i = 0; i < 2 * kNumChannels; ++i)
+        {
+            auto& k = mixer.knobs[(size_t) i];
+            k.setRange (0.0, 1.0);
+            k.setDoubleClickReturnValue (true, (double) mixerParamDefaults[i]);
+            k.setValue (instrument.mixer[(size_t) i].load(), juce::dontSendNotification);
+            k.onValueChange = [this, i] { instrument.mixer[(size_t) i] = (float) mixer.knobs[(size_t) i].getValue(); settingsDirty = true; };
+            k.onDragStart = [this, i] { if (learn.getToggleState()) instrument.learnTarget = Instrument::kMixerTarget + i; };
+        }
+        mixer.onMute = [this] (int ch)
+        {
+            auto& m = instrument.mixer[(size_t) (kMixMute1 + ch)];
+            if (learn.getToggleState())
+            {
+                mixer.showMute (ch, m.load() >= 0.5f);
+                instrument.learnTarget = Instrument::kMixerTarget + (int) kMixMute1 + ch;
+                return flash ("Now press the button or move a control on your controller for this.");
+            }
+            m = mixer.mutes[(size_t) ch].getToggleState() ? 1.0f : 0.0f;
+            settingsDirty = true;
+        };
+        for (int ch = 0; ch < kNumChannels; ++ch) mixer.showMute (ch, instrument.mixer[(size_t) (kMixMute1 + ch)].load() >= 0.5f);      // as loaded
         roomButton.onClick = [this] { setRoom (roomButton.getToggleState()); };
         learn.setButtonText ("MIDI LEARN");
         learn.onClick = [this] { if (! learn.getToggleState()) instrument.learnTarget = -1; };
@@ -201,7 +227,7 @@ public:
         setUrl.onClick = [this] { applyUrl(); };
         urlEditor.onReturnKey = [this] { applyUrl(); };
         urlEditor.setTextToShowWhenEmpty ("stream address (http/https, MP3 or AAC)", kText.withAlpha (0.4f));
-        for (auto* c : std::initializer_list<juce::Component*> { &roomButton, &learn, &audioButton, &panicButton, &localButton, &receiveButton, &receiveLearn, &receiveMapping, &setUrl, &urlEditor, &dialView, &status, &hint, &patch, &title, &loop, &korupt, &room })
+        for (auto* c : std::initializer_list<juce::Component*> { &roomButton, &learn, &audioButton, &panicButton, &localButton, &receiveButton, &receiveLearn, &receiveMapping, &setUrl, &urlEditor, &dialView, &status, &hint, &patch, &title, &loop, &korupt, &room, &mixer })
             addAndMakeVisible (c);
         title.setText ("WILDBAND  P0", juce::dontSendNotification);
         title.setTooltip ("Build " WILDBAND_BUILD_COMMIT "\nSettings profile: " + settingsProfile + "  (WILDBAND-" + settingsProfile + ".settings)");
@@ -349,6 +375,8 @@ public:
         korupt.setBounds (area.removeFromTop (KoruptPanel::kHeight));
         area.removeFromTop (8);
         room.setBounds (area.removeFromTop (110));
+        area.removeFromTop (8);
+        mixer.setBounds (area.removeFromTop (MixerPanel::kHeight));
 
         area.removeFromTop (6);
         auto line = area.removeFromTop (26);            // the hint, or the DEPTH strip in its place while a cable is selected: a row of its own, beside the cables
@@ -448,6 +476,28 @@ private:
             loop.labelAction (a, cc, note, instrument.learnTarget.load() == target);
         }
         loop.show (instrument);
+        loop.showVoice (instrument.loopVoice.load() != 0);
+        for (int i = 0; i < kNumMixerParams; ++i)      // the mixer's twelve: MIDI moves them too
+        {
+            const int target = Instrument::kMixerTarget + i;
+            const float v = instrument.mixer[(size_t) i].load();
+            int cc = -1;
+            for (int n = 0; n < 128; ++n) if (instrument.ccMap[(size_t) n].load() == target) cc = n;
+            const bool waiting = instrument.learnTarget.load() == target;
+            if (i < kMixMute1)
+            {
+                auto& k = mixer.knobs[(size_t) i];
+                if (! k.isMouseButtonDown() && std::abs ((float) k.getValue() - v) > 1.0e-4f) { k.setValue (v, juce::dontSendNotification); settingsDirty = true; }
+                mixer.label (i, cc, waiting);
+            }
+            else
+            {
+                if (mixer.mutes[(size_t) (i - kMixMute1)].getToggleState() != (v >= 0.5f)) settingsDirty = true;
+                mixer.showMute (i - kMixMute1, v >= 0.5f);
+                mixer.labelMute (i - kMixMute1, cc, waiting);
+            }
+        }
+        mixer.show (instrument);
 
         // TUNE: the knob lands in a station's arc; once it has rested there for a moment, that station is fetched.
         const auto d = dial (instrument.params[kTune].load(), kNumStations);
@@ -802,6 +852,15 @@ private:
             if (const int cc = savedMidiNumber (p.getValue (juce::String ("cc") + loopActionIds[a]), 127, true); cc >= 0) instrument.ccMap[(size_t) cc] = (int8_t) (Instrument::kLoopActionTarget + a);
             if (const int note = savedMidiNumber (p.getValue (juce::String ("note") + loopActionIds[a]), 127); note >= 0) instrument.noteMap[(size_t) note] = (int8_t) (Instrument::kLoopActionTarget + a);
         }
+        // P2 (docs/p2/ROUTING.md, section 3): LOOP's IN VOICE, read strictly, on for anything saved before it; the mixer's twelve as
+        // `param` and `cc` + their IDs, absent (older settings) at their defaults, MUTE on only from 0.5
+        instrument.loopVoice = p.getValue ("loop.voice") == "0" ? 0 : 1;
+        for (int i = 0; i < kNumMixerParams; ++i)
+        {
+            const float v = clamp01 ((float) p.getDoubleValue (juce::String ("param") + mixerParamIds[i], mixerParamDefaults[i]));
+            instrument.mixer[(size_t) i] = i >= kMixMute1 ? (v >= 0.5f ? 1.0f : 0.0f) : v;
+            if (const int cc = savedMidiNumber (p.getValue (juce::String ("cc") + mixerParamIds[i]), 127, true); cc >= 0) instrument.ccMap[(size_t) cc] = (int8_t) (Instrument::kMixerTarget + i);
+        }
         for (int target = kNumParams; target < Instrument::kSpaceTarget; ++target)
         {
             if (const int cc = savedMidiNumber (p.getValue ("ccAction" + juce::String (target - kNumParams)), 127, true); cc >= 0) instrument.ccMap[(size_t) cc] = (int8_t) target;
@@ -867,6 +926,14 @@ private:
             for (int n = 0; n < 128; ++n) { if (instrument.ccMap[(size_t) n].load() == Instrument::kLoopActionTarget + a) cc = n; if (instrument.noteMap[(size_t) n].load() == Instrument::kLoopActionTarget + a) note = n; }
             p.setValue (juce::String ("cc") + loopActionIds[a], cc);
             p.setValue (juce::String ("note") + loopActionIds[a], note);
+        }
+        p.setValue ("loop.voice", instrument.loopVoice.load() == 0 ? 0 : 1);
+        for (int i = 0; i < kNumMixerParams; ++i)
+        {
+            p.setValue (juce::String ("param") + mixerParamIds[i], (double) instrument.mixer[(size_t) i].load());
+            int cc = -1;
+            for (int n = 0; n < 128; ++n) if (instrument.ccMap[(size_t) n].load() == Instrument::kMixerTarget + i) cc = n;
+            p.setValue (juce::String ("cc") + mixerParamIds[i], cc);
         }
         for (int target = kNumParams; target < Instrument::kSpaceTarget; ++target)
         {
@@ -1012,6 +1079,7 @@ private:
     LoopPanel loop;
     KoruptPanel korupt;
     RoomPanel room;
+    MixerPanel mixer;
     PatchBay patch;
 
     std::array<Station, kNumStations> stations;
