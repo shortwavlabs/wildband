@@ -36,6 +36,7 @@ cp docs/p1/LOGIC-OWNER-CHECKLIST.md docs/p1/PANIC-HOST-TEST.md docs/p1/PLUGIN-UI
 [ -f docs/p1/KORUPT-AUDITION.md ] && cp docs/p1/KORUPT-AUDITION.md "$DEST/"      # KORUPT's candidate (docs/p1/KORUPT.md)
 [ -f docs/p1/LOOP-AUDITION.md ] && cp docs/p1/LOOP-AUDITION.md "$DEST/"      # LOOP's candidate (docs/p1/LOOP.md)
 [ -f docs/p2/ROUTING-AUDITION.md ] && cp docs/p2/ROUTING-AUDITION.md docs/p2/ROUTING.md "$DEST/"      # P2 routing's candidate, and the design it links to
+[ -f docs/p2/evidence/RT-16-GAIN.md ] && mkdir -p "$DEST/evidence" && cp docs/p2/evidence/RT-16-GAIN.md "$DEST/evidence/"      # the gain report both link to
 build/wildband_voice_lab "$DEST/renders" korupt-port > /dev/null      # the port's renders, beside the original's preserved ones (KORUPT-AUDITION.md, K15)
 build/wildband_voice_lab "$DEST/renders/loop" loop-ab > /dev/null      # LOOP as written against what the candidate plays, matched by loudness (LOOP.md, LD5)
 echo "$COMMIT" > "$DEST/COMMIT"

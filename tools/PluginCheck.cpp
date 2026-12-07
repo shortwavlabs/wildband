@@ -1299,6 +1299,69 @@ void routingCompat (juce::AudioPluginFormatManager& fm, const juce::String& form
     for (int i = 0; defaults && i < kNumMixerParams; ++i) defaults = std::abs (fx->getDoubleAttribute (mixerParamIds[i], -1.0) - mixerParamDefaults[i]) < 1.0e-4;
     check (defaults, rt + " rolled forward: the newer build finds the mixer's defaults and LOOP in the voice, the default patch, and KORUPT " + (knows >= 1 ? "on" : "off (lost with the older build's save)"));
 }
+/** RT-10 (docs/p2/ROUTING.md): a state p1-loop wrote itself (TONE 0.8, MODEL 1, KORUPT on, LOOP's SPEED 0.7), opened by the
+    newer build, plays as p1-loop plays it (RT-01): both render 3 s at 48 kHz from it, the test input in the radio's place, and
+    every sample is the same. */
+void oldStatePlays (juce::AudioPluginFormatManager& fm, const juce::String& format, const juce::String& newer, const juce::String& older)
+{
+    using namespace wildband;
+    const juce::String rt = "RT-10 " + format;
+    const bool given = std::getenv ("WILDBAND_TEST_INPUT") != nullptr;
+    setenv ("WILDBAND_TEST_INPUT", "1", 1);      // read as the instruments are made
+    auto n = load (fm, format, newer, 48000.0, 512), o = load (fm, format, older, 48000.0, 512);
+    if (! given) unsetenv ("WILDBAND_TEST_INPUT");
+    if (n == nullptr || o == nullptr) { check (false, rt + " both bundles load"); return; }
+    juce::MemoryBlock o0, o1, n0;
+    o->getStateInformation (o0);
+    n->getStateInformation (n0);
+    auto x = stateOf (format, o0);
+    if (x == nullptr) { check (false, rt + " p1-loop's hosted state holds a WILDBAND state"); return; }
+    x->setAttribute ("tone", 0.8);
+    x->setAttribute ("model", 1);
+    x->setAttribute ("korupt", 1);
+    x->setAttribute (loopParamIds[1], 0.7);
+    const auto in = withState (format, o0, *x);
+    o->setStateInformation (in.getData(), (int) in.getSize());
+    o->getStateInformation (o1);                          // the state as p1-loop writes it
+    const auto ox = stateOf (format, o1);
+    if (ox == nullptr) { check (false, rt + " p1-loop writes a state back"); return; }
+    const auto toNewer = format == "VST3" ? o1 : withState (format, n0, *ox);
+    n->setStateInformation (toNewer.getData(), (int) toNewer.getSize());
+    auto render = [] (juce::AudioPluginInstance& p) {
+        p.prepareToPlay (48000.0, 512);
+        std::vector<float> out;
+        juce::AudioBuffer<float> buffer (2, 512);
+        juce::MidiBuffer midi;
+        for (int b = 0; b < (int) std::ceil (3.0 * 48000.0 / 512); ++b)
+        {
+            buffer.clear();
+            midi.clear();
+            p.processBlock (buffer, midi);
+            for (int i = 0; i < 512; ++i) for (int c = 0; c < 2; ++c) out.push_back (buffer.getSample (c, i));
+        }
+        p.releaseResources();
+        return out;
+    };
+    const auto a = render (*o), b = render (*n);
+    size_t differ = 0;
+    float peak = 0, worst = 0;
+    bool finite = true;
+    for (size_t i = 0; i < a.size(); ++i)
+    {
+        finite = finite && std::isfinite (a[i]) && std::isfinite (b[i]);
+        differ += ! juce::exactlyEqual (a[i], b[i]);
+        peak = std::max (peak, std::abs (a[i]));
+        worst = std::max (worst, std::abs (a[i] - b[i]));
+    }
+    for (auto* q : n->getParameters()) if (q->getName (32) == "MIXER LEVEL 1") q->setValue (0.74f);      // the control: channel 1 a little lower
+    const auto c = render (*n);
+    size_t moved = 0;
+    for (size_t i = 0; i < a.size() && i < c.size(); ++i) moved += ! juce::exactlyEqual (a[i], c[i]);
+    check (finite && a.size() == b.size() && differ == 0 && peak > 1.0e-3f && moved > 0,
+           rt + " a state p1-loop wrote (TONE 0.8, MODEL 1, KORUPT on, LOOP's SPEED 0.7), opened by the newer build, plays as p1-loop plays it: 3 s at 48 kHz, the test input in the radio's place, "
+               + juce::String ((int) differ) + " of " + juce::String ((int) a.size()) + " samples differ (largest " + juce::String (worst, 6) + "), peak " + juce::String (peak, 4)
+               + "; control, MIXER LEVEL 1 at 0.74: " + juce::String ((int) moved) + " differ");
+}
 /** RT-15 (docs/p2/ROUTING.md) in the built plug-ins: each demo patch (tests/fixtures/patches, given as rt15=<folder>), set
     through the state as a project holds it, renders 3 s at 48 kHz: the test input in the radio's place (set before loading),
     LOOP's CAPTURE mapped to CC 60 and pressed at 0.25 s and 1.25 s. Every sample finite, sound, at most the ceiling. The
@@ -1449,6 +1512,8 @@ int main (int argc, char** argv)
         if (! loopToo && olderAu.isNotEmpty()) loopCompat (fm, "AudioUnit", au, olderAu);
         routingCompat (fm, "VST3", vst3, older, loopToo ? 2 : 1);
         if (olderAu.isNotEmpty()) routingCompat (fm, "AudioUnit", au, olderAu, loopToo ? 2 : 1);
+        if (loopToo) oldStatePlays (fm, "VST3", vst3, older);
+        if (loopToo && olderAu.isNotEmpty()) oldStatePlays (fm, "AudioUnit", au, olderAu);
         std::printf ("%d checks, %d failed\n", checks, failures);
         return failures;
     }

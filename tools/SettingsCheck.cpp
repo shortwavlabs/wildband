@@ -335,6 +335,7 @@ int main (int argc, char** argv)
         {
             const auto d = loadDemoPatch (WILDBAND_FIXTURES "/patches", n);
             juce::String first;
+            path.replaceWithText ("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\n<PROPERTIES/>\n");      // a new instrument: with no file, the app would start from the owner's own settings
             {
                 MainComponent m ({}, true, -1, {});
                 m.stopTimer();
@@ -390,6 +391,86 @@ int main (int argc, char** argv)
                             + juce::String (exact) + " of 10" + which + ")");
         check (plays == 10, "RT-15 the ten demo patches, opened from the saved settings, play in the standalone (the test input in the radio's place, LOOP captured with the panel's CAPTURE and playing): sound, and the mixer's meters read where the patch sends sound to an unmuted channel and nothing elsewhere ("
                             + juce::String (plays) + " of 10;" + heardAs + ")");
+    }
+    // RT-10 (docs/p2/ROUTING.md): a settings file in p1-loop's form, which is what this build writes less the keys P2 added
+    // (IN VOICE, and the mixer's twelve values and their CCs): all that p1-loop's writer lacks (saveSettings, git diff 9c655b7).
+    // It opens with the mixer at its defaults, LOOP in the voice and everything else as saved; saved again, it is the same file
+    // plus those keys at their defaults; and it plays (the instrument as RT-01 has it)
+    {
+        auto strip = [] (const juce::String& text, int& removed) {
+            auto x = juce::XmlDocument::parse (text);
+            removed = 0;
+            if (x == nullptr) return juce::String();
+            juce::StringArray added { "loop.voice" };
+            for (int i = 0; i < kNumMixerParams; ++i) { added.add (juce::String ("param") + mixerParamIds[i]); added.add (juce::String ("cc") + mixerParamIds[i]); }
+            for (auto* v = x->getFirstChildElement(); v != nullptr;)
+            {
+                auto* next = v->getNextElement();
+                if (added.contains (v->getStringAttribute ("name"))) { x->removeChildElement (v, true); ++removed; }
+                v = next;
+            }
+            return x->toString();
+        };
+        auto save = [&] (MainComponent& m) { m.settingsDirty = true; const_cast<bool&> (m.transient) = false; m.saveSettings(); const_cast<bool&> (m.transient) = true; return path.loadFileAsString(); };
+        juce::String full, patched;
+        path.replaceWithText ("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\n<PROPERTIES/>\n");      // a new instrument: with no file, the app would start from the owner's own settings
+        {
+            MainComponent m ({}, true, -1, {});
+            m.stopTimer();
+            m.instrument.radio.resume ({});
+            patched = juce::String (savePatch (m.patch.graph, true));
+            m.instrument.params[kTone] = 0.8f;
+            m.instrument.mixer[kMixLevel2] = 0.6f;
+            m.instrument.mixer[kMixMute1] = 1.0f;
+            m.instrument.loopVoice = 0;
+            full = save (m);
+        }
+        int removed = 0, again = 0;
+        const auto old = strip (full, removed);
+        path.replaceWithText (old);
+        bool opens = removed == 1 + 2 * kNumMixerParams, same = false;
+        juce::String seen;
+        float peak = 0;
+        bool finite = true;
+        {
+            MainComponent m ({}, true, -1, {});
+            m.stopTimer();
+            m.instrument.radio.resume ({});
+            opens = opens && m.instrument.loopVoice.load() == 1 && m.loop.inVoice.getToggleState() && std::abs (m.instrument.params[kTone].load() - 0.8f) < 1.0e-6f
+                    && juce::String (savePatch (m.patch.graph, true)) == patched;
+            for (int i = 0; i < kNumMixerParams; ++i) opens = opens && juce::exactlyEqual (m.instrument.mixer[(size_t) i].load(), mixerParamDefaults[i]);
+            seen << "IN VOICE " << m.instrument.loopVoice.load() << (m.loop.inVoice.getToggleState() ? " (shown on)" : " (shown off)") << ", TONE " << juce::String (m.instrument.params[kTone].load(), 4)
+                 << ", LEVEL 2 " << juce::String (m.instrument.mixer[kMixLevel2].load(), 3) << ", MUTE 1 " << juce::String (m.instrument.mixer[kMixMute1].load(), 1)
+                 << (juce::String (savePatch (m.patch.graph, true)) == patched ? ", the patch as saved" : ", another patch")
+                 << (patched == juce::String (savePatch (Graph::defaultPatch(), true)) ? " (the default patch)" : " (not the default patch)");
+            const auto resaved = save (m);
+            same = strip (resaved, again) == old && again == 1 + 2 * kNumMixerParams;
+            auto rx = juce::XmlDocument::parse (resaved);
+            for (auto* v = rx != nullptr ? rx->getFirstChildElement() : nullptr; v != nullptr; v = v->getNextElement())
+            {
+                const auto name = v->getStringAttribute ("name");
+                if (name == "loop.voice") same = same && v->getIntAttribute ("val") == 1;
+                for (int i = 0; i < kNumMixerParams; ++i)
+                {
+                    if (name == juce::String ("param") + mixerParamIds[i]) same = same && std::abs (v->getDoubleAttribute ("val") - mixerParamDefaults[i]) < 1.0e-6;
+                    if (name == juce::String ("cc") + mixerParamIds[i]) same = same && v->getIntAttribute ("val") == -1;
+                }
+            }
+            auto& in = m.instrument;
+            in.params[kLevel] = paramDefaults[kLevel];      // the check's window is transient, which sets LEVEL to 0
+            in.prepareForHost (48000.0, 256);
+            std::vector<float> l (256), r (256);
+            float* out[2] = { l.data(), r.data() };
+            for (int bl = 0; bl < 563; ++bl)
+            {
+                in.renderForHost (out, 2, 256);
+                for (int i = 0; i < 256; ++i) { finite = finite && std::isfinite (l[(size_t) i]) && std::isfinite (r[(size_t) i]); peak = std::max ({ peak, std::abs (l[(size_t) i]), std::abs (r[(size_t) i]) }); }
+            }
+        }
+        path.deleteFile();
+        check (opens, "RT-10 a settings file in p1-loop's form (" + juce::String (removed) + " keys fewer: IN VOICE and the mixer's): the mixer at its defaults, LOOP in the voice, TONE 0.8 and the patch as saved (" + seen + ")");
+        check (same, "RT-10 saved again: the same file, plus IN VOICE on and the mixer's twelve at their defaults, unmapped");
+        check (finite && peak > 1.0e-3f, "RT-10 and it plays 3 s, the test input in the radio's place: every sample finite, peak " + juce::String (peak, 4));
     }
     // R8: the choices every shell offers. What opens with nothing saved, with R7's file, with choices saved, with nonsense (docs/p1/RINGS-R8.md)
     const juce::File r7 = fixture.getParentDirectory().getSiblingFile ("r7-settings").getChildFile ("standalone.settings");

@@ -2,7 +2,7 @@
 
 **For the candidate in `auditions/p2-routing`.** It holds its commit in `COMMIT` and its files in `SHA256SUMS`.
 - **What it adds:** audio patching between the modules ([ROUTING.md](ROUTING.md): the design, the rules, the tests, the amendments). RADIO, LOCAL, LOOP, KORUPT, DISSOLVE, RINGS, ROOM's FILTER, DELAY and REVERB, and a four-channel **MIXER** (LEVEL, PAN, MUTE and a meter per channel) each have audio sockets in the patch bay. A module runs whenever a cable hears it, in the voice or not (RD2). LOOP has an **IN VOICE** switch; KORUPT's LOCK, TRACKING and GLITCH are CV outputs. Standalone, AU and VST3.
-- **Nothing changes until you patch.** A new instrument, and every project or setting saved before, opens with the default patch and the mixer at unity: sample for sample what `p1-loop` plays (RT-01, 12 of 12 exact).
+- **Nothing changes until you patch.** A new instrument opens with the default patch, and a project or setting saved before opens with its own patch; both with the mixer at unity and LOOP in the voice, playing sample for sample as `p1-loop` does (RT-01, 12 of 12 exact; a state `p1-loop` saved: 0 samples differ, RT-10).
 - **What it is not:** musical acceptance, and not every routing requirement is met. See "Not qualified" below.
 - **Latency:** the plug-ins report the same latency as before for every patch. The mixer delays a channel whose sound never went through RINGS by that latency, so it lines up with the voice (RD9).
 
@@ -96,7 +96,7 @@ tools/run_panic_check.sh --hosted $HOME/Library/Audio/Plug-Ins/VST3/WILDBAND.vst
 - **RT-08's findings** (A19, A23): eight steps above 1.1 x inside A16's windows, 1.12 to 1.32 x, where their instant switches give 2.0 to 8.6 x. Six are a module's tail overlapping the new input as the fade-in ends; the seventh and eighth are KORUPT's own response to its input fading (left and right). Longer fades did not reduce them (A19). Accept them as not switching artifacts, or ask for a remedy.
 - **MIC (A18):** (a) as approved, accepting the microphone prompt at the first start on an interface with inputs; or (b) a second helper, separate from the Room helper, opening the input only on MIC's own gesture.
 - **DISSOLVE (RD3):** one patchable instance (built), or a second or third instance.
-- **Gain staging (RT-16):** the measured report is in `docs/p2/evidence/`; nothing was staged. Nothing reaches the cables' clamp. KORUPT's outputs sit 16 to 27 dB above the others, so one on a channel at unity drives the master's ceiling (R4, R5, R8: turn down first). KORUPT's raw square and LOOP at its knobs at 1 carry DC. The proposals: (a) a trim on KORUPT's patch outputs, (b) DC blockers on those outputs and on LOOP's, (c) nothing.
+- **Gain staging (RT-16):** the measured report is `evidence/RT-16-GAIN.md` here (and in `docs/p2/evidence/` on the branch); nothing was staged. Nothing reaches the cables' clamp. KORUPT's outputs sit 16 to 27 dB above the others, so one on a channel at unity drives the master's ceiling (R4, R5, R8: turn down first). KORUPT's raw square and LOOP at its knobs at 1 carry DC. The proposals: (a) a trim on KORUPT's patch outputs, (b) DC blockers on those outputs and on LOOP's, (c) nothing.
 
 Write down the host versions, and anything surprising. For a crash, note which row and keep the report.
 
