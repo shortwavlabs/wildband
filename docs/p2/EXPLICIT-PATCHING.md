@@ -1,6 +1,6 @@
 # WILDBAND: every connection a cable
 
-Option 2 revised after the owner's clarification of 2026-12-07 (A49). This is a plan: nothing here is built, and Stage 2's code waits for the owner's approval of it and of its schedule (§7).
+Option 2 revised after the owner's clarification of 2026-12-07 (A49). Approved by the owner on 2026-12-07 with the refinements of §9 (A50), which take precedence over §1 to §8 where they differ.
 
 ## 0. The clarification
 
@@ -169,3 +169,56 @@ The recommended answer comes first in each.
 - **Q9, RT-19b:** "every ID kept and never renamed; indices are internal" (R3).
 - **Q10, A47:** H1 to H3 re-registered in this graph's terms before the candidate, H4 to H7 kept.
 - **Q11, rollback:** a patch the old format cannot express opens in older builds as the default patch, its cables lost (§5). Accept (recommended), or keep every new patch expressible in the old format, which would bring the normals back.
+
+## 9. The owner's decisions (2026-12-07, A50)
+
+The owner's words: "Stage 1 accepted. Proceed with the revised Stage 2 architecture and approve the proposed 5–6.5 working-day estimate, subject to the following clarifications." Q1 to Q10 are approved as recommended. Q11 is revised.
+
+### 9.1 Architecture
+
+- "Every inter-module signal path must be represented by an explicit patch cable. No normals, hidden voice paths or fallback routing."
+- "Preserve the existing routing engine wherever practical. Do not expand this into a general-purpose framework rewrite."
+- **DISSOLVE A and B keep independently maintained DSP state.**
+- **The shared panel controls are intentional macro mappings,** not module-to-module dependencies. Each mapping is listed in §9.5.
+
+### 9.2 The New patch, and loading
+
+- **The provisional New patch's source is LOCAL.** A RADIO-based starter cannot sound before RECEIVE is authorized: LOCAL → RESONATOR IN, RESONATOR OUT → VOICE WET ENGINE, VOICE WET → VOICE BLEND WET, LOCAL → VOICE BLEND DRY, VOICE BLEND OUT → MIXER IN 1, MIX OUT → MASTER IN.
+- The final starter and factory patches are decided during musical qualification.
+- **Clear all cables produces exact silence at the master.**
+- **Loading any patch never authorizes the network or the microphone.** RECEIVE and MIC keep their own gestures.
+
+### 9.3 Rollback (Q11, revised)
+
+- An incompatible custom patch is never silently replaced by the default instrument in an older build.
+- **To be investigated:** whether the legacy format can represent a disconnected, silent fallback.
+- **The original new-format patch is preserved,** and the limitations of opening or re-saving it in an older build are documented.
+- **Normals are not reintroduced** for reverse compatibility.
+
+### 9.4 Qualification
+
+- **The RT-01 oracle and the historical evidence are preserved.**
+- **Numerical differences are quantified apart from meaningful changes** in sound, gain, latency and switching behavior.
+- **Evidence is submitted before any R3 re-baseline.** A47's affected held-out cases are re-registered before they are consumed.
+- **Explicit tests for:** independent module routing, multiple inputs, fan-out, bypass, feedback, state migration, PANIC and disconnected inputs.
+- **Every sealed candidate is unchanged.**
+
+### 9.5 The panel's macro mappings (registered here; built in Stage 2)
+
+These are controls, not signals. A panel knob sets parameters of several modules at once, as the instrument always has. No module reads another module's state.
+
+| Panel control | Sets | Note |
+|---|---|---|
+| PITCH, SHAPE, DRIFT, FEEDBACK, TONE, COUPLE | The RESONATOR | And its CV inputs (PITCH, SHAPE, STRIKE, DAMP, DRIFT, FEEDBACK), as now |
+| PITCH (TIME), SHAPE (DISSOLVE), DRIFT (SPRAY), FEEDBACK (regeneration), TONE (damping), and the excitation (drive) | DISSOLVE A and DISSOLVE B | DISSOLVE has no knobs of its own; it borrows these, under the same CV inputs, as now. Each instance holds its own state. B's drive is 1 and its knee follows the staging setting (`kKneeAfter` by default), as now |
+| PITCH (the root), SHAPE, DRIFT, FEEDBACK, TONE (its loop's damping) | REFERENCE | |
+| MODE | VOICE WET (ENGINE or REFERENCE) and VOICE BLEND (DRY) | |
+| MIX | VOICE BLEND | |
+
+### 9.6 Schedule
+
+- **5 to 6.5 working days of implementation from 2026-12-07,** as approved.
+- **Not in it, and reported now as the owner asked:**
+  - D2's and D4's comparisons, about half a day;
+  - qualification time: A47's re-registration and run (30 to 90 minutes, §14.4 of ROUTING.md), sealing the candidate, and RT-13 on the audio interface with the owner.
+- **The UI requirements milestone, December 24, stays in view.** Any further regression is reported when it is found.
