@@ -125,7 +125,7 @@ The master bus compressor after the four-channel mixer ([requirements](p2/GLUE.m
 | Field | GLUE |
 |---|---|
 | Identifiers, module | Parameter `glue`; CV input `glue.amount_cv_in` (label GLUE); module GLUE. Never renamed after they are built |
-| Signal | Stereo audio in from the mixer, stereo out to the output stage (safety clip). No audio sockets: a fixed place on the master path |
+| Signal | Stereo audio in from MASTER IN (normalled to the mixer's MIX OUT, A45), stereo out to the output stage (safety clip). No audio sockets: a fixed place on the master path |
 | Range, default | 0–1 (0 to 100 %), default **0, true bypass**; migration default 0, for states saved without it (GC-3) |
 | Modulation | One destination; bipolar depth per cable; the amount is the knob plus the connections, clamped to 0–1 once |
 | Combination | As every destination at the P2 review (several connections add); whether COUPLE scales it is open |
@@ -186,11 +186,11 @@ The port of Tapestry's DSP ([LOOP.md](p1/LOOP.md)): an independent module with i
 Brought forward by the owner after LOOP's audition. The new ports, their normals and the rules are in ROUTING.md §3 and §4; they join this list as they are built, with these IDs:
 - **Audio outputs:** `room.audio_out` (MIC; the standalone only), `resonator.audio_out` (the voice, before LEVEL), `loop.audio_out`, `korupt.mixed_out`, `korupt.square_out`, `korupt.oscillator_out`, `korupt.subharmonic_out`, `dissolve.audio_out`, `rings.audio_out`, `rings.odd_out`, `rings.even_out`, `space.filter_out`, `space.delay_out`, `space.reverb_out`, `mixer.mix_out`.
 - **CV outputs:** `korupt.lock_out`, `korupt.tracking_out`, `korupt.glitch_out`.
-- **Audio inputs:** `loop.audio_in`, `korupt.audio_in`, `dissolve.audio_in`, `rings.audio_in`, `space.filter_in`, `space.delay_in`, `space.reverb_in`, `mixer.in_1` to `mixer.in_4`.
+- **Audio inputs:** `loop.audio_in`, `korupt.audio_in`, `dissolve.audio_in`, `rings.audio_in`, `space.filter_in`, `space.delay_in`, `space.reverb_in`, `mixer.in_1` to `mixer.in_4`, and `master.audio_in` (MASTER IN, A45: normalled to `mixer.mix_out`, a cable overrides it; [p2/ROUTING.md](p2/ROUTING.md) §13).
 - **Rules:** a cable replaces its input's normal, and outputs never break one. Up to four audio cables into one input are added; a CV input takes one cable. Loops are refused, except into LOOP's input.
 - **The mixer's twelve host parameters** (hint 6): `mixer.level_1` to `_4`, `mixer.pan_1` to `_4`, `mixer.mute_1` to `_4`.
 - **One saved choice:** `loop.voice`, LOOP in the voice (on).
-- **LEVEL** acts on the master, after the mixer.
+- **LEVEL** acts on the master, after MASTER IN (A45).
 - **Registered here and built later in P2:** the trigger ports (`loop.play_in`, `loop.mark_in`, `loop.next_in`, `space.clear_in`) and the destinations of the requirements table.
 
 ## Against the requirements, today

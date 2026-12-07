@@ -882,7 +882,7 @@ private:
             case kStepReverb:       roomStep (kReverbAudioIn, wire.l[kDelayAudioOut], wire.r[kDelayAudioOut], kReverbAudioOut); break;
             case kStepVoiceOut:     f.pl = wire.l[kReverbAudioOut]; f.pr = wire.r[kReverbAudioOut];
                                     voiceOut (f); wire.outL = f.l; wire.outR = f.r; put (kResAudioOut, f.l, f.r); break;
-            case kStepMixer:        mixer (f); break;
+            case kStepMixer:        mixer(); break;
             default:                break;
         }
     }
@@ -937,7 +937,7 @@ private:
         const float w = alignW[ch];
         if (w > 0.0f) { l = (1.0f - w) * l + w * dl; r = (1.0f - w) * r + w * dr; }
     }
-    void mixer (Frame& f) noexcept
+    void mixer() noexcept
     {
         float l, r;
         read (kMixerIn1, wire.outL, wire.outR, l, r);
@@ -950,14 +950,17 @@ private:
             else if (drain[ch] > 0) { float a = 0.0f, b = 0.0f; align (ch, a, b); channel (ch, a, b); l += a; r += b; --drain[ch]; }      // pulled: its line plays out what it holds (A26), and is left empty
         }
         if (late > 0 && ++alignAt == late) alignAt = 0;
-        f.l = l; f.r = r;
         put (kMixerMixOut, l, r);
     }
-    /** The master: LEVEL (RD4), then the ceiling */
-    void master (Frame& f, float& outL, float& outR) noexcept
+    /** The master (docs/p2/ROUTING.md, section 13, S7), after every step: MASTER IN, by its normal MIX OUT's own output
+        whatever order the plan ran in (F19), then LEVEL (RD4), then the ceiling. GLUE's place is between LEVEL and the
+        ceiling (S6), when it is built */
+    void master (const Frame& f, float& outL, float& outR) noexcept
     {
+        float l, r;
+        read (kMasterAudioIn, wire.l[kMixerMixOut], wire.r[kMixerMixOut], l, r);
         const float level = 2.0f * f.now.level * f.now.level;
-        const float l = level * f.l, r = level * f.r;
+        l = level * l; r = level * r;
         outL = kCeiling * std::tanh (l / kCeiling);
         outR = kCeiling * std::tanh (r / kCeiling);
     }
@@ -1001,7 +1004,7 @@ private:
     void hearing() noexcept
     {
         bool runs[kNumNodes] = {};
-        runs[kNodeRadio] = runs[kNodeLocal] = runs[kNodeMic] = runs[kNodeVoice] = runs[kNodeMixer] = true;
+        runs[kNodeRadio] = runs[kNodeLocal] = runs[kNodeMic] = runs[kNodeVoice] = runs[kNodeMixer] = runs[kNodeMaster] = true;
         runs[kNodeLoop] = loopRuns;
         runs[kNodeKorupt] = (koruptVT > 0.0f && ! live.placeOff[kPlaceKorupt]) || koruptInVoice;     // in the voice, on or bypassed (A42, S1)
         runs[kNodeDissolve] = dissolveRunning;
@@ -1340,7 +1343,8 @@ private:
         koruptE = koruptET; koruptV = koruptVT;
         std::copy (koruptTo, koruptTo + kNumKoruptParams, koruptNow);
         std::copy (loopTo, loopTo + kNumLoopParams, loopNow);
-        for (auto& f : waiting) { f.dissolve = dissolveNow; f.staging = stagingW; }      // DISSOLVE after the resonator starts where its controls are, not where they were built
+        for (auto& f : waiting) { f.dissolve = dissolveNow; f.staging = stagingW; f.level = pc[kLevel]; }      // DISSOLVE after the resonator starts where its controls are, not where they were built;
+                                                                                                         // and the master's LEVEL, so a cable into MASTER IN is heard from the first sample (A45)
     }
 
     double fs = 48000;

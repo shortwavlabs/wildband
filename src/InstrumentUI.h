@@ -25,7 +25,7 @@ inline juce::Colour moduleColour (int module)
         case kModLocal: return kLocal;
         case kModLoop: return kLoop;
         case kModKorupt: return kKorupt;
-        case kModMixer: return kText;
+        case kModMixer: case kModMaster: return kText;
         default: return kOrange;      // the voice: the resonator, DISSOLVE, RINGS
     }
 }
@@ -648,7 +648,7 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
         kKoruptGlitchOut, kDissolveAudioOut, kRingsOddOut, kRingsEvenOut, kRingsAudioOut, kFilterAudioOut, kDelayAudioOut, kReverbAudioOut, kResAudioOut, kMixerMixOut,
         kResAudioIn, kResPitchIn, kResShapeIn, kResDampIn, kResExciteIn, kResDriftIn, kResFeedbackIn, kLoopAudioIn, kKoruptAudioIn, kDissolveAudioIn,
         kRingsAudioIn, kFilterAudioIn, kSpaceCutoffIn, kSpaceResonanceIn, kDelayAudioIn, kSpaceTimeIn, kSpaceRepeatsIn, kSpaceAgeIn, kSpaceDelayIn,
-        kReverbAudioIn, kSpaceSizeIn, kSpaceDecayIn, kSpaceReverbIn, kMixerIn1, kMixerIn2, kMixerIn3, kMixerIn4 };
+        kReverbAudioIn, kSpaceSizeIn, kSpaceDecayIn, kSpaceReverbIn, kMixerIn1, kMixerIn2, kMixerIn3, kMixerIn4, kMasterAudioIn };
     static constexpr bool everySocketOnce() noexcept
     {
         for (int port = 0; port < kNumPorts; ++port)
@@ -675,7 +675,7 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
     /** The output a normal comes from where it is a socket (A42, S3), or -1 */
     static int normalSocket (int input) noexcept
     {
-        return input == kMixerIn1 ? kResAudioOut : input == kDelayAudioIn ? kFilterAudioOut : input == kReverbAudioIn ? kDelayAudioOut : -1;
+        return input == kMixerIn1 ? kResAudioOut : input == kDelayAudioIn ? kFilterAudioOut : input == kReverbAudioIn ? kDelayAudioOut : input == kMasterAudioIn ? kMixerMixOut : -1;
     }
     /** Where a cable's signed amount is drawn, if it is: on the selected control cable, and on any not at the default. */
     juce::Rectangle<float> badge (int input) const
@@ -746,9 +746,12 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
                 const bool neutral = roomNeutral && spec.module == kModRoom;
                 int next = at + 1;                                                   // the name stays within its module's sockets
                 while (next < (out ? kFirstInput : kNumPorts) && ports[kRow[next]].module == spec.module) ++next;
-                const float end = next < (out ? kFirstInput : kNumPorts) ? socket (kRow[next]).x - 12.0f : (float) getWidth();
-                g.drawText (neutral ? juce::String ("MIC: not in the plug-in, neutral") : juce::String (moduleNames[spec.module]),
-                            juce::Rectangle<float> (end - (p.x - 10.0f), 12.0f).withPosition (p.x - 10.0f, out ? 1.0f : (float) getHeight() - 13.0f), juce::Justification::left, true);
+                const bool last = next == (out ? kFirstInput : kNumPorts);
+                const float end = last ? (float) getWidth() : socket (kRow[next]).x - 12.0f;
+                const auto name = neutral ? juce::String ("MIC: not in the plug-in, neutral") : juce::String (moduleNames[spec.module]);
+                float left = p.x - 10.0f;
+                if (last) left = std::min (left, end - juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), name) - 2.0f);      // the row's last name ends at the edge (MASTER's lone socket, A45)
+                g.drawText (name, juce::Rectangle<float> (end - left, 12.0f).withPosition (left, out ? 1.0f : (float) getHeight() - 13.0f), juce::Justification::left, true);
             }
         }
         for (int i = 0; i < graph.size(); ++i)
