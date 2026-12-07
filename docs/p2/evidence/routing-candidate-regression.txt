@@ -1,0 +1,216 @@
+P2 routing's candidate regression (docs/p2/ROUTING.md, A28): every suite run from inside auditions/p2-routing (COMMIT
+e9fa44c71b2f17e9d4b4701df4e7b6d2fd25da1c, 204 files; its SHA256SUMS has sha256
+109ab00f5fd75af70bf96fcfa427d2794c825f881fc44394c15b29c75cb307e5) against its own build/, 2026-12-07, 01:37 to 02:07Z.
+R=build, V=its VST3, A=its AU. Older candidates: auditions/p1-loop (9c655b7), auditions/p1-korupt-2 (0a2db1f) and
+auditions/p1r-ui (46a5101), loaded read only; each verified unchanged afterwards, as was auditions/p1-korupt. The
+candidate's SHA256SUMS verified before every step and after the last; its file list was the same before and after all of
+them, the checks below included (no file added or removed). Each step's summary lines follow, unchanged, with the count of passing RT lines in its log.
+The routing tests here are the candidate's (99 checks): A27's allocation check was added after it.
+
+$ build/wildband_tests   (01:37:59Z)
+1122 checks, 0 failed
+    RT lines passed: 0 (RT-10 0, RT-11 0, RT-12 0, RT-15 0)
+    exit 0
+$ build/wildband_rings_tests   (01:38:09Z)
+568 checks, 0 failed
+    RT lines passed: 0 (RT-10 0, RT-11 0, RT-12 0, RT-15 0)
+    exit 0
+$ build/wildband_room_section_tests   (01:41:20Z)
+86 checks, 0 failed
+    RT lines passed: 0 (RT-10 0, RT-11 0, RT-12 0, RT-15 0)
+    exit 0
+$ build/wildband_korupt_tests   (01:41:58Z)
+87 checks, 0 failed
+    RT lines passed: 0 (RT-10 0, RT-11 0, RT-12 0, RT-15 0)
+    exit 0
+$ build/wildband_korupt_integration_tests   (01:42:01Z)
+35 checks, 0 failed
+    RT lines passed: 0 (RT-10 0, RT-11 0, RT-12 0, RT-15 0)
+    exit 0
+$ build/wildband_loop_tests   (01:42:14Z)
+574 checks, 0 failed
+    RT lines passed: 0 (RT-10 0, RT-11 0, RT-12 0, RT-15 0)
+    exit 0
+$ build/wildband_loop_integration_tests   (01:42:15Z)
+53 checks, 0 failed
+    RT lines passed: 0 (RT-10 0, RT-11 0, RT-12 0, RT-15 0)
+    exit 0
+$ build/wildband_routing_tests   (01:44:26Z)
+99 checks, 0 failed
+    RT lines passed: 68 (RT-10 0, RT-11 0, RT-12 1, RT-15 0)
+    exit 0
+$ wildband_state_check   (01:45:07Z)
+87 checks, 0 failed
+    RT lines passed: 10 (RT-10 1, RT-11 8, RT-12 0, RT-15 1)
+    exit 0
+$ wildband_settings_check tests/fixtures/pre-rings-state/standalone.settings   (01:45:15Z)
+115 checks, 0 failed
+    RT lines passed: 8 (RT-10 4, RT-11 3, RT-12 0, RT-15 1)
+    exit 0
+$ wildband_plugin_check vst3=$V au=$A   (01:45:42Z)
+84 checks, 0 failed
+    RT lines passed: 2 (RT-10 0, RT-11 2, RT-12 0, RT-15 0)
+    exit 0
+$ wildband_plugin_check vst3=$V au=$A rt15=tests/fixtures/patches   (01:45:59Z)
+2 checks, 0 failed
+    RT lines passed: 2 (RT-10 0, RT-11 0, RT-12 0, RT-15 2)
+    exit 0
+$ wildband_plugin_check vst3=$V au=$A older=<p1-loop VST3> olderau=<p1-loop AU>   (01:46:00Z)
+14 checks, 0 failed
+    RT lines passed: 14 (RT-10 14, RT-11 0, RT-12 0, RT-15 0)
+    exit 0
+$ wildband_plugin_check vst3=$V au=$A older=<p1-korupt-2 VST3> olderau=<p1-korupt-2 AU>   (01:46:01Z)
+28 checks, 0 failed
+    RT lines passed: 12 (RT-10 12, RT-11 0, RT-12 0, RT-15 0)
+    exit 0
+$ wildband_plugin_check vst3=$V au=$A older=<46a5101 VST3> olderau=<46a5101 AU>   (01:46:02Z)
+37 checks, 0 failed
+    RT lines passed: 12 (RT-10 12, RT-11 0, RT-12 0, RT-15 0)
+    exit 0
+$ wildband_receive_check   (01:46:03Z)
+41 checks, 0 failed
+    RT lines passed: 0 (RT-10 0, RT-11 0, RT-12 0, RT-15 0)
+    exit 0
+$ tools/run_panic_check.sh build   (01:46:10Z)
+PI-01: 12 cases, 0 not silent with the station heard, 0 inconclusive
+PI-02: 2 cases, 0 not silent with the station heard, 0 inconclusive
+PI-03: 1 cases, 0 not silent with the station heard, 0 inconclusive
+PI-04: 1 cases, 0 not silent with the station heard, 0 inconclusive
+PI-05: 1 cases, 0 not silent with the station heard, 0 inconclusive
+PI-07: 2 cases, 0 not silent with the station heard, 0 inconclusive
+PX-01: 30 cases, 0 not silent with the station heard, 0 inconclusive
+PX-02: 30 cases, 0 not silent with the station heard, 0 inconclusive
+PX-03: 12 cases, 0 not silent with the station heard, 0 inconclusive
+PX-04: 6 cases, 0 not silent with the station heard, 0 inconclusive
+PX-05: 1 cases, 0 not silent with the station heard, 0 inconclusive
+PX-06: 2 cases, 0 not silent with the station heard, 0 inconclusive
+PX-09: 3 cases, 0 not silent with the station heard, 0 inconclusive
+RT-12: 4 cases, 0 not silent with the station heard, 0 inconclusive
+217 checks, 0 failed
+    RT lines passed: 8 (RT-10 0, RT-11 0, RT-12 8, RT-15 0)
+    exit 0
+$ tools/run_panic_check.sh --hosted $V $A build   (01:51:06Z)
+60 checks, 0 failed
+    RT lines passed: 0 (RT-10 0, RT-11 0, RT-12 0, RT-15 0)
+    exit 0
+$ tools/run_plugin_lifecycle_check.sh --built build   (01:53:20Z)
+41 checks, 0 failed
+52 checks, 0 failed
+    RT lines passed: 0 (RT-10 0, RT-11 0, RT-12 0, RT-15 0)
+    exit 0
+$ tools/run_tuner_check.sh build   (01:57:20Z)
+28 checks, 0 failed
+    RT lines passed: 0 (RT-10 0, RT-11 0, RT-12 0, RT-15 0)
+    exit 0
+SHA256SUMS verified after the last step
+done 2026-12-07T01:58:53Z
+
+The checks that need the screen unlocked, from the same candidate (its SHA256SUMS verified before and after each run):
+
+$ tools/run_editor_check.sh build <screenshots>   (01:59:29Z)
+UI-07 nothing in the editor calls the radio: tune and resume only in the processor's timer and its cancellation
+  ....  (no source here: UI-07 is read from the source tree, not from a candidate folder)
+the plug-ins' editor (docs/p1/PLUGIN-UI.md), build e9fa44c71b2f17e9d4b4701df4e7b6d2fd25da1c
+UI-01 the interface
+  pass  the editor is 980 x 1098 (980 x 1098, the standalone's, with LOOP's editor and the mixer: LE-D1, P2)
+  pass  119 controls: 0 missing, 0 outside, 0 overlapping 
+  pass  rendered: 2830 distinct colours in the editor's own rendering (a blank one has one or two)
+UI-02 by mouse
+  pass  a knob (TONE) moves its host parameter, 0.600 to 0.840, as one gesture (1/1; attempt 1)
+  pass  the dial strip's fourth station, then >, then < twice, move TUNE (0.5833, 0.7500, 0.4167)
+  pass  ENGINE / DRY / REFERENCE set the engine's mode (1, 2, 0)
+  pass  MODEL is its host parameter; the three choices are the processor's (selected as the menus do)
+  pass  ROOM on by mouse (the host told there is something to save), DECAY's knob moves its host parameter 0.450 to 0.690 as one gesture, CLEAR asks ROOM once and leaves it on, ROOM off again (1, 1/1, 1; attempt 1)
+  pass  KV-1 (docs/p1/KORUPT.md, section 10) KORUPT's version switch reads VINTAGE ("VINTAGE")
+  pass  KR-12 KORUPT on by mouse (the host told), VINTAGE on, RATE's knob moves its host parameter 0.350 to 0.590, SUB /4 chosen; PANIC turns VINTAGE off, as the panel shows, and leaves KORUPT on; KORUPT off again (1111)
+  pass  LI-07 LOOP's status says EMPTY; CAPTURE, PLAY, MARK, NEXT and CLEAR by mouse each press once (5); SPEED's knob moves its host parameter 0.750 to 0.990; in MIDI LEARN, CAPTURE is armed, not pressed, then CC 31 is mapped to it and shown ("CAPTURE cc31")
+  pass  LE-07 LOOP's waveform by mouse: a double-click adds a marker, a click selects a splice, a drag moves a marker, an alt-click removes it
+  pass  MIDI LEARN, then a touch on PITCH, then CC 30 from the host: mapped, shown ("PITCH  cc 30"), LEARN off again
+  pass  a cable dragged from RADIO HITS to SHAPE is the processor's patch; its DEPTH, dragged, is too (-47 %)
+  pass  RECEIVE by mouse; then PANIC by mouse is the processor's PANIC (the radio hushed, RECEIVE off, shown)
+  pass  RECEIVE's LEARN arms its MIDI mapping
+  pass  PANIC by mouse holds LOCAL and enables its button; LOCAL by mouse restarts it on the next block, and the button greys out (held 1, asked 1)
+UI-03 the host's side
+  pass  DRIFT set by the host: its knob follows (0.900)
+  pass  a restored state shows its patch and choices, and nothing is written back (0 notifications)
+UI-04 closed and opened again
+  pass  five times closed and opened again: no crash, each shows the same knobs, patch and choices
+UI-05 two instances
+  pass  the second instance's knob, cable, DRY and RECEIVE act on it alone; the first's MIDI map is its own
+UI-06 no connection without RECEIVE
+  pass  RECEIVE off, the host playing: three station clicks, < >, and TUNE dragged open 0 connections at the server (0 attempts)
+  pass  control: RECEIVE on connects (1 opened), and the station plays
+23 checks, 0 failed
+    exit 0
+
+$ build/wildband_depth_check_artefacts/Release/wildband_depth_check.app/Contents/MacOS/wildband_depth_check <screenshots>
+Four runs, all kept here. Runs 1 to 3 were made with the screen unlocked and the machine possibly in use; for run 4 the owner kept it untouched.
+  run 1 (01:59:07Z): exit 139, a segmentation fault in the selectors' section (section 6, its menu-picking helper; the
+         output was buffered and lost). Sections 1 to 5 had run: the helper is only reached after them.
+  run 2 (02:00:49Z to 02:00:52Z): exit 99, "CONTROL FAILED: events are not delivered (button 1, knob 0) - inconclusive"
+  run 3 (02:01:36Z to 02:01:39Z): exit 99, the same
+  Classified, not proven: the check's window did not keep the foreground while the machine was in use. JUCE closes a
+  popup menu when its process leaves the foreground, which would leave the helper holding a deleted menu (run 1).
+  run 4 (02:06:44Z to 02:07:21Z), the machine untouched:
+window content 980 x 1098, patch bay 12 898 956 188
+control: a button and a knob respond to the harness's mouse
+1. selecting each control cable with the mouse
+  pass  click the cable into PITCH: selected, strip visible: "DEPTH  MIC HITS > PITCH" at 100 %
+  pass  click the cable into SHAPE: selected, strip visible: "DEPTH  MIC BRIGHT > SHAPE" at 100 %
+  pass  click the cable into TONE: selected, strip visible: "DEPTH  RADIO LEVEL > TONE" at 100 %
+  pass  click the cable into STRIKE: selected, strip visible: "DEPTH  RADIO HITS > STRIKE" at 100 %
+  pass  click the cable into DRIFT: selected, strip visible: "DEPTH  RADIO LEVEL > DRIFT" at 100 %
+  pass  click the cable into FEEDBACK: selected, strip visible: "DEPTH  MIC LEVEL > FEEDBACK" at 100 %
+2. the box on the cable (the badge)
+  ....  badge centre is over: patch bay; badge size 46 x 16
+  ....  after clicking the badge: selected the same cable
+  ....  clicking the badge: changes nothing
+  ....  dragging the badge sideways: changes nothing
+  ....  dragging the badge up: changes nothing
+  ....  double-clicking the badge: changes nothing
+  pass  pressing a selected cable's badge keeps that cable selected (0 of 6 selected another:)
+3. the DEPTH strip
+  ....  strip: route label 12 864 250 26, slider 266 864 698 26, of which track 616 px for 200 steps, value box 640 2 58 22
+  ....  distance from the badge to the slider: 500 px; from the click on the cable: 505 px
+  ....  route text width 155 px in a 250 px label
+  ....  hit test at 586, 877: DEPTH slider
+  ....  hit test at 891, 877: DEPTH slider
+  ....  hit test at 281, 877: DEPTH slider
+  pass  drag the thumb from +100 to +50: graph 50 %, published to the audio thread 50 % (aimed at 50)
+  pass  drag on to 0: graph 0 %, published to the audio thread 0 % (aimed at 0)
+  pass  drag on to -75: graph -75 %, published to the audio thread -75 % (aimed at -75)
+  pass  all depths now: IN=100 PITCH=100 SHAPE=100 TONE=-75 STRIKE=100 DRIFT=100 FEEDBACK=100 
+  pass  every other cable still at +100 %
+  pass  a click on the track jumps there: graph 30 %, published to the audio thread 30 % (aimed at 30)
+  pass  a double-click on the slider returns to 0: graph 0 %, published to the audio thread 0 % (aimed at 0)
+  ....  value box hit test: DEPTH value box
+  pass  one click on the value box opens it for typing
+  pass  typing -40: graph -40 %, published to the audio thread -40 % (aimed at -40)
+4. deselecting and switching
+  pass  a click on empty space deselects and hides the strip
+  pass  another cable shows its own value (100 %)
+  pass  back to the first: its value is kept (-40 %)
+  pass  clicking an occupied input socket selects its cable
+  ....  selecting the audio cable: strip hidden, hint "Audio cables have no depth. Select a round (control) cable."
+5. at other window sizes
+  ....  860 x 1058: track 496 px, value box 58 px, route label 250 px
+  pass     the DEPTH track is at least 200 px (one per step)
+  pass     the longest route name fits its label
+  pass     drag end to end reaches -100 %
+  ....  980 x 1098: track 616 px, value box 58 px, route label 250 px
+  pass     the DEPTH track is at least 200 px (one per step)
+  pass     the longest route name fits its label
+  pass     drag end to end reaches -100 %
+  ....  1600 x 1000: track 1236 px, value box 58 px, route label 250 px
+  pass     the DEPTH track is at least 200 px (one per step)
+  pass     the longest route name fits its label
+  pass     drag end to end reaches -100 %
+6. the selectors (docs/p1/RINGS-R8.md), with the mouse
+  pass  each of DISSOLVE's five places, chosen from its menu (0 wrong)
+  pass  FEEDBACK: damps the strings, and back
+  pass  DRIFT: a movement, and back
+  pass  the model: the third, and back to the first
+7. LOOP's waveform editor (docs/p1/LOOP-EDITOR.md, LE-07), the instrument's callbacks run here (no audio device)
+  pass  LE-07 LOOP's waveform by mouse: a double-click adds a marker, a click selects a splice, a drag moves a marker, an alt-click removes it
+34 checks, 0 failed
+    exit 0
