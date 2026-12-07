@@ -10,6 +10,8 @@ WILDBAND uses live radio and local/remote environment signals to drive performan
 
 ### 1. Auxiliary mixer and controlled feedback routing — **essential for P2** (owner, 2026-11-30)
 
+**Amended (owner, 2026-12-07):** the conventional AUX SEND/RETURN is a post-contest enhancement, not a current implementation requirement. The four-channel mixer, its patchable inputs and the rest of this table stand.
+
 **Four-channel patchable audio mixer, required:**
 
 | Requirement | Meaning |
@@ -18,7 +20,7 @@ WILDBAND uses live radio and local/remote environment signals to drive performan
 | Patchable inputs | Every channel's input is a socket; a cable replaces the normalled source |
 | Provisional normalled sources | RADIO A, RADIO B, LOOP, FIELD NOISE. A source that does not exist yet or is unavailable is silent, never substituted |
 | Any processor output into any channel | Rings, DISSOLVE, ROOM, later Korupt |
-| Auxiliary send and return | Per-channel sends to one auxiliary path, with a return; where it goes is patched |
+| Auxiliary send and return | **Post-contest** (owner, 2026-12-07). Per-channel sends to one auxiliary path, with a return; where it goes is patched |
 | Bounded feedback | A loop through the mixer is delayed and finite-gain; RP-21 applies to it, by its amended method, with the loop settled |
 | Internal headroom | Four full channels do not clip inside the mixer; the output's safety clip is a last protection, not the mixer's gain structure |
 | Anti-click routing | Plugging, pulling and level jumps make no step |
