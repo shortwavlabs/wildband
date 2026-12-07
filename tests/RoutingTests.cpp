@@ -3173,10 +3173,42 @@ static void wideMasks()
     check (kNumInputs <= 64 && kNumSteps <= 64 && kNumNodes <= 64 && kNumPorts <= 127, "inputs, steps and nodes fit a mask; ports an int8_t");
 }
 
+// RT-27 (A48, section 15.2): the trigger type, and its detector, STRIKE's: a rise through 0.35 after the signal has been
+// below 0.2, at least 80 ms after the previous one, at the control rate. No trigger port exists yet.
+static void triggerType()
+{
+    std::printf ("RT-27 the trigger type (A48)\n");
+    check (PortType::Trigger != PortType::Audio && PortType::Trigger != PortType::CV, "a third port type");
+    const float step = (float) Engine::kControlInterval / 48000.0f;      // one control interval at 48 kHz
+    TriggerDetector d;
+    auto run = [&] (float x, int n) { int k = 0; for (int i = 0; i < n; ++i) k += d.process (x, step) ? 1 : 0; return k; };
+    check (run (0.0f, 10) == 0 && run (0.34f, 10) == 0, "nothing below 0.35");
+    check (run (0.35f, 1) == 1, "a rise through 0.35: a trigger, the first at once");
+    check (run (0.9f, 600) == 0, "held high for 200 ms: still the one trigger");
+    check (run (0.25f, 300) == 0 && run (0.5f, 1) == 0, "down to 0.25 and up again: not re-armed above 0.2");
+    check (run (0.1f, 1) == 0 && run (0.5f, 1) == 1, "below 0.2, then up: the next trigger");
+    {
+        TriggerDetector h;
+        std::vector<int> at;
+        for (int i = 0; i < 6000; ++i) if (h.process ((i & 1) == 0 ? 0.5f : 0.1f, step)) at.push_back (i);      // up and down every interval, 2 s
+        bool spaced = at.size() >= 20;
+        for (size_t k = 1; k < at.size(); ++k) spaced = spaced && (float) (at[k] - at[k - 1]) * step >= 0.08f - 1.0e-6f && (float) (at[k] - at[k - 1]) * step <= 0.08f + 3.0f * step;
+        check (spaced, "rising every interval: one trigger each 80 ms, as soon as the hold-off ends (" + std::to_string (at.size()) + " in 2 s)");
+    }
+    {
+        TriggerDetector g;
+        check (! g.process (0.5f, step, false) && g.process (0.5f, step, true), "a rise not allowed passes unheard, and leaves it armed (STRIKE's COUPLE)");
+        check (! g.process (0.1f, step) && ! g.process (0.5f, step), "within 80 ms of a trigger: nothing");
+        g.reset();
+        check (g.process (0.5f, step), "reset: armed, no hold-off");
+    }
+}
+
 static void stage1()      // A48 (section 15.2)
 {
     orderIndependence();
     wideMasks();
+    triggerType();
 }
 
 int main (int argc, char** argv)

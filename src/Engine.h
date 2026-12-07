@@ -281,8 +281,8 @@ inline std::array<bool, kNumChannels> alignedChannels (const RoutingPlan& p) noe
     {
         const int in = kMixerIn1 + ch, i = in - kFirstInput;
         bool any = false, heard = false;
-        for (const auto s : p.source[i]) if (s >= 0) if (const int st = stepOf (s); st >= 0) { any = true; heard = heard || ((after >> st) & 1u) != 0; }      // -1 ends the list
-        if (! any && normalOf (in) >= 0 && ! p.normalOff[i]) { any = true; heard = ((after >> normalOf (in)) & 1u) != 0; }
+        for (const auto s : p.source[i]) if (s >= 0) if (const int st = stepOf (s); st >= 0) { any = true; heard = heard || inMask (after, st); }      // -1 ends the list
+        if (! any && normalOf (in) >= 0 && ! p.normalOff[i]) { any = true; heard = inMask (after, normalOf (in)); }
         a[(size_t) ch] = any && ! heard;
     }
     return a;
@@ -409,7 +409,7 @@ public:
         for (auto& h : cableHears) h = false;
         loopW = loopT;
         restIn = afterIn = late;
-        hitSince = 1.0f; hitArmed = true; hitScan = hitPeak = 0.0f; wander[0] = 0.0f; wander[1] = 1.7f;
+        strikeHits.reset(); hitScan = hitPeak = 0.0f; wander[0] = 0.0f; wander[1] = 1.7f;
         std::fill (waiting.begin(), waiting.end(), Waiting {});
         for (auto& a : alignLine) std::fill (a.begin(), a.end(), 0.0f);      // A3
         std::fill (drain, drain + kNumChannels, 0);
@@ -1064,22 +1064,18 @@ private:
         ringsP.strum = c.strum == 1 || c.strum == 2 ? c.strum : 0;
     }
 
-    /** A hit in STRIKE is a rise of its source through 0.35 after it has been below 0.2, at least 80 ms after the one before. Upstream's pluck has one
+    /** A hit in STRIKE is a trigger (TriggerDetector): a rise of its source through 0.35 after it has been below 0.2, at least 80 ms after the one before. Upstream's pluck has one
         strength, so for it (kind 1, as auditioned) the signal after DEPTH must rise so and COUPLE is on or off. The other is as strong as the peak of
         the hit's first 4 ms, times DEPTH, times COUPLE. A negative DEPTH ducks and never plucks. */
     void hit (float depth, float source, int kind) noexcept
     {
         const float signal = kind == 2 ? source : depth * source, step = (float) kControlInterval / (float) fs;
-        hitSince += step;
         if (hitScan > 0.0f)
         {
             hitPeak = std::max (hitPeak, signal);
             if ((hitScan -= step) <= 0.0f && kind == 2 && depth > 0.0f && pt[kCouple] >= 0.01f) { ringsP.velocity = std::min (1.0f, pt[kCouple] * depth * hitPeak); ++ringsP.hits; }
         }
-        if (signal < 0.2f) hitArmed = true;
-        if (! hitArmed || signal < 0.35f || hitSince < 0.08f || (kind != 2 && pt[kCouple] < 0.01f)) return;
-        hitArmed = false;
-        hitSince = 0.0f;
+        if (! strikeHits.process (signal, step, ! (kind != 2 && pt[kCouple] < 0.01f))) return;
         if (kind == 1) ++ringsP.hits;
         if (kind == 2) { hitScan = 0.004f; hitPeak = signal; }
     }
@@ -1367,8 +1363,8 @@ private:
     Dissolve dissolve, after;
     Dissolve::Params dissolveP, dissolveNow;
     bool dissolveHeard = false, dissolveRunning = false, afterHeard = false, afterRunning = false;
-    float hitSince = 1.0f, hitScan = 0.0f, hitPeak = 0.0f, wander[2] = { 0.0f, 1.7f };
-    bool hitArmed = true;
+    float hitScan = 0.0f, hitPeak = 0.0f, wander[2] = { 0.0f, 1.7f };
+    TriggerDetector strikeHits;      // STRIKE's hits
     RingsPath rings;
     RingsPath::Params ringsP;
     RoomSection roomSection;      // ROOM (docs/p1/ROOM.md)

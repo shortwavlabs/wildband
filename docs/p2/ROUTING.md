@@ -573,3 +573,10 @@ The patch text saves cables and normals by port ID, not by index, so moving indi
   - **Bounds:** asserted at 64 inputs, steps and nodes, and at 127 ports (a port is an `int8_t` in a cable and in a plan).
   - **Unchanged:** the patch text names ports and normals by ID, so no saved state changes.
   - **Results:** `--a48`, 41 checks, 0 failed. `ctest`, 16 of 16 passed.
+  - **Two membership tests missed by the first search** (`>> s) & 1u`, in the mixer's alignment) were correct at 64 bits. They are written with `inMask` in RT-27's commit.
+- **RT-27:**
+  - **RED:** its checks did not build at `379f6e0` (`PortType::Trigger` undeclared).
+  - **Built:** `PortType::Trigger` and `TriggerDetector` (`Patch.h`), which is STRIKE's detector extracted. STRIKE now uses it, its state renamed, with the same arithmetic in the same order.
+  - **A trigger input takes one cable,** in the plan's check as in the graph's.
+  - **The registry accepts no trigger port until one has a section:** a port of another type in an audio or control section now fails `registryLaidOut`, where a trigger port would have passed as audio.
+  - **Results:** `--a48`, 51 checks, 0 failed. `ctest`, 16 of 16 passed, STRIKE's tests, RT-01 and LI-01 among them.

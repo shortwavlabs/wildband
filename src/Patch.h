@@ -25,7 +25,29 @@
 namespace wildband
 {
 
-enum class PortType : uint8_t { Audio, CV };
+/** Audio, control (CV) and trigger ports (RT-27, A48). An output connects only to an input of its own type. A trigger, like
+    a control, is read at the control rate: it has no depth, its input takes one cable, and it closes no loop. No module
+    has a trigger port yet: the first (the sample-and-hold's) brings its section of the registry (registryLaidOut). */
+enum class PortType : uint8_t { Audio, CV, Trigger };
+
+/** What a trigger input hears: a rise of its signal through 0.35 after it has been below 0.2, at least 80 ms after the
+    previous one. STRIKE's hits have always been detected so, and STRIKE uses this. Called once a control interval, `step`
+    seconds apart. A rise that is not `allowed` passes unheard and leaves it armed (STRIKE's COUPLE at 0) */
+struct TriggerDetector
+{
+    bool armed = true;
+    float since = 1.0f;      // seconds since the last trigger: none yet
+    void reset() noexcept { armed = true; since = 1.0f; }
+    bool process (float signal, float step, bool allowed = true) noexcept
+    {
+        since += step;
+        if (signal < 0.2f) armed = true;
+        if (! armed || signal < 0.35f || since < 0.08f || ! allowed) return false;
+        armed = false;
+        since = 0.0f;
+        return true;
+    }
+};
 enum class PortDirection : uint8_t { Input, Output };
 
 struct PortSpec
@@ -131,14 +153,15 @@ inline constexpr PortSpec ports[kNumPorts] = {
     { "master.audio_in", "IN", kModMaster, PortDirection::Input, PortType::Audio, kMaxFanIn, kNodeMaster } };
 
 /** The layout every index above relies on: outputs before inputs, audio outputs before control outputs, and the control
-    inputs together from the resonator's PITCH to ROOM's REVERB. */
+    inputs together from the resonator's PITCH to ROOM's REVERB. Every port is of its section's type: a trigger port has no
+    section yet, so none is accepted (RT-27). */
 constexpr bool registryLaidOut() noexcept
 {
     for (int i = 0; i < kNumPorts; ++i)
     {
         const auto& p = ports[i];
         const bool out = i < kFirstInput, cv = out ? i >= kFirstCvOut : i >= kResPitchIn && i < kCvInputsEnd;
-        if ((p.direction == PortDirection::Output) != out || (p.type == PortType::CV) != cv) return false;
+        if ((p.direction == PortDirection::Output) != out || p.type != (cv ? PortType::CV : PortType::Audio)) return false;
         if (p.maxConnections != (out ? PortSpec::kUnlimited : cv ? 1 : kMaxFanIn)) return false;
     }
     return true;
@@ -502,7 +525,7 @@ struct RoutingPlan
             {
                 const int s = source[i][k];
                 if (s == -1) { ended = true; continue; }
-                if (ended || s < 0 || s >= kFirstInput || ports[s].type != type || (type == PortType::CV && k > 0)) return false;
+                if (ended || s < 0 || s >= kFirstInput || ports[s].type != type || (type != PortType::Audio && k > 0)) return false;
             }
         }
         return true;
