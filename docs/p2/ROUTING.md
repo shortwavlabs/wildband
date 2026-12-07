@@ -468,4 +468,4 @@ Registered before the code. RT-24(i) reproduces F19 and fails on `da6f4f9`; the 
   - RT-24(g): the largest sample 0.8605 against the ceiling 0.89.
   - A source cabled into MASTER IN that is not aligned with the voice gets LEVEL's moves 24 samples (0.5 ms) late.
   - A double-click on MASTER IN silences the instrument (S3's gesture, by design). Inserting ROOM with ROOM on takes ROOM out of the voice (§13.2).
-- **Not yet run:** UI-10 by mouse (`wildband_editor_check`, written), which needs the owner's hands-off window.
+- **UI-10 by mouse** (the owner's hands-off window, 2026-12-07T22:07:41Z to 22:08:32Z, one attempt, from the checkout's build): `wildband_editor_check` 37 checks, 0 failed. MASTER's socket named, its normal dashed from MIX; a double-click disconnects it and another connects it; a stroke cables REVERB OUT into it; the processor's patch, its patch bay and the engine's plan follow each; UI-08 and UI-09 pass again with it ([master-in-gui.txt](evidence/master-in-gui.txt)).
