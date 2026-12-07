@@ -1605,6 +1605,115 @@ static void latency()
     }
 }
 
+// ---- RT-09 through a pulled cable (A26's first kind): when a channel's last cable is pulled, its alignment line plays out
+// what it holds, so the channel stays exactly its input `late` samples later, at each rate, at 64-sample and odd blocks.
+// Plugged again in the same class at any moment around the pull's adoption: the same. Plugged again from after Rings (the
+// other class) while the line drains: no step larger than the input's own plus the 5 ms crossover's (|dy| <= max |dx| +
+// 2 gateStep max |x|, as y = (1 - w) x[n] + w x[n - late]). PANIC at any moment of the drain, the shells' holds silencing
+// the sources: exact silence from there on. Development signals (1 kHz and 700 Hz radio, 330 Hz LOCAL), not RT-08's sets
+static void draining()
+{
+    std::printf ("RT-09 the mixer's alignment through a pulled cable (A26, first kind)\n");
+    for (const double fs : kRates)
+    {
+        const size_t n = (size_t) (0.2 * fs), pull = (size_t) (0.1 * fs) / 8 * 8, fade = (size_t) std::ceil (0.005 * fs);
+        Buf radioL (n), radioR (n), local (n), zero (n, 0.0f);
+        for (size_t i = 0; i < n; ++i)
+        {
+            const double t = (double) i / fs;
+            radioL[i] = (float) (0.5 * std::sin (2.0 * 3.141592653589793 * 1000.0 * t)); radioR[i] = (float) (0.3 * std::sin (2.0 * 3.141592653589793 * 700.0 * t));
+            local[i] = (float) (0.4 * std::sin (2.0 * 3.141592653589793 * 330.0 * t));
+        }
+        Graph base = noControl();
+        base.connect (kLocalAudioOut, kRingsAudioIn);      // in every plan, so that only mixer.in_3 changes
+        Graph plugged = base, other = base;
+        plugged.connect (kRadioAudioOut, kMixerIn3); other.connect (kRingsAudioOut, kMixerIn3);
+        const RoutingPlan pIn = RoutingPlan::fromGraph (plugged), pOut = RoutingPlan::fromGraph (base), pOther = RoutingPlan::fromGraph (other);
+        std::array<Buf, 2> x, y;
+        int late = 0;
+        auto run = [&] (size_t block, const RoutingPlan& after, size_t again, size_t panicAt)
+        {
+            Engine e;
+            e.prepare (fs);
+            late = e.latency();
+            Controls c;
+            for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+            c.mx[kMixMute1] = 1.0f;      // channel 1, the voice, adds an exact zero: the mix is channel 3
+            for (auto* b : { &x, &y }) for (auto& v : *b) v.assign (n, 0.0f);
+            size_t k = 0;
+            e.eachSample = [&] (const Engine& en) { for (int sd = 0; sd < 2; ++sd) { x[(size_t) sd][k] = en.heard (kMixerIn3, sd); y[(size_t) sd][k] = en.output (kMixerMixOut, sd); } ++k; };
+            Buf l (n), r (n);
+            for (size_t i = 0; i < n; i += block)
+            {
+                c.plan = i < pull ? pIn : i < again ? pOut : after;
+                if (i == panicAt) e.panic();
+                const bool held = i >= panicAt;
+                e.process (held ? &zero[i] : &radioL[i], held ? &zero[i] : &radioR[i], held ? &zero[i] : &local[i], &l[i], &r[i], (int) std::min (block, n - i), c);
+            }
+        };
+        auto delayed = [&] { bool ok = true; for (int sd = 0; sd < 2; ++sd) for (size_t i = 0; i < n; ++i) ok = ok && y[(size_t) sd][i] == (i >= (size_t) late ? x[(size_t) sd][i - (size_t) late] : 0.0f); return ok; };
+        const auto rate = std::to_string ((int) fs) + " Hz";
+        // pulled: the tail in the line when the pull was adopted, then the channel exactly delayed throughout
+        {
+            bool exact = true;
+            float tail = 1.0f;
+            for (const size_t block : { (size_t) 64, (size_t) 37 })
+            {
+                run (block, pOut, n, n);
+                exact = exact && delayed();
+                size_t last = pull;
+                for (size_t i = pull; i < n; ++i) if (x[0][i] != 0.0f) last = i;
+                float m = 0;
+                for (size_t i = last + 1 - (size_t) late; i <= last; ++i) m = std::max (m, std::abs (x[0][i]));
+                tail = std::min (tail, m);
+            }
+            check (exact && tail > 1.0e-3f, "RT-09 " + rate + ": channel 3's last cable pulled: its line plays out (largest of its last "
+                                            + std::to_string (late) + " samples heard " + std::to_string (tail) + "), the channel exactly its input "
+                                            + std::to_string (late) + " samples later, at blocks of 64 and 37");
+        }
+        // pulled, then the radio plugged in again at every 8th sample from 32 before the fade's end to 64 after the line drained
+        {
+            int wrong = 0, runs = 0;
+            for (size_t again = (pull + fade - 32) / 8 * 8; again <= pull + fade + 16 + (size_t) late + 64; again += 8, ++runs) { run (8, pIn, again, n); wrong += ! delayed(); }
+            check (wrong == 0, "RT-09 " + rate + ": pulled, then plugged in again from the radio, at " + std::to_string (runs) + " moments around the drain: exactly delayed in every one ("
+                               + std::to_string (wrong) + " not)");
+        }
+        // pulled, then rings.audio_out plugged in while the line drains: the crossover is continuous
+        {
+            int wrong = 0, runs = 0, heard = 0;
+            const float gateStep = (float) (1.0 / (0.005 * fs));
+            for (size_t again = (pull + fade - 32) / 8 * 8; again <= pull + fade + 16 + (size_t) late + 64; again += 8, ++runs)
+            {
+                run (8, pOther, again, n);
+                for (int sd = 0; sd < 2; ++sd)
+                {
+                    float dx = 0, dy = 0, px = 0;
+                    for (size_t i = 1; i < n; ++i)
+                    {
+                        dx = std::max (dx, std::abs (x[(size_t) sd][i] - x[(size_t) sd][i - 1])); dy = std::max (dy, std::abs (y[(size_t) sd][i] - y[(size_t) sd][i - 1]));
+                        px = std::max (px, std::abs (x[(size_t) sd][i]));
+                    }
+                    wrong += dy > dx + 2.0f * gateStep * px + 1.0e-6f;
+                    heard += sd == 0 && sounds (Buf (y[0].begin() + (std::ptrdiff_t) (again + 4 * fade), y[0].end()));
+                }
+            }
+            check (wrong == 0 && heard == runs, "RT-09 " + rate + ": pulled, then rings.audio_out plugged in while the line drains (" + std::to_string (runs)
+                                                + " moments): no step beyond the input's own and the crossover's (" + std::to_string (wrong) + " sides beyond), the resonator heard after");
+        }
+        // PANIC at every 8th sample of the drain: exact silence from there on
+        {
+            int loud = 0, runs = 0;
+            for (size_t at = (pull + fade - 16) / 8 * 8; at <= pull + fade + 16 + (size_t) late + 16; at += 8, ++runs)
+            {
+                run (8, pOut, n, at);
+                for (int sd = 0; sd < 2; ++sd) for (size_t i = at; i < n; ++i) loud += std::fpclassify (y[(size_t) sd][i]) != FP_ZERO;
+            }
+            check (loud == 0, "RT-09 " + rate + ": PANIC at " + std::to_string (runs) + " moments of the drain, the sources held: exact silence at the mix from there on ("
+                              + std::to_string (loud) + " samples not)");
+        }
+    }
+}
+
 // ---- RT-12 at the engine (IR8, IR5): each demo patch with ROOM and KORUPT on, LOOP capturing then playing, the radio and
 // LOCAL playing; PANIC mid-play. From 25 ms on, exact silence at the master and at every audio output for 1 s, the
 // shells' holds silencing the sources (RECEIVE off, LOCAL held, as PanicCheck checks in the shells); LOOP stopped, its loop
@@ -2022,6 +2131,7 @@ int main (int argc, char** argv)
     micAudio();
     mixer();
     latency();
+    draining();
     panicPatches();
     twoInstances();
     routedAllocation();

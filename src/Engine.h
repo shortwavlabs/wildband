@@ -364,6 +364,7 @@ public:
         waiting.assign ((size_t) late, {});
         for (auto& a : alignLine) a.assign ((size_t) (2 * std::max (late, 1)), 0.0f);      // RD9: the mixer's alignment lines
         alignAt = 0;
+        std::fill (drain, drain + kNumChannels, 0);
         gapSeconds = 0.0f;
         staticMuted = false;
         strikeRelease = (float) std::exp (-1.0 / (2.0 * fs / kControlInterval));
@@ -407,6 +408,7 @@ public:
         hitSince = 1.0f; hitArmed = true; hitScan = hitPeak = 0.0f; wander[0] = 0.0f; wander[1] = 1.7f;
         std::fill (waiting.begin(), waiting.end(), Waiting {});
         for (auto& a : alignLine) std::fill (a.begin(), a.end(), 0.0f);      // A3
+        std::fill (drain, drain + kNumChannels, 0);
         waitAt = 0;
         for (auto& d : refDelay) std::fill (d.begin(), d.end(), 0.0f);
         svfA = {}; svfB = {}; refLp = {};
@@ -888,8 +890,8 @@ private:
         for (int in = kMixerIn2; in <= kMixerIn4; ++in)
         {
             const int ch = in - kMixerIn1;
-            if (live.source[in - kFirstInput][0] >= 0) { float a, b; read (in, 0.0f, 0.0f, a, b); align (ch, a, b); channel (ch, a, b); l += a; r += b; }
-            else if (late > 0) { alignLine[ch][2 * (size_t) alignAt] = 0.0f; alignLine[ch][2 * (size_t) alignAt + 1] = 0.0f; }      // empty: nothing to recall
+            if (live.source[in - kFirstInput][0] >= 0) { float a, b; read (in, 0.0f, 0.0f, a, b); align (ch, a, b); channel (ch, a, b); l += a; r += b; drain[ch] = late; }
+            else if (drain[ch] > 0) { float a = 0.0f, b = 0.0f; align (ch, a, b); channel (ch, a, b); l += a; r += b; --drain[ch]; }      // pulled: its line plays out what it holds (A26), and is left empty
         }
         if (late > 0 && ++alignAt == late) alignAt = 0;
         f.l = l; f.r = r;
@@ -1136,7 +1138,10 @@ private:
         loopT = c.loopVoice == 0 ? 0.0f : 1.0f;
         for (int i = 0; i < 2 * kNumChannels; ++i) mixT[i] = clamp01 (c.mx[(size_t) i]);
         for (int ch = 0; ch < kNumChannels; ++ch) muteT[ch] = c.mx[(size_t) (kMixMute1 + ch)] >= 0.5f ? 0.0f : 1.0f;
-        { const auto a = alignedChannels (live); for (int ch = 0; ch < kNumChannels; ++ch) alignT[ch] = a[(size_t) ch] ? 1.0f : 0.0f; }      // RD9, for the plan in use
+        {      // RD9, for the plan in use; a channel with nothing in it keeps its own, so that its line plays out exactly (A26)
+            const auto a = alignedChannels (live);
+            for (int ch = 0; ch < kNumChannels; ++ch) if (ch == 0 || live.source[kMixerIn1 + ch - kFirstInput][0] >= 0) alignT[ch] = a[(size_t) ch] ? 1.0f : 0.0f;
+        }
         // a suspended place is out of the voice (A9), already faded by RD10; back, its module fades in again from nothing
         if (live.placeOff[kPlaceKorupt]) { koruptInVoice = false; koruptW = 0.0f; }
         if (live.placeOff[kPlaceRoom]) { spaceInVoice = false; spaceW = 0.0f; }
@@ -1280,7 +1285,7 @@ private:
     float mixNow[2 * kNumChannels] = {}, mixT[2 * kNumChannels] = {}, muteW[kNumChannels] = {}, muteT[kNumChannels] = {}, chanPeak[kNumChannels] = {};      // the mixer
     std::vector<float> alignLine[kNumChannels];      // RD9: `late` stereo samples each, interleaved
     float alignW[kNumChannels] = {}, alignT[kNumChannels] = {};
-    int alignAt = 0;
+    int alignAt = 0, drain[kNumChannels] = {};      // drain: samples the line of a channel with nothing in it still holds
     float detune = 0, detuneT = 0, damp = 0.5f, dampT = 0.5f;
     float excite = 0, exciteT = 0, rootHz = 110;
     float ringPhase = 0, refLfo = 0, rFast = 0, rSlow = 0;
