@@ -41,13 +41,14 @@ struct PortSpec
 
 // kModRoom is the microphone (`room.*`, shown as MIC); kModSpace is ROOM, the filter, delay and reverb (`space.*`, docs/p1/ROOM.md).
 // kModResonator is the voice (docs/p2/ROUTING.md, section 2), shown as VOICE; kModRings, the resonator alone, as RESONATOR
-// (section 12, S2: names only, every ID kept). Appended, so the P1 modules keep their numbers
-enum Module : int { kModRadio, kModLocal, kModRoom, kModResonator, kModSpace, kModLoop, kModKorupt, kModDissolve, kModRings, kModMixer, kNumModules };
-inline constexpr const char* moduleNames[kNumModules] = { "RADIO", "LOCAL", "MIC", "VOICE", "ROOM", "LOOP", "KORUPT", "DISSOLVE", "RESONATOR", "MIXER" };
+// (section 12, S2: names only, every ID kept); kModMaster, the master's input (section 13, S7). Appended, so the P1 modules keep their numbers
+enum Module : int { kModRadio, kModLocal, kModRoom, kModResonator, kModSpace, kModLoop, kModKorupt, kModDissolve, kModRings, kModMixer, kModMaster, kNumModules };
+inline constexpr const char* moduleNames[kNumModules] = { "RADIO", "LOCAL", "MIC", "VOICE", "ROOM", "LOOP", "KORUPT", "DISSOLVE", "RESONATOR", "MIXER", "MASTER" };
 
 /** The processors: each module once, ROOM's three apart (RD15). A module's audio inputs reach its audio outputs, so a
-    cycle is counted over these, through cables (A1). The voice is one: its input reaches its output */
-enum Node : int { kNodeRadio, kNodeLocal, kNodeMic, kNodeVoice, kNodeLoop, kNodeKorupt, kNodeDissolve, kNodeRings, kNodeFilter, kNodeDelay, kNodeReverb, kNodeMixer, kNumNodes };
+    cycle is counted over these, through cables (A1). The voice is one: its input reaches its output. MASTER has no output,
+    so no cable into it closes a loop (S7) */
+enum Node : int { kNodeRadio, kNodeLocal, kNodeMic, kNodeVoice, kNodeLoop, kNodeKorupt, kNodeDissolve, kNodeRings, kNodeFilter, kNodeDelay, kNodeReverb, kNodeMixer, kNodeMaster, kNumNodes };
 
 enum Port : int
 {
@@ -64,6 +65,7 @@ enum Port : int
     // the modules' audio inputs, in the voice's order: the order their normals are resolved in (A1)
     kLoopAudioIn, kKoruptAudioIn, kDissolveAudioIn, kRingsAudioIn, kFilterAudioIn, kDelayAudioIn, kReverbAudioIn,
     kMixerIn1, kMixerIn2, kMixerIn3, kMixerIn4,
+    kMasterAudioIn,      // MASTER IN (section 13, S7), appended: normalled to MIX OUT
     kNumPorts
 };
 constexpr int kFirstInput = kResAudioIn, kNumInputs = kNumPorts - kFirstInput;
@@ -124,7 +126,8 @@ inline constexpr PortSpec ports[kNumPorts] = {
     { "mixer.in_1", "IN 1", kModMixer, PortDirection::Input, PortType::Audio, kMaxFanIn, kNodeMixer },
     { "mixer.in_2", "IN 2", kModMixer, PortDirection::Input, PortType::Audio, kMaxFanIn, kNodeMixer },
     { "mixer.in_3", "IN 3", kModMixer, PortDirection::Input, PortType::Audio, kMaxFanIn, kNodeMixer },
-    { "mixer.in_4", "IN 4", kModMixer, PortDirection::Input, PortType::Audio, kMaxFanIn, kNodeMixer } };
+    { "mixer.in_4", "IN 4", kModMixer, PortDirection::Input, PortType::Audio, kMaxFanIn, kNodeMixer },
+    { "master.audio_in", "IN", kModMaster, PortDirection::Input, PortType::Audio, kMaxFanIn, kNodeMaster } };
 
 /** The layout every index above relies on: outputs before inputs, audio outputs before control outputs, and the control
     inputs together from the resonator's PITCH to ROOM's REVERB. */
@@ -147,11 +150,11 @@ inline int findPort (const char* id) noexcept
     return -1;
 }
 
-/** The audio inputs that have a normal (section 3, RD6): the voice's modules' and the mixer's first (A42, S3) */
+/** The audio inputs that have a normal (section 3, RD6): the voice's modules', the mixer's first (A42, S3) and MASTER IN (A45, S7) */
 constexpr bool normalled (int input) noexcept
 {
     return input == kLoopAudioIn || input == kKoruptAudioIn || input == kDissolveAudioIn || input == kRingsAudioIn || input == kFilterAudioIn
-        || input == kDelayAudioIn || input == kReverbAudioIn || input == kMixerIn1;
+        || input == kDelayAudioIn || input == kReverbAudioIn || input == kMixerIn1 || input == kMasterAudioIn;
 }
 static_assert (kNumInputs <= 32);
 
@@ -315,10 +318,11 @@ enum Step : int { kStepRadio, kStepLocal, kStepMic, kStepVoiceIn, kStepLoop, kSt
                   kStepReverb, kStepVoiceOut, kStepMixer, kNumSteps };
 static_assert (kNumSteps <= 32 && kNumNodes <= 32);
 
-/** The step that writes an audio output or reads an audio input; -1 for a control port. */
+/** The step that writes an audio output or reads an audio input; -1 for a control port, and for MASTER IN, which the
+    master reads after every step (S7) */
 inline int stepOf (int port) noexcept
 {
-    static constexpr int8_t byNode[kNumNodes] = { kStepRadio, kStepLocal, kStepMic, -1, kStepLoop, kStepKorupt, kStepDissolve, kStepRings, kStepFilter, kStepDelay, kStepReverb, kStepMixer };
+    static constexpr int8_t byNode[kNumNodes] = { kStepRadio, kStepLocal, kStepMic, -1, kStepLoop, kStepKorupt, kStepDissolve, kStepRings, kStepFilter, kStepDelay, kStepReverb, kStepMixer, -1 };
     if (port < 0 || port >= kNumPorts || ports[port].type != PortType::Audio) return -1;
     return ports[port].node == kNodeVoice ? (port == kResAudioIn ? kStepVoiceIn : kStepVoiceOut) : byNode[ports[port].node];
 }
@@ -336,6 +340,7 @@ inline int normalOf (int input) noexcept
         case kDelayAudioIn: return kStepFilter;
         case kReverbAudioIn: return kStepDelay;
         case kMixerIn1: return kStepVoiceOut;                // the voice (RD6)
+        case kMasterAudioIn: return kStepMixer;              // MIX OUT (S7)
         default: return -1;
     }
 }
@@ -421,7 +426,7 @@ struct RoutingPlan
         {
             const int in = kFirstInput + i, from = normalOf (in), to = stepOf (in);
             if (from >= 0 && ! g.normalConnected (in)) { p.normalOff[i] = true; continue; }     // disconnected by its gesture (A42, S3)
-            if (from < 0 || p.source[i][0] >= 0 || in == kLoopAudioIn) continue;
+            if (from < 0 || to < 0 || p.source[i][0] >= 0 || in == kLoopAudioIn) continue;      // MASTER IN's is no step's: it closes nothing
             if (reaches (to, from)) p.normalOff[i] = true;
             else next[from] |= 1u << to;
         }

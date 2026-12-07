@@ -1,0 +1,58 @@
+UI-10 by mouse (docs/p2/ROUTING.md, section 13, A45), with the editor's other checks (tools/run_editor_check.sh), the owner
+hands off, 2026-12-07. One attempt, run once, from the checkout's build/ (development, no candidate). The editor check was
+built at 2026-12-07T21:39:20Z, after its source's last change; its title reads ee58300ac9-dirty: built from ee58300 with the
+working tree that was then committed, unchanged, as 6825d7c and f70fa20 (no file under src/, tools/ or tests/ changed after
+the build, and the tree is clean at a4dfbb2). Lines beginning "JUCE" are left out; nothing else is.
+
+--- tools/run_editor_check.sh build, 2026-12-07T22:07:41Z to 2026-12-07T22:08:32Z ---
+UI-07 nothing in the editor calls the radio: tune and resume only in the processor's timer and its cancellation
+  pass  3 calls, in cancelLocked, timerCallback; none in the editor
+the plug-ins' editor (docs/p1/PLUGIN-UI.md), build ee58300ac965a9dbe7e98cda166de03e1e0b495e-dirty
+UI-01 the interface
+  pass  the editor is 980 x 1098 (980 x 1098, the standalone's, with LOOP's editor and the mixer: LE-D1, P2)
+  pass  119 controls: 0 missing, 0 outside, 0 overlapping 
+  pass  rendered: 2941 distinct colours in the editor's own rendering (a blank one has one or two)
+UI-02 by mouse
+  pass  a knob (TONE) moves its host parameter, 0.600 to 0.840, as one gesture (1/1; attempt 1)
+  pass  the dial strip's fourth station, then >, then < twice, move TUNE (0.5833, 0.7500, 0.4167)
+  pass  ENGINE / DRY / REFERENCE set the engine's mode (1, 2, 0)
+  pass  MODEL is its host parameter; the three choices are the processor's (selected as the menus do)
+  pass  ROOM on by mouse (the host told there is something to save), DECAY's knob moves its host parameter 0.450 to 0.690 as one gesture, CLEAR asks ROOM once and leaves it on, ROOM off again (1, 1/1, 1; attempt 1)
+  pass  KV-1 (docs/p1/KORUPT.md, section 10) KORUPT's version switch reads VINTAGE ("VINTAGE")
+  pass  KR-12 KORUPT on by mouse (the host told), VINTAGE on, RATE's knob moves its host parameter 0.350 to 0.590, SUB /4 chosen; PANIC turns VINTAGE off, as the panel shows, and leaves KORUPT on; KORUPT off again (1111)
+  pass  LI-07 LOOP's status says EMPTY; CAPTURE, PLAY, MARK, NEXT and CLEAR by mouse each press once (5); SPEED's knob moves its host parameter 0.750 to 0.990; in MIDI LEARN, CAPTURE is armed, not pressed, then CC 31 is mapped to it and shown ("CAPTURE cc31")
+  pass  LE-07 LOOP's waveform by mouse: a double-click adds a marker, a click selects a splice, a drag moves a marker, an alt-click removes it
+  pass  MIDI LEARN, then a touch on PITCH, then CC 30 from the host: mapped, shown ("PITCH  cc 30"), LEARN off again
+  pass  a cable dragged from RADIO HITS to SHAPE is the processor's patch; its DEPTH, dragged, is too (-47 %)
+  pass  RECEIVE by mouse; then PANIC by mouse is the processor's PANIC (the radio hushed, RECEIVE off, shown)
+  pass  RECEIVE's LEARN arms its MIDI mapping
+  pass  PANIC by mouse holds LOCAL and enables its button; LOCAL by mouse restarts it on the next block, and the button greys out (held 1, asked 1)
+UI-08 routing by mouse
+  pass  the mixer's LEVEL and PAN by mouse move their host parameters, each as one gesture: mixer.level_2 0.75 to 0.91 (1/1) mixer.pan_3 0.50 to 0.66 (1/1)
+  pass  MUTE 2 by mouse: on, then off, its host parameter and its button together
+  pass  audio cables by mouse, from module outputs straight into the mixer: KORUPT SUB into channel 2, LOCAL and, with shift, DISSOLVE summed into channel 3; the processor's patch (radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|1.0000;korupt.subharmonic_out|mixer.in_2|1.0000;local.audio_out|mixer.in_3|1.0000;dissolve.audio_out|mixer.in_3|1.0000)
+  pass  the engine hears them: channel 3's meter 0.1331 (LOCAL and DISSOLVE)
+  pass  a cable moved by mouse from channel 2 to channel 4, then dropped in space: pulled out, the others kept (radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|1.0000;dissolve.audio_out|mixer.in_3|1.0000;local.audio_out|mixer.in_3|1.0000)
+  pass  saved and opened in a second instance: its engine's patch, its patch bay, its mixer's parameters and MUTE buttons as this one's
+  pass  PANIC (CC 120) while a cable lifted from channel 3 is dragged to channel 2: sound before (0.1232); the drag completes as patched, the patch and the mixer otherwise unchanged; exact silence after it (loudest 0)
+  pass  left as found: the patch, the mixer and LOCAL playing
+UI-09 normals and KORUPT's IN VOICE by mouse
+  pass  channel 1's normal disconnected by a double-click, and connected again by another: the processor's patch, its patch bay and the engine's plan follow (111)
+  pass  the dashed normal moved by mouse from IN 1 to IN 2: VOICE OUT cabled into IN 2, channel 1's normal disconnected, the engine's plan following (radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|1.0000;resonator.audio_out|mixer.in_2|1.0000;off|mixer.in_1)
+  pass  KORUPT's IN VOICE and its switch by mouse: each moves the instrument and its button together, the host told there is something to save (11, 2)
+  pass  saved and opened in a second instance: its patch (channel 1's normal disconnected, VOICE OUT into IN 2), its patch bay, KORUPT's switch and IN VOICE and their buttons as this one's
+UI-10 MASTER IN by mouse (A45)
+  pass  UI-10 MASTER's socket named on the field, its normal dashed from MIX; a double-click disconnects it, another connects it; a stroke cables REVERB OUT into it; the processor's patch, its patch bay and the engine's plan follow each (1111)
+  pass  left as found: the patch, KORUPT's switch and IN VOICE, and their buttons
+UI-03 the host's side
+  pass  DRIFT set by the host: its knob follows (0.900)
+  pass  a restored state shows its patch and choices, and nothing is written back (0 notifications)
+UI-04 closed and opened again
+  pass  five times closed and opened again: no crash, each shows the same knobs, patch and choices
+UI-05 two instances
+  pass  the second instance's knob, cable, DRY and RECEIVE act on it alone; the first's MIDI map is its own
+UI-06 no connection without RECEIVE
+  pass  RECEIVE off, the host playing: three station clicks, < >, and TUNE dragged open 0 connections at the server (0 attempts)
+  pass  control: RECEIVE on connects (1 opened), and the station plays
+37 checks, 0 failed
+exit=0

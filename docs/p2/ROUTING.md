@@ -72,7 +72,7 @@ Audio cables carry a stereo pair. A mono output sends the same sample on both si
 | ROOM FILTER | **new** `space.filter_in` (stereo; normal: the voice's wet, as ROOM hears it today) | **new** `space.filter_out` (stereo) |
 | ROOM DELAY | **new** `space.delay_in` (stereo; normal: `space.filter_out`) | **new** `space.delay_out` (stereo): its own dry/wet (DELAY) |
 | ROOM REVERB | **new** `space.reverb_in` (stereo; normal: `space.delay_out`) | **new** `space.reverb_out` (stereo): its own dry/wet (REVERB). In the voice (ROOM on): replaces the wet (the 20 ms fade of RM-02) |
-| MIXER | **new** `mixer.in_1` (normal: `resonator.audio_out`), `mixer.in_2`, `mixer.in_3`, `mixer.in_4` (stereo; no normal; RD6) | **new** `mixer.mix_out` (stereo): also normalled, fixed, into the master **Amended: A42 (§12).** |
+| MIXER | **new** `mixer.in_1` (normal: `resonator.audio_out`), `mixer.in_2`, `mixer.in_3`, `mixer.in_4` (stereo; no normal; RD6) | **new** `mixer.mix_out` (stereo): also normalled, fixed, into the master **Amended: A42 (§12). Amended: A45 (§13): normalled into MASTER IN, which a cable overrides.** |
 
 ROOM's nine CV inputs keep their IDs and go with their processor: CUTOFF and RES with the FILTER; TIME, REPEATS, AGE and DELAY with the DELAY; SIZE, DECAY and REVERB with the REVERB. AGE also ages the reverb's tone, as now.
 
@@ -269,6 +269,7 @@ No paid service and nothing installed. **Stopping points:**
 | A42 | RD1, RD2, RD6, RD13; §3's VOICE, KORUPT, RINGS and MIXER rows; §7's DP-3, DP-4, DP-7, DP-8 and DP-12; RT-02, RT-13, RT-15 (the owner's audition of `4c68d34`, 2026-12-07; registered before the code) | **The routing's semantics revised: §12.** Each finding was measured first (§12.1, F13 to F18). KORUPT's switch becomes a bypass, and its place in the voice gets its own IN VOICE. Every normal can be disconnected, explicitly and persistently. The voice and the resonator are named for what they are. RT-18 to RT-23 and UI-09 are registered (§12.3). The owner: "Address these findings before sealing candidate three or consuming the third held-out qualification set." |
 | A43 | PA-06 ([PLUGIN-ARCHITECTURE.md](../p1/PLUGIN-ARCHITECTURE.md)), LP-13 ([LOOP.md](../p1/LOOP.md)); the plug-in check (2026-12-07, registered with the change, in one commit, `2e24409`; a limit of the harness, no registered criterion changed) | **PA-06's hosted state checked by its property, not by a byte count.** PA-06 registers "no audio in the state". The plug-in check has evidenced it, since its first commit (`ee4c4f0`), by the state as the host stores it being under 2048 bytes, a number no document registers (P1's evidence: 479 and 530 bytes). The state grows with the settings: a build of 2026-12-06 measured 2047 bytes (VST3) and 1963 (AU); A42's build 2069 and 1980, 22 and 17 bytes more, the AU's 17 being ` korupt.voice="1"` (A42, S1). So the check failed by settings, not audio, and the next setting would fail it again. **The check now:** in a second instance in each format, LOOP's capture mapped to CC 60 through the state, the state as the host stores it is byte for byte the same before and after 3 s played with LOCAL into the resonator and CC 60 pressed twice (RT-15's sequence: capture, then play), with sound; its size is reported, not judged. That the hosted LOOP captured is not observed here; LP-13 observes it in process. **Unchanged:** LP-13, in process: a run of the captured frames searched for in the plug-in's own state, byte for byte, and its bound there (under 2048 bytes). **On record:** the failing line, 2069 bytes, in [PLUGIN-CHECK-A42-DEV.txt](evidence/PLUGIN-CHECK-A42-DEV.txt). |
 | A44 | RT-07, RT-08, A38, A42, A43 (2026-12-07, the third candidate `44c662f`, its checks run from it; A38 run once) | **The third candidate, `auditions/p2-routing-3`,** sealed from `44c662f` (231 files; standalone, AU and VST3), the earlier six kept as they were. **Its regression passes,** every suite run from inside it against its own build/, its SHA256SUMS verified before every step and after the last, every step 0 failed, the older candidates' states opened read only and verified unchanged: [the summary lines](evidence/routing-candidate-3-regression.txt). **A38's held-out set, run once** (`--qualify`, from the candidate, after its regression; 2026-12-07T19:50:02Z to 20:04:53Z): [the output, unchanged](evidence/RT-08-QUALIFY-3.txt), 333 checks, 0 failed, exit 0. Not run again; nothing added. The 144 held-out checks pass: 132 of RT-08 and 12 of MX-03. Every control is met or seen: RT-08b's at the measurement point and end to end (24 of 24 each, the latter 1.000 dB as predicted), RT-08c's positive control in both accumulation sets (trends +1.82 to +1.95 dB). RT-08a's worst step 1.030 x (1.1 x); RT-08b's gain worst 0.000 dB over the replay (+0.5 dB); RT-08c's trends over the 256 cycles −0.08 to +0.05 dB, the halves −0.04 to +0.03 dB (+0.5 dB); MX-03's worst 1.000 x; PANIC, the ceiling and nothing non-finite pass. **RT-08 qualifies on A38's set,** within its scope (§12.5): cable changes, with KORUPT on or bypassed as a set's fixed setting; live normal disconnection, KORUPT switching and IN VOICE rest on development tests (RT-20(f), RT-18). **Reported, not judged:** RT-08b's envelope over the larger of the plans' renders reaches at most +2.18 dB (`resonator.audio_in` pulled, KORUPT off, 4.73 kHz at 0.15, 48 kHz, 1-sample blocks); the second candidate's held-out maximum was +1.25 dB. RT-08b's judged measure is the gain against the replay, 0.000 dB there. **RT-07 is not run again. A38's condition is met:** the 19 RT-07 development lines in candidate three's output are byte for byte, in the same order, those in the second candidate's ([RT-08-QUALIFY-2.txt](evidence/RT-08-QUALIFY-2.txt), [RT-08-QUALIFY-3.txt](evidence/RT-08-QUALIFY-3.txt)), and its 48 held-out lines under `--spent` are the second candidate's (§12.5). Carrying its qualification over is the owner's to accept (A38). **By mouse, from the candidate, the owner hands off** (2026-12-07, 20:56 to 20:58Z, run once; its SHA256SUMS and file list verified before and after): [the output](evidence/routing-candidate-3-gui.txt). The depth check 34 of 34; the editor check 36 of 36, with UI-08's 8 and UI-09's 5 (a double-click disconnecting and connecting channel 1's normal; the dashed normal dragged from IN 1 to IN 2; KORUPT's IN VOICE and switch; saved and opened in a second instance; left as found). UI-07 is read from the source, not run there (A33). **Not yet run:** RT-13 on the audio interface for this candidate (A42 changed the setup of DP-8, RT-13's judged row; its last pass is the second candidate's, A34). Not installed; PR #52 stays a draft. |
+| A45 | RD4, S6, §3's MIXER row, RT-19b, RT-23; [GLUE.md](GLUE.md) §2 (the owner's request, 2026-12-07; registered before the code) | **MASTER IN, normalled to MIX OUT: §13.** The owner's words: "Add an independently patchable stereo MASTER IN, normalled to MIXER OUT. An explicit connection overrides the normal. Keep ROOM's three processors independently patchable and retain their internal normals. This allows ROOM or other processors to be inserted between the mixer and GLUE, before the master safety stage." **Found first (F19):** the master has not always heard MIX OUT. When MIX OUT feeds the voice and the voice does not feed the mixer, the plan runs VOICE OUT after the mixer, and the master plays the voice (§13.1). MASTER IN's normal reads MIX OUT itself, which corrects it. **The semantics** (S7, §13.2): a new port, `master.audio_in`, of a new module, MASTER; the master is MASTER IN, then LEVEL, then GLUE's place (not built), then the ceiling; ROOM unchanged. **Tests** (§13.3): RT-24 (a) to (j) and UI-10, written first; one existing assertion changes, RT-19b's, listed there. **Development evidence only** (§13.5): A38 is spent and covers no MASTER IN. A fresh held-out set and a candidate four are the owner's to ask for. |
 
 ## 12. The routing's semantics after the owner's audition of `4c68d34` (2026-12-07; registered before the code, A42)
 
@@ -343,6 +344,7 @@ The scratch diagnostic was run on `e4ae849`, whose engine is `4c68d34`'s plus A3
 **S6. MIX OUT (F18).**
 - MIX OUT is the mixer's sum, before the master's LEVEL, before GLUE when GLUE is built, and before the ceiling.
 - GLUE will sit in the master, between LEVEL and the ceiling ([GLUE.md](GLUE.md)). MIX OUT stays before it, and no socket follows it, so nothing patched reaches the device but through the ceiling.
+- **Amended: A45 (§13, S7).** MIX OUT reaches the master by MASTER IN's normal, which a cable overrides. Still no socket follows the master, so nothing patched reaches the device but through the ceiling.
 
 ### 12.3 Requirements and tests
 
@@ -389,3 +391,81 @@ These are registered before the code. Each case the owner reported is reproduced
 ### 12.6 Candidate three (2026-12-07)
 
 Sealed at `44c662f` in `auditions/p2-routing-3`; its regression passes and A38's held-out set passes, run once (A44). The audition guide is [ROUTING-AUDITION.md](ROUTING-AUDITION.md). UI-08 and UI-09 pass by mouse from it (A44). Still open: RT-07's carry-over (the owner's to accept), RT-13 on the audio interface, and the owner's audition.
+
+## 13. MASTER IN (2026-12-07, the owner's request; registered before the code, A45)
+
+The owner's words: "Add an independently patchable stereo MASTER IN, normalled to MIXER OUT. An explicit connection overrides the normal. Keep ROOM's three processors independently patchable and retain their internal normals. This allows ROOM or other processors to be inserted between the mixer and GLUE, before the master safety stage."
+
+### 13.1 Found before anything was changed
+
+**F19. The master has not always heard MIX OUT.**
+- **Measured** at `da6f4f9`, whose `src/` is candidate three's (`44c662f`), with RT-24(i) written first. Two patches:
+  - channel 1's normal disconnected, the radio into IN 2, MIX OUT into ROOM's FILTER IN;
+  - LOCAL into IN 1, MIX OUT into KORUPT's input.
+  - In both, the master is the ceiling of 2 · LEVEL² · VOICE OUT, sample for sample: 35976 of 35976 samples differ from MIX OUT's, 0 from VOICE OUT's.
+- **The cause, read from the code:** `voiceOut` and `mixer` both write the frame's sum, and `master` takes whichever ran last. When MIX OUT feeds a voice module and the voice does not feed the mixer, nothing makes VOICE OUT run before the mixer, and the voice's order puts it after.
+- **Scope:** the second patch needs nothing A42 added. The first two candidates' `master` and `mixer` read the same way (`e9fa44c`, `4c68d34`), so they have the same fault: inferred from the code, not run. It contradicts S6 ("MIX OUT is the mixer's sum, before the master"). RT-23(a) did not see it: its patch has no voice module after the mixer.
+- **Kept as found:** every sealed candidate is left as it is. The correction is MASTER IN's normal, below.
+
+### 13.2 The semantics (S7; amending RD4's master, S6 and §3's MIXER row)
+
+**S7. MASTER IN.**
+- **The port:** `master.audio_in`, new, stereo, labelled IN, of a new module, MASTER. Both are appended, so every existing port and module keeps its ID and its index (RT-19b).
+  - Its own processor. It has no output, so no cable into it closes a loop: every audio output is accepted, up to four summed (RD7); a control output is refused (audio and control do not mix).
+- **Its normal is MIX OUT,** connected by default.
+  - A cable overrides it, as every normal is overridden (§3, A1). Pulling the last cable out brings it back.
+  - It can be disconnected by S3's gesture, saved as `off|master.audio_in`. With nothing cabled, the master is then silent.
+- **The master, in order:** MASTER IN, then LEVEL (RD4), then GLUE's place (S6, [GLUE.md](GLUE.md); not built here), then the ceiling.
+  - It runs after every step of the plan, so it hears each output's sample of the same instant. By its normal it reads MIX OUT's own output, whatever order the plan runs in (F19).
+  - Nothing follows the ceiling, and no socket follows MASTER IN. PANIC is unchanged.
+- **No alignment at MASTER IN:** only the mixer aligns (RD9). A cable is heard as its source is.
+- **A change at MASTER IN is RD10's:** 5 ms out, adopt, 5 ms in. The whole output dips over it; the dip is reported.
+- **ROOM, unchanged.**
+  - FILTER, DELAY and REVERB are each patchable, and their normals are kept: FILTER IN the voice's wet, DELAY IN FILTER OUT, REVERB IN DELAY OUT.
+  - ROOM runs while it is in the voice, or while a cable from it reaches a module that runs (A9). MASTER IN always runs.
+  - **The insert:** MIX OUT into FILTER IN (or into DELAY IN or REVERB IN, to start later), and REVERB OUT (or the last stage wanted) into MASTER IN.
+    - ROOM off: ROOM processes the mix; the voice is not through ROOM.
+    - ROOM on: the cable closes a loop through ROOM's place in the voice, so that place is suspended (A1). ROOM is one instance: it processes the mix, and the voice goes round it.
+- **What it changes that was accepted:** nothing in the default patch, nor in any patch whose master already heard MIX OUT (RT-01's oracle). In F19's patches, the master now hears MIX OUT, as S6 says, instead of the voice.
+- **Older builds** know no `master.audio_in` and drop `off|`: they play the mix.
+
+### 13.3 Requirements and tests
+
+Registered before the code. RT-24(i) reproduces F19 and fails on `da6f4f9`; the others fail there because the port does not exist.
+
+| ID | Requirement | Test |
+|---|---|---|
+| RT-24 | **MASTER IN (S7)** | (a) By its normal: the default patch is RT-01's oracle, exactly; the master is the ceiling of 2 · LEVEL² · MIX OUT at two LEVELs, and the same with MIX OUT cabled into MASTER IN.<br>(b) A cable overrides the normal: LOCAL alone into MASTER IN, the master is the ceiling of 2 · LEVEL² · LOCAL, from its first sample (no alignment), MIX OUT unchanged; LOCAL and MIX OUT both cabled, their sum.<br>(c) Its normal disconnected, nothing cabled: exact silence at the master, MIX OUT still sounding; saved as `off\|master.audio_in` and restored the same.<br>(d) The insert, MIX OUT into FILTER IN and REVERB OUT into MASTER IN. ROOM off: the master is the ceiling of 2 · LEVEL² · REVERB OUT, exactly; REVERB OUT differs from MIX OUT; FILTER IN hears MIX OUT; DELAY IN's and REVERB IN's normals in the plan. ROOM on: accepted, ROOM's place suspended, the master again REVERB OUT's, VOICE OUT the voice without ROOM. One processor alone: MIX OUT into DELAY IN and DELAY OUT into MASTER IN, the master DELAY OUT's.<br>(e) Verdicts: every audio output accepted into MASTER IN in the default patch, every control output refused; MIX OUT still refused into the mixer's own inputs.<br>(f) Live, at the master: the normal swapped for the insert's cable and back, and for LOCAL and back. RT-08a's switching bound (1.1 x), RT-22c's measure; RD10's dip reported. The same changes made instantly, by the probe, must step above 1.1 x, or that measure is reported vacuous (RT-08a's control).<br>(g) The ceiling: the radio, LOCAL, MIX OUT and KORUPT's SQUARE (on) all into MASTER IN, LEVEL at its top: never above the ceiling, nothing non-finite.<br>(h) PANIC: with the insert, DELAY's REPEATS at its top, and in the middle of a MASTER IN change: exact silence at the master and every audio output from 25 ms after.<br>(i) F19: in §13.1's two patches, the master is the ceiling of 2 · LEVEL² · MIX OUT.<br>(j) State: a cable into MASTER IN and, apart, its normal disconnected, in the plug-in's state and the standalone's settings, restored the same; an older P2 build (`auditions/p2-routing-3`, read only) drops both and plays the mix. |
+| UI-10 | **MASTER IN in the patch field (S7),** in `wildband_settings_check` (headless, development), by mouse in `wildband_editor_check` when the owner hands off | MASTER's socket named on the field, its normal dashed from MIX; disconnected by a double-click and connected by another; a cable from REVERB OUT into it by a stroke; the engine's plan following each. |
+
+**An existing assertion that changes (RT-19b):** "every port ID as at 4c68d34, in its place" required the registry to have exactly 4c68d34's 52 ports. It becomes: 4c68d34's 52 IDs in their places, and after them only the ports appended since, now `master.audio_in`. The requirement it checks, that no existing ID is renamed or moved, is unchanged.
+
+### 13.4 Order and evidence
+
+1. This registration. Then the RED tests, committed with their failing output.
+2. The change: the port and its module (`Patch.h`), the master reading MASTER IN (`Engine.h`), the socket (`InstrumentUI.h`), the inventory ([PORTS-AND-PARAMETERS.md](../PORTS-AND-PARAMETERS.md)) and GLUE's place ([GLUE.md](GLUE.md) §2). Added after the RED run, not named above: LEVEL's alignment line starts at LEVEL (§13.5).
+3. Development evidence:
+   - the full suite;
+   - `--a42`;
+   - `--rt08-dev` and `--spent`: their RT-07 and RT-08 lines byte for byte A42's ([RT-08-A42-DEV.txt](evidence/RT-08-A42-DEV.txt), [RT-08-A42-SPENT.txt](evidence/RT-08-A42-SPENT.txt)), since MASTER IN by its normal changes nothing they render.
+4. **No held-out set:** A38 is spent and covers no MASTER IN. A fresh held-out set and a candidate four are the owner's to ask for.
+5. UI-10 by mouse needs the owner's hands-off window, asked once.
+
+### 13.5 Development evidence (2026-12-07)
+
+- **RED** (`ee58300`, [A45-RED.txt](evidence/A45-RED.txt)): RT-24's sixteen checks and RT-19b failed on candidate three's `src/`, RT-24(j) in the state, settings and plug-in checks, and UI-10 without a window. Nothing else failed.
+- **Built:** the port and its module (`Patch.h`); the master reading MASTER IN, the mixer no longer writing the frame (`Engine.h`); the socket, its dashed normal from MIX, and the row's last name kept inside the field (`InstrumentUI.h`); the inventory and GLUE's place.
+- **LEVEL's alignment line starts at LEVEL** (not named in §13.4 before the code; added after RT-24(b) failed on the first build).
+  - Found: with LOCAL alone into MASTER IN, the master was silent for its first 24 samples (`late`, at 48 kHz). LEVEL is aligned with the voice (RD9), and its line started at 0. Before MASTER IN nothing showed it, because MIX OUT is silent for those samples too.
+  - Changed: the line starts where LEVEL is, as DISSOLVE's controls already did at the first block. RT-24(b)'s assertion is unchanged.
+  - Gated on no accepted sample moving: RT-01's digests are unchanged and the full suite passes; the RT-07 and RT-08 lines below are byte for byte A42's.
+- **A changed setup (RT-24(f)'s control, assertion unchanged):** the probe's instant switches first fell on whole periods of both sines, so the control stepped 1.00 x (0.82 to 1.07 x) and said nothing. They now fall on MIX OUT's largest sample in the 40 ms after each change: 1.22 x and 6.63 x for the insert, 2.53 x and 4.86 x for LOCAL.
+- **A45's tests** (`--a45`): 16 checks, 0 failed. **`--a42`**: 34 checks, 0 failed.
+- **The full suite** (`ctest`): 16 of 16 passed, among them `wildband_routing_tests` (RT-01's oracle and digests) and `wildband_state_check` (RT-24(j)). `wildband_settings_check`: 122 checks, 0 failed (RT-24(j) and UI-10 without a window). `wildband_plugin_check`: 84 checks, 0 failed; against `auditions/p2-routing-3` (RT-24(j), read only) 14 checks and against `auditions/p2-routing-2` 6 checks, 0 failed.
+- **RT-08, development only:** `--rt08-dev` 283 checks and `--spent` 391 checks, 0 failed ([RT-08-A45-DEV.txt](evidence/RT-08-A45-DEV.txt), [RT-08-A45-SPENT.txt](evidence/RT-08-A45-SPENT.txt)). A42's were 267 and 375: the 16 more in each are RT-24, which these modes also run. Their RT-07 and RT-08 lines (207 and 391) and their RT-01 lines are byte for byte A42's, and RT-07's 48 held-out lines are still the second candidate's ([RT-08-QUALIFY-2.txt](evidence/RT-08-QUALIFY-2.txt)). A38's fixtures were not run.
+- **Reported:**
+  - RD10's dip at the master (RT-24(f)): −7.0 dB swapping in the insert, −2.7 dB swapping in LOCAL. The live swaps pass RT-08's bounds (0.97 x and 0.87 x; 0.97 x and 1.00 x).
+  - RT-24(g): the largest sample 0.8605 against the ceiling 0.89.
+  - A source cabled into MASTER IN that is not aligned with the voice gets LEVEL's moves 24 samples (0.5 ms) late.
+  - A double-click on MASTER IN silences the instrument (S3's gesture, by design). Inserting ROOM with ROOM on takes ROOM out of the voice (§13.2).
+- **UI-10 by mouse** (the owner's hands-off window, 2026-12-07T22:07:41Z to 22:08:32Z, one attempt, from the checkout's build): `wildband_editor_check` 37 checks, 0 failed. MASTER's socket named, its normal dashed from MIX; a double-click disconnects it and another connects it; a stroke cables REVERB OUT into it; the processor's patch, its patch bay and the engine's plan follow each; UI-08 and UI-09 pass again with it ([master-in-gui.txt](evidence/master-in-gui.txt)).

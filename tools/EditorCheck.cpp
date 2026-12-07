@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Stephane P. Pericat
 //
-// The plug-ins' editor (docs/p1/PLUGIN-UI.md, UI-01..UI-07; UI-08, routing by mouse: docs/p2/ROUTING.md, A33; UI-09, normals and KORUPT's IN VOICE: section 12): the real WildbandProcessor and its editor, in this process,
+// The plug-ins' editor (docs/p1/PLUGIN-UI.md, UI-01..UI-07; UI-08, routing by mouse: docs/p2/ROUTING.md, A33; UI-09, normals and KORUPT's IN VOICE: section 12; UI-10, MASTER IN: section 13): the real WildbandProcessor and its editor, in this process,
 // in a real window, driven by mouse events through the window's peer as the DEPTH check does. It writes screenshots of
 // what the editor renders. UI-06 plays the processor in real time on an audio thread of its own against the counting
 // test server, so run it through tools/run_editor_check.sh.
@@ -532,6 +532,27 @@ int main (int argc, char** argv)
                           && qd->korupt.on.getToggleState() == e->korupt.on.getToggleState() && qd->korupt.inVoice.getToggleState() == e->korupt.inVoice.getToggleState();
         qe.reset();
         check (same, "saved and opened in a second instance: its patch (channel 1's normal disconnected, VOICE OUT into IN 2), its patch bay, KORUPT's switch and IN VOICE and their buttons as this one's");
+
+        // ---- UI-10 (docs/p2/ROUTING.md, section 13.3; A45, S7): MASTER IN by mouse, on the same field - its socket named, its
+        // normal dashed from MIX; disconnected by a double-click and connected by another; REVERB OUT cabled into it by a
+        // stroke; the engine's plan following each (its normal too). Left as found with the rest, below.
+        std::printf ("UI-10 MASTER IN by mouse (A45)\n");
+        {
+            const auto normalPlanned = [&] { return p.instrument.plans.read().normalOff[kMasterAudioIn - kFirstInput] == ! p.patch().normalConnected (kMasterAudioIn); };
+            const bool named = std::string (moduleNames[ports[kMasterAudioIn].module]) == "MASTER" && std::string (ports[kMasterAudioIn].label) == "IN"
+                               && e->patch.socketAt (e->patch.socket (kMasterAudioIn)) == kMasterAudioIn && e->patch.getLocalBounds().toFloat().contains (e->patch.socket (kMasterAudioIn))
+                               && e->patch.normalSocket (kMasterAudioIn) == kMixerMixOut && p.patch().normalConnected (kMasterAudioIn) && p.patch().cableInto (kMasterAudioIn) < 0;
+            twice (socket (kMasterAudioIn));
+            const bool off = ! p.patch().normalConnected (kMasterAudioIn) && plays() && planned() && normalPlanned();
+            twice (socket (kMasterAudioIn));
+            const bool back = p.patch().normalConnected (kMasterAudioIn) && plays() && planned() && normalPlanned();
+            mouse.stroke (socket (kReverbAudioOut), socket (kMasterAudioIn), 16);
+            const bool cabled = p.patch().cableInto (kMasterAudioIn) == kReverbAudioOut && plays() && planned();
+            snap (*e, "9-master-in.png");
+            check (named && off && back && cabled, "UI-10 MASTER's socket named on the field, its normal dashed from MIX; a double-click disconnects it, another connects it; a stroke cables REVERB OUT into it; "
+                                                   "the processor's patch, its patch bay and the engine's plan follow each (" + juce::String ((int) named) + juce::String ((int) off) + juce::String ((int) back)
+                                                   + juce::String ((int) cabled) + ")");
+        }
 
         p.setPatch (found);
         p.setKorupt (onFound);

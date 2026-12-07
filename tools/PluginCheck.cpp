@@ -1304,6 +1304,66 @@ void normalsCompat (juce::AudioPluginFormatManager& fm, const juce::String& form
            rt + " rolled forward: every normal connected and KORUPT in the voice, LOCAL's cable kept");
 }
 
+/** RT-24j (docs/p2/ROUTING.md, section 13, A45): a state with a cable into MASTER IN, and apart one with MASTER IN's normal
+    disconnected, opened by a P2 build from before A45 (p2-routing-3, which knows A42's `off|`). It has no port named
+    master.audio_in: it keeps LOCAL's cable, drops the cable into MASTER IN and the `off|` entry, and plays the mix. */
+void masterCompat (juce::AudioPluginFormatManager& fm, const juce::String& format, const juce::String& newer, const juce::String& older)
+{
+    using namespace wildband;
+    const juce::String rt = "RT-24j " + format;
+    const int kMaster = findPort ("master.audio_in");      // by its ID: this check compiles, and fails, before the port exists
+    const bool given = std::getenv ("WILDBAND_TEST_INPUT") != nullptr;
+    setenv ("WILDBAND_TEST_INPUT", "1", 1);      // the play check: the test input in the radio's place
+    auto n = load (fm, format, newer, 48000.0, 512), o = load (fm, format, older, 48000.0, 512);
+    if (! given) unsetenv ("WILDBAND_TEST_INPUT");
+    if (n == nullptr || o == nullptr) { check (false, rt + " both bundles load"); return; }
+    Graph base = Graph::defaultPatch();
+    base.connect (kLocalAudioOut, kMixerIn2);
+    Graph cabled = base, off = base;
+    const bool made = cabled.connect (kReverbAudioOut, kMaster) == ConnectError::None && off.setNormal (kMaster, false);
+    check (made, rt + " this build has MASTER IN: a cable from REVERB OUT into it, and apart its normal disconnected");
+    if (! made) return;
+    const juce::String kept (savePatch (base, true));
+    for (const auto* g : { &cabled, &off })
+    {
+        const juce::String what = g == &cabled ? "the cable into MASTER IN" : "MASTER IN's `off|` entry";
+        juce::MemoryBlock s0, s1, s2, o0;
+        n->getStateInformation (s0);
+        o->getStateInformation (o0);
+        auto x = stateOf (format, s0);
+        if (x == nullptr) { check (false, rt + " the newer build's hosted state holds a WILDBAND state"); return; }
+        const juce::String patch (savePatch (*g, true));
+        x->setAttribute ("patch", patch);
+        const auto in = withState (format, s0, *x);
+        n->setStateInformation (in.getData(), (int) in.getSize());
+        n->getStateInformation (s1);
+        const auto nx = stateOf (format, s1);
+        check (nx != nullptr && nx->getStringAttribute ("patch") == patch, rt + " control: the newer build writes " + what + " back (" + (nx != nullptr ? nx->getStringAttribute ("patch") : juce::String()) + ")");
+        if (nx == nullptr) return;
+        const auto toOlder = format == "VST3" ? s1 : withState (format, o0, *nx);
+        o->setStateInformation (toOlder.getData(), (int) toOlder.getSize());
+        o->getStateInformation (s2);
+        const auto ox = stateOf (format, s2);
+        check (ox != nullptr && ox->getStringAttribute ("patch") == kept,
+               rt + " the older P2 build drops " + what + " and keeps LOCAL's cable (" + (ox != nullptr ? ox->getStringAttribute ("patch") : juce::String()) + ")");
+        o->prepareToPlay (48000.0, 512);
+        juce::AudioBuffer<float> buffer (2, 512);
+        juce::MidiBuffer midi;
+        bool finite = true;
+        float peak = 0;
+        for (int b = 0; b < (int) std::ceil (3.0 * 48000.0 / 512); ++b)
+        {
+            buffer.clear();
+            midi.clear();
+            o->processBlock (buffer, midi);
+            for (int c = 0; c < 2; ++c)
+                for (int i = 0; i < 512; ++i) { const float v = buffer.getSample (c, i); finite = finite && std::isfinite (v); if (std::isfinite (v)) peak = std::max (peak, std::abs (v)); }
+        }
+        o->releaseResources();
+        check (finite && peak > 1.0e-3f && peak <= Engine::kCeiling, rt + " and plays the mix, 3 s at 48 kHz, the test input in the radio's place: every sample finite, it sounds, peak " + juce::String (peak, 4));
+    }
+}
+
 /** RT-10 (docs/p2/ROUTING.md): a P2 state opened by an older build: p1-loop (`knows` 2: KORUPT and LOOP), p1-korupt-2
     (1: KORUPT) or 46a5101 (p1r-ui, the installed rollback target, 0: neither), none with the mixer or P2's ports. A project saved with DP-8's cables, the mixer away from its defaults and LOOP IN VOICE off: the older build
     drops the cables it has no ports for and keeps the default patch's, keeps what it knows, and plays the P1 instrument.
@@ -1592,9 +1652,18 @@ int main (int argc, char** argv)
         return failures;
     }
     if (older.isNotEmpty() && [&] { auto o = load (fm, "VST3", older, 48000.0, 512); return o != nullptr && hostedList (*o, 25 + wildband::kNumLoopParams + wildband::kNumMixerParams).joinIntoString (" ").contains ("MIXER "); }())
-    {               // a P2 build from before A42 (p2-routing, p2-routing-2): RT-20e
-        normalsCompat (fm, "VST3", vst3, older);
-        if (olderAu.isNotEmpty()) normalsCompat (fm, "AudioUnit", au, olderAu);
+    {
+        const bool a42 = [&] { auto o = load (fm, "VST3", older, 48000.0, 512); if (o == nullptr) return false; juce::MemoryBlock s; o->getStateInformation (s); const auto x = stateOf ("VST3", s); return x != nullptr && x->hasAttribute ("korupt.voice"); }();
+        if (a42)    // a P2 build from A42 to before A45 (p2-routing-3), which writes KORUPT's IN VOICE: RT-24j
+        {
+            masterCompat (fm, "VST3", vst3, older);
+            if (olderAu.isNotEmpty()) masterCompat (fm, "AudioUnit", au, olderAu);
+        }
+        else        // a P2 build from before A42 (p2-routing, p2-routing-2): RT-20e
+        {
+            normalsCompat (fm, "VST3", vst3, older);
+            if (olderAu.isNotEmpty()) normalsCompat (fm, "AudioUnit", au, olderAu);
+        }
         std::printf ("%d checks, %d failed\n", checks, failures);
         return failures;
     }

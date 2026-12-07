@@ -26,13 +26,14 @@
 
 ## 2. Signal path
 
-The four-channel mixer → **GLUE** → the existing output safety stage → the master output.
+The four-channel mixer → MASTER IN → **GLUE** → the existing output safety stage → the master output.
 
+- **MASTER IN** (A45, [ROUTING.md](ROUTING.md) §13) is normalled to the mixer's MIX OUT, and a cable overrides it, so ROOM or another processor can be inserted before GLUE. LEVEL comes after MASTER IN and before GLUE (ROUTING.md S6 and S7).
 - GLUE does not replace or weaken the output protection. The safety clip (`kCeiling`, about −1 dBFS, `tanh`) stays the last stage, unchanged.
 - GLUE has no audio sockets of its own: it sits on the fixed master path.
 
 **Open, for P2's design review (not decided here).** The owner directed that these be settled against the mixer as it is actually built, not before:
-- **Where LEVEL sits** relative to GLUE. Today the engine runs mix, then LEVEL, then the safety clip; the owner named only mixer → GLUE → safety stage.
+- **Where LEVEL sits** relative to GLUE. Today the engine runs mix, then LEVEL, then the safety clip; the owner named only mixer → GLUE → safety stage. **Settled since:** LEVEL, then GLUE (ROUTING.md S6, A42; S7, A45).
 - **Feedback routing: whether a P2 path can take the signal after GLUE:** a feedback send, LOOP's capture, resampling. This decides whether GLUE is inside a loop, and so its RP-21 scope.
 - **COUPLE on GLUE's cable** (section 5) and **the qualification thresholds** (section 8).
 - **Makeup gain drives the `tanh` clip harder,** and that clip is the tape-like saturation the owner accepted. How much this matters is heard in the audition.
