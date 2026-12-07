@@ -275,6 +275,7 @@ No paid service and nothing installed. **Stopping points:**
 | A48 | §15; ARCHITECTURE-AUDIT.md §8 and §9 (D1 to D7); RT-01, RT-07, RT-13, RT-19b, A47 (the owner's decisions, 2026-12-07; registered before the code) | **Option 2, staged: §15.** The owner's words: "Accept Option 2 from the architecture audit. Do not seal candidate four before the architectural changes. The objective is a fully modular routing architecture within a curated instrument, retaining the existing routing engine." Their seven decisions, D1 to D7, are recorded in §15.1 in their words. **Stage 1** (§15.2): RADIO's shared-buffer defect, the routing fields at 64 bits, and the trigger type. Its tests are RT-25 to RT-27, written first. No port changes and no sample moves (RT-01). **Stage 2** (VOICE's sends, returns and places in the graph; the factory and empty patches; bypass; LEVEL) is registered on its own, before its code, as A49 (§15.3). **Open for the owner with Stage 2:** RT-19b, if its ports must move existing indices; and A47's H1, whose "all 9 normals" will not describe that graph. §14 is unchanged. **Not consumed:** A47's held-out set, until the final architecture and its development evidence are settled. **Timebox:** 2 to 4 working days from 2026-12-07. |
 | A49 | A48, §15.3; D3, D5, D6; ARCHITECTURE-AUDIT.md §5 and §8; RT-01, RT-19b, A47 (the owner's clarification, 2026-12-07; a plan, nothing built) | **Every connection a cable: [EXPLICIT-PATCHING.md](EXPLICIT-PATCHING.md).** The owner's words: "Think of WILDBAND as a preconfigured Eurorack system with a curated collection of modules already installed." "There should be no underlying normalled wiring between modules." "Removing a cable disconnects the signal. It must never restore an implicit connection." "Do not introduce a new system of normals to replace the existing hardcoded paths." **Revised:**<br>• A48's Stage 2 (§15.3) and the audit's factory-patch sketch (its §5) are withdrawn.<br>• The nine normals, the places, IN VOICE and S3's normal gestures are to be removed; DISSOLVE's place selector is removed or becomes an explicit switching node (Q2).<br>• VOICE's functions are assigned to cables, to modules' own DSP, or to two new utility nodes, VOICE WET and VOICE BLEND (that document's §1).<br>• D6's EMPTY PATCH becomes three configurations: Clear all cables, New patch and Factory patches. **Stage 1 (§15.2) is unaffected.** **Waiting for the owner:**<br>• the plan and its schedule, 5 to 6.5 working days against Option 2's 2 to 4, reported before the refactor expands;<br>• its eleven questions (that document's §8), among them DISSOLVE's placement, RT-19b (R3), A47's H1 to H3, and rollback. |
 | A50 | A49, [EXPLICIT-PATCHING.md](EXPLICIT-PATCHING.md) §8 and §9; RT-01, RT-10, A47 (the owner's decisions, 2026-12-07) | **Stage 1 accepted; Stage 2 approved: EXPLICIT-PATCHING.md §9.** The owner's words: "Stage 1 accepted. Proceed with the revised Stage 2 architecture and approve the proposed 5–6.5 working-day estimate." "Every inter-module signal path must be represented by an explicit patch cable. No normals, hidden voice paths or fallback routing." **Recorded:**<br>• Q1 to Q10 as recommended.<br>• DISSOLVE A and B keep independent DSP state; their shared panel controls are documented as intentional macro mappings.<br>• The New patch's provisional source is LOCAL, since RADIO needs RECEIVE.<br>• Clear all cables gives exact silence at the master.<br>• Loading a patch never authorizes the network or the microphone.<br>• **Q11 is revised:** no silent replacement by the default instrument; a disconnected, silent legacy fallback is investigated; the original patch is preserved; the limitations are documented; and normals are not brought back.<br>• The qualification list is extended. Evidence comes before any R3 re-baseline, and A47's affected cases are re-registered before they are consumed. |
+| A51 | A50, §16; [EXPLICIT-PATCHING.md](EXPLICIT-PATCHING.md) §1, §6 and §10; RT-01, RT-07, RT-10, RT-18 to RT-24, RT-26, DP-10, A2, UI-09, UI-10, A47 (registered before the code) | **Stage 2's requirements and tests: §16.** **Measured first:** the forms grid (rows 1, 3, 4 and 9 exact; rows 2 and 6 one ULP at peak), and RT-01's renders kept as samples with 54 the oracle lacks. **Registered:** RT-28 to RT-41, RT-26's end-to-end proof, RT-08 on the new inputs and UI-11. **The alignment rule** (RT-38): RINGS, VOICE WET and VOICE BLEND align; the waits stay where `voiceWait` puts them today, before ROOM. **The existing criteria's disposition** (§16.2): each stands, is restated by migration or by the owner's approved words, or is withdrawn with the normals, citing them. RT-10's restatement and the re-registration of A47's H1 to H6 are the owner's (R3). **RT-01 and LI-01 are red by design** in the cases §16.2 names, and measured by §16.3's fixed classes before any re-baseline is proposed. |
 
 ## 12. The routing's semantics after the owner's audition of `4c68d34` (2026-12-07; registered before the code, A42)
 
@@ -584,3 +585,87 @@ The patch text saves cables and normals by port ID, not by index, so moving indi
   - **A trigger input takes one cable,** in the plan's check as in the graph's.
   - **The registry accepts no trigger port until one has a section:** a port of another type in an audio or control section now fails `registryLaidOut`, where a trigger port would have passed as audio.
   - **Results:** `--a48`, 51 checks, 0 failed. `ctest`, 16 of 16 passed, STRIKE's tests, RT-01 and LI-01 among them.
+
+## 16. Stage 2: every connection a cable (2026-12-07; registered before the code, A51)
+
+The plan is [EXPLICIT-PATCHING.md](EXPLICIT-PATCHING.md), approved with the owner's refinements of its §9 (A50). Two things come before the engine changes:
+- **The forms grid** (its §10): rows 1, 3, 4 and 9 of VOICE's arithmetic hold exactly as cables; rows 2 and 6 differ by one ULP at peak.
+- **RT-01's renders kept as samples** ([A51-oracle-renders.txt](evidence/A51-oracle-renders.txt)): the oracle's 36, each checked against its digest, and 54 it does not cover (DISSOLVE's four places held; the 14 demo patches as saved). D7's figures are measured against them. The files stay local; their sha256 are committed.
+
+### 16.1 Requirements and tests
+
+Registered before the code. Each fails at `c223746`: what it checks does not exist, or (RT-28's runtime half, RT-29) a normal still answers.
+
+| ID | Requirement | Test |
+|---|---|---|
+| RT-28 | **No hidden paths.** Every inter-module signal is a cable: no normal, place, IN VOICE, VOICE IN or fallback. Removing a cable never restores another path. | **Structural, by the build:** `read` takes no normal; the engine's normal sources and the frame fields one step writes for another are removed; `normalOf` is gone.<br>**At run time,** every source sounding (the radio fixture, LOCAL, the microphone's audio, LOOP playing), at 44.1, 48 and 96 kHz: every input with no cable hears exact zeros (the probe). A cable pulled: from the end of RD10's 5 ms fade, the input hears exact zeros, or exactly its other cables. |
+| RT-29 | **Clear all cables is silent.** | Clear, with every source sounding and LOOP holding a loop: the master and every audio output exact zeros for 2 s, at the three rates. PANIC, the ceiling and RECEIVE's authorization unchanged. |
+| RT-30 | **Loading authorizes nothing.** | Clear, New, "WILDBAND", every demo patch and a saved state, each loaded with RECEIVE unauthorized and MIC off, and again with both on: both stay as they were. |
+| RT-31 | **The New patch sounds** (provisional, LOCAL-based, EXPLICIT-PATCHING.md §9.2). | Its cables are exactly §9.2's six. RECEIVE unauthorized, MIC off, LOCAL playing: the master's RMS over each 100 ms from 100 ms to 2 s above −60 dBFS; finite; never above the ceiling. |
+| RT-32 | **"WILDBAND", the reconstruction, against RT-01's oracle (D7).** The default patch's meaning as cables (EXPLICIT-PATCHING.md §4), built by the migration of RT-41. | RT-01's twelve configurations at the three rates, each switch made as its cables or bypass, against A51's samples. **Exact** where §10 of the plan predicts it: no control cable, the microphone moving, and tuner static with PANIC. **Elsewhere** (LOOP playing, ROOM on, the swap, `kMoves`): kept red with the oracle, and measured by §16.3. |
+| RT-33 | **Independent module routing.** A module's output depends only on its own inputs, controls and state. A module runs only where a cable hears it (D3). | Each processor (LOOP, KORUPT, DISSOLVE A and B, the resonator, REFERENCE, FILTER, DELAY, REVERB, VOICE WET, VOICE BLEND) cabled alone, LOCAL in and its output into channel 2: the master the same, sample for sample, alone and with every other module cabled elsewhere to other signals. With nothing cabled into a module or from it, its DSP does not run. |
+| RT-34 | **Multiple inputs and fan-out** (RD7). | Two, three and four cables into one input: it hears their sum, each sanitized, exactly (the probe); a fifth is refused (`FanIn`). One output into four inputs: each hears the same samples. |
+| RT-35 | **Bypass and switching (D3, D5).** KORUPT, DISSOLVE A and B, FILTER, DELAY, REVERB and REFERENCE. | Bypassed and faded, at the three rates: the main output equals its input, sample for sample, in stereo; the generated outputs zero; the DSP not running. Switched each way: RT-08's criteria (1.1 ×, +0.5 dB, finite), over 20 ms. KORUPT's MIXED is `in + e · (y − in)` at every `e`, 1 included, without A31's trim (Q5). |
+| RT-36 | **Feedback over the new graph.** Every loop refused, but through LOOP IN, read one sample late. | RT-06's exhaustive method over the new registry: every two- and three-module loop refused, the new nodes among them. A LOOP loop through DISSOLVE B and VOICE BLEND: RT-07's development criteria (block independence from 32 to 4096 samples, no build-up). |
+| RT-37 | **DISSOLVE A and B, independent state**, and the panel's macro mappings (EXPLICIT-PATCHING.md §9.5). | A and B on different signals: each one's output the same, sample for sample, as with the other uncabled. Either bypassed and faded (its state cleared): the other's samples unchanged. Both follow the panel as §9.5 says; B's drive 1 and its knee as declared. |
+| RT-38 | **Alignment** (RD9, extended). **The aligning nodes:** RINGS, VOICE WET and VOICE BLEND. A step is *aligned* if it is one, or is downstream of one. An input of VOICE WET, VOICE BLEND or a mixer channel waits `late` samples if it has cables and none comes from an aligned step (the mixer's rule today). The controls of VOICE WET, VOICE BLEND and DISSOLVE B wait `late`, as `voiceWait` does now. LEVEL keeps D4's contract. ROOM's controls do not wait. | An impulse from LOCAL, at the three rates. Through the resonator: its first sample at the master at `late` or later, and before `2 · late`. Through DISSOLVE A into VOICE WET (DISSOLVE instead), REFERENCE alone, LOCAL into VOICE WET with no resonator, and LOCAL straight into a channel: at exactly `late`. None delayed twice. |
+| RT-39 | **Order independence over the new graph** (RT-25). | Clear, New, "WILDBAND" with each of its switches, every demo patch migrated and RT-33 to RT-37's patches: 12 orders each, consistent with every declared edge (seed 12345); every audio output and the master the same, sample for sample. |
+| RT-40 | **PANIC** (RT-12's criteria, R3). | In Clear, New, "WILDBAND", every demo patch, a LOOP feedback patch, mid-bypass and mid-cable-change: exact silence at the master and every audio output from 25 ms; the patch and the switches unchanged. |
+| RT-41 | **Migration and rollback** (EXPLICIT-PATCHING.md §5, §9.3). | **Old to new:** a `p1-loop` state, an A42-era state with `off\|` normals, an A45 state with MASTER IN, and the 14 demo patches each become the explicit patch they meant. Rendered, each against A51's samples, as RT-32 judges.<br>**New to new:** saved and restored in both shells, exactly.<br>**Rollback:** each sealed build (`auditions/`, read only) opening new-format states. Pass: none plays the default instrument for a patch the old format cannot express; the new-format patch survives where the build keeps unknown attributes; what each build does, and what re-saving there loses, is documented. A build that cannot be kept from the default instrument is reported to the owner, not passed. |
+| RT-26 | **(Its end-to-end proof, deferred by A48, is due:** the new inputs take the count to 33, so index 32 exists.) | A cable into the input at index 32: accepted, in the plan, heard (the probe); RT-25's orders over it. |
+| RT-08 | (Development, its criteria unchanged.) | The new inputs (DISSOLVE B, REFERENCE, VOICE WET's two, VOICE BLEND's WET): plugged, pulled and moved live, with the 1 kHz sine and the radio fixture. |
+| UI-11 | **The patch field** (UI-08's harness, by mouse in the owner's hands-off window; headless in `wildband_settings_check`). | The new modules and sockets drawn and named; no dashed normal anywhere; Clear, New and "WILDBAND" as commands; each followed by the engine's plan. |
+
+### 16.2 What happens to the existing criteria
+
+Criteria written in terms this architecture removes are listed here, before the code. **The owner's words that remove them:** "No normals, hidden voice paths or fallback routing." "Eliminate the distinction between normalled voice participation and independent patching." Q9 and Q10 (A50).
+- **No assertion is edited in the commit that turns it red.**
+- **A withdrawn check** keeps its last passing output at `c223746` as evidence (§16.4). Its requirement, where it outlives its terms, is carried by the new ID named.
+- **A setup restated by migration** keeps its assertion: the test builds its old configuration through RT-41's migration, the production code.
+
+| Criterion | Disposition |
+|---|---|
+| RT-01 | **Stands.** Its renders use "WILDBAND", by migration. **Red by design in 9 of 12 configurations:** LOOP playing (row 2), ROOM on (row 10), the swap (A2's crossfade goes with VOICE IN) and `kMoves` (the selector). Kept red with A51's samples, measured by §16.3; a re-baseline is proposed only on that evidence (R3). |
+| LI-01 | **Stands, setup by migration.** Red by design where DISSOLVE is instead (row 6) or ROOM is on (row 10); exact elsewhere. The same treatment as RT-01. |
+| Every other check of the engine's suites (KI-01, KR-01 to KR-05, KR-10, KR-11, LI-02 to LI-10, LP-04, LQ-04, the ROOM section's RQ checks, MX-01, and the routing suite's own) | **Stand, setup by migration** wherever it uses a removed setting (a place, IN VOICE, DISSOLVE's selector, ROOM's switch in the voice). Expected to hold (inferred). Any that turns red is reported with §16.3's measures, not edited. |
+| DP-10 ("no cable, the P1 instrument") | **Withdrawn:** no cable is now silence (RT-29). The P1 instrument is "WILDBAND" (RT-32). |
+| A2 (the 30 ms crossfade at `resonator.audio_in`) | **Withdrawn with VOICE IN.** A swap is cable moves on RD10's 5 ms (Q7). Its digests are measured under RT-32. |
+| RT-07 | **Stands,** but for the suspended place, which goes with the places. Carried over the new graph by RT-36. |
+| RT-10 | **Restated by the owner's Q11 words:** a P2 state of this architecture opened in an older build no longer "plays the P1 instrument" where the old format cannot express it. The wording comes with RT-41's investigation, for the owner (R3). |
+| RT-18 | (a), (c), (f), (g) and (h) **stand** in cable terms. (b) **restated by migration.** (d) **restated by Q5:** without A31's trim. (e) IN VOICE **withdrawn.** |
+| RT-19 | (a) **restated:** DISSOLVE cabled in each of its old places. (b) **restated by Q9:** every ID kept; the field's names follow the new modules (UI-11). |
+| RT-20 (normals) | **Withdrawn.** (c) fan-out → RT-34; (d) exact zeros → RT-28; (e) older builds → RT-41; (f) live → RT-08; (g) PANIC → RT-40; (h) a suspended normal has no successor. |
+| RT-21 (IN VOICE) | **Withdrawn.** LOOP's jack carrying LOOP's output whatever else is cabled → RT-33. |
+| RT-22 | (a), (c) and (d) **stand** (the voice is VOICE BLEND OUT). (b) "by normal" **withdrawn.** |
+| RT-23 | (a) and (c) **stand.** (b) "into a voice module, its place suspended" **withdrawn:** refused as a loop, but through LOOP IN (RT-36). |
+| RT-24 | (b), (e), (g), (h) and (i) **stand.** (a) **restated:** MIX OUT → MASTER IN is "WILDBAND"'s cable. (c) **restated:** no cable into MASTER IN is silence (RT-29). (d) and (f) **restated:** the normals and ROOM's place in them become cables. (j) **restated** by RT-41. |
+| UI-09, UI-10 | **Withdrawn** with the dashed normals. Their mouse gestures for cables → UI-11. |
+| A47 H1 to H7 | **Re-registered before they are consumed** (Q10). Q10 named H1 to H3. **H4 to H6 also use removed terms:** H4 swaps against MASTER IN's normal; H5's first and third changes are H1's and H3's; H6 renders H1 to H4's patches and LOCAL into VOICE IN. Their re-registration is proposed to the owner with H1 to H3's (R3). H7 holds in cable terms. |
+
+**So the full suite will not pass 16 of 16** when the engine lands: RT-01 and LI-01 are red by design in the cases named, until the owner decides on §16.3's evidence.
+
+### 16.3 D7's measures, fixed before the renders
+
+For each configuration and rate where RT-32's or LI-01's samples differ from A51's:
+- **Where:** the first sample that differs, and the share of samples that differ.
+- **How much:** the difference's peak and RMS, in dBFS and relative to the signal's RMS.
+- **Gain:** the gain that best matches new to old (least squares), in dB, and the residual after it.
+- **Timing:** the lag of the cross-correlation's peak, in samples.
+- **Transients:** the 10 ms windows where the difference's RMS rises above −60 dB relative to the signal's, and when.
+- **Spectrum:** the residual's third-octave spectrum against the signal's.
+
+**Each case is labelled by fixed classes:**
+- **Rounding-level:** lag 0, gain within ±0.01 dB, and the residual's RMS at least 90 dB below the signal's.
+- **Otherwise, a change in sound,** reported with level-matched renders for listening.
+
+The classes describe; they decide nothing. The re-baseline is the owner's (R3).
+
+### 16.4 Order and evidence
+
+1. This registration.
+2. The full suite at `c223746`, every check's output kept: the last pass of every withdrawn check.
+3. The RED tests, committed with their failing output.
+4. The engine, test-first: the new ports and nodes, the bypasses, the alignment rule; then the normals, places and VOICE's steps removed; then the existing suites' setups through migration.
+5. Migration, rollback (RT-41's investigation) and the three configurations.
+6. The patch field (UI-11).
+7. D7's measures (§16.3), the development evidence, the draft PR.
