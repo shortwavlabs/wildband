@@ -9,6 +9,7 @@
 // DISSOLVE's places, the mode, KORUPT and ROOM switched mid-render; and tuner static with retunes and PANIC. LI-01 (wildband_loop_integration_tests) covers every model, DISSOLVE place, mode, ROOM and KORUPT.
 #define WILDBAND_ENGINE_PROBE 1      // the engine's test probe (A16): reads, never changes a sample
 #include "../src/Engine.h"
+#include "DemoPatches.h"
 
 #include <cmath>
 #include <cstdint>
@@ -610,9 +611,13 @@ static void portsCarry()
         Setup y = all;
         y.g = cable (y.g, { { kLocalAudioOut, kMixerIn2 } });
         const auto p = probe (y, { kResAudioOut, kMixerMixOut });
+        Engine late;
+        late.prepare (48000.0);
+        const size_t d = alignedChannels (RoutingPlan::fromGraph (y.g))[1] ? (size_t) late.latency() : 0;      // RD9 (A23): LOCAL never passed through Rings
         Buf sum (n);
-        for (size_t i = 0; i < n; ++i) sum[i] = p[0][i] + s[i];
-        check (same (o[0], o[2]) && same (o[1], o[3]) && sounds (o[0]) && same (p[2], sum), "RT-02 resonator.audio_out is the mix with nothing else in it; LOCAL into mixer.in_2 is added to it");
+        for (size_t i = 0; i < n; ++i) sum[i] = p[0][i] + (i >= d ? s[i - d] : 0.0f);
+        check (d > 0 && same (o[0], o[2]) && same (o[1], o[3]) && sounds (o[0]) && same (p[2], sum),
+               "RT-02 resonator.audio_out is the mix with nothing else in it; LOCAL into mixer.in_2 is added to it, `late` samples later (RD9)");
     }
 
     // RT-04: two cables into one input, summed exactly; a fifth refused
@@ -1414,7 +1419,7 @@ static void switching (const Rt08Set& s)
         std::printf ("  report  RT-08a %s: worst step %.3f x (%s); %d vacuous (no instant switch above 1.1 x there): %s\n", what.c_str(), worst, worstAt.c_str(), vacuous, empty.empty() ? "none" : empty.c_str());
         if (found > 0) std::printf ("  finding RT-08a %s, for the owner (A19): %s\n", what.c_str(), known.c_str());
         check (fails == 0 && cases > 0, "RT-08a switching, " + what + ": " + std::to_string (cases) + " measures, " + std::to_string (fails) + " above 1.1 x"
-                                         + (found > 0 ? " beside the " + std::to_string (found) + " findings recorded in A19, none worse" : "") + (failed.empty() ? "" : " (" + failed + ")"));
+                                         + (found > 0 ? " beside the " + std::to_string (found) + " findings recorded in A19 and A23, none worse" : "") + (failed.empty() ? "" : " (" + failed + ")"));
         check (broken == 0, "RT-08 " + what + ": nothing non-finite");
         if (s.second) continue;
         std::printf ("  report  RT-08b %s: plugged and pulled, envelope at most %+.2f dB over the larger of before and after (%s)\n", what.c_str(), worstPlug, worstPlugAt.c_str());
@@ -1514,6 +1519,167 @@ static void accumulation (const Rt08Set& s)
     }
 }
 
+// ---- RT-09 (RD9): the reported latency is `late` for every demo patch, at every rate, and the mixer aligns its channels
+// to it: a channel whose sources never passed through Rings is delayed by `late`, one that did is not. One source through
+// two channels, one through Rings and one not: the direct one exactly the source `late` samples later, the Rings one
+// exactly rings.audio_out, undelayed (Rings itself answers `late` samples late: RP-04).
+static std::string fixtures() { return WILDBAND_FIXTURES "/patches"; }
+static void latency()
+{
+    std::printf ("RT-09 latency and the mixer's alignment (RD9)\n");
+    {
+        bool all = true;
+        std::string seen;
+        for (const double fs : kRates)
+        {
+            int late = -1;
+            for (int n = 1; n <= 10; ++n)
+            {
+                const auto d = loadDemoPatch (fixtures(), n);
+                Engine e;
+                e.prepare (fs);
+                Controls c;
+                for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+                c.plan = RoutingPlan::fromGraph (d.graph); c.mx = d.mx; c.loopVoice = d.loopVoice;
+                Buf z (256, 0.0f), l (256), r (256);
+                e.process (z.data(), z.data(), z.data(), l.data(), r.data(), 256, c);
+                if (late < 0) late = e.latency();
+                all = all && d.ok && e.latency() == late && late > 0;
+            }
+            seen += (seen.empty() ? "" : ", ") + std::to_string (late);
+        }
+        check (all, "RT-09 the ten demo patches load and each reports `late`, by the rate alone (" + seen + " samples at 44.1, 48 and 96 kHz)");
+    }
+    for (const double fs : kRates)
+    {
+        const size_t n = (size_t) (0.5 * fs);
+        Buf src (n, 0.0f), zero (n, 0.0f), l (n), r (n);
+        TestSource s;
+        s.prepare (fs);
+        for (auto& x : src) x = s.next();
+        Graph g = noControl();
+        g.connect (kLocalAudioOut, kRingsAudioIn); g.connect (kRingsAudioOut, kMixerIn2);
+        g.connect (kLocalAudioOut, kMixerIn3);
+        Engine e;
+        e.prepare (fs);
+        Controls c;
+        for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+        c.plan = RoutingPlan::fromGraph (g);
+        c.mx[kMixMute1] = 1.0f;
+        const size_t late = (size_t) e.latency();
+        std::array<Buf, 2> ring { Buf (n), Buf (n) }, mix { Buf (n), Buf (n) };
+        size_t k = 0;
+        e.eachSample = [&] (const Engine& en) { for (int sd = 0; sd < 2; ++sd) { ring[(size_t) sd][k] = en.output (kRingsAudioOut, sd); mix[(size_t) sd][k] = en.output (kMixerMixOut, sd); } ++k; };
+        for (size_t i = 0; i < n; i += 64) e.process (&zero[i], &zero[i], &src[i], &l[i], &r[i], (int) std::min<size_t> (64, n - i), c);
+        bool aligned = true, heard = false;
+        for (int sd = 0; sd < 2; ++sd)
+            for (size_t i = 0; i < n; ++i)
+            {
+                const float direct = i >= late ? src[i - late] : 0.0f;
+                aligned = aligned && mix[(size_t) sd][i] == ring[(size_t) sd][i] + direct;
+                heard = heard || std::abs (ring[(size_t) sd][i]) > 1.0e-3f;
+            }
+        check (aligned && heard, "RT-09 " + std::to_string ((int) fs) + " Hz: LOCAL through Rings into channel 2 and straight into channel 3: the mix is rings.audio_out as it is plus LOCAL exactly "
+                                 + std::to_string (late) + " samples later, to the sample");
+    }
+    // the rule per channel: delayed when none of its sources passed through Rings (DP-4's sub, DP-3, DP-8's three), not when
+    // one did (DP-4's resonator, DP-5, DP-9, DP-10's voice); A3: reset and PANIC clear the lines
+    {
+        const struct { int n; bool want[kNumChannels]; } cases[] = { { 3, { false, true, false, false } }, { 4, { false, false, true, false } }, { 5, { false, false, false, false } },
+                                                                    { 8, { false, true, true, true } }, { 9, { false, false, false, false } }, { 10, { false, false, false, false } } };
+        int wrong = 0;
+        std::string which;
+        for (const auto& k : cases)
+        {
+            const auto d = loadDemoPatch (fixtures(), k.n);
+            const auto a = alignedChannels (RoutingPlan::fromGraph (d.graph));
+            for (int ch = 0; ch < kNumChannels; ++ch) if (a[(size_t) ch] != k.want[ch]) { ++wrong; which += " " + d.name + "/" + std::to_string (ch + 1); }
+        }
+        check (wrong == 0, "RT-09 the channels delayed, by demo patch: DP-3's 2, DP-4's 3, DP-8's 2 to 4; none in DP-5, DP-9 and DP-10 (" + std::to_string (wrong) + " wrong" + which + ")");
+    }
+}
+
+// ---- RT-12 at the engine (IR8, IR5): each demo patch with ROOM and KORUPT on, LOOP capturing then playing, the radio and
+// LOCAL playing; PANIC mid-play. From 25 ms on, exact silence at the master and at every audio output for 1 s, the
+// shells' holds silencing the sources (RECEIVE off, LOCAL held, as PanicCheck checks in the shells); LOOP stopped, its loop
+// kept; the plan and the mixer are the shells' and untouched (IR5). CC 120 and the editor's button are the shells'
+// (PanicCheck, RT-12 in the plug-in).
+static void panicPatches()
+{
+    std::printf ("RT-12 PANIC in every demo patch, at the engine\n");
+    const double fs = 48000.0;
+    const size_t at = (size_t) (2.0 * fs) / 64 * 64, n = at + (size_t) (1.0 * fs);
+    Buf radio (n, 0.0f), local (n, 0.0f), l (n), r (n);
+    TestSource a, b;
+    a.prepare (fs * 0.73); b.prepare (fs);
+    for (size_t i = 0; i < at; ++i) { radio[i] = a.next(); local[i] = 0.5f * b.next(); }
+    int quiet = 0, kept = 0, played = 0;
+    std::string which;
+    for (int k = 1; k <= 10; ++k)
+    {
+        const auto d = loadDemoPatch (fixtures(), k);
+        Engine e;
+        e.prepare (fs);
+        Controls c;
+        for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+        c.plan = RoutingPlan::fromGraph (d.graph); c.mx = d.mx; c.loopVoice = d.loopVoice;
+        c.korupt = 1; c.space = 1;
+        bool silent = true, sounded = false;
+        size_t s = 0;
+        e.eachSample = [&] (const Engine& en) {
+            if (s >= at + (size_t) std::lround (0.025 * fs))
+                for (int p = 0; p < kFirstInput; ++p)
+                    if (ports[p].type == PortType::Audio) for (int sd = 0; sd < 2; ++sd) silent = silent && std::fpclassify (en.output (p, sd)) == FP_ZERO;
+            ++s;
+        };
+        for (size_t i = 0; i < n; i += 64)
+        {
+            if (i == (size_t) (0.5 * fs) / 64 * 64 || i == (size_t) (1.5 * fs) / 64 * 64) ++c.la[kLoopCapture];      // capture 1 s, then play
+            if (i == at) e.panic();
+            e.process (&radio[i], &radio[i], &local[i], &l[i], &r[i], 64, c);
+            if (i < at) for (size_t j = i; j < i + 64; ++j) sounded = sounded || std::abs (l[j]) > 1.0e-3f || std::abs (r[j]) > 1.0e-3f;
+        }
+        for (size_t i = at + (size_t) std::lround (0.025 * fs); i < n; ++i) silent = silent && std::fpclassify (l[i]) == FP_ZERO && std::fpclassify (r[i]) == FP_ZERO;
+        const bool stopped = e.looper().state() == loop::State::stopped && e.looper().capturedFrames() > 0;
+        quiet += silent; kept += stopped; played += sounded;
+        if (! silent || ! stopped || ! sounded) which += " " + d.name;
+    }
+    check (quiet == 10 && kept == 10 && played == 10, "RT-12 the ten demo patches, ROOM and KORUPT on, LOOP playing: sound before; from 25 ms after PANIC, exact silence at the master and every audio output for 1 s; LOOP stopped, its loop kept ("
+                                                       + std::to_string (quiet) + ", " + std::to_string (kept) + ", " + std::to_string (played) + " of 10" + which + ")");
+}
+
+// ---- RT-14: two instances in one process, different patches and loops, rendered interleaved block by block: each
+// instance's output exactly that instance alone.
+static void twoInstances()
+{
+    std::printf ("RT-14 two instances\n");
+    const double fs = 48000.0;
+    const size_t n = (size_t) (4.0 * fs);
+    Buf radio (n), local (n);
+    TestSource a, b;
+    a.prepare (fs * 0.73); b.prepare (fs);
+    for (size_t i = 0; i < n; ++i) { radio[i] = a.next(); local[i] = 0.5f * b.next(); }
+    struct Inst { Engine e; Controls c; Buf l, r; size_t every = 0; };
+    auto make = [&] (int dp, size_t every, bool on) {
+        auto x = std::make_unique<Inst>();
+        const auto d = loadDemoPatch (fixtures(), dp);
+        x->e.prepare (fs);
+        for (int i = 0; i < kNumParams; ++i) x->c.p[i] = paramDefaults[i];
+        x->c.plan = RoutingPlan::fromGraph (d.graph); x->c.mx = d.mx; x->c.loopVoice = d.loopVoice;
+        x->c.korupt = on ? 1 : 0; x->c.space = on ? 1 : 0;
+        x->l.assign (n, 0.0f); x->r.assign (n, 0.0f); x->every = every;
+        return x;
+    };
+    auto step = [&] (Inst& x, size_t i) { if (i > 0 && i % x.every == 0) ++x.c.la[kLoopCapture]; x.e.process (&radio[i], &radio[i], &local[i], &x.l[i], &x.r[i], 64, x.c); };
+    auto one = make (1, 48000, false), two = make (9, 72000, true);
+    for (size_t i = 0; i < n; i += 64) step (*one, i);
+    for (size_t i = 0; i < n; i += 64) step (*two, i);
+    auto p = make (1, 48000, false), q = make (9, 72000, true);
+    for (size_t i = 0; i < n; i += 64) { step (*p, i); step (*q, i); }
+    check (p->l == one->l && p->r == one->r && q->l == two->l && q->r == two->r && sounds (one->l) && sounds (two->l) && one->l != two->l,
+           "RT-14 DP-1 (LOOP every 1 s) and DP-9 (KORUPT and ROOM on, LOOP every 1.5 s), interleaved in one process: each exactly as alone");
+}
+
 // ---- The mixer (MX, section 5). Channel 2 hears a cable; channel 1 is muted, so the mix is channel 2 alone, exactly (a
 // muted channel adds an exact zero). Controls given at the first block are where the engine starts (no glide).
 struct MixRender { std::array<Buf, 2> in, mix; float meter[kNumChannels] = {}; };
@@ -1534,6 +1700,7 @@ static MixRender mixRender (int source, const std::array<float, kNumMixerParams>
     Buf l (n), rr (n);
     for (size_t i = 0; i < n; i += 64) e.process (&radioL[i], &radioR[i], &local[i], &l[i], &rr[i], (int) std::min<size_t> (64, n - i), c);
     for (int ch = 0; ch < kNumChannels; ++ch) r.meter[ch] = e.meterChannel[(size_t) ch].load();
+    if (alignedChannels (c.plan)[1]) for (auto& b : r.in) { b.insert (b.begin(), (size_t) e.latency(), 0.0f); b.resize (n); }      // RD9: channel 2 heard `late` later
     return r;
 }
 static void mixer()
@@ -1560,18 +1727,21 @@ static void mixer()
             g.connect (kRadioAudioOut, kMixerIn1 + ch);
             c.plan = RoutingPlan::fromGraph (g);
             if (ch > 0) c.mx[kMixMute1] = 1.0f;      // channel 1, the voice, muted: it adds an exact zero
-            e.eachSample = [&] (const Engine& en) {
-                for (int sd = 0; sd < 2; ++sd)
-                {
-                    const float x = en.heard (kMixerIn1 + ch, sd), y = en.output (kMixerMixOut, sd);
-                    exact = exact && y == x;
-                    heard = heard || std::abs (x) > 0.1f;
-                }
-            };
+            std::array<Buf, 2> x { Buf (n), Buf (n) }, y { Buf (n), Buf (n) };
+            size_t k = 0;
+            e.eachSample = [&] (const Engine& en) { for (int sd = 0; sd < 2; ++sd) { x[(size_t) sd][k] = en.heard (kMixerIn1 + ch, sd); y[(size_t) sd][k] = en.output (kMixerMixOut, sd); } ++k; };
             Buf l (n), r (n);
             for (size_t i = 0; i < n; i += 64) e.process (&radioL[i], &radioR[i], &zero[i], &l[i], &r[i], 64, c);
+            const size_t d = alignedChannels (c.plan)[(size_t) ch] ? (size_t) e.latency() : 0;      // RD9: the radio never passed through Rings
+            exact = exact && d > 0;
+            for (int sd = 0; sd < 2; ++sd)
+                for (size_t i = 0; i < n; ++i)
+                {
+                    exact = exact && y[(size_t) sd][i] == (i >= d ? x[(size_t) sd][i - d] : 0.0f);
+                    heard = heard || std::abs (x[(size_t) sd][i]) > 0.1f;
+                }
         }
-        check (exact && heard, "MX-01 each channel at LEVEL 0.75 and PAN 0.5 passes its input bit for bit (the others muted or empty)");
+        check (exact && heard, "MX-01 each channel at LEVEL 0.75 and PAN 0.5 passes its input bit for bit (the others muted or empty), `late` samples later: RD9 aligns it");
     }
     // MX-02: LEVEL's and PAN's laws, stereo (the radio) and mono (LOCAL), at 0, 0.25, 0.5, 0.75 and 1, within 0.01 dB; a
     // gain of 0 gives exact zeros
@@ -1711,6 +1881,9 @@ int main (int argc, char** argv)
     controlOuts();
     micAudio();
     mixer();
+    latency();
+    panicPatches();
+    twoInstances();
     feedback();
     std::printf ("RT-07 as amended (A17): bounded regeneration, against the same patch without the feedback path\n");
     { Rt07Config k { "DP-9, the fixture at 1.6" }; k.held = 0.551; regeneration (k); }
@@ -1723,7 +1896,8 @@ int main (int argc, char** argv)
     const Rt08Set dev { "development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks", 48000.0, 64, 0, false, sine (1000.0, 0.5), sine (330.0, 0.4),
                         { { "korupt.audio_in plugged at the mix (L)", 1.133 }, { "rings.audio_in plugged at the mix (R)", 1.149 }, { "rings.audio_in pulled at the mix (R)", 1.319 },
                           { "space.filter_in plugged at the mix (R)", 1.168 }, { "space.delay_in plugged at the mix (R)", 1.181 }, { "space.reverb_in plugged at the mix (L)", 1.115 },
-                          { "space.reverb_in plugged at the mix (R)", 1.160 } } };
+                          { "space.reverb_in plugged at the mix (R)", 1.160 },
+                          { "korupt.audio_in plugged at the mix (R)", 1.133 } } };      // A23: KORUPT's channel aligned by RD9, the same change seen at R
     switching (dev);
     accumulation (dev);
     mixing (dev);

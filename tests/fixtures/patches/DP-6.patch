@@ -1,0 +1,3 @@
+# DP-6: RADIO -> DISSOLVE -> ROOM -> mixer (docs/p2/ROUTING.md, section 7). The cables are added to the default patch; anything not named is at its default.
+cables=radio.audio_out|dissolve.audio_in;dissolve.audio_out|space.filter_in;space.reverb_out|mixer.in_2
+mixer.mute_1=1

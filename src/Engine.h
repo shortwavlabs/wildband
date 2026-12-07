@@ -262,6 +262,28 @@ inline constexpr const char* mixerParamIds[kNumMixerParams] = { "mixer.level_1",
                                                                 "mixer.pan_4", "mixer.mute_1", "mixer.mute_2", "mixer.mute_3", "mixer.mute_4" };
 inline constexpr const char* mixerParamNames[kNumMixerParams] = { "LEVEL 1", "LEVEL 2", "LEVEL 3", "LEVEL 4", "PAN 1", "PAN 2", "PAN 3", "PAN 4", "MUTE 1", "MUTE 2", "MUTE 3", "MUTE 4" };   // hosts show "MIXER " + these
 inline constexpr float mixerParamDefaults[kNumMixerParams] = { 0.75f, 0.75f, 0.75f, 0.75f, 0.5f, 0.5f, 0.5f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f };      // unity, centre, on (MX-01)
+/** RD9: the mixer's channels the engine delays by `late`, to align them with the voice: those whose sources never passed
+    through Rings (its resonator, or the voice after it). One that did is not delayed, nor one with nothing in it. Paths
+    summed at an input are not aligned with each other (RD9). */
+inline std::array<bool, kNumChannels> alignedChannels (const RoutingPlan& p) noexcept
+{
+    uint32_t after = (1u << kStepRings) | (1u << kStepVoiceWet);      // the steps that hear Rings's answer
+    for (bool grew = true; grew;)
+    {
+        grew = false;
+        p.forEachEdge ([&] (int from, int to, bool, int) { if (((after >> from) & 1u) != 0 && ((after >> to) & 1u) == 0) { after |= 1u << to; grew = true; } });
+    }
+    std::array<bool, kNumChannels> a {};
+    for (int ch = 0; ch < kNumChannels; ++ch)
+    {
+        const int in = kMixerIn1 + ch, i = in - kFirstInput;
+        bool any = false, heard = false;
+        for (const auto s : p.source[i]) if (s >= 0) if (const int st = stepOf (s); st >= 0) { any = true; heard = heard || ((after >> st) & 1u) != 0; }      // -1 ends the list
+        if (! any && normalOf (in) >= 0 && ! p.normalOff[i]) { any = true; heard = ((after >> normalOf (in)) & 1u) != 0; }
+        a[(size_t) ch] = any && ! heard;
+    }
+    return a;
+}
 inline std::array<float, kNumMixerParams> mixerDefaults() noexcept { std::array<float, kNumMixerParams> a {}; for (int i = 0; i < kNumMixerParams; ++i) a[(size_t) i] = mixerParamDefaults[i]; return a; }
 
 struct Controls
@@ -340,6 +362,8 @@ public:
         loopRuns = loop.capturing() || loop.sounding();
         late = rings.latency();
         waiting.assign ((size_t) late, {});
+        for (auto& a : alignLine) a.assign ((size_t) (2 * std::max (late, 1)), 0.0f);      // RD9: the mixer's alignment lines
+        alignAt = 0;
         gapSeconds = 0.0f;
         staticMuted = false;
         strikeRelease = (float) std::exp (-1.0 / (2.0 * fs / kControlInterval));
@@ -382,6 +406,7 @@ public:
         restIn = afterIn = late;
         hitSince = 1.0f; hitArmed = true; hitScan = hitPeak = 0.0f; wander[0] = 0.0f; wander[1] = 1.7f;
         std::fill (waiting.begin(), waiting.end(), Waiting {});
+        for (auto& a : alignLine) std::fill (a.begin(), a.end(), 0.0f);      // A3
         waitAt = 0;
         for (auto& d : refDelay) std::fill (d.begin(), d.end(), 0.0f);
         svfA = {}; svfB = {}; refLp = {};
@@ -841,13 +866,32 @@ private:
         r *= g * std::min (1.0f, 2.0f * p);
         chanPeak[ch] = std::max (chanPeak[ch], std::max (std::abs (l), std::abs (r)));
     }
+    /** RD9: a channel whose sources never passed through Rings is heard `late` samples later, as the voice is; a change of
+        that (a cable moved upstream) crosses over in 5 ms. Exactly the line's sample, or exactly the input, once there */
+    void align (int ch, float& l, float& r) noexcept
+    {
+        if (late <= 0) return;
+        auto& line = alignLine[ch];
+        const size_t at = 2 * (size_t) alignAt;
+        const float dl = line[at], dr = line[at + 1];
+        line[at] = l; line[at + 1] = r;
+        glide (alignW[ch], alignT[ch]);
+        const float w = alignW[ch];
+        if (w > 0.0f) { l = (1.0f - w) * l + w * dl; r = (1.0f - w) * r + w * dr; }
+    }
     void mixer (Frame& f) noexcept
     {
         float l, r;
         read (kMixerIn1, wire.outL, wire.outR, l, r);
+        align (0, l, r);
         channel (0, l, r);
         for (int in = kMixerIn2; in <= kMixerIn4; ++in)
-            if (live.source[in - kFirstInput][0] >= 0) { float a, b; read (in, 0.0f, 0.0f, a, b); channel (in - kMixerIn1, a, b); l += a; r += b; }
+        {
+            const int ch = in - kMixerIn1;
+            if (live.source[in - kFirstInput][0] >= 0) { float a, b; read (in, 0.0f, 0.0f, a, b); align (ch, a, b); channel (ch, a, b); l += a; r += b; }
+            else if (late > 0) { alignLine[ch][2 * (size_t) alignAt] = 0.0f; alignLine[ch][2 * (size_t) alignAt + 1] = 0.0f; }      // empty: nothing to recall
+        }
+        if (late > 0 && ++alignAt == late) alignAt = 0;
         f.l = l; f.r = r;
         put (kMixerMixOut, l, r);
     }
@@ -1092,6 +1136,7 @@ private:
         loopT = c.loopVoice == 0 ? 0.0f : 1.0f;
         for (int i = 0; i < 2 * kNumChannels; ++i) mixT[i] = clamp01 (c.mx[(size_t) i]);
         for (int ch = 0; ch < kNumChannels; ++ch) muteT[ch] = c.mx[(size_t) (kMixMute1 + ch)] >= 0.5f ? 0.0f : 1.0f;
+        { const auto a = alignedChannels (live); for (int ch = 0; ch < kNumChannels; ++ch) alignT[ch] = a[(size_t) ch] ? 1.0f : 0.0f; }      // RD9, for the plan in use
         // a suspended place is out of the voice (A9), already faded by RD10; back, its module fades in again from nothing
         if (live.placeOff[kPlaceKorupt]) { koruptInVoice = false; koruptW = 0.0f; }
         if (live.placeOff[kPlaceRoom]) { spaceInVoice = false; spaceW = 0.0f; }
@@ -1215,7 +1260,7 @@ private:
         for (int m = 0; m < kFirstCvOut; ++m) srcW[m] = srcT[m];
         for (int m = 0; m < 3; ++m) modeW[m] = modeT[m];
         for (int m = 1; m < 5; ++m) voiceW[m] = voiceT[m];
-        std::copy (mixT, mixT + 2 * kNumChannels, mixNow); std::copy (muteT, muteT + kNumChannels, muteW);
+        std::copy (mixT, mixT + 2 * kNumChannels, mixNow); std::copy (muteT, muteT + kNumChannels, muteW); std::copy (alignT, alignT + kNumChannels, alignW);
         detune = detuneT; damp = dampT; excite = exciteT;
         dissolveNow = dissolveP;
         stagingW = stagingT;
@@ -1233,6 +1278,9 @@ private:
     std::array<float, 2> svfA {}, svfB {}, refLp {};
     float pc[kNumParams] = {}, pt[kNumParams] = {}, modeW[3] = {}, modeT[3] = {};
     float mixNow[2 * kNumChannels] = {}, mixT[2 * kNumChannels] = {}, muteW[kNumChannels] = {}, muteT[kNumChannels] = {}, chanPeak[kNumChannels] = {};      // the mixer
+    std::vector<float> alignLine[kNumChannels];      // RD9: `late` stereo samples each, interleaved
+    float alignW[kNumChannels] = {}, alignT[kNumChannels] = {};
+    int alignAt = 0;
     float detune = 0, detuneT = 0, damp = 0.5f, dampT = 0.5f;
     float excite = 0, exciteT = 0, rootHz = 110;
     float ringPhase = 0, refLfo = 0, rFast = 0, rSlow = 0;
