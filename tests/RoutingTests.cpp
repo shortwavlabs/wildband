@@ -2543,9 +2543,11 @@ static void resonatorAlone()
         "space.cutoff_cv_in", "space.resonance_cv_in", "space.time_cv_in", "space.repeats_cv_in", "space.age_cv_in", "space.delay_cv_in", "space.size_cv_in", "space.decay_cv_in",
         "space.reverb_cv_in", "loop.audio_in", "korupt.audio_in", "dissolve.audio_in", "rings.audio_in", "space.filter_in", "space.delay_in", "space.reverb_in", "mixer.in_1", "mixer.in_2",
         "mixer.in_3", "mixer.in_4" };
-    bool ids = std::size (at4c68d34) == (size_t) kNumPorts;
-    for (int i = 0; ids && i < kNumPorts; ++i) ids = std::string (ports[i].id) == at4c68d34[i];
-    check (ids, "RT-19b every port ID as at 4c68d34, in its place");
+    static const char* const appended[] = { "master.audio_in" };      // since 4c68d34, at the end (A45: RT-19b's assertion changed, section 13.3)
+    constexpr size_t kAt = std::size (at4c68d34);
+    bool ids = kAt + std::size (appended) == (size_t) kNumPorts;
+    for (int i = 0; ids && i < kNumPorts; ++i) ids = std::string (ports[i].id) == ((size_t) i < kAt ? at4c68d34[i] : appended[(size_t) i - kAt]);
+    check (ids, "RT-19b every port ID as at 4c68d34, in its place; after them only the ports appended since: master.audio_in");
     check (std::string (moduleNames[kModResonator]) == "VOICE" && std::string (moduleNames[kModRings]) == "RESONATOR"
                && std::string (ports[kResAudioIn].label) == "IN" && std::string (ports[kResAudioOut].label) == "OUT"
                && std::string (ports[kRingsAudioIn].label) == "IN" && std::string (ports[kRingsOddOut].label) == "ODD" && std::string (ports[kRingsEvenOut].label) == "EVEN" && std::string (ports[kRingsAudioOut].label) == "OUT",
@@ -2838,6 +2840,194 @@ static void loopThroughBypass()
     }
 }
 
+// ---- RT-24 (docs/p2/ROUTING.md, section 13, A45): MASTER IN, normalled to MIX OUT. Looked up by its ID, so that these
+// tests compile, and fail, before the port exists (-1: every cable into it refused, and no array indexed by it)
+/** The master as the ceiling of 2 LEVEL^2 times what it should hear: how many samples differ (by more than `tol`; 0, at all) */
+static size_t offMaster (const Took& t, const Buf& l, const Buf& r, float level, size_t from = 0, float tol = 0.0f)
+{
+    const float g = 2.0f * level * level;
+    const auto off = [tol] (float got, float want) { return tol == 0.0f ? got != want : ! (std::abs (got - want) <= tol); };
+    size_t n = 0;
+    for (size_t i = from; i < t.l.size(); ++i)
+        n += off (t.l[i], Engine::kCeiling * std::tanh (g * l[i] / Engine::kCeiling)) || off (t.r[i], Engine::kCeiling * std::tanh (g * r[i] / Engine::kCeiling));
+    return n;
+}
+
+static void masterIn()
+{
+    std::printf ("RT-24 MASTER IN, normalled to MIX OUT (A45, S7)\n");
+    const int kMaster = findPort ("master.audio_in");
+    if (kMaster < 0) std::printf ("  (master.audio_in is not a port of this build)\n");
+    const bool port = kMaster >= 0;
+    const auto sg = signals3 (36000);
+    const float level = paramDefaults[kLevel];
+    auto rig = [&] (Graph g) { Rig s; s.radioL = sg.rl; s.radioR = sg.rr; s.local = sg.loc; s.g = g; s.outs = { kMixerMixOut, kResAudioOut }; return s; };
+    const Graph insert = withCables (noControl(), { { kMixerMixOut, kFilterAudioIn }, { kReverbAudioOut, kMaster } });
+    for (const float lv : { level, 0.62f })      // RT-24a (the default patch as RT-01's oracle: RT-01, in the same suite)
+    {
+        Rig s = rig (noControl());
+        s.set = [lv] (Controls& c) { c.p[kLevel] = lv; };
+        const auto byNormal = take (s);
+        s.g = withCables (noControl(), { { kMixerMixOut, kMaster } });
+        const auto byCable = take (s);
+        const size_t a = offMaster (byNormal, byNormal.o[0], byNormal.o[1], lv), b = offMaster (byCable, byCable.o[0], byCable.o[1], lv);
+        check (port && s.g.size() == 2 && a == 0 && b == 0 && sounds (byNormal.l) && same (byNormal.l, byCable.l) && same (byNormal.r, byCable.r),
+               "RT-24a LEVEL " + decimals (lv, 2) + ": the master is the ceiling of 2 LEVEL^2 MIX OUT by MASTER IN's normal (" + std::to_string (a) + " samples differ) and with MIX OUT cabled into it ("
+                   + std::to_string (b) + "), the same samples");
+    }
+    const auto byNormal = take (rig (noControl()));
+    {   // RT-24b
+        Rig s = rig (withCables (noControl(), { { kLocalAudioOut, kMaster } }));
+        s.outs = { kMixerMixOut, kLocalAudioOut };
+        const auto t = take (s);
+        const size_t off = offMaster (t, t.o[2], t.o[3], level);
+        check (port && sounds (t.o[2]) && off == 0 && same (t.o[0], byNormal.o[0]) && same (t.o[1], byNormal.o[1]),
+               "RT-24b LOCAL alone into MASTER IN: the master is the ceiling of 2 LEVEL^2 LOCAL from its first sample (" + std::to_string (off) + " samples differ); MIX OUT unchanged");
+        s.g = withCables (noControl(), { { kLocalAudioOut, kMaster }, { kMixerMixOut, kMaster } });
+        const auto u = take (s);
+        Buf l (sg.n), r (sg.n);
+        for (size_t i = 0; i < sg.n; ++i) { l[i] = u.o[2][i] + u.o[0][i]; r[i] = u.o[3][i] + u.o[1][i]; }
+        const size_t sum = offMaster (u, l, r, level);
+        check (port && s.g.size() == 3 && sum == 0, "RT-24b LOCAL and MIX OUT both into MASTER IN: the master is the ceiling of 2 LEVEL^2 their sum (" + std::to_string (sum) + " samples differ)");
+    }
+    {   // RT-24c
+        const Graph g = normalOff (noControl(), kMaster);
+        const auto t = take (rig (g));
+        const std::string saved = savePatch (g);
+        const Graph back = loadPatch (saved);
+        check (port && zeros (t.l) && zeros (t.r) && sounds (t.o[0]) && saved.find ("off|master.audio_in") != std::string::npos && savePatch (back) == saved && ! back.normalConnected (kMaster),
+               "RT-24c MASTER IN's normal disconnected, nothing cabled: exact silence at the master, MIX OUT sounding; saved as off|master.audio_in and restored the same (saved: \"" + saved + "\")");
+    }
+    {   // RT-24d
+        Rig s = rig (insert);
+        s.outs = { kMixerMixOut, kReverbAudioOut, kResAudioOut };
+        s.ins = { kFilterAudioIn };
+        const auto off = take (s);
+        const auto plan = RoutingPlan::fromGraph (insert);
+        const bool normals = ! plan.normalOff[kDelayAudioIn - kFirstInput] && ! plan.normalOff[kReverbAudioIn - kFirstInput];
+        const size_t a = offMaster (off, off.o[2], off.o[3], level);
+        check (port && insert.size() == 3 && a == 0 && sounds (off.o[2]) && differ (off.o[2], off.o[0]) > 0 && same (off.in[0], off.o[0]) && same (off.in[1], off.o[1]) && normals,
+               "RT-24d the insert, MIX OUT into FILTER IN and REVERB OUT into MASTER IN, ROOM off: the master is the ceiling of 2 LEVEL^2 REVERB OUT (" + std::to_string (a)
+                   + " samples differ); REVERB OUT not MIX OUT; FILTER IN hears MIX OUT; DELAY IN's and REVERB IN's normals in the plan");
+        s.set = [] (Controls& c) { c.space = 1; };
+        const auto on = take (s);
+        const size_t b = offMaster (on, on.o[2], on.o[3], level), voice = differ (on.o[4], off.o[4]) + differ (on.o[5], off.o[5]);
+        check (port && insert.size() == 3 && plan.placeOff[kPlaceRoom] && b == 0 && sounds (on.o[2]) && voice == 0,
+               "RT-24d the insert, ROOM on: accepted, ROOM's place suspended; the master is the ceiling of 2 LEVEL^2 REVERB OUT (" + std::to_string (b)
+                   + " samples differ); VOICE OUT the voice without ROOM, as with ROOM off (" + std::to_string (voice) + " samples differ)");
+        Rig d = rig (withCables (noControl(), { { kMixerMixOut, kDelayAudioIn }, { kDelayAudioOut, kMaster } }));
+        d.outs = { kMixerMixOut, kDelayAudioOut };
+        const auto u = take (d);
+        const size_t c = offMaster (u, u.o[2], u.o[3], level);
+        check (port && d.g.size() == 3 && c == 0 && sounds (u.o[2]), "RT-24d one processor alone, MIX OUT into DELAY IN and DELAY OUT into MASTER IN: the master is the ceiling of 2 LEVEL^2 DELAY OUT ("
+               + std::to_string (c) + " samples differ)");
+    }
+    {   // RT-24e
+        const Graph d = noControl();
+        int audio = 0, accepted = 0, cvs = 0, refused = 0;
+        for (int out = 0; out < kFirstInput; ++out)
+        {
+            const auto e = d.check (out, kMaster);
+            if (ports[out].type == PortType::Audio) { ++audio; accepted += e == ConnectError::None; }
+            else { ++cvs; refused += e == ConnectError::TypeMismatch; }
+        }
+        bool mix = true;
+        for (int in = kMixerIn1; in <= kMixerIn4; ++in) mix = mix && d.check (kMixerMixOut, in) != ConnectError::None;
+        check (port && accepted == audio && refused == cvs && mix, "RT-24e into MASTER IN, in the default patch: " + std::to_string (accepted) + " of " + std::to_string (audio) + " audio outputs accepted, "
+               + std::to_string (refused) + " of " + std::to_string (cvs) + " control outputs refused (audio and control do not mix); MIX OUT still refused into the mixer's own inputs");
+    }
+    {   // RT-24f, at the master, as RT-22c: the normal swapped live for a cable and back, and the same instantly by the probe (the control)
+        const double fs = 48000.0;
+        const size_t m = (size_t) (1.2 * fs), to = (size_t) (0.4 * fs), from = (size_t) (0.8 * fs);
+        Buf sine1k (m), sineLocal (m);
+        for (size_t i = 0; i < m; ++i)
+        {
+            sine1k[i] = 0.5f * (float) std::sin (2.0 * 3.141592653589793 * 1000.0 * (double) i / fs);
+            sineLocal[i] = 0.25f * (float) std::sin (2.0 * 3.141592653589793 * 440.0 * (double) i / fs);
+        }
+        const Graph normal = noControl(), local = withCables (noControl(), { { kLocalAudioOut, kMaster } });
+        const struct { const char* name; Graph g; int source; } swaps[] = { { "the insert (REVERB OUT)", insert, kReverbAudioOut }, { "LOCAL", local, kLocalAudioOut } };
+        for (const auto& w : swaps)
+        {
+            Took took[2];
+            for (const int instant : { 0, 1 })
+            {
+                Rig s;
+                s.radioL = sine1k; s.radioR = sine1k; s.local = sineLocal; s.g = normal;
+                size_t now = 0;
+                s.at = [&, instant] (size_t i, Controls& c, Engine& e)
+                {
+                    now = i;
+                    if (i == 0 && instant == 1)      // after RD10's gate, MASTER IN reads the new source at once, ungated
+                        e.replace = [&e, &now, &w, kMaster, to, from] (int in, float& l, float& r)
+                        { if (in != kMaster) return; const int p = now >= to && now < from ? w.source : kMixerMixOut; l = e.output (p, 0); r = e.output (p, 1); };
+                    if (i == to) c.plan = RoutingPlan::fromGraph (w.g);
+                    if (i == from) c.plan = RoutingPlan::fromGraph (normal);
+                };
+                took[instant] = take (s);
+            }
+            const auto& t = took[0];
+            std::string a, b;
+            const bool ok = switchClean (t.l, to, fs, a) && switchClean (t.l, from, fs, b);
+            float dip = 1.0e9f;
+            const float steady = maxEnvelope (t.l, to - (size_t) (0.1 * fs), (size_t) (0.1 * fs), fs);
+            const size_t win = (size_t) (0.010 * fs);
+            for (size_t i = to; i + win < to + (size_t) (0.04 * fs); i += 48) { double q = 0; for (size_t k = i; k < i + win; ++k) q += (double) t.l[k] * t.l[k]; dip = std::min (dip, (float) std::sqrt (q / (double) win)); }
+            check (port && ok, std::string ("RT-24f MASTER IN's normal swapped live for ") + w.name + " and back: RT-08's bounds (" + a + "; " + b + "); RD10's dip, the smallest 10 ms RMS against the steady: "
+                   + decimals (20.0 * std::log10 ((dip + 1e-12) / (steady + 1e-12)), 1) + " dB (reported)");
+            const size_t span = (size_t) (0.1 * fs), d = (size_t) (0.04 * fs);
+            const auto& u = took[1];
+            const float atTo = maxStep (u.l, to, d) / std::max (1.0e-9f, std::max (maxStep (u.l, to - span, span), maxStep (u.l, to + (size_t) (0.06 * fs), span)));
+            const float atFrom = maxStep (u.l, from, d) / std::max (1.0e-9f, std::max (maxStep (u.l, from - span, span), maxStep (u.l, from + (size_t) (0.06 * fs), span)));
+            std::printf ("  report  RT-24f control, the same swaps made instantly by the probe: steps %.2f x and %.2f x the steady%s\n", atTo, atFrom,
+                         atTo > 1.1f && atFrom > 1.1f ? "" : " (not above 1.1 x at both: that measure is vacuous here)");
+        }
+    }
+    {   // RT-24g
+        Rig s = rig (withCables (noControl(), { { kRadioAudioOut, kMaster }, { kLocalAudioOut, kMaster }, { kMixerMixOut, kMaster }, { kKoruptSquareOut, kMaster } }));
+        s.set = [] (Controls& c) { c.p[kLevel] = 1.0f; c.korupt = 1; };
+        const auto t = take (s);
+        float peak = 0.0f;
+        bool finite = true;
+        for (size_t i = 0; i < sg.n; ++i) { finite = finite && std::isfinite (t.l[i]) && std::isfinite (t.r[i]); peak = std::max ({ peak, std::abs (t.l[i]), std::abs (t.r[i]) }); }
+        check (port && s.g.size() == 5 && finite && peak <= Engine::kCeiling && sounds (t.l), "RT-24g the radio, LOCAL, MIX OUT and KORUPT's SQUARE (on) all into MASTER IN, LEVEL at its top: the largest sample "
+               + decimals (peak, 4) + " against the ceiling " + decimals (Engine::kCeiling, 2) + (finite ? ", all finite" : ", NOT FINITE"));
+    }
+    {   // RT-24h, as RT-23c
+        const double fs = 48000.0;
+        const size_t n = (size_t) (2.5 * fs), at = (size_t) (2.0 * fs), quiet = at + (size_t) std::lround (0.025 * fs), change = at - (size_t) (0.002 * fs);
+        std::vector<int> audio;
+        for (int p = 0; p < kFirstCvOut; ++p) audio.push_back (p);
+        for (const int mid : { 0, 1 })
+        {
+            Rig s;
+            s.radioL.assign (n, 0.0f); s.radioR.assign (n, 0.0f); s.local.assign (n, 0.0f);
+            for (size_t i = 0; i < at; ++i) { s.radioL[i] = sg.rl[i % sg.n]; s.radioR[i] = sg.rr[i % sg.n]; }
+            s.g = mid ? noControl() : insert;
+            s.set = [] (Controls& c) { c.sp[kRepeats] = 1.0f; };
+            s.at = [&, mid] (size_t i, Controls& c, Engine& e) { if (mid && i == change) c.plan = RoutingPlan::fromGraph (insert); if (i == at) e.panic(); };
+            s.outs = audio;
+            const auto t = take (s);
+            bool silent = zeros (t.l, quiet) && zeros (t.r, quiet);
+            for (const auto& o : t.o) silent = silent && zeros (o, quiet);
+            check (port && sounds (t.l) && silent, std::string ("RT-24h PANIC ") + (mid ? "2 ms after MASTER IN's normal is swapped for the insert, in its fade, " : "with the insert, ")
+                   + "DELAY's REPEATS at its top: exact silence at the master and every audio output from 25 ms after it");
+        }
+    }
+    {   // RT-24i (F19): the master hears MIX OUT whatever order the plan runs in
+        const auto t = take (rig (withCables (normalOff (noControl(), kMixerIn1), { { kRadioAudioOut, kMixerIn2 }, { kMixerMixOut, kFilterAudioIn } })));
+        const size_t off = offMaster (t, t.o[0], t.o[1], level);
+        check (off == 0 && sounds (t.o[0]), "RT-24i MIX OUT into ROOM's FILTER IN, channel 1's normal disconnected, the radio into IN 2: the master is the ceiling of 2 LEVEL^2 MIX OUT ("
+               + std::to_string (off) + " samples differ; against VOICE OUT, " + std::to_string (offMaster (t, t.o[2], t.o[3], level)) + ")");
+    }
+    {
+        const auto t = take (rig (withCables (noControl(), { { kLocalAudioOut, kMixerIn1 }, { kMixerMixOut, kKoruptAudioIn } })));
+        const size_t off = offMaster (t, t.o[0], t.o[1], level);
+        check (off == 0 && sounds (t.o[0]), "RT-24i LOCAL into IN 1, MIX OUT into KORUPT's input: the master is the ceiling of 2 LEVEL^2 MIX OUT ("
+               + std::to_string (off) + " samples differ; against VOICE OUT, " + std::to_string (offMaster (t, t.o[2], t.o[3], level)) + ")");
+    }
+}
+
 static void audition3()
 {
     koruptBypass();
@@ -2859,6 +3049,7 @@ int main (int argc, char** argv)
     const bool rt07Configs = argc > 1 && std::string (argv[1]) == "--rt07-configs";      // A30's other development configurations and its positive control
     const bool rt08Dev = argc > 1 && std::string (argv[1]) == "--rt08-dev";      // A29: the development signals at other rates and blocks
     std::printf ("P2's routing, docs/p2/ROUTING.md\n");
+    if (argc > 1 && std::string (argv[1]) == "--a45") { masterIn(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // MASTER IN (A45) alone (development)
     if (argc > 1 && std::string (argv[1]) == "--a42") { audition3(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // the owner's audition of 4c68d34 alone (development)
     oracle (print);
     if (print) return 0;
@@ -2872,6 +3063,7 @@ int main (int argc, char** argv)
     koruptTrim();
     mixer();
     audition3();      // A42 (section 12)
+    masterIn();       // A45 (section 13)
     latency();
     draining();
     panicPatches();

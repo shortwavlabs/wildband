@@ -389,6 +389,65 @@ int main (int argc, char** argv)
         if (m.korupt.on.onClick) m.korupt.on.onClick();
         check ((m.instrument.koruptVoice.load() != 0) == ! wasIn && (m.instrument.koruptOn.load() == 1) == ! wasOn,
                "UI-09 (development, no window) KORUPT's IN VOICE and switch, as a click leaves them, move the standalone's instrument");
+        // UI-10 without a window (docs/p2/ROUTING.md, section 13.3, A45; development evidence before the hands-off run), on
+        // the same field: MASTER's socket on the field and named, its normal dashed from MIX; a double-click on it, twice; a
+        // stroke from REVERB OUT into it; the standalone's plan following. By its ID, so that it compiles before the port exists
+        {
+            const int kMaster = findPort ("master.audio_in");
+            const bool port = kMaster >= 0;
+            const bool named = port && std::string (moduleNames[ports[kMaster].module]) == "MASTER" && std::string (ports[kMaster].label) == "IN"
+                            && bay.socketAt (bay.socket (kMaster)) == kMaster && field.getLocalBounds().toFloat().contains (bay.socket (kMaster));
+            const bool dashed = port && normalled (kMaster) && bay.normalSocket (kMaster) == kMixerMixOut && bay.graph.normalConnected (kMaster) && bay.graph.cableInto (kMaster) < 0;
+            check (named && dashed, "UI-10 (development, no window) MASTER's socket on the field, named MASTER and IN, its normal dashed from MIX ("
+                                        + juce::String ((int) named) + juce::String ((int) dashed) + ")");
+            bool off = false, back = false, cabled = false;
+            if (port)
+            {
+                twice (bay.socket (kMaster));
+                off = ! bay.graph.normalConnected (kMaster) && planned();
+                twice (bay.socket (kMaster));
+                back = bay.graph.normalConnected (kMaster) && planned();
+                stroke (bay.socket (kReverbAudioOut), bay.socket (kMaster));
+                cabled = bay.graph.cableInto (kMaster) == kReverbAudioOut && planned();
+            }
+            check (off && back && cabled, "UI-10 (development, no window) a double-click on MASTER IN disconnects its normal, another connects it again; a stroke from REVERB OUT cables it in; the standalone's plan follows ("
+                                              + juce::String ((int) off) + juce::String ((int) back) + juce::String ((int) cabled) + ")");
+        }
+    }
+
+    // RT-24j (docs/p2/ROUTING.md, section 13.3, A45): a cable into MASTER IN and, apart, its normal disconnected, in the
+    // standalone's settings, opened again the same
+    {
+        const int kMaster = findPort ("master.audio_in");
+        Graph cabled = Graph::defaultPatch(), off = Graph::defaultPatch();
+        const bool made = cabled.connect (kReverbAudioOut, kMaster) == ConnectError::None && off.setNormal (kMaster, false);
+        int same = 0;
+        juce::String saved;
+        for (const auto* g : { &cabled, &off })
+        {
+            path.replaceWithText ("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\n<PROPERTIES/>\n");
+            {
+                MainComponent m ({}, true, -1, {});
+                m.stopTimer();
+                m.instrument.radio.resume ({});
+                m.patch.graph = *g;
+                m.patch.onChange();
+                m.settingsDirty = true;
+                const_cast<bool&> (m.transient) = false;
+                m.saveSettings();
+                const_cast<bool&> (m.transient) = true;
+            }
+            MainComponent m ({}, true, -1, {});
+            m.stopTimer();
+            m.instrument.radio.resume ({});
+            const auto want = RoutingPlan::fromGraph (*g), got = m.instrument.plans.read();
+            bool ok = juce::String (savePatch (m.patch.graph, true)) == juce::String (savePatch (*g, true));
+            for (int i = 0; i < kNumInputs; ++i) ok = ok && std::memcmp (got.source[i], want.source[i], sizeof (want.source[i])) == 0 && got.normalOff[i] == want.normalOff[i];
+            same += ok;
+            saved += (saved.isEmpty() ? "" : " / ") + juce::String (savePatch (m.patch.graph, true));
+        }
+        check (made && same == 2, "RT-24j the standalone's settings: a cable from REVERB OUT into MASTER IN and, apart, its normal disconnected, opened again the same, the plan included ("
+                                      + juce::String (same) + " of 2; " + saved + ")");
     }
 
     // RT-10 (docs/p2/ROUTING.md): every demo patch in the standalone: its cables, mixer and IN VOICE saved, opened again exactly

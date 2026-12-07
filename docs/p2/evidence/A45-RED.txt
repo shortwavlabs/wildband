@@ -1,0 +1,61 @@
+# A45's tests (docs/p2/ROUTING.md, section 13.3) on 4e5751f, whose src/ is candidate three's (44c662f), before any change: RED.
+# Every new check fails: master.audio_in is not a port, and RT-24(i) by F19. Nothing else fails.
+
+# build/wildband_routing_tests --a45, 2026-12-07
+RT-24 MASTER IN, normalled to MIX OUT (A45, S7)
+  (master.audio_in is not a port of this build)
+  FAIL  RT-24a LEVEL 0.50: the master is the ceiling of 2 LEVEL^2 MIX OUT by MASTER IN's normal (0 samples differ) and with MIX OUT cabled into it (0), the same samples
+  FAIL  RT-24a LEVEL 0.62: the master is the ceiling of 2 LEVEL^2 MIX OUT by MASTER IN's normal (0 samples differ) and with MIX OUT cabled into it (0), the same samples
+  FAIL  RT-24b LOCAL alone into MASTER IN: the master is the ceiling of 2 LEVEL^2 LOCAL from its first sample (36000 samples differ); MIX OUT unchanged
+  FAIL  RT-24b LOCAL and MIX OUT both into MASTER IN: the master is the ceiling of 2 LEVEL^2 their sum (36000 samples differ)
+  FAIL  RT-24c MASTER IN's normal disconnected, nothing cabled: exact silence at the master, MIX OUT sounding; saved as off|master.audio_in and restored the same (saved: "radio.audio_out|resonator.audio_in")
+  FAIL  RT-24d the insert, MIX OUT into FILTER IN and REVERB OUT into MASTER IN, ROOM off: the master is the ceiling of 2 LEVEL^2 REVERB OUT (35976 samples differ); REVERB OUT not MIX OUT; FILTER IN hears MIX OUT; DELAY IN's and REVERB IN's normals in the plan
+  FAIL  RT-24d the insert, ROOM on: accepted, ROOM's place suspended; the master is the ceiling of 2 LEVEL^2 REVERB OUT (35976 samples differ); VOICE OUT the voice without ROOM, as with ROOM off (0 samples differ)
+  FAIL  RT-24d one processor alone, MIX OUT into DELAY IN and DELAY OUT into MASTER IN: the master is the ceiling of 2 LEVEL^2 DELAY OUT (35976 samples differ)
+  FAIL  RT-24e into MASTER IN, in the default patch: 0 of 17 audio outputs accepted, 0 of 8 control outputs refused (audio and control do not mix); MIX OUT still refused into the mixer's own inputs
+  FAIL  RT-24f MASTER IN's normal swapped live for the insert (REVERB OUT) and back: RT-08's bounds (step 0.0104 against 0.0105 (1.00 x), envelope -0.03 dB; step 0.0105 against 0.0106 (1.00 x), envelope -0.04 dB); RD10's dip, the smallest 10 ms RMS against the steady: -0.0 dB (reported)
+  report  RT-24f control, the same swaps made instantly by the probe: steps 1.00 x and 1.00 x the steady (not above 1.1 x at both: that measure is vacuous here)
+  FAIL  RT-24f MASTER IN's normal swapped live for LOCAL and back: RT-08's bounds (step 0.0104 against 0.0105 (1.00 x), envelope -0.03 dB; step 0.0105 against 0.0106 (1.00 x), envelope -0.04 dB); RD10's dip, the smallest 10 ms RMS against the steady: -0.0 dB (reported)
+  report  RT-24f control, the same swaps made instantly by the probe: steps 1.00 x and 1.00 x the steady (not above 1.1 x at both: that measure is vacuous here)
+  FAIL  RT-24g the radio, LOCAL, MIX OUT and KORUPT's SQUARE (on) all into MASTER IN, LEVEL at its top: the largest sample 0.8013 against the ceiling 0.89, all finite
+  FAIL  RT-24h PANIC with the insert, DELAY's REPEATS at its top: exact silence at the master and every audio output from 25 ms after it
+  FAIL  RT-24h PANIC 2 ms after MASTER IN's normal is swapped for the insert, in its fade, DELAY's REPEATS at its top: exact silence at the master and every audio output from 25 ms after it
+  FAIL  RT-24i MIX OUT into ROOM's FILTER IN, channel 1's normal disconnected, the radio into IN 2: the master is the ceiling of 2 LEVEL^2 MIX OUT (35976 samples differ; against VOICE OUT, 0)
+  FAIL  RT-24i LOCAL into IN 1, MIX OUT into KORUPT's input: the master is the ceiling of 2 LEVEL^2 MIX OUT (35976 samples differ; against VOICE OUT, 0)
+16 checks, 16 failed
+
+# build/wildband_routing_tests (the default suite): its FAIL lines and its total
+  FAIL  RT-19b every port ID as at 4c68d34, in its place; after them only the ports appended since: master.audio_in
+  FAIL  RT-24a LEVEL 0.50: the master is the ceiling of 2 LEVEL^2 MIX OUT by MASTER IN's normal (0 samples differ) and with MIX OUT cabled into it (0), the same samples
+  FAIL  RT-24a LEVEL 0.62: the master is the ceiling of 2 LEVEL^2 MIX OUT by MASTER IN's normal (0 samples differ) and with MIX OUT cabled into it (0), the same samples
+  FAIL  RT-24b LOCAL alone into MASTER IN: the master is the ceiling of 2 LEVEL^2 LOCAL from its first sample (36000 samples differ); MIX OUT unchanged
+  FAIL  RT-24b LOCAL and MIX OUT both into MASTER IN: the master is the ceiling of 2 LEVEL^2 their sum (36000 samples differ)
+  FAIL  RT-24c MASTER IN's normal disconnected, nothing cabled: exact silence at the master, MIX OUT sounding; saved as off|master.audio_in and restored the same (saved: "radio.audio_out|resonator.audio_in")
+  FAIL  RT-24d the insert, MIX OUT into FILTER IN and REVERB OUT into MASTER IN, ROOM off: the master is the ceiling of 2 LEVEL^2 REVERB OUT (35976 samples differ); REVERB OUT not MIX OUT; FILTER IN hears MIX OUT; DELAY IN's and REVERB IN's normals in the plan
+  FAIL  RT-24d the insert, ROOM on: accepted, ROOM's place suspended; the master is the ceiling of 2 LEVEL^2 REVERB OUT (35976 samples differ); VOICE OUT the voice without ROOM, as with ROOM off (0 samples differ)
+  FAIL  RT-24d one processor alone, MIX OUT into DELAY IN and DELAY OUT into MASTER IN: the master is the ceiling of 2 LEVEL^2 DELAY OUT (35976 samples differ)
+  FAIL  RT-24e into MASTER IN, in the default patch: 0 of 17 audio outputs accepted, 0 of 8 control outputs refused (audio and control do not mix); MIX OUT still refused into the mixer's own inputs
+  FAIL  RT-24f MASTER IN's normal swapped live for the insert (REVERB OUT) and back: RT-08's bounds (step 0.0104 against 0.0105 (1.00 x), envelope -0.03 dB; step 0.0105 against 0.0106 (1.00 x), envelope -0.04 dB); RD10's dip, the smallest 10 ms RMS against the steady: -0.0 dB (reported)
+  FAIL  RT-24f MASTER IN's normal swapped live for LOCAL and back: RT-08's bounds (step 0.0104 against 0.0105 (1.00 x), envelope -0.03 dB; step 0.0105 against 0.0106 (1.00 x), envelope -0.04 dB); RD10's dip, the smallest 10 ms RMS against the steady: -0.0 dB (reported)
+  FAIL  RT-24g the radio, LOCAL, MIX OUT and KORUPT's SQUARE (on) all into MASTER IN, LEVEL at its top: the largest sample 0.8013 against the ceiling 0.89, all finite
+  FAIL  RT-24h PANIC with the insert, DELAY's REPEATS at its top: exact silence at the master and every audio output from 25 ms after it
+  FAIL  RT-24h PANIC 2 ms after MASTER IN's normal is swapped for the insert, in its fade, DELAY's REPEATS at its top: exact silence at the master and every audio output from 25 ms after it
+  FAIL  RT-24i MIX OUT into ROOM's FILTER IN, channel 1's normal disconnected, the radio into IN 2: the master is the ceiling of 2 LEVEL^2 MIX OUT (35976 samples differ; against VOICE OUT, 0)
+  FAIL  RT-24i LOCAL into IN 1, MIX OUT into KORUPT's input: the master is the ceiling of 2 LEVEL^2 MIX OUT (35976 samples differ; against VOICE OUT, 0)
+205 checks, 17 failed
+
+# wildband_state_check: RT-24j and its total
+RT-24j MASTER IN in the plug-in's state (A45)
+  FAIL  RT-24j a cable from REVERB OUT into MASTER IN and, apart, its normal disconnected come back with the plug-in's state, the plan the engine plays included (2 of 2; patch="radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|1.0000 / radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|1.0000")
+90 checks, 1 failed
+
+# wildband_settings_check tests/fixtures/pre-rings-state/standalone.settings: its FAIL lines and its total
+  FAIL  UI-10 (development, no window) MASTER's socket on the field, named MASTER and IN, its normal dashed from MIX (00)
+  FAIL  UI-10 (development, no window) a double-click on MASTER IN disconnects its normal, another connects it again; a stroke from REVERB OUT cables it in; the standalone's plan follows (000)
+  FAIL  RT-24j the standalone's settings: a cable from REVERB OUT into MASTER IN and, apart, its normal disconnected, opened again the same, the plan included (2 of 2; radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|1.0000 / radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|1.0000)
+122 checks, 3 failed
+
+# wildband_plugin_check vst3= au= (build/) older= olderau= (auditions/p2-routing-3, read only; its SHA256SUMS verified after)
+  FAIL  RT-24j VST3 this build has MASTER IN: a cable from REVERB OUT into it, and apart its normal disconnected
+  FAIL  RT-24j AudioUnit this build has MASTER IN: a cable from REVERB OUT into it, and apart its normal disconnected
+2 checks, 2 failed

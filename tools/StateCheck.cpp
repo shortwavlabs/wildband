@@ -824,6 +824,37 @@ int main()
                "RT-20e a state from before A42: every normal connected, KORUPT in the voice; IN VOICE \"2\" reads on");
     }
 
+    // ---- RT-24j (docs/p2/ROUTING.md, section 13.3, A45): a cable into MASTER IN and, apart, its normal disconnected, in the
+    // plug-in's state. By its ID, so that it compiles, and fails, before the port exists
+    std::printf ("RT-24j MASTER IN in the plug-in's state (A45)\n");
+    {
+        auto xmlOf = [] (WildbandProcessor& p) { juce::MemoryBlock mb; p.getStateInformation (mb); return juce::AudioProcessor::getXmlFromBinary (mb.getData(), (int) mb.getSize()); };
+        auto restoreXml = [] (WildbandProcessor& p, const juce::XmlElement& x) { juce::MemoryBlock mb; juce::AudioProcessor::copyXmlToBinary (x, mb); p.setStateInformation (mb.getData(), (int) mb.getSize()); };
+        const int kMaster = findPort ("master.audio_in");
+        Graph cabled = Graph::defaultPatch(), off = Graph::defaultPatch();
+        const bool made = cabled.connect (kReverbAudioOut, kMaster) == ConnectError::None && off.setNormal (kMaster, false);
+        int back = 0;
+        juce::String saved;
+        for (const auto* g : { &cabled, &off })
+        {
+            WildbandProcessor p, q;
+            p.setPatch (*g);
+            pump (50);
+            const auto x = xmlOf (p);
+            if (x == nullptr) continue;
+            restoreXml (q, *x);
+            pump (50);
+            const auto want = RoutingPlan::fromGraph (*g), got = q.instrument.plans.read();
+            bool normals = true;
+            for (int i = 0; i < kNumInputs; ++i) normals = normals && got.normalOff[i] == want.normalOff[i];
+            back += juce::String (savePatch (q.patch(), true)) == juce::String (savePatch (*g, true)) && samePlan (q, *g) && normals;
+            saved += (saved.isEmpty() ? "" : " / ") + x->getStringAttribute ("patch");
+        }
+        check (made && back == 2 && saved.contains ("space.reverb_out|master.audio_in") && saved.contains ("off|master.audio_in"),
+               "RT-24j a cable from REVERB OUT into MASTER IN and, apart, its normal disconnected come back with the plug-in's state, the plan the engine plays included ("
+                   + juce::String (back) + " of 2; patch=\"" + saved + "\")");
+    }
+
     // ---- RT-10 (docs/p2/ROUTING.md): every demo patch, as its fixture says, saved and restored in the plug-in
     std::printf ("RT-10 the demo patches in the plug-in's state\n");
     {
