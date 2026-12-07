@@ -16,12 +16,18 @@
 #include <cstdio>
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
+#include <cstdlib>
 #include <cstring>
 #include <functional>
+#include <memory>
 #include <random>
 #include <string>
+#include <thread>
 #include <vector>
+
+#include <pthread.h>
 
 using namespace wildband;
 using Buf = std::vector<float>;
@@ -1926,6 +1932,70 @@ static void gainReport (const std::string& file)
     std::printf ("RT-16 the gain report written to %s\n", file.c_str());
 }
 
+// ---- RT-13's "no allocation (the existing counter)": malloc_logger, as RingsTests.cpp's RP-07 and LoopIntegrationTests.cpp's
+// LQ-04 use it, on a thread that has never run the engine. The ten demo patches in turn (their plans, mixers and IN VOICE,
+// as the shells hand them over), every module running, the models switched, the mixer moved, LOOP capturing and playing,
+// PANIC. "No lock" is by construction: the engine's headers take none, and the plan comes through Mailbox's atomics.
+using MallocLogger = void (uint32_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uint32_t);
+extern "C" MallocLogger* malloc_logger;
+static std::atomic<int> allocs { 0 };
+static pthread_t watched;
+static void countAllocs (uint32_t type, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uint32_t) { if ((type & 2) != 0 && pthread_equal (pthread_self(), watched)) ++allocs; }
+
+static void routedAllocation()
+{
+    std::printf ("RT-13 no allocation through the demo patches\n");
+    std::vector<DemoPatch> dps;
+    std::vector<RoutingPlan> plans;
+    for (int n = 1; n <= 10; ++n) { dps.push_back (loadDemoPatch (fixtures(), n)); plans.push_back (RoutingPlan::fromGraph (dps.back().graph)); }
+    constexpr int blocks = 3000, m = 64;
+    int total = 0, played = 0;
+    float loudest = 0.0f;
+    std::string each;
+    for (const double fs : kRates)
+    {
+        auto e = std::make_unique<Engine>();
+        e->prepare (fs);
+        Buf radio ((size_t) (blocks * m)), l (m), r (m);
+        TestSource a;
+        a.prepare (fs * 0.73);
+        for (auto& x : radio) x = 1.6f * a.next();
+        Controls c;
+        for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+        c.dissolve = Controls::kPlayedDissolve; c.space = 1; c.korupt = 1;
+        for (auto& v : c.lp) v = 1.0f;
+        int during = -1;
+        std::thread t ([&] {
+            watched = pthread_self(); allocs = 0; malloc_logger = countAllocs;
+            for (int b = 0; b < blocks; ++b)
+            {
+                const auto k = (size_t) ((b / 150) % 10);
+                c.plan = plans[k]; c.mx = dps[k].mx; c.loopVoice = dps[k].loopVoice;
+                c.mx[(size_t) (b % kNumMixerParams)] = (float) (b % 17) / 16.0f;
+                c.model = (b / 40) % 3;
+                if (b % 150 == 2 || b % 150 == 80) ++c.la[kLoopCapture];      // captured, then played
+                if (b % 500 == 499) e->panic();
+                const float* x = radio.data() + (size_t) b * m;
+                e->process (x, x, x, l.data(), r.data(), m, c);
+                played += e->looper().state() == loop::State::playing;
+                for (int i = 0; i < m; ++i) loudest = std::max (loudest, std::abs (l[(size_t) i]));
+            }
+            malloc_logger = nullptr; during = allocs.load(); });
+        t.join();
+        total += during;
+        each += (each.empty() ? "" : ", ") + std::to_string (during);
+    }
+    {
+        int during = -1;
+        std::thread t ([&] { watched = pthread_self(); allocs = 0; malloc_logger = countAllocs; { void* volatile q = std::malloc (64); std::free (q); } malloc_logger = nullptr; during = allocs.load(); });
+        t.join();
+        check (during == 1, "RT-13 control: the counter sees an allocation on a fresh thread");
+    }
+    check (total == 0 && played > 0 && loudest > 0.01f, "RT-13 no allocation in process() or panic(), on a thread that never ran the engine: the ten demo patches in turn, every module running, "
+                       "the models switched, the mixer moved, LOOP capturing and playing (" + std::to_string (played) + " blocks), PANIC; 3000 blocks of 64 at 44.1, 48 and 96 kHz ("
+                       + each + "; the output's peak " + std::to_string (loudest) + ")");
+}
+
 int main (int argc, char** argv)
 {
     const bool print = argc > 1 && std::string (argv[1]) == "--print-digests";
@@ -1954,6 +2024,7 @@ int main (int argc, char** argv)
     latency();
     panicPatches();
     twoInstances();
+    routedAllocation();
     feedback();
     std::printf ("RT-07 as amended (A17): bounded regeneration, against the same patch without the feedback path\n");
     { Rt07Config k { "DP-9, the fixture at 1.6" }; k.held = 0.551; regeneration (k); }
