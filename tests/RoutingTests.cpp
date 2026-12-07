@@ -2798,6 +2798,46 @@ static void mixOut()
     }
 }
 
+/** Reported, not judged (A42, development): LOOP OUT into KORUPT IN and KORUPT's MIXED back into LOOP IN, with the radio into
+    LOOP IN as well. A cable straight from LOOP OUT to LOOP IN is refused; through KORUPT it is accepted, and bypassed (S1) it is
+    now a unity wire, where on it is KORUPT's processing 18 dB down (A31). Each second's peak, LOOP capturing at 1 s and
+    playing from 6 s. RT-07's held-out fixtures do not include this path. */
+static void loopThroughBypass()
+{
+    std::printf ("A42 LOOP through KORUPT back into itself, bypassed and on (development, reported)\n");
+    const double fs = 48000.0;
+    const size_t n = (size_t) (12 * fs);
+    const auto sg = signals3 (n);
+    const Graph g = withCables (noControl(), { { kLoopAudioOut, kKoruptAudioIn }, { kKoruptMixedOut, kLoopAudioIn }, { kRadioAudioOut, kLoopAudioIn }, { kLoopAudioOut, kMixerIn2 } });
+    Took first;
+    for (const int on : { 0, 1 })
+    {
+        Rig s;
+        s.radioL = sg.rl; s.radioR = sg.rr; s.local = sg.loc; s.g = g; s.presses = true; s.outs = { kLoopAudioOut };
+        s.set = [on] (Controls& c) { c.korupt = on; c.koruptVoice = 0; c.mx[kMixMute1] = 1.0f; };
+        const auto t = take (s);
+        std::string loop, master;
+        bool finite = true;
+        for (size_t sec = 0; sec < 12; ++sec)
+        {
+            float pl = 0, pm = 0;
+            for (size_t i = sec * (size_t) fs; i < (sec + 1) * (size_t) fs; ++i)
+            {
+                finite = finite && std::isfinite (t.o[0][i]) && std::isfinite (t.l[i]);
+                pl = std::max ({ pl, std::abs (t.o[0][i]), std::abs (t.o[1][i]) });
+                pm = std::max ({ pm, std::abs (t.l[i]), std::abs (t.r[i]) });
+            }
+            loop += (sec ? " " : "") + decimals (pl, 3);
+            master += (sec ? " " : "") + decimals (pm, 3);
+        }
+        std::printf ("  report  KORUPT %s: %s; LOOP's output, each second's peak: %s; the master's: %s\n", on ? "on (processed, -18 dB)" : "bypassed (a unity wire)",
+                     finite ? "finite" : "NOT FINITE", loop.c_str(), master.c_str());
+        if (on == 0) first = t;
+        else std::printf ("  report  bypassed and on, LOOP's output and the master: %s (LOOP's output is silent while it captures, and LOOP does not hear its input while it plays)\n",
+                          same (t.o[0], first.o[0]) && same (t.o[1], first.o[1]) && same (t.l, first.l) && same (t.r, first.r) ? "the same samples" : "different samples");
+    }
+}
+
 static void audition3()
 {
     koruptBypass();
@@ -2806,6 +2846,7 @@ static void audition3()
     loopJack();
     mixerStaging();
     mixOut();
+    loopThroughBypass();
 }
 
 int main (int argc, char** argv)

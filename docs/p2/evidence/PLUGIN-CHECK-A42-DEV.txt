@@ -1,0 +1,221 @@
+The plug-in check at 16a6c59 with RT-20e's code added (then uncommitted; committed in 08da281), 2026-12-07: before A43 (the 2048-byte
+bound, failing at 2069 bytes) and before RT-15's demo patches set KORUPT through the state (13 of 14: DP-12 silent). Kept as A43's record.
+
+$ plugin_check vst3=build/WILDBAND_Plugin_artefacts/Release/VST3/WILDBAND.vst3 au=build/WILDBAND_Plugin_artefacts/Release/AU/WILDBAND.component
+VST3
+  pass  loads
+  pass  no audio input, stereo output (0 in, 2 out)
+  pass  accepts MIDI
+  pass  described as an instrument
+  pass  the 10 parameters in the frozen hosted order: TUNE, PITCH, SHAPE, TONE, COUPLE, DRIFT, FEEDBACK, MIX, LEVEL, STATIC
+        ids 3571704,106677056,109399969,3565938,792909760,95852457,1955982213,108124,102865796,1255001710
+        defaults 0.0833 0.3300 0.4000 0.6000 0.4000 0.2000 0.5500 0.7000 0.5000 0.5000 
+  pass  RP-11 the ten parameter IDs are those of 7cb9a55
+  pass  RP-11 the ten defaults are those of 7cb9a55
+  pass  RP-11 MODEL is the eleventh: three steps, the first by default (MODEL, 3 steps)
+        ROOM CUTOFF,RESONANCE,TIME,REPEATS,AGE,DELAY,SIZE,DECAY,REVERB
+        ROOM ids 737316309,885046630,459361973,1347559760,1192452119,1340422811,459332585,1340414162,1152027578
+  pass  RM-14 ROOM's nine are the 12th to the 20th, in the declared order, with their defaults: CUTOFF, RESONANCE, TIME, REPEATS, AGE, DELAY, SIZE, DECAY, REVERB (0 wrong)
+        KORUPT KORUPT LEVEL,KORUPT SQUARE,KORUPT OSC,KORUPT SUB,KORUPT RATE
+  pass  KR-06 KORUPT's five are the 21st to the 25th, in the declared order, with their defaults: KORUPT LEVEL, KORUPT SQUARE, KORUPT OSC, KORUPT SUB, KORUPT RATE (0 wrong)
+        LOOP LOOP LEVEL,LOOP SPEED,LOOP SIZE,LOOP DENSITY,LOOP SCAN
+  pass  LI-05 LOOP's five are the 26th to the 30th, in the declared order, with their defaults: LOOP LEVEL, LOOP SPEED, LOOP SIZE, LOOP DENSITY, LOOP SCAN (0 wrong)
+        MIXER MIXER LEVEL 1,MIXER LEVEL 2,MIXER LEVEL 3,MIXER LEVEL 4,MIXER PAN 1,MIXER PAN 2,MIXER PAN 3,MIXER PAN 4,MIXER MUTE 1,MIXER MUTE 2,MIXER MUTE 3,MIXER MUTE 4
+  pass  RT-11 the mixer's twelve are the 31st to the 42nd, in the declared order, with their defaults and steps: MIXER LEVEL 1, MIXER LEVEL 2, MIXER LEVEL 3, MIXER LEVEL 4, MIXER PAN 1, MIXER PAN 2, MIXER PAN 3, MIXER PAN 4, MIXER MUTE 1, MIXER MUTE 2, MIXER MUTE 3, MIXER MUTE 4 (0 wrong)
+  pass  2081 further parameters added by JUCE's VST3 wrapper (bypass and MIDI CC emulation)
+  pass  6 s in real time at 48 kHz: sound in the first half (static and/or broadcast, peak 0.170) and in the second (peak 0.189), under the ceiling
+  pass  RP-05 at 48.0 kHz, blocks of 32, the host is told 24 samples
+  pass  RP-05 at 48.0 kHz, blocks of 1024, the host is told 24 samples
+  pass  RP-05 at 44.1 kHz, blocks of 32, the host is told 102 samples
+  pass  RP-05 at 44.1 kHz, blocks of 1024, the host is told 102 samples
+  pass  RP-05 at 88.2 kHz, blocks of 32, the host is told 191 samples
+  pass  RP-05 at 88.2 kHz, blocks of 1024, the host is told 191 samples
+  pass  RP-05 at 96.0 kHz, blocks of 32, the host is told 208 samples
+  pass  RP-05 at 96.0 kHz, blocks of 1024, the host is told 208 samples
+  pass  RP-05 at 192.0 kHz, blocks of 32, the host is told 416 samples
+  pass  RP-05 at 192.0 kHz, blocks of 1024, the host is told 416 samples
+  pass  RP-05 at 48.0 kHz, blocks of 32, the host is told 24 samples
+  pass  RP-05 at 48.0 kHz, blocks of 1024, the host is told 24 samples
+  pass  RP-05 after 3 s of automation of every parameter at 44.1 kHz the reported latency has not moved (102 samples)
+  pass  rendered 3 s faster than real time at 44.1 kHz with automation and MIDI: finite, peak 0.032 (ceiling 0.89)
+  pass  RP-05 after 3 s of automation of every parameter at 48.0 kHz the reported latency has not moved (24 samples)
+  pass  rendered 3 s faster than real time at 48.0 kHz with automation and MIDI: finite, peak 0.000 (ceiling 0.89)
+  pass  RP-05 after 3 s of automation of every parameter at 96.0 kHz the reported latency has not moved (208 samples)
+  pass  rendered 3 s faster than real time at 96.0 kHz with automation and MIDI: finite, peak 0.000 (ceiling 0.89)
+  pass  state restores every parameter in a second instance
+  FAIL  state as the host stores it is 2069 bytes (settings only; no audio could fit)
+  pass  RP-15 44.1 kHz: 6 s of injected audio with every parameter and MODEL automated: the engine's own samples (0 differ, peak 0.388)
+  pass  RP-11 44.1 kHz: the same automation replayed in a second instance gives the same samples
+  pass  RP-15 48.0 kHz: 6 s of injected audio with every parameter and MODEL automated: the engine's own samples (0 differ, peak 0.485)
+  pass  RP-11 48.0 kHz: the same automation replayed in a second instance gives the same samples
+  pass  RP-15 96.0 kHz: 6 s of injected audio with every parameter and MODEL automated: the engine's own samples (0 differ, peak 0.410)
+  pass  RP-11 96.0 kHz: the same automation replayed in a second instance gives the same samples
+  pass  RM-13 VST3 with ROOM on: the host is told 24 samples, as without it
+  pass  RM-14 VST3 48.0 kHz: ROOM on from the state, its nine automated by the host: the engine's own samples (0 differ; ROOM off would in 287976, peak 0.264)
+AudioUnit
+  pass  loads
+  pass  no audio input, stereo output (0 in, 2 out)
+  pass  accepts MIDI
+  pass  described as an instrument
+  pass  the 10 parameters in the frozen hosted order: MIX, TONE, TUNE, DRIFT, LEVEL, PITCH, SHAPE, COUPLE, STATIC, FEEDBACK
+        ids 108124,3565938,3571704,95852457,102865796,106677056,109399969,792909760,1255001710,1955982213
+        defaults 0.7000 0.6000 0.0833 0.2000 0.5000 0.3300 0.4000 0.4000 0.5000 0.5500 
+  pass  RP-11 the ten parameter IDs are those of 7cb9a55
+  pass  RP-11 the ten defaults are those of 7cb9a55
+  pass  RP-11 MODEL is the eleventh: three steps, the first by default (MODEL, 3 steps)
+        ROOM SIZE,TIME,CUTOFF,RESONANCE,REVERB,AGE,DECAY,DELAY,REPEATS
+        ROOM ids 459332585,459361973,737316309,885046630,1152027578,1192452119,1340414162,1340422811,1347559760
+  pass  RM-14 ROOM's nine are the 12th to the 20th, in the frozen AU order, with their defaults: SIZE, TIME, CUTOFF, RESONANCE, REVERB, AGE, DECAY, DELAY, REPEATS (0 wrong)
+        KORUPT KORUPT LEVEL,KORUPT RATE,KORUPT SQUARE,KORUPT SUB,KORUPT OSC
+  pass  KR-06 KORUPT's five are the 21st to the 25th, in the frozen AU order, with their defaults: KORUPT LEVEL, KORUPT RATE, KORUPT SQUARE, KORUPT SUB, KORUPT OSC (0 wrong)
+        LOOP LOOP DENSITY,LOOP SCAN,LOOP SIZE,LOOP LEVEL,LOOP SPEED
+  pass  LI-05 LOOP's five are the 26th to the 30th, in the frozen AU order, with their defaults: LOOP DENSITY, LOOP SCAN, LOOP SIZE, LOOP LEVEL, LOOP SPEED (0 wrong)
+        MIXER MIXER LEVEL 1,MIXER LEVEL 2,MIXER LEVEL 3,MIXER LEVEL 4,MIXER MUTE 1,MIXER MUTE 2,MIXER MUTE 3,MIXER MUTE 4,MIXER PAN 1,MIXER PAN 2,MIXER PAN 3,MIXER PAN 4
+  pass  RT-11 the mixer's twelve are the 31st to the 42nd, in the frozen AU order, with their defaults and steps: MIXER LEVEL 1, MIXER LEVEL 2, MIXER LEVEL 3, MIXER LEVEL 4, MIXER MUTE 1, MIXER MUTE 2, MIXER MUTE 3, MIXER MUTE 4, MIXER PAN 1, MIXER PAN 2, MIXER PAN 3, MIXER PAN 4 (0 wrong)
+  pass  0 further parameters
+  pass  6 s in real time at 48 kHz: sound in the first half (static and/or broadcast, peak 0.173) and in the second (peak 0.178), under the ceiling
+  pass  RP-05 at 48.0 kHz, blocks of 32, the host is told 24 samples
+  pass  RP-05 at 48.0 kHz, blocks of 1024, the host is told 24 samples
+  pass  RP-05 at 44.1 kHz, blocks of 32, the host is told 102 samples
+  pass  RP-05 at 44.1 kHz, blocks of 1024, the host is told 102 samples
+  pass  RP-05 at 88.2 kHz, blocks of 32, the host is told 191 samples
+  pass  RP-05 at 88.2 kHz, blocks of 1024, the host is told 191 samples
+  pass  RP-05 at 96.0 kHz, blocks of 32, the host is told 208 samples
+  pass  RP-05 at 96.0 kHz, blocks of 1024, the host is told 208 samples
+  pass  RP-05 at 192.0 kHz, blocks of 32, the host is told 416 samples
+  pass  RP-05 at 192.0 kHz, blocks of 1024, the host is told 416 samples
+  pass  RP-05 at 48.0 kHz, blocks of 32, the host is told 24 samples
+  pass  RP-05 at 48.0 kHz, blocks of 1024, the host is told 24 samples
+  pass  RP-05 after 3 s of automation of every parameter at 44.1 kHz the reported latency has not moved (102 samples)
+  pass  rendered 3 s faster than real time at 44.1 kHz with automation and MIDI: finite, peak 0.138 (ceiling 0.89)
+  pass  RP-05 after 3 s of automation of every parameter at 48.0 kHz the reported latency has not moved (24 samples)
+  pass  rendered 3 s faster than real time at 48.0 kHz with automation and MIDI: finite, peak 0.000 (ceiling 0.89)
+  pass  RP-05 after 3 s of automation of every parameter at 96.0 kHz the reported latency has not moved (208 samples)
+  pass  rendered 3 s faster than real time at 96.0 kHz with automation and MIDI: finite, peak 0.000 (ceiling 0.89)
+  pass  state restores every parameter in a second instance
+  pass  state as the host stores it is 1980 bytes (settings only; no audio could fit)
+  pass  RP-15 44.1 kHz: 6 s of injected audio with every parameter and MODEL automated: the engine's own samples (0 differ, peak 0.388)
+  pass  RP-11 44.1 kHz: the same automation replayed in a second instance gives the same samples
+  pass  RP-15 48.0 kHz: 6 s of injected audio with every parameter and MODEL automated: the engine's own samples (0 differ, peak 0.485)
+  pass  RP-11 48.0 kHz: the same automation replayed in a second instance gives the same samples
+  pass  RP-15 96.0 kHz: 6 s of injected audio with every parameter and MODEL automated: the engine's own samples (0 differ, peak 0.410)
+  pass  RP-11 96.0 kHz: the same automation replayed in a second instance gives the same samples
+  pass  RM-13 AudioUnit with ROOM on: the host is told 24 samples, as without it
+  pass  RM-14 AudioUnit 48.0 kHz: ROOM on from the state, its nine automated by the host: the engine's own samples (0 differ; ROOM off would in 287976, peak 0.264)
+84 checks, 1 failed
+    exit 1
+$ plugin_check vst3=build/WILDBAND_Plugin_artefacts/Release/VST3/WILDBAND.vst3 au=build/WILDBAND_Plugin_artefacts/Release/AU/WILDBAND.component rt15=tests/fixtures/patches
+  FAIL  RT-15 VST3 the 14 demo patches, set through the state, play 3 s (LOOP captured on CC 60 and playing): every sample finite, sound, at most the ceiling (13 of 14; DP-1 0.123 DP-2 0.139 DP-3 0.125 DP-4 0.183 DP-5 0.183 DP-6 0.247 DP-7 0.128 DP-8 0.456 DP-9 0.185 DP-10 0.220 DP-11 0.273 DP-12 0.000 DP-13 0.295 DP-14 0.127)
+  FAIL  RT-15 AudioUnit the 14 demo patches, set through the state, play 3 s (LOOP captured on CC 60 and playing): every sample finite, sound, at most the ceiling (13 of 14; DP-1 0.123 DP-2 0.139 DP-3 0.125 DP-4 0.183 DP-5 0.183 DP-6 0.247 DP-7 0.128 DP-8 0.456 DP-9 0.185 DP-10 0.220 DP-11 0.273 DP-12 0.000 DP-13 0.295 DP-14 0.127)
+2 checks, 2 failed
+    exit 2
+$ plugin_check vst3=build/WILDBAND_Plugin_artefacts/Release/VST3/WILDBAND.vst3 au=build/WILDBAND_Plugin_artefacts/Release/AU/WILDBAND.component older=auditions/p1-loop/build/WILDBAND_Plugin_artefacts/Release/VST3/WILDBAND.vst3 olderau=auditions/p1-loop/build/WILDBAND_Plugin_artefacts/Release/AU/WILDBAND.component
+  pass  RT-10 VST3 control: the newer build writes it all back (DP-8's cables, DELAY's normal disconnected; LEVEL 2 0.6, PAN 3 0.3, MUTE 1 on; LOOP and KORUPT IN VOICE off; TONE 0.8, MODEL 1, KORUPT on, a LOOP knob 0.7)
+  pass  RT-10 VST3 the older build drops DP-8's cables and the disconnected normal, and keeps the default patch's (radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|1.0000)
+  pass  RT-10 VST3 and keeps TONE 0.8, MODEL 1, KORUPT on and the LOOP knob
+  pass  RT-10 VST3 it drops the mixer and LOOP's and KORUPT's IN VOICE: none of them in the state it writes
+  pass  RT-10 VST3 it plays 3 s at 48 kHz, the test input in the radio's place: every sample finite, it sounds, peak 0.3171
+  pass  RT-10 VST3 rolled forward: the newer build finds the mixer's defaults, LOOP and KORUPT in the voice, the default patch (every normal connected), and KORUPT on
+  pass  RT-10 AudioUnit control: the newer build writes it all back (DP-8's cables, DELAY's normal disconnected; LEVEL 2 0.6, PAN 3 0.3, MUTE 1 on; LOOP and KORUPT IN VOICE off; TONE 0.8, MODEL 1, KORUPT on, a LOOP knob 0.7)
+  pass  RT-10 AudioUnit the older build drops DP-8's cables and the disconnected normal, and keeps the default patch's (radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|1.0000)
+  pass  RT-10 AudioUnit and keeps TONE 0.8, MODEL 1, KORUPT on and the LOOP knob
+  pass  RT-10 AudioUnit it drops the mixer and LOOP's and KORUPT's IN VOICE: none of them in the state it writes
+  pass  RT-10 AudioUnit it plays 3 s at 48 kHz, the test input in the radio's place: every sample finite, it sounds, peak 0.3171
+  pass  RT-10 AudioUnit rolled forward: the newer build finds the mixer's defaults, LOOP and KORUPT in the voice, the default patch (every normal connected), and KORUPT on
+  pass  RT-10 VST3 a state p1-loop wrote (TONE 0.8, MODEL 1, KORUPT on, LOOP's SPEED 0.7), opened by the newer build, plays as p1-loop plays it: 3 s at 48 kHz, the test input in the radio's place, 0 of 288768 samples differ (largest 0.000000), peak 0.3171; control, MIXER LEVEL 1 at 0.74: 288720 differ
+  pass  RT-10 AudioUnit a state p1-loop wrote (TONE 0.8, MODEL 1, KORUPT on, LOOP's SPEED 0.7), opened by the newer build, plays as p1-loop plays it: 3 s at 48 kHz, the test input in the radio's place, 0 of 288768 samples differ (largest 0.000000), peak 0.3171; control, MIXER LEVEL 1 at 0.74: 288720 differ
+14 checks, 0 failed
+    exit 0
+$ plugin_check vst3=build/WILDBAND_Plugin_artefacts/Release/VST3/WILDBAND.vst3 au=build/WILDBAND_Plugin_artefacts/Release/AU/WILDBAND.component older=auditions/p1-korupt-2/build/WILDBAND_Plugin_artefacts/Release/VST3/WILDBAND.vst3 olderau=auditions/p1-korupt-2/build/WILDBAND_Plugin_artefacts/Release/AU/WILDBAND.component
+  pass  LI-09 VST3 the older build's first 25 parameters (name, ID, default, steps, order) are the newer build's, and LOOP's five come after them (2106 and 2123 in all)
+  pass  LI-09 VST3 control: the newer build writes it all back (LOOP's five away from their defaults, CAPTURE on CC 60, SIZE on CC 70, PLAY on note 72; KORUPT on, RATE 0.59 on CC 50; TONE 0.8, MODEL 1, SHAPE's depth -0.4, LOCAL into IN)
+  pass  LI-09 VST3 the older build keeps the patch, TONE 0.8 and MODEL 1 (room.brightness_out|resonator.shape_cv_in|-0.4000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;local.audio_out|resonator.audio_in|1.0000)
+  pass  LI-09 VST3 and KORUPT on, RATE 0.59 (KORUPT 1, RATE 0.590)
+  pass  LI-09 VST3 and the mappings it knows; LOOP's map nothing (c20=tone c50=korupt.rate n70=next)
+  pass  LI-09 VST3 it drops LOOP: none of its five in the state it writes
+  pass  LI-09 VST3 it plays 3 s at 48 kHz, LOCAL into IN: every sample finite, it sounds, peak 0.3294 (the ceiling is 0.89)
+  pass  LI-09 VST3 rolled forward: the newer build finds LOOP's defaults (its settings and mappings lost with the older build's save), KORUPT, the patch and the other mappings kept
+  pass  LI-09 AudioUnit the older build's first 25 parameters (name, ID, default, steps, order) are the newer build's, and LOOP's five come after them (25 and 42 in all)
+  pass  LI-09 AudioUnit control: the newer build writes it all back (LOOP's five away from their defaults, CAPTURE on CC 60, SIZE on CC 70, PLAY on note 72; KORUPT on, RATE 0.59 on CC 50; TONE 0.8, MODEL 1, SHAPE's depth -0.4, LOCAL into IN)
+  pass  LI-09 AudioUnit the older build keeps the patch, TONE 0.8 and MODEL 1 (room.brightness_out|resonator.shape_cv_in|-0.4000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;local.audio_out|resonator.audio_in|1.0000)
+  pass  LI-09 AudioUnit and KORUPT on, RATE 0.59 (KORUPT 1, RATE 0.590)
+  pass  LI-09 AudioUnit and the mappings it knows; LOOP's map nothing (c20=tone c50=korupt.rate n70=next)
+  pass  LI-09 AudioUnit it drops LOOP: none of its five in the state it writes
+  pass  LI-09 AudioUnit it plays 3 s at 48 kHz, LOCAL into IN: every sample finite, it sounds, peak 0.3294 (the ceiling is 0.89)
+  pass  LI-09 AudioUnit rolled forward: the newer build finds LOOP's defaults (its settings and mappings lost with the older build's save), KORUPT, the patch and the other mappings kept
+  pass  RT-10 VST3 control: the newer build writes it all back (DP-8's cables, DELAY's normal disconnected; LEVEL 2 0.6, PAN 3 0.3, MUTE 1 on; LOOP and KORUPT IN VOICE off; TONE 0.8, MODEL 1, KORUPT on, a LOOP knob 0.7)
+  pass  RT-10 VST3 the older build drops DP-8's cables and the disconnected normal, and keeps the default patch's (radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|1.0000)
+  pass  RT-10 VST3 and keeps TONE 0.8, MODEL 1, KORUPT on; it has no LOOP and drops it (LI-09)
+  pass  RT-10 VST3 it drops the mixer and LOOP's and KORUPT's IN VOICE: none of them in the state it writes
+  pass  RT-10 VST3 it plays 3 s at 48 kHz, the test input in the radio's place: every sample finite, it sounds, peak 0.3171
+  pass  RT-10 VST3 rolled forward: the newer build finds the mixer's defaults, LOOP and KORUPT in the voice, the default patch (every normal connected), and KORUPT on
+  pass  RT-10 AudioUnit control: the newer build writes it all back (DP-8's cables, DELAY's normal disconnected; LEVEL 2 0.6, PAN 3 0.3, MUTE 1 on; LOOP and KORUPT IN VOICE off; TONE 0.8, MODEL 1, KORUPT on, a LOOP knob 0.7)
+  pass  RT-10 AudioUnit the older build drops DP-8's cables and the disconnected normal, and keeps the default patch's (radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|1.0000)
+  pass  RT-10 AudioUnit and keeps TONE 0.8, MODEL 1, KORUPT on; it has no LOOP and drops it (LI-09)
+  pass  RT-10 AudioUnit it drops the mixer and LOOP's and KORUPT's IN VOICE: none of them in the state it writes
+  pass  RT-10 AudioUnit it plays 3 s at 48 kHz, the test input in the radio's place: every sample finite, it sounds, peak 0.3171
+  pass  RT-10 AudioUnit rolled forward: the newer build finds the mixer's defaults, LOOP and KORUPT in the voice, the default patch (every normal connected), and KORUPT on
+28 checks, 0 failed
+    exit 0
+$ plugin_check vst3=build/WILDBAND_Plugin_artefacts/Release/VST3/WILDBAND.vst3 au=build/WILDBAND_Plugin_artefacts/Release/AU/WILDBAND.component older=auditions/p1r-ui/build/WILDBAND_Plugin_artefacts/Release/VST3/WILDBAND.vst3 olderau=auditions/p1r-ui/build/WILDBAND_Plugin_artefacts/Release/AU/WILDBAND.component
+  pass  MC-04 the newer build (WILDBAND.vst3) writes every target; midiTargets present
+  pass  MC-04 the older build reads it and writes back the same map in format 1, nothing reinterpreted (c20=0 c21=1 c22=2 c23=3 c24=4 c25=5 c26=6 c27=7 c28=8 c29=9 ...)
+  pass  MC-04 and its state has no midiTargets, so a map it re-saves is the one a newer build reads back
+        VST3 older TUNE=3571704:0.0833:2147483647 PITCH=106677056:0.3300:2147483647 SHAPE=109399969:0.4000:2147483647 TONE=3565938:0.6000:2147483647 COUPLE=792909760:0.4000:2147483647 DRIFT=95852457:0.2000:2147483647 FEEDBACK=1955982213:0.5500:2147483647 MIX=108124:0.7000:2147483647 LEVEL=102865796:0.5000:2147483647 STATIC=1255001710:0.5000:2147483647 MODEL=104069929:0.0000:3
+        VST3 newer TUNE=3571704:0.0833:2147483647 PITCH=106677056:0.3300:2147483647 SHAPE=109399969:0.4000:2147483647 TONE=3565938:0.6000:2147483647 COUPLE=792909760:0.4000:2147483647 DRIFT=95852457:0.2000:2147483647 FEEDBACK=1955982213:0.5500:2147483647 MIX=108124:0.7000:2147483647 LEVEL=102865796:0.5000:2147483647 STATIC=1255001710:0.5000:2147483647 MODEL=104069929:0.0000:3
+  pass  RQ-12 VST3: the first eleven parameters (name, ID, default, steps, order) are the older build's
+  pass  RQ-12 VST3: and ROOM's nine come after them (the older build has 2092 in all, this one 2123)
+        AudioUnit older MIX=108124:0.7000:2147483647 TONE=3565938:0.6000:2147483647 TUNE=3571704:0.0833:2147483647 DRIFT=95852457:0.2000:2147483647 LEVEL=102865796:0.5000:2147483647 PITCH=106677056:0.3300:2147483647 SHAPE=109399969:0.4000:2147483647 COUPLE=792909760:0.4000:2147483647 STATIC=1255001710:0.5000:2147483647 FEEDBACK=1955982213:0.5500:2147483647 MODEL=104069929:0.0000:3
+        AudioUnit newer MIX=108124:0.7000:2147483647 TONE=3565938:0.6000:2147483647 TUNE=3571704:0.0833:2147483647 DRIFT=95852457:0.2000:2147483647 LEVEL=102865796:0.5000:2147483647 PITCH=106677056:0.3300:2147483647 SHAPE=109399969:0.4000:2147483647 COUPLE=792909760:0.4000:2147483647 STATIC=1255001710:0.5000:2147483647 FEEDBACK=1955982213:0.5500:2147483647 MODEL=104069929:0.0000:3
+  pass  RQ-12 AudioUnit: the first eleven parameters (name, ID, default, steps, order) are the older build's
+  pass  RQ-12 AudioUnit: and ROOM's nine come after them (the older build has 11 in all, this one 42)
+  pass  RM-16 the newer build's state: ROOM on, a cable into space.time, AGE on CC 21 by name; format 1 has only TONE and NEXT
+  pass  RM-16 the older build drops only the cable into space.time, and keeps the others and their depths (radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|-0.4000)
+  pass  RM-16 it keeps its MIDI map: TONE on CC 20, NEXT on note 70 (c20=3 n70=11)
+  pass  RM-16 and its eleven parameters (TONE 0.800, MODEL 1)
+  pass  KR-13 VST3 control: the newer build writes it all back (KORUPT on, its five knobs and five choices away from their defaults, RATE on CC 50 by name; TONE 0.8, MODEL 1, SHAPE's depth -0.4, LOCAL into IN; format 1 has only TONE and NEXT)
+  pass  KR-13 VST3 the older build keeps the patch and SHAPE's depth (room.brightness_out|resonator.shape_cv_in|-0.4000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;local.audio_out|resonator.audio_in|1.0000)
+  pass  KR-13 VST3 and TONE 0.8, MODEL 1 (TONE 0.800, MODEL 1)
+  pass  KR-13 VST3 and its MIDI map in format 1, TONE on CC 20, NEXT on note 70; CC 50 maps nothing (c20=3 n70=11)
+  pass  KR-13 VST3 it drops KORUPT: no korupt attribute and none of its ten in the state it writes
+  pass  KR-13 VST3 it plays 3 s at 48 kHz, LOCAL into IN: every sample finite, it sounds, peak 0.1875 (the ceiling is 0.89)
+  pass  KR-13 VST3 rolled forward: the newer build finds KORUPT off (its settings lost with the older build's save), TONE, MODEL and the patch kept (KORUPT LEVEL 0.800)
+  pass  KR-13 AudioUnit control: the newer build writes it all back (KORUPT on, its five knobs and five choices away from their defaults, RATE on CC 50 by name; TONE 0.8, MODEL 1, SHAPE's depth -0.4, LOCAL into IN; format 1 has only TONE and NEXT)
+  pass  KR-13 AudioUnit the older build keeps the patch and SHAPE's depth (room.brightness_out|resonator.shape_cv_in|-0.4000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;local.audio_out|resonator.audio_in|1.0000)
+  pass  KR-13 AudioUnit and TONE 0.8, MODEL 1 (TONE 0.800, MODEL 1)
+  pass  KR-13 AudioUnit and its MIDI map in format 1, TONE on CC 20, NEXT on note 70; CC 50 maps nothing (c20=3 n70=11)
+  pass  KR-13 AudioUnit it drops KORUPT: no korupt attribute and none of its ten in the state it writes
+  pass  KR-13 AudioUnit it plays 3 s at 48 kHz, LOCAL into IN: every sample finite, it sounds, peak 0.1875 (the ceiling is 0.89)
+  pass  KR-13 AudioUnit rolled forward: the newer build finds KORUPT off (its settings lost with the older build's save), TONE, MODEL and the patch kept (KORUPT LEVEL 0.800)
+  pass  RT-10 VST3 control: the newer build writes it all back (DP-8's cables, DELAY's normal disconnected; LEVEL 2 0.6, PAN 3 0.3, MUTE 1 on; LOOP and KORUPT IN VOICE off; TONE 0.8, MODEL 1, KORUPT on, a LOOP knob 0.7)
+  pass  RT-10 VST3 the older build drops DP-8's cables and the disconnected normal, and keeps the default patch's (radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|1.0000)
+  pass  RT-10 VST3 and keeps TONE 0.8, MODEL 1; it has neither KORUPT nor LOOP and drops both (KR-13, LI-09)
+  pass  RT-10 VST3 it drops the mixer and LOOP's and KORUPT's IN VOICE: none of them in the state it writes
+  pass  RT-10 VST3 it plays 3 s at 48 kHz, the test input in the radio's place: every sample finite, it sounds, peak 0.1648
+  pass  RT-10 VST3 rolled forward: the newer build finds the mixer's defaults, LOOP and KORUPT in the voice, the default patch (every normal connected), and KORUPT off (lost with the older build's save)
+  pass  RT-10 AudioUnit control: the newer build writes it all back (DP-8's cables, DELAY's normal disconnected; LEVEL 2 0.6, PAN 3 0.3, MUTE 1 on; LOOP and KORUPT IN VOICE off; TONE 0.8, MODEL 1, KORUPT on, a LOOP knob 0.7)
+  pass  RT-10 AudioUnit the older build drops DP-8's cables and the disconnected normal, and keeps the default patch's (radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|1.0000)
+  pass  RT-10 AudioUnit and keeps TONE 0.8, MODEL 1; it has neither KORUPT nor LOOP and drops both (KR-13, LI-09)
+  pass  RT-10 AudioUnit it drops the mixer and LOOP's and KORUPT's IN VOICE: none of them in the state it writes
+  pass  RT-10 AudioUnit it plays 3 s at 48 kHz, the test input in the radio's place: every sample finite, it sounds, peak 0.1648
+  pass  RT-10 AudioUnit rolled forward: the newer build finds the mixer's defaults, LOOP and KORUPT in the voice, the default patch (every normal connected), and KORUPT off (lost with the older build's save)
+37 checks, 0 failed
+    exit 0
+$ plugin_check vst3=build/WILDBAND_Plugin_artefacts/Release/VST3/WILDBAND.vst3 au=build/WILDBAND_Plugin_artefacts/Release/AU/WILDBAND.component older=auditions/p2-routing/build/WILDBAND_Plugin_artefacts/Release/VST3/WILDBAND.vst3 olderau=auditions/p2-routing/build/WILDBAND_Plugin_artefacts/Release/AU/WILDBAND.component
+  pass  RT-20e VST3 control: the newer build writes it back (radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|1.0000;local.audio_out|mixer.in_2|1.0000;off|space.delay_in;off|mixer.in_1; KORUPT on, IN VOICE off)
+  pass  RT-20e VST3 the older P2 build keeps LOCAL's cable and KORUPT on, and drops both `off|` entries and KORUPT's IN VOICE (radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|1.0000;local.audio_out|mixer.in_2|1.0000)
+  pass  RT-20e VST3 rolled forward: every normal connected and KORUPT in the voice, LOCAL's cable kept
+  pass  RT-20e AudioUnit control: the newer build writes it back (radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|1.0000;local.audio_out|mixer.in_2|1.0000;off|space.delay_in;off|mixer.in_1; KORUPT on, IN VOICE off)
+  pass  RT-20e AudioUnit the older P2 build keeps LOCAL's cable and KORUPT on, and drops both `off|` entries and KORUPT's IN VOICE (radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|1.0000;local.audio_out|mixer.in_2|1.0000)
+  pass  RT-20e AudioUnit rolled forward: every normal connected and KORUPT in the voice, LOCAL's cable kept
+6 checks, 0 failed
+    exit 0
+$ plugin_check vst3=build/WILDBAND_Plugin_artefacts/Release/VST3/WILDBAND.vst3 au=build/WILDBAND_Plugin_artefacts/Release/AU/WILDBAND.component older=auditions/p2-routing-2/build/WILDBAND_Plugin_artefacts/Release/VST3/WILDBAND.vst3 olderau=auditions/p2-routing-2/build/WILDBAND_Plugin_artefacts/Release/AU/WILDBAND.component
+  pass  RT-20e VST3 control: the newer build writes it back (radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|1.0000;local.audio_out|mixer.in_2|1.0000;off|space.delay_in;off|mixer.in_1; KORUPT on, IN VOICE off)
+  pass  RT-20e VST3 the older P2 build keeps LOCAL's cable and KORUPT on, and drops both `off|` entries and KORUPT's IN VOICE (radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|1.0000;local.audio_out|mixer.in_2|1.0000)
+  pass  RT-20e VST3 rolled forward: every normal connected and KORUPT in the voice, LOCAL's cable kept
+  pass  RT-20e AudioUnit control: the newer build writes it back (radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|1.0000;local.audio_out|mixer.in_2|1.0000;off|space.delay_in;off|mixer.in_1; KORUPT on, IN VOICE off)
+  pass  RT-20e AudioUnit the older P2 build keeps LOCAL's cable and KORUPT on, and drops both `off|` entries and KORUPT's IN VOICE (radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|1.0000;local.audio_out|mixer.in_2|1.0000)
+  pass  RT-20e AudioUnit rolled forward: every normal connected and KORUPT in the voice, LOCAL's cable kept
+6 checks, 0 failed
+    exit 0

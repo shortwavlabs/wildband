@@ -327,6 +327,70 @@ int main (int argc, char** argv)
         }
         path.deleteFile();
     }
+    // UI-09 without a window (docs/p2/ROUTING.md, section 12.3; development evidence before the hands-off run): the standalone's
+    // patch field's own mouse handlers, called as a window would call them - a double-click on IN 1, twice; the dashed normal
+    // dragged from IN 1 to IN 2; another dragged off DELAY's input and dropped back on it - and KORUPT's buttons as a click
+    // leaves them; the standalone's plan following. wildband_editor_check delivers real events through a window (UI-09 proper).
+    {
+        path.replaceWithText ("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\n<PROPERTIES/>\n");
+        MainComponent m ({}, true, -1, {});
+        m.stopTimer();
+        m.instrument.radio.resume ({});
+        auto& bay = m.patch;
+        auto& field = static_cast<juce::Component&> (bay);
+        const auto source = juce::Desktop::getInstance().getMainMouseSource();
+        const auto now = juce::Time::getCurrentTime();
+        const auto event = [&] (juce::Point<float> at, juce::Point<float> down, int clicks, bool dragged)
+        { return juce::MouseEvent (source, at, juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier), 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &bay, &bay, now, down, now, clicks, dragged); };
+        const auto planned = [&]
+        {
+            const auto want = RoutingPlan::fromGraph (bay.graph), got = m.instrument.plans.read();
+            for (int i = 0; i < kNumInputs; ++i) if (std::memcmp (got.source[i], want.source[i], sizeof (want.source[i])) != 0 || ! juce::exactlyEqual (got.depth[i], want.depth[i])) return false;
+            return true;
+        };
+        const auto twice = [&] (juce::Point<float> at)
+        {
+            field.mouseDown (event (at, at, 1, false));
+            field.mouseUp (event (at, at, 1, false));
+            field.mouseDown (event (at, at, 2, false));
+            field.mouseDoubleClick (event (at, at, 2, false));
+            field.mouseUp (event (at, at, 2, false));
+        };
+        const auto stroke = [&] (juce::Point<float> a, juce::Point<float> b)
+        {
+            field.mouseDown (event (a, a, 1, false));
+            for (int i = 1; i <= 12; ++i) field.mouseDrag (event (a + (b - a) * ((float) i / 12.0f), a, 1, true));
+            field.mouseUp (event (b, a, 1, true));
+        };
+        const auto in1 = bay.socket (kMixerIn1), in2 = bay.socket (kMixerIn2), delay = bay.socket (kDelayAudioIn);
+        const bool before = bay.graph.normalConnected (kMixerIn1) && planned();
+        twice (in1);
+        const bool off = ! bay.graph.normalConnected (kMixerIn1) && bay.graph.normalConnected (kDelayAudioIn) && planned();
+        twice (in1);
+        const bool back = bay.graph.normalConnected (kMixerIn1) && planned();
+        check (before && off && back, "UI-09 (development, no window) a double-click on IN 1 disconnects its normal, another connects it again; the standalone's plan follows ("
+                                          + juce::String ((int) before) + juce::String ((int) off) + juce::String ((int) back) + ")");
+        stroke (in1, in2);
+        const bool moved = ! bay.graph.normalConnected (kMixerIn1) && bay.graph.cableInto (kMixerIn2) == kResAudioOut && bay.graph.cableInto (kMixerIn1) < 0 && planned();
+        check (moved, "UI-09 (development, no window) the dashed normal dragged from IN 1 to IN 2: VOICE OUT cabled into IN 2, channel 1's normal disconnected, the plan following ("
+                          + juce::String (savePatch (bay.graph, true)) + ")");
+        stroke (delay, delay + juce::Point<float> (40.0f, 30.0f));
+        const bool lifted = ! bay.graph.normalConnected (kDelayAudioIn) && planned();
+        field.mouseDown (event (delay, delay, 1, false));      // a crossed normal is not picked up: a drag from it starts nothing
+        field.mouseUp (event (delay, delay, 1, false));
+        stroke (bay.socket (kFilterAudioOut), delay);
+        const bool cabled = bay.graph.cableInto (kDelayAudioIn) == kFilterAudioOut && ! bay.graph.normalConnected (kDelayAudioIn) && planned();
+        check (lifted && cabled, "UI-09 (development, no window) DELAY's dashed normal dropped in space: disconnected and crossed; then FILTER cabled into DELAY by hand, the normal still disconnected ("
+                                     + juce::String ((int) lifted) + juce::String ((int) cabled) + ")");
+        const bool wasIn = m.instrument.koruptVoice.load() != 0, wasOn = m.instrument.koruptOn.load() == 1;
+        m.korupt.inVoice.setToggleState (! m.korupt.inVoice.getToggleState(), juce::dontSendNotification);      // what a click on a toggling button does, then its onClick
+        if (m.korupt.inVoice.onClick) m.korupt.inVoice.onClick();
+        m.korupt.on.setToggleState (! m.korupt.on.getToggleState(), juce::dontSendNotification);
+        if (m.korupt.on.onClick) m.korupt.on.onClick();
+        check ((m.instrument.koruptVoice.load() != 0) == ! wasIn && (m.instrument.koruptOn.load() == 1) == ! wasOn,
+               "UI-09 (development, no window) KORUPT's IN VOICE and switch, as a click leaves them, move the standalone's instrument");
+    }
+
     // RT-10 (docs/p2/ROUTING.md): every demo patch in the standalone: its cables, mixer and IN VOICE saved, opened again exactly
     {
         int exact = 0, plays = 0;
