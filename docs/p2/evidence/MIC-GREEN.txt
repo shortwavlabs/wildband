@@ -1,0 +1,92 @@
+MIC's helper: the ring and the reader, docs/p2/MIC-INPUT.md
+MI-01 the ring: single writer, single reader, bounded; no allocation, lock or system call on the reader's side
+  pass  MI-01 10^7 frames, random blocks of 1 to 1024 on both sides: every frame read once, in order, or counted as lost (read 9899827, counted lost 100173, gaps seen 100173, out of order 0, left and right apart 0)
+  pass  control: the hook counts an allocation on the watched thread
+  pass  MI-01 the reader's thread reading the ring: 0 allocations
+  pass  MI-01 the reader's processing on its thread, 3000 blocks of 32 to 1024 at each of the nine pairs of rates, a writer on another: 0 allocations
+MI-04 a stalled or missing writer: silence, faded, and reported
+  pass  MI-04 44.1 kHz into 44.1 kHz, blocks 32 and 1024: the tone heard until the writer stopped (largest step 0.07097, the tone's 0.07096), and not silent before (0.066 s after it)
+  pass  MI-04 44.1 kHz into 44.1 kHz, blocks 32 and 1024, the writer stopped at 20 s: exact zero from -18.97 ms after the ring ran dry (within 10), to the end; the largest step 0.07097, the input's own 0.07097
+  pass  MI-04 44.1 kHz into 44.1 kHz, blocks 32 and 1024: the status reads stopped 1.04 s after the writer's last callback (within 3)
+  pass  MI-04 44.1 kHz into 48.0 kHz, blocks 1024 and 32: the tone heard until the writer stopped (largest step 0.06522, the tone's 0.06521), and not silent before (0.051 s after it)
+  pass  MI-04 44.1 kHz into 48.0 kHz, blocks 1024 and 32, the writer stopped at 20 s: exact zero from -1.06 ms after the ring ran dry (within 10), to the end; the largest step 0.06521, the input's own 0.06522
+  pass  MI-04 44.1 kHz into 48.0 kHz, blocks 1024 and 32: the status reads stopped 0.98 s after the writer's last callback (within 3)
+  pass  MI-04 44.1 kHz into 96.0 kHz, blocks 32 and 1024: the tone heard until the writer stopped (largest step 0.03262, the tone's 0.03262), and not silent before (0.036 s after it)
+  pass  MI-04 44.1 kHz into 96.0 kHz, blocks 32 and 1024, the writer stopped at 20 s: exact zero from -11.36 ms after the ring ran dry (within 10), to the end; the largest step 0.03262, the input's own 0.03262
+  pass  MI-04 44.1 kHz into 96.0 kHz, blocks 32 and 1024: the status reads stopped 1.00 s after the writer's last callback (within 3)
+  pass  MI-04 48.0 kHz into 44.1 kHz, blocks 1024 and 32: the tone heard until the writer stopped (largest step 0.07098, the tone's 0.07096), and not silent before (0.047 s after it)
+  pass  MI-04 48.0 kHz into 44.1 kHz, blocks 1024 and 32, the writer stopped at 20 s: exact zero from -1.64 ms after the ring ran dry (within 10), to the end; the largest step 0.07097, the input's own 0.07098
+  pass  MI-04 48.0 kHz into 44.1 kHz, blocks 1024 and 32: the status reads stopped 0.98 s after the writer's last callback (within 3)
+  pass  MI-04 48.0 kHz into 48.0 kHz, blocks 32 and 1024: the tone heard until the writer stopped (largest step 0.06521, the tone's 0.06521), and not silent before (0.058 s after it)
+  pass  MI-04 48.0 kHz into 48.0 kHz, blocks 32 and 1024, the writer stopped at 20 s: exact zero from -21.90 ms after the ring ran dry (within 10), to the end; the largest step 0.06521, the input's own 0.06521
+  pass  MI-04 48.0 kHz into 48.0 kHz, blocks 32 and 1024: the status reads stopped 1.01 s after the writer's last callback (within 3)
+  pass  MI-04 48.0 kHz into 96.0 kHz, blocks 1024 and 32: the tone heard until the writer stopped (largest step 0.03263, the tone's 0.03262), and not silent before (0.047 s after it)
+  pass  MI-04 48.0 kHz into 96.0 kHz, blocks 1024 and 32, the writer stopped at 20 s: exact zero from -1.17 ms after the ring ran dry (within 10), to the end; the largest step 0.03263, the input's own 0.03263
+  pass  MI-04 48.0 kHz into 96.0 kHz, blocks 1024 and 32: the status reads stopped 0.98 s after the writer's last callback (within 3)
+  pass  MI-04 96.0 kHz into 44.1 kHz, blocks 32 and 1024: the tone heard until the writer stopped (largest step 0.07097, the tone's 0.07096), and not silent before (0.067 s after it)
+  pass  MI-04 96.0 kHz into 44.1 kHz, blocks 32 and 1024, the writer stopped at 20 s: exact zero from -18.78 ms after the ring ran dry (within 10), to the end; the largest step 0.07096, the input's own 0.07097
+  pass  MI-04 96.0 kHz into 44.1 kHz, blocks 32 and 1024: the status reads stopped 1.04 s after the writer's last callback (within 3)
+  pass  MI-04 96.0 kHz into 48.0 kHz, blocks 1024 and 32: the tone heard until the writer stopped (largest step 0.06522, the tone's 0.06521), and not silent before (0.032 s after it)
+  pass  MI-04 96.0 kHz into 48.0 kHz, blocks 1024 and 32, the writer stopped at 20 s: exact zero from -0.93 ms after the ring ran dry (within 10), to the end; the largest step 0.06521, the input's own 0.06522
+  pass  MI-04 96.0 kHz into 48.0 kHz, blocks 1024 and 32: the status reads stopped 0.99 s after the writer's last callback (within 3)
+  pass  MI-04 96.0 kHz into 96.0 kHz, blocks 32 and 1024: the tone heard until the writer stopped (largest step 0.03262, the tone's 0.03262), and not silent before (0.037 s after it)
+  pass  MI-04 96.0 kHz into 96.0 kHz, blocks 32 and 1024, the writer stopped at 20 s: exact zero from -10.62 ms after the ring ran dry (within 10), to the end; the largest step 0.03262, the input's own 0.03262
+  pass  MI-04 96.0 kHz into 96.0 kHz, blocks 32 and 1024: the status reads stopped 1.00 s after the writer's last callback (within 3)
+MI-03 quality: a 997 Hz sine at -6 dBFS through each pair of rates, the servo settled (the writer 200 ppm fast)
+  pass  MI-03 44.1 kHz into 44.1 kHz: everything else, 20 Hz to 20 kHz, 115.7 dB below the tone (at least 80)
+  report  MI-03b 44.1 kHz into 44.1 kHz, not judged (section 5): 5 kHz 101.6 dB, 15 kHz 92.5 dB, 19 kHz 90.5 dB
+  report  MI-03 44.1 kHz into 44.1 kHz, the clock read with a random error (standard deviation), not judged: 0.1 ms 94.4 dB, 1.0 ms 74.5 dB
+  report  MI-03 44.1 kHz into 44.1 kHz, the reader's stamps a constant later than the writer's, not judged: -20 ms 115.7 dB, -5 ms 115.7 dB, 5 ms 115.7 dB, 20 ms 115.7 dB
+  pass  MI-03 44.1 kHz into 48.0 kHz: everything else, 20 Hz to 20 kHz, 122.0 dB below the tone (at least 80)
+  report  MI-03b 44.1 kHz into 48.0 kHz, not judged (section 5): 5 kHz 106.1 dB, 15 kHz 109.3 dB, 19 kHz 111.2 dB
+  report  MI-03 44.1 kHz into 48.0 kHz, the clock read with a random error (standard deviation), not judged: 0.1 ms 95.2 dB, 1.0 ms 75.2 dB
+  report  MI-03 44.1 kHz into 48.0 kHz, the reader's stamps a constant later than the writer's, not judged: -20 ms 122.0 dB, -5 ms 122.0 dB, 5 ms 122.0 dB, 20 ms 122.0 dB
+  pass  MI-03 44.1 kHz into 96.0 kHz: everything else, 20 Hz to 20 kHz, 138.2 dB below the tone (at least 80)
+  report  MI-03b 44.1 kHz into 96.0 kHz, not judged (section 5): 5 kHz 119.5 dB, 15 kHz 123.3 dB, 19 kHz 126.7 dB
+  report  MI-03 44.1 kHz into 96.0 kHz, the clock read with a random error (standard deviation), not judged: 0.1 ms 106.1 dB, 1.0 ms 86.1 dB
+  report  MI-03 44.1 kHz into 96.0 kHz, the reader's stamps a constant later than the writer's, not judged: -20 ms 138.2 dB, -5 ms 138.2 dB, 5 ms 138.2 dB, 20 ms 138.2 dB
+  pass  MI-03 48.0 kHz into 44.1 kHz: everything else, 20 Hz to 20 kHz, 111.0 dB below the tone (at least 80)
+  report  MI-03b 48.0 kHz into 44.1 kHz, not judged (section 5): 5 kHz 108.8 dB, 15 kHz 100.4 dB, 19 kHz 102.5 dB
+  report  MI-03 48.0 kHz into 44.1 kHz, the clock read with a random error (standard deviation), not judged: 0.1 ms 92.8 dB, 1.0 ms 72.9 dB
+  report  MI-03 48.0 kHz into 44.1 kHz, the reader's stamps a constant later than the writer's, not judged: -20 ms 111.0 dB, -5 ms 111.0 dB, 5 ms 111.0 dB, 20 ms 111.0 dB
+  pass  MI-03 48.0 kHz into 48.0 kHz: everything else, 20 Hz to 20 kHz, 107.9 dB below the tone (at least 80)
+  report  MI-03b 48.0 kHz into 48.0 kHz, not judged (section 5): 5 kHz 107.5 dB, 15 kHz 115.2 dB, 19 kHz 102.7 dB
+  report  MI-03 48.0 kHz into 48.0 kHz, the clock read with a random error (standard deviation), not judged: 0.1 ms 94.0 dB, 1.0 ms 74.1 dB
+  report  MI-03 48.0 kHz into 48.0 kHz, the reader's stamps a constant later than the writer's, not judged: -20 ms 107.9 dB, -5 ms 107.9 dB, 5 ms 107.9 dB, 20 ms 107.9 dB
+  pass  MI-03 48.0 kHz into 96.0 kHz: everything else, 20 Hz to 20 kHz, 120.7 dB below the tone (at least 80)
+  report  MI-03b 48.0 kHz into 96.0 kHz, not judged (section 5): 5 kHz 120.7 dB, 15 kHz 131.4 dB, 19 kHz 120.4 dB
+  report  MI-03 48.0 kHz into 96.0 kHz, the clock read with a random error (standard deviation), not judged: 0.1 ms 102.8 dB, 1.0 ms 82.8 dB
+  report  MI-03 48.0 kHz into 96.0 kHz, the reader's stamps a constant later than the writer's, not judged: -20 ms 120.7 dB, -5 ms 120.7 dB, 5 ms 120.7 dB, 20 ms 120.7 dB
+  pass  MI-03 96.0 kHz into 44.1 kHz: everything else, 20 Hz to 20 kHz, 118.3 dB below the tone (at least 80)
+  report  MI-03b 96.0 kHz into 44.1 kHz, not judged (section 5): 5 kHz 117.6 dB, 15 kHz 111.5 dB, 19 kHz 112.7 dB
+  report  MI-03 96.0 kHz into 44.1 kHz, the clock read with a random error (standard deviation), not judged: 0.1 ms 93.9 dB, 1.0 ms 74.3 dB
+  report  MI-03 96.0 kHz into 44.1 kHz, the reader's stamps a constant later than the writer's, not judged: -20 ms 118.3 dB, -5 ms 118.3 dB, 5 ms 118.3 dB, 20 ms 118.3 dB
+  pass  MI-03 96.0 kHz into 48.0 kHz: everything else, 20 Hz to 20 kHz, 116.0 dB below the tone (at least 80)
+  report  MI-03b 96.0 kHz into 48.0 kHz, not judged (section 5): 5 kHz 116.0 dB, 15 kHz 119.7 dB, 19 kHz 114.0 dB
+  report  MI-03 96.0 kHz into 48.0 kHz, the clock read with a random error (standard deviation), not judged: 0.1 ms 94.5 dB, 1.0 ms 75.2 dB
+  report  MI-03 96.0 kHz into 48.0 kHz, the reader's stamps a constant later than the writer's, not judged: -20 ms 116.0 dB, -5 ms 116.0 dB, 5 ms 116.0 dB, 20 ms 116.0 dB
+  pass  MI-03 96.0 kHz into 96.0 kHz: everything else, 20 Hz to 20 kHz, 118.0 dB below the tone (at least 80)
+  report  MI-03b 96.0 kHz into 96.0 kHz, not judged (section 5): 5 kHz 119.2 dB, 15 kHz 112.9 dB, 19 kHz 118.6 dB
+  report  MI-03 96.0 kHz into 96.0 kHz, the clock read with a random error (standard deviation), not judged: 0.1 ms 104.7 dB, 1.0 ms 85.3 dB
+  report  MI-03 96.0 kHz into 96.0 kHz, the reader's stamps a constant later than the writer's, not judged: -20 ms 118.0 dB, -5 ms 118.0 dB, 5 ms 118.0 dB, 20 ms 118.0 dB
+MI-02 drift: the fill bounded, the output's rate the instrument's
+  pass  MI-02 44.1 kHz +200 ppm into 44.1 kHz, blocks 32 and 1024, 10 minutes: after 10 s no re-prime (0, underruns 0); the fill 99.6 to 100.5 % of its target (75 to 125); 997 Hz read at 997.0000 Hz from 1 minute on (-0.00000 %; within 0.01)
+  pass  MI-02 44.1 kHz -200 ppm into 44.1 kHz, blocks 1024 and 32, 10 minutes: after 10 s no re-prime (0, underruns 0); the fill 77.8 to 120.0 % of its target (75 to 125); 997 Hz read at 997.0000 Hz from 1 minute on (+0.00000 %; within 0.01)
+  pass  MI-02 44.1 kHz +200 ppm into 48.0 kHz, blocks 32 and 32, 10 minutes: after 10 s no re-prime (0, underruns 0); the fill 98.0 to 102.3 % of its target (75 to 125); 997 Hz read at 997.0000 Hz from 1 minute on (+0.00000 %; within 0.01)
+  pass  MI-02 44.1 kHz -200 ppm into 48.0 kHz, blocks 1024 and 1024, 10 minutes: after 10 s no re-prime (0, underruns 0); the fill 85.5 to 113.8 % of its target (75 to 125); 997 Hz read at 997.0000 Hz from 1 minute on (-0.00000 %; within 0.01)
+  pass  MI-02 44.1 kHz +200 ppm into 96.0 kHz, blocks 32 and 1024, 10 minutes: after 10 s no re-prime (0, underruns 0); the fill 99.2 to 100.9 % of its target (75 to 125); 997 Hz read at 997.0000 Hz from 1 minute on (-0.00000 %; within 0.01)
+  pass  MI-02 44.1 kHz -200 ppm into 96.0 kHz, blocks 1024 and 32, 10 minutes: after 10 s no re-prime (0, underruns 0); the fill 76.0 to 120.4 % of its target (75 to 125); 997 Hz read at 997.0000 Hz from 1 minute on (-0.00000 %; within 0.01)
+  pass  MI-02 48.0 kHz +200 ppm into 44.1 kHz, blocks 32 and 32, 10 minutes: after 10 s no re-prime (0, underruns 0); the fill 98.2 to 102.2 % of its target (75 to 125); 997 Hz read at 997.0000 Hz from 1 minute on (+0.00000 %; within 0.01)
+  pass  MI-02 48.0 kHz -200 ppm into 44.1 kHz, blocks 1024 and 1024, 10 minutes: after 10 s no re-prime (0, underruns 0); the fill 87.4 to 112.7 % of its target (75 to 125); 997 Hz read at 996.9999 Hz from 1 minute on (-0.00001 %; within 0.01)
+  pass  MI-02 48.0 kHz +200 ppm into 48.0 kHz, blocks 32 and 1024, 10 minutes: after 10 s no re-prime (0, underruns 0); the fill 99.6 to 100.5 % of its target (75 to 125); 997 Hz read at 997.0000 Hz from 1 minute on (+0.00000 %; within 0.01)
+  pass  MI-02 48.0 kHz -200 ppm into 48.0 kHz, blocks 1024 and 32, 10 minutes: after 10 s no re-prime (0, underruns 0); the fill 78.5 to 119.9 % of its target (75 to 125); 997 Hz read at 997.0000 Hz from 1 minute on (+0.00000 %; within 0.01)
+  pass  MI-02 48.0 kHz +200 ppm into 96.0 kHz, blocks 32 and 32, 10 minutes: after 10 s no re-prime (0, underruns 0); the fill 98.1 to 102.4 % of its target (75 to 125); 997 Hz read at 997.0000 Hz from 1 minute on (-0.00000 %; within 0.01)
+  pass  MI-02 48.0 kHz -200 ppm into 96.0 kHz, blocks 1024 and 1024, 10 minutes: after 10 s no re-prime (0, underruns 0); the fill 79.7 to 110.9 % of its target (75 to 125); 997 Hz read at 996.9964 Hz from 1 minute on (-0.00036 %; within 0.01)
+  pass  MI-02 96.0 kHz +200 ppm into 44.1 kHz, blocks 32 and 1024, 10 minutes: after 10 s no re-prime (0, underruns 0); the fill 99.8 to 100.2 % of its target (75 to 125); 997 Hz read at 997.0000 Hz from 1 minute on (-0.00000 %; within 0.01)
+  pass  MI-02 96.0 kHz -200 ppm into 44.1 kHz, blocks 1024 and 32, 10 minutes: after 10 s no re-prime (0, underruns 0); the fill 86.0 to 116.8 % of its target (75 to 125); 997 Hz read at 997.0000 Hz from 1 minute on (+0.00000 %; within 0.01)
+  pass  MI-02 96.0 kHz +200 ppm into 48.0 kHz, blocks 32 and 32, 10 minutes: after 10 s no re-prime (0, underruns 0); the fill 99.1 to 101.4 % of its target (75 to 125); 997 Hz read at 997.0000 Hz from 1 minute on (-0.00000 %; within 0.01)
+  pass  MI-02 96.0 kHz -200 ppm into 48.0 kHz, blocks 1024 and 1024, 10 minutes: after 10 s no re-prime (0, underruns 0); the fill 89.1 to 102.5 % of its target (75 to 125); 997 Hz read at 996.9964 Hz from 1 minute on (-0.00036 %; within 0.01)
+  pass  MI-02 96.0 kHz +200 ppm into 96.0 kHz, blocks 32 and 1024, 10 minutes: after 10 s no re-prime (0, underruns 0); the fill 99.6 to 100.5 % of its target (75 to 125); 997 Hz read at 997.0000 Hz from 1 minute on (+0.00000 %; within 0.01)
+  pass  MI-02 96.0 kHz -200 ppm into 96.0 kHz, blocks 1024 and 32, 10 minutes: after 10 s no re-prime (0, underruns 0); the fill 85.6 to 116.8 % of its target (75 to 125); 997 Hz read at 997.0000 Hz from 1 minute on (-0.00000 %; within 0.01)
+58 checks, 0 failed
+exit 0

@@ -36,24 +36,7 @@ public:
         halfIn = (int) std::ceil (kHalf * ratio);
         taps = 2 * halfIn;
         phases = std::min (den, kMaxPhases);
-        table.assign ((size_t) (phases + 1) * (size_t) taps, 0.0f);
-        const double fc = centreOf (std::min (from, to)) / ratio, beta = 0.1102 * (88.0 - 8.7);        // cycles per input sample; Kaiser, 88 dB
-        for (int p = 0; p <= phases; ++p)
-        {
-            const double frac = (double) p / phases;
-            double sum = 0.0;
-            std::vector<double> row ((size_t) taps);
-            for (int i = 0; i < taps; ++i)
-            {
-                const double x = (double) (i - halfIn + 1) - frac;              // distance from the output's position, in input samples
-                const double w = x / halfIn;
-                const double window = std::abs (w) < 1.0 ? bessel (beta * std::sqrt (1.0 - w * w)) / bessel (beta) : 0.0;
-                const double s = 2.0 * fc * x, sinc = std::abs (s) < 1.0e-12 ? 1.0 : std::sin (kPi * s) / (kPi * s);
-                row[(size_t) i] = 2.0 * fc * sinc * window;
-                sum += row[(size_t) i];
-            }
-            for (int i = 0; i < taps; ++i) table[(size_t) p * (size_t) taps + (size_t) i] = (float) (row[(size_t) i] / sum);     // unity at DC for every phase
-        }
+        design (table, phases, halfIn, centreOf (std::min (from, to)) / ratio);
         size = 1;
         while (size < taps + num / den + 4) size <<= 1;
         for (auto& h : history) h.assign ((size_t) (2 * size), 0.0f);
@@ -85,26 +68,53 @@ public:
         const float* h0 = table.data() + (size_t) row * (size_t) taps;
         const float* h1 = h0 + taps;
         const float f = exact ? 0.0f : (float) (at - row);
-        for (size_t c = 0; c < (size_t) Channels; ++c)
-        {
-            const float* x = history[c].data() + start;
-            float a[4] = {}, b[4] = {};
-            for (int i = 0; i + 4 <= taps; i += 4) for (int k = 0; k < 4; ++k) a[k] += x[i + k] * h0[i + k];
-            float y = (a[0] + a[1]) + (a[2] + a[3]);
-            for (int i = taps & ~3; i < taps; ++i) y += x[i] * h0[i];
-            if (f > 0.0f)
-            {
-                for (int i = 0; i + 4 <= taps; i += 4) for (int k = 0; k < 4; ++k) b[k] += x[i + k] * h1[i + k];
-                float z = (b[0] + b[1]) + (b[2] + b[3]);
-                for (int i = taps & ~3; i < taps; ++i) z += x[i] * h1[i];
-                y += f * (z - y);
-            }
-            out[c] = y;
-        }
+        for (size_t c = 0; c < (size_t) Channels; ++c) out[c] = convolve (history[c].data() + start, h0, h1, f, taps);
         nextNum += num;
         nextInt += nextNum / den;
         nextNum %= den;
         return out;
+    }
+
+    /** The filter's table: `phases` + 1 rows of 2 `halfIn` taps, row p for an output `p / phases` of an input sample past the
+        tap `halfIn` - 1; `fc` the transition's middle in cycles per input sample. Kaiser, 88 dB; unity at DC for every row.
+        Shared with MIC's variable-ratio reader (MicInput.h). */
+    static void design (std::vector<float>& table, int phases, int halfIn, double fc)
+    {
+        const int taps = 2 * halfIn;
+        const double beta = 0.1102 * (88.0 - 8.7);
+        table.assign ((size_t) (phases + 1) * (size_t) taps, 0.0f);
+        for (int p = 0; p <= phases; ++p)
+        {
+            const double frac = (double) p / phases;
+            double sum = 0.0;
+            std::vector<double> row ((size_t) taps);
+            for (int i = 0; i < taps; ++i)
+            {
+                const double x = (double) (i - halfIn + 1) - frac;              // distance from the output's position, in input samples
+                const double w = x / halfIn;
+                const double window = std::abs (w) < 1.0 ? bessel (beta * std::sqrt (1.0 - w * w)) / bessel (beta) : 0.0;
+                const double s = 2.0 * fc * x, sinc = std::abs (s) < 1.0e-12 ? 1.0 : std::sin (kPi * s) / (kPi * s);
+                row[(size_t) i] = 2.0 * fc * sinc * window;
+                sum += row[(size_t) i];
+            }
+            for (int i = 0; i < taps; ++i) table[(size_t) p * (size_t) taps + (size_t) i] = (float) (row[(size_t) i] / sum);     // unity at DC for every phase
+        }
+    }
+    /** One output sample: the taps `x` against row `h0`, and against the next row `h1` weighted by `f` when `f` is above 0. */
+    static float convolve (const float* x, const float* h0, const float* h1, float f, int taps) noexcept
+    {
+        float a[4] = {}, b[4] = {};
+        for (int i = 0; i + 4 <= taps; i += 4) for (int k = 0; k < 4; ++k) a[k] += x[i + k] * h0[i + k];
+        float y = (a[0] + a[1]) + (a[2] + a[3]);
+        for (int i = taps & ~3; i < taps; ++i) y += x[i] * h0[i];
+        if (f > 0.0f)
+        {
+            for (int i = 0; i + 4 <= taps; i += 4) for (int k = 0; k < 4; ++k) b[k] += x[i + k] * h1[i + k];
+            float z = (b[0] + b[1]) + (b[2] + b[3]);
+            for (int i = taps & ~3; i < taps; ++i) z += x[i] * h1[i];
+            y += f * (z - y);
+        }
+        return y;
     }
 
 private:
