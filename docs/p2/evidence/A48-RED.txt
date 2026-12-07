@@ -1,0 +1,46 @@
+RT-25's RED (A48, section 15.2): build/wildband_routing_tests --a48, built from tests/ with this commit and src/ at bf198da (src/ unchanged since 4c0a8a6), 2026-12-07. Output unchanged below.
+
+P2's routing, docs/p2/ROUTING.md
+RT-25 no step depends on anything but the plan's declared edges (A48): the audit's 23 cases, 12 random orders each
+  pass  DP-1 loads
+  pass  DP-2 loads
+  pass  DP-3 loads
+  pass  DP-4 loads
+  pass  DP-5 loads
+  pass  DP-6 loads
+  pass  DP-7 loads
+  pass  DP-8 loads
+  pass  DP-9 loads
+  pass  DP-10 loads
+  pass  DP-11 loads
+  pass  DP-12 loads
+  pass  DP-13 loads
+  pass  DP-14 loads
+  pass  default: 0 of 12 orders differ
+  pass  default, ROOM on, KORUPT on, DISSOLVE half: 0 of 12 orders differ
+  pass  default, DISSOLVE instead: 0 of 12 orders differ
+  pass  default, LOOP capturing then playing: 0 of 12 orders differ
+  FAIL  LOCAL alone into VOICE IN (the radio cabled nowhere): 5 of 12 orders differ: first difference at value 44, order 2 1 3 4 0 5 6 7 10 8 9 11 12 13 14 15 16 17
+  FAIL  LOCAL into VOICE IN, the radio into IN 2: 5 of 12 orders differ: first difference at value 44, order 2 1 3 4 0 5 6 7 10 8 9 11 12 13 14 15 16 17
+  pass  F19 (a): IN 1 off, radio into IN 2, MIX OUT into FILTER IN: 0 of 12 orders differ
+  pass  F19 (b): LOCAL into IN 1, MIX OUT into KORUPT IN: 0 of 12 orders differ
+  pass  MASTER IN insert, ROOM on: 0 of 12 orders differ
+  pass  DP-1: 0 of 12 orders differ
+  pass  DP-2: 0 of 12 orders differ
+  pass  DP-3: 0 of 12 orders differ
+  pass  DP-4: 0 of 12 orders differ
+  pass  DP-5: 0 of 12 orders differ
+  pass  DP-6: 0 of 12 orders differ
+  pass  DP-7: 0 of 12 orders differ
+  pass  DP-8: 0 of 12 orders differ
+  pass  DP-9: 0 of 12 orders differ
+  pass  DP-10: 0 of 12 orders differ
+  pass  DP-11: 0 of 12 orders differ
+  pass  DP-12: 0 of 12 orders differ
+  pass  DP-13: 0 of 12 orders differ
+  pass  DP-14: 0 of 12 orders differ
+37 checks, 2 failed
+real 7.50
+user 7.27
+sys 0.02
+exit=1
