@@ -23,6 +23,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <random>
 #include <string>
@@ -439,12 +440,12 @@ static void planRules()
             ++lates;
             // a late edge's source is one LOOP reaches: the edge, read now, would close a loop through LOOP
             std::vector<int> todo { kStepLoop };
-            bool seenFrom = false; uint32_t seen = 1u << kStepLoop;
+            bool seenFrom = false; Mask seen = maskBit (kStepLoop);
             while (! todo.empty())
             {
                 const int s = todo.back(); todo.pop_back();
                 seenFrom = seenFrom || s == from;
-                p.forEachEdge ([&] (int f, int t, bool l, int) { if (f == s && ! l && ((seen >> t) & 1u) == 0) { seen |= 1u << t; todo.push_back (t); } });
+                p.forEachEdge ([&] (int f, int t, bool l, int) { if (f == s && ! l && ! inMask (seen, t)) { seen |= maskBit (t); todo.push_back (t); } });
             }
             lateWrong += to != kStepLoop || ! seenFrom;
         });
@@ -3048,6 +3049,168 @@ static void audition3()
     loopThroughBypass();
 }
 
+// RT-25 (A48, section 15.2): no step depends on anything but the plan's declared edges. The audit's order experiment
+// (docs/p2/evidence/routing-audit-order.cpp; ARCHITECTURE-AUDIT.md section 2.5) under its development conditions: its
+// 23 cases, its signals, 48 kHz, 64-sample blocks, 1.6 s, order seed 12345. None of A47's held-out values.
+struct OrderCase { std::string name; Graph g; int space = 0, korupt = 0, koruptVoice = 1, loopVoice = 1, dissolve = 0; std::array<float, kNumMixerParams> mx = mixerDefaults(); bool loop = false; };
+
+static std::vector<int8_t> randomPlanOrder (const RoutingPlan& p, std::mt19937& rng)
+{
+    std::array<std::array<bool, kNumSteps>, kNumSteps> next {};
+    p.forEachEdge ([&] (int from, int to, bool late, int) { if (! late && from >= 0 && to >= 0) next[(size_t) from][(size_t) to] = true; });
+    int waiting[kNumSteps] = {};
+    for (int s = 0; s < kNumSteps; ++s) for (int t = 0; t < kNumSteps; ++t) waiting[t] += next[(size_t) s][(size_t) t] ? 1 : 0;
+    std::vector<int8_t> order;
+    std::array<bool, kNumSteps> done {};
+    for (int k = 0; k < kNumSteps; ++k)
+    {
+        std::vector<int> ready;
+        for (int s = 0; s < kNumSteps; ++s) if (! done[(size_t) s] && waiting[s] == 0) ready.push_back (s);
+        if (ready.empty()) return {};
+        const int s = ready[(size_t) std::uniform_int_distribution<int> (0, (int) ready.size() - 1) (rng)];
+        order.push_back ((int8_t) s); done[(size_t) s] = true;
+        for (int t = 0; t < kNumSteps; ++t) if (next[(size_t) s][(size_t) t]) --waiting[t];
+    }
+    return order;
+}
+
+static std::vector<float> orderRender (const OrderCase& k, const int8_t* order, double fs, int n)
+{
+    auto e = std::make_unique<Engine>(); e->prepare (fs);
+    Controls c;
+    for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+    c.space = k.space; c.korupt = k.korupt; c.koruptVoice = k.koruptVoice; c.loopVoice = k.loopVoice; c.dissolve = k.dissolve; c.mx = k.mx;
+    c.room = { 0.4f, 0.3f, 0.5f };
+    c.plan = RoutingPlan::fromGraph (k.g);
+    if (order != nullptr) std::copy (order, order + kNumSteps, c.plan.order);
+    std::vector<float> out;
+    std::vector<float> rl (64), rr (64), loc (64), ol (64), orr (64);
+    size_t t = 0;
+    e->eachSample = [&out] (const Engine& en) { for (int o = 0; o < kFirstCvOut; ++o) { out.push_back (en.output (o, 0)); out.push_back (en.output (o, 1)); } };
+    for (int at = 0; at < n; at += 64)
+    {
+        if (k.loop && at >= (int) (0.2 * fs) && c.la[kLoopCapture] == 0) c.la[kLoopCapture] = 1;
+        if (k.loop && at >= (int) (0.9 * fs) && c.la[kLoopPlay] == 0) c.la[kLoopPlay] = 1;
+        for (int i = 0; i < 64; ++i, ++t)
+        {
+            const double x = (double) t / fs;
+            rl[(size_t) i] = (float) (0.3 * std::sin (2 * M_PI * 223.0 * x) + 0.15 * std::sin (2 * M_PI * 1331.0 * x));
+            rr[(size_t) i] = (float) (0.3 * std::sin (2 * M_PI * 227.0 * x));
+            loc[(size_t) i] = (float) (0.3 * std::sin (2 * M_PI * 331.0 * x));
+        }
+        e->process (rl.data(), rr.data(), loc.data(), ol.data(), orr.data(), 64, c);
+        for (int i = 0; i < 64; ++i) { out.push_back (ol[(size_t) i]); out.push_back (orr[(size_t) i]); }
+    }
+    return out;
+}
+
+static void orderIndependence()
+{
+    std::printf ("RT-25 no step depends on anything but the plan's declared edges (A48): the audit's 23 cases, 12 random orders each\n");
+    std::vector<OrderCase> cases;
+    auto add = [&] (std::string name, Graph g, auto&& set) { OrderCase k; k.name = std::move (name); k.g = g; set (k); cases.push_back (k); };
+    auto none = [] (OrderCase&) {};
+    add ("default", Graph::defaultPatch(), none);
+    add ("default, ROOM on, KORUPT on, DISSOLVE half", Graph::defaultPatch(), [] (OrderCase& k) { k.space = 1; k.korupt = 1; k.dissolve = 4; });
+    add ("default, DISSOLVE instead", Graph::defaultPatch(), [] (OrderCase& k) { k.dissolve = 1; });
+    add ("default, LOOP capturing then playing", Graph::defaultPatch(), [] (OrderCase& k) { k.loop = true; });
+    {
+        Graph g = Graph::defaultPatch(); g.disconnect (kRadioAudioOut, kResAudioIn); g.connect (kLocalAudioOut, kResAudioIn);
+        add ("LOCAL alone into VOICE IN (the radio cabled nowhere)", g, none);
+        Graph h = g; h.connect (kRadioAudioOut, kMixerIn2);
+        add ("LOCAL into VOICE IN, the radio into IN 2", h, none);
+    }
+    {
+        Graph g = Graph::defaultPatch(); g.setNormal (kMixerIn1, false); g.connect (kRadioAudioOut, kMixerIn2); g.connect (kMixerMixOut, kFilterAudioIn);
+        add ("F19 (a): IN 1 off, radio into IN 2, MIX OUT into FILTER IN", g, none);
+        Graph h = Graph::defaultPatch(); h.connect (kLocalAudioOut, kMixerIn1); h.connect (kMixerMixOut, kKoruptAudioIn);
+        add ("F19 (b): LOCAL into IN 1, MIX OUT into KORUPT IN", h, [] (OrderCase& k) { k.korupt = 1; });
+        Graph m = Graph::defaultPatch(); m.connect (kMixerMixOut, kFilterAudioIn); m.connect (kReverbAudioOut, kMasterAudioIn);
+        add ("MASTER IN insert, ROOM on", m, [] (OrderCase& k) { k.space = 1; });
+    }
+    for (int n = 1; n <= kNumDemoPatches; ++n)
+    {
+        const auto d = loadDemoPatch (fixtures(), n);
+        check (d.ok, "DP-" + std::to_string (n) + " loads");
+        add (d.name, d.graph, [&d] (OrderCase& k) { k.mx = d.mx; k.loopVoice = d.loopVoice; k.korupt = d.korupt; k.koruptVoice = d.koruptVoice; k.loop = true; });
+    }
+    const double fs = 48000.0;
+    const int n = (int) (1.6 * fs);
+    for (const auto& k : cases)
+    {
+        const auto base = orderRender (k, nullptr, fs, n);
+        std::mt19937 rng (12345u);
+        const auto plan = RoutingPlan::fromGraph (k.g);
+        int tried = 0, differ = 0; std::string first;
+        for (int trial = 0; trial < 12; ++trial)
+        {
+            const auto order = randomPlanOrder (plan, rng);
+            if (order.empty()) { first = " (no order)"; break; }
+            ++tried;
+            const auto r = orderRender (k, order.data(), fs, n);
+            if (r != base && differ++ == 0)
+            {
+                size_t at = 0; while (at < r.size() && at < base.size() && r[at] == base[at]) ++at;
+                first = ": first difference at value " + std::to_string (at) + ", order";
+                for (auto s : order) first += " " + std::to_string ((int) s);
+            }
+        }
+        check (tried == 12 && differ == 0, k.name + ": " + std::to_string (differ) + " of " + std::to_string (tried) + " orders differ" + first);
+    }
+}
+
+// RT-26 (A48, section 15.2): the routing's sets of inputs, steps and nodes are 64-bit. No input is at index 32 or more
+// yet (Stage 2's ports bring one); the bits are checked here, where a 32-bit shift would lose them.
+static void wideMasks()
+{
+    std::printf ("RT-26 the routing fields at 64 bits (A48)\n");
+    check (std::numeric_limits<Mask>::digits == 64, "a mask holds 64 bits");
+    check (maskBit (0) == 1u && maskBit (31) == 0x80000000ull && maskBit (32) == 0x100000000ull && maskBit (63) == 0x8000000000000000ull,
+           "bits 0, 31, 32 and 63, each where it belongs");
+    check (inMask (maskBit (32), 32) && ! inMask (maskBit (32), 0) && ! inMask (maskBit (31), 32) && inMask (maskBit (63), 63)
+           && ! inMask (maskBit (63), 31) && inMask (maskBit (31) | maskBit (32), 31) && inMask (maskBit (31) | maskBit (32), 32),
+           "membership at bits 31, 32 and 63, none aliased");
+    check (kNumInputs <= 64 && kNumSteps <= 64 && kNumNodes <= 64 && kNumPorts <= 127, "inputs, steps and nodes fit a mask; ports an int8_t");
+}
+
+// RT-27 (A48, section 15.2): the trigger type, and its detector, STRIKE's: a rise through 0.35 after the signal has been
+// below 0.2, at least 80 ms after the previous one, at the control rate. No trigger port exists yet.
+static void triggerType()
+{
+    std::printf ("RT-27 the trigger type (A48)\n");
+    check (PortType::Trigger != PortType::Audio && PortType::Trigger != PortType::CV, "a third port type");
+    const float step = (float) Engine::kControlInterval / 48000.0f;      // one control interval at 48 kHz
+    TriggerDetector d;
+    auto run = [&] (float x, int n) { int k = 0; for (int i = 0; i < n; ++i) k += d.process (x, step) ? 1 : 0; return k; };
+    check (run (0.0f, 10) == 0 && run (0.34f, 10) == 0, "nothing below 0.35");
+    check (run (0.35f, 1) == 1, "a rise through 0.35: a trigger, the first at once");
+    check (run (0.9f, 600) == 0, "held high for 200 ms: still the one trigger");
+    check (run (0.25f, 300) == 0 && run (0.5f, 1) == 0, "down to 0.25 and up again: not re-armed above 0.2");
+    check (run (0.1f, 1) == 0 && run (0.5f, 1) == 1, "below 0.2, then up: the next trigger");
+    {
+        TriggerDetector h;
+        std::vector<int> at;
+        for (int i = 0; i < 6000; ++i) if (h.process ((i & 1) == 0 ? 0.5f : 0.1f, step)) at.push_back (i);      // up and down every interval, 2 s
+        bool spaced = at.size() >= 20;
+        for (size_t k = 1; k < at.size(); ++k) spaced = spaced && (float) (at[k] - at[k - 1]) * step >= 0.08f - 1.0e-6f && (float) (at[k] - at[k - 1]) * step <= 0.08f + 3.0f * step;
+        check (spaced, "rising every interval: one trigger each 80 ms, as soon as the hold-off ends (" + std::to_string (at.size()) + " in 2 s)");
+    }
+    {
+        TriggerDetector g;
+        check (! g.process (0.5f, step, false) && g.process (0.5f, step, true), "a rise not allowed passes unheard, and leaves it armed (STRIKE's COUPLE)");
+        check (! g.process (0.1f, step) && ! g.process (0.5f, step), "within 80 ms of a trigger: nothing");
+        g.reset();
+        check (g.process (0.5f, step), "reset: armed, no hold-off");
+    }
+}
+
+static void stage1()      // A48 (section 15.2)
+{
+    orderIndependence();
+    wideMasks();
+    triggerType();
+}
+
 int main (int argc, char** argv)
 {
     const bool print = argc > 1 && std::string (argv[1]) == "--print-digests";
@@ -3059,6 +3222,7 @@ int main (int argc, char** argv)
     const bool rt08Dev = argc > 1 && std::string (argv[1]) == "--rt08-dev";      // A29: the development signals at other rates and blocks
     std::printf ("P2's routing, docs/p2/ROUTING.md\n");
     if (argc > 1 && std::string (argv[1]) == "--a45") { masterIn(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // MASTER IN (A45) alone (development)
+    if (argc > 1 && std::string (argv[1]) == "--a48") { stage1(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // Option 2's Stage 1 (A48) alone (development)
     if (argc > 1 && std::string (argv[1]) == "--a42") { audition3(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // the owner's audition of 4c68d34 alone (development)
     oracle (print);
     if (print) return 0;
@@ -3073,6 +3237,7 @@ int main (int argc, char** argv)
     mixer();
     audition3();      // A42 (section 12)
     masterIn();       // A45 (section 13)
+    stage1();         // A48 (section 15)
     latency();
     draining();
     panicPatches();

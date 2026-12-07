@@ -270,19 +270,19 @@ inline constexpr float mixerParamDefaults[kNumMixerParams] = { 0.75f, 0.75f, 0.7
     summed at an input are not aligned with each other (RD9). */
 inline std::array<bool, kNumChannels> alignedChannels (const RoutingPlan& p) noexcept
 {
-    uint32_t after = (1u << kStepRings) | (1u << kStepVoiceWet);      // the steps that hear Rings's answer
+    Mask after = maskBit (kStepRings) | maskBit (kStepVoiceWet);      // the steps that hear Rings's answer
     for (bool grew = true; grew;)
     {
         grew = false;
-        p.forEachEdge ([&] (int from, int to, bool, int) { if (((after >> from) & 1u) != 0 && ((after >> to) & 1u) == 0) { after |= 1u << to; grew = true; } });
+        p.forEachEdge ([&] (int from, int to, bool, int) { if (inMask (after, from) && ! inMask (after, to)) { after |= maskBit (to); grew = true; } });
     }
     std::array<bool, kNumChannels> a {};
     for (int ch = 0; ch < kNumChannels; ++ch)
     {
         const int in = kMixerIn1 + ch, i = in - kFirstInput;
         bool any = false, heard = false;
-        for (const auto s : p.source[i]) if (s >= 0) if (const int st = stepOf (s); st >= 0) { any = true; heard = heard || ((after >> st) & 1u) != 0; }      // -1 ends the list
-        if (! any && normalOf (in) >= 0 && ! p.normalOff[i]) { any = true; heard = ((after >> normalOf (in)) & 1u) != 0; }
+        for (const auto s : p.source[i]) if (s >= 0) if (const int st = stepOf (s); st >= 0) { any = true; heard = heard || inMask (after, st); }      // -1 ends the list
+        if (! any && normalOf (in) >= 0 && ! p.normalOff[i]) { any = true; heard = inMask (after, normalOf (in)); }
         a[(size_t) ch] = any && ! heard;
     }
     return a;
@@ -409,7 +409,7 @@ public:
         for (auto& h : cableHears) h = false;
         loopW = loopT;
         restIn = afterIn = late;
-        hitSince = 1.0f; hitArmed = true; hitScan = hitPeak = 0.0f; wander[0] = 0.0f; wander[1] = 1.7f;
+        strikeHits.reset(); hitScan = hitPeak = 0.0f; wander[0] = 0.0f; wander[1] = 1.7f;
         std::fill (waiting.begin(), waiting.end(), Waiting {});
         for (auto& a : alignLine) std::fill (a.begin(), a.end(), 0.0f);      // A3
         std::fill (drain, drain + kNumChannels, 0);
@@ -601,22 +601,24 @@ private:
 
     /** RADIO, with the TUNE "detune" ring modulator. While the receiver is fetching a station, synthesized static takes the
         broadcast's place HERE, at the radio input, so it is detuned, patched and resonated like one. (Nothing is added when
-        there is no static, so STATIC at 0 leaves every sample as it was.) And its control (PRD P0-04): slow level and activity */
-    void radioNode (Frame& f, float inL, float inR) noexcept
+        there is no static, so STATIC at 0 leaves every sample as it was.) And its control (PRD P0-04): slow level and activity.
+        It writes only its outputs, never the frame: the voice's excitation is VOICE IN's (RT-25, A48) */
+    void radioNode (float inL, float inR) noexcept
     {
-        f.xl = sanitize (inL); f.xr = sanitize (inR);
+        float l = sanitize (inL), r = sanitize (inR);
         if (staticGain > 1.0e-6f || staticT > 0.0f)
         {
             const float hiss = staticGain * tunerStatic.next();
-            f.xl += hiss; f.xr += hiss;
+            l += hiss; r += hiss;
         }
         ringPhase += 2.0f * kPi * (20.0f + 380.0f * detune * detune) / (float) fs;
         if (ringPhase > 2.0f * kPi) ringPhase -= 2.0f * kPi;
         const float ring = (1.0f - detune + detune * std::cos (ringPhase)) * (1.0f - 0.4f * detune);
-        f.xl *= ring; f.xr *= ring;
-        const float mag = 0.5f * std::abs (f.xl + f.xr);
+        l *= ring; r *= ring;
+        const float mag = 0.5f * std::abs (l + r);
         rFast += (mag > rFast ? aFast : aFastRel) * (mag - rFast);
         rSlow += aSlow * (mag - rSlow);
+        put (kRadioAudioOut, l, r);
     }
     void localNode (Frame& f, float in) noexcept { f.loc = sanitize (in); }
     /** The cables into resonator.audio_in, each cross-faded (A2), so plugging and pulling one never clicks. RADIO and LOCAL
@@ -862,7 +864,7 @@ private:
     {
         switch (step)
         {
-            case kStepRadio:        radioNode (f, inL, inR); put (kRadioAudioOut, f.xl, f.xr); break;
+            case kStepRadio:        radioNode (inL, inR); break;
             case kStepLocal:        localNode (f, loc); put (kLocalAudioOut, f.loc, f.loc); break;
             case kStepMic:          put (kRoomAudioOut, micL_, micR_); break;      // A18: only while MIC is on; nothing is normalled from it
             case kStepVoiceIn:      voiceIn (f); wire.inL = f.xl; wire.inR = f.xr; break;
@@ -1062,22 +1064,18 @@ private:
         ringsP.strum = c.strum == 1 || c.strum == 2 ? c.strum : 0;
     }
 
-    /** A hit in STRIKE is a rise of its source through 0.35 after it has been below 0.2, at least 80 ms after the one before. Upstream's pluck has one
+    /** A hit in STRIKE is a trigger (TriggerDetector): a rise of its source through 0.35 after it has been below 0.2, at least 80 ms after the one before. Upstream's pluck has one
         strength, so for it (kind 1, as auditioned) the signal after DEPTH must rise so and COUPLE is on or off. The other is as strong as the peak of
         the hit's first 4 ms, times DEPTH, times COUPLE. A negative DEPTH ducks and never plucks. */
     void hit (float depth, float source, int kind) noexcept
     {
         const float signal = kind == 2 ? source : depth * source, step = (float) kControlInterval / (float) fs;
-        hitSince += step;
         if (hitScan > 0.0f)
         {
             hitPeak = std::max (hitPeak, signal);
             if ((hitScan -= step) <= 0.0f && kind == 2 && depth > 0.0f && pt[kCouple] >= 0.01f) { ringsP.velocity = std::min (1.0f, pt[kCouple] * depth * hitPeak); ++ringsP.hits; }
         }
-        if (signal < 0.2f) hitArmed = true;
-        if (! hitArmed || signal < 0.35f || hitSince < 0.08f || (kind != 2 && pt[kCouple] < 0.01f)) return;
-        hitArmed = false;
-        hitSince = 0.0f;
+        if (! strikeHits.process (signal, step, ! (kind != 2 && pt[kCouple] < 0.01f))) return;
         if (kind == 1) ++ringsP.hits;
         if (kind == 2) { hitScan = 0.004f; hitPeak = signal; }
     }
@@ -1365,8 +1363,8 @@ private:
     Dissolve dissolve, after;
     Dissolve::Params dissolveP, dissolveNow;
     bool dissolveHeard = false, dissolveRunning = false, afterHeard = false, afterRunning = false;
-    float hitSince = 1.0f, hitScan = 0.0f, hitPeak = 0.0f, wander[2] = { 0.0f, 1.7f };
-    bool hitArmed = true;
+    float hitScan = 0.0f, hitPeak = 0.0f, wander[2] = { 0.0f, 1.7f };
+    TriggerDetector strikeHits;      // STRIKE's hits
     RingsPath rings;
     RingsPath::Params ringsP;
     RoomSection roomSection;      // ROOM (docs/p1/ROOM.md)
