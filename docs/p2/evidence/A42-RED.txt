@@ -1,0 +1,43 @@
+# A42's tests on e4ae849's engine with the API stubs only (Graph::setNormal stored, Controls::koruptVoice unused): RED.
+# build/wildband_routing_tests --a42, 2026-12-07T18:03Z
+P2's routing, docs/p2/ROUTING.md
+RT-18 KORUPT: its switch a bypass, IN VOICE its place in the voice, a cable never turning it on (A42, S1)
+  FAIL  RT-18a KORUPT off, the radio (left != right) cabled into it: MIXED is its input on both sides, sample for sample, VINTAGE off (48000 and 48000 samples differ)
+  FAIL  RT-18a  and SQUARE, OSC, SUB, LOCK, TRACKING and GLITCH exact zeros, KORUPT's DSP never running, VINTAGE off
+  FAIL  RT-18a KORUPT off, the radio (left != right) cabled into it: MIXED is its input on both sides, sample for sample, VINTAGE on (48000 and 48000 samples differ)
+  FAIL  RT-18a  and SQUARE, OSC, SUB, LOCK, TRACKING and GLITCH exact zeros, KORUPT's DSP never running, VINTAGE on
+  FAIL  RT-18b the owner's first case: LOOP OUT into KORUPT IN, KORUPT off and in the voice: the resonator's input is LOOP's output, sample for sample (48000 samples differ)
+  FAIL  RT-18c the owner's second case: MIXED into IN 1, KORUPT off: channel 1 hears KORUPT's input, unprocessed (48000 samples differ)
+  FAIL  RT-18e IN VOICE off: the master is the instrument without KORUPT, on or off (47976 samples differ)
+  pass  RT-18f KORUPT switched on and off in the voice, 1 kHz at 0.5: RT-08's bounds (on: step 0.1302 against 0.1487 (0.88 x), envelope -0.21 dB; off: step 0.1035 against 0.1371 (0.76 x), envelope -1.90 dB)
+  pass  RT-18f KORUPT switched on and off by cable (out of the voice), 1 kHz at 0.5: RT-08's bounds (on: step 0.0525 against 0.0555 (0.95 x), envelope -0.83 dB; off: step 0.0454 against 0.0555 (0.82 x), envelope -0.07 dB)
+  pass  RT-18g PANIC in a bypass patch (the radio through KORUPT, off, into channel 2): sound before; exact silence at the master and every audio output from 25 ms after it
+RT-19 the resonator alone, and the names of the voice and the resonator (A42, S2)
+  pass  RT-19a RESONATOR IN from LOCAL: it hears LOCAL exactly, and sounds
+  pass  RT-19a  ODD, EVEN and OUT the same samples with KORUPT on, LOOP capturing in the voice, DISSOLVE in each place, ROOM on (7 of 7)
+  pass  RT-19b every port ID as at 4c68d34, in its place
+  FAIL  RT-19b the patch field names VOICE IN, VOICE OUT, and RESONATOR's IN, ODD, EVEN and OUT (now RESONATOR, RINGS)
+RT-20 normals, connected or disconnected by their gesture, and saved (A42, S3)
+  FAIL  RT-20a the owner's case: LOCAL into IN 1, VOICE OUT into IN 2, channel 1's normal disconnected, LOCAL's cable pulled: from 30 ms after, the master is the voice once (22560 samples differ)
+  FAIL  RT-20b channel 1's normal disconnected, nothing else patched: the master is exact silence, the voice playing
+  pass  RT-20b  and a cable into IN 1 is heard, as with the normal connected
+  pass  RT-20c fan-out: VOICE OUT into IN 2, channel 1's normal connected: channels 1 and 2 hear the same samples
+  FAIL  RT-20d each normalled input, its normal disconnected: exact zeros with no cable, LOCAL exactly with one (0 and 8 of 8 loop.audio_in (not silent) korupt.audio_in (not silent) dissolve.audio_in (not silent) rings.audio_in (not silent) space.filter_in (not silent) space.delay_in (not silent) space.reverb_in (not silent) mixer.in_1 (not silent))
+  FAIL  RT-20e channel 1's and DELAY's normals disconnected, saved and loaded (with and without depths): the same normals, the same cables, the same text again (radio.audio_out|resonator.audio_in;local.audio_out|mixer.in_2)
+  pass  RT-20e  a patch saved before (the default) loads with every normal connected; `off|` on an input with no normal, or on no port, is ignored; no port is named `off` (older builds drop it)
+  FAIL  RT-20f channel 1's normal disconnected and reconnected live, 1 kHz at 0.5: silent between, RT-08's bounds (step 0.0104 against 0.0105 (1.00 x), envelope -0.03 dB; step 0.0105 against 0.0106 (1.00 x), envelope -0.04 dB)
+  FAIL  RT-20g PANIC with channel 1's normal disconnected and LOCAL into IN 2: from 50 ms after it, the master is LOCAL's channel alone, as without PANIC (15600 samples differ)
+  pass  RT-20h DELAY's normal: disconnected, off; reconnected with DELAY into FILTER by cable, suspended (it would close a loop); the cable gone, back
+RT-21 LOOP's jack and IN VOICE (A42, S4)
+  pass  RT-21 loop.audio_out the same samples with IN VOICE on and off, LOOP capturing and playing
+  FAIL  RT-21 LOOP into channel 2, channel 1's normal disconnected: the master the same samples with IN VOICE on and off (23976 samples differ)
+RT-22 the mixer's staging: the same source the same in each channel, the voice by normal and by cable (A42, S5)
+  pass  RT-22a LOCAL into each of the four inputs alone, at the same LEVEL, PAN and MUTE: the same samples (4 of 4)
+  pass  RT-22b the voice into IN 1 by normal and by cable: the same samples, from the first
+  pass  RT-22c the voice swapped from its normal to a cable into IN 1 and back, live: RT-08's bounds (step 0.0104 against 0.0105 (1.00 x), envelope -0.03 dB; step 0.0105 against 0.0106 (1.00 x), envelope -0.04 dB); RD10's dip, the smallest 10 ms RMS against the steady: -5.2 dB (reported)
+RT-23 MIX OUT: the mixer's sum before the master (A42, S6)
+  pass  RT-23a LOCAL into channel 2 alone, LEVEL 0.50: MIX OUT is LOCAL `late` samples late, exactly; the master the ceiling of 2 LEVEL^2 MIX OUT (0 and 0 samples differ)
+  pass  RT-23a LOCAL into channel 2 alone, LEVEL 0.62: MIX OUT is LOCAL `late` samples late, exactly; the master the ceiling of 2 LEVEL^2 MIX OUT (0 and 0 samples differ)
+  pass  RT-23b MIX OUT refused into the mixer's own inputs; into LOOP's input accepted, read a sample late; into KORUPT's accepted, KORUPT's place suspended while it closes a loop (refused, 2 late, 2 suspended)
+  pass  RT-23c PANIC with MIX OUT into LOOP and LOOP into channel 2, LOOP playing: exact silence at the master and every audio output from 25 ms after it
+33 checks, 15 failed

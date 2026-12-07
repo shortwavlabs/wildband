@@ -316,6 +316,7 @@ struct Controls
     // configuration, the five knobs are controls. The original (as written) is an audition comparison, never saved (KR-08)
     int korupt = 0;        // 1 = KORUPT on; anything else, off: the engine's output is then exactly as without KORUPT (KR-01)
     int mic = 0;           // MIC's audio input (docs/p2/ROUTING.md, A18): 1 = on, while the shell hands the engine a stream; anything else, off. Never saved
+    int koruptVoice = 1;   // KORUPT's IN VOICE (docs/p2/ROUTING.md, section 12, S1): 0 = out of the voice; anything else, its MIXED in the voice
     int loopVoice = 1;     // LOOP's IN VOICE (docs/p2/ROUTING.md, section 3): 0 = its playback only at loop.audio_out; anything else, in the voice
     std::array<float, kNumKoruptParams> kp = koruptDefaults();
     std::array<int, kNumKoruptChoices> kc {};      // each within koruptChoiceCounts; anything else counts as 0

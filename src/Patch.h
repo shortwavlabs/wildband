@@ -146,6 +146,14 @@ inline int findPort (const char* id) noexcept
     return -1;
 }
 
+/** The audio inputs that have a normal (section 3, RD6): the voice's modules' and the mixer's first (A42, S3) */
+constexpr bool normalled (int input) noexcept
+{
+    return input == kLoopAudioIn || input == kKoruptAudioIn || input == kDissolveAudioIn || input == kRingsAudioIn || input == kFilterAudioIn
+        || input == kDelayAudioIn || input == kReverbAudioIn || input == kMixerIn1;
+}
+static_assert (kNumInputs <= 32);
+
 // TALORA's ConnectError names; Reserved is absent (there are no reserved ports). WILDBAND's own, appended so the shared
 // values keep their numbers: NoDepth, a depth given for a cable that cannot have one; Cycle, a cable that would close a
 // loop anywhere but through LOOP's input (RD8, A1).
@@ -244,6 +252,20 @@ public:
             if (conns[i].from == from && conns[i].to == to) { conns[i] = conns[--count]; return ConnectError::None; }
         return ConnectError::NotConnected;
     }
+    /** S3 (docs/p2/ROUTING.md, section 12, A42): an input's normal, connected (as in the default patch) or disconnected by
+        its gesture. Only an audio input with a normal has one to disconnect: setNormal refuses any other. */
+    bool normalConnected (int input) const noexcept
+    {
+        const int i = input - kFirstInput;
+        return i < 0 || i >= kNumInputs || ((normalsOff >> i) & 1u) == 0;
+    }
+    bool setNormal (int input, bool connected) noexcept
+    {
+        if (! normalled (input)) return false;
+        const uint32_t bit = 1u << (input - kFirstInput);
+        normalsOff = connected ? normalsOff & ~bit : normalsOff | bit;
+        return true;
+    }
     void clear() noexcept { count = 0; }
     int size() const noexcept { return count; }
     const Connection& operator[] (int i) const noexcept { return conns[i]; }
@@ -282,6 +304,7 @@ public:
 private:
     Connection conns[kMaxConnections];
     int count = 0;
+    uint32_t normalsOff = 0;      // one bit per input (index from kFirstInput): its normal disconnected
 };
 
 /** The plan's steps: each processor, and the voice's own stages between them (docs/p2/ROUTING.md, section 2), in the
