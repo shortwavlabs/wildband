@@ -366,3 +366,17 @@ These are registered before the code. Each case the owner reported is reproduced
    - If any differ, a fresh set is registered before anything runs, and RT-07 is qualified again. Carrying its qualification over is the owner's to accept.
 4. Candidate three is sealed (standalone, AU and VST3, in `auditions/p2-routing-3`) and its regression run. Then A38's held-out set is run once, from its binary.
 5. UI-08 and UI-09 need the owner's hands-off window. They are asked for once, and they do not hold up the engine's work.
+
+### 12.5 Development evidence (2026-12-07, before sealing)
+
+- **Built** one finding per commit after the RED tests (`e466d39`): S3's model (`5fa969b`), S2's names (`a5668e3`), S1's bypass and IN VOICE (`a554601`), S3's patch field (`16a6c59`). Then the shells' checks: RT-15 and RT-20e hosted (`08da281`), A43 (`2e24409`), UI-09 (`6fc46f8`, not run), and RT-22(d)'s report.
+- **A42's tests** (`--a42`): 34 checks, 0 failed: RT-18 to RT-23, the RED set now passing. RT-01's oracle unchanged and passing: off, the bypass keeps P1's arithmetic in the voice, and a cable at KORUPT's full enable uses the same form, so RT-08's replays stay exact.
+- **Setups that changed with S1** (assertions unchanged, listed in `a554601`): A9's four KORUPT checks and A31's "out of it" pair now set KORUPT on and out of the voice, which is what off meant before; DP-3, DP-4, DP-7, DP-8 and DP-12 say `korupt=1 korupt.voice=0`.
+- **RT-08, development only:** `--rt08-dev` 267 checks and `--spent` 375 checks, 0 failed, at `16a6c59` ([RT-08-A42-DEV.txt](evidence/RT-08-A42-DEV.txt), [RT-08-A42-SPENT.txt](evidence/RT-08-A42-SPENT.txt)). A41's were 233 and 341: the 34 more in each are A42's tests, which these modes also run. RT-08a's sets with KORUPT off have 4 to 6 more measures each that are not vacuous, because off is now a bypass (MIXED its input at unity), no longer silent. A38's fixtures were not run.
+- **RT-07:** the 48 held-out lines `--spent` gives are byte for byte the second candidate's ([RT-08-QUALIFY-2.txt](evidence/RT-08-QUALIFY-2.txt)). No fresh set is needed. Carrying RT-07's qualification over to candidate three rests on this identity, and is the owner's to accept (§12.4).
+- **RT-22(d), reported** (the radio fixture and LOCAL at the defaults; each output alone into IN 1, against the voice by its normal, −25.9 dBFS RMS). RT-22(a) and (b) show the four inputs and the normal at unity, so each difference is the source's own level:
+  - RADIO +4.0 dB (the radio as received; the voice is the resonator's response to it, mixed with it); LOCAL −10.3 dB (its own level, F17); MIC silent (no shell turns it on).
+  - KORUPT on, out of the voice: MIXED +1.5 dB, SQUARE, OSC and SUB +1.9 dB each, after the −18 dB trim (A31, provisional).
+  - The RESONATOR's jacks, its own output × 0.5, the wet alone: OUT +1.7 dB, ODD +4.6 dB, EVEN −19.0 dB. The voice mixes the wet at MIX with the dry excitation, at its own gains (`voiceOut`). EVEN's level is not attributed further here.
+  - At their defaults, on what their normals bring: LOOP +1.0 dB (capturing, then playing), DISSOLVE −3.8 dB, ROOM's FILTER +1.7, DELAY +2.1 and REVERB +0.4 dB.
+- **Not yet run:** UI-08 and UI-09 (the owner's hands-off window). The shells' checks, all suites and the older candidates' compatibility run from candidate three in its regression.

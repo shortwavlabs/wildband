@@ -2726,6 +2726,30 @@ static void mixerStaging()
         check (ok, "RT-22c the voice swapped from its normal to a cable into IN 1 and back, live: RT-08's bounds (" + a + "; " + b + "); RD10's dip, the smallest 10 ms RMS against the steady: "
                + decimals (20.0 * std::log10 ((dip + 1e-12) / (steady + 1e-12)), 1) + " dB (reported)");
     }
+    {   // RT-22d, reported: each audio output alone into IN 1 (its cable replaces the voice there), with the radio fixture and LOCAL
+        // at the defaults, against the voice by its normal. RT-22a and b show the four inputs and the normal at unity, so each
+        // difference is the source's own level; where it is known why, it is said
+        const auto rms = [] (const Took& t) { double q = 0; for (size_t i = 0; i < t.l.size(); ++i) q += (double) t.l[i] * t.l[i] + (double) t.r[i] * t.r[i]; return std::sqrt (q / (2.0 * (double) t.l.size() + 1e-12)); };
+        const double voice = rms (byNormal);
+        std::printf ("  report  RT-22d the voice by its normal into IN 1: %.1f dBFS RMS (the reference). Each output alone into IN 1, against it:\n", 20.0 * std::log10 (voice + 1e-12));
+        for (int out = 0; out < kFirstInput; ++out)
+        {
+            if (ports[out].type != PortType::Audio || ports[out].module == kModMixer || out == kResAudioOut) continue;
+            Rig s = rig (withCables (noControl(), { { out, kMixerIn1 } }));
+            const bool korupt = ports[out].module == kModKorupt;
+            if (korupt) s.set = [] (Controls& c) { c.korupt = 1; c.koruptVoice = 0; };      // on, out of the voice, as the demo patches
+            if (out == kLoopAudioOut) s.presses = true;                                     // LOOP captures, then plays
+            const double level = rms (take (s));
+            const char* why = korupt ? "KORUPT on, out of the voice: its patch outputs' trim, -18 dB (A31, provisional), and its processing"
+                            : ports[out].module == kModRings ? "the resonator's own output x 0.5, its wet alone; the voice mixes the wet at MIX with the dry excitation, at its own gains (F17)"
+                            : out == kLocalAudioOut ? "LOCAL at its own level (F17)"
+                            : ports[out].module == kModRadio ? "the radio as received; the voice is the resonator's response to it, mixed with it"
+                            : ports[out].module == kModRoom ? "MIC (room.*): no shell turns it on here"
+                            : "the module at its defaults, on what its normal brings";
+            if (level < 1.0e-7) std::printf ("  report  RT-22d   %-24s silent: %s\n", ports[out].id, why);
+            else std::printf ("  report  RT-22d   %-24s %+6.1f dB: %s\n", ports[out].id, 20.0 * std::log10 (level / (voice + 1e-12)), why);
+        }
+    }
 }
 
 static void mixOut()
