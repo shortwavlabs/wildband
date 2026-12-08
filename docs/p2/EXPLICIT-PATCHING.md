@@ -234,6 +234,15 @@ The owner's words: "Stage 1 accepted. Proceed with the revised Stage 2 architect
   - Rendered here for 3 s at 48 kHz, with the test input in the radio's place, each plays exact zeros. In the same instance, "WILDBAND" plays with a peak of 0.195.
   - Silence was measured only there: not with LOOP, KORUPT or the resonator played, and not in the standalone.
 
+**The owner's decision (2026-12-08, A52; [ROUTING.md](ROUTING.md) §16.5):**
+- These limitations are accepted. Older sealed development builds cannot be fully backward compatible with the explicit architecture, and no sealed build is modified.
+- **Keep your original current-format project** before opening it and re-saving it in an older development build. The re-save cannot carry the explicit patch back.
+- **Three outcomes are kept apart:**
+  - **an empty patch:** Clear, no cable;
+  - **a reconstructed patch:** cables nobody made, from a re-save in an older build, read back here;
+  - **a patch that rendered silence:** silent under the conditions measured, and no others.
+- A bounded investigation of a more reliable silent fallback runs at the RT-41 checkpoint (§16.5's cap and stopping condition). It may not add a heuristic that could misread a legitimate historical state.
+
 **Known limits:**
 - The fingerprint ignores `off|` entries. A build that kept `explicitPatch` and only reconnected a normal would therefore not be detected, and the explicit patch would be restored over that change. This is hypothetical for the tested builds, none of which keeps the attribute. The engine's test of this case simulates such a build.
 - Until step 2c, the patch bay shows an explicit patch as its silent form.

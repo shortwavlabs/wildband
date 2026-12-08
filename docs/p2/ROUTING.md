@@ -276,6 +276,7 @@ No paid service and nothing installed. **Stopping points:**
 | A49 | A48, §15.3; D3, D5, D6; ARCHITECTURE-AUDIT.md §5 and §8; RT-01, RT-19b, A47 (the owner's clarification, 2026-12-07; a plan, nothing built) | **Every connection a cable: [EXPLICIT-PATCHING.md](EXPLICIT-PATCHING.md).** The owner's words: "Think of WILDBAND as a preconfigured Eurorack system with a curated collection of modules already installed." "There should be no underlying normalled wiring between modules." "Removing a cable disconnects the signal. It must never restore an implicit connection." "Do not introduce a new system of normals to replace the existing hardcoded paths." **Revised:**<br>• A48's Stage 2 (§15.3) and the audit's factory-patch sketch (its §5) are withdrawn.<br>• The nine normals, the places, IN VOICE and S3's normal gestures are to be removed; DISSOLVE's place selector is removed or becomes an explicit switching node (Q2).<br>• VOICE's functions are assigned to cables, to modules' own DSP, or to two new utility nodes, VOICE WET and VOICE BLEND (that document's §1).<br>• D6's EMPTY PATCH becomes three configurations: Clear all cables, New patch and Factory patches. **Stage 1 (§15.2) is unaffected.** **Waiting for the owner:**<br>• the plan and its schedule, 5 to 6.5 working days against Option 2's 2 to 4, reported before the refactor expands;<br>• its eleven questions (that document's §8), among them DISSOLVE's placement, RT-19b (R3), A47's H1 to H3, and rollback. |
 | A50 | A49, [EXPLICIT-PATCHING.md](EXPLICIT-PATCHING.md) §8 and §9; RT-01, RT-10, A47 (the owner's decisions, 2026-12-07) | **Stage 1 accepted; Stage 2 approved: EXPLICIT-PATCHING.md §9.** The owner's words: "Stage 1 accepted. Proceed with the revised Stage 2 architecture and approve the proposed 5–6.5 working-day estimate." "Every inter-module signal path must be represented by an explicit patch cable. No normals, hidden voice paths or fallback routing." **Recorded:**<br>• Q1 to Q10 as recommended.<br>• DISSOLVE A and B keep independent DSP state; their shared panel controls are documented as intentional macro mappings.<br>• The New patch's provisional source is LOCAL, since RADIO needs RECEIVE.<br>• Clear all cables gives exact silence at the master.<br>• Loading a patch never authorizes the network or the microphone.<br>• **Q11 is revised:** no silent replacement by the default instrument; a disconnected, silent legacy fallback is investigated; the original patch is preserved; the limitations are documented; and normals are not brought back.<br>• The qualification list is extended. Evidence comes before any R3 re-baseline, and A47's affected cases are re-registered before they are consumed. |
 | A51 | A50, §16; [EXPLICIT-PATCHING.md](EXPLICIT-PATCHING.md) §1, §6 and §10; RT-01, RT-07, RT-10, RT-18 to RT-24, RT-26, DP-10, A2, UI-09, UI-10, A47 (registered before the code) | **Stage 2's requirements and tests: §16.** **Measured first:** the forms grid (rows 1, 3, 4 and 9 exact; rows 2 and 6 one ULP at peak), and RT-01's renders kept as samples with 54 the oracle lacks. **Registered:** RT-28 to RT-41, RT-26's end-to-end proof, RT-08 on the new inputs and UI-11. **The alignment rule** (RT-38): RINGS, VOICE WET and VOICE BLEND align; the waits stay where `voiceWait` puts them today, before ROOM. **The existing criteria's disposition** (§16.2): each stands, is restated by migration or by the owner's approved words, or is withdrawn with the normals, citing them. RT-10's restatement and the re-registration of A47's H1 to H6 are the owner's (R3). **RT-01 and LI-01 are red by design** in the cases §16.2 names, and measured by §16.3's fixed classes before any re-baseline is proposed. |
+| A52 | A43, A51, §16.1, §16.2; RT-10, RT-30, PU-08 ([PLUGIN-UI.md](../p1/PLUGIN-UI.md)), LP-13 ([LOOP.md](../p1/LOOP.md)), UI-11; EXPLICIT-PATCHING.md §9.3 (the owner's decisions after step 2b, 2026-12-08; registered before any assertion changes) | **§16.5.** **RT-30 revised (R3):** restoring a state never authorizes or turns on RECEIVE or MIC, and the stricter rule that a restore turns RECEIVE off stands. **RT-10 revised (R3)** into five obligations, A to E, and **RT-42** added: the precedence between the two representations. **PU-08 and LP-13:** the 2048-byte bound, which no document registers, gives way to direct checks of the property and to a structural bound. This also revises A43's "Unchanged" clause. **Q11:** the limitations are accepted and documented, and a bounded investigation is registered with its cap and stopping condition. **UI-11** is restated from the owner's list for step 2c. The earlier rows and their failing lines stay on record. |
 
 ## 12. The routing's semantics after the owner's audition of `4c68d34` (2026-12-07; registered before the code, A42)
 
@@ -600,7 +601,7 @@ Registered before the code. Each fails at `c223746`: what it checks does not exi
 |---|---|---|
 | RT-28 | **No hidden paths.** Every inter-module signal is a cable: no normal, place, IN VOICE, VOICE IN or fallback. Removing a cable never restores another path. | **Structural, by the build:** `read` takes no normal; the engine's normal sources and the frame fields one step writes for another are removed; `normalOf` is gone.<br>**At run time,** every source sounding (the radio fixture, LOCAL, the microphone's audio, LOOP playing), at 44.1, 48 and 96 kHz: every input with no cable hears exact zeros (the probe). A cable pulled: from the end of RD10's 5 ms fade, the input hears exact zeros, or exactly its other cables. |
 | RT-29 | **Clear all cables is silent.** | Clear, with every source sounding and LOOP holding a loop: the master and every processor's audio output exact zeros for 2 s, at the three rates. (The sources' own outputs, RADIO's, LOCAL's, MIC's and LOOP's, carry their signals: corrected before the code, A51.) PANIC, the ceiling and RECEIVE's authorization unchanged. |
-| RT-30 | **Loading authorizes nothing.** | Clear, New, "WILDBAND", every demo patch and a saved state, each loaded with RECEIVE unauthorized and MIC off, and again with both on: both stay as they were. |
+| RT-30 | **Loading authorizes nothing.** *(Revised by A52: §16.5. This text, and its red line at `495262d`, stay on record.)* | Clear, New, "WILDBAND", every demo patch and a saved state, each loaded with RECEIVE unauthorized and MIC off, and again with both on: both stay as they were. |
 | RT-31 | **The New patch sounds** (provisional, LOCAL-based, EXPLICIT-PATCHING.md §9.2). | Its cables are exactly §9.2's six. RECEIVE unauthorized, MIC off, LOCAL playing: the master's RMS over each 100 ms from 100 ms to 2 s above −60 dBFS; finite; never above the ceiling. |
 | RT-32 | **"WILDBAND", the reconstruction, against RT-01's oracle (D7).** The default patch's meaning as cables (EXPLICIT-PATCHING.md §4), built by the migration of RT-41. | RT-01's twelve configurations at the three rates, each switch made as its cables or bypass, against A51's samples. **Exact** where §10 of the plan predicts it: no control cable, the microphone moving, and tuner static with PANIC. **Elsewhere** (LOOP playing, ROOM on, the swap, `kMoves`): kept red with the oracle, and measured by §16.3. |
 | RT-33 | **Independent module routing.** A module's output depends only on its own inputs, controls and state. A module runs only where a cable hears it (D3). | Each processor (LOOP, KORUPT, DISSOLVE A and B, the resonator, REFERENCE, FILTER, DELAY, REVERB, VOICE WET, VOICE BLEND) cabled alone, LOCAL in and its output into channel 2: the master the same, sample for sample, alone and with every other module cabled elsewhere to other signals. With nothing cabled into a module or from it, its DSP does not run. |
@@ -614,7 +615,7 @@ Registered before the code. Each fails at `c223746`: what it checks does not exi
 | RT-41 | **Migration and rollback** (EXPLICIT-PATCHING.md §5, §9.3). | **Old to new:** a `p1-loop` state, an A42-era state with `off\|` normals, an A45 state with MASTER IN, and the 14 demo patches each become the explicit patch they meant. Rendered, each against A51's samples, as RT-32 judges.<br>**New to new:** saved and restored in both shells, exactly.<br>**Rollback:** each sealed build (`auditions/`, read only) opening new-format states. Pass: none plays the default instrument for a patch the old format cannot express; the new-format patch survives where the build keeps unknown attributes; what each build does, and what re-saving there loses, is documented. A build that cannot be kept from the default instrument is reported to the owner, not passed. |
 | RT-26 | **(Its end-to-end proof, deferred by A48, is due:** the new inputs take the count to 33, so index 32 exists.) | A cable into the input at index 32: accepted, in the plan, heard (the probe); RT-25's orders over it. |
 | RT-08 | (Development, its criteria unchanged.) | The new inputs (DISSOLVE B, REFERENCE, VOICE WET's two, VOICE BLEND's WET): plugged, pulled and moved live, with the 1 kHz sine and the radio fixture. |
-| UI-11 | **The patch field** (UI-08's harness, by mouse in the owner's hands-off window; headless in `wildband_settings_check`). | The new modules and sockets drawn and named; no dashed normal anywhere; Clear, New and "WILDBAND" as commands; each followed by the engine's plan. |
+| UI-11 | **The patch field** (UI-08's harness, by mouse in the owner's hands-off window; headless in `wildband_settings_check`). *(Restated by A52: §16.5.)* | The new modules and sockets drawn and named; no dashed normal anywhere; Clear, New and "WILDBAND" as commands; each followed by the engine's plan. |
 
 ### 16.2 What happens to the existing criteria
 
@@ -631,7 +632,7 @@ Criteria written in terms this architecture removes are listed here, before the 
 | DP-10 ("no cable, the P1 instrument") | **Withdrawn:** no cable is now silence (RT-29). The P1 instrument is "WILDBAND" (RT-32). |
 | A2 (the 30 ms crossfade at `resonator.audio_in`) | **Withdrawn with VOICE IN.** A swap is cable moves on RD10's 5 ms (Q7). Its digests are measured under RT-32. |
 | RT-07 | **Stands,** but for the suspended place, which goes with the places. Carried over the new graph by RT-36. |
-| RT-10 | **Restated by the owner's Q11 words:** a P2 state of this architecture opened in an older build no longer "plays the P1 instrument" where the old format cannot express it. The wording comes with RT-41's investigation, for the owner (R3). |
+| RT-10 | **Restated by the owner's Q11 words:** a P2 state of this architecture opened in an older build no longer "plays the P1 instrument" where the old format cannot express it. The wording comes with RT-41's investigation, for the owner (R3). *(Revised by A52 into obligations A to E: §16.5. RT-10's earlier evidence stands for the earlier candidates.)* |
 | RT-18 | (a), (c), (f), (g) and (h) **stand** in cable terms. (b) **restated by migration.** (d) **restated by Q5:** without A31's trim. (e) IN VOICE **withdrawn.** |
 | RT-19 | (a) **restated:** DISSOLVE cabled in each of its old places. (b) **restated by Q9:** every ID kept; the field's names follow the new modules (UI-11). |
 | RT-20 (normals) | **Withdrawn.** (c) fan-out → RT-34; (d) exact zeros → RT-28; (e) older builds → RT-41; (f) live → RT-08; (g) PANIC → RT-40; (h) a suspended normal has no successor. |
@@ -669,3 +670,95 @@ The classes describe; they decide nothing. The re-baseline is the owner's (R3).
 5. Migration, rollback (RT-41's investigation) and the three configurations.
 6. The patch field (UI-11).
 7. D7's measures (§16.3), the development evidence, the draft PR.
+
+### 16.5 The owner's decisions after step 2b (2026-12-08; registered before any assertion changes, A52)
+
+The owner reviewed step 2b's report and its correction (`b828635`). Their decisions are recorded here before any check changes.
+- **What stays on record:** the earlier rows above, and the failing lines at `495262d` ([A51-2b-GREEN.txt](evidence/A51-2b-GREEN.txt)) with their rationale. RT-30 failed with RECEIVE and MIC on; PU-08 measured 2726 bytes and LP-13 2680, each against 2048.
+- **What is not changed:** nothing here applies retroactively to an earlier candidate.
+
+#### RT-30, revised (R3)
+
+**The owner's words:** "restoring a saved state must never authorize or activate RECEIVE or MIC." "Preserve the existing stricter rule that restoring saved state disables RECEIVE. Preserve MIC's existing authorization and lifecycle contract."
+
+| ID | Requirement | Test |
+|---|---|---|
+| RT-30 | **Loading authorizes nothing.** No saved state, preset, factory patch or migration starts external streaming or microphone capture without the user's explicit authorization. | **(a)** Each of these is loaded with RECEIVE unauthorized and MIC off: Clear, New, "WILDBAND", every demo patch, a saved state, and a legacy-format state (no `explicitPatch`, read by migration). Both stay off, and the radio is never asked: its connection count is unchanged, as in PU-07.<br>**(b)** The same loads again with both on. A factory or demo patch leaves both as they were. A saved or legacy-format state turns RECEIVE off, as [PLUGIN-RECEIVE.md](../p1/PLUGIN-RECEIVE.md)'s revocation rule requires, and leaves MIC to its own contract. In the plug-in, which has no microphone, MIC is unchanged. Nothing loaded turns either on.<br>**The standalone's MIC** is checked in the owner's hands-off window (`wildband_settings_check`), and is not claimed by the in-process check. |
+
+#### RT-10, revised (R3), and RT-42
+
+**The owner's words:** "Approve an R3 revision separating the following compatibility obligations." RT-10's earlier evidence stands for the earlier candidates.
+
+| | Obligation | Tests |
+|---|---|---|
+| A | **Current to current:** the explicit patch, the supported persistent settings and the host parameters are restored exactly. Runtime state that is deliberately not saved is excluded (RECEIVE, LOOP's audio). | RT-41 new to new (the engine); the plug-in's round trips (the state check); PU-08's largest configurations; the standalone's round trip (`wildband_settings_check`, in the window). |
+| B | **Legacy to current:** supported legacy configurations are translated faithfully into explicit cables, with no hidden runtime normal. Musical equivalence is qualified by D7, and the differences are recorded. | RT-41 old to new, rendered against A51's samples as RT-32 judges, with differences measured by §16.3. A migration that cannot keep a cable (a full graph at `kMaxConnections`, a loop) reports it in `dropped`. That count is recorded as a B finding. |
+| C | **Current to legacy, representable:** an older build restores the equivalent legacy form, within what that build supports. **"Representable" means held in its older form:** a patch loaded from a legacy form ("WILDBAND", a demo patch, a legacy state) and not edited since. After step 2c, any edit in the patch field makes the patch explicit, even one the older format could express, because no explicit-to-legacy inverse exists. None is built. | RT-41's rollback: patches held in their older form, played by the builds that keep a patch. |
+| D | **Current to legacy, not representable:** a best-effort silent fallback that older builds can read. Exact silence is claimed only for the builds, patches and conditions measured. | RT-41's rollback ([A51-RT41-rollback-2.txt](evidence/A51-RT41-rollback-2.txt): 9 builds, VST3 and AudioUnit, 3 s at 48 kHz with the test input), plus the conditions Q11's investigation adds. |
+| E | **Documented limitations:** builds that keep no patch, and re-saves in older builds that drop the explicit patch. | EXPLICIT-PATCHING.md §9.3. |
+
+| ID | Requirement | Test |
+|---|---|---|
+| RT-42 | **The two representations' precedence.** | In the routing tests (`restorePatch`) and the state check (the plug-in):<br>**(a)** The older form unchanged: the explicit patch is restored exactly.<br>**(b)** A meaningful edit to the older form wins, and the older form is restored as edited. An edit is a cable added, removed or moved, a depth, or one of the four switches. No tested sealed build reaches this case, because none keeps `explicitPatch`. It is simulated only.<br>**(c)** Differences of serialization or order alone keep the explicit patch: cables in another order, depths in another notation, `off\|` entries dropped.<br>**(d)** Empty, malformed and unsupported representations give the same result every time and never crash:<br>• `explicitPatch` empty, or not reading (a missing setting, a bad `beside`, a broken entry);<br>• unknown ports;<br>• the `patch` attribute absent or malformed.<br>A state written by this architecture (one with `explicitPatch`) never restores the default instrument unless its older form is "WILDBAND". If `explicitPatch` reads and there is no `patch` attribute, the explicit patch is restored, because no older form exists to have been edited. If `explicitPatch` does not read and there is no `patch` attribute, Clear is restored.<br>**(e)** An explicitly empty patch (Clear) restores Clear: with its older form, without it, and with its `off\|` entries dropped. |
+
+**Decided with RT-42:**
+- **`off|` entries stay out of the fingerprint, deliberately:** builds before A42 drop them. The consequence: a build that kept `explicitPatch` and only reconnected a normal would not be detected. No tested build keeps the attribute, so this is hypothetical.
+- **The fingerprint becomes independent of the cables' order.** This changes `beside` for states saved since `495262d`. Those are development states only, and none was released. Such a state restores as its older form once.
+
+#### PU-08 and LP-13: the property, not a byte count
+
+**The owner's words:** "Serialization size is not a reliable proxy for that requirement as the instrument's configuration grows." "Keep the explicitPatch representation even when the older representation is equivalent."
+
+**Where the 2048-byte bound lives:**
+- No document registers it as a requirement.
+- [PLUGIN-UI.md](../p1/PLUGIN-UI.md) lists "version 3 and the state's size" among PU-01 to PU-08's checks, with no number. The state check's `< 2048` is the harness's.
+- [LOOP.md](../p1/LOOP.md) registers LP-13 as a byte search: "Not found". A43 recorded LP-13's in-process bound ("under 2048 bytes") as unchanged.
+- **Both bounds are harness proxies.** This revises them, and A43's "Unchanged" clause with them. The hosted check A43 introduced stays as it is.
+
+| ID | Test (the state check, in process; the standalone's LP-13 in `wildband_settings_check`, in the window) |
+|---|---|
+| LP-13 | **(a)** The plug-in's state is byte for byte the same before LOOP captures, after it captures, and after it plays (A43's property, in process).<br>**(b)** A run of the captured frames is searched for, byte for byte, and not found.<br>**(c)** A restore of the state taken while LOOP plays gives EMPTY, with no frames held.<br>**(d)** No attribute names a reel, a splice or a loop position.<br>**Negative controls,** each through the same predicate as its check:<br>• the captured run appended raw to a copy of the state: (b) finds it;<br>• the run written as text in an attribute: (a) finds the difference, and (b) does not, which is why (a) is needed;<br>• a LOOP knob moved between the snapshots: (a) finds the difference;<br>• without the restore, the loop still plays. |
+| PU-08 | **(a)** Version 3 (unchanged).<br>**(b)** The largest valid configurations, each with every MIDI target mapped:<br>• an explicit patch of 64 cables (the graph's limit), whose older form is the silent one;<br>• a legacy patch of 64 cables with every normal disconnected, so that both attributes hold 64 cables;<br>• a legacy patch whose cables and normals migrate to more than 64, with the dropped cables reported (RT-10 B).<br>Each restores exactly (the patch the engine plays, and the held patch) and re-saves byte for byte. Each size is reported.<br>**(c)** Bounded, structurally:<br>• the same configuration gives the same bytes after any audio history (LP-13 a) and after three save and restore cycles;<br>• every state is at most the same instance's state holding Clear, plus 128 · E, plus 9 · 16 bytes for the explicit settings. E is the longest entry one cable can write: two of the registry's longest port IDs (24 characters, `resonator.feedback_cv_in`), two bars, 15 characters of depth and a separator, so 66 bytes. 128 is two attributes of 64 cables each.<br>The bound is fixed here, before measuring. `explicitPatch` is always written. |
+
+#### Q11: the limitations accepted, and a bounded investigation
+
+**The owner's words:** "Accept that older sealed development builds cannot provide complete backward compatibility with the explicit architecture." "Do not introduce ambiguous heuristics that could misinterpret legitimate historical saved states as failed rollback states."
+
+**Decided:**
+- No sealed build is modified.
+- **Documented** (EXPLICIT-PATCHING.md §9.3):
+  - the seven builds that keep no patch;
+  - the loss of the explicit patch when an older build re-saves;
+  - the advice that users keep their original current-format projects before opening and re-saving them in older development builds.
+- **Three things are kept apart:**
+  - **an empty patch:** Clear, no cable;
+  - **a reconstructed patch:** cables nobody made, from a re-save in an older build read back here;
+  - **a patch that rendered silence:** under the conditions measured, and no others.
+
+**The investigation:**
+- **When:** at the RT-41 checkpoint, with the old-to-new renders.
+- **Cap:** two hours of work.
+- **The deciding question:** does any build that keeps a patch preserve, when it re-saves, a datum that no legitimate historical state can contain?
+  - Its evidence is the capability table: which attributes each build writes back.
+  - If none does, there is no reliable marker. No heuristic is added, the limitation is documented, and the work stops.
+- **Renders, recorded and not judged.** They cover the silent form in each older build, and the reconstructed chain here. The conditions:
+  - LOOP captured and playing;
+  - KORUPT on;
+  - the resonator excited, where a build can excite it without a cable;
+  - tails: "WILDBAND" sounding, then the state set mid-stream.
+
+#### UI-11, restated for step 2c (the owner's list)
+
+This supersedes §16.1's UI-11 text. Out of scope: production visual design and Blender assets. The field's model (what it draws, and what its gestures and commands do) is checked in process. The mouse is checked in the window.
+
+| ID | Requirement and test |
+|---|---|
+| UI-11 | **(a)** Every module and port of the registry is drawn, by its stable ID. Audio and control (CV) are drawn differently. No trigger port exists, and none is added for this.<br>**(b)** No dashed normal, normal mark, or gesture for IN VOICE or DISSOLVE's place.<br>**(c)** The cables drawn are exactly those of the patch the engine plays (`playedOf`), both ways, after every edit and command.<br>**(d)** Every cable can be removed by mouse. Removing one never adds another, and the input then hears exact zeros (RT-28).<br>**(e)** Clear, New and "WILDBAND" are three commands:<br>• Clear gives an empty graph, and exact zeros at the master after RD10's fade (RT-29);<br>• New sounds with LOCAL, RECEIVE and MIC off (RT-31);<br>• "WILDBAND" gives RT-32's patch;<br>• each stays editable.<br>**(f)** The field refuses what the graph refuses (fan-in, a loop except through LOOP IN, a duplicate). RD10's fades, PANIC and the ceiling are unchanged (RT-40). Port IDs stay stable.<br>**(g)** While an explicit patch is held, the legacy switches (DISSOLVE's place, ROOM, KORUPT's and LOOP's IN VOICE) must not silently do nothing. What each becomes is decided in step 2c's design and recorded in EXPLICIT-PATCHING.md §3 and §9.5 before it is built. |
+
+#### Order
+
+1. This registration.
+2. RT-30, PU-08 and LP-13's assertions changed to §16.5, with RT-42's tests. A test of current behaviour may pass at once; a RED is committed with its failing output.
+3. The fixes to `restorePatch` and the fingerprint.
+4. Step 2c, test-first.
+5. At the RT-41 checkpoint, in one hands-off window where practical: the old-to-new renders, Q11's investigation, and the standalone's and GUI checks.
