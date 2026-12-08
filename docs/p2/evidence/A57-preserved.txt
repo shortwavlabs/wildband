@@ -54,3 +54,9 @@ commented exception in .gitignore; the rest of docs/p2/evidence/renders/ stays i
    each has a byte-identical copy kept: in 1 to 3, in 4, or under docs/p2/evidence/renders/ or auditions/ (840 of the
    3148 are identical to files kept there). The rest is cited by no digest: dumps, run outputs, intermediate renders,
    tools' scratch and development screenshots.
+
+6. docs/p2/evidence/renders/, all but a57-preserved/: retired at the owner's word (2026-12-08, "We don't need renders
+   moving forward for the rest of this project's lifecycle. I will do manual testing."): 509 files, about 1.10 GB
+   (410 .f32 and 95 .wav renders, a56-pack.zip and the packs' 3 READMEs), deleted, not kept anywhere. The A51 to A57
+   records keep their results and every sha256; the files they name are gone, and so are the copies 5 counted under
+   renders/. From here on no renders are made: the owner tests by hand.
