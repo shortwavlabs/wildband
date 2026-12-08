@@ -138,3 +138,26 @@ RT-30 loading authorizes nothing: RECEIVE and MIC as they were (A51)
 State sizes (the plug-in's getState, bytes): before A51 1739; now, "WILDBAND" in its older form with the explicitPatch
 attribute 2726; an explicit "WILDBAND" (22 cables) about 2.5 KB (the attribute 957); 64 cables about 3.9 KB (the attribute
 2293); New 324 and Clear 112 (the attribute alone).
+
+== ctest at 495262d (the test targets rebuilt there; -j1, 2026-12-08): 63% tests passed, 6 tests failed out of 16
+1/16 Test  #1: wildband_tests ......................   Passed   11.68 sec
+2/16 Test  #2: wildband_rings_tests ................***Failed  228.04 sec
+3/16 Test  #3: wildband_room_section_tests .........***Failed   44.55 sec
+4/16 Test  #4: wildband_korupt_tests ...............   Passed    2.78 sec
+5/16 Test  #5: korupt_no_rack ......................   Passed    0.02 sec
+6/16 Test  #6: wildband_korupt_integration_tests ...***Failed   14.13 sec
+7/16 Test  #7: wildband_korupt_reference ...........   Passed   14.41 sec
+8/16 Test  #8: wildband_loop_tests .................   Passed    0.51 sec
+9/16 Test  #9: wildband_loop_integration_tests .....***Failed  148.74 sec
+10/16 Test #10: wildband_loop_editor_tests ..........   Passed    0.46 sec
+11/16 Test #11: wildband_routing_tests ..............***Failed  253.01 sec
+12/16 Test #12: wildband_loop_reference .............   Passed   57.67 sec
+13/16 Test #13: wildband_state_check ................***Failed   10.92 sec
+14/16 Test #14: build_identity ......................   Passed    3.01 sec
+15/16 Test #15: pinned_checkout .....................   Passed    0.22 sec
+16/16 Test #16: rings_manifest ......................   Passed    0.08 sec
+Against the same run before step 2b (2026-12-08T02:23Z, at d6af09c, the shells' bridge), the failing checks differ by exactly three, all in the state check:
+  FAIL  LP- with  frames captured, the state 
+  FAIL  PU- with a patch and a map, the state is  bytes 
+  FAIL  RT- Clear, New, "WILDBAND", the  demo patches and a saved state, each loaded with RECEIVE and MIC on: bo
+  (numbers stripped for the comparison). The other five suites fail exactly as in that run.
