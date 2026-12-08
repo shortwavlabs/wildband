@@ -2885,7 +2885,7 @@ static void masterIn()
             h.radioL = sg.rl; h.radioR = sg.rr; h.local = sg.loc; h.g = both.graph; h.outs = { kMixerMixOut, kLocalAudioOut }; h.nodes = { kNodeLoop, kNodeMixer };
             const size_t at = (size_t) (0.25 * 48000.0), half = sg.n / 2;
             h.set = [&both] (Controls& c) { apply (both, c); };
-            h.at = [&moved, at] (size_t i, Controls& c, Engine&) { if (i == 1) ++c.la[kLoopCapture]; if (i == at) apply (moved, c); };
+            h.at = [&moved] (size_t i, Controls& c, Engine&) { if (i == 1) ++c.la[kLoopCapture]; if (i == at) apply (moved, c); };
             const auto v = take (h);
             Rig k = h;
             k.g = alone.graph; k.set = [&alone] (Controls& c) { apply (alone, c); }; k.at = nullptr;
@@ -3655,10 +3655,23 @@ static void alignment()
         Buf impulse (n, 0.0f), zero (n, 0.0f);
         impulse[i0] = 1.0f;
         int late = 0;
-        Buf heard;      // the last render's larger side, for the report (A56's matrix)
-        auto first = [&] (const Graph& g, const std::function<void (Controls&)>& set) {
+        Buf heard;      // the last render's larger side, for the report (A56's matrix) and the main response's arrival (A57)
+        auto first = [&] (const Graph& g, const std::function<void (Controls&)>& set, int excess = 0) {
             Rig s;
             s.radioL = zero; s.radioR = zero; s.local = impulse; s.g = g; s.set = set;
+            if (excess > 0)      // the negative controls (A57): channel 2's input read `excess` samples later by the probe
+                s.at = [excess] (size_t i, Controls&, Engine& e) {
+                    if (i != 0) return;
+                    auto line = std::make_shared<std::vector<std::pair<float, float>>> ((size_t) excess + 1, std::pair<float, float> { 0.0f, 0.0f });
+                    auto at = std::make_shared<size_t> (0);
+                    e.replace = [line, at] (int in, float& l, float& r) {
+                        if (in != kMixerIn2) return;
+                        auto& d = *line;
+                        d[*at] = { l, r };
+                        *at = (*at + 1) % d.size();
+                        l = d[*at].first; r = d[*at].second;      // the oldest: `excess` samples ago
+                    };
+                };
             const auto t = take (s, fs);
             late = t.late;
             heard.assign (n, 0.0f);
@@ -3666,23 +3679,35 @@ static void alignment()
             for (size_t i = 0; i < n; ++i) if (t.l[i] != 0.0f || t.r[i] != 0.0f) return (long) i - (long) i0;
             return -1L;
         };
+        // The main response (A57, section 16.10): its arrival, the first sample within 20 dB of the peak, and the peak
+        auto arrival = [&] { float peak = 0; for (const float x : heard) peak = std::max (peak, x);
+                             for (size_t i = 0; i < n; ++i) if (heard[i] >= 0.1f * peak && peak > 0) return (long) i - (long) i0; return -1L; };
+        auto peakAt = [&] { size_t top = 0; for (size_t i = 0; i < n; ++i) if (heard[i] > heard[top]) top = i; return (long) top - (long) i0; };
         const Cable master { kMixerMixOut, kMasterAudioIn };
-        const long rings = first (wired ({ { kLocalAudioOut, kRingsAudioIn }, { kRingsAudioOut, kMixerIn2 }, master }), nullptr);
-        check (late > 0 && rings >= late && rings < 2 * late, "RT-38 an impulse from LOCAL through the resonator into channel 2: first heard " + std::to_string (rings)
-               + " samples later, from the latency (" + std::to_string (late) + ") and before twice it" + atRate (fs));
+        const Graph throughRings = wired ({ { kLocalAudioOut, kRingsAudioIn }, { kRingsAudioOut, kMixerIn2 }, master });
+        const long rings = first (throughRings, nullptr);
+        const long arrives = arrival(), top = peakAt();
+        check (late > 0 && arrives == late && top < 2 * late, "RT-38 (A57) an impulse from LOCAL through the resonator into channel 2: the main response (the first sample within 20 dB "
+               "of the peak) arrives " + std::to_string (arrives) + " samples later, exactly the latency (" + std::to_string (late) + "), and the peak at " + std::to_string (top)
+               + ", before twice it" + atRate (fs));
         if (rings >= 0)
-        {   // reported (A56's matrix): how loud that first sample is, against the peak, and where the response comes within 60 dB of it
+        {   // reported apart (A56's matrix; A57): pre-ringing, the first mathematically nonzero sample, is not the main response's arrival
             float peak = 0;
             for (const float x : heard) peak = std::max (peak, x);
             long within = -1;
             for (size_t i = 0; i < n && within < 0; ++i) if (heard[i] >= 1.0e-3f * peak) within = (long) i - (long) i0;
-            size_t top = 0;
-            for (size_t i = 0; i < n; ++i) if (heard[i] > heard[top]) top = i;
-            long within20 = -1;
-            for (size_t i = 0; i < n && within20 < 0; ++i) if (heard[i] >= 0.1f * peak) within20 = (long) i - (long) i0;
-            std::printf ("  report  RT-38 through the resonator%s: the first heard sample %.1f dB under the peak; the first within 60 dB of it %ld samples later, "
-                         "within 20 dB %ld; the peak %ld (late %d)\n", atRate (fs).c_str(), 20.0 * std::log10 ((heard[i0 + (size_t) rings] + 1e-30) / (peak + 1e-30)),
-                         within, within20, (long) top - (long) i0, late);
+            std::printf ("  report  RT-38 through the resonator%s, pre-ringing: the first nonzero sample %ld samples later, %.1f dB under the peak; the first within 60 dB "
+                         "of it %ld samples later; the main response %ld, the peak %ld (late %d)\n", atRate (fs).c_str(), rings,
+                         20.0 * std::log10 ((heard[i0 + (size_t) rings] + 1e-30) / (peak + 1e-30)), within, arrives, top, late);
+        }
+        for (const int excess : { 1, late })
+        {   // the negative controls (A57): a genuine excess delay, by one sample and by the latency (a double wait)
+            first (throughRings, nullptr, excess);
+            const long a = arrival(), p = peakAt();
+            const bool passes = late > 0 && a == late && p < 2 * late;
+            check (! passes && a == arrives + excess, "RT-38 (A57) negative control, channel 2 read " + std::to_string (excess) + " sample" + (excess == 1 ? "" : "s")
+                   + " later by the probe: the main response arrives " + std::to_string (a) + " samples later (" + std::to_string (arrives) + " + " + std::to_string (excess)
+                   + "), the peak at " + std::to_string (p) + ": " + (passes ? "NOT detected" : "detected") + atRate (fs));
         }
         struct Case { const char* name; Graph g; std::function<void (Controls&)> set; };
         const Case cases[] = {

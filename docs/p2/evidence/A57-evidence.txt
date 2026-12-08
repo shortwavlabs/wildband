@@ -24,3 +24,39 @@ LOOP IN cable, heard by MASTER IN:
         (0 without), MIX OUT the same samples as heard by MASTER IN alone (0 differ), the master the ceiling of 2 LEVEL^2
         LOCAL from 0.375 s (0 samples differ)
   pass  RT-24b LOCAL and MIX OUT both into MASTER IN: the master is the ceiling of 2 LEVEL^2 their sum (0 samples differ)
+
+2. RT-38, restated (the main response's arrival; pre-ringing apart; two excess-delay controls)
+--------------------------------------------------------------------------------------------
+wildband_routing_tests, the committed form (RT-38's lines, verbatim):
+    pass  RT-38 (A57) an impulse from LOCAL through the resonator into channel 2: the main response (the first sample within 20 dB of the peak) arrives 102 samples later, exactly the latency (102), and the peak at 104, before twice it at 44.1 kHz
+    report  RT-38 through the resonator at 44.1 kHz, pre-ringing: the first nonzero sample 22 samples later, -233.3 dB under the peak; the first within 60 dB of it 98 samples later; the main response 102, the peak 104 (late 102)
+    pass  RT-38 (A57) negative control, channel 2 read 1 sample later by the probe: the main response arrives 103 samples later (102 + 1), the peak at 105: detected at 44.1 kHz
+    pass  RT-38 (A57) negative control, channel 2 read 102 samples later by the probe: the main response arrives 204 samples later (102 + 102), the peak at 206: detected at 44.1 kHz
+    pass  RT-38 an impulse from LOCAL through DISSOLVE A at half (m 0.5) into VOICE WET's ENGINE (DISSOLVE instead): first heard 102 samples later, exactly the latency (102) at 44.1 kHz
+    pass  RT-38 an impulse from LOCAL through REFERENCE alone into VOICE WET's REFERENCE, MODE at REFERENCE: first heard 102 samples later, exactly the latency (102) at 44.1 kHz
+    pass  RT-38 an impulse from LOCAL into VOICE WET's ENGINE, no resonator: first heard 102 samples later, exactly the latency (102) at 44.1 kHz
+    pass  RT-38 an impulse from LOCAL into VOICE WET, then VOICE BLEND's WET: first heard 102 samples later, exactly the latency (102) at 44.1 kHz
+    pass  RT-38 an impulse from LOCAL into VOICE BLEND's DRY: first heard 102 samples later, exactly the latency (102) at 44.1 kHz
+    pass  RT-38 an impulse from LOCAL straight into channel 2: first heard 102 samples later, exactly the latency (102) at 44.1 kHz
+    pass  RT-38 (A57) an impulse from LOCAL through the resonator into channel 2: the main response (the first sample within 20 dB of the peak) arrives 24 samples later, exactly the latency (24), and the peak at 26, before twice it at 48.0 kHz
+    report  RT-38 through the resonator at 48.0 kHz, pre-ringing: the first nonzero sample 24 samples later, -12.2 dB under the peak; the first within 60 dB of it 24 samples later; the main response 24, the peak 26 (late 24)
+    pass  RT-38 (A57) negative control, channel 2 read 1 sample later by the probe: the main response arrives 25 samples later (24 + 1), the peak at 27: detected at 48.0 kHz
+    pass  RT-38 (A57) negative control, channel 2 read 24 samples later by the probe: the main response arrives 48 samples later (24 + 24), the peak at 50: detected at 48.0 kHz
+    pass  RT-38 an impulse from LOCAL through DISSOLVE A at half (m 0.5) into VOICE WET's ENGINE (DISSOLVE instead): first heard 24 samples later, exactly the latency (24) at 48.0 kHz
+    pass  RT-38 an impulse from LOCAL through REFERENCE alone into VOICE WET's REFERENCE, MODE at REFERENCE: first heard 24 samples later, exactly the latency (24) at 48.0 kHz
+    pass  RT-38 an impulse from LOCAL into VOICE WET's ENGINE, no resonator: first heard 24 samples later, exactly the latency (24) at 48.0 kHz
+    pass  RT-38 an impulse from LOCAL into VOICE WET, then VOICE BLEND's WET: first heard 24 samples later, exactly the latency (24) at 48.0 kHz
+    pass  RT-38 an impulse from LOCAL into VOICE BLEND's DRY: first heard 24 samples later, exactly the latency (24) at 48.0 kHz
+    pass  RT-38 an impulse from LOCAL straight into channel 2: first heard 24 samples later, exactly the latency (24) at 48.0 kHz
+    pass  RT-38 (A57) an impulse from LOCAL through the resonator into channel 2: the main response (the first sample within 20 dB of the peak) arrives 208 samples later, exactly the latency (208), and the peak at 211, before twice it at 96.0 kHz
+    report  RT-38 through the resonator at 96.0 kHz, pre-ringing: the first nonzero sample 51 samples later, -208.5 dB under the peak; the first within 60 dB of it 203 samples later; the main response 208, the peak 211 (late 208)
+    pass  RT-38 (A57) negative control, channel 2 read 1 sample later by the probe: the main response arrives 209 samples later (208 + 1), the peak at 212: detected at 96.0 kHz
+    pass  RT-38 (A57) negative control, channel 2 read 208 samples later by the probe: the main response arrives 416 samples later (208 + 208), the peak at 419: detected at 96.0 kHz
+    pass  RT-38 an impulse from LOCAL through DISSOLVE A at half (m 0.5) into VOICE WET's ENGINE (DISSOLVE instead): first heard 208 samples later, exactly the latency (208) at 96.0 kHz
+    pass  RT-38 an impulse from LOCAL through REFERENCE alone into VOICE WET's REFERENCE, MODE at REFERENCE: first heard 208 samples later, exactly the latency (208) at 96.0 kHz
+    pass  RT-38 an impulse from LOCAL into VOICE WET's ENGINE, no resonator: first heard 208 samples later, exactly the latency (208) at 96.0 kHz
+    pass  RT-38 an impulse from LOCAL into VOICE WET, then VOICE BLEND's WET: first heard 208 samples later, exactly the latency (208) at 96.0 kHz
+    pass  RT-38 an impulse from LOCAL into VOICE BLEND's DRY: first heard 208 samples later, exactly the latency (208) at 96.0 kHz
+    pass  RT-38 an impulse from LOCAL straight into channel 2: first heard 208 samples later, exactly the latency (208) at 96.0 kHz
+The suite: 461 checks, 10 failed. The ten failures: RT-01's nine rows and RT-24f, as before; RT-24b's and RT-38's
+lines pass.
