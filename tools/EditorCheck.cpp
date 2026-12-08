@@ -545,6 +545,11 @@ int main (int argc, char** argv)
         mouse2.click (mouse2.at (f->receive));
         const bool otherActed = std::abs (other.parameter (kShape).get() - paramDefaults[kShape]) > 0.05f && played (other).cableInto (kResAudioIn) == kLocalAudioOut && other.instrument.mode.load() == 1 && other.receiving();
         const bool firstUntouched = juce::exactlyEqual (p.parameter (kShape).get(), knobsBefore) && played (p).cableInto (kResAudioIn) == kRadioAudioOut && p.instrument.mode.load() == 0 && ! p.receiving() && other.instrument.ccMap[30].load() < 0;
+        if (! (otherActed && firstUntouched))      // which part (A55's second run): a note, the line unchanged
+            note ("UI-05 parts: second SHAPE " + juce::String (other.parameter (kShape).get(), 3) + ", its cables into the resonator's IN \"" + patchText (played (other)) + "\", DRY " + juce::String (other.instrument.mode.load())
+                  + ", RECEIVE " + juce::String ((int) other.receiving()) + "; first SHAPE moved " + juce::String ((int) ! juce::exactlyEqual (p.parameter (kShape).get(), knobsBefore)) + ", first cable into IN "
+                  + juce::String (played (p).cableInto (kResAudioIn)) + " (RADIO AUDIO " + juce::String (kRadioAudioOut) + ", LOCAL " + juce::String (kLocalAudioOut) + "), mode " + juce::String (p.instrument.mode.load())
+                  + ", RECEIVE " + juce::String ((int) p.receiving()) + ", second's CC 30 " + juce::String (other.instrument.ccMap[30].load()));
         check (otherActed && firstUntouched, "the second instance's knob, cable, DRY and RECEIVE act on it alone; the first's MIDI map is its own");
         snap (*f, "4-second-instance.png");
         other.setReceive (false);
