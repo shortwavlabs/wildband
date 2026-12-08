@@ -107,7 +107,7 @@ Each group gives the criterion, the original requirement, the measured failure, 
 - **Cause:** MEASURED (the code, RingsTests.cpp:726). The engine was not tested; the harness cannot run.
 - **Class:** stale harness.
 - **Action:** a restatement in explicit terms, proposed since A51, not made. Proposed: the same −60 dB, the same 18 changes and five rates, the aligned sum computed from what VOICE WET's and VOICE BLEND's cabled inputs read, through the engine probe (`output (port, side)`), each delayed by `late` where RT-38 says it waits. The other RP-05 lines (latency, the comb, PANIC's silence) pass and are unchanged.
-- **Owner:** R3 (the restatement). Until it is made, **RP-05's transition property is unverified since Stage 2.** No musical acceptance.
+- **Owner:** R3 (the restatement). Until it is made, **RP-05's transition property is unverified since Stage 2.** No musical acceptance. **A57: approved,** with an oracle of its own and two misalignment controls (ROUTING.md §16.10); not qualified until it has run green.
 
 ### G2. RQ-01 (lines 6 to 13; `wildband_room_section_tests`)
 
@@ -116,7 +116,7 @@ Each group gives the criterion, the original requirement, the measured failure, 
 - **Cause:** not measured. MEASURED that it is not RD12's clamp: with the clamp raised to ±16, the same three renders differ (A56 evidence §4). INFERRED rounding-level: D7's `dissolve-1` is `legacyInstrument (1)`, DISSOLVE instead, and is −148 dB re signal against A51's samples (A54-old-to-new.txt §5). It is not these renders: RQ-01 keeps digests, not samples, so its difference cannot be measured at this revision.
 - **Class:** unresolved (a numerical difference inferred).
 - **Action:** either (a) measure it: render RQ-01's three configurations with the engine at `488987a` and at this revision and compare by §16.3's measures. That needs the historical engine built, which this checkout cannot do without switching branch (no clone or worktree is authorized); or (b) re-baseline the three digests at the four rates, keeping the historical table beside the new one.
-- **Owner:** (a) needs authorization for the historical build; (b) is R3. No musical acceptance unless (a) shows a change in sound.
+- **Owner:** (a) needs authorization for the historical build; (b) is R3. No musical acceptance unless (a) shows a change in sound. **A57: (a) authorized** (one temporary worktree, timeboxed); no re-baseline on inferred differences (ROUTING.md §16.10).
 
 ### G3. KI-01 (lines 14 to 16; `wildband_korupt_integration_tests`)
 
@@ -142,7 +142,7 @@ Each group gives the criterion, the original requirement, the measured failure, 
   - (a) keep ±4 and accept the change, with listening (the pack's KORUPT group);
   - (b) raise RD12's limit on cable reads (±16 tried: it restores the 8 renders exactly). That changes RT-16's maximum-drive analysis (A24), which must be redone first.
   - For the 38: as G2.
-- **Owner:** R3 on RD12, and musical acceptance whichever option. R3 or an authorized measurement for the 38.
+- **Owner:** R3 on RD12, and musical acceptance whichever option. R3 or an authorized measurement for the 38. **A57:** the 38 measured against the historical engine; RD12's limit investigated, production unchanged until an R3 decision (ROUTING.md §16.10).
 
 ### G5. RT-01, rounding-level (lines 32 to 36 and 39; `wildband_routing_tests`)
 
@@ -151,7 +151,7 @@ Each group gives the criterion, the original requirement, the measured failure, 
 - **Cause:** MEASURED, D7 (A54-old-to-new.txt §5): rounding-level, −102 to −161 dB re signal, no window over −60 dB.
 - **Class:** numerical difference.
 - **Action:** keep the oracle intact (the owner's words); propose re-baselining these six rows' digests, keeping A51's samples and the oracle's table as history.
-- **Owner:** R3. No musical acceptance.
+- **Owner:** R3. No musical acceptance. **A57: approved for these six rows only,** after D7 again at the final revision, in a table of their own; the oracle kept byte for byte (ROUTING.md §16.10).
 
 ### G6. RT-01, changes in sound (lines 37, 38 and 40)
 
@@ -163,7 +163,7 @@ Each group gives the criterion, the original requirement, the measured failure, 
 - **Cause:** section 3. rt01-5, RD10's transition replacing A2's crossfade (cause B), MEASURED; rt01-6, KORUPT's state following that transition (cause C), MEASURED; **rt01-10, not identified** (cause D). Not RT-24f's fix: the renders are the same before and after it. *(Corrected twice: `4fd7a5a` put rt01-10 under (B), `b5757bb` under (C); see section 3.)*
 - **Class:** intentional architectural change for rows 5 and 6; **unresolved** for row 10 (section 16.9's rule: its cause is not measured).
 - **Action:** the listening pack, then the owner's judgment; a re-baseline only after it.
-- **Owner:** musical acceptance, then R3.
+- **Owner:** musical acceptance, then R3. **A57:** rows 5, 6 and 10 stay open for musical acceptance; row 10 also needs the historical engine (ROUTING.md §16.10).
 
 ### G7. RT-24b (line 41)
 
@@ -172,7 +172,7 @@ Each group gives the criterion, the original requirement, the measured failure, 
 - **Cause:** MEASURED (the RT-24f reports: MIX OUT −221 dB while LOCAL is in MASTER IN).
 - **Class:** obsolete requirement. "MIX OUT unchanged" assumed MIX OUT always runs; RT-33 (A50, D3) made it run only where heard.
 - **Action:** restate the clause as "MIX OUT, heard elsewhere, unchanged" (for example cabled into a muted channel of LOOP's input), or drop it, since RT-33 tests it.
-- **Owner:** R3.
+- **Owner:** R3. **A57: approved,** restated by ROUTING.md §16.10.
 
 ### G8. RT-24f (line 42): an actual regression, fixed test-first; a remainder
 
@@ -185,7 +185,7 @@ Each group gives the criterion, the original requirement, the measured failure, 
 - **Class of the remainder:** intentional architectural change (D3).
 - **Action, the options:** (a) restate RT-24 (f) for a swap that leaves processors unheard: RT-08's bounds for the outputs heard throughout, and for a processor heard again, a step at most its cold start's; (b) keep unheard processors running during a swap, which reverses D3 and RT-33's silence; (c) fade a restarted processor's output, which changes its onset, a DSP change the owner has excluded. Recommended: (a).
 - **A caveat on (a):** a cold start's step depends on the phase at which its input begins (the test's sine starts at phase zero). The bound is therefore only as strong as that onset. A restatement should name the input and its onset phase, or take the cold start's largest step over several onset phases.
-- **Owner:** R3 for (a). The line stays red until then.
+- **Owner:** R3 for (a). The line stays red until then. **A57: (a) approved with safeguards,** restated by ROUTING.md §16.10 (the equivalent cold start at 8 phases, the input guard, two negative controls); LOOP's start evaluated by the same rule.
 
 ### G9. RT-38 (lines 43 and 44)
 
@@ -194,7 +194,7 @@ Each group gives the criterion, the original requirement, the measured failure, 
 - **Cause:** MEASURED (A56 evidence §2). The first heard sample is −233 dB (44.1 kHz) and −208 dB (96 kHz) under the peak: the resampler's pre-ringing. At 48 kHz, with no resampler, the first sample is at `late`. Within 20 dB of the peak, the response arrives exactly at `late` at every rate; the peak 2 to 3 samples after.
 - **Class:** numerical difference: the measure "the first sample heard" is ill-posed where a resampler rings before the main response. No sample is delayed twice.
 - **Action:** restate to a threshold that measures the arrival, for example the first sample within 20 dB of the peak at `late`, and the peak before `2 · late`. A −60 dB threshold does not pass (it is still early). This is RP-05's latency measure in spirit.
-- **Owner:** R3.
+- **Owner:** R3. **A57: approved,** with the arrival at exactly `late` and two excess-delay controls (ROUTING.md §16.10).
 
 ### G10. Fixed since A54 (18 lines)
 
@@ -270,7 +270,7 @@ Fourteen pairs at 48 kHz (`docs/p2/evidence/renders/a56-pack`, local and ignored
 
 ## 5. A47's held-out set: the re-registration plan (a plan only; nothing consumed)
 
-A47 (§14) wrote H1 to H7 in the instrument's terms of A42: switches, normals, IN VOICE. Stage 2 removed the normals and IN VOICE, so H1 to H6 name things that no longer exist. This section says how each would be restated. **It is a plan for the owner (R3), not the re-registration:** no harness is written, no held-out value is entered, and no signal of §14.2 is run. §14.2's signals, block sizes and instants, §14.3's controls and §14.4's procedure (once, from the next sealed candidate's own binary) are unchanged.
+A47 (§14) wrote H1 to H7 in the instrument's terms of A42: switches, normals, IN VOICE. Stage 2 removed the normals and IN VOICE, so H1 to H6 name things that no longer exist. This section says how each would be restated. *It was a plan for the owner (R3) at A56. **A57 approved it: with ROUTING.md §16.10's changes (multiple cables into one input, the restated RT-24f), this table is the re-registration.** No held-out value is entered, and no signal of §14.2 is run.* §14.2's signals, block sizes and instants, §14.3's controls and §14.4's procedure (once, from the next sealed candidate's own binary) are unchanged.
 
 | Group | A47's terms | Restated in explicit terms (proposed) | Judged by (unchanged unless said) |
 |---|---|---|---|

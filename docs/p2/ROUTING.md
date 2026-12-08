@@ -281,6 +281,7 @@ No paid service and nothing installed. **Stopping points:**
 | A54 | A52, A53, §16.3, §16.5, §16.6; RT-10, RT-32, RT-41, RT-42 (the RT-41 checkpoint, 2026-12-08; registered before the renders) | **§16.7.** What each old-to-new render is compared against, and how Q11's investigation is run. Found first: sealed standalones keep `explicitPatch` (a `PropertiesFile`, and the same default profile), so RT-42 (b) and the `off|` gap are reachable in the standalone. Notes correct §16.5 and EXPLICIT-PATCHING.md §9.3; the originals stand. |
 | A55 | A52 (RT-10, PU-08), A53 (§16.6, the shells' checks), A54 (the owner's window, 2026-12-08; registered before the corrections) | **§16.8.** The window checks' first run after Stage 2, recorded, and their corrections registered before they are made. Three stale readings are corrected, each line asserting what it asserted: DepthCheck's aiming, the processor's patch read as played, ROOM's switch read from the patch. Two SettingsCheck lines are restated under A52's RT-10 (B) and its decision to write `explicitPatch` always. |
 | A56 | A31, A52 (the `off\|` fingerprint), A54, A55, §16.2, §16.3; RT-02, RT-03, RT-08, Q5, D2, D4, D7, A47 (the owner's decisions after A55, 2026-12-08; registered before any assertion changes) | **§16.9.** Step 2d: the `off\|` gap accepted as a documented limitation; Q5's staging kept, with no migrated LEVEL and compensated versions as new fixtures; A31's four lines revised narrowly to the Q5 output contract (R3, the owner's); the disposition matrix of A54's 62 lines; RT-02's, RT-03's and RT-08's setups restated in explicit terms; UI-12, the development controls; D7's causes and the listening pack; D2, D4, and A47's re-registration plan. **Results ([DISPOSITIONS.md](DISPOSITIONS.md)):** 44 of the 62 lines red, as at A56, each dispositioned; 18 pass. **One actual regression found, RT-24f, fixed test-first** (`56f2197`, `4a538da`); its remainder, a processor heard again ringing from rest, is proposed for R3. D7's 21 changes in sound: Q5 (12; A31's trim put back on the test's side brings all 12 to rounding level), RD10's transition (3), KORUPT's state after it (3), and rt01-10 (3), whose cause is not identified: unresolved. The compensated DP-3 and DP-8 are rounding-level; DP-4 and DP-7 are not compensable downstream. The fix changes none of D7's 90 renders. **Corrections:** rt01-6 is not louder after the swap back; it is anti-correlated at the same level. rt01-10 was put under RD10's transition (`4fd7a5a`), then under a state that follows it (`b5757bb`); neither held. A controlled discriminator (`809226e`) excludes RINGS's restart from rest, and nothing measured here identifies the cause (DISPOSITIONS.md section 3). |
+| A57 | RT-24b, RT-24f, RT-38, RP-05, RT-01, RD12, D4, A47 H1 to H7, KI-01, RQ-01, LI-01 (the owner's decisions after step 2d, 2026-12-08; registered before any assertion changes) | **§16.10.** RT-24f restated: RT-08's bounds where no processor becomes active again; where one does, the equivalent cold start at 8 input phases, with the envelope, master protection and an input guard kept, and two negative controls. LOOP's start evaluated by the same rule. RT-24b's clause as "MIX OUT, heard elsewhere, unchanged". RT-38 by the main response's arrival, pre-ringing reported apart, with an excess-delay control. RP-05's transitions restored with an oracle of its own and a misalignment control. RT-01's six rounding-level rows re-baselined last, in a table of their own. D4 kept. The historical engines measured in one temporary worktree, timeboxed. RD12's limit investigated in the probe's builds only. A47's H1 to H6 re-registered. *Results: to follow.* |
 
 ## 12. The routing's semantics after the owner's audition of `4c68d34` (2026-12-07; registered before the code, A42)
 
@@ -1018,3 +1019,154 @@ The controls take one row of their own under MODE, so both editors grow 28 px, t
 6. UI-12, test-first.
 7. The renders: D7's groups, the Q5 versions, D2, D4 and the pack.
 8. A47's plan, the documents, the draft PR, and the readiness report.
+
+### 16.10 The owner's decisions after step 2d (2026-12-08; registered before any assertion changes, A57)
+
+The owner reviewed the disposition matrix, A56's evidence and the draft PR at `f5047fe`. Step 2d is acknowledged; the architecture is not yet qualified. **No candidate is sealed or installed, no held-out signal is run, and the PR stays a draft.** Each change below is registered before its test or code, and lands in its own commit with its run.
+
+#### RT-24f, restated (R3, approved with safeguards)
+
+**The owner's words:** "Preserve RT-08's existing bounds for continuously active outputs." "Evaluate legitimate processor onset against an equivalent cold start, using the same input amplitude, waveform, onset conditions and multiple representative input phases." "Do not turn the cold-start exception into a general exemption from transient or click qualification." "Preserve D3's processing lifecycle."
+
+- **Which rule applies.** At each change, the test reads `Engine::running` for every processor and prints three sets:
+  - *running throughout* the change;
+  - *active again:* ran earlier, not running just before the change, running after its adoption;
+  - *first start:* never ran before.
+
+  An output is *downstream* of a processor active again when, in the plan after the change, a chain of cables leads from that processor's output to it.
+- **Outputs not downstream of a processor active again:** RT-08's bounds, unchanged: the largest step in the 40 ms after the change at most 1.1 × the steady, the envelope at most +0.5 dB. A first start keeps these bounds; it is not exempted.
+- **Outputs downstream of a processor active again** (in RT-24f, the master after the swap back from LOCAL), at each of 8 input phases:
+  1. **The step:** at most 1.1 × the same output's largest step, in the same 40 ms, of the equivalent cold start at the same phase.
+  2. **The envelope:** at most +0.5 dB against the steady (RT-08's, unchanged).
+  3. **Master protection:** every sample finite, none above the ceiling.
+  4. **The input guard,** which keeps the exception from being an exemption: every cabled audio input of a processor active again, whose cables all come from processors running throughout (or from sources), steps at most 1.1 × its steady in the 40 ms from the processor's first running sample (the probe's `heard`; before that sample the input counts as zero, since a node that does not run reads nothing). Only the processor's own response from rest is compared with a cold start; what it is given must enter faded. A56's development check (KORUPT's MIXED and DISSOLVE, bypassed) stays as it is.
+- **The equivalent cold start:** a fresh engine with the same sources and controls, playing from its first sample the patch the change leaves (LOCAL into MASTER IN), and making the same change back at the same sample. Its processors start there for the first time; in the swap they start again.
+  - The same by construction: input amplitude, waveform and phase; the plan change; RD10's adoption tick and fades.
+  - The only difference is the processors' history before they stopped, which D3 discards. A difference there is a finding.
+  - Also reported, not judged: a fresh engine's first sample on the patch after the change (a prepare, no fade), as A56 reported it.
+- **Phases:** k = 0 to 7. The radio's 1 kHz sine and LOCAL's 440 Hz sine each start 2πk/8 later in their cycle, in both runs. Phase 0 is A56's setup. The parts under RT-08's bounds run at phase 0, as now.
+- **Negative controls; each must be detected, or RT-24f fails:**
+  - **(n1)** The swap back made instantly by the probe at MASTER IN (A56's existing control): the master's step must exceed 1.1 × the cold start's at every phase where the instant switch's own jump (MIX OUT's value against LOCAL's at that sample) is more than 1.1 × the cold start's step (printed), and at one phase at least.
+  - **(n2)** One input under the guard, read ungated by the probe (its source's value, past RD10's gate) for the 40 ms after the change: the guard must flag it at every phase where an ungated start is by itself a step of more than 1.1 × the steady (the source's value at the adoption over its steady step, printed), and at one phase at least.
+- **Unchanged:** D3 (a processor runs only where a cable hears it, and starts from rest); the engine; the insert's swap (RT-08's bounds at both changes).
+
+#### LOOP's start: evaluated (development, A57)
+
+A56 left one case unchanged: a processor heard only through LOOP starts, without a plan change, when LOOP starts to run (`loopRuns`, D3). It is evaluated by the same rule:
+- **Setup, a restart, so that RT-24f's sets apply:** the radio's 1 kHz sine at 0.5 into RINGS IN, RINGS' output into LOOP IN and into a muted mixer channel, LOOP OUT uncabled, LOCAL into MASTER IN. RINGS runs, heard by the muted channel. At 0.2 s that cable is removed (a plan change), and RINGS stops. CAPTURE, pressed at 0.4 s at the 8 phases, makes it active again through LOOP alone.
+- **The development check:** RT-24f's input guard (4) at RINGS IN, from RINGS' first running sample after LOOP starts, with RT-24f's control (n2).
+- **Reported:** RINGS' output step from its start (what LOOP records), against the same patch where RINGS runs throughout (its output also cabled into a muted channel: the condition before Stage 2).
+- **If the guard is red,** the mechanism is RT-24f's, and the case is an actual regression. **The fix, test-first:** a processor LOOP's start makes heard starts with its cabled audio inputs fading in over RD10's 5 ms, as after a plan change. Unchanged, sample for sample: the first block after prepare and after PANIC, and a LOOP start that makes nothing newly heard. Its effect on D7's renders is measured and reported, render by render.
+
+#### RT-24b, restated (R3, approved)
+
+**The owner's words:** "Restate the clause as MIX OUT, heard elsewhere, unchanged. Retain the independent mixer behavior test with a legitimate downstream connection. Do not require an otherwise unused mixer to continue processing."
+- **Unchanged:** "LOCAL alone into MASTER IN: the master is the ceiling of 2 LEVEL² LOCAL from its first sample", and the sum line.
+- **The clause, its own setup:** LOCAL into MASTER IN, and MIX OUT into LOOP IN, CAPTURE pressed at the first sample. LOOP running hears the mixer (D3).
+  - The master: still the ceiling of 2 LEVEL² LOCAL, every sample.
+  - MIX OUT: the same samples as by MASTER IN's normal (RT-24a's render), from the first sample.
+  - LOOP running from the first block, checked by `Engine::running`, so that the clause cannot pass on a mixer that is not heard.
+
+#### RT-38, restated (R3, approved)
+
+**The owner's words:** "the first sample within 20 dB of the impulse-response peak, and the peak before twice the expected latency." "Clearly distinguish main-response arrival from the first mathematically nonzero sample."
+- **Through the resonator, the assertion:** the main response arrives at exactly `late` (its first sample at least 0.1 × the peak, both sides' larger: DISPOSITIONS.md G9's proposal, which A56 measured at every rate), and the peak comes before `2 · late`.
+- **Reported apart, as pre-ringing:** the first nonzero sample, its level under the peak, and where it comes within 60 dB.
+- **Unchanged:** the five other paths, "exactly the latency", by the first nonzero sample.
+- **The negative controls:** the same impulse, with channel 2's input read later by the probe: by one sample (the smallest excess delay), and by `late` samples (the double wait RT-38 guards against). The restated assertion must fail both at every rate.
+
+#### RP-05's transitions, restored in explicit terms (R3, approved)
+
+**The owner's words:** "Preserve the −60 dB tolerance, the 18 changes and the five sample rates." "Ensure the replacement oracle is sufficiently independent to detect alignment errors." "RP-05 is not qualified until the revised check has actually run successfully."
+- **Unchanged:** the 18 changes of model and DISSOLVE's place, every 60 ms; DISSOLVE at its shortest time; Rings handing its input through; −60 dB of error energy against the signal; the five rates.
+- **Compared at** VOICE WET's and VOICE BLEND's outputs, where alignment is decided, and at the master, the old check's point: computed from the oracle's VOICE BLEND output as the old check computed it (LEVEL as sent, `late` samples earlier: D4), the mixer at its defaults passing it bit for bit (MX-01).
+- **The oracle computes, from what the test itself records:**
+  - each aligned input's signal: its sources' outputs, as the live plan cables them, each sanitized, summed, times RD10's gate;
+  - RINGS' output as RINGS IN's signal, `late` samples earlier (Rings handing its input through: the old oracle's model). It never reads RINGS' output;
+  - each input's wait from the test's own reading of the rule (RT-38: `late` if it has cables and none comes from RINGS, VOICE WET, VOICE BLEND or after them; else 0), not from the engine's.
+- **Taken from the engine** (values, not alignment): the live plan's cables, RD10's gate, and the alignment's crossfade weight while a wait changes. **VOICE WET's and VOICE BLEND's weights** are recorded where the engine computes them, before their wait, and delayed `late` samples by the test, as the old oracle did with its records: so a control that waits wrongly is an error too.
+- **The negative controls:** the probe delays one waiting input by one sample (VOICE BLEND's DRY); and, apart, the test reads the weights one sample late. The check must fail each at all five rates.
+
+#### RT-01: six rows re-baselined (R3, partial)
+
+- **Re-baselined:** the six rounding-level rows only (DISPOSITIONS.md G5).
+- **Kept:** the oracle (`RoutingOracleDigests.inc`, byte for byte), its historical digests and A51's samples. The new digests go in a table of their own, which names the revision they were rendered at.
+- **When:** last, after LOOP's start is settled. D7 is run again at that revision; a row re-baselines only if it is still rounding-level there.
+- **Open, for musical acceptance:** rows 5, 6 and 10; row 10 also needs the historical investigation.
+- **Unchanged:** Q5's decision. The compensated DP-3 and DP-8 stay new fixtures; their numerical result is no musical acceptance of other KORUPT configurations.
+
+#### D4: kept
+
+LEVEL's current alignment stays. No DSP change for D4. D2's shared-voice deviation is accepted as a limitation of that comparison.
+
+#### The historical engines (authorized; timeboxed)
+
+**The owner's words:** "Do not re-baseline RQ-01, KI-01 or LI-01 based solely on inferred numerical differences." "Authorize one temporary isolated historical Git worktree, reused for the required revisions." "Verify historical builds against the registered digests before relying on their newly generated samples." "Timebox the initial historical investigation to approximately four working hours."
+- **The worktree:** one, detached, outside the checkout, reused for each revision. Its build directory inside it, test targets only (never a plug-in or app target, never `cmake --build .`), with the project's pinned JUCE and eurorack sources. Disk: at most 10 GiB, measured.
+- **Its own edits** (dump modes, probes) are saved as patch files in the checkout before each switch. Its evidence is written to the checkout, under new folder names. It is removed with a plain `git worktree remove` once the evidence is preserved and no process uses it.
+
+| Comparison | Historical engine | Its digests' commit | Measured |
+|---|---|---|---|
+| RQ-01 (3 configurations) | `488987a` | `e15f3dc` | D7's measures (§16.3), at the four rates |
+| KI-01 (19) | `e33e4d3` | `ddc9961` | the same, at the three rates |
+| LI-01 (38 unresolved, and the 22 that differ with and without the clamp, compared unclamped) | `f273d37` | `f3f379b` | the same |
+| RT-01 row 10 (rt01-10) | A51's engine (`7acef6b`) | row 10's, `9a0dbf2` (A9); A51's sha256 | probes at the first divergent transition |
+
+- **Verification first.**
+  - RQ-01, KI-01 and LI-01: `git diff <engine> <digests' commit> -- src/` must be empty, and the historical binary must pass its own digest check.
+  - rt01-10: row 10's digest was rendered at `9a0dbf2` (A9), so no source diff applies. The worktree's binary (built at `7acef6b`, A51's commit) must reproduce row 10's registered digest, and its dumps A51's sha256 (A51-oracle-renders.txt).
+  - Every dump is checked against its registered digest before it is written. A dump that does not match is not used.
+- **The new engine's side:** the same configurations, rendered by today's binaries in the same file format. They are compared by `tools/d7_measures.py`.
+- **A rounding-level result reclassifies a line; it re-baselines nothing.** RQ-01, KI-01 and LI-01 are reported with a recommendation, for the owner.
+- **rt01-10, before any probe run:**
+  - the mapping of the old engine's points (after VOICE IN, after LOOP, after KORUPT, the resonator's excitation, the wet, VOICE OUT) to today's ports;
+  - the competing explanations and what each predicts at the first divergent transition (0.6 s):
+    - (a) RD10's transition against A2's crossfade: the first divergence within that transition's 5 ms, then decaying;
+    - (b) D3's rest: the first divergence where a processor starts again;
+    - (c) a control or trim the migration sets (`wetA`, `wetB`, VOICE WET's LEVEL): a gain-like difference from the first move into that place, persisting while it holds;
+    - (d) DISSOLVE's state split between A and B: the first divergence where DISSOLVE B starts (2.005 s), not at 0.6 s.
+  - **The method:** the mapped points must agree to rounding before 0.6 s. They are walked in signal-flow order to the first that diverges, and when. A probed historical build must still reproduce row 10's digest. Then one controlled experiment for each explanation still standing, each printing proof that its intervention landed (L40).
+- **rt01-6, where useful:** the same probes, to check A56's cause (C) against the historical engine. Sensitivity in the new engine alone is no proof of the historical cause.
+- **The timebox:** about four working hours from the first historical build, logged. What is still unexplained then is reported with its evidence and a recommendation.
+
+#### RD12: internal audio headroom (investigation; production unchanged)
+
+**The owner's words:** "The explicit-routing architecture should not introduce unnecessary signal clipping merely because formerly internal paths became cables." "Do not introduce exceptional hidden routing or per-module clamp workarounds."
+- **The variation:** in the probe's builds only, the limit on an audio cable's read becomes a value the test sets. The product's builds keep the constant ±4, sample for sample. The limits: 4, 6, 8, 12, 16, and none (non-finite to 0 only), for reference.
+- **CV and trigger inputs keep ±4** in every variant: audio protection and control handling are reported apart.
+- **Written before the measurements:** RT-16's maximum reachable drive (A24's analysis), restated for explicit routing: the paths that were VOICE's internals, fan-in (four cables into one input), and the feedback paths through LOOP IN.
+- **Measured at each limit:**
+  - each wire's peak, and the reads at the limit (clamp events), for RT-01's configurations, the 14 demo patches, LI-01's 60 renders and the feedback patches (RT-07's DP-9, the cables-only loop, H7's topology on its development signals);
+  - finite samples; the master never above the ceiling; PANIC's exact silence (RT-12, RT-40); A30's runaway control still flagged;
+  - the real-time cost;
+  - LI-01's affected renders against the historical engine's samples (above), and a representative musical example per path, level-matched.
+- **The proposal:** the smallest limit at which no legitimate musical signal of that corpus reaches it, with every protection above holding. It is proposed to the owner as an R3 decision; production does not change until then.
+
+#### A47: H1 to H6 re-registered (R3, approved)
+
+DISPOSITIONS.md §5's table is the re-registration, with these changes:
+- **H1 and H3 (multiple cables into one input):** removing one cable removes its contribution. While it is removed, the input hears exactly the sum of its remaining cables, which is exact zeros only if none remains. Restored, the removed cable's source comes back exactly once, on top of the others.
+- **H1, H3, H4 and H6 judged by the restated RT-24f:** RT-08's bounds where no processor becomes active again; the equivalent cold start and the input guard where one does (H4 (iv) included).
+- **H7:** topology and criteria unchanged. If an authorized staging or clamp change (RD12) alters its development behaviour, that is documented before qualification.
+- **The harness** is written after this registration, on development signals only (§12.5, §13.5, seed 12345), with its negative controls. §14.2's held-out values are entered last, in their own commit, before a candidate is sealed. Their first run is the qualification.
+
+#### The record and the UI window
+
+- **Two lessons,** in the private engineering retrospective:
+  - a diagnostic must show that its intervention reaches the hypothesized mechanism; a null result without a control excludes nothing;
+  - an artifact is immutable once its checksum is recorded; a revision gets a distinct versioned file name.
+  
+  The corrections and historical checksums stay; missing copies are not reconstructed.
+- **UI-12's standalone checks** are prepared for the next hands-off window, built and not run: operation, state restoration, ROOM's mixed state, and the independent bypass controls.
+
+#### Order
+
+1. This registration.
+2. RT-24b, RT-38 and RT-24f restated, each with its controls; LOOP's start, and its fix if it is a regression.
+3. RP-05's oracle, with its control.
+4. The historical engines (timeboxed).
+5. RD12's investigation.
+6. A47's harness, development only.
+7. UI-12's window checks, prepared.
+8. RT-01's six rows, after D7 again.
+9. The full suite on the final code revision; the matrix, the documents, the draft PR and the report.
