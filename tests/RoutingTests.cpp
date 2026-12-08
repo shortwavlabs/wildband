@@ -96,6 +96,7 @@ static PatchState asPlayed (Legacy L, int dissolve, int space) { L.dissolve = di
 /** A56's sensitivity report (--sensitivity) only: the swap's instants moved, ROOM's and KORUPT's switches forced (-1: the configuration's) */
 static double swapShift = 0.0;
 static int forceRoom = -1, forceKorupt = -1;
+static int keepHeard = -1;      // A56's --kept only: a free mixer channel (0 to 3), muted, that hears the resonator and DISSOLVE throughout
 /** 6 s in blocks of 256, every knob moved every 0.1 to 0.5 s by a seeded script, as LI-01's render. */
 static void render (double fs, int config, Buf& outL, Buf& outR, bool events = true)
 {
@@ -119,7 +120,13 @@ static void render (double fs, int config, Buf& outL, Buf& outR, bool events = t
     c.korupt = korupt || moves || hiss ? 1 : 0;
     // "WILDBAND" and its switches, by migration (A51, section 16.2)
     Legacy L { .cables = config == kNoControl ? noControl() : config == kOtherControl ? otherControl() : legacyDefault(), .dissolve = Controls::kPlayedDissolve, .space = room || moves ? 1 : 0 };
-    apply (migrate (L), c);
+    auto play = [&c] (const Legacy& from)
+    {
+        PatchState p = migrate (from);
+        if (keepHeard >= 0) { p.graph.connect (kResAudioOut, kMixerIn1 + keepHeard); p.graph.connect (kDissolveAudioOut, kMixerIn1 + keepHeard); c.mx[(size_t) (kMixMute1 + keepHeard)] = 1.0f; }
+        apply (p, c);
+    };
+    play (L);
     std::mt19937 g (11000u + (unsigned) config), k (13000u + (unsigned) config), m (17000u + (unsigned) config);
     auto u = [&] { return (float) (g() % 1000) / 999.0f; };
     auto press = [&] (LoopAction a) { ++c.la[(size_t) a]; };
@@ -155,7 +162,7 @@ static void render (double fs, int config, Buf& outL, Buf& outR, bool events = t
             static const double at[] = { 0.6, 1.3, 2.0, 2.7, 3.4, 4.1, 4.8, 5.4 };
             static const int place[] = { 1, 2, 3, 4, 0, 1, 4, 2 };
             for (int k = 0; k < 8; ++k)
-                if (crosses (at[k]))
+                if (crosses (at[k] + swapShift))      // A56's --moved: each move 1.5 blocks later
                 {
                     L.dissolve = place[k];
                     if (k == 2) c.korupt = 0;
@@ -164,7 +171,7 @@ static void render (double fs, int config, Buf& outL, Buf& outR, bool events = t
                     if (k == 5) { c.korupt = 1; c.mode = Mode::Engine; }
                     if (k == 6) L.space = 1;
                     if (k == 7) c.mode = Mode::Dry;
-                    apply (migrate (L), c);
+                    play (L);
                 }
         }
         if (hiss && events)       // the receiver fetching, retuned, arriving; PANIC; fetching again
@@ -232,11 +239,13 @@ static void oracle (bool print)
     (EXPLICIT-PATCHING.md §6). Each is checked against the oracle's digest first: the files are the oracle's samples.
     One file per configuration and rate, stereo interleaved, 32-bit float, little-endian (rt01-CONFIG-RATE.f32). */
 static std::string fixtures();
-static int dumpOracle (const std::string& dir, const std::string& patches = fixtures())
+static int dumpOracle (const std::string& dir, const std::string& patches = fixtures(), bool trimMixed = false)
 {
     static_assert (std::endian::native == std::endian::little);
     int bad = 0;
-    const bool q5 = patches != fixtures();      // --dump-q5 (section 16.9): only the demo patches that folder has, as dp-N
+    // --dump-q5 (section 16.9): only the demo patches that folder has, as dp-N. --dump-trimmed (A56): DP-3, 4, 7 and 8 with
+    // A31's trim put back on KORUPT's MIXED on the test's side (the probe's `shape`), to compare with A51's samples
+    const bool q5 = patches != fixtures() || trimMixed;
     for (int ri = 0; ri < kRatesN && ! q5; ++ri)
         for (int config = 0; config < kOracles; ++config)
         {
@@ -267,6 +276,7 @@ static int dumpOracle (const std::string& dir, const std::string& patches = fixt
         {
             Engine e;
             e.prepare (fs);
+            if (trimMixed) e.shape = [] (int output, float& l, float& r) { if (output == kKoruptMixedOut) { l *= kKoruptOutTrim; r *= kKoruptOutTrim; } };
             Controls c;
             for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
             c.strum = Controls::kPlayedStrum; c.stereo = Controls::kPlayedStereo; c.strikeResponse = Controls::kPlayedStrikeResponse;
@@ -297,6 +307,7 @@ static int dumpOracle (const std::string& dir, const std::string& patches = fixt
         for (int k = 1; k <= kNumDemoPatches; ++k)
         {
             if (q5 && ! std::ifstream (patches + "/DP-" + std::to_string (k) + ".patch")) continue;
+            if (trimMixed && k != 3 && k != 4 && k != 7 && k != 8) continue;
             const auto d = loadDemoPatch (patches, k);
             bad += ! d.ok;
             extra ("dp-" + std::to_string (k), fs, [&] (Controls& c) { apply (d.state, c); c.mx = d.mx; c.korupt = d.korupt; });
@@ -4186,15 +4197,20 @@ static void d4Report()
             }
         }
         constexpr float kC = 0.89f;
-        double sig = 0, dif = 0, peak = 0;
+        double sig = 0, dif = 0, peak = 0, dif0 = 0, peak0 = 0;
         for (size_t i = (size_t) (0.5 * fs); i + late < n; ++i)
         {
             const double g = kC * std::atanh (std::min (0.999999, (double) y[1][i + late] / kC)) / 0.05;      // the gain applied `late` samples later
             const double alt = kC * std::tanh (g * x[i] / kC);
             sig += (double) y[0][i] * y[0][i]; dif += (alt - y[0][i]) * (alt - y[0][i]); peak = std::max (peak, std::abs (alt - y[0][i]));
+            // the control: the same reconstruction with no shift must give the master back (its own error)
+            const double g0 = kC * std::atanh (std::min (0.999999, (double) y[1][i] / kC)) / 0.05, same = kC * std::tanh (g0 * x[i] / kC);
+            dif0 += (same - y[0][i]) * (same - y[0][i]); peak0 = std::max (peak0, std::abs (same - y[0][i]));
         }
-        std::printf ("  report  D4 LEVEL not waiting at %d Hz (late %zu samples): the master's difference peak %.1f dBFS, RMS %.1f dB re the master's\n",
-                     (int) fs, late, 20.0 * std::log10 (peak + 1e-30), 10.0 * std::log10 (dif / (sig + 1e-30) + 1e-30));
+        std::printf ("  report  D4 LEVEL not waiting at %d Hz (late %zu samples): the master's difference peak %.1f dBFS, RMS %.1f dB re the master's; "
+                     "control, the reconstruction unshifted: peak %.1f dBFS, RMS %.1f dB\n",
+                     (int) fs, late, 20.0 * std::log10 (peak + 1e-30), 10.0 * std::log10 (dif / (sig + 1e-30) + 1e-30),
+                     20.0 * std::log10 (peak0 + 1e-30), 10.0 * std::log10 (dif0 / (sig + 1e-30) + 1e-30));
     }
 }
 
@@ -4203,9 +4219,28 @@ int main (int argc, char** argv)
     const bool print = argc > 1 && std::string (argv[1]) == "--print-digests";
     if (argc > 1 && std::string (argv[1]) == "--cost") { cost(); return 0; }
     if (argc > 1 && std::string (argv[1]) == "--clamps") { clampReport (argc > 2 ? argv[2] : ""); return 0; }      // A56's matrix: RD12's clamp in LI-01's renders (report only; with a folder, 48 kHz's pairs that differ)
-    if (argc > 1 && std::string (argv[1]) == "--resume") { resumeReport(); return 0; }
-    if (argc > 1 && std::string (argv[1]) == "--d4") { d4Report(); return 0; }      // A56: D4, LEVEL's wait measured (report only)
-    if (argc > 1 && std::string (argv[1]) == "--sensitivity") { sensitivityReport(); return 0; }      // A56's D7 grouping: the swap's state, transition-sensitive? (report only)      // A56's matrix: RT-24f's swap back, output by output (report only)
+    if (argc > 1 && std::string (argv[1]) == "--resume") { resumeReport(); return 0; }      // A56's matrix: RT-24f's swap back, output by output (report only)
+    if (argc > 1 && std::string (argv[1]) == "--d4") { d4Report(); return 0; }      // A56: D4, LEVEL's wait measured, with its control (report only)
+    if (argc > 2 && std::string (argv[1]) == "--dump-trimmed") return dumpOracle (argv[2], fixtures(), true);      // A56: cause A, A31's trim put back on the test's side
+    // A56: rt01-10 at 48 kHz, --kept with VOICE BLEND and DISSOLVE heard throughout (a muted channel), --moved with each move 1.5 blocks later
+    if (argc > 2 && (std::string (argv[1]) == "--kept" || std::string (argv[1]) == "--moved"))
+    {
+        const bool kept = std::string (argv[1]) == "--kept";
+        const RoutingPlan plain = RoutingPlan::fromGraph (wildbandPatch().graph);
+        for (int ch = 0; ch < kNumChannels && kept && keepHeard < 0; ++ch) if (plain.source[kMixerIn1 + ch - kFirstInput][0] < 0) keepHeard = ch;
+        if (kept && keepHeard < 0) { std::printf ("no free mixer channel\n"); return 1; }
+        swapShift = kept ? 0.0 : 1.5 * kBlock / 48000.0;
+        Buf l, r;
+        render (48000.0, kMoves, l, r);
+        std::vector<float> lr (2 * l.size());
+        for (size_t i = 0; i < l.size(); ++i) { lr[2 * i] = l[i]; lr[2 * i + 1] = r[i]; }
+        std::ofstream f (std::string (argv[2]) + "/rt01-10-48000.f32", std::ios::binary);
+        f.write (reinterpret_cast<const char*> (lr.data()), (std::streamsize) (lr.size() * sizeof (float)));
+        if (kept) std::printf ("rt01-10 at 48 kHz, channel %d muted and hearing VOICE BLEND and DISSOLVE: %zu frames, digest %016llx\n", keepHeard + 1, l.size(), (unsigned long long) digest (l, r));
+        else std::printf ("rt01-10 at 48 kHz, each move %.0f samples later: %zu frames, digest %016llx\n", 1.5 * kBlock, l.size(), (unsigned long long) digest (l, r));
+        return f ? 0 : 1;
+    }
+    if (argc > 1 && std::string (argv[1]) == "--sensitivity") { sensitivityReport(); return 0; }      // A56's D7 grouping: the swap's state, transition-sensitive? (report only)
     if (argc > 2 && std::string (argv[1]) == "--dump-oracle") return dumpOracle (argv[2]);      // A51: RT-01's renders as samples
     if (argc > 2 && std::string (argv[1]) == "--dump-q5") return dumpOracle (argv[2], WILDBAND_FIXTURES "/patches-q5");      // A56: Q5's compensated demo patches
     if (argc > 2 && std::string (argv[1]) == "--digests")      // A54: each .f32 file's digest, as --dump-oracle prints it (stereo interleaved, read only)
