@@ -93,12 +93,15 @@ static RoutingPlan migrated (const Graph& cables, int dissolve, int space) { ret
 /** A demo patch as an older build played it with DISSOLVE at `dissolve` and ROOM's switch at `space`, by migration */
 static PatchState asPlayed (Legacy L, int dissolve, int space) { L.dissolve = dissolve; L.space = space; return migrate (L); }
 
+/** A56's sensitivity report (--sensitivity) only: the swap's instants moved, ROOM's and KORUPT's switches forced (-1: the configuration's) */
+static double swapShift = 0.0;
+static int forceRoom = -1, forceKorupt = -1;
 /** 6 s in blocks of 256, every knob moved every 0.1 to 0.5 s by a seeded script, as LI-01's render. */
 static void render (double fs, int config, Buf& outL, Buf& outR, bool events = true)
 {
     const bool loop = events && config <= kLoopDry, swap = events && (config == kSwap || config == kSwapBoth);
-    const bool room = config == kLoopRoom || config == kLoopBoth || config == kSwapBoth || config == kOtherControl;
-    const bool korupt = config == kLoopKorupt || config == kLoopBoth || config == kSwapBoth;
+    const bool room = forceRoom >= 0 ? forceRoom == 1 : config == kLoopRoom || config == kLoopBoth || config == kSwapBoth || config == kOtherControl;
+    const bool korupt = forceKorupt >= 0 ? forceKorupt == 1 : config == kLoopKorupt || config == kLoopBoth || config == kSwapBoth;
     const bool mic = config == kOtherControl || config == kDefaultMic;
     const bool moves = config == kMoves, hiss = config == kHiss;
     const size_t n = (size_t) (fs * 6.0);
@@ -173,8 +176,8 @@ static void render (double fs, int config, Buf& outL, Buf& outR, bool events = t
             if (crosses (3.5)) c.gap = 0.0f;
             if (crosses (4.0)) e.panic();
         }
-        if (swap && crosses (2.0)) { L.cables = swapped(); apply (migrate (L), c); }
-        if (swap && crosses (4.0)) { L.cables = legacyDefault(); apply (migrate (L), c); }
+        if (swap && crosses (2.0 + swapShift)) { L.cables = swapped(); apply (migrate (L), c); }
+        if (swap && crosses (4.0 + swapShift)) { L.cables = legacyDefault(); apply (migrate (L), c); }
         const int block = (int) std::min<size_t> (kBlock, n - s);
         e.process (radio.data() + s, radio.data() + s, local.data() + s, outL.data() + s, outR.data() + s, block, c);
         s += (size_t) block;
@@ -229,11 +232,12 @@ static void oracle (bool print)
     (EXPLICIT-PATCHING.md §6). Each is checked against the oracle's digest first: the files are the oracle's samples.
     One file per configuration and rate, stereo interleaved, 32-bit float, little-endian (rt01-CONFIG-RATE.f32). */
 static std::string fixtures();
-static int dumpOracle (const std::string& dir)
+static int dumpOracle (const std::string& dir, const std::string& patches = fixtures())
 {
     static_assert (std::endian::native == std::endian::little);
     int bad = 0;
-    for (int ri = 0; ri < kRatesN; ++ri)
+    const bool q5 = patches != fixtures();      // --dump-q5 (section 16.9): only the demo patches that folder has, as dp-N
+    for (int ri = 0; ri < kRatesN && ! q5; ++ri)
         for (int config = 0; config < kOracles; ++config)
         {
             Buf l, r;
@@ -288,11 +292,12 @@ static int dumpOracle (const std::string& dir)
     };
     for (const double fs : kRates)
     {
-        for (int place = 1; place <= 4; ++place)
+        for (int place = 1; place <= 4 && ! q5; ++place)
             extra ("dissolve-" + std::to_string (place), fs, [&] (Controls& c) { apply (legacyInstrument (place), c); });
         for (int k = 1; k <= kNumDemoPatches; ++k)
         {
-            const auto d = loadDemoPatch (fixtures(), k);
+            if (q5 && ! std::ifstream (patches + "/DP-" + std::to_string (k) + ".patch")) continue;
+            const auto d = loadDemoPatch (patches, k);
             bad += ! d.ok;
             extra ("dp-" + std::to_string (k), fs, [&] (Controls& c) { apply (d.state, c); c.mx = d.mx; c.korupt = d.korupt; });
         }
@@ -4016,7 +4021,7 @@ static void resumeReport()
     which is 1 in a patch that does not change). Each digest against LI-01's reference, and the clamp's effect: the
     difference between the two renders. The copy checks itself: its clamped digest equals LI-01's reference wherever LI-01
     reports that render identical. */
-static void clampReport()
+static void clampReport (const std::string& dir)
 {
     constexpr int kVoices = kNumModels * kNumDissolves + 2;
     const char* const places[] = { "off", "instead", "before", "after", "half and half" };
@@ -4100,16 +4105,109 @@ static void clampReport()
                          dif == 0.0 ? std::string ("none (the same samples)").c_str()
                                     : ("RMS " + decimals (10.0 * std::log10 (dif / (sig + 1e-30)), 1) + " dB re the render, peak " + decimals (20.0 * std::log10 (difPeak + 1e-30), 1) + " dBFS").c_str(),
                          clamped.empty() ? "none" : clamped.c_str());
+            if (! dir.empty() && fs == 48000.0 && dif > 0.0)      // the listening pack (section 16.9): the same render clamped (as built) and unclamped
+                for (const int u : { 0, 1 })
+                {
+                    std::vector<float> lr (2 * n);
+                    for (size_t i = 0; i < n; ++i) { lr[2 * i] = l[u][i]; lr[2 * i + 1] = r[u][i]; }
+                    std::ofstream f (dir + "/li01-" + std::to_string (config) + (u == 0 ? "-clamped" : "-unclamped") + "-48000.f32", std::ios::binary);
+                    f.write (reinterpret_cast<const char*> (lr.data()), (std::streamsize) (lr.size() * sizeof (float)));
+                    std::printf ("  wrote li01-%d-%s-48000.f32 (%s)\n", config, u == 0 ? "clamped" : "unclamped", name.c_str());
+                }
         }
+}
+
+/** A56's D7 grouping (report only): is the state after RT-01's swap sensitive to the transition itself? The swap rendered
+    at its instants and one block (256 samples) later, 48 kHz, in this engine alone; after the swap back, per 0.5 s, the
+    correlation of the two renders and their RMS. ROOM and KORUPT off and on */
+static void sensitivityReport()
+{
+    const double fs = 48000.0;
+    for (const int room : { 0, 1 })
+        for (const int korupt : { 0, 1 })
+        {
+            forceRoom = room; forceKorupt = korupt;
+            Buf l[2], r[2];
+            swapShift = 0.0; render (fs, kSwapBoth, l[0], r[0]);
+            swapShift = 1.5 * kBlock / fs; render (fs, kSwapBoth, l[1], r[1]);      // 1.5: inside the next block, whatever the rounding
+            swapShift = 0.0;
+            std::string row;
+            for (double at = 4.5; at + 0.5 <= 6.0; at += 0.5)
+            {
+                double xy = 0, xx = 0, yy = 0;
+                for (size_t i = (size_t) (at * fs); i < (size_t) ((at + 0.5) * fs); ++i)
+                {
+                    const double x = (double) l[0][i] + r[0][i], y = (double) l[1][i] + r[1][i];
+                    xy += x * y; xx += x * x; yy += y * y;
+                }
+                row += " " + decimals (at, 1) + " s: corr " + decimals (xy / std::sqrt (xx * yy + 1e-300), 3) + ", RMS " + decimals (10.0 * std::log10 (yy / (xx + 1e-300)), 2) + " dB;";
+            }
+            std::printf ("  report  RT-01's swap and back, ROOM %s, KORUPT %s: the swap one block later against at its instants, after the swap back:%s\n",
+                         room ? "on" : "off", korupt ? "on" : "off", row.c_str());
+        }
+    forceRoom = forceKorupt = -1;
+}
+
+/** D4 (section 16.9; report only, no engine change): LEVEL waits `late` samples with the voice. What would change if it did
+    not: "WILDBAND" at each rate, LEVEL automated (steps at 1 and 2 s, a ramp from 2.5 to 3.5 s). The gain the master
+    applied is read sample by sample from a second render whose MASTER IN reads a constant 0.05 (the probe), the same
+    automation; the master's input from the first. Without the wait, the master would be the ceiling of that gain `late`
+    samples earlier times the same input. Reported: the difference's peak, and its RMS against the master's */
+static void d4Report()
+{
+    for (int ri = 0; ri < kRatesN; ++ri)
+    {
+        const double fs = kRates[ri];
+        const size_t n = (size_t) (fs * 4.0);
+        Buf radio (n), local (n), y[2] = { Buf (n), Buf (n) }, yr (n), x (n);
+        TestSource broadcast, test;
+        broadcast.prepare (fs * 0.73); test.prepare (fs);
+        for (size_t i = 0; i < n; ++i) { radio[i] = 1.6f * broadcast.next(); local[i] = test.next(); }
+        size_t late = 0;
+        for (const int dc : { 0, 1 })
+        {
+            Engine e;
+            e.prepare (fs);
+            late = (size_t) e.latency();
+            Controls c;
+            for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+            c.strum = Controls::kPlayedStrum; c.stereo = Controls::kPlayedStereo; c.strikeResponse = Controls::kPlayedStrikeResponse;
+            apply (legacyInstrument (Controls::kPlayedDissolve), c);
+            size_t k = 0;
+            if (dc == 1) e.replace = [] (int in, float& l, float& r) { if (in == kMasterAudioIn) l = r = 0.05f; };
+            else e.eachSample = [&] (const Engine& en) { x[k] = en.heard (kMasterAudioIn, 0); };
+            for (size_t s = 0; s < n; s += kBlock)
+            {
+                const double t = (double) s / fs;
+                c.p[kLevel] = t < 1.0 ? 0.5f : t < 2.0 ? 0.9f : t < 2.5 ? 0.3f : t < 3.5 ? (float) (0.3 + 0.6 * (t - 2.5)) : 0.9f;
+                const int block = (int) std::min<size_t> (kBlock, n - s);
+                for (int j = 0; j < block; ++j, ++k)      // one sample at a time, so that the probe's index is the sample's
+                    e.process (&radio[s + (size_t) j], &radio[s + (size_t) j], &local[s + (size_t) j], &y[dc][s + (size_t) j], &yr[s + (size_t) j], 1, c);
+            }
+        }
+        constexpr float kC = 0.89f;
+        double sig = 0, dif = 0, peak = 0;
+        for (size_t i = (size_t) (0.5 * fs); i + late < n; ++i)
+        {
+            const double g = kC * std::atanh (std::min (0.999999, (double) y[1][i + late] / kC)) / 0.05;      // the gain applied `late` samples later
+            const double alt = kC * std::tanh (g * x[i] / kC);
+            sig += (double) y[0][i] * y[0][i]; dif += (alt - y[0][i]) * (alt - y[0][i]); peak = std::max (peak, std::abs (alt - y[0][i]));
+        }
+        std::printf ("  report  D4 LEVEL not waiting at %d Hz (late %zu samples): the master's difference peak %.1f dBFS, RMS %.1f dB re the master's\n",
+                     (int) fs, late, 20.0 * std::log10 (peak + 1e-30), 10.0 * std::log10 (dif / (sig + 1e-30) + 1e-30));
+    }
 }
 
 int main (int argc, char** argv)
 {
     const bool print = argc > 1 && std::string (argv[1]) == "--print-digests";
     if (argc > 1 && std::string (argv[1]) == "--cost") { cost(); return 0; }
-    if (argc > 1 && std::string (argv[1]) == "--clamps") { clampReport(); return 0; }
-    if (argc > 1 && std::string (argv[1]) == "--resume") { resumeReport(); return 0; }      // A56's matrix: RT-24f's swap back, output by output (report only)      // A56's matrix: RD12's clamp in LI-01's renders (report only)
+    if (argc > 1 && std::string (argv[1]) == "--clamps") { clampReport (argc > 2 ? argv[2] : ""); return 0; }      // A56's matrix: RD12's clamp in LI-01's renders (report only; with a folder, 48 kHz's pairs that differ)
+    if (argc > 1 && std::string (argv[1]) == "--resume") { resumeReport(); return 0; }
+    if (argc > 1 && std::string (argv[1]) == "--d4") { d4Report(); return 0; }      // A56: D4, LEVEL's wait measured (report only)
+    if (argc > 1 && std::string (argv[1]) == "--sensitivity") { sensitivityReport(); return 0; }      // A56's D7 grouping: the swap's state, transition-sensitive? (report only)      // A56's matrix: RT-24f's swap back, output by output (report only)
     if (argc > 2 && std::string (argv[1]) == "--dump-oracle") return dumpOracle (argv[2]);      // A51: RT-01's renders as samples
+    if (argc > 2 && std::string (argv[1]) == "--dump-q5") return dumpOracle (argv[2], WILDBAND_FIXTURES "/patches-q5");      // A56: Q5's compensated demo patches
     if (argc > 2 && std::string (argv[1]) == "--digests")      // A54: each .f32 file's digest, as --dump-oracle prints it (stereo interleaved, read only)
     {
         std::vector<std::filesystem::path> files;

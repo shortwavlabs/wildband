@@ -10,6 +10,12 @@
       every .f32 file (stereo interleaved, 32-bit float) present in both, OLD the reference. With --wav, each case that
       is not exact or rounding-level is written as a level-matched pair for listening (16-bit WAV, the new one scaled by
       the least-squares gain).
+  python3 -I tools/d7_measures.py pack OUT_DIR LIST
+      the listening pack (section 16.9): LIST has one line per pair, `label old.f32 new.f32 [original]`. Each pair is
+      written as <label>-a.wav (the old render) and <label>-b-matched.wav (the new one times the ratio of the two
+      renders' RMS over the whole render, not a least-squares gain); with `original`, also <label>-b-original.wav (the
+      new one at its own level). Where a file would pass 0 dBFS, every file of that pair is scaled by the same headroom.
+      Prints each file's sha256, the gain and the headroom.
 
 The classes describe; they decide nothing (the re-baseline is the owner's, R3).
 """
@@ -131,6 +137,34 @@ def compare(old_dir, new_dir, wav_dir=None):
     return 0
 
 
+def pack(out_dir, listing):
+    import hashlib
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    for line in Path(listing).read_text().splitlines():
+        parts = line.split()
+        if not parts or parts[0].startswith("#"):
+            continue
+        label, old_path, new_path, original = parts[0], parts[1], parts[2], parts[3:] == ["original"]
+        fs = rate_of(Path(old_path).name)
+        old, new = read(old_path), read(new_path)
+        n = min(len(old), len(new))
+        old, new = old[:n], new[:n]
+        rms = lambda x: float(np.sqrt(np.mean(x * x)))
+        g = rms(old) / rms(new) if rms(new) > 0 else 1.0
+        files = {"a": old, "b-matched": g * new}
+        if original:
+            files["b-original"] = new
+        peak = max(float(np.max(np.abs(x))) for x in files.values())
+        h = min(1.0, 0.98 / peak) if peak > 0 else 1.0
+        print(f"{label}: {Path(old_path).name} against {Path(new_path).name}; gain {db(g):+.2f} dB on the new render, headroom {db(h):+.2f} dB on all")
+        for suffix, x in files.items():
+            path = out / f"{label}-{suffix}.wav"
+            write_wav(path, h * x, fs)
+            print(f"  {hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}")
+    return 0
+
+
 def verify(digests, inc, record):
     got = {}
     for line in Path(digests).read_text().splitlines():
@@ -161,5 +195,7 @@ if __name__ == "__main__":
         sys.exit(verify(*a[1:]))
     if a[:1] == ["compare"] and len(a) in (3, 5):
         sys.exit(compare(a[1], a[2], a[4] if len(a) == 5 and a[3] == "--wav" else None))
+    if a[:1] == ["pack"] and len(a) == 3:
+        sys.exit(pack(a[1], a[2]))
     print(__doc__)
     sys.exit(2)
