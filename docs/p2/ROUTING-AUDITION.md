@@ -5,7 +5,7 @@
 - RT-13 is not run;
 - RT-01's rows 5, 6 and 10 wait on this audition (rows A4 to A6 below).
 
-The build installs nothing; installing is your step (section 3). The earlier candidates are kept as they were. `p2-routing-3` (`44c662f`) is the nearest "before" for comparison.
+The build installs nothing; installing is your step (section 3). **Corrected after sealing (A58):** rows A4, A6, A8 and A15 are worded here against the cables WILDBAND actually makes. The copy sealed in the candidate has the first wording; this one supersedes it. The earlier candidates are kept as they were. `p2-routing-3` (`44c662f`) is the nearest "before" for comparison.
 
 **What changed since `p2-routing-3`** ([ROUTING.md](ROUTING.md) §15 and §16, [EXPLICIT-PATCHING.md](EXPLICIT-PATCHING.md)):
 - **Every connection is a cable.** There are no normals, no IN VOICE switches and no DISSOLVE place selector. The patch field draws the patch the engine plays, and every gesture edits that patch. Removing a cable disconnects its signal; nothing comes back on its own.
@@ -96,18 +96,18 @@ Each command should end without FAIL.
 | A1 | Press **WILDBAND** | The P1 instrument, as `p2-routing-3`'s default | | | |
 | A2 | **CLEAR**, then **NEW** | CLEAR: silence after a 5 ms fade, with RECEIVE unchanged. NEW: LOCAL through the resonator at once | | | |
 | A3 | In WILDBAND, while it plays: add, move and remove cables, twice in quick succession too | Each change fades over 5 ms: no click, and nothing reconnects by itself | | | |
-| A4 | **RT-01 row 5:** in WILDBAND, with the radio playing, remove RADIO OUT → KORUPT IN, then Shift-patch LOCAL OUT → KORUPT IN so that LOOP's cable stays. Two seconds later, do the reverse | The two transitions (RD10's fades; a bypassed processor rests and restarts from rest). Accept or not by ear | | | |
+| A4 | **RT-01 row 5:** WILDBAND as it opens (ROOM and KORUPT off), with the radio playing. RADIO OUT feeds two inputs there: LOOP IN, and KORUPT IN beside LOOP OUT. Patch LOCAL OUT onto LOOP IN, which replaces RADIO's cable. Double-click RADIO OUT → KORUPT IN, then Shift-patch LOCAL OUT → KORUPT IN so that LOOP's cable stays. Two seconds later, do the reverse. By hand these are three edits; the test makes one plan change | The two transitions (RD10's fades; a bypassed processor rests and restarts from rest). Accept or not by ear | | | |
 | A5 | **RT-01 row 6:** A4 with ROOM and KORUPT on | As A4. The swap back was measured anti-correlated at the same level, not louder (A56) | | | |
-| A6 | **RT-01 row 10:** while WILDBAND plays, switch DISSOLVE A, DISSOLVE B, KORUPT, ROOM and MODE (ENGINE, REFERENCE, DRY) one at a time, about a second apart | Each transition. The resonator rests when nothing hears it and restarts from rest: it rests about 270 ms earlier and starts one block later than before Stage 2, as in `p2-routing-3` (A57). Accept or not by ear | | | |
+| A6 | **RT-01 row 10:** while WILDBAND plays, make one change about a second apart. First patch DISSOLVE A OUT onto VOICE WET ENGINE, replacing DISSOLVE B's cable; this is DISSOLVE "instead", and the resonator is no longer heard. Then put B OUT → ENGINE back. Then DISSOLVE A, then B, bypassed and on again; KORUPT on, then off; ROOM on, then off; MODE to REFERENCE, ENGINE and DRY | Each transition. The resonator rests when nothing hears it and restarts from rest: it rests about 270 ms earlier and starts one block later than before Stage 2, as in `p2-routing-3` (A57). Accept or not by ear | | | |
 | A7 | **RD12:** in WILDBAND, KORUPT on, its LEVEL up, with a loud radio; then CAPTURE, CAPTURE, so that LOOP plays into KORUPT (WILDBAND cables LOOP OUT → KORUPT IN) | No added hard clipping. At ±4, seven KORUPT-on renders clipped; at 12 they match the engine before LOOP to rounding level or better | | | |
-| A8 | **Feedback:** RESONATOR OUT → DELAY IN, REVERB OUT → LOOP IN, LOOP OUT → MIXER IN 2. CAPTURE repeatedly, then turn REPEATS and DECAY up | It settles and holds, never runs away, and the master stays under its ceiling | | | |
+| A8 | **Feedback:** in WILDBAND, switch ROOM on (its three processors are bypassed there), then patch RESONATOR OUT onto DELAY IN, REVERB OUT onto LOOP IN, and LOOP OUT → MIXER IN 2. Each replaces the cable at that input; DELAY → REVERB is already cabled. CAPTURE repeatedly, then turn REPEATS and DECAY up | It settles and holds, never runs away, and the master stays under its ceiling | | | |
 | A9 | **PANIC** (the button; CC 120 in the hosts) with LOOP playing | Silence at once. LOOP stops with its loop kept, and the patch is unchanged | | | |
 | A10 | LOOP: CAPTURE, CAPTURE, PLAY | What LOOP's start makes heard fades in, with no click | | | |
 | A11 | KORUPT's MIXED into a mixer channel; then SQUARE, OSC and SUB | MIXED louder than in `p2-routing-3` (Q5); set LEVEL by ear. The other three at −18 dB | | | |
 | A12 | The UI-12 controls: the WETs, VOICE WET LEVEL, REFERENCE, FILTER, DELAY and REVERB | Each changes only its own setting, and the cables stay as they were | | | |
 | A13 | Save, close and reopen a patched project. In the standalone, quit and restart | The patch, the switches and the mixer come back. LOOP's content does not (EMPTY) | | | |
 | A14 | **Hosts only:** two instances with different patches | Each plays its own patch | | | |
-| A15 | **At 88.2 kHz:** DISSOLVE A cabled before the resonator; switch it while playing | Known limitation (RP-05): a small step may be heard, measured at −58.9 dB against −60 dB | | | |
+| A15 | **At 88.2 kHz:** in WILDBAND, where DISSOLVE A is cabled before the resonator, switch DISSOLVE A from bypassed to on while it plays | Known limitation (RP-05): a small step may be heard, measured at −58.9 dB against −60 dB | | | |
 
 Write down the host versions and anything surprising. For a crash, note the row and keep the report.
 
