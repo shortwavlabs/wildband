@@ -539,12 +539,13 @@ int main (int argc, char** argv)
         pump (500);
         Mouse mouse2 { *f, w2.getPeer() };
         const auto knobsBefore = p.parameter (kShape).get();
+        const auto firstBefore = patchText (played (p));      // the first instance's patch played, untouched by the second (A55)
         mouse2.stroke (mouse2.at (f->knobs[kShape]), mouse2.at (f->knobs[kShape]) + juce::Point<float> (0, -60));
         mouse2.stroke (mouse2.at (f->patch, f->patch.socket (kLocalAudioOut)), mouse2.at (f->patch, f->patch.socket (kResAudioIn)), 16);
         mouse2.click (mouse2.at (f->modes[1]));
         mouse2.click (mouse2.at (f->receive));
         const bool otherActed = std::abs (other.parameter (kShape).get() - paramDefaults[kShape]) > 0.05f && played (other).cableInto (kResAudioIn) == kLocalAudioOut && other.instrument.mode.load() == 1 && other.receiving();
-        const bool firstUntouched = juce::exactlyEqual (p.parameter (kShape).get(), knobsBefore) && played (p).cableInto (kResAudioIn) == kRadioAudioOut && p.instrument.mode.load() == 0 && ! p.receiving() && other.instrument.ccMap[30].load() < 0;
+        const bool firstUntouched = juce::exactlyEqual (p.parameter (kShape).get(), knobsBefore) && patchText (played (p)) == firstBefore && p.instrument.mode.load() == 0 && ! p.receiving() && other.instrument.ccMap[30].load() < 0;
         if (! (otherActed && firstUntouched))      // which part (A55's second run): a note, the line unchanged
             note ("UI-05 parts: second SHAPE " + juce::String (other.parameter (kShape).get(), 3) + ", its cables into the resonator's IN \"" + patchText (played (other)) + "\", DRY " + juce::String (other.instrument.mode.load())
                   + ", RECEIVE " + juce::String ((int) other.receiving()) + "; first SHAPE moved " + juce::String ((int) ! juce::exactlyEqual (p.parameter (kShape).get(), knobsBefore)) + ", first cable into IN "
