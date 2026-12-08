@@ -1,0 +1,50 @@
+A51, Stage 2 step 2b: RT-30 and RT-41's RED tests, built against src/ at d6af09c (unchanged), 2026-12-08T02:37:16Z.
+Built with: cmake --build build --target <target> -- -k (Unix Makefiles, Release). None of the three targets compiles: every error is
+the step's API (HeldPatch, playedOf, olderOf, silentLegacy, saveExplicit, restorePatch, samePatch, Factory, and the
+plug-in's heldPatch, setPatch (HeldPatch) and load (Factory)), or a consequence of one. clang stops wildband_routing_tests at 20.
+
+== wildband_routing_tests: exit 2, 20 errors
+fatal error: too many errors emitted, stopping now [-ferror-limit=]
+tests/RoutingTests.cpp:3689:15: error: unknown type name 'HeldPatch'; did you mean 'DemoPatch'?
+tests/RoutingTests.cpp:3689:33: error: no viable conversion from 'const PatchState' to 'Graph'
+tests/RoutingTests.cpp:3690:53: error: use of undeclared identifier 'olderOf'
+tests/RoutingTests.cpp:3691:15: error: unknown type name 'HeldPatch'; did you mean 'DemoPatch'?
+tests/RoutingTests.cpp:3691:53: error: use of undeclared identifier 'olderOf'
+tests/RoutingTests.cpp:3692:20: error: no member named 'isExplicit' in 'wildband::DemoPatch'
+tests/RoutingTests.cpp:3692:47: error: use of undeclared identifier 'playedOf'
+tests/RoutingTests.cpp:3699:27: error: use of undeclared identifier 'silentLegacy'
+tests/RoutingTests.cpp:3702:21: error: use of undeclared identifier 'HeldPatch'
+tests/RoutingTests.cpp:3712:52: error: use of undeclared identifier 'silentLegacy'
+tests/RoutingTests.cpp:3725:19: error: unknown type name 'HeldPatch'; did you mean 'DemoPatch'?
+tests/RoutingTests.cpp:3725:33: error: no viable conversion from 'wildband::Legacy const' to 'std::string' (aka 'basic_string<char>')
+tests/RoutingTests.cpp:3726:20: error: use of undeclared identifier 'olderOf'
+tests/RoutingTests.cpp:3727:52: error: use of undeclared identifier 'playedOf'
+tests/RoutingTests.cpp:3727:66: error: use of undeclared identifier 'olderOf'
+tests/RoutingTests.cpp:3728:19: error: unknown type name 'HeldPatch'; did you mean 'DemoPatch'?
+tests/RoutingTests.cpp:3728:36: error: use of undeclared identifier 'restorePatch'
+tests/RoutingTests.cpp:3729:28: error: no member named 'isExplicit' in 'wildband::DemoPatch'
+tests/RoutingTests.cpp:3737:15: error: unknown type name 'HeldPatch'; did you mean 'DemoPatch'?
+
+== wildband_state_check: exit 2, 18 errors
+tools/StateCheck.cpp:916:38: error: use of undeclared identifier 'HeldPatch'
+tools/StateCheck.cpp:919:52: error: use of undeclared identifier 'silentLegacy'
+tools/StateCheck.cpp:919:75: error: use of undeclared identifier 'silentLegacy'
+tools/StateCheck.cpp:930:19: error: unknown type name 'HeldPatch'; did you mean 'DemoPatch'?
+tools/StateCheck.cpp:930:38: error: no member named 'heldPatch' in 'wildband::WildbandProcessor'
+tools/StateCheck.cpp:932:25: error: no member named 'isExplicit' in 'wildband::DemoPatch'
+tools/StateCheck.cpp:932:66: error: use of undeclared identifier 'playedOf'
+tools/StateCheck.cpp:946:25: error: use of undeclared identifier 'HeldPatch'
+tools/StateCheck.cpp:951:54: error: no member named 'load' in 'wildband::WildbandProcessor'
+tools/StateCheck.cpp:951:60: error: use of undeclared identifier 'Factory'; did you mean 'juce::universal_midi_packets::Factory'?
+tools/StateCheck.cpp:951:69: error: no member named 'Clear' in 'juce::universal_midi_packets::Factory'
+tools/StateCheck.cpp:952:52: error: no member named 'load' in 'wildband::WildbandProcessor'
+tools/StateCheck.cpp:952:58: error: use of undeclared identifier 'Factory'; did you mean 'juce::universal_midi_packets::Factory'?
+tools/StateCheck.cpp:952:67: error: no member named 'New' in 'juce::universal_midi_packets::Factory'
+tools/StateCheck.cpp:953:61: error: no member named 'load' in 'wildband::WildbandProcessor'
+tools/StateCheck.cpp:953:67: error: use of undeclared identifier 'Factory'; did you mean 'juce::universal_midi_packets::Factory'?
+tools/StateCheck.cpp:953:76: error: no member named 'Wildband' in 'juce::universal_midi_packets::Factory'
+tools/StateCheck.cpp:955:99: error: use of undeclared identifier 'HeldPatch'
+
+== wildband_plugin_check: exit 2, 2 errors
+tools/PluginCheck.cpp:1534:38: error: unknown type name 'HeldPatch'; did you mean 'DemoPatch'?
+tools/PluginCheck.cpp:1535:29: error: no matching constructor for initialization of 'const std::vector<Case>'

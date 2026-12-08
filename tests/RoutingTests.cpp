@@ -3665,6 +3665,97 @@ static void panicStage2()
     }
 }
 
+// ---- RT-41 (section 16.1; EXPLICIT-PATCHING.md, sections 5 and 9.3), the engine's part: what the shells hold (an older form,
+// migrated where it plays, or an explicit patch), the new attribute's text, the older form a patch writes beside it, and
+// which of the two a state restores. Old to new is migrate's, against A51's samples with D7 (RT-32's judgement); the shells'
+// round trips and the sealed builds are tools/StateCheck.cpp's and tools/PluginCheck.cpp's.
+static void migrationBothWays()
+{
+    std::printf ("RT-41 migration both ways: new to new exactly; the older form beside it the patch's own or silent; an older build's edit wins (A51)\n");
+    auto cases = stage2Cases();
+    {
+        Stage2Case odd { "every value off its grid" };
+        odd.s = newPatch();
+        odd.s.graph.connect (kRadioLevelOut, kResDampIn, 0.123456789f);
+        odd.s.graph.connect (kRoomActivityOut, kResPitchIn, -0.33333334f);
+        odd.s.dissolveA = 1; odd.s.dissolveB = 0; odd.s.reference = 0;
+        odd.s.wetA = 0.37f; odd.s.wetB = 1.0f / 3.0f; odd.s.voiceLevel = 1.39f; odd.s.spaceOn = { 1, 0, 1 };
+        cases.push_back (odd);
+    }
+    // new to new: each written as an explicit patch and read back, beside the older form it writes
+    std::string wrong;
+    for (const auto& k : cases)
+    {
+        const HeldPatch h { {}, k.s, true };
+        const std::string text = saveExplicit (k.s, olderOf (h));
+        const HeldPatch back = restorePatch (&text, olderOf (h));
+        if (! back.isExplicit || ! samePatch (playedOf (back), k.s)) wrong += " " + k.name;
+    }
+    check (wrong.empty(), "RT-41 new to new: " + std::to_string (cases.size()) + " patches (Clear, New, \"WILDBAND\" and its switches, the demo patches migrated, "
+           "one off every grid) written and read back: the same cables in the same order, depths and settings bit for bit" + (wrong.empty() ? "" : " (not:" + wrong + ")"));
+
+    // the older form an explicit patch writes: no cable, every old normal disconnected, the four settings off; to this build
+    // and to an older one alike, nothing reaches the master
+    const Legacy silent = silentLegacy();
+    Mask everyNormal = 0;
+    for (int in = kFirstInput; in < kNumPorts; ++in) if (hadNormal (in)) everyNormal |= maskBit (in - kFirstInput);
+    check (olderOf (HeldPatch { {}, newPatch(), true }) == silent && silent.cables.size() == 0 && silent.normalsOff == everyNormal
+               && silent.dissolve == 0 && silent.space == 0 && silent.koruptVoice == 0 && silent.loopVoice == 0,
+           "RT-41 an explicit patch's older form: no cable, every input that had a normal disconnected (`off|`), DISSOLVE nowhere, ROOM, KORUPT's and LOOP's IN VOICE off");
+    for (const double fs : kRates)
+    {
+        const size_t n = (size_t) (2.0 * fs);
+        const auto sg = signals3 (n);
+        Rig s;
+        s.radioL = sg.rl; s.radioR = sg.rr; s.local = sg.loc; s.micL = sg.ml; s.micR = sg.mr;
+        s.g = migrate (silent).graph;
+        s.set = [] (Controls& c) { apply (migrate (silentLegacy()), c); c.korupt = 1; c.mic = 1; };
+        s.presses = true;
+        const auto t = take (s, fs);
+        check (zeros (t.l) && zeros (t.r) && s.g.cablesInto (kMasterAudioIn) == 0,
+               "RT-41 the silent form migrated: no cable into MASTER IN, and the master exact zeros for 2 s, the radio, LOCAL and MIC sounding, KORUPT on, LOOP pressed" + atRate (fs));
+    }
+    // an older form's own patches write themselves: "WILDBAND" and the demo patches as their fixtures say
+    {
+        std::vector<Legacy> olds { Legacy { legacyDefault(), 0, Controls::kPlayedDissolve } };
+        for (int k = 1; k <= kNumDemoPatches; ++k) olds.push_back (loadDemoPatch (fixtures(), k).legacy);
+        int own = 0, kept = 0;
+        for (const auto& L : olds)
+        {
+            const HeldPatch h { L };
+            own += olderOf (h) == L;
+            const std::string text = saveExplicit (playedOf (h), olderOf (h));
+            const HeldPatch back = restorePatch (&text, L);
+            kept += ! back.isExplicit && back.legacy == L;
+        }
+        check (own == (int) olds.size() && kept == (int) olds.size(),
+               "RT-41 \"WILDBAND\" and the 14 demo patches, held in their older form: written as themselves, and restored in it, the patch bay's to edit ("
+               + std::to_string (own) + ", " + std::to_string (kept) + " of " + std::to_string (olds.size()) + ")");
+    }
+    // which a state restores: the explicit patch, unless an older build changed the older form beside it
+    {
+        const HeldPatch h { {}, newPatch(), true };
+        const std::string text = saveExplicit (newPatch(), olderOf (h));
+        Legacy resaved = olderOf (h);
+        resaved.normalsOff = 0;                                     // a build before A42 re-saves without the `off|` entries it never read
+        const HeldPatch a = restorePatch (&text, resaved);
+        Legacy edited = olderOf (h);
+        edited.cables.connect (kRadioAudioOut, kResAudioIn);        // a cable made in an older build
+        const HeldPatch b = restorePatch (&text, edited);
+        Legacy switched = olderOf (h);
+        switched.dissolve = 2;                                       // DISSOLVE's place moved there
+        const HeldPatch c = restorePatch (&text, switched);
+        const HeldPatch d = restorePatch (nullptr, olderOf (h));    // an older plug-in re-saved, dropping the new attribute
+        const std::string garbled = text.substr (0, text.size() / 2) + "#;=|";
+        const HeldPatch e = restorePatch (&garbled, olderOf (h));
+        check (a.isExplicit && samePatch (playedOf (a), newPatch()), "RT-41 an older build that only re-saved (its `off|` entries dropped): the explicit patch restores");
+        check (! b.isExplicit && b.legacy == edited && ! c.isExplicit && c.legacy == switched,
+               "RT-41 an older build's edit (a cable; DISSOLVE's place): the older form restores, as that build left it, its edit not lost");
+        check (! d.isExplicit && d.legacy == olderOf (h) && ! e.isExplicit && e.legacy == olderOf (h),
+               "RT-41 no new attribute, or one that does not read: the older form restores, nothing guessed");
+    }
+}
+
 static void stage2()      // A51 (section 16)
 {
     index32();
@@ -3680,6 +3771,7 @@ static void stage2()      // A51 (section 16)
     alignment();
     ordersStage2();
     panicStage2();
+    migrationBothWays();
 }
 
 int main (int argc, char** argv)

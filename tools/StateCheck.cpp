@@ -903,6 +903,73 @@ int main()
         check (plays == wildband::kNumDemoPatches, "RT-15 the " + juce::String (wildband::kNumDemoPatches) + " demo patches, restored from their states, play in the plug-in (the test input in the radio's place, LOOP captured and playing): sound, and the mixer's meters read where the patch sends sound to an unmuted channel and nothing elsewhere ("
                             + juce::String (plays) + " of " + juce::String (wildband::kNumDemoPatches) + ";" + heardAs + ")");
     }
+
+    // ---- RT-41 (docs/p2/ROUTING.md, section 16.1; EXPLICIT-PATCHING.md, sections 5 and 9.3), the plug-in's part: new to new
+    // exactly, the older form written beside it. The sealed builds opening it: tools/PluginCheck.cpp
+    std::printf ("RT-41 the explicit patch in the plug-in's state (A51)\n");
+    {
+        auto xmlOf = [] (WildbandProcessor& p) { juce::MemoryBlock mb; p.getStateInformation (mb); return juce::AudioProcessor::getXmlFromBinary (mb.getData(), (int) mb.getSize()); };
+        auto restoreXml = [] (WildbandProcessor& p, const juce::XmlElement& x) { juce::MemoryBlock mb; juce::AudioProcessor::copyXmlToBinary (x, mb); p.setStateInformation (mb.getData(), (int) mb.getSize()); };
+        PatchState odd = newPatch();
+        odd.graph.connect (kRadioLevelOut, kResDampIn, 0.123456789f);
+        odd.dissolveA = 1; odd.reference = 0; odd.wetA = 0.37f; odd.wetB = 1.0f / 3.0f; odd.voiceLevel = 1.39f; odd.spaceOn = { 1, 0, 1 };
+        const std::pair<const char*, HeldPatch> held[] = { { "Clear", { {}, PatchState {}, true } }, { "New", { {}, newPatch(), true } },
+                                                           { "one off every grid", { {}, odd, true } },
+                                                           { "\"WILDBAND\"", { Legacy { legacyDefault(), 0, Controls::kPlayedDissolve } } } };
+        const juce::String silentText (saveLegacy (silentLegacy().cables, silentLegacy().normalsOff, true));
+        for (const auto& [name, h] : held)
+        {
+            WildbandProcessor p, q, r;
+            p.setPatch (h);
+            pump (50);
+            const auto x = xmlOf (p);
+            if (x == nullptr) { check (false, juce::String ("RT-41 ") + name + ": the state reads"); continue; }
+            restoreXml (q, *x);
+            pump (50);
+            const auto y = xmlOf (q);
+            const HeldPatch back = q.heldPatch();
+            const juce::String older = h.isExplicit ? silentText : juce::String (saveLegacy (h.legacy.cables, h.legacy.normalsOff, true));
+            check (back.isExplicit == h.isExplicit && samePatch (playedOf (back), playedOf (h)) && y != nullptr && y->isEquivalentTo (x.get(), false)
+                       && x->getStringAttribute ("patch") == older && x->hasAttribute ("explicitPatch"),
+                   juce::String ("RT-41 ") + name + " saved and restored in the plug-in: the patch the engine plays exactly, the state re-saved the same; "
+                       + (h.isExplicit ? "its older form the silent one" : "its older form its own") + " (patch=\"" + x->getStringAttribute ("patch") + "\")");
+        }
+    }
+
+    // ---- RT-30 (docs/p2/ROUTING.md, section 16.1; EXPLICIT-PATCHING.md, section 9.2): loading authorizes nothing. Each
+    // load with RECEIVE unauthorized and MIC off, and again with both on: both stay as they were
+    std::printf ("RT-30 loading authorizes nothing: RECEIVE and MIC as they were (A51)\n");
+    {
+        juce::MemoryBlock saved;
+        {
+            WildbandProcessor s;
+            s.setPatch (HeldPatch { loadDemoPatch (WILDBAND_FIXTURES "/patches", 8).legacy });
+            pump (50);
+            s.getStateInformation (saved);
+        }
+        std::vector<std::pair<juce::String, std::function<void (WildbandProcessor&)>>> loads {
+            { "Clear", [] (WildbandProcessor& p) { p.load (Factory::Clear); } },
+            { "New", [] (WildbandProcessor& p) { p.load (Factory::New); } },
+            { "\"WILDBAND\"", [] (WildbandProcessor& p) { p.load (Factory::Wildband); } } };
+        for (int k = 1; k <= kNumDemoPatches; ++k)
+            loads.push_back ({ "DP-" + juce::String (k), [k] (WildbandProcessor& p) { p.setPatch (HeldPatch { loadDemoPatch (WILDBAND_FIXTURES "/patches", k).legacy }); } });
+        loads.push_back ({ "a saved state (DP-8's)", [&saved] (WildbandProcessor& p) { p.setStateInformation (saved.getData(), (int) saved.getSize()); } });
+        for (const bool on : { false, true })
+        {
+            juce::String moved;
+            for (const auto& [name, load] : loads)
+            {
+                WildbandProcessor p;
+                p.setReceive (on);
+                p.instrument.roomEnabled = on;
+                load (p);
+                pump (20);
+                if (p.receiving() != on || p.instrument.roomEnabled.load() != on) moved += " " + name;
+            }
+            check (moved.isEmpty(), juce::String ("RT-30 Clear, New, \"WILDBAND\", the 14 demo patches and a saved state, each loaded with RECEIVE and MIC ")
+                                        + (on ? "on" : "off") + ": both stay " + (on ? "on" : "off") + (moved.isEmpty() ? "" : " (not after:" + moved + ")"));
+        }
+    }
     std::printf ("%d checks, %d failed\n", checks, failures);
     return failures;
 }
