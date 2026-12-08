@@ -26,4 +26,5 @@ A rounding-level result reclassifies a line; it re-baselines nothing (ROUTING.md
 
 2026-12-08, after the scratch was deleted at the owner's word: the binaries cited here are preserved in
 docs/p2/evidence/renders/a57-preserved/binaries/hist/. The compared sample files these records say are kept in the
-session's scratch are held outside the repository until the owner decides on them (A57-preserved.txt, section 4).
+session's scratch were retired at the owner's word the same day: deleted; their sha256 stay here
+(A57-preserved.txt, section 4).

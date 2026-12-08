@@ -44,10 +44,11 @@ commented exception in .gitignore; the rest of docs/p2/evidence/renders/ stays i
 3. named/a51-digests.txt, the input of A57-rt01.txt's verification command (d7_measures.py verify).
 
 4. The compared sample files of A57-historical (rq01.txt, ki01.txt, li01.txt, rt01-10-and-6.txt; "kept outside the
-   repository, in the session's scratch"): 529 files, 1.99 GB, 295 of them distinct (1.23 GB). Held outside the
-   repository, not deleted, until the owner decides between keeping them and retiring them. They can be regenerated
-   with the preserved binaries in 1; that has not been demonstrated. 332 other copies (RD12's folders and the
-   pre-comparison folder) were byte-identical to these and were removed.
+   repository, in the session's scratch"): 529 files, 1.99 GB, 295 of them distinct (1.23 GB). Retired at the
+   owner's word (2026-12-08, "Delete the 1.23gb"): deleted, not kept anywhere. Raw float32 renders of the old and new
+   engines; the comparisons' results and every file's sha256 stay in those records, and the binaries in 1 that wrote
+   them are committed, so they can be regenerated and checked against the digests (not demonstrated). 332 other
+   copies (RD12's folders and the pre-comparison folder) were byte-identical to these and were removed first.
 
 5. Everything else in the scratch was deleted: 3148 files, 2,780,339,083 bytes. 592 of them are cited by digest, and
    each has a byte-identical copy kept: in 1 to 3, in 4, or under docs/p2/evidence/renders/ or auditions/ (840 of the
