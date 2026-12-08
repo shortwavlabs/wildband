@@ -82,3 +82,20 @@ RT-02 to RT-05 the modules' ports: each through a cable, as through its normal
   FAIL  RT-08b gain, development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 7.5 ms in (the first's fade-in), KORUPT off: 58 envelopes at the mix over 1 s within +0.5 dB of the replay's (every input but mixer.in_1, reported) (worst 12.364 dB, space.filter_in moved (R))
   pass  MX-03 development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 7.5 ms in (the first's fade-in): MUTE, LEVEL and PAN moved at once on each channel, 48 measures, 0 above 1.1 x (worst 1.000 x, PAN 1 (L)); 0 vacuous by the negative control
 55 checks, 14 failed
+
+2. RT-02's ROOM line and RT-03's DISSOLVE line, their setups restated (section 16.9): the outputs no cable heard are
+   cabled into muted mixer channels. Revision: this commit's tests/RoutingTests.cpp; src unchanged. --a56, 2026-12-08:
+
+RT-02 to RT-05 the modules' ports: each through a cable, as through its normal
+  pass  RT-02 radio.audio_out and local.audio_out carry their inputs; room.audio_out is silent (MIC off by default; no shell hands the engine a stream yet, A18)
+  pass  RT-02 LOOP: through a cable from LOCAL, every output the same samples as through its normal (1 outputs)
+  pass  RT-03 LOOP: LOCAL into four inputs at once, the same samples as with that cable alone
+  pass  RT-02 KORUPT: through a cable from LOCAL, every output the same samples as through its normal (4 outputs)
+  pass  RT-03 KORUPT: LOCAL into four inputs at once, the same samples as with that cable alone
+  pass  RT-02 DISSOLVE: through a cable from LOCAL, every output the same samples as through its normal (1 outputs)
+  pass  RT-03 DISSOLVE: LOCAL into four inputs at once, the same samples as with that cable alone
+  pass  RT-02 RINGS: through a cable from LOCAL, every output the same samples as through its normal (3 outputs)
+  pass  RT-03 RINGS: LOCAL into four inputs at once, the same samples as with that cable alone
+  pass  RT-02 ROOM's FILTER, DELAY and REVERB: each through a cable, the samples of ROOM's section driven directly
+  pass  RT-02 resonator.audio_out is the mix with nothing else in it; LOCAL into mixer.in_2 is added to it, `late` samples later (RD9)
+   (the run's other lines are as in section 1: A31 passes, RT-08a/b fail, their setup not yet restated; 55 checks, 12 failed)

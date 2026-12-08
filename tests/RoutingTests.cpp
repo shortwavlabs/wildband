@@ -644,10 +644,16 @@ static void portsCarry()
     for (const auto& m : modules) fan.g = cable (fan.g, { { kLocalAudioOut, m.in } });
     for (const auto& m : modules)
     {
-        Setup one = all;
+        Setup one = all, fanSetup = fan;
         one.g = cable (one.g, { { kLocalAudioOut, m.in } });
+        if (m.in == kDissolveAudioIn)      // RT-03's setup restated (A56): in the fan-out, no cable heard DISSOLVE (RT-33). A muted channel hears it, in both
+            for (auto* x : { &one, &fanSetup })
+            {
+                x->g = cable (x->g, { { kDissolveAudioOut, kMixerIn3 } });
+                x->at = [] (size_t, Controls& c) { c.mx[kMixMute3] = 1.0f; };
+            }
         const auto list = [&] (const Setup& x) { std::vector<Buf> v; for (const int o : m.outs) { const auto got = probe (x, { o }); v.push_back (got[0]); v.push_back (got[1]); } return v; };
-        const auto viaNormal = list (m.a), viaCable = list (one), viaFan = list (fan);
+        const auto viaNormal = list (m.a), viaCable = list (one), viaFan = list (fanSetup);
         bool equal = true, fanned = true, heard = false;
         for (size_t k = 0; k < viaNormal.size(); ++k)
         {
@@ -663,6 +669,9 @@ static void portsCarry()
     {
         Setup x = all;
         x.g = cable (x.g, { { kLocalAudioOut, kFilterAudioIn }, { kLocalAudioOut, kDelayAudioIn }, { kLocalAudioOut, kReverbAudioIn } });
+        // RT-02's setup restated (A56): no cable heard FILTER's or DELAY's output, so by RT-33 they did not run. Muted channels hear all three
+        x.g = cable (x.g, { { kFilterAudioOut, kMixerIn2 }, { kDelayAudioOut, kMixerIn3 }, { kReverbAudioOut, kMixerIn4 } });
+        x.at = [] (size_t, Controls& c) { c.mx[kMixMute2] = 1.0f; c.mx[kMixMute3] = 1.0f; c.mx[kMixMute4] = 1.0f; };
         const auto o = probe (x, { kFilterAudioOut, kDelayAudioOut, kReverbAudioOut });
         Controls c;
         bool ok = true;
