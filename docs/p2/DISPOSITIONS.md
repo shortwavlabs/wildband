@@ -1,0 +1,311 @@
+# Step 2d: the disposition matrix (A56)
+
+Registered in [ROUTING.md §16.9](ROUTING.md) before any assertion changed. One row for each of the 62 failing lines of A54's full run (the latest full run when the owner asked for this matrix: [A54-failing-lines.txt](evidence/A54-failing-lines.txt)). Each row gives its status now and its disposition. The evidence:
+- [A56-matrix-evidence.txt](evidence/A56-matrix-evidence.txt): A56's full run at `9e6f869`, the report lines, RD12's clamp, the ±16 experiment, RT-24f's swap back, and D7's profiles over time;
+- [A56-renders.txt](evidence/A56-renders.txt): the full run after RT-24f's fix at `4a538da`, D7 again, the Q5 versions, D2, D4, the sensitivity experiment and the listening pack.
+
+Nothing here re-baselines a criterion, and nothing changes a sealed candidate. Every line still red stays red, with its evidence, until the owner decides.
+
+## 1. Summary
+
+**Status now** (full ctest at `4a538da`): 44 of the 62 lines fail, as at A56. 18 pass since A54. No line fails that did not before.
+
+| Group | Lines | Class | Status | Needs |
+|---|---|---|---|---|
+| G1 RP-05's transitions | 5 | stale harness | red | R3 (restatement); **RP-05's transition property unverified since Stage 2** |
+| G2 RQ-01 | 8 | unresolved (numerical, inferred) | red | R3 re-baseline, or authorization to measure with the historical engine |
+| G3 KI-01 | 3 | unresolved (numerical, inferred) | red | as G2 |
+| G4 LI-01 | 15 | unresolved (38 renders); intentional architectural change (RD12's clamp, 30 renders) | red | R3 on RD12, and musical acceptance; as G2 for the rest |
+| G5 RT-01, rounding-level | 6 | numerical difference | red | R3 (re-baseline; the oracle kept) |
+| G6 RT-01, changes in sound | 3 | intentional architectural change | red | musical acceptance, then R3 |
+| G7 RT-24b | 1 | obsolete requirement | red | R3 |
+| G8 RT-24f | 1 | **actual regression, fixed**; the remainder an intentional architectural change | red (1.34 ×, was 1.54 ×) | R3 for the remainder |
+| G9 RT-38 | 2 | numerical difference (an ill-posed measure) | red | R3 |
+| G10 fixed since A54 | 18 | stale harness (14), obsolete requirement (4) | pass | done (A31's: R3 granted) |
+
+**The actual product regression found: RT-24f.** A processor heard again after a plan change started at full level in one sample. It is fixed test-first (G8). No other row is a product regression: each other cause is measured as a harness, a requirement or a numerical difference, or is left unresolved where it cannot be measured here.
+
+**The owner's six classes, counted by line:** stale harness 19 (G1, and 14 of G10); obsolete requirement 5 (G7, and A31's 4); numerical difference 8 (G5, G9); intentional architectural change 3 (G6), plus RT-24f's remainder; actual regression 1 (RT-24f, fixed); unresolved 26 (G2, G3, G4; G4 also carries RD12's clamp).
+
+## Table 1. The 62 lines
+
+Lines 1 to 44 are A56's failing lines in its order; 45 to 62 are A54's lines that pass since. Each line's full text is in the evidence files.
+
+| # | Suite | Failing line at A54 (shortened) | Group | Class | Now (`4a538da`) | Needs |
+|---|---|---|---|---|---|---|
+| 1 | rings | 44.1 kHz: through 18 changes of model and DISSOLVE, sample by sample against what alignment demands: NOT EVALUABLE, it reads the voice's removed in... | G1 | stale harness | fails, as at A56 | R3 |
+| 2 | rings | 48.0 kHz: through 18 changes of model and DISSOLVE, sample by sample against what alignment demands: NOT EVALUABLE, it reads the voice's removed in... | G1 | stale harness | fails, as at A56 | R3 |
+| 3 | rings | 88.2 kHz: through 18 changes of model and DISSOLVE, sample by sample against what alignment demands: NOT EVALUABLE, it reads the voice's removed in... | G1 | stale harness | fails, as at A56 | R3 |
+| 4 | rings | 96.0 kHz: through 18 changes of model and DISSOLVE, sample by sample against what alignment demands: NOT EVALUABLE, it reads the voice's removed in... | G1 | stale harness | fails, as at A56 | R3 |
+| 5 | rings | 192.0 kHz: through 18 changes of model and DISSOLVE, sample by sample against what alignment demands: NOT EVALUABLE, it reads the voice's removed i... | G1 | stale harness | fails, as at A56 | R3 |
+| 6 | room_section | RQ-01 at 44100 Hz: 14 of 17 renders identical to the baseline's | G2 | unresolved | fails, as at A56 | R3, or an authorized historical measurement |
+| 7 | room_section | RQ-01 at 44100 Hz, ROOM off with its controls moving and CLEAR pressed: 14 of 17 identical | G2 | unresolved | fails, as at A56 | R3, or an authorized historical measurement |
+| 8 | room_section | RQ-01 at 48000 Hz: 14 of 17 renders identical to the baseline's | G2 | unresolved | fails, as at A56 | R3, or an authorized historical measurement |
+| 9 | room_section | RQ-01 at 48000 Hz, ROOM off with its controls moving and CLEAR pressed: 14 of 17 identical | G2 | unresolved | fails, as at A56 | R3, or an authorized historical measurement |
+| 10 | room_section | RQ-01 at 96000 Hz: 14 of 17 renders identical to the baseline's | G2 | unresolved | fails, as at A56 | R3, or an authorized historical measurement |
+| 11 | room_section | RQ-01 at 96000 Hz, ROOM off with its controls moving and CLEAR pressed: 14 of 17 identical | G2 | unresolved | fails, as at A56 | R3, or an authorized historical measurement |
+| 12 | room_section | RQ-01 at 192000 Hz: 14 of 17 renders identical to the baseline's | G2 | unresolved | fails, as at A56 | R3, or an authorized historical measurement |
+| 13 | room_section | RQ-01 at 192000 Hz, ROOM off with its controls moving and CLEAR pressed: 14 of 17 identical | G2 | unresolved | fails, as at A56 | R3, or an authorized historical measurement |
+| 14 | korupt_integration | KI-01 at 44100 Hz: 15 of 34 renders (ROOM off and on) identical to the engine before KORUPT | G3 | unresolved | fails, as at A56 | as G2 |
+| 15 | korupt_integration | KI-01 at 48000 Hz: 15 of 34 renders (ROOM off and on) identical to the engine before KORUPT | G3 | unresolved | fails, as at A56 | as G2 |
+| 16 | korupt_integration | KI-01 at 96000 Hz: 15 of 34 renders (ROOM off and on) identical to the engine before KORUPT | G3 | unresolved | fails, as at A56 | as G2 |
+| 17 | loop_integration | LI-01 at 44100 Hz: 27 of 68 renders (ROOM and KORUPT off and on) identical to the engine before LOOP, whole, with PANIC, and from PANIC on | G4 | unresolved (38 renders); intentional architectural change (RD12, 30 renders) | fails, as at A56 | R3 on RD12, musical acceptance; as G2 |
+| 18 | loop_integration | LI-01 at 48000 Hz: 28 of 68 renders (ROOM and KORUPT off and on) identical to the engine before LOOP, whole, with PANIC, and from PANIC on | G4 | unresolved (38 renders); intentional architectural change (RD12, 30 renders) | fails, as at A56 | R3 on RD12, musical acceptance; as G2 |
+| 19 | loop_integration | LI-01 at 96000 Hz: 27 of 68 renders (ROOM and KORUPT off and on) identical to the engine before LOOP, whole, with PANIC, and from PANIC on | G4 | unresolved (38 renders); intentional architectural change (RD12, 30 renders) | fails, as at A56 | R3 on RD12, musical acceptance; as G2 |
+| 20 | loop_integration | LI-01 at 44100 Hz, of 68: 27 CAPTURE, then CLEAR while capturing: the engine before LOOP, whole | G4 | unresolved (38 renders); intentional architectural change (RD12, 30 renders) | fails, as at A56 | R3 on RD12, musical acceptance; as G2 |
+| 21 | loop_integration | LI-01 at 44100 Hz, of 68: 27 CAPTURE, then PANIC while capturing: the engine before LOOP with PANIC, whole | G4 | unresolved (38 renders); intentional architectural change (RD12, 30 renders) | fails, as at A56 | R3 on RD12, musical acceptance; as G2 |
+| 22 | loop_integration | LI-01 at 44100 Hz, of 68: 29 a loop heard (68 changed the output), then PANIC: from PANIC on, the engine before LOOP | G4 | unresolved (38 renders); intentional architectural change (RD12, 30 renders) | fails, as at A56 | R3 on RD12, musical acceptance; as G2 |
+| 23 | loop_integration | LI-01 at 44100 Hz, of 68: 29 a loop heard, then CLEAR, then PANIC: from PANIC on, the engine before LOOP | G4 | unresolved (38 renders); intentional architectural change (RD12, 30 renders) | fails, as at A56 | R3 on RD12, musical acceptance; as G2 |
+| 24 | loop_integration | LI-01 at 48000 Hz, of 68: 28 CAPTURE, then CLEAR while capturing: the engine before LOOP, whole | G4 | unresolved (38 renders); intentional architectural change (RD12, 30 renders) | fails, as at A56 | R3 on RD12, musical acceptance; as G2 |
+| 25 | loop_integration | LI-01 at 48000 Hz, of 68: 28 CAPTURE, then PANIC while capturing: the engine before LOOP with PANIC, whole | G4 | unresolved (38 renders); intentional architectural change (RD12, 30 renders) | fails, as at A56 | R3 on RD12, musical acceptance; as G2 |
+| 26 | loop_integration | LI-01 at 48000 Hz, of 68: 29 a loop heard (68 changed the output), then PANIC: from PANIC on, the engine before LOOP | G4 | unresolved (38 renders); intentional architectural change (RD12, 30 renders) | fails, as at A56 | R3 on RD12, musical acceptance; as G2 |
+| 27 | loop_integration | LI-01 at 48000 Hz, of 68: 29 a loop heard, then CLEAR, then PANIC: from PANIC on, the engine before LOOP | G4 | unresolved (38 renders); intentional architectural change (RD12, 30 renders) | fails, as at A56 | R3 on RD12, musical acceptance; as G2 |
+| 28 | loop_integration | LI-01 at 96000 Hz, of 68: 27 CAPTURE, then CLEAR while capturing: the engine before LOOP, whole | G4 | unresolved (38 renders); intentional architectural change (RD12, 30 renders) | fails, as at A56 | R3 on RD12, musical acceptance; as G2 |
+| 29 | loop_integration | LI-01 at 96000 Hz, of 68: 27 CAPTURE, then PANIC while capturing: the engine before LOOP with PANIC, whole | G4 | unresolved (38 renders); intentional architectural change (RD12, 30 renders) | fails, as at A56 | R3 on RD12, musical acceptance; as G2 |
+| 30 | loop_integration | LI-01 at 96000 Hz, of 68: 29 a loop heard (68 changed the output), then PANIC: from PANIC on, the engine before LOOP | G4 | unresolved (38 renders); intentional architectural change (RD12, 30 renders) | fails, as at A56 | R3 on RD12, musical acceptance; as G2 |
+| 31 | loop_integration | LI-01 at 96000 Hz, of 68: 29 a loop heard, then CLEAR, then PANIC: from PANIC on, the engine before LOOP | G4 | unresolved (38 renders); intentional architectural change (RD12, 30 renders) | fails, as at A56 | R3 on RD12, musical acceptance; as G2 |
+| 32 | routing | RT-01 LOOP: every sample as before the routing (0 of 3 rates) | G5 | numerical difference | fails, as at A56 | R3 |
+| 33 | routing | RT-01 LOOP, ROOM on: every sample as before the routing (0 of 3 rates) | G5 | numerical difference | fails, as at A56 | R3 |
+| 34 | routing | RT-01 LOOP, KORUPT on: every sample as before the routing (0 of 3 rates) | G5 | numerical difference | fails, as at A56 | R3 |
+| 35 | routing | RT-01 LOOP, ROOM and KORUPT on: every sample as before the routing (0 of 3 rates) | G5 | numerical difference | fails, as at A56 | R3 |
+| 36 | routing | RT-01 LOOP, DRY: every sample as before the routing (0 of 3 rates) | G5 | numerical difference | fails, as at A56 | R3 |
+| 37 | routing | RT-01 a swap to LOCAL and back: every sample as before the routing (0 of 3 rates) | G6 | see section 3 | fails, as at A56 | musical acceptance, then R3 |
+| 38 | routing | RT-01 a swap to LOCAL and back, ROOM and KORUPT on: every sample as before the routing (0 of 3 rates) | G6 | see section 3 | fails, as at A56 | musical acceptance, then R3 |
+| 39 | routing | RT-01 other control cables: every sample as before the routing (0 of 3 rates) | G5 | numerical difference | fails, as at A56 | R3 |
+| 40 | routing | RT-01 DISSOLVE's places, the mode, KORUPT and ROOM switched: every sample as before the routing (0 of 3 rates) | G6 | see section 3 | fails, as at A56 | musical acceptance, then R3 |
+| 41 | routing | RT-24b LOCAL alone into MASTER IN: the master is the ceiling of 2 LEVEL^2 LOCAL from its first sample (0 samples differ); MIX OUT unchanged | G7 | obsolete requirement | fails, as at A56 | R3 |
+| 42 | routing | RT-24f MASTER IN's normal swapped live for LOCAL and back: RT-08's bounds (step 0.0102 against 0.0105 (0.97 x), envelope +0.00 dB; step 0.0180 agai... | G8 | actual regression (fixed); the remainder: intentional architectural change | fails: 1.34 x (1.54 x at A56) | R3 for the remainder |
+| 43 | routing | RT-38 an impulse from LOCAL through the resonator into channel 2: first heard 22 samples later, from the latency (102) and before twice it at 44.1 kHz | G9 | numerical difference | fails, as at A56 | R3 |
+| 44 | routing | RT-38 an impulse from LOCAL through the resonator into channel 2: first heard 51 samples later, from the latency (208) and before twice it at 96.0 kHz | G9 | numerical difference | fails, as at A56 | R3 |
+| 45 | routing | RT-03 DISSOLVE: LOCAL into four inputs at once, the same samples as with that cable alone | G10 | stale harness | passes | none (setup restated, registered) |
+| 46 | routing | RT-02 ROOM's FILTER, DELAY and REVERB: each through a cable, the samples of ROOM's section driven directly | G10 | stale harness | passes | none (setup restated, registered) |
+| 47 | routing | A31 KORUPT in the voice: its four patch outputs exactly the trim times the untrimmed ones (192000 samples not; largest | G10 | obsolete requirement | passes | R3, granted (Q5) |
+| 48 | routing | A31 KORUPT in the voice, VINTAGE: its four patch outputs exactly the trim times the untrimmed ones (192000 samples not | G10 | obsolete requirement | passes | R3, granted (Q5) |
+| 49 | routing | A31 KORUPT out of it: its four patch outputs exactly the trim times the untrimmed ones (192000 samples not; largest un | G10 | obsolete requirement | passes | R3, granted (Q5) |
+| 50 | routing | A31 KORUPT out of it, VINTAGE: its four patch outputs exactly the trim times the untrimmed ones (192000 samples not; l | G10 | obsolete requirement | passes | R3, granted (Q5) |
+| 51 | routing | RT-08a switching, development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, KORUPT on: 84 measures (in | G10 | stale harness | passes | none (setup restated, registered) |
+| 52 | routing | RT-08b gain, development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, KORUPT on: 58 envelopes at the | G10 | stale harness | passes | none (setup restated, registered) |
+| 53 | routing | RT-08a switching, development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, KORUPT off: 109 measures ( | G10 | stale harness | passes | none (setup restated, registered) |
+| 54 | routing | RT-08b gain, development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, KORUPT off: 58 envelopes at the | G10 | stale harness | passes | none (setup restated, registered) |
+| 55 | routing | RT-08a switching, development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 3 ms in (t | G10 | stale harness | passes | none (setup restated, registered) |
+| 56 | routing | RT-08b gain, development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 3 ms in (the fi | G10 | stale harness | passes | none (setup restated, registered) |
+| 57 | routing | RT-08a switching, development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 3 ms in (t | G10 | stale harness | passes | none (setup restated, registered) |
+| 58 | routing | RT-08b gain, development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 3 ms in (the fi | G10 | stale harness | passes | none (setup restated, registered) |
+| 59 | routing | RT-08a switching, development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 7.5 ms in | G10 | stale harness | passes | none (setup restated, registered) |
+| 60 | routing | RT-08b gain, development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 7.5 ms in (the | G10 | stale harness | passes | none (setup restated, registered) |
+| 61 | routing | RT-08a switching, development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 7.5 ms in | G10 | stale harness | passes | none (setup restated, registered) |
+| 62 | routing | RT-08b gain, development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 7.5 ms in (the | G10 | stale harness | passes | none (setup restated, registered) |
+
+## 2. The groups
+
+Each group gives the criterion, the original requirement, the measured failure, the cause with its label, the class, the corrective action, and what it needs from the owner. MEASURED means a run at this revision shows it. INFERRED means it is reasoned from measurements of related cases, named. REPORTED means a commit message or an earlier record says it, not measured here. By §16.9's rule, a row whose cause is not measured is classed **unresolved**, whatever the inference suggests.
+
+### G1. RP-05's transitions (lines 1 to 5; `wildband_rings_tests`)
+
+- **Original requirement** (RINGS-R4.md, RP-05 rewritten for models and DISSOLVE): through 18 changes of model and DISSOLVE's place, the voice's output, sample by sample, within −60 dB of the aligned sum of its parts, at five rates.
+- **Measured failure:** the check is `check (false, ...)`, printed NOT EVALUABLE. Its oracle summed the voice's internal parts (`voiceW`, the `Waiting` lines from `xl` to `alone`), which Stage 2 removed when the voice became cables.
+- **Cause:** MEASURED (the code, RingsTests.cpp:726). The engine was not tested; the harness cannot run.
+- **Class:** stale harness.
+- **Action:** a restatement in explicit terms, proposed since A51, not made. Proposed: the same −60 dB, the same 18 changes and five rates, the aligned sum computed from what VOICE WET's and VOICE BLEND's cabled inputs read, through the engine probe (`output (port, side)`), each delayed by `late` where RT-38 says it waits. The other RP-05 lines (latency, the comb, PANIC's silence) pass and are unchanged.
+- **Owner:** R3 (the restatement). Until it is made, **RP-05's transition property is unverified since Stage 2.** No musical acceptance.
+
+### G2. RQ-01 (lines 6 to 13; `wildband_room_section_tests`)
+
+- **Original requirement** (ROOM.md, RQ-01): the engine's output, every model, place and mode, at 44.1, 48, 96 and 192 kHz, identical to digests committed from `488987a` before ROOM's code, with ROOM off; and the same with ROOM's controls moving and CLEAR pressed.
+- **Measured failure:** 3 of 17 renders differ at every rate, the same three each time: DISSOLVE instead of the resonator, in each of its three models (modal, sympathetic strings, inharmonic string). The other 14 are identical.
+- **Cause:** not measured. MEASURED that it is not RD12's clamp: with the clamp raised to ±16, the same three renders differ (A56 evidence §4). INFERRED rounding-level: D7's `dissolve-1` is `legacyInstrument (1)`, DISSOLVE instead, and is −148 dB re signal against A51's samples (A54-old-to-new.txt §5). It is not these renders: RQ-01 keeps digests, not samples, so its difference cannot be measured at this revision.
+- **Class:** unresolved (a numerical difference inferred).
+- **Action:** either (a) measure it: render RQ-01's three configurations with the engine at `488987a` and at this revision and compare by §16.3's measures. That needs the historical engine built, which this checkout cannot do without switching branch (no clone or worktree is authorized); or (b) re-baseline the three digests at the four rates, keeping the historical table beside the new one.
+- **Owner:** (a) needs authorization for the historical build; (b) is R3. No musical acceptance unless (a) shows a change in sound.
+
+### G3. KI-01 (lines 14 to 16; `wildband_korupt_integration_tests`)
+
+- **Original requirement** (KORUPT.md, KR-01 and KI-01): with KORUPT never turned on, every render (every voice and DISSOLVE place, ROOM off and on) bit-identical to the engine before KORUPT, by digest.
+- **Measured failure:** 19 of 34 renders differ at each of three rates: RQ-01's three (DISSOLVE instead, ROOM off), and with ROOM on every voice but DRY (16).
+- **Cause:** not measured. MEASURED that it is not the clamp (±16, the same 19). INFERRED rounding-level: D7's `rt01-1` and `rt01-3` (ROOM on, by migration) are −130 to −149 dB re signal against A51's samples.
+- **Class:** unresolved (a numerical difference inferred).
+- **Action and owner:** as G2: a historical measurement (authorization), or a re-baseline keeping the historical digests (R3).
+
+### G4. LI-01 (lines 17 to 31; `wildband_loop_integration_tests`)
+
+- **Original requirement** (LOOP.md, LI-01): EMPTY or STOPPED is the accepted instrument. Every engine output sample with LOOP never used, after CLEAR's fade, and STOPPED after PANIC, against digests rendered from `f273d37` (68 configurations: every voice and DISSOLVE place, ROOM and KORUPT off and on).
+- **Measured failure:** 41, 40 and 41 of 68 renders differ (44.1, 48, 96 kHz). The twelve sub-lines (CAPTURE then CLEAR, PANIC while capturing, a loop heard then PANIC, then CLEAR then PANIC) differ in the same renders.
+- **Cause, two parts:**
+  - **KI-01's 19, twice** (KORUPT off and on): 38 renders. Not the clamp (±16, still differ). Unresolved, as G3.
+  - **RD12's clamp:** MEASURED (A56 evidence §3, the clamped and unclamped renders of each configuration, and §4):
+    - **8 renders differ by the clamp alone** (unclamped equals the reference): REFERENCE with KORUPT on, −41 to −52 dB RMS re the render, peak −25 to −27 dBFS; DISSOLVE before the resonator with KORUPT on, −104 to −123 dB. These 8 are identical at ±16.
+    - **22 renders differ by both:** DISSOLVE instead with KORUPT on. The clamp's own effect −36 to −44 dB RMS, peak −14 dBFS. VOICE WET's level of 1.39 reaches the second clamp at 5.56 = 4 × 1.39.
+    - **KORUPT off:** no clamp effect in any render.
+    - The clamp acts on cables that replaced the voice's internal paths: DISSOLVE into VOICE WET's engine input, REFERENCE into its reference input, DISSOLVE into RINGS. RD12 exempted the normals, and A50 removed the normals.
+- **Class:** the 38: unresolved (numerical inferred). The clamp's renders: **intentional architectural change**, with an audible effect, at about −40 dB and peaks to −14 dBFS, that no decision has yet accepted.
+- **Action:** for the clamp, two options:
+  - (a) keep ±4 and accept the change, with listening (the pack's KORUPT group);
+  - (b) raise RD12's limit on cable reads (±16 tried: it restores the 8 renders exactly). That changes RT-16's maximum-drive analysis (A24), which must be redone first.
+  - For the 38: as G2.
+- **Owner:** R3 on RD12, and musical acceptance whichever option. R3 or an authorized measurement for the 38.
+
+### G5. RT-01, rounding-level (lines 32 to 36 and 39; `wildband_routing_tests`)
+
+- **Original requirement** (RT-01, A5): every sample as before the routing, against the oracle's digests, at three rates. Restated in §16.2: red by design in 9 of 12 configurations, measured against A51's samples by §16.3, re-baselined only on that evidence (R3).
+- **Measured failure:** LOOP (plain, ROOM on, KORUPT on, both, DRY) and other control cables: digests differ.
+- **Cause:** MEASURED, D7 (A54-old-to-new.txt §5): rounding-level, −102 to −161 dB re signal, no window over −60 dB.
+- **Class:** numerical difference.
+- **Action:** keep the oracle intact (the owner's words); propose re-baselining these six rows' digests, keeping A51's samples and the oracle's table as history.
+- **Owner:** R3. No musical acceptance.
+
+### G6. RT-01, changes in sound (lines 37, 38 and 40)
+
+- **Original requirement:** as G5.
+- **Measured failure:** D7 classes rt01-5, rt01-6 and rt01-10 as changes in sound at the three rates. Over time (A56 evidence §6):
+  - **rt01-5** (the swap to LOCAL and back): exact until the swap at 2.0 s; −1 to −3 dB at each switch, then decaying.
+  - **rt01-6** (the same, ROOM and KORUPT on): rounding until 2.0 s, then persistent; after the swap back the new render is louder.
+  - **rt01-10** (DISSOLVE's places, the mode, KORUPT and ROOM switched): rounding until the first move at 0.6 s, then following the moves.
+- **Cause:** MEASURED, section 3: rt01-5 and rt01-10, RD10's transition replacing A2's crossfade (cause B); rt01-6, KORUPT's state following that transition (cause C). Not RT-24f's fix: the renders are the same before and after it.
+- **Class:** intentional architectural change.
+- **Action:** the listening pack, then the owner's judgment; a re-baseline only after it.
+- **Owner:** musical acceptance, then R3.
+
+### G7. RT-24b (line 41)
+
+- **Original requirement** (RT-24 (b)): LOCAL alone into MASTER IN, the master is the ceiling of 2 · LEVEL² · LOCAL from its first sample, **MIX OUT unchanged**.
+- **Measured failure:** the master part passes (0 samples differ). MIX OUT is not "unchanged": with LOCAL alone in MASTER IN, no cable hears the mixer, so it does not run (D3), and MIX OUT is −221 dB.
+- **Cause:** MEASURED (the RT-24f reports: MIX OUT −221 dB while LOCAL is in MASTER IN).
+- **Class:** obsolete requirement. "MIX OUT unchanged" assumed MIX OUT always runs; RT-33 (A50, D3) made it run only where heard.
+- **Action:** restate the clause as "MIX OUT, heard elsewhere, unchanged" (for example cabled into a muted channel of LOOP's input), or drop it, since RT-33 tests it.
+- **Owner:** R3.
+
+### G8. RT-24f (line 42): an actual regression, fixed test-first; a remainder
+
+- **Original requirement** (RT-24 (f), restated in §16.2 in cable terms): MASTER IN's normal swapped live for another output and back, within RT-08's bounds (the largest step at most 1.1 × the steady, the envelope at most +0.5 dB).
+- **Measured failure at A56:** the swap back from LOCAL, a step of 1.54 × at the master.
+- **Cause:** MEASURED (A56 evidence §5). The processors heard again at the swap back started with their inputs at full level in one sample, while RD10 fades a changed input over 5 ms: KORUPT's MIXED and DISSOLVE stepped 6.63 ×, and struck the resonator into 11.51 ×.
+- **Class:** **actual regression.** Before Stage 2 these processors always ran.
+- **Fixed, test-first:** registered in §16.9, its development check red at `56f2197`, the fix at `4a538da`: what a plan change makes heard fades in over RD10's 5 ms. KORUPT's MIXED and DISSOLVE now resume at 1.00 × their steady.
+- **The remainder, measured after the fix (`--resume`, [A56-renders.txt](evidence/A56-renders.txt) §2):** the master's step is 1.34 × (1.54 × before). It is the resonator's onset from rest: the resonator 1.34 ×, RINGS' paths 2.83 × (11.51 × before). Every one is below its own cold start in the same patch (1.87 × and 4.06 ×). D3 makes the resonator start from rest whenever it is heard again, and a struck resonator overshoots.
+- **Class of the remainder:** intentional architectural change (D3).
+- **Action, the options:** (a) restate RT-24 (f) for a swap that leaves processors unheard: RT-08's bounds for the outputs heard throughout, and for a processor heard again, a step at most its cold start's; (b) keep unheard processors running during a swap, which reverses D3 and RT-33's silence; (c) fade a restarted processor's output, which changes its onset, a DSP change the owner has excluded. Recommended: (a).
+- **Owner:** R3 for (a). The line stays red until then.
+
+### G9. RT-38 (lines 43 and 44)
+
+- **Original requirement** (RT-38): an impulse from LOCAL through the resonator, its first sample at the master at `late` or later and before `2 · late`, at three rates.
+- **Measured failure:** at 44.1 and 96 kHz the first heard sample is 22 and 51 samples later; 48 kHz passes.
+- **Cause:** MEASURED (A56 evidence §2). The first heard sample is −233 dB (44.1 kHz) and −208 dB (96 kHz) under the peak: the resampler's pre-ringing. At 48 kHz, with no resampler, the first sample is at `late`. Within 20 dB of the peak, the response arrives exactly at `late` at every rate; the peak 2 to 3 samples after.
+- **Class:** numerical difference: the measure "the first sample heard" is ill-posed where a resampler rings before the main response. No sample is delayed twice.
+- **Action:** restate to a threshold that measures the arrival, for example the first sample within 20 dB of the peak at `late`, and the peak before `2 · late`. A −60 dB threshold does not pass (it is still early). This is RP-05's latency measure in spirit.
+- **Owner:** R3.
+
+### G10. Fixed since A54 (18 lines)
+
+| Lines | Class | How it was resolved | Owner |
+|---|---|---|---|
+| RT-03, DISSOLVE's fan-out | stale harness | The setup no longer heard DISSOLVE's output (D3); restated in §16.9, the assertion unchanged (`5adaeb0`) | none (setup only, registered) |
+| RT-02, ROOM's three processors | stale harness | The same: FILTER's and DELAY's outputs unheard; restated (`5adaeb0`) | none |
+| A31, KORUPT's four patch outputs (4) | obsolete requirement | MIXED's former trim, superseded by Q5's approved output contract; revised narrowly (`a9368cd`), its failing output kept (A54-failing-lines.txt) | R3, granted |
+| RT-08a and RT-08b, development (12) | stale harness | Migrated older forms changed which modules the voice reached; restated as explicit graphs (`e3d1dc0`). Coverage gap: the graphs excluded as `unreplayed` are not measured | none (setup); the gap is reported |
+
+## 3. D7: the 21 changes in sound, by root cause
+
+A54's 90 renders against A51's samples gave 45 exact, 24 rounding-level and 21 changes in sound (A54-old-to-new.txt). **Re-rendered at `4a538da`, after RT-24f's fix: the same 90 renders, bit for bit** (`d7_measures.py compare a54-old-to-new a56-old-to-new`: 90 exact). So the fix changes none of them, and the classes stand. The 21 fall into three causes:
+
+| Cause | Renders (× 3 rates) | Label | Confirmed by | Class |
+|---|---|---|---|---|
+| **(A) Q5: KORUPT's MIXED leaves untrimmed** | DP-3, DP-7, DP-8 (MIXED to the mixer or to ROOM); DP-4 (MIXED into RINGS): 12 | MEASURED | The compensated fixtures (Q5): DP-3 and DP-8 come to rounding level, −131 and −137 dB | intentional architectural change (Q5, approved) |
+| **(B) RD10's transition replaces A2's crossfade** | rt01-5 (the swap to LOCAL and back), rt01-10 (DISSOLVE's places, the mode, KORUPT and ROOM switched): 6 | MEASURED (profiles: exact or rounding until the first change, differences at each change, then decaying) | §16.2 predicted it: A2's crossfade went with VOICE IN | intentional architectural change |
+| **(C) KORUPT's state after a transition** | rt01-6 (the swap, ROOM and KORUPT on): 3 | MEASURED | `--sensitivity`: in this engine alone, the swap one block later leaves the render after the swap back anti-correlated (−0.58 to −0.91) at the same RMS (within 0.2 dB), with KORUPT on; with KORUPT off, ROOM on or off, the two converge exactly (1.000) | intentional architectural change: (B)'s different transition, and KORUPT's state follows it |
+
+**A correction.** The summary of A56's measurements described rt01-6 as "the new render louder" after the swap back, from D7's least-squares gain. That was wrong. Per 0.5 s, the two renders' RMS agree within 0.2 dB, and their third-octave spectra agree within about 1 dB where the energy is. They are anti-correlated (−0.54 over 4 to 6 s). The least-squares gain misleads on uncorrelated signals. The listening pack matches by RMS for this reason.
+
+**(A) in detail: what downstream compensation reproduces (the registered experiment):**
+
+| Patch | Channel 2 carries | Compensated (LEVEL 0.26611) against A51 | Reading |
+|---|---|---|---|
+| DP-3 | MIXED alone | rounding-level, −131 dB | Q5's trim, reproduced exactly at the mixer |
+| DP-8 | MIXED alone (channels 1, 3, 4 unchanged) | rounding-level, −137 dB | as DP-3 |
+| DP-4 | RINGS OUT, which hears MIXED alone | change in sound, residual −5.4 dB | **not compensable downstream:** RINGS is excited 18 dB harder; its response is not a level |
+| DP-7 | REVERB OUT after DELAY, which hear MIXED alone | change in sound, residual −16.4 dB, from LOOP's playback at 1.5 s | **not compensable downstream:** DELAY and REVERB do not scale linearly with their input |
+
+As registered, no other compensation is attempted for DP-4 and DP-7. They differ unless KORUPT's output changes, which Q5 excludes.
+
+**D2, KORUPT's staging, the levels (48 kHz, RMS / peak dBFS over the render):**
+
+| | Patch-output staging, A51 (A31's trim) | Now (untrimmed MIXED) | Now, compensated |
+|---|---|---|---|
+| DP-3 | −24.9 / −21.4 | −7.8 / −4.9 | −24.9 / −21.4 |
+| DP-4 | −22.1 / −12.4 | −22.1 / −10.7 | −24.0 / −20.6 |
+| DP-7 | −28.0 / −17.6 | −11.2 / −3.7 | −28.4 / −19.6 |
+| DP-8 | −18.8 / −5.3 | −8.1 / −2.5 | −18.8 / −5.3 |
+
+**The normalled voice staging** (KORUPT in "WILDBAND"'s voice, RT-01's "LOOP, KORUPT on"): −15.4 / −7.6, A51 and now alike (rounding-level). KORUPT's place in the voice was untrimmed then and is now.
+
+**D4, LEVEL's wait** (`--d4`; no engine change). "WILDBAND" with LEVEL stepped at 1 and 2 s and ramped from 2.5 to 3.5 s. Without the wait, the master would differ by:
+
+| Rate | `late` | Peak | RMS re the master's |
+|---|---|---|---|
+| 44.1 kHz | 102 samples | −26.6 dBFS | −39.8 dB |
+| 48 kHz | 24 | −40.3 dBFS | −51.0 dB |
+| 96 kHz | 208 | −32.8 dBFS | −44.6 dB |
+
+This is the evidence D4 asks for. The contract is unchanged (EXPLICIT-PATCHING.md, row 12); the decision is the owner's.
+
+**RD12's clamp (G4), what it does to the sound:** the same renders clamped (as built) and unclamped (as the voice's internal paths were) are in the listening pack, group 2.
+
+## 4. The listening pack
+
+Fourteen pairs at 48 kHz (`docs/p2/evidence/renders/a56-pack`, local and ignored; each WAV's sha256 and gain are in [A56-renders.txt](evidence/A56-renders.txt) §9). **A** is before, **B** is now. B is matched to A by RMS over the whole render, never by a least-squares gain. Where level is the subject, B is also given at its own level. The pack's README.txt says what each pair shows.
+
+| Group | Pairs | What to listen for |
+|---|---|---|
+| DISSOLVE | 01 places switched (cause B); 02 DISSOLVE instead, KORUPT on, without and with RD12's clamp; 03 REFERENCE, KORUPT on, the same | 01: the transitions. 02 and 03: what the clamp does on the voice's former internal paths (G4) |
+| ROOM | 04 DP-7, MIXED 17 dB hotter into DELAY and REVERB | ROOM driven harder; also at its own level |
+| KORUPT's staging | 05 DP-3; 06 DP-8; 07 DP-4 into RINGS | Q5's louder MIXED (05 and 06 at their own level); RINGS driven 18 dB harder (07) |
+| Compensated | 08 DP-3; 09 DP-4; 10 DP-7; 11 DP-8 | 08 and 11 should be indistinguishable (rounding-level); 09 and 10 are not compensable downstream |
+| The accepted voice | 12 the swap to LOCAL and back; 13 the same with ROOM and KORUPT; 14 KORUPT in the voice (the level reference) | 12: the swap's transitions; 13: KORUPT after the swap back, the same level, another phase |
+
+**What the pack is for:** the owner's judgment of whether the architecture keeps the instrument's character. **It is not musical acceptance of the louder renders** (Q5): they are given at their own level only so that the level can be judged.
+
+## 5. A47's held-out set: the re-registration plan (a plan only; nothing consumed)
+
+A47 (§14) wrote H1 to H7 in the instrument's terms of A42: switches, normals, IN VOICE. Stage 2 removed the normals and IN VOICE, so H1 to H6 name things that no longer exist. This section says how each would be restated. **It is a plan for the owner (R3), not the re-registration:** no harness is written, no held-out value is entered, and no signal of §14.2 is run. §14.2's signals, block sizes and instants, §14.3's controls and §14.4's procedure (once, from the next sealed candidate's own binary) are unchanged.
+
+| Group | A47's terms | Restated in explicit terms (proposed) | Judged by (unchanged unless said) |
+|---|---|---|---|
+| **H1** | Each of nine normals disconnected and reconnected, live | Each of the nine cables of "WILDBAND" (by migration) that replaced those normals, removed and restored live: into LOOP IN, KORUPT IN, DISSOLVE IN, RINGS IN, FILTER IN, DELAY IN, REVERB IN, channel 1 and MASTER IN | `switchClean` at the master, with the instant control; RT-20(d)'s identity as "exact zeros while removed, the cable's source exactly once restored"; MASTER IN's cable removed: exact silence (RT-29). **Depends on G8:** a removal that leaves processors unheard brings them back from rest, RT-24f's remainder |
+| **H2** | KORUPT's switch: (i) in the voice by its normal; (ii) LOCAL into KORUPT IN, in the voice; (iii) out of the voice | (i) KORUPT in "WILDBAND"'s chain, by its cables; (ii) LOCAL cabled into KORUPT IN, its MIXED feeding the voice's chain; (iii) MIXED cabled into IN 2, KORUPT in no chain | Unchanged: RT-18(f)'s measure, RT-18(a)'s identity. No plan change, so no instant control (§14.3) |
+| **H3** | IN VOICE off and on (LOOP's, KORUPT's) | The return cable that replaced IN VOICE (LOOP's or KORUPT's output into the voice's chain) removed and restored, live | **Changed kind:** a plan change now, not a 20 ms switch. Judged as H1, with the instant control. RT-18(e) and RT-21 as "with the return removed, the master is the instrument without that module's place" |
+| **H4** | Six inserts swapped against MASTER IN's normal | The same six, swapped against "WILDBAND"'s cable MIX OUT → MASTER IN | Unchanged. **(iv), LOCAL into MASTER IN, is RT-24f's case:** G8's decision first, or H4 (iv) is known to fail as RT-24f does |
+| **H5** | PANIC during H1's, H2 (i)'s, H3's and H4 (i)'s changes | PANIC during their restated forms, at the same instants | Unchanged: RT-12, RT-20(g) |
+| **H6** | H1 to H4's patches; MIX OUT into five inputs; LOCAL into VOICE IN with the radio cabled nowhere | H1 to H4's restated patches; MIX OUT into the same five inputs; LOCAL into the resonator's audio input with the radio cabled nowhere (the audit's §2.5 case, without VOICE IN) | Unchanged: exact identity under 16 other orders, seed 2026120747 |
+| **H7** | The feedback path A42 opened | **Unchanged.** It was already written in cables (LOOP OUT → KORUPT IN, MIXED → LOOP IN) | Unchanged: RT-07 as A30, its positive control |
+
+**Order, when the owner approves:**
+1. Decide G8 (RT-24f's remainder) and G7 (RT-24b), since H1, H4 and H6 use RT-24's measures.
+2. Commit this table's restatements as the re-registration (R3), before any harness code.
+3. Write the harness on development signals only (§12.5, §13.5, seed 12345).
+4. Enter §14.2's values last, in their own commit, before the next candidate is sealed. Their first run is the qualification.
+
+**RT-13** stays for the next sealed candidate. **A38's and A30's sets** stay spent.
+
+## 6. Decisions for the owner
+
+1. **RT-24f's remainder (G8):** restate RT-24 (f) so that a processor heard again is held to its own cold start's step, and the outputs heard throughout to RT-08's bounds. Recommended. The alternatives are to reverse D3 during swaps, or to fade a restarted processor's output (a DSP change).
+2. **RT-24b (G7):** restate "MIX OUT unchanged" as "MIX OUT, heard elsewhere, unchanged", or drop the clause (RT-33 covers it).
+3. **RT-38 (G9):** restate the arrival as the first sample within 20 dB of the peak, at `late`, and the peak before `2 · late`.
+4. **RP-05's transitions (G1):** restate in explicit terms (the aligned sum from VOICE WET's and VOICE BLEND's cabled inputs, through the probe; −60 dB, 18 changes, five rates).
+5. **RQ-01, KI-01 and LI-01's 38 (G2 to G4):** re-baseline the digests, keeping the historical tables (R3); or authorize measuring the difference with the historical engines (`488987a`, the engine before KORUPT, and `f273d37`). That means checking out each in this checkout and rebuilding `build/` twice, since no second checkout is authorized: a few hours, with this branch's work committed first.
+6. **RD12's clamp on the voice's former internal paths (G4):** keep ±4 and accept the change after listening (pack 02 and 03), or raise the limit on cable reads (±16 restores the 8 clamp-only renders exactly) after redoing RT-16's maximum-drive analysis (A24).
+7. **RT-01 (G5, G6):** re-baseline the six rounding-level rows (R3; the oracle and A51's samples kept); the three changes in sound after listening (pack 01, 12 and 13).
+8. **D4:** keep LEVEL's wait, or remove it, on the numbers of section 3.
+9. **A47:** approve section 5's restatements (R3) before the harness is written.
+
+## 7. Readiness for the next musical audition
+
+- **Regressions:** the one actual product regression the matrix found (RT-24f) is fixed test-first. Its remainder and every other red line are dispositioned individually above, with their evidence. None is silently omitted: G1 (RP-05's transitions), G9 (RT-38), G7 (RT-24b) and G8 (RT-24f) are in the table.
+- **The development controls (UI-12):** DISSOLVE A's and B's wet amounts, VOICE WET's LEVEL, REFERENCE's switch, and FILTER's, DELAY's and REVERB's own switches, in both editors (`9e6f869`). MODE is labelled VOICE MODE and says it acts on VOICE WET and VOICE BLEND only. Host parameters unchanged (42). **Built and checked headless; the standalone's editor is not yet run on screen** (the owner's next window).
+- **Known open items an audition will meet:**
+  - RP-05's transition property is unverified since Stage 2 (G1).
+  - RT-38's arrival measure is open (G9). At 48 kHz it passes. At 44.1 and 96 kHz, alignment is exact within 20 dB of the peak.
+  - RT-24f's remainder: a processor heard again rings from rest (G8).
+  - RD12's clamp's audible effect with KORUPT on (G4).
+  - Q5's louder MIXED in existing user patches (by design; the compensated versions are fixtures only).
+- **Not done:** no sealed candidate, no install, no held-out run. A47's set is not consumed. RT-13 waits for the next sealed candidate.

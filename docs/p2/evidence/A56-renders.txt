@@ -1,0 +1,185 @@
+A56: step 2d's renders after RT-24f's fix (DISPOSITIONS.md sections 3 and 4)
+=============================================================================
+
+Revision: 4a538da (RT-24f's fix), the report modes and Q5's fixtures as committed in ce94b34 (no assertion changed,
+no engine change). Binary: build/wildband_routing_tests. Renders and WAVs local and ignored (docs/p2/evidence/renders/).
+
+1. The full ctest at 4a538da
+----------------------------
+Every test target rebuilt; ctest, 16 tests: 69% passed, 5 failed (exit 8). The failing lines are A56's 44
+(A56-matrix-evidence.txt section 1), compared line by line: 43 the same text; RT-24f's own figures changed:
+  FAIL  RT-24f MASTER IN's normal swapped live for LOCAL and back: RT-08's bounds (step 0.0102 against 0.0105 (0.97 x), envelope +0.00 dB; step 0.0146 against 0.0109 (1.34 x), envelope -3.35 dB); RD10's dip, the smallest 10 ms RMS against the steady: -2.7 dB (reported)
+  (at A56: step 0.0180 against 0.0117 (1.54 x), envelope -3.55 dB). Its development check passes:
+  pass  RT-24f (development, A56) MASTER IN's normal swapped live for LOCAL and back: KORUPT's MIXED and DISSOLVE's output (bypassed), heard again, step 1.00 x and 1.00 x their steady in the 40 ms after the swap back (at most 1.1 x: their inputs fade in)
+  Per suite: every count as at A56 except wildband_routing_tests, 454 checks, 13 failed (A56: 452, 13); the two added are the development check's two swaps.
+Also run at 4a538da: sh tools/run_panic_check.sh, 217 checks, 0 failed; wildband_receive_check, 41 checks, 0 failed;
+sh tools/run_plugin_lifecycle_check.sh --built (VST3 and AU rebuilt), 52 checks, 0 failed (auval, RX-21, not run).
+
+2. RT-24f after the fix, output by output (wildband_routing_tests --resume)
+-------------------------------------------------------------------------
+As A56-matrix-evidence.txt section 5, at 4a538da:
+  report  RT-24f resume, radio.audio_out: after the swap back 1.00 x its steady at 0.00 ms (silent before: no); cold start 1.00 x at 0.02 ms
+  report  RT-24f resume, local.audio_out: after the swap back 1.00 x its steady at 1.15 ms (silent before: no); cold start 1.00 x at 1.15 ms
+  report  RT-24f resume, resonator.audio_out: after the swap back 1.34 x its steady at 10.96 ms (silent before: yes); cold start 1.87 x at 1.96 ms
+  report  RT-24f resume, korupt.mixed_out: after the swap back 1.00 x its steady at 10.50 ms (silent before: yes); cold start 1.00 x at 0.02 ms
+  report  RT-24f resume, dissolve.audio_out: after the swap back 1.00 x its steady at 10.50 ms (silent before: yes); cold start 1.00 x at 0.02 ms
+  report  RT-24f resume, rings.odd_out: after the swap back 2.83 x its steady at 10.90 ms (silent before: yes); cold start 4.06 x at 1.96 ms
+  report  RT-24f resume, rings.even_out: after the swap back 1.46 x its steady at 14.44 ms (silent before: yes); cold start 1.47 x at 5.94 ms
+  report  RT-24f resume, rings.audio_out: after the swap back 2.83 x its steady at 10.90 ms (silent before: yes); cold start 4.06 x at 1.96 ms
+  report  RT-24f resume, space.filter_out: after the swap back 2.83 x its steady at 10.90 ms (silent before: yes); cold start 4.06 x at 1.96 ms
+  report  RT-24f resume, space.delay_out: after the swap back 2.83 x its steady at 10.90 ms (silent before: yes); cold start 4.06 x at 1.96 ms
+  report  RT-24f resume, space.reverb_out: after the swap back 2.83 x its steady at 10.90 ms (silent before: yes); cold start 4.06 x at 1.96 ms
+  report  RT-24f resume, mixer.mix_out: after the swap back 1.34 x its steady at 10.96 ms (silent before: yes); cold start 1.87 x at 1.96 ms
+  report  RT-24f resume, dissolve_b.audio_out: after the swap back 2.83 x its steady at 10.90 ms (silent before: yes); cold start 4.06 x at 1.96 ms
+  report  RT-24f resume, reference.audio_out: after the swap back 0.98 x its steady at 10.38 ms (silent before: yes); cold start 1.41 x at 0.35 ms
+  report  RT-24f resume, voice_wet.audio_out: after the swap back 2.83 x its steady at 10.90 ms (silent before: yes); cold start 4.06 x at 1.96 ms
+
+3. D7 at 4a538da
+----------------
+  wildband_routing_tests --dump-oracle docs/p2/evidence/renders/a56-old-to-new   (exit 1: RT-01's 27 red rows, as A54)
+  python3 -I tools/d7_measures.py compare docs/p2/evidence/renders/a54-old-to-new docs/p2/evidence/renders/a56-old-to-new
+  summary: 90 exact (90 compared)   <- the fix changes none of the 90 renders
+  python3 -I tools/d7_measures.py compare docs/p2/evidence/renders/a51-rt01 docs/p2/evidence/renders/a56-old-to-new
+  summary: 21 change in sound, 45 exact, 24 rounding-level (90 compared)   (as A54)
+
+4. Q5's compensated versions (tests/fixtures/patches-q5, channel 2's LEVEL 0.26611)
+-------------------------------------------------------------------------------------
+  wildband_routing_tests --dump-q5 docs/p2/evidence/renders/a56-q5   (exit 0; each rendered twice, the same)
+  a56-q5/dp-3-44100.f32: rendered twice, the same, digest 2953ad91a44ba831, 176400 frames
+  a56-q5/dp-4-44100.f32: rendered twice, the same, digest 839b621071a06811, 176400 frames
+  a56-q5/dp-7-44100.f32: rendered twice, the same, digest 5b1dbccdb3a20fd8, 176400 frames
+  a56-q5/dp-8-44100.f32: rendered twice, the same, digest ba02652f39db4618, 176400 frames
+  a56-q5/dp-3-48000.f32: rendered twice, the same, digest 8a8de58aeb36bdb9, 192000 frames
+  a56-q5/dp-4-48000.f32: rendered twice, the same, digest 9c906fe3cc12277e, 192000 frames
+  a56-q5/dp-7-48000.f32: rendered twice, the same, digest e55c7311422814cf, 192000 frames
+  a56-q5/dp-8-48000.f32: rendered twice, the same, digest 027f8896f3b65d6e, 192000 frames
+  a56-q5/dp-3-96000.f32: rendered twice, the same, digest 5acf7d234a967c35, 384000 frames
+  a56-q5/dp-4-96000.f32: rendered twice, the same, digest fbf603ca1a13aea5, 384000 frames
+  a56-q5/dp-7-96000.f32: rendered twice, the same, digest 8012deded99f1fd4, 384000 frames
+  a56-q5/dp-8-96000.f32: rendered twice, the same, digest d3a10d8d64f8f0c6, 384000 frames
+  python3 -I tools/d7_measures.py compare docs/p2/evidence/renders/a51-rt01 docs/p2/evidence/renders/a56-q5
+  dp-3-44100.f32           rounding-level: from 0.0023 s, 99.9 % differ; diff peak -148.6 dBFS, RMS -155.4 dBFS (-130.8 dB re signal -24.6 dBFS); gain +0.000 dB, residual -142.1 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -102.6 dB
+  dp-3-48000.f32           rounding-level: from 0.0005 s, 99.9 % differ; diff peak -148.6 dBFS, RMS -155.8 dBFS (-130.9 dB re signal -24.9 dBFS); gain +0.000 dB, residual -142.1 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -96.3 dB
+  dp-3-96000.f32           rounding-level: from 0.0022 s, 99.9 % differ; diff peak -148.6 dBFS, RMS -155.8 dBFS (-130.9 dB re signal -24.9 dBFS); gain +0.000 dB, residual -142.1 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -105.5 dB
+  dp-4-44100.f32           change in sound: from 0.0023 s, 99.9 % differ; diff peak -15.7 dBFS, RMS -27.2 dBFS (-5.3 dB re signal -21.9 dBFS); gain +0.622 dB, residual -5.4 dB; lag 0; 400 windows over -60 dB (0.00..3.99 s); worst third-octave 6350 Hz at -2.2 dB
+  dp-4-48000.f32           change in sound: from 0.0005 s, 100.0 % differ; diff peak -16.1 dBFS, RMS -27.8 dBFS (-5.7 dB re signal -22.1 dBFS); gain +0.583 dB, residual -5.8 dB; lag 0; 400 windows over -60 dB (0.00..3.99 s); worst third-octave 8000 Hz at -2.4 dB
+  dp-4-96000.f32           change in sound: from 0.0022 s, 99.9 % differ; diff peak -15.8 dBFS, RMS -27.5 dBFS (-5.6 dB re signal -21.9 dBFS); gain +0.666 dB, residual -5.6 dB; lag 0; 400 windows over -60 dB (0.00..3.99 s); worst third-octave 8000 Hz at -2.5 dB
+  dp-7-44100.f32           change in sound: from 1.5000 s, 62.5 % differ; diff peak -26.3 dBFS, RMS -44.2 dBFS (-16.2 dB re signal -28.0 dBFS); gain +0.303 dB, residual -16.4 dB; lag 0; 240 windows over -60 dB (1.60..3.99 s); worst third-octave 16000 Hz at -14.9 dB
+  dp-7-48000.f32           change in sound: from 1.4992 s, 62.5 % differ; diff peak -25.8 dBFS, RMS -44.3 dBFS (-16.3 dB re signal -28.0 dBFS); gain +0.280 dB, residual -16.5 dB; lag 0; 241 windows over -60 dB (1.59..3.99 s); worst third-octave 20159 Hz at -13.9 dB
+  dp-7-96000.f32           change in sound: from 1.5008 s, 62.5 % differ; diff peak -28.0 dBFS, RMS -44.3 dBFS (-16.3 dB re signal -28.0 dBFS); gain +0.282 dB, residual -16.5 dB; lag 0; 240 windows over -60 dB (1.60..3.99 s); worst third-octave 20159 Hz at -16.8 dB
+  dp-8-44100.f32           rounding-level: from 0.0024 s, 92.2 % differ; diff peak -138.5 dBFS, RMS -155.6 dBFS (-137.6 dB re signal -17.9 dBFS); gain +0.000 dB, residual -137.8 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -108.9 dB
+  dp-8-48000.f32           rounding-level: from 0.0008 s, 91.6 % differ; diff peak -138.5 dBFS, RMS -156.0 dBFS (-137.2 dB re signal -18.8 dBFS); gain +0.000 dB, residual -137.4 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -107.8 dB
+  dp-8-96000.f32           rounding-level: from 0.0025 s, 92.8 % differ; diff peak -138.5 dBFS, RMS -156.0 dBFS (-137.0 dB re signal -19.0 dBFS); gain +0.000 dB, residual -137.3 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -110.8 dB
+  summary: 6 change in sound, 6 rounding-level (12 compared)
+
+5. D2's levels, 48 kHz (RMS / peak dBFS over the render; numpy over the .f32 files)
+------------------------------------------------------------------------------------
+  DP-3: A51 (trimmed)  -24.9 /  -21.4; now (untrimmed)   -7.8 /   -4.9; compensated  -24.9 /  -21.4
+  DP-4: A51 (trimmed)  -22.1 /  -12.4; now (untrimmed)  -22.1 /  -10.7; compensated  -24.0 /  -20.6
+  DP-7: A51 (trimmed)  -28.0 /  -17.6; now (untrimmed)  -11.2 /   -3.7; compensated  -28.4 /  -19.6
+  DP-8: A51 (trimmed)  -18.8 /   -5.3; now (untrimmed)   -8.1 /   -2.5; compensated  -18.8 /   -5.3
+  the voice staging (rt01-2, KORUPT in "WILDBAND"'s voice): A51  -15.4 /   -7.6; now  -15.4 /   -7.6
+
+6. Cause (C): is the state after the swap transition-sensitive? (wildband_routing_tests --sensitivity)
+-------------------------------------------------------------------------------------------------------
+  report  RT-01's swap and back, ROOM off, KORUPT off: the swap one block later against at its instants, after the swap back: 4.5 s: corr 1.000, RMS 0.00 dB; 5.0 s: corr 1.000, RMS 0.00 dB; 5.5 s: corr 1.000, RMS -0.01 dB;
+  report  RT-01's swap and back, ROOM off, KORUPT on: the swap one block later against at its instants, after the swap back: 4.5 s: corr -0.602, RMS 0.20 dB; 5.0 s: corr -0.635, RMS -0.03 dB; 5.5 s: corr -0.643, RMS -0.15 dB;
+  report  RT-01's swap and back, ROOM on, KORUPT off: the swap one block later against at its instants, after the swap back: 4.5 s: corr 1.000, RMS -0.00 dB; 5.0 s: corr 1.000, RMS 0.00 dB; 5.5 s: corr 1.000, RMS -0.00 dB;
+  report  RT-01's swap and back, ROOM on, KORUPT on: the swap one block later against at its instants, after the swap back: 4.5 s: corr -0.912, RMS 0.09 dB; 5.0 s: corr -0.736, RMS 0.05 dB; 5.5 s: corr -0.578, RMS 0.09 dB;
+  A correction to A56's summary: rt01-6 is not louder after the swap back. Per 0.5 s (48 kHz), A51 against
+  A54/A56's render: RMS -8.7/-8.7, -10.0/-10.1, -11.2/-11.1, -13.6/-13.7 dBFS from 4.0 s; correlation -0.18,
+  -0.90, -0.69, -0.62. Third-octave energy over 4 to 6 s within about 1 dB where it matters (25 Hz +3.3 dB at
+  -27 dB of the total). D7's least-squares gain is not a level where the signals are uncorrelated.
+
+7. D4, LEVEL's wait (wildband_routing_tests --d4; no engine change)
+------------------------------------------------------------------
+  report  D4 LEVEL not waiting at 44100 Hz (late 102 samples): the master's difference peak -26.6 dBFS, RMS -39.8 dB re the master's
+  report  D4 LEVEL not waiting at 48000 Hz (late 24 samples): the master's difference peak -40.3 dBFS, RMS -51.0 dB re the master's
+  report  D4 LEVEL not waiting at 96000 Hz (late 208 samples): the master's difference peak -32.8 dBFS, RMS -44.6 dB re the master's
+
+8. RD12's clamp, the pairs for listening (wildband_routing_tests --clamps docs/p2/evidence/renders/a56-clamps)
+------------------------------------------------------------------------------------------
+  The 204 report lines: identical to A56-matrix-evidence.txt section 3's (sorted, compared). Pairs written (48 kHz):
+  li01-35 (modal, DISSOLVE instead, KORUPT on)
+  li01-40 (sympathetic strings, DISSOLVE instead, KORUPT on)
+  li01-45 (inharmonic string, DISSOLVE instead, KORUPT on)
+  li01-46 (inharmonic string, DISSOLVE before, KORUPT on)
+  li01-50 (REFERENCE, KORUPT on)
+  li01-52 (modal, DISSOLVE instead, ROOM on, KORUPT on)
+  li01-57 (sympathetic strings, DISSOLVE instead, ROOM on, KORUPT on)
+  li01-58 (sympathetic strings, DISSOLVE before, ROOM on, KORUPT on)
+  li01-62 (inharmonic string, DISSOLVE instead, ROOM on, KORUPT on)
+
+9. The listening pack (python3 -I tools/d7_measures.py pack docs/p2/evidence/renders/a56-pack docs/p2/evidence/renders/a56-pack/pack-list.txt)
+----------------------------------------------------------------------------------------------------
+  Level matching by RMS over the whole render; gains below are on the NOW render; no headroom scaling was needed.
+  The list (label, before, now, [original]):
+    01-dissolve-places-switched  docs/p2/evidence/renders/a51-rt01/rt01-10-48000.f32  docs/p2/evidence/renders/a56-old-to-new/rt01-10-48000.f32
+    02-dissolve-instead-korupt-clamp  docs/p2/evidence/renders/a56-clamps/li01-35-unclamped-48000.f32  docs/p2/evidence/renders/a56-clamps/li01-35-clamped-48000.f32  original
+    03-reference-korupt-clamp  docs/p2/evidence/renders/a56-clamps/li01-50-unclamped-48000.f32  docs/p2/evidence/renders/a56-clamps/li01-50-clamped-48000.f32  original
+    04-room-dp7  docs/p2/evidence/renders/a51-rt01/dp-7-48000.f32  docs/p2/evidence/renders/a56-old-to-new/dp-7-48000.f32  original
+    05-korupt-dp3  docs/p2/evidence/renders/a51-rt01/dp-3-48000.f32  docs/p2/evidence/renders/a56-old-to-new/dp-3-48000.f32  original
+    06-korupt-dp8  docs/p2/evidence/renders/a51-rt01/dp-8-48000.f32  docs/p2/evidence/renders/a56-old-to-new/dp-8-48000.f32  original
+    07-korupt-into-rings-dp4  docs/p2/evidence/renders/a51-rt01/dp-4-48000.f32  docs/p2/evidence/renders/a56-old-to-new/dp-4-48000.f32  original
+    08-compensated-dp3  docs/p2/evidence/renders/a51-rt01/dp-3-48000.f32  docs/p2/evidence/renders/a56-q5/dp-3-48000.f32  original
+    09-compensated-dp4  docs/p2/evidence/renders/a51-rt01/dp-4-48000.f32  docs/p2/evidence/renders/a56-q5/dp-4-48000.f32  original
+    10-compensated-dp7  docs/p2/evidence/renders/a51-rt01/dp-7-48000.f32  docs/p2/evidence/renders/a56-q5/dp-7-48000.f32  original
+    11-compensated-dp8  docs/p2/evidence/renders/a51-rt01/dp-8-48000.f32  docs/p2/evidence/renders/a56-q5/dp-8-48000.f32  original
+    12-swap-local  docs/p2/evidence/renders/a51-rt01/rt01-5-48000.f32  docs/p2/evidence/renders/a56-old-to-new/rt01-5-48000.f32
+    13-swap-korupt-room  docs/p2/evidence/renders/a51-rt01/rt01-6-48000.f32  docs/p2/evidence/renders/a56-old-to-new/rt01-6-48000.f32
+    14-voice-korupt-reference  docs/p2/evidence/renders/a51-rt01/rt01-2-48000.f32  docs/p2/evidence/renders/a56-old-to-new/rt01-2-48000.f32  original
+  Output, with each WAV's sha256:
+  01-dissolve-places-switched: rt01-10-48000.f32 against rt01-10-48000.f32; gain -0.00 dB on the new render, headroom +0.00 dB on all
+    f6d53f58df3d7a7a44d06c02c01433b7d9d26f10f65c4026fd6bad0736de6d72  01-dissolve-places-switched-a.wav
+    b31618fbd3af9bc3412d9ad86cb95a3c5ad1cb7d7014435388d02fecc12d71c9  01-dissolve-places-switched-b-matched.wav
+  02-dissolve-instead-korupt-clamp: li01-35-unclamped-48000.f32 against li01-35-clamped-48000.f32; gain +0.02 dB on the new render, headroom +0.00 dB on all
+    a0e417ada9a0124ba2c1c4eff58b841f941c9b53ff509dbcc89127e86e2cfd55  02-dissolve-instead-korupt-clamp-a.wav
+    de93e0e71757ed062e10a100d3187d4c1110fac92df371e9d5516c383b38c154  02-dissolve-instead-korupt-clamp-b-matched.wav
+    edfedd2ff200428ac2fcbd6dad140128b7f5c9aaf02d5ef0c5cf9a3fbe74efd5  02-dissolve-instead-korupt-clamp-b-original.wav
+  03-reference-korupt-clamp: li01-50-unclamped-48000.f32 against li01-50-clamped-48000.f32; gain +0.01 dB on the new render, headroom +0.00 dB on all
+    bf4be3c77172cb0c20499e07a9d482e1b781f8b35ad5244da9ff4ea89707de33  03-reference-korupt-clamp-a.wav
+    83e88a691b0434007f7f9d96062ff840690244b9ec0f78349c5fc696a083aeef  03-reference-korupt-clamp-b-matched.wav
+    c6aed794da7a352f6aa315e04267b257770eb4dbe9d5348ec5e72419eb603d19  03-reference-korupt-clamp-b-original.wav
+  04-room-dp7: dp-7-48000.f32 against dp-7-48000.f32; gain -16.83 dB on the new render, headroom +0.00 dB on all
+    c9899dbd3d4273cee11651e987d8e5899e4780d6db636d7a69712b822a557a45  04-room-dp7-a.wav
+    9f550280034b0997961b0e841285ab0d820f936f7989a17206a426891e82d953  04-room-dp7-b-matched.wav
+    49491689ea425b15d035b276649103b5db1ccc6a905b4429afb8d654191194f6  04-room-dp7-b-original.wav
+  05-korupt-dp3: dp-3-48000.f32 against dp-3-48000.f32; gain -17.05 dB on the new render, headroom +0.00 dB on all
+    f1bfe1981459b1703c18826c894173b8f379ed825c0301d1be2d05aac7d3360d  05-korupt-dp3-a.wav
+    0c3bbbb944af7d9ffdd3e97e5116b4b532ab72d6e3d0309f2ef6dc5ff05cb707  05-korupt-dp3-b-matched.wav
+    0b2d58efa2ec79ce38c2503aaa1d23bfb058a6b780907ca5d52d0915242bcda5  05-korupt-dp3-b-original.wav
+  06-korupt-dp8: dp-8-48000.f32 against dp-8-48000.f32; gain -10.74 dB on the new render, headroom +0.00 dB on all
+    1697af37a69d1c4e510c3f0337784d0c835358b2d1449804333d360bfd1eb120  06-korupt-dp8-a.wav
+    ee98caac87ca36ac7950ba1eb1c94513856308f578a62227aa90d07fe85c803e  06-korupt-dp8-b-matched.wav
+    3b8d4e00b30cbd1934c8e20d690c94ec4be3d309b7264f199380a813d1891ecc  06-korupt-dp8-b-original.wav
+  07-korupt-into-rings-dp4: dp-4-48000.f32 against dp-4-48000.f32; gain -0.02 dB on the new render, headroom +0.00 dB on all
+    c516bb0078ce918684baab5271b2b433d0f3825009bf7415d742415ce91a4fe2  07-korupt-into-rings-dp4-a.wav
+    5ddd723eb85fc373c633701640c8919d23cdc97a4579e2014b363aa6851ef213  07-korupt-into-rings-dp4-b-matched.wav
+    1e58521f319e7d0a5bf804a1af38b72102b42f209110f4d9d450d00fc462a070  07-korupt-into-rings-dp4-b-original.wav
+  08-compensated-dp3: dp-3-48000.f32 against dp-3-48000.f32; gain +0.00 dB on the new render, headroom +0.00 dB on all
+    f1bfe1981459b1703c18826c894173b8f379ed825c0301d1be2d05aac7d3360d  08-compensated-dp3-a.wav
+    477a460f34cc80f86ea65f523936d8def789e47fdb0b4c06d7b441c467373c4e  08-compensated-dp3-b-matched.wav
+    416728935e3a465a4b4850239af8fb89675cdc4961c7cbc5800cf92fe3d58071  08-compensated-dp3-b-original.wav
+  09-compensated-dp4: dp-4-48000.f32 against dp-4-48000.f32; gain +1.92 dB on the new render, headroom +0.00 dB on all
+    c516bb0078ce918684baab5271b2b433d0f3825009bf7415d742415ce91a4fe2  09-compensated-dp4-a.wav
+    0ddb973cd63d0092290eeae92fe470f001dc6b0e3537172982b4f193acc598e5  09-compensated-dp4-b-matched.wav
+    ea292661a076bc903ef9004e38ed511395ab16f3fd986a4541500cf8de974e38  09-compensated-dp4-b-original.wav
+  10-compensated-dp7: dp-7-48000.f32 against dp-7-48000.f32; gain +0.38 dB on the new render, headroom +0.00 dB on all
+    c9899dbd3d4273cee11651e987d8e5899e4780d6db636d7a69712b822a557a45  10-compensated-dp7-a.wav
+    2ba5c099c796e6d71f3f9d8d74344924120696a2cbab25b7804cd458e5f7d139  10-compensated-dp7-b-matched.wav
+    380f7c2a5cc17536ef0d0fe010af8591ddd59c3b4dbeaf3332fbe910d1f87e7f  10-compensated-dp7-b-original.wav
+  11-compensated-dp8: dp-8-48000.f32 against dp-8-48000.f32; gain +0.00 dB on the new render, headroom +0.00 dB on all
+    1697af37a69d1c4e510c3f0337784d0c835358b2d1449804333d360bfd1eb120  11-compensated-dp8-a.wav
+    10f06d47e9b52682223a0e39f25109077ca5ccf3c607d7f835f1567ee4d29656  11-compensated-dp8-b-matched.wav
+    104c00c4f3c873cf378381d3d930821a4450591f4933a26a891816e359e7b4c6  11-compensated-dp8-b-original.wav
+  12-swap-local: rt01-5-48000.f32 against rt01-5-48000.f32; gain +0.02 dB on the new render, headroom +0.00 dB on all
+    7832faed7c2fbd446216880302cb8e4a4b9a8ff604ed9c25d9ed6c0addcdd4a6  12-swap-local-a.wav
+    da70aa045cf848ca90e3dd9cd771db2eee12946b185774d020a145d3ad685840  12-swap-local-b-matched.wav
+  13-swap-korupt-room: rt01-6-48000.f32 against rt01-6-48000.f32; gain -0.02 dB on the new render, headroom +0.00 dB on all
+    c359fe90661dfb310d10317a9466de47f5a8d6c518d4ce5a164e09caef085d08  13-swap-korupt-room-a.wav
+    33cafadb4944cfd35c462f3a2715bae585bd2918ecaee0c93dc0bb41e391ade9  13-swap-korupt-room-b-matched.wav
+  14-voice-korupt-reference: rt01-2-48000.f32 against rt01-2-48000.f32; gain +0.00 dB on the new render, headroom +0.00 dB on all
+    eb12275bd50e9da1f06285b9f34af7b0dda688bb390b535b516f96afbc72256e  14-voice-korupt-reference-a.wav
+    93c13af2ff6271471976716ac7c98bd3792c3b58e03efa8d23ab1ed7d0c9b68b  14-voice-korupt-reference-b-matched.wav
+    93c13af2ff6271471976716ac7c98bd3792c3b58e03efa8d23ab1ed7d0c9b68b  14-voice-korupt-reference-b-original.wav
+  The pack as sent (a zip of the folder and its README.txt): sha256 f7e4d993ae5ffd1f392fffd443fa8299b54e6f9d0b5afa092abc6dc5e7ede021, 26554737 bytes
