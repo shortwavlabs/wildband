@@ -2929,6 +2929,26 @@ static void masterIn()
             check (port && ok, std::string ("RT-24f MASTER IN's normal swapped live for ") + w.name + " and back: RT-08's bounds (" + a + "; " + b + "); RD10's dip, the smallest 10 ms RMS against the steady: "
                    + decimals (20.0 * std::log10 ((dip + 1e-12) / (steady + 1e-12)), 1) + " dB (reported)");
             const size_t span = (size_t) (0.1 * fs);
+            {   // reported (A56's matrix): where the swap back's largest step falls, and whether MIX OUT itself starts again there
+                size_t at = from;
+                for (size_t i = from; i < from + d; ++i) if (std::abs (t.l[i] - t.l[i - 1]) > std::abs (t.l[at] - t.l[at - 1])) at = i;
+                const float before = maxEnvelope (t.o[0], from - span, span, fs), after = maxEnvelope (t.o[0], from + (size_t) (0.06 * fs), span, fs);
+                size_t mixAt = from;
+                for (size_t i = from; i < from + d; ++i) if (std::abs (t.o[0][i] - t.o[0][i - 1]) > std::abs (t.o[0][mixAt] - t.o[0][mixAt - 1])) mixAt = i;
+                Rig cold; cold.legacy = true;      // the control: a fresh engine on the normal patch, MIX OUT from its first sample
+                cold.radioL = sine1k; cold.radioR = sine1k; cold.local = sineLocal; cold.g = normal; cold.outs = { kMixerMixOut };
+                const auto c0 = take (cold);
+                size_t coldAt = 1;
+                for (size_t i = 1; i < d; ++i) if (std::abs (c0.o[0][i] - c0.o[0][i - 1]) > std::abs (c0.o[0][coldAt] - c0.o[0][coldAt - 1])) coldAt = i;
+                std::printf ("  report  RT-24f MIX OUT's own largest step after the swap back from %s: %.2f ms after it, %.2f x its steady; from a cold start (a fresh "
+                             "engine, the normal patch): %.2f ms after its first sample, %.2f x the same steady\n", w.name, 1000.0 * (double) (mixAt - from) / fs,
+                             std::abs (t.o[0][mixAt] - t.o[0][mixAt - 1]) / std::max (1.0e-9f, maxStep (t.o[0], from + (size_t) (0.06 * fs), span)),
+                             1000.0 * (double) coldAt / fs, std::abs (c0.o[0][coldAt] - c0.o[0][coldAt - 1]) / std::max (1.0e-9f, maxStep (t.o[0], from + (size_t) (0.06 * fs), span)));
+                std::printf ("  report  RT-24f swap back from %s: the master's largest step %.2f ms after it (the fade is 5 ms); MIX OUT's own step there %.2f x its steady; "
+                             "MIX OUT's level in the 100 ms before %.1f dB against after\n", w.name, 1000.0 * (double) (at - from) / fs,
+                             maxStep (t.o[0], from, d) / std::max (1.0e-9f, maxStep (t.o[0], from + (size_t) (0.06 * fs), span)),
+                             20.0 * std::log10 ((before + 1e-12) / (after + 1e-12)));
+            }
             const auto& u = took[1];
             const float atTo = maxStep (u.l, to, d) / std::max (1.0e-9f, std::max (maxStep (u.l, to - span, span), maxStep (u.l, to + (size_t) (0.06 * fs), span)));
             const float atFrom = maxStep (u.l, from, d) / std::max (1.0e-9f, std::max (maxStep (u.l, from - span, span), maxStep (u.l, from + (size_t) (0.06 * fs), span)));
@@ -3560,11 +3580,14 @@ static void alignment()
         Buf impulse (n, 0.0f), zero (n, 0.0f);
         impulse[i0] = 1.0f;
         int late = 0;
+        Buf heard;      // the last render's larger side, for the report (A56's matrix)
         auto first = [&] (const Graph& g, const std::function<void (Controls&)>& set) {
             Rig s;
             s.radioL = zero; s.radioR = zero; s.local = impulse; s.g = g; s.set = set;
             const auto t = take (s, fs);
             late = t.late;
+            heard.assign (n, 0.0f);
+            for (size_t i = 0; i < n; ++i) heard[i] = std::max (std::abs (t.l[i]), std::abs (t.r[i]));
             for (size_t i = 0; i < n; ++i) if (t.l[i] != 0.0f || t.r[i] != 0.0f) return (long) i - (long) i0;
             return -1L;
         };
@@ -3572,6 +3595,20 @@ static void alignment()
         const long rings = first (wired ({ { kLocalAudioOut, kRingsAudioIn }, { kRingsAudioOut, kMixerIn2 }, master }), nullptr);
         check (late > 0 && rings >= late && rings < 2 * late, "RT-38 an impulse from LOCAL through the resonator into channel 2: first heard " + std::to_string (rings)
                + " samples later, from the latency (" + std::to_string (late) + ") and before twice it" + atRate (fs));
+        if (rings >= 0)
+        {   // reported (A56's matrix): how loud that first sample is, against the peak, and where the response comes within 60 dB of it
+            float peak = 0;
+            for (const float x : heard) peak = std::max (peak, x);
+            long within = -1;
+            for (size_t i = 0; i < n && within < 0; ++i) if (heard[i] >= 1.0e-3f * peak) within = (long) i - (long) i0;
+            size_t top = 0;
+            for (size_t i = 0; i < n; ++i) if (heard[i] > heard[top]) top = i;
+            long within20 = -1;
+            for (size_t i = 0; i < n && within20 < 0; ++i) if (heard[i] >= 0.1f * peak) within20 = (long) i - (long) i0;
+            std::printf ("  report  RT-38 through the resonator%s: the first heard sample %.1f dB under the peak; the first within 60 dB of it %ld samples later, "
+                         "within 20 dB %ld; the peak %ld (late %d)\n", atRate (fs).c_str(), 20.0 * std::log10 ((heard[i0 + (size_t) rings] + 1e-30) / (peak + 1e-30)),
+                         within, within20, (long) top - (long) i0, late);
+        }
         struct Case { const char* name; Graph g; std::function<void (Controls&)> set; };
         const Case cases[] = {
             { "through DISSOLVE A at half (m 0.5) into VOICE WET's ENGINE (DISSOLVE instead)",
@@ -3925,10 +3962,145 @@ static void stage2()      // A51 (section 16)
     precedence();
 }
 
+
+namespace li01      // LI-01's references, for the clamp report's own check of its copy of LI-01's render
+{
+constexpr int kConfigs = 4 * (kNumModels * kNumDissolves + 2);
+#include "LoopIntegrationDigests.inc"
+}
+/** A56's matrix, report only (`--resume`): RT-24f's swap to LOCAL and back, each sounding audio output's largest step in
+    the 40 ms after the swap back against its steady (the 100 ms from 60 ms after), and the same from a cold start (a fresh
+    engine on the normal patch, from its first sample) */
+static void resumeReport()
+{
+    const double fs = 48000.0;
+    const size_t m = (size_t) (1.2 * fs), to = (size_t) (0.4 * fs), from = (size_t) (0.8 * fs), d = (size_t) (0.04 * fs), span = (size_t) (0.1 * fs), after = (size_t) (0.06 * fs);
+    Buf sine1k (m), sineLocal (m);
+    for (size_t i = 0; i < m; ++i)
+    {
+        sine1k[i] = 0.5f * (float) std::sin (2.0 * 3.141592653589793 * 1000.0 * (double) i / fs);
+        sineLocal[i] = 0.25f * (float) std::sin (2.0 * 3.141592653589793 * 440.0 * (double) i / fs);
+    }
+    const Graph normal = noControl(), local = withCables (noControl(), { { kLocalAudioOut, kMasterAudioIn } });
+    Rig s; s.legacy = true;
+    s.radioL = sine1k; s.radioR = sine1k; s.local = sineLocal; s.g = normal;
+    for (int p = 0; p < kFirstCvOut; ++p) s.outs.push_back (p);
+    Rig cold = s;
+    s.at = [&] (size_t i, Controls& c, Engine&) { if (i == to) apply (migrate ({ .cables = local }), c); if (i == from) apply (migrate ({ .cables = normal }), c); };
+    const auto t = take (s, fs), c0 = take (cold, fs);
+    const auto largest = [] (const Buf& y, size_t at, size_t len) { size_t k = at; for (size_t i = at; i < at + len; ++i) if (std::abs (y[i] - y[i - 1]) > std::abs (y[k] - y[k - 1])) k = i; return k; };
+    for (size_t k = 0; k < s.outs.size(); ++k)
+    {
+        const Buf& y = t.o[2 * k];
+        const Buf& z = c0.o[2 * k];
+        const float steady = maxStep (y, from + after, span), coldSteady = maxStep (z, after, span);
+        if (steady < 1.0e-7f) continue;
+        const size_t a = largest (y, from, d), b = largest (z, 1, d);
+        std::printf ("  report  RT-24f resume, %s: after the swap back %.2f x its steady at %.2f ms (silent before: %s); cold start %.2f x at %.2f ms\n",
+                     ports[s.outs[k]].id, std::abs (y[a] - y[a - 1]) / steady, 1000.0 * (double) (a - from) / fs, zeros (Buf (y.begin() + (std::ptrdiff_t) (from - span), y.begin() + (std::ptrdiff_t) from)) ? "yes" : "no",
+                     std::abs (z[b] - z[b - 1]) / std::max (1.0e-9f, coldSteady), 1000.0 * (double) b / fs);
+    }
+}
+
+/** A56's matrix, report only (`--clamps`): RD12's clamp in LI-01's renders. LI-01's render (LoopIntegrationTests.cpp, no
+    PANIC), copied, every configuration, twice: as it plays, the probe counting each cable's reads beyond the clamp (|x| > 4)
+    and its peak; and unclamped, the probe adding back to each read what the clamp took off its cables (after RD10's gate,
+    which is 1 in a patch that does not change). Each digest against LI-01's reference, and the clamp's effect: the
+    difference between the two renders. The copy checks itself: its clamped digest equals LI-01's reference wherever LI-01
+    reports that render identical. */
+static void clampReport()
+{
+    constexpr int kVoices = kNumModels * kNumDissolves + 2;
+    const char* const places[] = { "off", "instead", "before", "after", "half and half" };
+    for (int ri = 0; ri < kRatesN; ++ri)
+        for (int config = 0; config < li01::kConfigs; ++config)
+        {
+            const double fs = kRates[ri];
+            const int ki = config % (2 * kVoices), voice = ki % kVoices;
+            const bool korupt = config >= 2 * kVoices, room = ki >= kVoices;
+            const int model = voice < kNumModels * kNumDissolves ? voice / kNumDissolves : 0;
+            const int place = voice < kNumModels * kNumDissolves ? voice % kNumDissolves : Controls::kPlayedDissolve;
+            const Mode mode = voice == kVoices - 2 ? Mode::Dry : voice == kVoices - 1 ? Mode::Reference : Mode::Engine;
+            const size_t n = (size_t) (fs * 6.0);
+            Buf radio (n), local (n), l[2] = { Buf (n), Buf (n) }, r[2] = { Buf (n), Buf (n) };
+            TestSource broadcast, test;
+            broadcast.prepare (fs * 0.73); test.prepare (fs);
+            for (size_t i = 0; i < n; ++i) { radio[i] = 1.6f * broadcast.next(); local[i] = test.next(); }
+            const PatchState patch = legacyInstrument (place, room ? 1 : 0);
+            const Graph& graph = patch.graph;
+            std::vector<long> over ((size_t) graph.size(), 0);
+            std::vector<float> peak ((size_t) graph.size(), 0.0f);
+            for (const int unclamped : { 0, 1 })
+            {
+                Engine e;
+                e.prepare (fs);
+                Controls c;
+                for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+                c.model = model; apply (patch, c); c.mode = mode;
+                c.strum = Controls::kPlayedStrum; c.stereo = Controls::kPlayedStereo; c.strikeResponse = Controls::kPlayedStrikeResponse;
+                c.korupt = korupt ? 1 : 0;
+                e.replace = [&, unclamped] (int in, float& outL, float& outR)
+                {
+                    for (int q = 0; q < graph.size(); ++q)
+                        if (graph[q].to == in && ports[graph[q].from].type == PortType::Audio)
+                        {
+                            const float x0 = e.output (graph[q].from, 0), x1 = e.output (graph[q].from, 1);
+                            if (unclamped == 1) { outL += x0 - std::min (4.0f, std::max (-4.0f, x0)); outR += x1 - std::min (4.0f, std::max (-4.0f, x1)); continue; }
+                            const float x = std::max (std::abs (x0), std::abs (x1));
+                            peak[(size_t) q] = std::max (peak[(size_t) q], x);
+                            over[(size_t) q] += x > 4.0f;
+                        }
+                };
+                std::mt19937 g (7000u + (unsigned) ki), k (9000u + (unsigned) ki);
+                auto u = [&] { return (float) (g() % 1000) / 999.0f; };
+                size_t nextMove = 0;
+                for (size_t s = 0; s < n;)
+                {
+                    if (s >= nextMove)
+                    {
+                        c.p[g() % kNumParams] = u();
+                        c.p[kLevel] = std::max (0.35f, c.p[kLevel]);
+                        c.detune = g() % 3 == 0 ? u() : 0.0f;
+                        if (room) c.sp[g() % kNumSpaceParams] = u();
+                        if (korupt) c.kp[k() % kNumKoruptParams] = (float) (k() % 1000) / 999.0f;
+                        nextMove = s + (size_t) (fs * (0.1 + 0.4 * u()));
+                    }
+                    const int block = (int) std::min<size_t> (kBlock, n - s);
+                    e.process (radio.data() + s, radio.data() + s, local.data() + s, l[unclamped].data() + s, r[unclamped].data() + s, block, c);
+                    s += (size_t) block;
+                }
+            }
+            std::string clamped;
+            for (int q = 0; q < graph.size(); ++q)
+                if (over[(size_t) q] > 0)
+                    clamped += std::string (clamped.empty() ? "" : "; ") + ports[graph[q].from].id + " into " + ports[graph[q].to].id + ": "
+                               + std::to_string (over[(size_t) q]) + " reads, peak " + decimals (peak[(size_t) q], 2);
+            double sig = 0, dif = 0;
+            float difPeak = 0;
+            for (size_t i = 0; i < n; ++i)
+            {
+                sig += (double) l[0][i] * l[0][i] + (double) r[0][i] * r[0][i];
+                const float dl = l[0][i] - l[1][i], dr = r[0][i] - r[1][i];
+                dif += (double) dl * dl + (double) dr * dr;
+                difPeak = std::max (difPeak, std::max (std::abs (dl), std::abs (dr)));
+            }
+            const uint64_t ref = li01::kPlain[ri][config];
+            const std::string name = (voice == kVoices - 2 ? std::string ("DRY") : voice == kVoices - 1 ? std::string ("REFERENCE")
+                                      : std::string (modelNames[model]) + ", DISSOLVE " + places[place]) + (room ? ", ROOM on" : "") + (korupt ? ", KORUPT on" : "");
+            std::printf ("  report  LI-01's render%s, %s: clamped %s, unclamped %s LI-01's reference; the clamp's effect %s; beyond RD12's clamp: %s\n",
+                         atRate (fs).c_str(), name.c_str(), digest (l[0], r[0]) == ref ? "equals" : "differs from", digest (l[1], r[1]) == ref ? "equals" : "differs from",
+                         dif == 0.0 ? std::string ("none (the same samples)").c_str()
+                                    : ("RMS " + decimals (10.0 * std::log10 (dif / (sig + 1e-30)), 1) + " dB re the render, peak " + decimals (20.0 * std::log10 (difPeak + 1e-30), 1) + " dBFS").c_str(),
+                         clamped.empty() ? "none" : clamped.c_str());
+        }
+}
+
 int main (int argc, char** argv)
 {
     const bool print = argc > 1 && std::string (argv[1]) == "--print-digests";
     if (argc > 1 && std::string (argv[1]) == "--cost") { cost(); return 0; }
+    if (argc > 1 && std::string (argv[1]) == "--clamps") { clampReport(); return 0; }
+    if (argc > 1 && std::string (argv[1]) == "--resume") { resumeReport(); return 0; }      // A56's matrix: RT-24f's swap back, output by output (report only)      // A56's matrix: RD12's clamp in LI-01's renders (report only)
     if (argc > 2 && std::string (argv[1]) == "--dump-oracle") return dumpOracle (argv[2]);      // A51: RT-01's renders as samples
     if (argc > 2 && std::string (argv[1]) == "--digests")      // A54: each .f32 file's digest, as --dump-oracle prints it (stereo interleaved, read only)
     {

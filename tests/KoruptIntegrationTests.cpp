@@ -111,6 +111,13 @@ static const uint64_t kBefore[kRatesN][kConfigs] = {
          0xc5762c923ffc92efull, 0x624d3fafdf114228ull, 0xe69f44f43dfbe4adull, 0x00de5b5a4f2a5d1cull, },
 };
 
+static std::string voiceName (int voice)      // a report's name for render()'s voice (A56)
+{
+    if (voice == kNumModels * kNumDissolves) return "DRY";
+    if (voice == kNumModels * kNumDissolves + 1) return "REFERENCE";
+    return std::string (modelNames[voice / kNumDissolves]) + ", DISSOLVE " + dissolveNames[voice % kNumDissolves];
+}
+
 static void offIsTheEngineBefore (bool print)      // KI-01
 {
     std::printf ("KI-01 KORUPT off: the engine before KORUPT, sample for sample\n");
@@ -119,6 +126,7 @@ static void offIsTheEngineBefore (bool print)      // KI-01
     {
         if (print) std::printf ("    {");
         int same = 0, audible = 0;
+        std::string differ;      // reported: which renders differ (A56's matrix)
         for (int config = 0; config < kConfigs; ++config)
         {
             const auto y = render (kRates[ri], config);
@@ -128,7 +136,9 @@ static void offIsTheEngineBefore (bool print)      // KI-01
             const uint64_t d = fnv (fnv (0xcbf29ce484222325ull, y.first), y.second);
             if (print) std::printf ("%s 0x%016llxull,", config % 6 == 0 ? "\n        " : "", (unsigned long long) d);
             same += d == kBefore[ri][config];
+            if (d != kBefore[ri][config]) differ += (differ.empty() ? "" : "; ") + voiceName (config % kVoices) + (config >= kVoices ? ", ROOM on" : "");
         }
+        if (! print) std::printf ("  report  KI-01 at %d Hz: the renders that differ: %s\n", (int) kRates[ri], differ.empty() ? "none" : differ.c_str());
         if (print) std::printf (" },\n");
         const std::string at = " at " + std::to_string ((int) kRates[ri]) + " Hz";
         check (audible == kConfigs, "KI-01" + at + ": every render is audible (above -40 dB RMS): " + std::to_string (audible) + " of " + std::to_string (kConfigs));

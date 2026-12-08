@@ -107,6 +107,13 @@ static Render render (double fs, int config, bool panic, bool otherRadio = false
 // Captured from f273d37's engine (`wildband_loop_integration_tests --print-digests`), before LOOP's first edit to it.
 #include "LoopIntegrationDigests.inc"
 
+static std::string voiceName (int voice)      // a report's name for render()'s voice (A56)
+{
+    if (voice == kNumModels * kNumDissolves) return "DRY";
+    if (voice == kNumModels * kNumDissolves + 1) return "REFERENCE";
+    return std::string (modelNames[voice / kNumDissolves]) + ", DISSOLVE " + dissolveNames[voice % kNumDissolves];
+}
+
 static void emptyIsTheInstrument (bool print)      // LI-01, as far as it needs no LOOP: the references, and that PANIC forgets
 {
     std::printf ("LI-01 the references: the engine before LOOP, whole, with PANIC at T, and from T on\n");
@@ -116,6 +123,7 @@ static void emptyIsTheInstrument (bool print)      // LI-01, as far as it needs 
     {
         const double fs = kRates[ri];
         int audible = 0, same = 0;
+        std::string differ;      // reported: which renders differ, and in which of the three digests (A56's matrix)
         for (int config = 0; config < kConfigs; ++config)
         {
             const Render a = render (fs, config, false), b = render (fs, config, true);
@@ -128,7 +136,11 @@ static void emptyIsTheInstrument (bool print)      // LI-01, as far as it needs 
             panic[ri][config] = digest (b.l, b.r, 0);
             tail[ri][config] = digest (b.l, b.r, t);
             same += plain[ri][config] == kPlain[ri][config] && panic[ri][config] == kPanic[ri][config] && tail[ri][config] == kPanicTail[ri][config];
+            if (! (plain[ri][config] == kPlain[ri][config] && panic[ri][config] == kPanic[ri][config] && tail[ri][config] == kPanicTail[ri][config]))
+                differ += (differ.empty() ? "" : "; ") + voiceName (config % kVoices) + ((config % kKiConfigs) >= kVoices ? ", ROOM on" : "") + (config >= kKiConfigs ? ", KORUPT on" : "")
+                        + " (" + (plain[ri][config] == kPlain[ri][config] ? "" : "whole ") + (panic[ri][config] == kPanic[ri][config] ? "" : "PANIC ") + (tail[ri][config] == kPanicTail[ri][config] ? "" : "tail") + ")";
         }
+        if (! print) std::printf ("  report  LI-01 at %d Hz: the renders that differ: %s\n", (int) fs, differ.empty() ? "none" : differ.c_str());
         const std::string at = " at " + std::to_string ((int) fs) + " Hz";
         check (audible == kConfigs, "LI-01" + at + ": every render is audible (above -40 dB RMS), and after PANIC: " + std::to_string (audible) + " of " + std::to_string (kConfigs));
         check (same == kConfigs, "LI-01" + at + ": " + std::to_string (same) + " of " + std::to_string (kConfigs) + " renders (ROOM and KORUPT off and on) identical to the engine before LOOP, whole, with PANIC, and from PANIC on");

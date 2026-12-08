@@ -98,6 +98,13 @@ static const uint64_t kBaselineDigests[4][kDigestConfigs] = {
     { 0xe16f1896808339aaull, 0x398766de4731fb46ull, 0xa9dd4432354dcb25ull, 0xa81ccf9f59573ddfull, 0xa9ccfe8fde25fc61ull, 0x4c04d8201963d164ull, 0xea4e22e7254d9ab0ull, 0x2e99a7f069543b46ull, 0xd5eab71e29e41ba4ull, 0x73d291a4c09c45bfull, 0xea69d7c30ec76ecfull, 0x58784e6f8c68d33dull, 0x5ac4975f87ac429bull, 0x1c1b41b6df9aa822ull, 0x697c6150377a7a9full, 0x423412532be624d5ull, 0xaac00367da87b205ull, },
 };
 
+static std::string voiceName (int voice)      // a report's name for render()'s voice (A56)
+{
+    if (voice == kNumModels * kNumDissolves) return "DRY";
+    if (voice == kNumModels * kNumDissolves + 1) return "REFERENCE";
+    return std::string (modelNames[voice / kNumDissolves]) + ", DISSOLVE " + dissolveNames[voice % kNumDissolves];
+}
+
 static void roomOffIsTheBaseline (bool print)      // RQ-01
 {
     std::printf ("RQ-01 ROOM off: the baseline's output, sample for sample\n");
@@ -106,6 +113,7 @@ static void roomOffIsTheBaseline (bool print)      // RQ-01
     {
         if (print) std::printf ("    {");
         int same = 0, audible = 0;
+        std::string differ;      // reported: which renders differ (A56's matrix)
         for (int config = 0; config < kDigestConfigs; ++config)
         {
             const auto y = render (kDigestRates[ri], config, 10.0);
@@ -115,7 +123,9 @@ static void roomOffIsTheBaseline (bool print)      // RQ-01
             const uint64_t d = fnv (fnv (0xcbf29ce484222325ull, y.first), y.second);
             if (print) std::printf (" 0x%016llxull,", (unsigned long long) d);
             same += d == kBaselineDigests[ri][config];
+            if (d != kBaselineDigests[ri][config]) differ += (differ.empty() ? "" : "; ") + voiceName (config);
         }
+        if (! print) std::printf ("  report  RQ-01 at %d Hz: the renders that differ: %s\n", (int) kDigestRates[ri], differ.empty() ? "none" : differ.c_str());
         if (print) std::printf (" },\n");
         check (audible == kDigestConfigs, "RQ-01 at " + std::to_string ((int) kDigestRates[ri]) + " Hz: every render is audible (above -40 dB RMS): " + std::to_string (audible) + " of " + std::to_string (kDigestConfigs));
         check (same == kDigestConfigs, "RQ-01 at " + std::to_string ((int) kDigestRates[ri]) + " Hz: " + std::to_string (same) + " of " + std::to_string (kDigestConfigs) + " renders identical to the baseline's");
