@@ -630,6 +630,20 @@ private:
     static constexpr double kRefDelaySeconds = 0.33;
     static constexpr double kSwitchSeconds = 0.02;      // every processor's switch crosses in 20 ms (D5, KR-03)
     static float sanitize (float x) noexcept { return std::isfinite (x) ? std::min (4.0f, std::max (-4.0f, x)) : 0.0f; }
+#ifdef WILDBAND_ENGINE_PROBE
+public:
+    /** Tests only, never in the instrument (RD12's investigation, A57): the limit on an audio cable's read, 4 as in the
+        product. CV and trigger cables keep `sanitize`'s 4; a non-finite sample is 0 at any limit */
+    static inline float cableLimit = 4.0f;
+private:
+    static float cable (float x, bool audio) noexcept
+    {
+        const float m = audio ? cableLimit : 4.0f;
+        return std::isfinite (x) ? std::min (m, std::max (-m, x)) : 0.0f;
+    }
+#else
+    static float cable (float x, bool) noexcept { return sanitize (x); }
+#endif
     float radioLevel() const noexcept { return clamp01 ((20.0f * std::log10 (rSlow + 1.0e-6f) + 50.0f) / 40.0f); } // -50 .. -10 dBFS
     float radioActivity() const noexcept { return clamp01 ((rFast - rSlow) / (rSlow + 0.01f)); }
 
@@ -856,8 +870,9 @@ private:
         if (from[0] < 0) l = r = 0.0f;
         else
         {
-            l = sanitize (wire.l[from[0]]); r = sanitize (wire.r[from[0]]);
-            for (int k = 1; k < kMaxFanIn && from[k] >= 0; ++k) { l += sanitize (wire.l[from[k]]); r += sanitize (wire.r[from[k]]); }
+            const bool audio = ports[input].type == PortType::Audio;
+            l = cable (wire.l[from[0]], audio); r = cable (wire.r[from[0]], audio);
+            for (int k = 1; k < kMaxFanIn && from[k] >= 0; ++k) { l += cable (wire.l[from[k]], audio); r += cable (wire.r[from[k]], audio); }
         }
         if (gate[i] != 1.0f) { l *= gate[i]; r *= gate[i]; }      // RD10: on its way out or in
 #ifdef WILDBAND_ENGINE_PROBE

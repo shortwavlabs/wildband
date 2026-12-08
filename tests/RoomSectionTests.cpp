@@ -4,6 +4,7 @@
 // ROOM (filter, delay, reverb): the gates of docs/p1/ROOM.md that need no JUCE. ctest: wildband_room_section_tests.
 // (Not the microphone: that is `room.*` and the wildband_room helper.)
 #include "../src/Engine.h"
+#include "D7Dump.h"      // D7's renders for the historical comparison (A57)
 #include "Legacy.h"      // DISSOLVE's place and ROOM's switch of before, by migration (A51, section 16.2)
 
 #include <array>
@@ -103,6 +104,19 @@ static std::string voiceName (int voice)      // a report's name for render()'s 
     if (voice == kNumModels * kNumDissolves) return "DRY";
     if (voice == kNumModels * kNumDissolves + 1) return "REFERENCE";
     return std::string (modelNames[voice / kNumDissolves]) + ", DISSOLVE " + dissolveNames[voice % kNumDissolves];
+}
+
+static int dump (const std::string& dir, const std::string& list)      // D7's renders, for the historical engine's (A57; D7Dump.h)
+{
+    int failed = 0;
+    for (int ri = 0; ri < 4; ++ri)
+        for (int config = 0; config < kDigestConfigs; ++config)
+            if (d7::listed (list, config))
+            {
+                const auto y = render (kDigestRates[ri], config, 10.0);
+                failed += ! d7::one (dir, "rq01", list, config, (int) kDigestRates[ri], fnv (fnv (0xcbf29ce484222325ull, y.first), y.second) == kBaselineDigests[ri][config], y.first, y.second);
+            }
+    return failed;
 }
 
 static void roomOffIsTheBaseline (bool print)      // RQ-01
@@ -704,6 +718,7 @@ static void cost()
 int main (int argc, char** argv)
 {
     if (argc > 1 && std::string (argv[1]) == "--cost") { cost(); return 0; }
+    if (argc > 3 && std::string (argv[1]) == "--dump") return dump (argv[2], argv[3]) == 0 ? 0 : 1;
     const bool print = argc > 1 && std::string (argv[1]) == "--print-digests";
     roomOffIsTheBaseline (print);
     if (print) return 0;

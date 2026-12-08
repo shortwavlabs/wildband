@@ -7,6 +7,7 @@
 // sample, rendered by this test from the engine at e33e4d3 (ROOM accepted, KORUPT not yet in the engine) before
 // KORUPT's first edit to it, and committed with it. ROOM off is also held to the engine before ROOM (RoomSectionTests, RQ-01).
 #include "../src/Engine.h"
+#include "D7Dump.h"      // D7's renders for the historical comparison (A57)
 #include "Legacy.h"      // DISSOLVE's place and ROOM's switch of before, by migration (A51, section 16.2)
 
 #include <atomic>
@@ -116,6 +117,19 @@ static std::string voiceName (int voice)      // a report's name for render()'s 
     if (voice == kNumModels * kNumDissolves) return "DRY";
     if (voice == kNumModels * kNumDissolves + 1) return "REFERENCE";
     return std::string (modelNames[voice / kNumDissolves]) + ", DISSOLVE " + dissolveNames[voice % kNumDissolves];
+}
+
+static int dump (const std::string& dir, const std::string& list)      // D7's renders, for the historical engine's (A57; D7Dump.h)
+{
+    int failed = 0;
+    for (int ri = 0; ri < kRatesN; ++ri)
+        for (int config = 0; config < kConfigs; ++config)
+            if (d7::listed (list, config))
+            {
+                const auto y = render (kRates[ri], config);
+                failed += ! d7::one (dir, "ki01", list, config, (int) kRates[ri], fnv (fnv (0xcbf29ce484222325ull, y.first), y.second) == kBefore[ri][config], y.first, y.second);
+            }
+    return failed;
 }
 
 static void offIsTheEngineBefore (bool print)      // KI-01
@@ -413,6 +427,7 @@ static void levelsReport()
 
 int main (int argc, char** argv)
 {
+    if (argc > 3 && std::string (argv[1]) == "--dump") return dump (argv[2], argv[3]) == 0 ? 0 : 1;
     const bool print = argc > 1 && std::string (argv[1]) == "--print-digests";
     std::printf ("KORUPT in the instrument, docs/p1/KORUPT.md section 8\n");
     offIsTheEngineBefore (print);
