@@ -635,6 +635,12 @@ public:
     /** Tests only, never in the instrument (RD12's investigation, A57): the limit on an audio cable's read, 4 as in the
         product. CV and trigger cables keep `sanitize`'s 4; a non-finite sample is 0 at any limit */
     static inline float cableLimit = 4.0f;
+    /** Tests only (RD12's census, A57): with `census` set, for each audio input (index: input - kFirstInput), the largest
+        cable value it read before the limit, its cable reads beyond the limit (a side of a cable, a sample), its
+        non-finite reads, and the largest summed read. Off, nothing is counted; one thread at a time while on */
+    static inline bool census = false;
+    static inline std::array<float, kNumInputs> censusPeak {}, censusSum {};
+    static inline std::array<uint64_t, kNumInputs> censusOver {}, censusBad {};
 private:
     static float cable (float x, bool audio) noexcept
     {
@@ -876,6 +882,17 @@ private:
         }
         if (gate[i] != 1.0f) { l *= gate[i]; r *= gate[i]; }      // RD10: on its way out or in
 #ifdef WILDBAND_ENGINE_PROBE
+        if (census && from[0] >= 0 && ports[input].type == PortType::Audio)
+        {
+            for (int k = 0; k < kMaxFanIn && from[k] >= 0; ++k)
+                for (const float x : { wire.l[from[k]], wire.r[from[k]] })
+                {
+                    if (! std::isfinite (x)) { ++censusBad[(size_t) i]; continue; }
+                    censusPeak[(size_t) i] = std::max (censusPeak[(size_t) i], std::abs (x));
+                    censusOver[(size_t) i] += std::abs (x) > cableLimit;
+                }
+            censusSum[(size_t) i] = std::max (censusSum[(size_t) i], std::max (std::abs (l), std::abs (r)));
+        }
         if (replace) replace (input, l, r);
         heardL[i] = l; heardR[i] = r;
 #endif
