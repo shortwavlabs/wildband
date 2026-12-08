@@ -226,10 +226,16 @@ The owner's words: "Stage 1 accepted. Proceed with the revised Stage 2 architect
 - No tested build keeps an attribute it does not know, so re-saving drops `explicitPatch`.
 - Back in a newer build, "WILDBAND" returns exactly.
 - DP-8 returns exactly from p2-routing-3 only. The others drop the P2 cables they do not know.
-- An explicit patch (Clear, New, anything off the grid) returns as its silent form. The custom patch is lost.
+- An explicit patch (Clear, New, anything off the grid) does not return as itself, and not as its silent form either. The custom patch is lost.
+  - **Correction:** 495262d said it "returns as its silent form". The rollback's own output shows otherwise ([A51-RT41-rollback-2.txt](evidence/A51-RT41-rollback-2.txt)).
+  - Each older build drops the `off|` entries it cannot read: all of them before A42, and those naming inputs it does not know in p2-routing-3.
+  - This build reads a missing `off|` entry as a connected normal (A42's reading of older states). The patch therefore returns as the cables those normals migrate to.
+  - What returns is the voice's chain from KORUPT or LOOP to MASTER IN: 14 cables from the P1 builds, 13 from p2-routing and p2-routing-2, and 5 from p2-routing-3. No cable from a source reaches the chain.
+  - Rendered here for 3 s at 48 kHz, with the test input in the radio's place, each plays exact zeros. In the same instance, "WILDBAND" plays with a peak of 0.195.
+  - Silence was measured only there: not with LOOP, KORUPT or the resonator played, and not in the standalone.
 
 **Known limits:**
-- The fingerprint ignores `off|` entries. An A42-era build that only reconnected a normal is therefore not detected, and the explicit patch is restored over that change.
+- The fingerprint ignores `off|` entries. A build that kept `explicitPatch` and only reconnected a normal would therefore not be detected, and the explicit patch would be restored over that change. This is hypothetical for the tested builds, none of which keeps the attribute. The engine's test of this case simulates such a build.
 - Until step 2c, the patch bay shows an explicit patch as its silent form.
 - The `--snapshot` test aid's depth edits are no longer saved.
 

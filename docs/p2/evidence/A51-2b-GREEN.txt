@@ -2,6 +2,11 @@ A51, Stage 2 step 2b: the explicit patch in the shells' state (HeldPatch, the ex
 Release, build/, src/ and tools/ as committed with this file (parent 60e64eb; the panic check's header says
 60e64eb...-dirty, which is this commit's working tree). Run 2026-12-08. Not run here: EditorCheck, SettingsCheck and
 DepthCheck (they need the owner's hands-off window), so the standalone's side of RT-41 and RT-30 is not yet run.
+Added 2026-12-08: the standalone (WILDBAND) and those three check targets were built at the commit after f022b96, with no
+warning but Engine.h's existing -Wfloat-equal: built, not run.
+The step changed two harness lines that are not assertions, disclosed here: StateCheck prints a note before LP-13's check
+(the frames not found, and the state's size against the check's bound), and PluginCheck's rollback runs the AudioUnit alone
+when only olderau= is given (rollback-2026-11-30-pre-w3 has no VST3).
 
 == wildband_routing_tests --a51: 214 checks, 2 failed (RT-38 only, the criterion problem already reported; RT-41's 9 engine checks pass)
 RT-41 migration both ways: new to new exactly; the older form beside it the patch's own or silent; an older build's edit wins (A51)
@@ -160,4 +165,8 @@ Against the same run before step 2b (2026-12-08T02:23Z, at d6af09c, the shells' 
   FAIL  LP- with  frames captured, the state 
   FAIL  PU- with a patch and a map, the state is  bytes 
   FAIL  RT- Clear, New, "WILDBAND", the  demo patches and a saved state, each loaded with RECEIVE and MIC on: bo
-  (numbers stripped for the comparison). The other five suites fail exactly as in that run.
+  (numbers stripped for the comparison above).
+Correction (2026-12-08, the commit after f022b96): "the other five suites fail exactly as in that run" claimed more than a
+comparison with numbers stripped shows. Compared raw, every failing line of the five suites is byte for byte the same in
+both runs, and so are their totals but one: the routing tests ran 445 checks against 422 (the 23 added at 60e64eb: RT-41's 9 and the 14 demo patches it loads, all
+passing), 31 failed in both. The state check's three are the only new failing lines.

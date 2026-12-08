@@ -17,6 +17,11 @@ Summary (checks, failed):
 Re-saved by any older build, the explicitPatch attribute is dropped (no tested build keeps attributes it does not know):
   "WILDBAND" comes back exactly from all 9 builds that keep a patch; DP-8 from p2-routing-3 only (the others drop the P2
   cables they do not know); Clear, New and the off-grid patch come back as their silent older form, not as themselves.
+Correction (2026-12-08, the commit after 495262d): the line above is wrong. The notes below print what comes back, and it is
+  not the silent form. Each older build drops the off| entries it cannot read; this build reads a missing entry as a connected
+  normal, so Clear, New and the off-grid patch come back as the voice's chain to MASTER IN with no source cable: 14 cables
+  from the P1 builds, 13 from p2-routing and p2-routing-2, 5 from p2-routing-3. A51-RT41-rollback-2.txt renders them here:
+  exact zeros for 3 s at 48 kHz with the test input in the radio's place.
 
 $ plugin_check vst3=<this build> au=<this build> rollback=tests/fixtures/patches older=auditions/p1-korupt-2/build/WILDBAND_Plugin_artefacts/Release/VST3/WILDBAND.vst3 olderau=auditions/p1-korupt-2/build/WILDBAND_Plugin_artefacts/Release/AU/WILDBAND.component   (02:54:26Z)
   pass  RT-41 VST3 control, Clear: the newer build writes its older form and the new attribute back

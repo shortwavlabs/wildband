@@ -1517,7 +1517,8 @@ void oldStatePlays (juce::AudioPluginFormatManager& fm, const juce::String& form
     only) opening the states this build writes. An explicit patch (Clear, New, one off every grid), KORUPT off and on, never
     plays the default instrument there: its older form is the silent one, and with the test input in the radio's place the
     older build gives exact zeros for 3 s. A patch held in its older form ("WILDBAND", DP-8) plays there. What the older build
-    keeps of the new attribute on re-saving, and what this build then restores, is printed for the record. A build that keeps
+    keeps of the new attribute on re-saving, what this build then restores, and the peak that plays for 3 s at 48 kHz with the
+    test input in the radio's place, are printed for the record. A build that keeps
     no patch at all cannot be kept from its default instrument: reported to the owner, not passed */
 void rollbackHosted (juce::AudioPluginFormatManager& fm, const juce::String& format, const juce::String& newer, const juce::String& older, const juce::String& fixtureDir)
 {
@@ -1567,20 +1568,25 @@ void rollbackHosted (juce::AudioPluginFormatManager& fm, const juce::String& for
             check (false, rt + " " + k.name + ": this build keeps no patch; it plays its own instrument whatever the state says (reported to the owner)");
             continue;
         }
-        o->prepareToPlay (48000.0, 512);
-        juce::AudioBuffer<float> buffer (2, 512);
-        juce::MidiBuffer midi;
+        auto play = [] (juce::AudioPluginInstance& p, bool& finite) {      // 3 s at 48 kHz: the peak of what is finite
+            p.prepareToPlay (48000.0, 512);
+            juce::AudioBuffer<float> buffer (2, 512);
+            juce::MidiBuffer midi;
+            float peak = 0;
+            finite = true;
+            for (int b = 0; b < (int) std::ceil (3.0 * 48000.0 / 512); ++b)
+            {
+                buffer.clear();
+                midi.clear();
+                p.processBlock (buffer, midi);
+                for (int c = 0; c < 2; ++c)
+                    for (int i = 0; i < 512; ++i) { const float v = buffer.getSample (c, i); finite = finite && std::isfinite (v); if (std::isfinite (v)) peak = std::max (peak, std::abs (v)); }
+            }
+            p.releaseResources();
+            return peak;
+        };
         bool finite = true;
-        float peak = 0;
-        for (int b = 0; b < (int) std::ceil (3.0 * 48000.0 / 512); ++b)
-        {
-            buffer.clear();
-            midi.clear();
-            o->processBlock (buffer, midi);
-            for (int c = 0; c < 2; ++c)
-                for (int i = 0; i < 512; ++i) { const float v = buffer.getSample (c, i); finite = finite && std::isfinite (v); if (std::isfinite (v)) peak = std::max (peak, std::abs (v)); }
-        }
-        o->releaseResources();
+        const float peak = play (*o, finite);
         if (k.h.isExplicit)
             check (finite && peak == 0.0f, rt + " " + k.name + " (explicit) in the older build: never its default instrument; 3 s at 48 kHz, the test input in the radio's place: exact zeros (peak "
                                                + juce::String (peak, 6) + "; it read patch=\"" + ox->getStringAttribute ("patch") + "\")");
@@ -1591,8 +1597,10 @@ void rollbackHosted (juce::AudioPluginFormatManager& fm, const juce::String& for
         n->setStateInformation (back.getData(), (int) back.getSize());
         n->getStateInformation (s3);
         const auto rx = stateOf (format, s3);
-        std::printf ("  note  %s %s: re-saved by the older build, the new attribute %s; reopened here, the explicit patch %s\n", rt.toRawUTF8(), k.name.toRawUTF8(),
-                     ox->hasAttribute ("explicitPatch") ? "kept" : "dropped",
+        bool heardFinite = true;
+        const float heard = play (*n, heardFinite);      // what the reopened patch plays here, the test input in the radio's place
+        std::printf ("  note  %s %s: re-saved by the older build, the new attribute %s; reopened here it plays 3 s at 48 kHz with peak %.6f%s; the explicit patch %s\n", rt.toRawUTF8(), k.name.toRawUTF8(),
+                     ox->hasAttribute ("explicitPatch") ? "kept" : "dropped", (double) heard, heardFinite ? "" : " (not every sample finite)",
                      rx != nullptr && rx->getStringAttribute ("explicitPatch") == nx->getStringAttribute ("explicitPatch") ? "is back, exactly" : ("is not: " + (rx != nullptr ? rx->getStringAttribute ("explicitPatch") : juce::String ("(no state)"))).toRawUTF8());
     }
 }
