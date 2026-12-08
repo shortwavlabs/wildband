@@ -1815,7 +1815,7 @@ void q11Hosted (juce::AudioPluginFormatManager& fm, const juce::String& newer, c
         const auto hc = hear (*c, 10.0, false, false, &sf, 2.0, 2.0, true), he = hear (*e, 10.0, false, false, &resaved, 2.0, 2.0, true);
         auto lastSecond = [] (const Heard& h) { float m = 0; for (size_t i = h.lr.size() - 2 * 48000; i < h.lr.size(); ++i) m = std::max (m, std::abs (h.lr[i])); return m; };
         const auto ex = stateOf ("VST3", saved (*e));
-        std::printf ("  note  Q11 (d) diagnostic, the message thread run, 8 s after the set: there %s, the last second's peak %.6f; here %s, the last second's peak %.6f; here it then plays explicitPatch=\"%s\"\n",
+        std::printf ("  note  Q11 (d) diagnostic, the message thread run, 8 s after the set: there %s, the last second's peak %.3g; here %s, the last second's peak %.3g; here it then plays explicitPatch=\"%s\"\n",
                      said (hc).toRawUTF8(), (double) lastSecond (hc), said (he).toRawUTF8(), (double) lastSecond (he), ex != nullptr ? ex->getStringAttribute ("explicitPatch").toRawUTF8() : "(no state)");
     }
 }
