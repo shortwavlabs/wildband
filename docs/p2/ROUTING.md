@@ -856,3 +856,17 @@ This registers the RT-41 checkpoint's comparisons, and one finding made before a
   - it plays the silent form;
   - it re-saves;
   - this build reopens: `explicitPatch` is kept, and the explicit patch is restored.
+
+#### Results (A54, as run; recorded, not judged)
+
+- **Old to new, rendered against A51's samples** ([A54-old-to-new.txt](evidence/A54-old-to-new.txt)). A51's 90 samples were checked first: 0 mismatches. Of the 90 renders, 45 are exact, 24 rounding-level and 21 a change in sound.
+  - **RT-01:** rows 7, 9 and 11 equal the oracle at the three rates, where RT-32 predicts. Rows 0 to 4 and 8 are rounding-level. Rows 5, 6 and 10 are a change in sound; §16.2 keeps all three red by design.
+  - **DP-3, DP-7 and DP-8:** about 17 dB louder. Each cables KORUPT's MIXED out of the voice, and MIXED no longer carries A31's trim, as Q5 decided (approved with A50). Q5 says that trim "then comes from a mixer LEVEL"; the migration sets none. Whether it should, and A31's four failing lines, are the owner's.
+  - **DP-4:** MIXED into RINGS, by the same cause.
+- **p1-loop's own state** plays here exactly as p1-loop plays it: 0 of 288768 samples differ ([A54-hosted.txt](evidence/A54-hosted.txt) §1).
+- **The A42-era state,** as p2-routing-3 re-saves it, plays here exactly as there: 0 of 288768 samples differ, and the "WILDBAND" control is exact too. The A45 state was rendered here and recorded (§2).
+- **Q11** ([A54-hosted.txt](evidence/A54-hosted.txt) §3), all nine builds, about 20 minutes of the two-hour cap:
+  - **The capability table:** every build keeps `patch`, and drops `explicitPatch` and a MIDI target it does not know. Only p2-routing-3 keeps `off|`. Every attribute any of them keeps is one the current format reads.
+  - **Exact zeros** in every build where each condition applies: plain; (a) LOOP's CAPTURE; (b) KORUPT on; (c) notes. Each stimulus was shown live in that build by a control. The same holds here when this build reopens each build's re-save.
+  - **Not silent after sound** in the eight builds before A42, there and here. "WILDBAND" ran 2 s, then the silent form was set mid-stream. The processors' tails then play on: peak 0.13 after the set, decaying to about −131 dBFS by 8 s later, never exactly zero. p2-routing-3 fades to exact zeros in 10.3 ms.
+  - **The deciding question:** no reliable datum. The six P1 builds can hold no cable that reaches the voice's chain after the resonator. In p2-routing and p2-routing-2, cables from MIC's AUDIO OUT could break the normals, but that is silent only while MIC stays off. It would carry the microphone once MIC is on, and would come back here as cables carrying it. Not pursued. The limitation stands: EXPLICIT-PATCHING.md §9.3.

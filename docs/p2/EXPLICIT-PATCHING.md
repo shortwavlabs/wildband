@@ -241,6 +241,10 @@ The owner's words: "Stage 1 accepted. Proceed with the revised Stage 2 architect
   - What returns is the voice's chain from KORUPT or LOOP to MASTER IN: 14 cables from the P1 builds, 13 from p2-routing and p2-routing-2, and 5 from p2-routing-3. No cable from a source reaches the chain.
   - Rendered here for 3 s at 48 kHz, with the test input in the radio's place, each plays exact zeros. In the same instance, "WILDBAND" plays with a peak of 0.195.
   - Silence was measured only there: not with LOOP, KORUPT or the resonator played, and not in the standalone.
+  - **Measured further at the RT-41 checkpoint (A54; [A54-hosted.txt](evidence/A54-hosted.txt)):**
+    - In the nine builds, and here from their re-saves, the silent form plays exact zeros from a fresh start with LOOP's CAPTURE pressed, KORUPT on, or a note every 0.5 s. Each stimulus was shown live in each build.
+    - **It is not silent after sound** in the eight builds before A42. When it is set while "WILDBAND" plays, the processors' tails play on: peak 0.13, decaying to about −131 dBFS 8 s later, not exactly zero. Only p2-routing-3 fades to exact zeros, in 10.3 ms.
+    - No datum those builds read could prevent this without breaking current-to-current restoration or carrying the microphone ([ROUTING.md](ROUTING.md) §16.7, Results). It is a documented limitation.
 
 **The owner's decision (2026-12-08, A52; [ROUTING.md](ROUTING.md) §16.5):**
 - These limitations are accepted. Older sealed development builds cannot be fully backward compatible with the explicit architecture, and no sealed build is modified.
@@ -294,6 +298,7 @@ These are controls, not signals. A panel knob sets parameters of several modules
 - **Removed:** DISSOLVE's place selector, both IN VOICE switches, the normals' double-click and drag. The older form's four settings stay in the state for older builds and migration; nothing in the editors writes them.
 - **Kept:** the graph's refusals (loops, duplicates, fan-in), RD10's fades, PANIC and the master's protection; no host parameter or MIDI target changed.
 - **Not given a control (a limit, for the owner's later design):** DISSOLVE A's and B's wets, VOICE WET's LEVEL, REFERENCE's switch. They are loaded and saved as they are.
+- **ENGINE, DRY and REFERENCE** (runtime only, as before: not saved, not automatable) act at VOICE WET and VOICE BLEND. A patch that cables neither, such as Clear or LOCAL straight into the mixer, does not change with them, and the editor does not say so. A limit, for the owner's later design.
 - **Checked in process** (the state check's UI-11, the plug-in's editor driven by synthesized mouse events). The standalone's wiring and the real mouse are checked in the owner's window (EditorCheck, SettingsCheck, DepthCheck), not yet run.
 
 ## 10. The forms grid (A51, D7's first step)
