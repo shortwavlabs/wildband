@@ -645,10 +645,10 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
     static constexpr int kRow[kNumPorts] = {
         kRadioAudioOut, kRadioLevelOut, kRadioActivityOut, kLocalAudioOut, kRoomAudioOut, kRoomLevelOut, kRoomActivityOut, kRoomBrightnessOut,
         kLoopAudioOut, kKoruptMixedOut, kKoruptSquareOut, kKoruptOscillatorOut, kKoruptSubharmonicOut, kKoruptLockOut, kKoruptTrackingOut,
-        kKoruptGlitchOut, kDissolveAudioOut, kRingsOddOut, kRingsEvenOut, kRingsAudioOut, kFilterAudioOut, kDelayAudioOut, kReverbAudioOut, kResAudioOut, kMixerMixOut,
+        kKoruptGlitchOut, kDissolveAudioOut, kRingsOddOut, kRingsEvenOut, kRingsAudioOut, kDissolveBAudioOut, kReferenceAudioOut, kVoiceWetAudioOut, kFilterAudioOut, kDelayAudioOut, kReverbAudioOut, kResAudioOut, kMixerMixOut,
         kResAudioIn, kResPitchIn, kResShapeIn, kResDampIn, kResExciteIn, kResDriftIn, kResFeedbackIn, kLoopAudioIn, kKoruptAudioIn, kDissolveAudioIn,
-        kRingsAudioIn, kFilterAudioIn, kSpaceCutoffIn, kSpaceResonanceIn, kDelayAudioIn, kSpaceTimeIn, kSpaceRepeatsIn, kSpaceAgeIn, kSpaceDelayIn,
-        kReverbAudioIn, kSpaceSizeIn, kSpaceDecayIn, kSpaceReverbIn, kMixerIn1, kMixerIn2, kMixerIn3, kMixerIn4, kMasterAudioIn };
+        kRingsAudioIn, kDissolveBAudioIn, kReferenceAudioIn, kVoiceWetEngineIn, kVoiceWetReferenceIn, kFilterAudioIn, kSpaceCutoffIn, kSpaceResonanceIn, kDelayAudioIn, kSpaceTimeIn, kSpaceRepeatsIn, kSpaceAgeIn, kSpaceDelayIn,
+        kReverbAudioIn, kSpaceSizeIn, kSpaceDecayIn, kSpaceReverbIn, kVoiceBlendWetIn, kMixerIn1, kMixerIn2, kMixerIn3, kMixerIn4, kMasterAudioIn };
     static constexpr bool everySocketOnce() noexcept
     {
         for (int port = 0; port < kNumPorts; ++port)

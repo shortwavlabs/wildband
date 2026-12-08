@@ -65,13 +65,17 @@ struct PortSpec
 // kModRoom is the microphone (`room.*`, shown as MIC); kModSpace is ROOM, the filter, delay and reverb (`space.*`, docs/p1/ROOM.md).
 // kModResonator is the voice (docs/p2/ROUTING.md, section 2), shown as VOICE; kModRings, the resonator alone, as RESONATOR
 // (section 12, S2: names only, every ID kept); kModMaster, the master's input (section 13, S7). Appended, so the P1 modules keep their numbers
-enum Module : int { kModRadio, kModLocal, kModRoom, kModResonator, kModSpace, kModLoop, kModKorupt, kModDissolve, kModRings, kModMixer, kModMaster, kNumModules };
-inline constexpr const char* moduleNames[kNumModules] = { "RADIO", "LOCAL", "MIC", "VOICE", "ROOM", "LOOP", "KORUPT", "DISSOLVE", "RESONATOR", "MIXER", "MASTER" };
+// Stage 2 (section 16, A51): DISSOLVE B, REFERENCE and VOICE WET, appended; kModResonator keeps VOICE BLEND's DRY and OUT and the panel's six control inputs
+enum Module : int { kModRadio, kModLocal, kModRoom, kModResonator, kModSpace, kModLoop, kModKorupt, kModDissolve, kModRings, kModMixer, kModMaster,
+                    kModDissolveB, kModReference, kModVoiceWet, kNumModules };
+inline constexpr const char* moduleNames[kNumModules] = { "RADIO", "LOCAL", "MIC", "VOICE", "ROOM", "LOOP", "KORUPT", "DISSOLVE", "RESONATOR", "MIXER", "MASTER",
+                                                          "DISSOLVE B", "REFERENCE", "VOICE WET" };
 
 /** The processors: each module once, ROOM's three apart (RD15). A module's audio inputs reach its audio outputs, so a
     cycle is counted over these, through cables (A1). The voice is one: its input reaches its output. MASTER has no output,
     so no cable into it closes a loop (S7) */
-enum Node : int { kNodeRadio, kNodeLocal, kNodeMic, kNodeVoice, kNodeLoop, kNodeKorupt, kNodeDissolve, kNodeRings, kNodeFilter, kNodeDelay, kNodeReverb, kNodeMixer, kNodeMaster, kNumNodes };
+enum Node : int { kNodeRadio, kNodeLocal, kNodeMic, kNodeVoice, kNodeLoop, kNodeKorupt, kNodeDissolve, kNodeRings, kNodeFilter, kNodeDelay, kNodeReverb, kNodeMixer, kNodeMaster,
+                  kNodeDissolveB, kNodeReference, kNodeVoiceWet, kNumNodes };
 
 enum Port : int
 {
@@ -79,16 +83,18 @@ enum Port : int
     kRadioAudioOut, kLocalAudioOut,
     kRoomAudioOut, kResAudioOut, kLoopAudioOut, kKoruptMixedOut, kKoruptSquareOut, kKoruptOscillatorOut, kKoruptSubharmonicOut,
     kDissolveAudioOut, kRingsOddOut, kRingsEvenOut, kRingsAudioOut, kFilterAudioOut, kDelayAudioOut, kReverbAudioOut, kMixerMixOut,
+    kDissolveBAudioOut, kReferenceAudioOut, kVoiceWetAudioOut,      // Stage 2 (A51)
     kRadioLevelOut, kRadioActivityOut, kRoomLevelOut, kRoomActivityOut, kRoomBrightnessOut,
     kKoruptLockOut, kKoruptTrackingOut, kKoruptGlitchOut,
     // inputs, control first
     kResAudioIn, kResPitchIn, kResShapeIn, kResDampIn, kResExciteIn, kResDriftIn, kResFeedbackIn,
     // ROOM's nine, in SpaceParam's order (Room.h): a cable adds its depth times its source to the control
     kSpaceCutoffIn, kSpaceResonanceIn, kSpaceTimeIn, kSpaceRepeatsIn, kSpaceAgeIn, kSpaceDelayIn, kSpaceSizeIn, kSpaceDecayIn, kSpaceReverbIn,
-    // the modules' audio inputs, in the voice's order: the order their normals are resolved in (A1)
+    // the modules' audio inputs, in the order P1's voice heard them
     kLoopAudioIn, kKoruptAudioIn, kDissolveAudioIn, kRingsAudioIn, kFilterAudioIn, kDelayAudioIn, kReverbAudioIn,
     kMixerIn1, kMixerIn2, kMixerIn3, kMixerIn4,
-    kMasterAudioIn,      // MASTER IN (section 13, S7), appended: normalled to MIX OUT
+    kMasterAudioIn,      // MASTER IN (section 13, S7), appended: the master hears only its cables (A51)
+    kDissolveBAudioIn, kReferenceAudioIn, kVoiceWetEngineIn, kVoiceWetReferenceIn, kVoiceBlendWetIn,      // Stage 2 (A51), appended
     kNumPorts
 };
 constexpr int kFirstInput = kResAudioIn, kNumInputs = kNumPorts - kFirstInput;
@@ -115,6 +121,9 @@ inline constexpr PortSpec ports[kNumPorts] = {
     { "space.delay_out", "DELAY", kModSpace, PortDirection::Output, PortType::Audio, PortSpec::kUnlimited, kNodeDelay },
     { "space.reverb_out", "REVERB", kModSpace, PortDirection::Output, PortType::Audio, PortSpec::kUnlimited, kNodeReverb },
     { "mixer.mix_out", "MIX", kModMixer, PortDirection::Output, PortType::Audio, PortSpec::kUnlimited, kNodeMixer },
+    { "dissolve_b.audio_out", "OUT", kModDissolveB, PortDirection::Output, PortType::Audio, PortSpec::kUnlimited, kNodeDissolveB },
+    { "reference.audio_out", "OUT", kModReference, PortDirection::Output, PortType::Audio, PortSpec::kUnlimited, kNodeReference },
+    { "voice_wet.audio_out", "OUT", kModVoiceWet, PortDirection::Output, PortType::Audio, PortSpec::kUnlimited, kNodeVoiceWet },
     { "radio.level_out", "LEVEL", kModRadio, PortDirection::Output, PortType::CV, PortSpec::kUnlimited, kNodeRadio },
     { "radio.activity_out", "HITS", kModRadio, PortDirection::Output, PortType::CV, PortSpec::kUnlimited, kNodeRadio },
     { "room.level_out", "LEVEL", kModRoom, PortDirection::Output, PortType::CV, PortSpec::kUnlimited, kNodeMic },
@@ -150,7 +159,12 @@ inline constexpr PortSpec ports[kNumPorts] = {
     { "mixer.in_2", "IN 2", kModMixer, PortDirection::Input, PortType::Audio, kMaxFanIn, kNodeMixer },
     { "mixer.in_3", "IN 3", kModMixer, PortDirection::Input, PortType::Audio, kMaxFanIn, kNodeMixer },
     { "mixer.in_4", "IN 4", kModMixer, PortDirection::Input, PortType::Audio, kMaxFanIn, kNodeMixer },
-    { "master.audio_in", "IN", kModMaster, PortDirection::Input, PortType::Audio, kMaxFanIn, kNodeMaster } };
+    { "master.audio_in", "IN", kModMaster, PortDirection::Input, PortType::Audio, kMaxFanIn, kNodeMaster },
+    { "dissolve_b.audio_in", "IN", kModDissolveB, PortDirection::Input, PortType::Audio, kMaxFanIn, kNodeDissolveB },
+    { "reference.audio_in", "IN", kModReference, PortDirection::Input, PortType::Audio, kMaxFanIn, kNodeReference },
+    { "voice_wet.engine_in", "ENGINE", kModVoiceWet, PortDirection::Input, PortType::Audio, kMaxFanIn, kNodeVoiceWet },
+    { "voice_wet.reference_in", "REF", kModVoiceWet, PortDirection::Input, PortType::Audio, kMaxFanIn, kNodeVoiceWet },
+    { "resonator.wet_in", "WET", kModResonator, PortDirection::Input, PortType::Audio, kMaxFanIn, kNodeVoice } };
 
 /** The layout every index above relies on: outputs before inputs, audio outputs before control outputs, and the control
     inputs together from the resonator's PITCH to ROOM's REVERB. Every port is of its section's type: a trigger port has no
@@ -174,12 +188,6 @@ inline int findPort (const char* id) noexcept
     return -1;
 }
 
-/** The audio inputs that have a normal (section 3, RD6): the voice's modules', the mixer's first (A42, S3) and MASTER IN (A45, S7) */
-constexpr bool normalled (int input) noexcept
-{
-    return input == kLoopAudioIn || input == kKoruptAudioIn || input == kDissolveAudioIn || input == kRingsAudioIn || input == kFilterAudioIn
-        || input == kDelayAudioIn || input == kReverbAudioIn || input == kMixerIn1 || input == kMasterAudioIn;
-}
 /** A set of inputs, steps or nodes, one bit each (RT-26, A48). Every shift is 64-bit: no member past bit 31 is lost */
 using Mask = uint64_t;
 constexpr Mask maskBit (int i) noexcept { return Mask { 1 } << i; }
@@ -284,20 +292,6 @@ public:
             if (conns[i].from == from && conns[i].to == to) { conns[i] = conns[--count]; return ConnectError::None; }
         return ConnectError::NotConnected;
     }
-    /** S3 (docs/p2/ROUTING.md, section 12, A42): an input's normal, connected (as in the default patch) or disconnected by
-        its gesture. Only an audio input with a normal has one to disconnect: setNormal refuses any other. */
-    bool normalConnected (int input) const noexcept
-    {
-        const int i = input - kFirstInput;
-        return i < 0 || i >= kNumInputs || ! inMask (normalsOff, i);
-    }
-    bool setNormal (int input, bool connected) noexcept
-    {
-        if (! normalled (input)) return false;
-        const Mask bit = maskBit (input - kFirstInput);
-        normalsOff = connected ? normalsOff & ~bit : normalsOff | bit;
-        return true;
-    }
     void clear() noexcept { count = 0; }
     int size() const noexcept { return count; }
     const Connection& operator[] (int i) const noexcept { return conns[i]; }
@@ -319,93 +313,43 @@ public:
         return n;
     }
 
-    /** The instrument as it starts: every cable is real and can be pulled out. radio.level_out feeds two inputs. */
-    static Graph defaultPatch() noexcept
-    {
-        Graph g;
-        g.connect (kRadioAudioOut, kResAudioIn);
-        g.connect (kRadioActivityOut, kResExciteIn);
-        g.connect (kRadioLevelOut, kResDampIn);
-        g.connect (kRadioLevelOut, kResDriftIn);
-        g.connect (kRoomLevelOut, kResFeedbackIn);
-        g.connect (kRoomActivityOut, kResPitchIn);
-        g.connect (kRoomBrightnessOut, kResShapeIn);
-        return g;
-    }
-
 private:
     Connection conns[kMaxConnections];
     int count = 0;
-    Mask normalsOff = 0;      // one bit per input (index from kFirstInput): its normal disconnected
 };
 
-/** The plan's steps: each processor, and the voice's own stages between them (docs/p2/ROUTING.md, section 2), in the
-    voice's order. The master (LEVEL, the ceiling, the guard) is not a step: it always runs, last, whatever the plan. */
-enum Step : int { kStepRadio, kStepLocal, kStepMic, kStepVoiceIn, kStepLoop, kStepVoiceLoop, kStepKorupt, kStepVoiceKorupt,
-                  kStepDissolve, kStepVoiceDissolve, kStepReference, kStepRings, kStepVoiceWet, kStepFilter, kStepDelay,
-                  kStepReverb, kStepVoiceOut, kStepMixer, kNumSteps };
+/** The plan's steps: one per processor, ROOM's three apart (Stage 2, section 16, A51: every connection a cable, so the
+    voice's own stages are gone; VOICE WET and VOICE BLEND are processors). The order below breaks ties between steps that
+    are ready together. The master (LEVEL, the ceiling, the guard) is not a step: it always runs, last, whatever the plan. */
+enum Step : int { kStepRadio, kStepLocal, kStepMic, kStepLoop, kStepKorupt, kStepDissolve, kStepReference, kStepRings, kStepDissolveB,
+                  kStepVoiceWet, kStepFilter, kStepDelay, kStepReverb, kStepVoiceBlend, kStepMixer, kNumSteps };
 static_assert (kNumSteps <= 64 && kNumNodes <= 64);      // each fits a Mask (RT-26)
 
 /** The step that writes an audio output or reads an audio input; -1 for a control port, and for MASTER IN, which the
     master reads after every step (S7) */
 inline int stepOf (int port) noexcept
 {
-    static constexpr int8_t byNode[kNumNodes] = { kStepRadio, kStepLocal, kStepMic, -1, kStepLoop, kStepKorupt, kStepDissolve, kStepRings, kStepFilter, kStepDelay, kStepReverb, kStepMixer, -1 };
+    static constexpr int8_t byNode[kNumNodes] = { kStepRadio, kStepLocal, kStepMic, kStepVoiceBlend, kStepLoop, kStepKorupt, kStepDissolve, kStepRings,
+                                                  kStepFilter, kStepDelay, kStepReverb, kStepMixer, -1, kStepDissolveB, kStepReference, kStepVoiceWet };
     if (port < 0 || port >= kNumPorts || ports[port].type != PortType::Audio) return -1;
-    return ports[port].node == kNodeVoice ? (port == kResAudioIn ? kStepVoiceIn : kStepVoiceOut) : byNode[ports[port].node];
+    return byNode[ports[port].node];
 }
-
-/** The step whose signal an audio input hears with no cable in it, its normal (section 3), or -1 */
-inline int normalOf (int input) noexcept
-{
-    switch (input)
-    {
-        case kLoopAudioIn: return kStepVoiceIn;              // the excitation, from VOICE IN
-        case kKoruptAudioIn: return kStepVoiceLoop;          // the excitation after LOOP
-        case kDissolveAudioIn: return kStepVoiceKorupt;      // after KORUPT
-        case kRingsAudioIn: return kStepVoiceDissolve;       // after DISSOLVE before the resonator
-        case kFilterAudioIn: return kStepVoiceWet;           // the voice's wet, as ROOM hears it
-        case kDelayAudioIn: return kStepFilter;
-        case kReverbAudioIn: return kStepDelay;
-        case kMixerIn1: return kStepVoiceOut;                // the voice (RD6)
-        case kMasterAudioIn: return kStepMixer;              // MIX OUT (S7)
-        default: return -1;
-    }
-}
-
-/** A module's place in the voice: where the voice hears it, while its switch is on (RD2). Rings is always the voice's
-    resonator. DISSOLVE's place is before the resonator or instead of it (its after-place is inside the voice, RD3). */
-enum Place : int { kPlaceLoop, kPlaceKorupt, kPlaceDissolve, kPlaceRings, kPlaceRoom, kNumPlaces };
-struct PlaceEdge { int8_t place, from, to; };
-inline constexpr PlaceEdge placeEdges[] = {
-    { kPlaceLoop, kStepLoop, kStepVoiceLoop }, { kPlaceKorupt, kStepKorupt, kStepVoiceKorupt },
-    { kPlaceDissolve, kStepDissolve, kStepVoiceDissolve }, { kPlaceDissolve, kStepDissolve, kStepVoiceWet },
-    { kPlaceRings, kStepRings, kStepVoiceWet }, { kPlaceRoom, kStepReverb, kStepVoiceOut } };
-/** The voice's own path between its stages: always there */
-inline constexpr int8_t voiceEdges[][2] = {
-    { kStepVoiceIn, kStepVoiceLoop }, { kStepVoiceLoop, kStepVoiceKorupt }, { kStepVoiceKorupt, kStepVoiceDissolve }, { kStepVoiceKorupt, kStepReference },
-    { kStepVoiceKorupt, kStepVoiceWet }, { kStepReference, kStepVoiceWet }, { kStepVoiceWet, kStepVoiceOut }, { kStepVoiceKorupt, kStepVoiceOut } };
 
 /** What the audio thread runs, built from a valid Graph off the audio thread: plain data of fixed size.
-    - each input's cables (up to four into an audio input, summed; one into a control input, with its depth);
-    - the normals and places suspended because they would close a loop (A1: the voice's path, then the cables, then each
-      normal, then each place, in the voice's order). The plan depends on the graph alone, not on the switches: a place
-      is suspended whether its switch is on or not, so turning a switch on never closes a loop (A6);
-    - which of LOOP's input's sources are read one sample late: those LOOP reaches (RT-07);
-    - the order the steps run in: dependencies first, then the voice's order. */
+    - each input's cables (up to four into an audio input, summed; one into a control input, with its depth). An input
+      with no cable hears nothing (A51);
+    - which of LOOP's input's cables are read one sample late: those from a step LOOP reaches (RT-07);
+    - the order the steps run in: what a step's cables come from first, then the order of Step. */
 struct RoutingPlan
 {
     int8_t source[kNumInputs][kMaxFanIn];   // the outputs plugged into each input, in the graph's order; -1 after the last
     float depth[kNumInputs];                 // a control cable's depth; +1 for audio, and for no cable
-    bool normalOff[kNumInputs];              // the input's normal is suspended
-    bool placeOff[kNumPlaces];               // the module's place in the voice is suspended (the voice goes round it)
-    bool late[kMaxFanIn + 1];                // LOOP's input: its cables (in `source`'s order), and last its normal, read a sample late
+    bool late[kMaxFanIn];                    // LOOP's input: its cables, in `source`'s order, read a sample late
     int8_t order[kNumSteps];
 
     RoutingPlan() noexcept
     {
-        for (int i = 0; i < kNumInputs; ++i) { for (auto& s : source[i]) s = -1; depth[i] = 1.0f; normalOff[i] = false; }
-        for (auto& o : placeOff) o = false;
+        for (int i = 0; i < kNumInputs; ++i) { for (auto& s : source[i]) s = -1; depth[i] = 1.0f; }
         for (auto& l : late) l = false;
         for (int s = 0; s < kNumSteps; ++s) order[s] = (int8_t) s;
     }
@@ -442,39 +386,23 @@ struct RoutingPlan
             }
             return false;
         };
-        for (const auto& e : voiceEdges) next[e[0]] |= maskBit (e[1]);
         for (int i = 0; i < kNumInputs; ++i)                // cables close no loop but through LOOP's input (Graph::check)
         {
             const int to = stepOf (kFirstInput + i);
             if (to >= 0 && kFirstInput + i != kLoopAudioIn)
                 for (const auto s : p.source[i]) if (s >= 0) next[stepOf (s)] |= maskBit (to);
         }
-        for (int i = 0; i < kNumInputs; ++i)
-        {
-            const int in = kFirstInput + i, from = normalOf (in), to = stepOf (in);
-            if (from >= 0 && ! g.normalConnected (in)) { p.normalOff[i] = true; continue; }     // disconnected by its gesture (A42, S3)
-            if (from < 0 || to < 0 || p.source[i][0] >= 0 || in == kLoopAudioIn) continue;      // MASTER IN's is no step's: it closes nothing
-            if (reaches (to, from)) p.normalOff[i] = true;
-            else next[from] |= maskBit (to);
-        }
-        for (int place = 0; place < kNumPlaces; ++place)
-        {
-            bool closes = false;
-            for (const auto& e : placeEdges) closes = closes || (e.place == place && reaches (e.to, e.from));
-            p.placeOff[place] = closes;
-            if (! closes) for (const auto& e : placeEdges) if (e.place == place) next[e.from] |= maskBit (e.to);
-        }
         // LOOP's input: a source LOOP reaches is read a sample late. (An edge into LOOP from a source it does not reach
         // gives LOOP no new path, so adding it as it is decided changes no later decision.)
         const int li = kLoopAudioIn - kFirstInput;
-        for (int k = 0; k <= kMaxFanIn; ++k)
+        for (int k = 0; k < kMaxFanIn; ++k)
         {
-            const int from = k < kMaxFanIn ? stepOf (p.source[li][k]) : p.source[li][0] < 0 && ! p.normalOff[li] ? kStepVoiceIn : -1;
+            const int from = stepOf (p.source[li][k]);
             if (from < 0) continue;
             p.late[k] = reaches (kStepLoop, from);
             if (! p.late[k]) next[from] |= maskBit (kStepLoop);
         }
-        // the order: what a step depends on runs before it; among the steps that are ready, the voice's order
+        // the order: what a step depends on runs before it; among the steps that are ready, Step's order
         int waiting[kNumSteps] = {};
         for (int s = 0; s < kNumSteps; ++s) for (int t = 0; t < kNumSteps; ++t) waiting[t] += inMask (next[s], t) ? 1 : 0;
         Mask done = 0;
@@ -490,20 +418,15 @@ struct RoutingPlan
         return p;
     }
 
-    /** Every audio edge the plan's steps depend on, as it is now: f (from, to, late, place), `place` -1 but for a place's.
-        LOOP's input's late edges included; suspended normals and places not. */
+    /** Every audio edge the plan's steps depend on, its cables: f (from, to, late). LOOP's input's late edges included */
     template <class F> void forEachEdge (F&& f) const
     {
-        for (const auto& e : voiceEdges) f ((int) e[0], (int) e[1], false, -1);
         for (int i = 0; i < kNumInputs; ++i)
         {
             const int in = kFirstInput + i, to = stepOf (in);
             if (to < 0) continue;
-            int k = 0;
-            for (; k < kMaxFanIn && source[i][k] >= 0; ++k) f (stepOf (source[i][k]), to, in == kLoopAudioIn && late[k], -1);
-            if (k == 0 && normalOf (in) >= 0 && ! normalOff[i]) f (normalOf (in), to, in == kLoopAudioIn && late[kMaxFanIn], -1);
+            for (int k = 0; k < kMaxFanIn && source[i][k] >= 0; ++k) f (stepOf (source[i][k]), to, in == kLoopAudioIn && late[k]);
         }
-        for (const auto& e : placeEdges) if (! placeOff[e.place]) f ((int) e.from, (int) e.to, false, (int) e.place);
     }
 
     /** What the audio thread checks before it adopts a plan, which comes from another thread: the order is a permutation
@@ -578,8 +501,6 @@ inline std::string savePatch (const Graph& g, bool withDepths = false)
         if (withDepths) std::snprintf (depth, sizeof (depth), "|%.4f", (double) g[i].depth);
         text += std::string (i ? ";" : "") + ports[g[i].from].id + "|" + ports[g[i].to].id + depth;
     }
-    for (int in = kFirstInput; in < kNumPorts; ++in)      // a disconnected normal (A42, S3): `off|` names no port, so older builds drop it
-        if (! g.normalConnected (in)) text += std::string (text.empty() ? "" : ";") + "off|" + ports[in].id;
     return text;
 }
 
@@ -601,7 +522,7 @@ inline Graph loadPatch (const std::string& text)
             const double value = std::strtod (cable.c_str() + bar2 + 1, &parsed);
             if (parsed != cable.c_str() + bar2 + 1) depth = validDepth ((float) value);     // unreadable: keep +1
         }
-        if (from == "off") { g.setNormal (findPort (to.c_str()), false); continue; }      // ignored unless that input has a normal
+        if (from == "off") continue;      // an older patch's disconnected normal (A42): Migrate.h reads it, where it has a meaning
         g.connect (findPort (from.c_str()), findPort (to.c_str()), depth);                  // every rule of connect() applies
     }
     return g;

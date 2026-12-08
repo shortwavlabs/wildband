@@ -64,7 +64,7 @@ static const char* const oracleNames[kOracles] = { "LOOP", "LOOP, ROOM on", "LOO
 
 static Graph swapped()
 {
-    Graph g = Graph::defaultPatch();
+    Graph g = legacyDefault();
     g.disconnect (kRadioAudioOut, kResAudioIn);
     g.connect (kLocalAudioOut, kResAudioIn);
     return g;
@@ -88,6 +88,11 @@ static Graph otherControl()
     return g;
 }
 
+/** A plan of before Stage 2, by migration (A51, section 16.2): its cables, DISSOLVE's place and ROOM's switch */
+static RoutingPlan migrated (const Graph& cables, int dissolve, int space) { return RoutingPlan::fromGraph (migrate ({ .cables = cables, .dissolve = dissolve, .space = space }).graph); }
+/** A demo patch as an older build played it with DISSOLVE at `dissolve` and ROOM's switch at `space`, by migration */
+static PatchState asPlayed (Legacy L, int dissolve, int space) { L.dissolve = dissolve; L.space = space; return migrate (L); }
+
 /** 6 s in blocks of 256, every knob moved every 0.1 to 0.5 s by a seeded script, as LI-01's render. */
 static void render (double fs, int config, Buf& outL, Buf& outR, bool events = true)
 {
@@ -106,12 +111,12 @@ static void render (double fs, int config, Buf& outL, Buf& outR, bool events = t
     e.prepare (fs);
     Controls c;
     for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
-    c.dissolve = Controls::kPlayedDissolve;
     c.mode = config == kLoopDry ? Mode::Dry : Mode::Engine;
     c.strum = Controls::kPlayedStrum; c.stereo = Controls::kPlayedStereo; c.strikeResponse = Controls::kPlayedStrikeResponse;
-    c.space = room || moves ? 1 : 0;
     c.korupt = korupt || moves || hiss ? 1 : 0;
-    c.plan = RoutingPlan::fromGraph (config == kNoControl ? noControl() : config == kOtherControl ? otherControl() : Graph::defaultPatch());
+    // "WILDBAND" and its switches, by migration (A51, section 16.2)
+    Legacy L { .cables = config == kNoControl ? noControl() : config == kOtherControl ? otherControl() : legacyDefault(), .dissolve = Controls::kPlayedDissolve, .space = room || moves ? 1 : 0 };
+    apply (migrate (L), c);
     std::mt19937 g (11000u + (unsigned) config), k (13000u + (unsigned) config), m (17000u + (unsigned) config);
     auto u = [&] { return (float) (g() % 1000) / 999.0f; };
     auto press = [&] (LoopAction a) { ++c.la[(size_t) a]; };
@@ -149,13 +154,14 @@ static void render (double fs, int config, Buf& outL, Buf& outR, bool events = t
             for (int k = 0; k < 8; ++k)
                 if (crosses (at[k]))
                 {
-                    c.dissolve = place[k];
+                    L.dissolve = place[k];
                     if (k == 2) c.korupt = 0;
-                    if (k == 3) c.space = 0;
+                    if (k == 3) L.space = 0;
                     if (k == 4) c.mode = Mode::Reference;
                     if (k == 5) { c.korupt = 1; c.mode = Mode::Engine; }
-                    if (k == 6) c.space = 1;
+                    if (k == 6) L.space = 1;
                     if (k == 7) c.mode = Mode::Dry;
+                    apply (migrate (L), c);
                 }
         }
         if (hiss && events)       // the receiver fetching, retuned, arriving; PANIC; fetching again
@@ -167,8 +173,8 @@ static void render (double fs, int config, Buf& outL, Buf& outR, bool events = t
             if (crosses (3.5)) c.gap = 0.0f;
             if (crosses (4.0)) e.panic();
         }
-        if (swap && crosses (2.0)) c.plan = RoutingPlan::fromGraph (swapped());
-        if (swap && crosses (4.0)) c.plan = RoutingPlan::fromGraph (Graph::defaultPatch());
+        if (swap && crosses (2.0)) { L.cables = swapped(); apply (migrate (L), c); }
+        if (swap && crosses (4.0)) { L.cables = legacyDefault(); apply (migrate (L), c); }
         const int block = (int) std::min<size_t> (kBlock, n - s);
         e.process (radio.data() + s, radio.data() + s, local.data() + s, outL.data() + s, outR.data() + s, block, c);
         s += (size_t) block;
@@ -283,13 +289,12 @@ static int dumpOracle (const std::string& dir)
     for (const double fs : kRates)
     {
         for (int place = 1; place <= 4; ++place)
-            extra ("dissolve-" + std::to_string (place), fs, [&] (Controls& c) { c.dissolve = place; c.plan = RoutingPlan::fromGraph (Graph::defaultPatch()); });
+            extra ("dissolve-" + std::to_string (place), fs, [&] (Controls& c) { apply (legacyInstrument (place), c); });
         for (int k = 1; k <= kNumDemoPatches; ++k)
         {
             const auto d = loadDemoPatch (fixtures(), k);
             bad += ! d.ok;
-            extra ("dp-" + std::to_string (k), fs, [&] (Controls& c) {
-                c.plan = RoutingPlan::fromGraph (d.graph); c.mx = d.mx; c.loopVoice = d.loopVoice; c.korupt = d.korupt; c.koruptVoice = d.koruptVoice; });
+            extra ("dp-" + std::to_string (k), fs, [&] (Controls& c) { apply (d.state, c); c.mx = d.mx; c.korupt = d.korupt; });
         }
     }
     return bad == 0 ? 0 : 1;
@@ -393,7 +398,7 @@ static void graphRules()
     std::mt19937 rng (606);
     // every verdict, for every pair of ports (and a port either side of the registry), on graphs of every size
     long long pairs = 0, wrong = 0, seen[16] = {}, loopsAllowed = 0;
-    std::vector<Graph> bases { Graph(), Graph::defaultPatch() };
+    std::vector<Graph> bases { Graph(), wildbandPatch().graph };
     for (int k = 0; k < 300; ++k) bases.push_back (randomGraph (rng, 1 + k % 120));
     for (const auto& g : bases)
         for (int from = -1; from <= kNumPorts; ++from)
@@ -458,25 +463,20 @@ static void graphRules()
            "RT-06 a patch filled as far as the rules let it: " + std::to_string (full.size()) + " cables (at most 64), every one in the plan (" + std::to_string (planned) + ")");
 }
 
-// ---- A1's plan: normals and places resolved, suspended where they would close a loop; LOOP's input read late where LOOP reaches it
-static Graph cabled (std::initializer_list<Cable> list, bool withDefault = true)
+// ---- A1's plan: LOOP's input read late where LOOP reaches it. (Its normals and places, suspended where they would close a
+// loop, are withdrawn with them: section 16.2, RT-23 (b); every such loop is now refused, RT-36)
+/** Whether the plan reads LOOP's input's cable from `output` a sample late */
+static bool lateFrom (const RoutingPlan& p, int output)
 {
-    Graph g = withDefault ? Graph::defaultPatch() : Graph();
-    for (const auto& c : list) g.connect (c.from, c.to);
-    return g;
-}
-static int suspended (const RoutingPlan& p)
-{
-    int n = 0;
-    for (const bool b : p.normalOff) n += b;
-    for (const bool b : p.placeOff) n += b;
-    return n;
+    const int i = kLoopAudioIn - kFirstInput;
+    for (int k = 0; k < kMaxFanIn && p.source[i][k] >= 0; ++k) if (p.source[i][k] == output) return p.late[k];
+    return false;
 }
 /** A loop among the plan's edges, LOOP's input's apart, if `extra` (from, to) were one more */
 static bool loopWith (const RoutingPlan& p, int extraFrom, int extraTo)
 {
     std::vector<std::pair<int, int>> e;
-    p.forEachEdge ([&] (int from, int to, bool, int) { if (to != kStepLoop) e.push_back ({ from, to }); });
+    p.forEachEdge ([&] (int from, int to, bool) { if (to != kStepLoop) e.push_back ({ from, to }); });
     if (extraFrom >= 0) e.push_back ({ extraFrom, extraTo });
     bool gone[kNumSteps] = {};
     for (int round = 0; round < kNumSteps; ++round)
@@ -492,35 +492,21 @@ static bool loopWith (const RoutingPlan& p, int extraFrom, int extraTo)
 
 static void planRules()
 {
-    std::printf ("A1 the plan: normals and places, suspended where they would close a loop, and LOOP's input\n");
-    const auto def = RoutingPlan::fromGraph (Graph::defaultPatch());
-    bool inOrder = true, early = false;
-    for (int s = 0; s < kNumSteps; ++s) inOrder = inOrder && def.order[s] == s;
+    std::printf ("A1 the plan: LOOP's input\n");
+    const auto def = RoutingPlan::fromGraph (wildbandPatch().graph);
+    bool early = false;
     for (const bool l : def.late) early = early || l;
-    check (suspended (def) == 0 && ! early && inOrder && def.valid(), "A1 the default patch: nothing suspended, nothing late, the steps in the voice's order");
+    check (! early && def.valid(), "A1 \"WILDBAND\": nothing late");      // (nothing suspended, the steps in the voice's order: withdrawn with the voice)
 
-    const int ki = kKoruptAudioIn - kFirstInput, ri = kReverbAudioIn - kFirstInput;
-    auto korupt = RoutingPlan::fromGraph (cabled ({ { kRingsAudioOut, kKoruptAudioIn } }));
-    auto cut = RoutingPlan::fromGraph (cabled ({ { kKoruptMixedOut, kResAudioIn } }));
-    auto rings = RoutingPlan::fromGraph (cabled ({ { kResAudioOut, kRingsAudioIn } }));
-    auto room = RoutingPlan::fromGraph (cabled ({ { kReverbAudioOut, kFilterAudioIn } }));
-    auto voice = RoutingPlan::fromGraph (cabled ({ { kResAudioOut, kKoruptAudioIn } }));
-    check (korupt.placeOff[kPlaceKorupt] && suspended (korupt) == 1, "A1 rings.audio_out -> korupt.audio_in: KORUPT's place suspended, nothing else");
-    check (cut.normalOff[ki] && suspended (cut) == 1, "A1 korupt.mixed_out -> resonator.audio_in: KORUPT's input hears nothing of its normal, nothing else suspended");
-    check (rings.placeOff[kPlaceRings] && suspended (rings) == 1, "A1 resonator.audio_out -> rings.audio_in: the resonator's place suspended, nothing else");
-    check (room.normalOff[ri] && suspended (room) == 1, "A1 space.reverb_out -> space.filter_in: the reverb's normal suspended, nothing else");
-    check (voice.placeOff[kPlaceKorupt] && suspended (voice) == 1, "A1 section 4's example, the resonator patched into KORUPT: KORUPT's place suspended");
-
-    const auto dp9 = RoutingPlan::fromGraph (cabled ({ { kRingsAudioOut, kDelayAudioIn }, { kReverbAudioOut, kLoopAudioIn }, { kLoopAudioOut, kMixerIn2 } }));
-    const auto dp1 = RoutingPlan::fromGraph (cabled ({ { kRadioAudioOut, kLoopAudioIn }, { kLoopAudioOut, kMixerIn2 } }));
-    const auto self = RoutingPlan::fromGraph (cabled ({ { kLoopAudioOut, kResAudioIn } }));
-    check (dp9.late[0] && suspended (dp9) == 0 && dp1.late[0] == false && self.late[kMaxFanIn] && suspended (self) == 0,
-           "A1 LOOP's input: DP-9's reverb read a sample late; DP-1's radio not; the voice's excitation late once LOOP feeds the voice's input");
+    const auto dp9 = RoutingPlan::fromGraph (loadDemoPatch (fixtures(), 9).state.graph);
+    const auto dp1 = RoutingPlan::fromGraph (loadDemoPatch (fixtures(), 1).state.graph);
+    check (lateFrom (dp9, kReverbAudioOut) && ! lateFrom (dp1, kRadioAudioOut),
+           "A1 LOOP's input: DP-9's reverb read a sample late; DP-1's radio not");      // (the voice's excitation: withdrawn with VOICE IN)
 
     // random patches: an order of the steps every edge but LOOP's late ones keeps; each late edge one LOOP reaches; no
-    // loop left but through LOOP's input; and each suspended normal or place one that would close a loop
+    // loop left but through LOOP's input
     std::mt19937 rng (6061);
-    int bad = 0, lateWrong = 0, needless = 0, sus = 0, lates = 0;
+    int bad = 0, lateWrong = 0, lates = 0;
     for (int k = 0; k < 3000; ++k)
     {
         const Graph g = randomGraph (rng, 1 + k % 80);
@@ -528,7 +514,7 @@ static void planRules()
         int at[kNumSteps];
         for (int i = 0; i < kNumSteps; ++i) at[p.order[i]] = i;
         bool ok = p.valid() && ! loopWith (p, -1, -1);
-        p.forEachEdge ([&] (int from, int to, bool late, int)
+        p.forEachEdge ([&] (int from, int to, bool late)
         {
             if (! late) { ok = ok && at[from] < at[to]; return; }
             ++lates;
@@ -539,29 +525,18 @@ static void planRules()
             {
                 const int s = todo.back(); todo.pop_back();
                 seenFrom = seenFrom || s == from;
-                p.forEachEdge ([&] (int f, int t, bool l, int) { if (f == s && ! l && ! inMask (seen, t)) { seen |= maskBit (t); todo.push_back (t); } });
+                p.forEachEdge ([&] (int f, int t, bool l) { if (f == s && ! l && ! inMask (seen, t)) { seen |= maskBit (t); todo.push_back (t); } });
             }
             lateWrong += to != kStepLoop || ! seenFrom;
         });
         bad += ! ok;
-        for (int i = 0; i < kNumInputs; ++i)
-            if (p.normalOff[i]) { ++sus; needless += ! loopWith (p, normalOf (kFirstInput + i), stepOf (kFirstInput + i)); }
-        for (int pl = 0; pl < kNumPlaces; ++pl)
-            if (p.placeOff[pl])
-            {
-                ++sus;
-                bool closes = false;
-                for (const auto& e : placeEdges) closes = closes || (e.place == pl && loopWith (p, e.from, e.to));
-                needless += ! closes;
-            }
     }
     check (bad == 0, "A1 3000 random patches: every plan valid, in an order its edges keep, with no loop but through LOOP's input (" + std::to_string (bad) + " not)");
     check (lateWrong == 0 && lates > 0, "A1 every late edge is into LOOP, from a source LOOP reaches (" + std::to_string (lates) + " edges, " + std::to_string (lateWrong) + " not)");
-    check (needless == 0 && sus > 0, "A1 every suspension needed: each suspended normal or place would close a loop (" + std::to_string (sus) + " suspensions, " + std::to_string (needless) + " needless)");
 }
 
 // ---- A1 at the engine: a plan is checked where it is adopted, and one that is not valid leaves the engine on the plan it had
-static void renderPlan (const RoutingPlan& plan, Buf& outL, Buf& outR)
+static void renderPlan (const RoutingPlan& plan, Buf& outL, Buf& outR, const RoutingPlan* had = nullptr)      // had: the plan of the first block
 {
     const double fs = 48000.0;
     const size_t n = (size_t) fs;
@@ -574,21 +549,24 @@ static void renderPlan (const RoutingPlan& plan, Buf& outL, Buf& outR)
     e.prepare (fs);
     Controls c;
     for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
-    c.plan = plan;
     for (size_t s = 0; s < n; s += kBlock)
+    {
+        c.plan = s == 0 && had != nullptr ? *had : plan;
         e.process (radio.data() + s, radio.data() + s, local.data() + s, outL.data() + s, outR.data() + s, (int) std::min<size_t> (kBlock, n - s), c);
+    }
 }
 
 static void adoption()
 {
     std::printf ("A1 at the engine: the plan checked where it is adopted\n");
     Buf l0, r0, l1, r1, l2, r2;
-    renderPlan (RoutingPlan::fromGraph (Graph::defaultPatch()), l0, r0);
-    auto local = RoutingPlan::fromGraph (swapped());                      // LOCAL into the resonator: valid, and heard
+    const auto had = RoutingPlan::fromGraph (legacyInstrument().graph);
+    renderPlan (had, l0, r0);
+    auto local = RoutingPlan::fromGraph (migrate ({ .cables = swapped() }).graph);      // LOCAL into the resonator: valid, and heard
     renderPlan (local, l1, r1);
     auto broken = local;
     broken.order[1] = broken.order[0];                                    // the same patch, with a step twice and one never
-    renderPlan (broken, l2, r2);
+    renderPlan (broken, l2, r2, &had);      // the plan it had: before Stage 2, an engine started with it (A51, section 16.2)
     check (digest (l1, r1) != digest (l0, r0), "A1 a valid plan is heard: LOCAL into the resonator changes the output");
     check (! broken.valid() && digest (l2, r2) == digest (l0, r0), "A1 a plan that is not valid is refused: the engine stays on the plan it had");
 }
@@ -601,7 +579,8 @@ struct Setup
 {
     Graph g = noControl();
     Buf radio, local;
-    int korupt = 0, dissolve = 0, space = 0, loopVoice = 1, koruptVoice = 1;
+    int korupt = 0, dissolve = 0, space = 0, loopVoice = 1, koruptVoice = 1;      // as before Stage 2: played by migration (A51, section 16.2)
+    PatchState meant (const Graph& cables) const { return migrate ({ .cables = cables, .dissolve = dissolve, .space = space, .koruptVoice = koruptVoice, .loopVoice = loopVoice }); }
     bool presses = false;      // LOOP: CAPTURE at 1/12 of the render, again at 1/2 (then it plays)
     std::function<void (size_t, Controls&)> at;      // before each sample
     std::function<void (size_t, const Engine&)> after;      // after each sample
@@ -613,8 +592,8 @@ static std::vector<Buf> probe (const Setup& s, std::initializer_list<int> outs)
     e.prepare (48000.0);
     Controls c;
     for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
-    c.korupt = s.korupt; c.dissolve = s.dissolve; c.space = s.space; c.loopVoice = s.loopVoice; c.koruptVoice = s.koruptVoice;
-    c.plan = RoutingPlan::fromGraph (s.g);
+    c.korupt = s.korupt;
+    apply (s.meant (s.g), c);
     std::vector<Buf> got (2 * outs.size(), Buf (n));
     for (size_t i = 0; i < n; ++i)
     {
@@ -717,7 +696,7 @@ static void portsCarry()
         const auto p = probe (y, { kResAudioOut, kMixerMixOut });
         Engine late;
         late.prepare (48000.0);
-        const size_t d = alignedChannels (RoutingPlan::fromGraph (y.g))[1] ? (size_t) late.latency() : 0;      // RD9 (A23): LOCAL never passed through Rings
+        const size_t d = alignedChannels (RoutingPlan::fromGraph (y.meant (y.g).graph))[1] ? (size_t) late.latency() : 0;      // RD9 (A23): LOCAL never passed through Rings
         Buf sum (n);
         for (size_t i = 0; i < n; ++i) sum[i] = p[0][i] + (i >= d ? s[i - d] : 0.0f);
         check (d > 0 && same (o[0], o[2]) && same (o[1], o[3]) && sounds (o[0]) && same (p[2], sum),
@@ -787,7 +766,7 @@ static void running()
         Setup x = off; x.dissolve = 1;
         bool rested = false, back = true;
         x.after = [&] (size_t i, const Engine& e) { if (i > n / 4 && i < n / 2) rested = rested || ! e.resonatorRunning(); if (i > n / 2 + 1000) back = back && e.resonatorRunning(); };     // after RD10's 5 ms fade adopts the plan
-        x.at = [&] (size_t i, Controls& c) { if (i == n / 2) c.plan = RoutingPlan::fromGraph (cable (noControl(), { { kRingsAudioOut, kMixerIn2 } })); };
+        x.at = [&] (size_t i, Controls& c) { if (i == n / 2) apply (x.meant (cable (noControl(), { { kRingsAudioOut, kMixerIn2 } })), c); };
         const auto o = probe (x, { kRingsAudioOut });
         bool late = false;
         for (size_t i = n / 2 + 2000; i < n; ++i) late = late || std::abs (o[0][i]) > 1.0e-4f;
@@ -800,7 +779,7 @@ static void running()
         Setup x = outOfVoice (off, k);
         x.g = cable (x.g, { { k.out, kMixerIn2 } });
         bool stopped = false, again = true;
-        x.at = [&] (size_t i, Controls& c) { if (i == n / 3) c.plan = RoutingPlan::fromGraph (noControl()); if (i == 2 * n / 3) c.plan = RoutingPlan::fromGraph (x.g); };
+        x.at = [&] (size_t i, Controls& c) { if (i == n / 3) apply (x.meant (noControl()), c); if (i == 2 * n / 3) apply (x.meant (x.g), c); };
         x.after = [&] (size_t i, const Engine& e) { if (i > n / 3 + 2000 && i < 2 * n / 3) stopped = stopped || ! k.runs (e); if (i > 2 * n / 3 + 2000) again = again && k.runs (e); };
         probe (x, { k.out });
         check (stopped && again, std::string ("A9 ") + k.name + ": its cable pulled, it stops; plugged again, it runs again");
@@ -810,8 +789,8 @@ static void running()
         Setup x = off; x.korupt = 1; x.koruptVoice = 0;
         const Graph heard = cable (x.g, { { kKoruptSquareOut, kMixerIn2 } });
         Setup y = x;
-        x.at = [&] (size_t i, Controls& c) { if (i == 0) c.plan = RoutingPlan::fromGraph (heard); if (i == n / 3) c.plan = RoutingPlan::fromGraph (noControl()); if (i == 2 * n / 3) c.plan = RoutingPlan::fromGraph (heard); };
-        y.at = [&] (size_t i, Controls& c) { if (i == 2 * n / 3) c.plan = RoutingPlan::fromGraph (heard); };
+        x.at = [&] (size_t i, Controls& c) { if (i == 0) apply (x.meant (heard), c); if (i == n / 3) apply (x.meant (noControl()), c); if (i == 2 * n / 3) apply (x.meant (heard), c); };
+        y.at = [&] (size_t i, Controls& c) { if (i == 2 * n / 3) apply (y.meant (heard), c); };
         const auto o = probe (x, { kKoruptSquareOut }), p = probe (y, { kKoruptSquareOut });
         Buf tailO (o[0].begin() + (long) (2 * n / 3), o[0].end()), tailP (p[0].begin() + (long) (2 * n / 3), p[0].end());
         check (same (tailO, tailP) && sounds (tailP), "A9 KORUPT plugged again starts from its reset: the same samples as plugged then for the first time");
@@ -846,8 +825,9 @@ static void cost()
             e.prepare (fs);
             Controls c;
             for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
-            c.model = model; c.dissolve = Controls::kPlayedDissolve; c.strum = Controls::kPlayedStrum; c.stereo = Controls::kPlayedStereo;
-            c.strikeResponse = Controls::kPlayedStrikeResponse; c.space = 1; c.korupt = 1;
+            c.model = model; c.strum = Controls::kPlayedStrum; c.stereo = Controls::kPlayedStereo;
+            c.strikeResponse = Controls::kPlayedStrikeResponse; c.korupt = 1;
+            apply (legacyInstrument (Controls::kPlayedDissolve, 1), c);      // "WILDBAND", ROOM on (A51)
             double total = 0.0, worst = 0.0;
             int blocks = 0;
             for (size_t s = 0; s + 32 <= n; s += 32)
@@ -934,7 +914,7 @@ static void koruptTrim()
                 if (t == 1) e.koruptOutTrim = 1.0f;
                 Controls c;
                 for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
-                c.korupt = 1; c.koruptVoice = korupt; c.koruptOriginal = vintage; c.plan = RoutingPlan::fromGraph (g);
+                c.korupt = 1; c.koruptOriginal = vintage; apply (migrate ({ .cables = g, .koruptVoice = korupt }), c);
                 y[t].resize (n);
                 size_t s = 0;
                 e.eachSample = [&] (const Engine& en) { for (int o = 0; o < kFirstCvOut; ++o) for (int sd = 0; sd < 2; ++sd) y[t][s][(size_t) (2 * o + sd)] = en.output (o, sd); ++s; };
@@ -974,7 +954,7 @@ static void micAudio()
         e.prepare (fs);
         Controls c;
         for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
-        c.plan = RoutingPlan::fromGraph (g);
+        apply (migrate ({ .cables = g }), c);
         size_t s = 0;
         e.eachSample = [&] (const Engine& en) { out[s++] = en.output (kRoomAudioOut, 1); };
         for (size_t i = 0; i < n; i += 64)
@@ -994,7 +974,7 @@ static void micAudio()
         e.prepare (fs);
         Controls c;
         for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
-        c.plan = RoutingPlan::fromGraph (g);
+        apply (migrate ({ .cables = g }), c);
         size_t s = 0;
         e.eachSample = [&] (const Engine& en) { out[s] = en.output (kRoomAudioOut, 1); sideL[s] = en.output (kRoomAudioOut, 0); ++s; };
         for (size_t i = 0; i < n; i += 64) { c.mic = i >= 4800 ? 1 : 0; e.process (&zero[i], &zero[i], &zero[i], micL.data() + i, micR.data() + i, &l[i], &r[i], 64, c); }
@@ -1094,8 +1074,8 @@ static void feedback()
         e.prepare (fs);
         Controls c;
         for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
-        c.korupt = 1; c.dissolve = 2; c.space = 1; c.loopVoice = loopVoice;
-        c.plan = RoutingPlan::fromGraph (dp9());
+        c.korupt = 1; 
+        apply (migrate ({ .cables = dp9(), .dissolve = 2, .space = 1, .loopVoice = loopVoice }), c);
         std::array<Buf, 2> y { Buf (n), Buf (n) };
         for (size_t i = 0; i < n; i += block)
         {
@@ -1135,36 +1115,7 @@ static void feedback()
                "RT-07 DP-9, LOOP in the voice, 30 s of capture and play: LOOP's output at most +1 dB above the input's peak (A17, provisional), and nothing non-finite");
     }
 
-    // a place suspended while the cable that would close a loop through it is there, and back after. Suspended and heard
-    // by nothing, its module stops (A9), and it runs again with its place
-    {
-        const size_t n = 48000;
-        Buf s (n), zero (n);
-        TestSource src; src.prepare (fs);
-        for (auto& x : s) x = src.next();
-        struct Case { const char* name; int place; Cable cable; std::function<bool (const Engine&)> runs; };
-        const Case cases[] = {
-            { "KORUPT", kPlaceKorupt, { kRingsAudioOut, kKoruptAudioIn }, [] (const Engine& e) { return e.koruptRunning(); } },
-            { "ROOM", kPlaceRoom, { kMixerMixOut, kFilterAudioIn }, [] (const Engine& e) { return e.roomRunning(); } },
-            { "the resonator", kPlaceRings, { kReverbAudioOut, kRingsAudioIn }, [] (const Engine& e) { return e.resonatorRunning(); } } };
-        for (const auto& k : cases)
-        {
-            Graph cabled = noControl();
-            cabled.connect (k.cable.from, k.cable.to);
-            const bool suspends = RoutingPlan::fromGraph (cabled).placeOff[k.place] && ! RoutingPlan::fromGraph (noControl()).placeOff[k.place];
-            Setup x; x.radio = s; x.local = zero; x.korupt = 1; x.space = 1;
-            x.at = [&] (size_t i, Controls& c) { if (i == n / 3) c.plan = RoutingPlan::fromGraph (cabled); if (i == 2 * n / 3) c.plan = RoutingPlan::fromGraph (noControl()); };
-            bool before = true, during = true, after = true;
-            x.after = [&] (size_t i, const Engine& e) {
-                if (i > 4800 && i < n / 3) before = before && ! e.placeSuspended (k.place) && k.runs (e);
-                if (i > n / 3 + 4800 && i < 2 * n / 3) during = during && e.placeSuspended (k.place) && ! k.runs (e);
-                if (i > 2 * n / 3 + 4800) after = after && ! e.placeSuspended (k.place) && k.runs (e);
-            };
-            probe (x, { kResAudioOut });
-            check (suspends && before && during && after, std::string ("RT-07 ") + k.name + "'s place: suspended while " + ports[k.cable.from].id + " is cabled into "
-                   + ports[k.cable.to].id + ", and back after; suspended and heard by nothing, it stops, and runs again");
-        }
-    }
+    // (a place suspended while a cable would close a loop through it: withdrawn with the places, section 16.2, RT-07)
 }
 
 // ---- RT-07 as amended (ROUTING.md A30, replacing A17's statistic, which A20 found fails by chance on a bounded series):
@@ -1222,10 +1173,10 @@ static Rt07Result regeneration (const Rt07Config& k, bool judge = true)
         e.prepare (fs);
         Controls c;
         for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
-        c.korupt = k.korupt ? 1 : 0; c.dissolve = 2; c.space = 1; c.loopVoice = k.topology == 0 ? voice : 0;
-        if (k.topology == 2) c.dissolveB = 1;      // RT-36 (A51): DISSOLVE B on, in the loop
+        c.korupt = k.korupt ? 1 : 0;
+        if (k.topology == 2) { c.plan = RoutingPlan::fromGraph (voice == 1 ? gWith : g); c.dissolveB = 1; }      // RT-36 (A51): its own cables, DISSOLVE B on, in the loop
+        else apply (migrate ({ .cables = k.topology == 1 && voice == 1 ? gWith : g, .dissolve = 2, .space = 1, .loopVoice = k.topology == 0 ? voice : 0 }), c);
         if (k.room >= 0) { c.sp[kRepeats] = k.room; c.sp[kDecay] = k.room; }
-        c.plan = RoutingPlan::fromGraph (k.topology >= 1 && voice == 1 ? gWith : g);
         peak[voice].assign (cycles, 0.0f);
         energy[voice].assign (cycles, 0.0);
         size_t s = 0;
@@ -1317,8 +1268,8 @@ static void regenerationPanic()
     e.prepare (fs);
     Controls c;
     for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
-    c.korupt = 1; c.dissolve = 2; c.space = 1;
-    c.plan = RoutingPlan::fromGraph (g);
+    c.korupt = 1; 
+    apply (migrate ({ .cables = g, .dissolve = 2, .space = 1 }), c);
     bool quiet = true, played = false;
     size_t s = 0;
     e.eachSample = [&] (const Engine& en) {
@@ -1367,11 +1318,11 @@ static void repatching()
         e.prepare (fs);
         Controls c;
         for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
-        c.korupt = 1; c.dissolve = 2; c.space = 1;
+        c.korupt = 1; 
         std::array<Buf, 2> y { Buf (n), Buf (n) };
         for (size_t i = 0; i < n; i += block)
         {
-            c.plan = RoutingPlan::fromGraph (i <= 48000 ? common : i < at ? from : to);
+            apply (migrate ({ .cables = i <= 48000 ? common : i < at ? from : to, .dissolve = 2, .space = 1 }), c);
             if (i == 8000 || i == 48000 || (recapture && (i == again || i == played))) ++c.la[kLoopCapture];
             e.process (&radio[i], &radio[i], &local[i], &y[0][i], &y[1][i], (int) block, c);
         }
@@ -1541,7 +1492,8 @@ static Rt08Trace rt08Render (const Rt08Set& s, bool korupt, int input, const Gra
     e.prepare (s.fs);
     Controls c;
     for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
-    c.korupt = korupt ? 1 : 0; c.dissolve = 2; c.space = 1;
+    c.korupt = korupt ? 1 : 0;
+    apply (migrate ({ .cables = noControl(), .dissolve = 2, .space = 1 }), c);      // the switches; the plans below by migration with them (A51)
     if (mute1) c.mx[kMixMute1] = 1.0f;      // channel 1, the voice, adds an exact zero (A36's end-to-end control)
     Rt08Trace t;
     for (auto* b : { &t.in, &t.mix, &t.out }) for (auto& x : *b) x.assign (n, 0.0f);
@@ -1549,8 +1501,8 @@ static Rt08Trace rt08Render (const Rt08Set& s, bool korupt, int input, const Gra
     e.eachSample = [&] (const Engine& en) { for (int sd = 0; sd < 2; ++sd) { t.in[(size_t) sd][k] = en.heard (input, sd); t.mix[(size_t) sd][k] = en.output (kMixerMixOut, sd); } ++k; };
     if (replay != nullptr) e.replace = [&] (int in, float& l, float& r) { if (in == input) { l = (*replay)[0][k]; r = (*replay)[1][k]; } };
     if (bump >= 0) e.shape = [&] (int o, float& l, float& r) { if (o == bump && k >= h) { l *= 1.12201845f; r *= 1.12201845f; } };
-    const RoutingPlan pCommon = RoutingPlan::fromGraph (noControl()), pFrom = RoutingPlan::fromGraph (from), pTo = RoutingPlan::fromGraph (to),
-                      pThen = RoutingPlan::fromGraph (then ? *then : to);
+    const RoutingPlan pCommon = migrated (noControl(), 2, 1), pFrom = migrated (from, 2, 1), pTo = migrated (to, 2, 1),
+                      pThen = migrated (then ? *then : to, 2, 1);
     const size_t warm = (size_t) s.fs, press1 = (size_t) (s.fs / 6.0);
     for (size_t i = 0; i < n;)
     {
@@ -1731,20 +1683,21 @@ static void accumulation (const Rt08Set& s)
         Graph g1 = g0, g2 = g0;
         g1.connect (kRadioAudioOut, in);
         g2.connect (kLocalAudioOut, in);
-        for (const Graph* g : { &g1, &g0, &g2 }) plans.push_back (RoutingPlan::fromGraph (*g));
+        for (const Graph* g : { &g1, &g0, &g2 }) plans.push_back (migrated (*g, 2, 1));
     }
     constexpr size_t kCycles = 256;      // A41 (A37: 64)
     const size_t every = (size_t) std::lround (0.25 * fs), cycle = plans.size() * every, start = (size_t) (1.5 * fs), n = start + kCycles * cycle;
     const size_t late = (size_t) std::lround (0.003 * fs), press1 = (size_t) (fs / 6.0), warm = (size_t) fs;
     Buf radio (s.block), local (s.block), l (s.block), r (s.block);      // one block at a time (A41's length: 9216 changes)
-    const RoutingPlan common = RoutingPlan::fromGraph (noControl());
+    const RoutingPlan common = migrated (noControl(), 2, 1);
     struct Run { std::vector<double> peak, rms; bool inside = true; };
     auto run = [&] (bool korupt, bool grow) {
         Engine e;
         e.prepare (fs);
         Controls c;
         for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
-        c.korupt = korupt ? 1 : 0; c.dissolve = 2; c.space = 1;
+        c.korupt = korupt ? 1 : 0;
+        apply (migrate ({ .cables = noControl(), .dissolve = 2, .space = 1 }), c);
         std::vector<float> pk (kCycles, 0.0f);
         std::vector<double> en (kCycles, 0.0);
         size_t k = 0;
@@ -1814,7 +1767,7 @@ static void accumulation (const Rt08Set& s)
     {      // PANIC 3 ms into a moved cable's fade, at its sample, everything on
         Graph g1 = noControl(), g2 = noControl();
         g1.connect (kRadioAudioOut, kMixerIn2); g2.connect (kLocalAudioOut, kMixerIn2);
-        const RoutingPlan p1 = RoutingPlan::fromGraph (g1), p2 = RoutingPlan::fromGraph (g2);
+        const RoutingPlan p1 = migrated (g1, 2, 1), p2 = migrated (g2, 2, 1);
         const size_t h = (start + s.block - 1) / s.block * s.block, p = h + late, m2 = p + (size_t) fs;
         Buf src (m2, 0.0f), loc (m2, 0.0f), l (m2), r (m2);
         for (size_t i = 0; i < p; ++i) { src[i] = s.radio ((double) i / fs); loc[i] = s.local ((double) i / fs); }
@@ -1822,7 +1775,8 @@ static void accumulation (const Rt08Set& s)
         e.prepare (fs);
         Controls c;
         for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
-        c.korupt = 1; c.dissolve = 2; c.space = 1;
+        c.korupt = 1;
+        apply (migrate ({ .cables = noControl(), .dissolve = 2, .space = 1 }), c);
         for (size_t i = 0; i < m2;)
         {
             size_t end = std::min (m2, (i / s.block + 1) * s.block);
@@ -1861,7 +1815,7 @@ static void latency()
                 e.prepare (fs);
                 Controls c;
                 for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
-                c.plan = RoutingPlan::fromGraph (d.graph); c.mx = d.mx; c.loopVoice = d.loopVoice; c.korupt = d.korupt; c.koruptVoice = d.koruptVoice;
+                apply (d.state, c); c.mx = d.mx; c.korupt = d.korupt;
                 Buf z (256, 0.0f), l (256), r (256);
                 e.process (z.data(), z.data(), z.data(), l.data(), r.data(), 256, c);
                 if (late < 0) late = e.latency();
@@ -1885,7 +1839,7 @@ static void latency()
         e.prepare (fs);
         Controls c;
         for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
-        c.plan = RoutingPlan::fromGraph (g);
+        apply (migrate ({ .cables = g }), c);
         c.mx[kMixMute1] = 1.0f;
         const size_t late = (size_t) e.latency();
         std::array<Buf, 2> ring { Buf (n), Buf (n) }, mix { Buf (n), Buf (n) };
@@ -1913,7 +1867,7 @@ static void latency()
         for (const auto& k : cases)
         {
             const auto d = loadDemoPatch (fixtures(), k.n);
-            const auto a = alignedChannels (RoutingPlan::fromGraph (d.graph));
+            const auto a = alignedChannels (RoutingPlan::fromGraph (d.state.graph));
             for (int ch = 0; ch < kNumChannels; ++ch) if (a[(size_t) ch] != k.want[ch]) { ++wrong; which += " " + d.name + "/" + std::to_string (ch + 1); }
         }
         check (wrong == 0, "RT-09 the channels delayed, by demo patch: DP-3's 2, DP-4's 3, DP-8's 2 to 4; none in DP-5, DP-9 and DP-10 (" + std::to_string (wrong) + " wrong" + which + ")");
@@ -1945,7 +1899,8 @@ static void draining()
         base.connect (kLocalAudioOut, kRingsAudioIn);      // in every plan, so that only mixer.in_3 changes
         Graph plugged = base, other = base;
         plugged.connect (kRadioAudioOut, kMixerIn3); other.connect (kRingsAudioOut, kMixerIn3);
-        const RoutingPlan pIn = RoutingPlan::fromGraph (plugged), pOut = RoutingPlan::fromGraph (base), pOther = RoutingPlan::fromGraph (other);
+        auto played = [] (const Graph& g) { return RoutingPlan::fromGraph (migrate ({ .cables = g }).graph); };      // as before Stage 2: by migration (A51, section 16.2)
+        const RoutingPlan pIn = played (plugged), pOut = played (base), pOther = played (other);
         std::array<Buf, 2> x, y;
         int late = 0;
         auto run = [&] (size_t block, const RoutingPlan& after, size_t again, size_t panicAt, bool fresh = false)      // fresh: nothing in mixer.in_3 before `again`
@@ -2078,8 +2033,8 @@ static void panicPatches()
         e.prepare (fs);
         Controls c;
         for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
-        c.plan = RoutingPlan::fromGraph (d.graph); c.mx = d.mx; c.loopVoice = d.loopVoice; c.koruptVoice = d.koruptVoice;
-        c.korupt = 1; c.space = 1;
+        apply (asPlayed (d.legacy, 0, 1), c); c.mx = d.mx;
+        c.korupt = 1;
         bool silent = true, sounded = false;
         size_t s = 0;
         e.eachSample = [&] (const Engine& en) {
@@ -2121,8 +2076,8 @@ static void twoInstances()
         const auto d = loadDemoPatch (fixtures(), dp);
         x->e.prepare (fs);
         for (int i = 0; i < kNumParams; ++i) x->c.p[i] = paramDefaults[i];
-        x->c.plan = RoutingPlan::fromGraph (d.graph); x->c.mx = d.mx; x->c.loopVoice = d.loopVoice; x->c.koruptVoice = d.koruptVoice;
-        x->c.korupt = on ? 1 : 0; x->c.space = on ? 1 : 0;
+        apply (asPlayed (d.legacy, 0, on ? 1 : 0), x->c); x->c.mx = d.mx;
+        x->c.korupt = on ? 1 : 0;
         x->l.assign (n, 0.0f); x->r.assign (n, 0.0f); x->every = every;
         return x;
     };
@@ -2148,7 +2103,7 @@ static MixRender mixRender (int source, const std::array<float, kNumMixerParams>
     c.mx = mx;
     Graph g = noControl();
     if (source >= 0) g.connect (source, kMixerIn2);
-    c.plan = RoutingPlan::fromGraph (g);
+    apply (migrate ({ .cables = g }), c);
     MixRender r;
     for (auto* b : { &r.in, &r.mix }) for (auto& x : *b) x.assign (n, 0.0f);
     size_t k = 0;
@@ -2181,7 +2136,7 @@ static void mixer()
             for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
             Graph g = noControl();
             g.connect (kRadioAudioOut, kMixerIn1 + ch);
-            c.plan = RoutingPlan::fromGraph (g);
+            apply (migrate ({ .cables = g }), c);
             if (ch > 0) c.mx[kMixMute1] = 1.0f;      // channel 1, the voice, muted: it adds an exact zero
             std::array<Buf, 2> x { Buf (n), Buf (n) }, y { Buf (n), Buf (n) };
             size_t k = 0;
@@ -2243,7 +2198,7 @@ static void mixer()
         for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
         Graph g = noControl();
         g.connect (kRadioAudioOut, kMixerIn2);
-        c.plan = RoutingPlan::fromGraph (g);
+        apply (migrate ({ .cables = g }), c);
         Buf l (n), r (n);
         for (size_t i = 0; i < 4800; i += 64) e.process (&radioL[i], &radioL[i], &local[i], &l[i], &r[i], 64, c);
         const bool before = e.meterChannel[1].load() > 0.4f;
@@ -2266,7 +2221,7 @@ static void mixing (const Rt08Set& s)
     Graph g = noControl();
     g.connect (kRadioAudioOut, kMixerIn1);
     for (int in = kMixerIn2; in <= kMixerIn4; ++in) g.connect (kLocalAudioOut, in);
-    const RoutingPlan plan = RoutingPlan::fromGraph (g);
+    const RoutingPlan plan = RoutingPlan::fromGraph (migrate ({ .cables = g }).graph);      // as before Stage 2: by migration (A51, section 16.2)
     // the mix with `p` at `a` before h, at `b` from h (and at `a` again from h2 with a second change)
     auto render = [&] (int p, float a, float b) {
         Engine e;
@@ -2337,7 +2292,7 @@ static void gainReport (const std::string& file)
         for (int src = 0; src < 3; ++src)
             for (int loud = 0; loud < 2; ++loud)
             {
-                Graph g = Graph::defaultPatch();
+                Graph g = legacyDefault();      // by migration below (A51)
                 if (src == 1) { g.disconnect (kRadioAudioOut, kResAudioIn); g.connect (kLocalAudioOut, kResAudioIn); }
                 if (node != kNodeMixer && node != kNodeVoice) g.connect (p, kMixerIn2);
                 Engine e;
@@ -2348,7 +2303,7 @@ static void gainReport (const std::string& file)
                 if (loud && node == kNodeLoop) for (auto& k : c.lp) k = 1.0f;
                 if (loud && (node == kNodeFilter || node == kNodeDelay || node == kNodeReverb)) for (auto& k : c.sp) k = 1.0f;
                 if (loud) { c.mx[kMixLevel2] = 1.0f; if (node == kNodeMixer) for (int ch = 0; ch < kNumChannels; ++ch) c.mx[(size_t) (kMixLevel1 + ch)] = 1.0f; }
-                c.plan = RoutingPlan::fromGraph (g);
+                apply (migrate ({ .cables = g }), c);
                 double sum[2] = {}, sq[2] = {};
                 float peak[2] = {};
                 size_t s = 0;
@@ -2397,8 +2352,8 @@ static void routedAllocation()
 {
     std::printf ("RT-13 no allocation through the demo patches\n");
     std::vector<DemoPatch> dps;
-    std::vector<RoutingPlan> plans;
-    for (int n = 1; n <= kNumDemoPatches; ++n) { dps.push_back (loadDemoPatch (fixtures(), n)); plans.push_back (RoutingPlan::fromGraph (dps.back().graph)); }
+    std::vector<PatchState> states;
+    for (int n = 1; n <= kNumDemoPatches; ++n) { dps.push_back (loadDemoPatch (fixtures(), n)); states.push_back (asPlayed (dps.back().legacy, Controls::kPlayedDissolve, 1)); }
     constexpr int blocks = 3000, m = 64;
     int total = 0, played = 0;
     float loudest = 0.0f;
@@ -2413,7 +2368,7 @@ static void routedAllocation()
         for (auto& x : radio) x = 1.6f * a.next();
         Controls c;
         for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
-        c.dissolve = Controls::kPlayedDissolve; c.space = 1; c.korupt = 1;
+        c.korupt = 1;
         for (auto& v : c.lp) v = 1.0f;
         int during = -1;
         std::thread t ([&] {
@@ -2421,7 +2376,7 @@ static void routedAllocation()
             for (int b = 0; b < blocks; ++b)
             {
                 const auto k = (size_t) ((b / 150) % kNumDemoPatches);
-                c.plan = plans[k]; c.mx = dps[k].mx; c.loopVoice = dps[k].loopVoice; c.koruptVoice = dps[k].koruptVoice;
+                apply (states[k], c); c.mx = dps[k].mx;      // DISSOLVE half and half, ROOM on (A51: by migration)
                 c.mx[(size_t) (b % kNumMixerParams)] = (float) (b % 17) / 16.0f;
                 c.model = (b / 40) % 3;
                 if (b % 150 == 2 || b % 150 == 80) ++c.la[kLoopCapture];      // captured, then played
@@ -2458,6 +2413,9 @@ struct Rig
     std::function<void (size_t, Controls&, Engine&)> at;         // before each sample
     bool presses = false;                                        // LOOP: CAPTURE at 1/12 of the render, again at 1/2 (then it plays)
     std::vector<int> outs, ins, nodes;                           // nodes: whether each ran, every sample (Stage 2, A51)
+    bool legacy = false;                                         // a test older than Stage 2 (A42, A45, A48): `g` and `was` as an older build read them,
+    Legacy was;                                                  // played by migration (A51, section 16.2); `was.cables` unused, the cables are `g`
+    PatchState meant (const Graph& cables) const { Legacy L = was; L.cables = cables; return migrate (L); }
 };
 struct Took { Buf l, r; std::vector<Buf> o, in; std::vector<std::vector<char>> ran; bool koruptRan = false; int late = 0; };
 static Took take (const Rig& s, double fs = 48000.0)
@@ -2467,7 +2425,7 @@ static Took take (const Rig& s, double fs = 48000.0)
     e.prepare (fs);
     Controls c;
     for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
-    c.plan = RoutingPlan::fromGraph (s.g);
+    if (s.legacy) apply (s.meant (s.g), c); else c.plan = RoutingPlan::fromGraph (s.g);
     if (s.set) s.set (c);
     Took t;
     t.l.resize (n); t.r.resize (n); t.o.assign (2 * s.outs.size(), Buf (n)); t.in.assign (2 * s.ins.size(), Buf (n));
@@ -2487,7 +2445,6 @@ static Took take (const Rig& s, double fs = 48000.0)
     return t;
 }
 static Graph withCables (Graph g, std::initializer_list<Cable> list) { for (const auto& k : list) g.connect (k.from, k.to); return g; }
-static Graph normalOff (Graph g, int input) { g.setNormal (input, false); return g; }
 struct Signals { size_t n = 0; Buf rl, rr, loc, zero, rlCut, rrCut, ml, mr; };
 static Signals signals3 (size_t n)
 {
@@ -2529,7 +2486,7 @@ static void koruptBypass()
     const size_t n = sg.n;
     for (const bool vintage : { false, true })
     {
-        Rig s;
+        Rig s; s.legacy = true;
         s.radioL = sg.rl; s.radioR = sg.rr; s.local = sg.zero;
         s.g = withCables (noControl(), { { kRadioAudioOut, kKoruptAudioIn }, { kKoruptMixedOut, kMixerIn2 } });
         s.set = [vintage] (Controls& c) { c.korupt = 0; c.koruptOriginal = vintage; c.mx[kMixMute1] = 1.0f; };
@@ -2544,10 +2501,11 @@ static void koruptBypass()
         check (silent && ! t.koruptRan, "RT-18a  and SQUARE, OSC, SUB, LOCK, TRACKING and GLITCH exact zeros, KORUPT's DSP never running" + v);
     }
     {      // the owner's first case: LOOP OUT into KORUPT IN, KORUPT off and in the voice (LOOP out of it)
-        Rig s;
+        Rig s; s.legacy = true;
         s.radioL = sg.rlCut; s.radioR = sg.rrCut; s.local = sg.zero; s.presses = true;
         s.g = withCables (noControl(), { { kLoopAudioOut, kKoruptAudioIn } });
-        s.set = [] (Controls& c) { c.korupt = 0; c.loopVoice = 0; };
+        s.was.loopVoice = 0;
+        s.set = [] (Controls& c) { c.korupt = 0; };
         s.outs = { kLoopAudioOut }; s.ins = { kRingsAudioIn };
         const auto t = take (s);
         check (sounds (tail (t.o[0], n / 2)) && same (t.in[0], t.o[0]) && same (t.in[1], t.o[1]),
@@ -2555,7 +2513,7 @@ static void koruptBypass()
                + std::to_string (differ (t.in[0], t.o[0])) + " samples differ)");
     }
     {      // the owner's second case: MIXED into IN 1, KORUPT off
-        Rig s;
+        Rig s; s.legacy = true;
         s.radioL = sg.rl; s.radioR = sg.rr; s.local = sg.zero;
         s.g = withCables (noControl(), { { kKoruptMixedOut, kMixerIn1 } });
         s.set = [] (Controls& c) { c.korupt = 0; };
@@ -2564,17 +2522,7 @@ static void koruptBypass()
         check (sounds (t.o[0]) && same (t.o[0], t.in[0]) && same (t.o[1], t.in[1]) && same (t.in[2], t.o[0]) && same (t.in[3], t.o[1]) && ! t.koruptRan,
                "RT-18c the owner's second case: MIXED into IN 1, KORUPT off: channel 1 hears KORUPT's input, unprocessed (" + std::to_string (differ (t.o[0], t.in[0])) + " samples differ)");
     }
-    {      // IN VOICE off: the instrument without KORUPT, its switch on or off
-        auto master = [&] (int korupt, int voice) {
-            Rig s;
-            s.radioL = sg.rl; s.radioR = sg.rr; s.local = sg.zero;
-            s.set = [=] (Controls& c) { c.korupt = korupt; c.koruptVoice = voice; };
-            const auto t = take (s);
-            return std::array<Buf, 2> { t.l, t.r };
-        };
-        const auto offOut = master (0, 0), onOut = master (1, 0), offIn = master (0, 1), onIn = master (1, 1);
-        check (offOut == onOut && offOut == offIn && onIn != offIn, "RT-18e IN VOICE off: the master is the instrument without KORUPT, on or off (" + std::to_string (differ (onOut[0], offOut[0])) + " samples differ)");
-    }
+    // RT-18e (IN VOICE): withdrawn (A51, section 16.2)
     {      // switched on and off, in the voice and by cable
         const double fs = 48000.0;
         const size_t m = (size_t) (1.2 * fs), on = (size_t) (0.4 * fs), off = (size_t) (0.8 * fs);
@@ -2582,10 +2530,11 @@ static void koruptBypass()
         for (size_t i = 0; i < m; ++i) sine1k[i] = 0.5f * (float) std::sin (2.0 * 3.141592653589793 * 1000.0 * (double) i / fs);
         for (const bool byCable : { false, true })
         {
-            Rig s;
+            Rig s; s.legacy = true;
             s.radioL = sine1k; s.radioR = sine1k; s.local = Buf (m, 0.0f);
             if (byCable) s.g = withCables (noControl(), { { kRadioAudioOut, kKoruptAudioIn }, { kKoruptMixedOut, kMixerIn2 } });
-            s.set = [byCable] (Controls& c) { c.korupt = 0; if (byCable) { c.koruptVoice = 0; c.mx[kMixMute1] = 1.0f; } };
+            if (byCable) s.was.koruptVoice = 0;
+            s.set = [byCable] (Controls& c) { c.korupt = 0; if (byCable) c.mx[kMixMute1] = 1.0f; };
             s.at = [=] (size_t i, Controls& c, Engine&) { if (i == on) c.korupt = 1; if (i == off) c.korupt = 0; };
             const auto t = take (s);
             std::string a, b;
@@ -2596,7 +2545,7 @@ static void koruptBypass()
     {      // PANIC in a bypass patch
         const double fs = 48000.0;
         const size_t at = (size_t) (0.5 * fs), m = at + (size_t) (0.5 * fs), quiet = at + (size_t) std::lround (0.025 * fs);
-        Rig s;
+        Rig s; s.legacy = true;
         s.radioL = sg.rl; s.radioR = sg.rr; s.local = sg.zero;
         s.radioL.resize (m); s.radioR.resize (m); s.local.resize (m, 0.0f);
         for (size_t i = at; i < m; ++i) s.radioL[i] = s.radioR[i] = 0.0f;
@@ -2617,23 +2566,22 @@ static void resonatorAlone()
 {
     std::printf ("RT-19 the resonator alone, and the names of the voice and the resonator (A42, S2)\n");
     const auto sg = signals3 (36000);
-    Rig base;
+    Rig base; base.legacy = true;
     base.radioL = sg.rl; base.radioR = sg.rr; base.local = sg.loc;
     base.g = withCables (noControl(), { { kLocalAudioOut, kRingsAudioIn }, { kRingsAudioOut, kMixerIn2 } });
     base.outs = { kRingsOddOut, kRingsEvenOut, kRingsAudioOut }; base.ins = { kRingsAudioIn };
     const auto r0 = take (base);
     check (same (r0.in[0], sg.loc) && same (r0.in[1], sg.loc) && sounds (r0.o[4]), "RT-19a RESONATOR IN from LOCAL: it hears LOCAL exactly, and sounds");
-    struct V { const char* name; std::function<void (Controls&)> f; bool presses; };
+    struct V { const char* name; std::function<void (Controls&)> f; bool presses; int dissolve = 0, space = 0; };      // DISSOLVE's place and ROOM: by migration (A51)
     const V vs[] = { { "KORUPT on", [] (Controls& c) { c.korupt = 1; }, false }, { "LOOP capturing in the voice", [] (Controls&) {}, true },
-                     { "DISSOLVE instead", [] (Controls& c) { c.dissolve = 1; }, false }, { "DISSOLVE before", [] (Controls& c) { c.dissolve = 2; }, false },
-                     { "DISSOLVE after", [] (Controls& c) { c.dissolve = 3; }, false }, { "DISSOLVE half and half", [] (Controls& c) { c.dissolve = 4; }, false },
-                     { "ROOM on", [] (Controls& c) { c.space = 1; }, false } };
+                     { "DISSOLVE instead", {}, false, 1 }, { "DISSOLVE before", {}, false, 2 }, { "DISSOLVE after", {}, false, 3 }, { "DISSOLVE half and half", {}, false, 4 },
+                     { "ROOM on", {}, false, 0, 1 } };
     int ok = 0;
     std::string which;
     for (const auto& v : vs)
     {
         Rig x = base;
-        x.set = v.f; x.presses = v.presses;
+        x.set = v.f; x.presses = v.presses; x.was.dissolve = v.dissolve; x.was.space = v.space;
         const auto o = take (x);
         bool equal = true;
         for (size_t k = 0; k < o.o.size(); ++k) equal = equal && same (o.o[k], r0.o[k]);
@@ -2661,148 +2609,13 @@ static void resonatorAlone()
            std::string ("RT-19b the patch field names VOICE IN, VOICE OUT, and RESONATOR's IN, ODD, EVEN and OUT (now ") + moduleNames[kModResonator] + ", " + moduleNames[kModRings] + ")");
 }
 
-static void normals()
-{
-    std::printf ("RT-20 normals, connected or disconnected by their gesture, and saved (A42, S3)\n");
-    const auto sg = signals3 (36000);
-    const size_t n = sg.n;
-    auto rig = [&] (Graph g) { Rig s; s.radioL = sg.rl; s.radioR = sg.rr; s.local = sg.loc; s.g = g; return s; };
-    {      // the owner's case
-        const Graph before = normalOff (withCables (noControl(), { { kLocalAudioOut, kMixerIn1 }, { kResAudioOut, kMixerIn2 } }), kMixerIn1);
-        const Graph after = normalOff (withCables (noControl(), { { kResAudioOut, kMixerIn2 } }), kMixerIn1);
-        const size_t pull = n / 3, settled = pull + (size_t) (0.03 * 48000.0);
-        Rig s = rig (before);
-        s.at = [&] (size_t i, Controls& c, Engine&) { if (i == pull) c.plan = RoutingPlan::fromGraph (after); };
-        const auto t = take (s);
-        const auto once = take (rig (noControl()));
-        check (sounds (t.l) && differ (t.l, once.l, settled) == 0 && differ (t.r, once.r, settled) == 0,
-               "RT-20a the owner's case: LOCAL into IN 1, VOICE OUT into IN 2, channel 1's normal disconnected, LOCAL's cable pulled: from 30 ms after, the master is the voice once ("
-               + std::to_string (differ (t.l, once.l, settled)) + " samples differ)");
-    }
-    {
-        const auto t = take (rig (normalOff (noControl(), kMixerIn1)));
-        const auto withCable = take (rig (normalOff (withCables (noControl(), { { kLocalAudioOut, kMixerIn1 } }), kMixerIn1)));
-        const auto normalTo = take (rig (withCables (noControl(), { { kLocalAudioOut, kMixerIn1 } })));
-        check (zeros (t.l) && zeros (t.r), "RT-20b channel 1's normal disconnected, nothing else patched: the master is exact silence, the voice playing");
-        check (sounds (withCable.l) && same (withCable.l, normalTo.l) && same (withCable.r, normalTo.r), "RT-20b  and a cable into IN 1 is heard, as with the normal connected");
-    }
-    {
-        Rig s = rig (withCables (noControl(), { { kResAudioOut, kMixerIn2 } }));
-        s.ins = { kMixerIn1, kMixerIn2 };
-        const auto t = take (s);
-        check (sounds (t.in[0]) && same (t.in[0], t.in[2]) && same (t.in[1], t.in[3]), "RT-20c fan-out: VOICE OUT into IN 2, channel 1's normal connected: channels 1 and 2 hear the same samples");
-    }
-    {      // each normalled input: disconnected, exact zeros with no cable; its cable with one
-        struct In { int input; std::function<void (Controls&)> on; bool presses; };
-        const In ins[] = { { kLoopAudioIn, [] (Controls&) {}, true }, { kKoruptAudioIn, [] (Controls& c) { c.korupt = 1; }, false },
-                           { kDissolveAudioIn, [] (Controls& c) { c.dissolve = 2; }, false }, { kRingsAudioIn, [] (Controls&) {}, false },
-                           { kFilterAudioIn, [] (Controls& c) { c.space = 1; }, false }, { kDelayAudioIn, [] (Controls& c) { c.space = 1; }, false },
-                           { kReverbAudioIn, [] (Controls& c) { c.space = 1; }, false }, { kMixerIn1, [] (Controls&) {}, false } };
-        int quiet = 0, heard = 0;
-        std::string which;
-        for (const auto& k : ins)
-        {
-            Rig s = rig (normalOff (noControl(), k.input));
-            s.set = k.on; s.presses = k.presses; s.ins = { k.input };
-            const size_t from = k.presses ? n / 12 + 64 : 64;
-            const auto t = take (s);
-            const bool z = zeros (t.in[0], from) && zeros (t.in[1], from);
-            Rig c = rig (normalOff (withCables (noControl(), { { kLocalAudioOut, k.input } }), k.input));
-            c.set = k.on; c.presses = k.presses; c.ins = { k.input };
-            const auto u = take (c);
-            const bool h = differ (u.in[0], sg.loc, from) == 0 && differ (u.in[1], sg.loc, from) == 0;
-            quiet += z; heard += h;
-            if (! z || ! h) which += std::string (" ") + ports[k.input].id + (z ? "" : " (not silent)") + (h ? "" : " (cable not heard)");
-        }
-        check (quiet == (int) std::size (ins) && heard == (int) std::size (ins), "RT-20d each normalled input, its normal disconnected: exact zeros with no cable, LOCAL exactly with one ("
-               + std::to_string (quiet) + " and " + std::to_string (heard) + " of " + std::to_string (std::size (ins)) + which + ")");
-    }
-    {      // saved and restored
-        Graph g = withCables (noControl(), { { kLocalAudioOut, kMixerIn2 } });
-        g.setNormal (kMixerIn1, false); g.setNormal (kDelayAudioIn, false);
-        const std::string plain = savePatch (g), depths = savePatch (g, true);
-        const Graph a = loadPatch (plain), b = loadPatch (plain, depths);
-        auto normalsOf = [] (const Graph& x) { std::string s; for (int i = kFirstInput; i < kNumPorts; ++i) s += x.normalConnected (i) ? '1' : '0'; return s; };
-        const bool kept = ! a.normalConnected (kMixerIn1) && ! a.normalConnected (kDelayAudioIn) && normalsOf (a) == normalsOf (g) && normalsOf (b) == normalsOf (g)
-                       && savePatch (a) == plain && a.size() == g.size();
-        const Graph old = loadPatch (savePatch (Graph::defaultPatch(), true));
-        const Graph junk = loadPatch ("radio.audio_out|resonator.audio_in;off|resonator.pitch_cv_in;off|nothing;off|mixer.in_2");
-        bool allOn = true;
-        for (int i = kFirstInput; i < kNumPorts; ++i) allOn = allOn && old.normalConnected (i) && junk.normalConnected (i);
-        check (kept, "RT-20e channel 1's and DELAY's normals disconnected, saved and loaded (with and without depths): the same normals, the same cables, the same text again (" + plain + ")");
-        check (allOn && junk.size() == 1 && findPort ("off") < 0, "RT-20e  a patch saved before (the default) loads with every normal connected; `off|` on an input with no normal, or on no port, is ignored; no port is named `off` (older builds drop it)");
-        const auto dir = std::filesystem::temp_directory_path() / ("wildband-rt20e-" + std::to_string (::getpid()));      // a demo patch naming one
-        std::filesystem::create_directories (dir);
-        std::ofstream (dir / "DP-1.patch") << "# RT-20e\ncables=local.audio_out|mixer.in_2;off|mixer.in_1\n";
-        const auto d = loadDemoPatch (dir.string(), 1);
-        std::filesystem::remove_all (dir);
-        check (d.ok && ! d.graph.normalConnected (kMixerIn1) && d.graph.cableInto (kMixerIn2) == kLocalAudioOut && d.graph.size() == Graph::defaultPatch().size() + 1,
-               "RT-20e  a demo patch's `cables` with `off|mixer.in_1`: channel 1's normal disconnected, its one cable taken");
-    }
-    {      // live, RT-08's bounds
-        const double fs = 48000.0;
-        const size_t m = (size_t) (1.2 * fs), cut = (size_t) (0.4 * fs), back = (size_t) (0.8 * fs);
-        Buf sine1k (m);
-        for (size_t i = 0; i < m; ++i) sine1k[i] = 0.5f * (float) std::sin (2.0 * 3.141592653589793 * 1000.0 * (double) i / fs);
-        Rig s;
-        s.radioL = sine1k; s.radioR = sine1k; s.local = Buf (m, 0.0f);
-        const Graph off = normalOff (noControl(), kMixerIn1);
-        s.at = [&] (size_t i, Controls& c, Engine&) { if (i == cut) c.plan = RoutingPlan::fromGraph (off); if (i == back) c.plan = RoutingPlan::fromGraph (noControl()); };
-        const auto t = take (s);
-        std::string a, b;
-        const bool ok = switchClean (t.l, cut, fs, a) && switchClean (t.l, back, fs, b);
-        const bool gone = zeros (Buf (t.l.begin() + (std::ptrdiff_t) (cut + (size_t) (0.06 * fs)), t.l.begin() + (std::ptrdiff_t) back));
-        check (ok && gone, "RT-20f channel 1's normal disconnected and reconnected live, 1 kHz at 0.5: silent between, RT-08's bounds (" + a + "; " + b + ")");
-    }
-    {      // PANIC leaves the normals as they are
-        const double fs = 48000.0;
-        const size_t at = n / 2;
-        const Graph g = normalOff (withCables (noControl(), { { kLocalAudioOut, kMixerIn2 } }), kMixerIn1);
-        Rig s = rig (g);
-        s.at = [=] (size_t i, Controls&, Engine& e) { if (i == at) e.panic(); };
-        const auto t = take (s);
-        const auto ref = take (rig (g));
-        const size_t from = at + (size_t) (0.05 * fs);
-        check (sounds (tail (t.l, from)) && differ (t.l, ref.l, from) == 0, "RT-20g PANIC with channel 1's normal disconnected and LOCAL into IN 2: from 50 ms after it, the master is LOCAL's channel alone, as without PANIC ("
-               + std::to_string (differ (t.l, ref.l, from)) + " samples differ)");
-    }
-    {      // a reconnected normal that closes a loop is suspended (A1), and back when the loop goes
-        Graph g = withCables (noControl(), { { kDelayAudioOut, kFilterAudioIn } });
-        const int d = kDelayAudioIn - kFirstInput;
-        g.setNormal (kDelayAudioIn, false);
-        const bool off = RoutingPlan::fromGraph (g).normalOff[d];
-        g.setNormal (kDelayAudioIn, true);
-        const bool suspended = RoutingPlan::fromGraph (g).normalOff[d];
-        g.disconnect (kDelayAudioOut, kFilterAudioIn);
-        const bool back = ! RoutingPlan::fromGraph (g).normalOff[d];
-        check (off && suspended && back, "RT-20h DELAY's normal: disconnected, off; reconnected with DELAY into FILTER by cable, suspended (it would close a loop); the cable gone, back");
-    }
-}
-
-static void loopJack()
-{
-    std::printf ("RT-21 LOOP's jack and IN VOICE (A42, S4)\n");
-    const auto sg = signals3 (48000);
-    const size_t n = sg.n;
-    auto loopRig = [&] (Graph g, int voice) {
-        Rig s;
-        s.radioL = sg.rlCut; s.radioR = sg.rrCut; s.local = sg.zero; s.presses = true; s.g = g; s.outs = { kLoopAudioOut };
-        s.set = [voice] (Controls& c) { c.loopVoice = voice; };
-        return take (s);
-    };
-    const auto on = loopRig (noControl(), 1), off = loopRig (noControl(), 0);
-    check (sounds (tail (on.o[0], n / 2)) && same (on.o[0], off.o[0]) && same (on.o[1], off.o[1]), "RT-21 loop.audio_out the same samples with IN VOICE on and off, LOOP capturing and playing");
-    const Graph g = normalOff (withCables (noControl(), { { kLoopAudioOut, kMixerIn2 } }), kMixerIn1);
-    const auto a = loopRig (g, 1), b = loopRig (g, 0);
-    check (sounds (tail (a.l, n / 2)) && same (a.l, b.l) && same (a.r, b.r), "RT-21 LOOP into channel 2, channel 1's normal disconnected: the master the same samples with IN VOICE on and off ("
-           + std::to_string (differ (a.l, b.l)) + " samples differ)");
-}
+// RT-20 (normals) and RT-21 (LOOP's IN VOICE): withdrawn (A51, section 16.2). Their requirements: RT-28, RT-33, RT-34, RT-40, RT-41, RT-08
 
 static void mixerStaging()
 {
     std::printf ("RT-22 the mixer's staging: the same source the same in each channel, the voice by normal and by cable (A42, S5)\n");
     const auto sg = signals3 (36000);
-    auto rig = [&] (Graph g) { Rig s; s.radioL = sg.rl; s.radioR = sg.rr; s.local = sg.loc; s.g = g; return s; };
+    auto rig = [&] (Graph g) { Rig s; s.legacy = true; s.radioL = sg.rl; s.radioR = sg.rr; s.local = sg.loc; s.g = g; return s; };
     Took first;
     int equal = 0;
     for (int ch = 0; ch < kNumChannels; ++ch)
@@ -2814,17 +2627,16 @@ static void mixerStaging()
         equal += sounds (t.l) && same (t.l, first.l) && same (t.r, first.r);
     }
     check (equal == kNumChannels, "RT-22a LOCAL into each of the four inputs alone, at the same LEVEL, PAN and MUTE: the same samples (" + std::to_string (equal) + " of 4)");
-    const auto byNormal = take (rig (noControl())), byCable = take (rig (withCables (noControl(), { { kResAudioOut, kMixerIn1 } })));
-    check (sounds (byNormal.l) && same (byNormal.l, byCable.l) && same (byNormal.r, byCable.r), "RT-22b the voice into IN 1 by normal and by cable: the same samples, from the first");
+    // RT-22b (\"by normal\"): withdrawn (A51, section 16.2)
     {
         const double fs = 48000.0;
         const size_t m = (size_t) (1.2 * fs), to = (size_t) (0.4 * fs), from = (size_t) (0.8 * fs);
         Buf sine1k (m);
         for (size_t i = 0; i < m; ++i) sine1k[i] = 0.5f * (float) std::sin (2.0 * 3.141592653589793 * 1000.0 * (double) i / fs);
-        Rig s;
+        Rig s; s.legacy = true;
         s.radioL = sine1k; s.radioR = sine1k; s.local = Buf (m, 0.0f);
         const Graph cable = withCables (noControl(), { { kResAudioOut, kMixerIn1 } });
-        s.at = [&] (size_t i, Controls& c, Engine&) { if (i == to) c.plan = RoutingPlan::fromGraph (cable); if (i == from) c.plan = RoutingPlan::fromGraph (noControl()); };
+        s.at = [&] (size_t i, Controls& c, Engine&) { if (i == to) apply (s.meant (cable), c); if (i == from) apply (s.meant (noControl()), c); };
         const auto t = take (s);
         std::string a, b;
         const bool ok = switchClean (t.l, to, fs, a) && switchClean (t.l, from, fs, b);
@@ -2839,6 +2651,7 @@ static void mixerStaging()
         // at the defaults, against the voice by its normal. RT-22a and b show the four inputs and the normal at unity, so each
         // difference is the source's own level; where it is known why, it is said
         const auto rms = [] (const Took& t) { double q = 0; for (size_t i = 0; i < t.l.size(); ++i) q += (double) t.l[i] * t.l[i] + (double) t.r[i] * t.r[i]; return std::sqrt (q / (2.0 * (double) t.l.size() + 1e-12)); };
+        const auto byNormal = take (rig (noControl()));      // the voice into IN 1, by migration (A51)
         const double voice = rms (byNormal);
         std::printf ("  report  RT-22d the voice by its normal into IN 1: %.1f dBFS RMS (the reference). Each output alone into IN 1, against it:\n", 20.0 * std::log10 (voice + 1e-12));
         for (int out = 0; out < kFirstInput; ++out)
@@ -2846,7 +2659,7 @@ static void mixerStaging()
             if (ports[out].type != PortType::Audio || ports[out].module == kModMixer || out == kResAudioOut) continue;
             Rig s = rig (withCables (noControl(), { { out, kMixerIn1 } }));
             const bool korupt = ports[out].module == kModKorupt;
-            if (korupt) s.set = [] (Controls& c) { c.korupt = 1; c.koruptVoice = 0; };      // on, out of the voice, as the demo patches
+            if (korupt) { s.was.koruptVoice = 0; s.set = [] (Controls& c) { c.korupt = 1; }; }      // on, out of the voice, as the demo patches
             if (out == kLoopAudioOut) s.presses = true;                                     // LOOP captures, then plays
             const double level = rms (take (s));
             const char* why = korupt ? "KORUPT on, out of the voice: its patch outputs' trim, -18 dB (A31, provisional), and its processing"
@@ -2867,7 +2680,7 @@ static void mixOut()
     const auto sg = signals3 (36000);
     for (const float level : { paramDefaults[kLevel], 0.62f })
     {
-        Rig s;
+        Rig s; s.legacy = true;
         s.radioL = sg.rl; s.radioR = sg.rr; s.local = sg.loc;
         s.g = withCables (noControl(), { { kLocalAudioOut, kMixerIn2 } });
         s.set = [level] (Controls& c) { c.p[kLevel] = level; c.mx[kMixMute1] = 1.0f; };
@@ -2884,14 +2697,15 @@ static void mixOut()
     bool refused = true;
     for (int in = kMixerIn1; in <= kMixerIn4; ++in) refused = refused && d.check (kMixerMixOut, in) != ConnectError::None;      // the mixer's own (SelfConnection)
     const Graph toLoop = withCables (d, { { kMixerMixOut, kLoopAudioIn } }), toKorupt = withCables (d, { { kMixerMixOut, kKoruptAudioIn } });
-    const auto loopPlan = RoutingPlan::fromGraph (toLoop), koruptPlan = RoutingPlan::fromGraph (toKorupt);
-    check (refused && toLoop.size() == 2 && loopPlan.late[0] && toKorupt.size() == 2 && koruptPlan.placeOff[kPlaceKorupt],
-           std::string ("RT-23b MIX OUT refused into the mixer's own inputs; into LOOP's input accepted, read a sample late; into KORUPT's accepted, KORUPT's place suspended while it closes a loop (")
-               + (refused ? "refused" : "accepted") + ", " + std::to_string (toLoop.size()) + (loopPlan.late[0] ? " late" : " not late") + ", " + std::to_string (toKorupt.size()) + (koruptPlan.placeOff[kPlaceKorupt] ? " suspended)" : " not suspended)"));
+    const auto loopPlan = RoutingPlan::fromGraph (migrate ({ .cables = toLoop }).graph);      // by migration (A51); into KORUPT, its place suspended: withdrawn (section 16.2, RT-36)
+    (void) toKorupt;
+    check (refused && toLoop.size() == 2 && loopPlan.late[0],
+           std::string ("RT-23b MIX OUT refused into the mixer's own inputs; into LOOP's input accepted, read a sample late (")
+               + (refused ? "refused" : "accepted") + ", " + std::to_string (toLoop.size()) + (loopPlan.late[0] ? " late)" : " not late)"));
     {
         const double fs = 48000.0;
         const size_t n = (size_t) (2.5 * fs), at = (size_t) (2.0 * fs), quiet = at + (size_t) std::lround (0.025 * fs);
-        Rig s;
+        Rig s; s.legacy = true;
         s.radioL.assign (n, 0.0f); s.radioR.assign (n, 0.0f); s.local.assign (n, 0.0f);
         for (size_t i = 0; i < at; ++i) { s.radioL[i] = sg.rl[i % sg.n]; s.radioR[i] = sg.rr[i % sg.n]; }
         s.g = withCables (d, { { kMixerMixOut, kLoopAudioIn }, { kLoopAudioOut, kMixerIn2 } });
@@ -2921,9 +2735,10 @@ static void loopThroughBypass()
     Took first;
     for (const int on : { 0, 1 })
     {
-        Rig s;
+        Rig s; s.legacy = true;
         s.radioL = sg.rl; s.radioR = sg.rr; s.local = sg.loc; s.g = g; s.presses = true; s.outs = { kLoopAudioOut };
-        s.set = [on] (Controls& c) { c.korupt = on; c.koruptVoice = 0; c.mx[kMixMute1] = 1.0f; };
+        s.was.koruptVoice = 0;
+        s.set = [on] (Controls& c) { c.korupt = on; c.mx[kMixMute1] = 1.0f; };
         const auto t = take (s);
         std::string loop, master;
         bool finite = true;
@@ -2968,7 +2783,7 @@ static void masterIn()
     const bool port = kMaster >= 0;
     const auto sg = signals3 (36000);
     const float level = paramDefaults[kLevel];
-    auto rig = [&] (Graph g) { Rig s; s.radioL = sg.rl; s.radioR = sg.rr; s.local = sg.loc; s.g = g; s.outs = { kMixerMixOut, kResAudioOut }; return s; };
+    auto rig = [&] (Graph g) { Rig s; s.legacy = true; s.radioL = sg.rl; s.radioR = sg.rr; s.local = sg.loc; s.g = g; s.outs = { kMixerMixOut, kResAudioOut }; return s; };
     const Graph insert = withCables (noControl(), { { kMixerMixOut, kFilterAudioIn }, { kReverbAudioOut, kMaster } });
     for (const float lv : { level, 0.62f })      // RT-24a (the default patch as RT-01's oracle: RT-01, in the same suite)
     {
@@ -2997,30 +2812,23 @@ static void masterIn()
         const size_t sum = offMaster (u, l, r, level);
         check (port && s.g.size() == 3 && sum == 0, "RT-24b LOCAL and MIX OUT both into MASTER IN: the master is the ceiling of 2 LEVEL^2 their sum (" + std::to_string (sum) + " samples differ)");
     }
-    {   // RT-24c
-        const Graph g = normalOff (noControl(), kMaster);
-        const auto t = take (rig (g));
-        const std::string saved = savePatch (g);
-        const Graph back = loadPatch (saved);
-        check (port && zeros (t.l) && zeros (t.r) && sounds (t.o[0]) && saved.find ("off|master.audio_in") != std::string::npos && savePatch (back) == saved && ! back.normalConnected (kMaster),
-               "RT-24c MASTER IN's normal disconnected, nothing cabled: exact silence at the master, MIX OUT sounding; saved as off|master.audio_in and restored the same (saved: \"" + saved + "\")");
-    }
+    // RT-24c (MASTER IN's normal disconnected): restated by RT-29, no cable into MASTER IN is silence (A51, section 16.2)
     {   // RT-24d
         Rig s = rig (insert);
         s.outs = { kMixerMixOut, kReverbAudioOut, kResAudioOut };
         s.ins = { kFilterAudioIn };
         const auto off = take (s);
-        const auto plan = RoutingPlan::fromGraph (insert);
-        const bool normals = ! plan.normalOff[kDelayAudioIn - kFirstInput] && ! plan.normalOff[kReverbAudioIn - kFirstInput];
+        const auto plan = RoutingPlan::fromGraph (s.meant (insert).graph);      // DELAY IN's and REVERB IN's normals, as cables by migration (A51, section 16.2)
+        const bool normals = plan.has (kDelayAudioIn, kFilterAudioOut) && plan.has (kReverbAudioIn, kDelayAudioOut);
         const size_t a = offMaster (off, off.o[2], off.o[3], level);
         check (port && insert.size() == 3 && a == 0 && sounds (off.o[2]) && differ (off.o[2], off.o[0]) > 0 && same (off.in[0], off.o[0]) && same (off.in[1], off.o[1]) && normals,
                "RT-24d the insert, MIX OUT into FILTER IN and REVERB OUT into MASTER IN, ROOM off: the master is the ceiling of 2 LEVEL^2 REVERB OUT (" + std::to_string (a)
-                   + " samples differ); REVERB OUT not MIX OUT; FILTER IN hears MIX OUT; DELAY IN's and REVERB IN's normals in the plan");
-        s.set = [] (Controls& c) { c.space = 1; };
+                   + " samples differ); REVERB OUT not MIX OUT; FILTER IN hears MIX OUT; DELAY IN's and REVERB IN's normals in the plan, as cables");
+        s.was.space = 1;
         const auto on = take (s);
         const size_t b = offMaster (on, on.o[2], on.o[3], level), voice = differ (on.o[4], off.o[4]) + differ (on.o[5], off.o[5]);
-        check (port && insert.size() == 3 && plan.placeOff[kPlaceRoom] && b == 0 && sounds (on.o[2]) && voice == 0,
-               "RT-24d the insert, ROOM on: accepted, ROOM's place suspended; the master is the ceiling of 2 LEVEL^2 REVERB OUT (" + std::to_string (b)
+        check (port && insert.size() == 3 && b == 0 && sounds (on.o[2]) && voice == 0,      // (ROOM's place suspended: withdrawn with the places, A51)
+               "RT-24d the insert, ROOM on: accepted; the master is the ceiling of 2 LEVEL^2 REVERB OUT (" + std::to_string (b)
                    + " samples differ); VOICE OUT the voice without ROOM, as with ROOM off (" + std::to_string (voice) + " samples differ)");
         Rig d = rig (withCables (noControl(), { { kMixerMixOut, kDelayAudioIn }, { kDelayAudioOut, kMaster } }));
         d.outs = { kMixerMixOut, kDelayAudioOut };
@@ -3062,7 +2870,7 @@ static void masterIn()
                                                 // RT-08a's splice: 0.4 s and 0.8 s are whole periods of both sines, so a switch there measures nothing)
             for (const int instant : { 0, 1 })
             {
-                Rig s;
+                Rig s; s.legacy = true;
                 s.radioL = sine1k; s.radioR = sine1k; s.local = sineLocal; s.g = normal; s.outs = { kMixerMixOut };
                 size_t now = 0;
                 s.at = [&, instant] (size_t i, Controls& c, Engine& e)
@@ -3071,8 +2879,8 @@ static void masterIn()
                     if (i == 0 && instant == 1)      // after RD10's gate, MASTER IN reads the new source at once, ungated
                         e.replace = [&e, &now, &w, kMaster, &kTo, &kFrom] (int in, float& l, float& r)
                         { if (in != kMaster) return; const int p = now >= kTo && now < kFrom ? w.source : kMixerMixOut; l = e.output (p, 0); r = e.output (p, 1); };
-                    if (i == to) c.plan = RoutingPlan::fromGraph (w.g);
-                    if (i == from) c.plan = RoutingPlan::fromGraph (normal);
+                    if (i == to) apply (migrate ({ .cables = w.g }), c);
+                    if (i == from) apply (migrate ({ .cables = normal }), c);
                 };
                 took[instant] = take (s);
                 if (instant == 0)      // MIX OUT is the same in every run: a cable into MASTER IN changes nothing before it
@@ -3116,12 +2924,12 @@ static void masterIn()
         for (int p = 0; p < kFirstCvOut; ++p) audio.push_back (p);
         for (const int mid : { 0, 1 })
         {
-            Rig s;
+            Rig s; s.legacy = true;
             s.radioL.assign (n, 0.0f); s.radioR.assign (n, 0.0f); s.local.assign (n, 0.0f);
             for (size_t i = 0; i < at; ++i) { s.radioL[i] = sg.rl[i % sg.n]; s.radioR[i] = sg.rr[i % sg.n]; }
             s.g = mid ? noControl() : insert;
             s.set = [] (Controls& c) { c.sp[kRepeats] = 1.0f; };
-            s.at = [&, mid] (size_t i, Controls& c, Engine& e) { if (mid && i == change) c.plan = RoutingPlan::fromGraph (insert); if (i == at) e.panic(); };
+            s.at = [&, mid] (size_t i, Controls& c, Engine& e) { if (mid && i == change) apply (s.meant (insert), c); if (i == at) e.panic(); };
             s.outs = audio;
             const auto t = take (s);
             bool silent = zeros (t.l, quiet) && zeros (t.r, quiet);
@@ -3131,7 +2939,9 @@ static void masterIn()
         }
     }
     {   // RT-24i (F19): the master hears MIX OUT whatever order the plan runs in
-        const auto t = take (rig (withCables (normalOff (noControl(), kMixerIn1), { { kRadioAudioOut, kMixerIn2 }, { kMixerMixOut, kFilterAudioIn } })));
+        Rig f = rig (withCables (noControl(), { { kRadioAudioOut, kMixerIn2 }, { kMixerMixOut, kFilterAudioIn } }));
+        f.was.normalsOff = maskBit (kMixerIn1 - kFirstInput);
+        const auto t = take (f);
         const size_t off = offMaster (t, t.o[0], t.o[1], level);
         check (off == 0 && sounds (t.o[0]), "RT-24i MIX OUT into ROOM's FILTER IN, channel 1's normal disconnected, the radio into IN 2: the master is the ceiling of 2 LEVEL^2 MIX OUT ("
                + std::to_string (off) + " samples differ; against VOICE OUT, " + std::to_string (offMaster (t, t.o[2], t.o[3], level)) + ")");
@@ -3147,9 +2957,7 @@ static void masterIn()
 static void audition3()
 {
     koruptBypass();
-    resonatorAlone();
-    normals();
-    loopJack();
+    resonatorAlone();      // (normals, RT-20, and LOOP's IN VOICE, RT-21: withdrawn, A51)
     mixerStaging();
     mixOut();
     loopThroughBypass();
@@ -3158,12 +2966,12 @@ static void audition3()
 // RT-25 (A48, section 15.2): no step depends on anything but the plan's declared edges. The audit's order experiment
 // (docs/p2/evidence/routing-audit-order.cpp; ARCHITECTURE-AUDIT.md section 2.5) under its development conditions: its
 // 23 cases, its signals, 48 kHz, 64-sample blocks, 1.6 s, order seed 12345. None of A47's held-out values.
-struct OrderCase { std::string name; Graph g; int space = 0, korupt = 0, koruptVoice = 1, loopVoice = 1, dissolve = 0; std::array<float, kNumMixerParams> mx = mixerDefaults(); bool loop = false; };
+struct OrderCase { std::string name; Graph g; int space = 0, korupt = 0, koruptVoice = 1, loopVoice = 1, dissolve = 0; Mask off = 0; std::array<float, kNumMixerParams> mx = mixerDefaults(); bool loop = false; };      // before Stage 2: by migration (A51)
 
 static std::vector<int8_t> randomPlanOrder (const RoutingPlan& p, std::mt19937& rng)
 {
     std::array<std::array<bool, kNumSteps>, kNumSteps> next {};
-    p.forEachEdge ([&] (int from, int to, bool late, int) { if (! late && from >= 0 && to >= 0) next[(size_t) from][(size_t) to] = true; });
+    p.forEachEdge ([&] (int from, int to, bool late) { if (! late && from >= 0 && to >= 0) next[(size_t) from][(size_t) to] = true; });
     int waiting[kNumSteps] = {};
     for (int s = 0; s < kNumSteps; ++s) for (int t = 0; t < kNumSteps; ++t) waiting[t] += next[(size_t) s][(size_t) t] ? 1 : 0;
     std::vector<int8_t> order;
@@ -3244,32 +3052,35 @@ static void orderIndependence()
     std::vector<OrderCase> cases;
     auto add = [&] (std::string name, Graph g, auto&& set) { OrderCase k; k.name = std::move (name); k.g = g; set (k); cases.push_back (k); };
     auto none = [] (OrderCase&) {};
-    add ("default", Graph::defaultPatch(), none);
-    add ("default, ROOM on, KORUPT on, DISSOLVE half", Graph::defaultPatch(), [] (OrderCase& k) { k.space = 1; k.korupt = 1; k.dissolve = 4; });
-    add ("default, DISSOLVE instead", Graph::defaultPatch(), [] (OrderCase& k) { k.dissolve = 1; });
-    add ("default, LOOP capturing then playing", Graph::defaultPatch(), [] (OrderCase& k) { k.loop = true; });
+    add ("default", legacyDefault(), none);
+    add ("default, ROOM on, KORUPT on, DISSOLVE half", legacyDefault(), [] (OrderCase& k) { k.space = 1; k.korupt = 1; k.dissolve = 4; });
+    add ("default, DISSOLVE instead", legacyDefault(), [] (OrderCase& k) { k.dissolve = 1; });
+    add ("default, LOOP capturing then playing", legacyDefault(), [] (OrderCase& k) { k.loop = true; });
     {
-        Graph g = Graph::defaultPatch(); g.disconnect (kRadioAudioOut, kResAudioIn); g.connect (kLocalAudioOut, kResAudioIn);
+        Graph g = legacyDefault(); g.disconnect (kRadioAudioOut, kResAudioIn); g.connect (kLocalAudioOut, kResAudioIn);
         add ("LOCAL alone into VOICE IN (the radio cabled nowhere)", g, none);
         Graph h = g; h.connect (kRadioAudioOut, kMixerIn2);
         add ("LOCAL into VOICE IN, the radio into IN 2", h, none);
     }
     {
-        Graph g = Graph::defaultPatch(); g.setNormal (kMixerIn1, false); g.connect (kRadioAudioOut, kMixerIn2); g.connect (kMixerMixOut, kFilterAudioIn);
-        add ("F19 (a): IN 1 off, radio into IN 2, MIX OUT into FILTER IN", g, none);
-        Graph h = Graph::defaultPatch(); h.connect (kLocalAudioOut, kMixerIn1); h.connect (kMixerMixOut, kKoruptAudioIn);
+        Graph g = legacyDefault(); g.connect (kRadioAudioOut, kMixerIn2); g.connect (kMixerMixOut, kFilterAudioIn);
+        add ("F19 (a): IN 1 off, radio into IN 2, MIX OUT into FILTER IN", g, [] (OrderCase& k) { k.off = maskBit (kMixerIn1 - kFirstInput); });
+        Graph h = legacyDefault(); h.connect (kLocalAudioOut, kMixerIn1); h.connect (kMixerMixOut, kKoruptAudioIn);
         add ("F19 (b): LOCAL into IN 1, MIX OUT into KORUPT IN", h, [] (OrderCase& k) { k.korupt = 1; });
-        Graph m = Graph::defaultPatch(); m.connect (kMixerMixOut, kFilterAudioIn); m.connect (kReverbAudioOut, kMasterAudioIn);
+        Graph m = legacyDefault(); m.connect (kMixerMixOut, kFilterAudioIn); m.connect (kReverbAudioOut, kMasterAudioIn);
         add ("MASTER IN insert, ROOM on", m, [] (OrderCase& k) { k.space = 1; });
     }
     for (int n = 1; n <= kNumDemoPatches; ++n)
     {
         const auto d = loadDemoPatch (fixtures(), n);
         check (d.ok, "DP-" + std::to_string (n) + " loads");
-        add (d.name, d.graph, [&d] (OrderCase& k) { k.mx = d.mx; k.loopVoice = d.loopVoice; k.korupt = d.korupt; k.koruptVoice = d.koruptVoice; k.loop = true; });
+        add (d.name, d.legacy.cables, [&d] (OrderCase& k) { k.mx = d.mx; k.loopVoice = d.legacy.loopVoice; k.korupt = d.korupt; k.koruptVoice = d.legacy.koruptVoice; k.off = d.legacy.normalsOff; k.loop = true; });
     }
     for (const auto& k : cases)
-        ordersHold (k.name, k.g, [&k] (Controls& c) { c.space = k.space; c.korupt = k.korupt; c.koruptVoice = k.koruptVoice; c.loopVoice = k.loopVoice; c.dissolve = k.dissolve; c.mx = k.mx; }, k.loop);
+    {
+        const auto st = migrate ({ .cables = k.g, .normalsOff = k.off, .dissolve = k.dissolve, .space = k.space, .koruptVoice = k.koruptVoice, .loopVoice = k.loopVoice });
+        ordersHold (k.name, st.graph, [&k, &st] (Controls& c) { apply (st, c); c.korupt = k.korupt; c.mx = k.mx; }, k.loop);
+    }
 }
 
 // RT-26 (A48, section 15.2): the routing's sets of inputs, steps and nodes are 64-bit. No input is at index 32 or more

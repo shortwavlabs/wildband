@@ -7,6 +7,7 @@
 // sample, rendered by this test from the engine at e33e4d3 (ROOM accepted, KORUPT not yet in the engine) before
 // KORUPT's first edit to it, and committed with it. ROOM off is also held to the engine before ROOM (RoomSectionTests, RQ-01).
 #include "../src/Engine.h"
+#include "Legacy.h"      // DISSOLVE's place and ROOM's switch of before, by migration (A51, section 16.2)
 
 #include <atomic>
 #include <cmath>
@@ -62,9 +63,8 @@ static std::pair<Buf, Buf> render (double fs, int config, const std::function<vo
     e.prepare (fs);
     Controls c;
     for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
-    c.model = model; c.dissolve = place; c.mode = mode;
+    c.model = model; legacy (c, place, room ? 1 : 0); c.mode = mode;
     c.strum = Controls::kPlayedStrum; c.stereo = Controls::kPlayedStereo; c.strikeResponse = Controls::kPlayedStrikeResponse;
-    c.space = room ? 1 : 0;
     std::mt19937 g (7000u + (unsigned) config);
     auto u = [&] { return (float) (g() % 1000) / 999.0f; };
     size_t nextMove = 0;
@@ -159,7 +159,7 @@ static Controls played (Mode mode)
     Controls c;
     for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
     c.mode = mode;
-    c.strum = Controls::kPlayedStrum; c.stereo = Controls::kPlayedStereo; c.strikeResponse = Controls::kPlayedStrikeResponse; c.dissolve = Controls::kPlayedDissolve;
+    c.strum = Controls::kPlayedStrum; c.stereo = Controls::kPlayedStereo; c.strikeResponse = Controls::kPlayedStrikeResponse; legacy (c, Controls::kPlayedDissolve);
     return c;
 }
 /** `in` as the radio (both channels; LOCAL silent) through a prepared engine, `block` samples at a time; before each
@@ -305,7 +305,7 @@ static void panicSilences()
                 const Buf in = broadcast (fs, 1.0), held ((size_t) (0.5 * fs), 0.0f);
                 Engine e; e.prepare (fs);
                 Controls c = played (Mode::Engine);
-                c.korupt = 1; c.koruptOriginal = original; c.space = 1;
+                c.korupt = 1; c.koruptOriginal = original; legacy (c, Controls::kPlayedDissolve, 1);
                 play (e, in, c, 256);
                 e.panic();
                 c.koruptOriginal = keepOriginal;
@@ -331,7 +331,7 @@ static void allocatesNothing()
         Buf l (in.size()), r (in.size()), silent (256, 0.0f);
         Engine e; e.prepare (fs);
         Controls c = played (Mode::Engine);
-        c.space = 1;
+        legacy (c, Controls::kPlayedDissolve, 1);
         allocs = 0;
         malloc_logger = countAllocs;
         for (int pass = 0; pass < 2; ++pass)

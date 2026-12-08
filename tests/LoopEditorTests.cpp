@@ -6,6 +6,7 @@
 // (PANIC). In the engine: LE-02 (the overview), LE-03 (the snapshot), LE-05, LE-06 (real-time safety), LE-09 and LE-12
 // (instances). Without a window: LE-07's geometry and gestures (src/LoopEdit.h).
 #include "../src/Engine.h"
+#include "Legacy.h"      // DISSOLVE's place and ROOM's switch of before, by migration (A51, section 16.2)
 
 #include <atomic>
 #include <cmath>
@@ -273,7 +274,7 @@ static Controls played()
 {
     Controls c;
     for (int i = 0; i < wildband::kNumParams; ++i) c.p[i] = wildband::paramDefaults[i];
-    c.strum = Controls::kPlayedStrum; c.stereo = Controls::kPlayedStereo; c.strikeResponse = Controls::kPlayedStrikeResponse; c.dissolve = Controls::kPlayedDissolve;
+    c.strum = Controls::kPlayedStrum; c.stereo = Controls::kPlayedStereo; c.strikeResponse = Controls::kPlayedStrikeResponse; wildband::legacy (c, Controls::kPlayedDissolve);
     return c;
 }
 static void press (Controls& c, wildband::LoopAction a) { ++c.la[(size_t) a]; }

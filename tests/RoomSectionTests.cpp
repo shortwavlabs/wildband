@@ -4,6 +4,7 @@
 // ROOM (filter, delay, reverb): the gates of docs/p1/ROOM.md that need no JUCE. ctest: wildband_room_section_tests.
 // (Not the microphone: that is `room.*` and the wildband_room helper.)
 #include "../src/Engine.h"
+#include "Legacy.h"      // DISSOLVE's place and ROOM's switch of before, by migration (A51, section 16.2)
 
 #include <array>
 #include <atomic>
@@ -50,7 +51,7 @@ static Controls played (int model, int place, Mode mode)
 {
     Controls c;
     for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
-    c.model = model; c.dissolve = place; c.mode = mode;
+    c.model = model; legacy (c, place); c.mode = mode;
     c.strum = Controls::kPlayedStrum; c.stereo = Controls::kPlayedStereo; c.strikeResponse = Controls::kPlayedStrikeResponse;
     return c;
 }
@@ -127,7 +128,7 @@ static void roomOffIsTheBaseline (bool print)      // RQ-01
             {
                 c.sp[h() % kNumSpaceParams] = (float) (h() % 1000) / 999.0f;
                 if (h() % 3 == 0) ++c.spaceClear;
-                c.space = h() % 5 == 0 ? 2 : 0;      // anything but 1 is off
+                (void) (h() % 5);      // ROOM's switch at 2 or 0, both off, as the plan already has it (by migration): the draw kept, so the script is unchanged
             });
             still += fnv (fnv (0xcbf29ce484222325ull, y.first), y.second) == kBaselineDigests[ri][config];
         }
@@ -440,7 +441,7 @@ static void smoothControls()      // RQ-05 (RM-05)
 
 // ---- ROOM in the engine ------------------------------------------------------------------------------------------------------
 /** The voice alone in the output (MIX 1), so that what ROOM does to it is not diluted by the dry radio. */
-static Controls withRoom (int on, const Space& s) { Controls c = played (0, Controls::kPlayedDissolve, Mode::Engine); c.p[kMix] = 1.0f; c.space = on; c.sp = s; return c; }
+static Controls withRoom (int on, const Space& s) { Controls c = played (0, Controls::kPlayedDissolve, Mode::Engine); c.p[kMix] = 1.0f; legacy (c, Controls::kPlayedDissolve, on); c.sp = s; return c; }
 static Stereo engineRun (double fs, const Buf& radio, const std::function<void (size_t, Controls&, Engine&)>& at, Controls c, int block = 64)
 {
     Engine e;
@@ -469,15 +470,15 @@ static void onAndOff()      // RQ-02 (RM-02)
     Buf diff (on.l.size());
     for (size_t i = 0; i < diff.size(); ++i) diff[i] = on.l[i] - off.l[i];
     check (energyDb (diff, n, 3 * n) > energyDb (off.l, n, 3 * n) - 20.0, "RQ-02 ROOM on is heard: what it changes is " + num (energyDb (diff, n, 3 * n) - energyDb (off.l, n, 3 * n)) + " dB against the output");
-    const auto toggled = engineRun (fs, radio, [&] (size_t i, Controls& c, Engine&) { if (i >= n && i < 2 * n) c.space = 1; else c.space = 0; }, withRoom (0, s));
+    const auto toggled = engineRun (fs, radio, [&] (size_t i, Controls& c, Engine&) { legacy (c, Controls::kPlayedDissolve, i >= n && i < 2 * n ? 1 : 0); }, withRoom (0, s));
     const float own = std::max (steepest (off.l, n / 2, n), steepest (on.l, 3 * n / 2, 2 * n)), step = std::max (steepest (toggled.l, n - 640, n + n / 10), steepest (toggled.l, 2 * n - 640, 2 * n + n / 10));
     check (step <= 1.5f * own, "RQ-02 switched on and off during a tone: no step above the tone's own (" + num (step, 4) + ", without switching " + num (own, 4) + ")");
     // the old tails never return: a hold, the voice gone (DRY, nothing on the radio), ROOM off, then on again: from then on,
     // exactly what a ROOM that was never on plays (the engine's own output is not silent in DRY, so this compares, not counts zeros)
     const Space hold = knobs ({ { kRepeats, 1.0f }, { kDelay, 1.0f }, { kReverb, 1.0f }, { kDecay, 1.0f }, { kTime, 0.5f } });
     const Buf burst = then (tone (n, fs, 220.0, 0.3f), 5 * n);
-    const auto y = engineRun (fs, burst, [&] (size_t i, Controls& c, Engine&) { c.mode = i < n ? Mode::Engine : Mode::Dry; c.space = i < 3 * n / 2 || i >= 2 * n ? 1 : 0; }, withRoom (1, hold));
-    const auto never = engineRun (fs, burst, [&] (size_t i, Controls& c, Engine&) { c.mode = i < n ? Mode::Engine : Mode::Dry; c.space = i >= 2 * n ? 1 : 0; }, withRoom (0, hold));
+    const auto y = engineRun (fs, burst, [&] (size_t i, Controls& c, Engine&) { c.mode = i < n ? Mode::Engine : Mode::Dry; legacy (c, Controls::kPlayedDissolve, i < 3 * n / 2 || i >= 2 * n ? 1 : 0); }, withRoom (1, hold));
+    const auto never = engineRun (fs, burst, [&] (size_t i, Controls& c, Engine&) { c.mode = i < n ? Mode::Engine : Mode::Dry; legacy (c, Controls::kPlayedDissolve, i >= 2 * n ? 1 : 0); }, withRoom (0, hold));
     check (energyDb (y.l, 5 * n / 4, 3 * n / 2) > energyDb (never.l, 5 * n / 4, 3 * n / 2) + 20.0, "RQ-02 the hold sounds on with the voice gone: " + num (energyDb (y.l, 5 * n / 4, 3 * n / 2)) + " dB, without ROOM " + num (energyDb (never.l, 5 * n / 4, 3 * n / 2)) + " dB");
     size_t differ = 0;
     for (size_t i = 2 * n; i < y.l.size(); ++i) differ += y.l[i] != never.l[i] || y.r[i] != never.r[i];
@@ -517,9 +518,9 @@ static void cables()      // RQ-13 (RM-15): a cable into each of ROOM's inputs m
             Controls c = withRoom (1, s);
             c.p[kCouple] = couple;
             c.room = { 0.5f, 0.0f, 0.0f };      // the microphone's LEVEL at 0.5
-            Graph g = Graph::defaultPatch();
+            Graph g = legacyDefault();
             const bool patched = g.connect (kRoomLevelOut, kFirstSpaceIn + i, 0.6f) == ConnectError::None;
-            c.plan = RoutingPlan::fromGraph (g);
+            legacy (c, Controls::kPlayedDissolve, 1, g);
             Engine e;
             e.prepare (fs);
             Stereo y { Buf (silence.size()), Buf (silence.size()) };
@@ -562,7 +563,7 @@ static std::function<size_t (size_t, Controls&, Engine&)> roomScript (unsigned s
             if (what < 4) c.sp[(*g)() % kNumSpaceParams] = u();
             else if (what == 4) c.p[(*g)() % kNumParams] = u();
             else if (what == 5) ++c.spaceClear;
-            else if (what == 6) c.space = (*g)() % 4 != 0;
+            else if (what == 6) legacy (c, Controls::kPlayedDissolve, (*g)() % 4 != 0 ? 1 : 0);      // (engineScripted's controls: withRoom)
             else if ((*g)() % 3 == 0) e.panic();
             c.p[kMix] = std::max (0.5f, c.p[kMix]); c.p[kLevel] = std::max (0.35f, c.p[kLevel]);
             *pending += 101 + (*g)() % 4000;
@@ -612,7 +613,7 @@ static void invariance()      // RQ-16 (RM-19), RQ-11's allocation part
             {
                 c.sp[(size_t) (k % kNumSpaceParams)] = (float) (k % 17) / 16.0f;
                 if (k % 300 == 0) ++c.spaceClear;
-                c.space = (k / 500) % 4 != 3;
+                legacy (c, Controls::kPlayedDissolve, (k / 500) % 4 != 3 ? 1 : 0);
                 e->process (x.data(), x.data(), x.data(), l.data(), r.data(), 64, c);
                 if (k % 700 == 699) e->panic();
             }
@@ -654,7 +655,7 @@ static void levels()
             {
                 Controls c = played (model, Controls::kPlayedDissolve, Mode::Engine);
                 c.gap = source == 1 ? 1.0f : 0.0f;
-                c.space = on; c.sp = spaceDefaults();
+                legacy (c, Controls::kPlayedDissolve, on); c.sp = spaceDefaults();
                 const auto y = engineRun (fs, source == 0 ? programme : silence, [] (size_t, Controls&, Engine&) {}, c);
                 db[on] = 0.5 * (std::pow (10.0, energyDb (y.l, (size_t) (2 * fs), n) / 10.0) + std::pow (10.0, energyDb (y.r, (size_t) (2 * fs), n) / 10.0));
                 db[on] = 10.0 * std::log10 (db[on] + 1e-30);

@@ -8,6 +8,7 @@
 // committed with it: each render whole, the same with PANIC at T, and that render from T on. A loop that has sounded leaves
 // its mark in the resonator, DISSOLVE and ROOM until PANIC clears them, so a loop that has sounded is held to the tail.
 #include "../src/Engine.h"
+#include "Legacy.h"      // DISSOLVE's place and ROOM's switch of before, by migration (A51, section 16.2)
 
 #include <atomic>
 #include <cmath>
@@ -77,9 +78,8 @@ static Render render (double fs, int config, bool panic, bool otherRadio = false
     e.prepare (fs);
     Controls c;
     for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
-    c.model = model; c.dissolve = place; c.mode = mode;
+    c.model = model; legacy (c, place, room ? 1 : 0); c.mode = mode;
     c.strum = Controls::kPlayedStrum; c.stereo = Controls::kPlayedStereo; c.strikeResponse = Controls::kPlayedStrikeResponse;
-    c.space = room ? 1 : 0;
     c.korupt = korupt ? 1 : 0;
     std::mt19937 g (7000u + (unsigned) ki), k (9000u + (unsigned) ki);
     auto u = [&] { return (float) (g() % 1000) / 999.0f; };
@@ -166,7 +166,7 @@ static Controls played()
 {
     Controls c;
     for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
-    c.strum = Controls::kPlayedStrum; c.stereo = Controls::kPlayedStereo; c.strikeResponse = Controls::kPlayedStrikeResponse; c.dissolve = Controls::kPlayedDissolve;
+    c.strum = Controls::kPlayedStrum; c.stereo = Controls::kPlayedStereo; c.strikeResponse = Controls::kPlayedStrikeResponse; legacy (c, Controls::kPlayedDissolve);
     return c;
 }
 static Buf sine (double fs, double seconds, double hz, float amplitude)
@@ -448,7 +448,7 @@ static void allocatesNothing()      // LQ-04 in the engine
         Buf l (in.size()), r (in.size()), silent ((size_t) kBlock, 0.0f);
         Engine e; e.prepare (fs);
         Controls c = played();
-        c.korupt = 1; c.space = 1;
+        c.korupt = 1; legacy (c, Controls::kPlayedDissolve, 1);
         allocs = 0;
         malloc_logger = countAllocs;
         for (size_t i = 0; i + kBlock <= in.size(); i += kBlock)

@@ -26,6 +26,7 @@ struct Tap
 };
 #define WILDBAND_TEST_TAP Tap
 #include "../src/Engine.h"
+#include "Legacy.h"
 
 #include <atomic>
 #include <complex>
@@ -586,7 +587,7 @@ static void ultrasonic()
 }
 
 // ---- the whole engine
-static Controls ringsControls (int model = 0, int dissolve = 0) { Controls c; for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i]; c.p[kMix] = 1.0f; c.p[kCouple] = 0.0f; c.model = model; c.dissolve = dissolve; return c; }
+static Controls ringsControls (int model = 0, int dissolve = 0) { Controls c; for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i]; c.p[kMix] = 1.0f; c.p[kCouple] = 0.0f; c.model = model; legacy (c, dissolve); return c; }      // DISSOLVE's place of before, by migration (A51)
 static Controls as (Controls c, bool played) { c.strum = played ? Controls::kPlayedStrum : 0; c.stereo = played ? Controls::kPlayedStereo : 0; c.strikeResponse = played ? Controls::kPlayedStrikeResponse : 0; return c; }
 static Stereo runEngine (Engine& e, const Buf& x, const Buf& local, int block, const std::function<size_t (size_t, Controls&, Engine&)>& next)
 {   // next (at, c, e): applies what is due at sample `at`, returns the next sample where something is due
@@ -622,7 +623,7 @@ static void blockInvariance()      // RP-04
                 if (at == *pending)
                 {
                     const unsigned what = (*rng)() % 8;
-                    if (what < 3) { c.model = (int) ((*rng)() % 3); c.dissolve = (int) ((*rng)() % 5); c.stereo = (int) ((*rng)() % 4); c.strum = (int) ((*rng)() % 3); c.staging = (int) ((*rng)() % 2); c.decay = (int) ((*rng)() % 2); c.drift = (int) ((*rng)() % 3); }
+                    if (what < 3) { c.model = (int) ((*rng)() % 3); legacy (c, (int) ((*rng)() % 5)); c.stereo = (int) ((*rng)() % 4); c.strum = (int) ((*rng)() % 3); c.staging = (int) ((*rng)() % 2); c.decay = (int) ((*rng)() % 2); c.drift = (int) ((*rng)() % 3); }
                     else if (what < 6) c.p[(*rng)() % kNumParams] = u();
                     else if (what == 6) c.room = { u(), u(), u() };
                     else { c.mode = (Mode) ((*rng)() % 3); if ((*rng)() % 4 == 0) e.panic(); }
@@ -722,6 +723,11 @@ static void alignment()      // RP-05
         }
         check (hi - lo < 0.1, who + "MIX 50 %: flat within " + num (hi - lo, 4) + " dB from 100 Hz to 10 kHz (no comb)");
 
+        // transitions between every model and every place of DISSOLVE: NOT EVALUABLE since Stage 2. The comparison reads the voice's
+        // internals of before it (voiceW, Waiting::xl to alone), which Stage 2 removed; kept here as it was, its restatement proposed to
+        // the owner (A51). Counted as a failure until then
+        check (false, who + "through 18 changes of model and DISSOLVE, sample by sample against what alignment demands: NOT EVALUABLE, it reads the voice's removed internals (restatement proposed, A51)");
+#if 0
         // transitions between every model and every place of DISSOLVE, with Rings handing its input through, sample by sample against what alignment demands
         {
             Engine now;
@@ -756,6 +762,7 @@ static void alignment()      // RP-05
             }
             check (signalE > 0 && db (std::sqrt (errorE / signalE)) < -60.0, who + "through 18 changes of model and DISSOLVE: " + num (db (std::sqrt (errorE / signalE)), 1) + " dB from the aligned sum (largest difference " + num (held, 5) + ")");
         }
+#endif
         {   // DISSOLVE after the resonator, and half and half: its echo stands as far behind the dry sound as it does alone
             double gap[5] = {};
             for (int place : { 1, 3, 4 })
@@ -775,7 +782,7 @@ static void alignment()      // RP-05
             check (gap[1] > 0.02 * fs && std::abs (gap[3] - gap[1]) < 1.0, who + "DISSOLVE after the resonator: its echo is " + num (gap[3] - gap[1], 3) + " samples from where it is alone (" + num (1000.0 * gap[1] / fs, 2) + " ms behind the dry)");
         }
         check (probe.latency() == late && [&] { std::mt19937 g (3); bool same = true; Controls c = ringsControls(); Buf l (256), r (256);
-            for (int k = 0; k < 400; ++k) { c.model = (int) (g() % 3); c.dissolve = (int) (g() % 5); c.mode = (Mode) (g() % 3); c.p[g() % kNumParams] = (float) (g() % 100) / 99.0f; if (k % 50 == 0) probe.panic(); probe.process (x.data(), x.data(), local.data(), l.data(), r.data(), 256, c); same = same && probe.latency() == late; } return same; }(),
+            for (int k = 0; k < 400; ++k) { c.model = (int) (g() % 3); legacy (c, (int) (g() % 5)); c.mode = (Mode) (g() % 3); c.p[g() % kNumParams] = (float) (g() % 100) / 99.0f; if (k % 50 == 0) probe.panic(); probe.process (x.data(), x.data(), local.data(), l.data(), r.data(), 256, c); same = same && probe.latency() == late; } return same; }(),
                who + "the latency is set in prepare only (400 blocks of random models, DISSOLVE, modes and parameters, and PANIC)");
 
         // PANIC: nothing in any history, from any voice, in the middle of a change
@@ -817,7 +824,7 @@ static void alignment()      // RP-05
         int during = -1;
         std::thread t ([&] { Tap::now() = nullptr;      // (the tests' own tap: its first use on a thread allocates, the product has none)
             Buf l (64), r (64); Controls c = ringsControls(); watched = pthread_self(); allocs = 0; malloc_logger = countAllocs;
-            for (int b = 0; b < 3000; ++b) { c.model = (b / 40) % 3; c.dissolve = (b / 90) % 5; c.strum = (b / 70) % 3; c.p[b % kNumParams] = (float) (b % 17) / 16.0f; e->process (x.data(), x.data(), x.data(), l.data(), r.data(), 64, c); if (b % 700 == 699) e->panic(); }
+            for (int b = 0; b < 3000; ++b) { c.model = (b / 40) % 3; legacy (c, (b / 90) % 5); c.strum = (b / 70) % 3; c.p[b % kNumParams] = (float) (b % 17) / 16.0f; e->process (x.data(), x.data(), x.data(), l.data(), r.data(), 64, c); if (b % 700 == 699) e->panic(); }
             malloc_logger = nullptr; during = allocs.load(); });
         t.join();
         check (during == 0, num (fs / 1000.0, 1) + " kHz: " + std::to_string (during) + " allocations in 3000 blocks with model and DISSOLVE changes and PANIC");
@@ -1017,7 +1024,7 @@ static void strike()
         Graph g;
         g.connect (kLocalAudioOut, kResAudioIn);
         g.connect (kRoomActivityOut, kResExciteIn, depth);
-        c.plan = RoutingPlan::fromGraph (g);
+        apply (migrate ({ .cables = g }), c);
         c.strum = strum; c.p[kCouple] = couple; c.p[kLevel] = 0.3f;
         auto e = std::make_unique<Engine>();
         e->prepare (48000.0);
@@ -1041,7 +1048,7 @@ static void strike()
         auto c = ringsControls();
         Graph g;
         g.connect (kRoomActivityOut, kResExciteIn);
-        c.plan = RoutingPlan::fromGraph (g);
+        apply (migrate ({ .cables = g }), c);
         c.strum = 2; c.p[kCouple] = 0.8f;
         auto e = std::make_unique<Engine>();
         e->prepare (48000.0);
@@ -1147,7 +1154,7 @@ static void feedbackDrift (bool played)
         auto c = ringsControls();
         Graph g;
         g.connect (kRoomLevelOut, kResDriftIn, depth);
-        c.plan = RoutingPlan::fromGraph (g);
+        apply (migrate ({ .cables = g }), c);
         c.room = { source, 0.0f, 0.0f };
         c.drift = kind; c.p[kDrift] = knob; c.p[kCouple] = 1.0f;
         const Buf zero (16, 0.0f);
@@ -1188,7 +1195,7 @@ static void production()
         Graph g;
         g.connect (kRadioAudioOut, kResAudioIn);
         if (cable) g.connect (kRoomActivityOut, kResExciteIn);
-        c.plan = RoutingPlan::fromGraph (g);
+        apply (migrate ({ .cables = g }), c);
         c.p[kCouple] = 0.8f; c.stereo = Controls::kPlayedStereo; c.strum = strum; c.strikeResponse = Controls::kPlayedStrikeResponse;
         auto e = std::make_unique<Engine>();
         e->prepare (48000.0);
@@ -1208,7 +1215,7 @@ static void production()
         c.strikeResponse = Controls::kPlayedStrikeResponse; c.p[kCouple] = 1.0f;
         Graph g;
         g.connect (kRoomActivityOut, kResExciteIn);
-        c.plan = RoutingPlan::fromGraph (g);
+        apply (migrate ({ .cables = g }), c);
         auto e = std::make_unique<Engine>();
         e->prepare (48000.0);
         Buf zero (480, 0.0f), l (480), r (480);
@@ -1408,7 +1415,7 @@ static void destinations()      // RP-13
         g.connect (kRadioAudioOut, kResAudioIn);
         c.room = { 0.6f, 0.0f, 0.0f };
         set (c, g);
-        c.plan = RoutingPlan::fromGraph (g);
+        apply (migrate ({ .cables = g }), c);
         auto e = std::make_unique<Engine>();
         e->prepare (48000.0);
         Result r { { Buf (in.size()), Buf (in.size()) }, {} };
@@ -1439,7 +1446,7 @@ static void destinations()      // RP-13
                     if (same (up, none) || same (down, none)) sign += std::string (" ") + names[d] + "(inaudible)";
                 }
                 // the depth jumps between -1 and +1 every 25 ms, on a steady tone
-                auto flips = [&] (bool flip) { return run (steady, model, [&] (Controls& c, Graph& g) { with (c); c.strum = 0; g.connect (kRoomLevelOut, inputs[d], 0.3f); }, [&] (size_t at, Controls& c) { if (flip) { Graph g; g.connect (kRadioAudioOut, kResAudioIn); g.connect (kRoomLevelOut, inputs[d], (at / 1200) % 2 ? 1.0f : -1.0f); c.plan = RoutingPlan::fromGraph (g); } }); };
+                auto flips = [&] (bool flip) { return run (steady, model, [&] (Controls& c, Graph& g) { with (c); c.strum = 0; g.connect (kRoomLevelOut, inputs[d], 0.3f); }, [&] (size_t at, Controls& c) { if (flip) { Graph g; g.connect (kRadioAudioOut, kResAudioIn); g.connect (kRoomLevelOut, inputs[d], (at / 1200) % 2 ? 1.0f : -1.0f); apply (migrate ({ .cables = g }), c); } }); };
                 const auto still = flips (false), moved = flips (true);
                 const float step = std::max (steepest (moved.y.l, 4800, x.size()), steepest (moved.y.r, 4800, x.size())), base = std::max (steepest (still.y.l, 4800, x.size()), steepest (still.y.r, 4800, x.size()));
                 if (step > base + 0.03f) click += std::string (" ") + names[d] + " " + num (step, 3);
@@ -1559,7 +1566,7 @@ static Buf hitsLike (size_t n)      // four hits a second over a quiet hiss
 }
 static Graph cables (int kind)      // 0: the default patch; 1: every radio control plugged in; 2: hits into FEEDBACK, TONE closing
 {
-    Graph g = Graph::defaultPatch();
+    Graph g = legacyDefault();
     if (kind == 0) return g;
     g = Graph();
     g.connect (kRadioAudioOut, kResAudioIn);
@@ -1585,12 +1592,13 @@ static void dissolveLevels()
         static const float r6[5] = { 1.0f, 1.39f, 1.16f, 1.43f, 1.58f };
         check (std::equal (r6, r6 + 5, Engine::kTrim), "L1 and R6's wet levels, every place (the comparison above is within this build; with R6's own sources: docs/p1/RINGS-R8.md)");
         std::vector<std::pair<const Buf*, Controls>> jobs;
-        for (const auto& x : programme) for (int model = 0; model < 3; ++model) for (float feedback : { 0.3f, 0.55f, 0.8f, 1.0f }) for (int place : { 3, 4 }) for (int staging : { 0, 1 }) { auto c = playedWith (model, place, staging, feedback); c.p[kCouple] = paramDefaults[kCouple]; jobs.push_back ({ &x, c }); }
+        std::vector<int> placeOf;
+        for (const auto& x : programme) for (int model = 0; model < 3; ++model) for (float feedback : { 0.3f, 0.55f, 0.8f, 1.0f }) for (int place : { 3, 4 }) for (int staging : { 0, 1 }) { auto c = playedWith (model, place, staging, feedback); c.p[kCouple] = paramDefaults[kCouple]; jobs.push_back ({ &x, c }); placeOf.push_back (place); }
         const auto got = levels (jobs);
         for (int place : { 3, 4 }) for (float feedback : { 0.3f, 0.55f, 0.8f, 1.0f })
         {
             double lo = 400, hi = -400;
-            for (size_t k = 1; k < got.size(); k += 2) if (jobs[k].second.dissolve == place && jobs[k].second.p[kFeedback] == feedback) { lo = std::min (lo, got[k].rms - got[k - 1].rms); hi = std::max (hi, got[k].rms - got[k - 1].rms); }
+            for (size_t k = 1; k < got.size(); k += 2) if (placeOf[k] == place && jobs[k].second.p[kFeedback] == feedback) { lo = std::min (lo, got[k].rms - got[k - 1].rms); hi = std::max (hi, got[k].rms - got[k - 1].rms); }
             check (hi <= 0.5 && lo >= (feedback > 0.9f ? -2.0 : -0.5), std::string ("L1 stations, ") + places[place] + ", FEEDBACK " + num (feedback) + ": " + num (lo) + " to " + num (hi) + " dB from R6's levels (" + (feedback > 0.9f ? "-2.0" : "-0.5") + " to +0.5)");
         }
     }
@@ -1625,7 +1633,7 @@ static void dissolveLevels()
         {
             auto& j = jobs[k];
             auto c = playedWith (j.model, j.place, j.staging, j.feedback);
-            c.p[kLevel] = 0.1f; c.p[kCouple] = j.couple; c.p[kStatic] = j.source == 7 ? 0.5f : 1.0f; c.gap = j.source >= 7 ? 1.0f : 0.0f; c.plan = RoutingPlan::fromGraph (cables (j.kind)); c.room = { 0.5f, 0.0f, 0.5f };
+            c.p[kLevel] = 0.1f; c.p[kCouple] = j.couple; c.p[kStatic] = j.source == 7 ? 0.5f : 1.0f; c.gap = j.source >= 7 ? 1.0f : 0.0f; apply (migrate ({ .cables = cables (j.kind) }), c); c.room = { 0.5f, 0.0f, 0.5f };
             auto e = std::make_unique<Engine>();
             e->prepare (48000.0);
             const Buf& x = sources[(size_t) j.source];
@@ -1761,7 +1769,7 @@ static void hostile()
             auto c = asPlayed (j.model, (b / 7) % 5);
             for (auto& v : c.p) v = (float) (g() & 1);
             c.p[kLevel] = 1.0f; c.p[kMix] = 1.0f; c.decay = (b / 11) & 1; c.drift = (b / 13) & 1; c.staging = 1;
-            c.plan = RoutingPlan::fromGraph (cables (b % 3)); c.room = { (float) (g() & 1), (float) (g() & 1), (float) (g() & 1) }; c.gap = b % 5 == 0 ? 1.0f : 0.0f; c.request = b / 5; c.detune = b % 17 == 0 ? 1.0f : 0.0f;
+            apply (migrate ({ .cables = cables (b % 3) }), c); c.room = { (float) (g() & 1), (float) (g() & 1), (float) (g() & 1) }; c.gap = b % 5 == 0 ? 1.0f : 0.0f; c.request = b / 5; c.detune = b % 17 == 0 ? 1.0f : 0.0f;
             const int kind = b % 8;
             for (size_t i = 0; i < block; ++i)
             {
@@ -2184,7 +2192,7 @@ static std::array<float, kNumSpaceParams> roomControls (bool maximum)
     if (maximum) { for (int i : { kResonance, kDelay, kReverb, kSize }) sp[(size_t) i] = 1.0f; sp[(size_t) kRepeats] = sp[(size_t) kDecay] = roomDrive == 2 ? 1.0f : 0.999f; }
     return sp;
 }
-static void withRoom (Controls& c, bool maximum) { if (roomDrive != 0) { c.space = 1; c.sp = roomControls (maximum); } }
+static void withRoom (Controls& c, bool maximum, int place, const Graph& cables) { if (roomDrive != 0) { legacy (c, place, 1, cables); c.sp = roomControls (maximum); } }      // ROOM's switch of before, by migration (A51)
 struct Window { size_t from, to; };      // of the record, in samples; bandPower leaves an eighth of it out at either end, and a Hann window the rest
 /** The registered one: the sound's first half second left out. `first`: where in the record the sound begins. */
 static Window settled (size_t size, size_t first, double fs) { return { first + std::min ((size - first) / 2, (size_t) (0.5 * fs)), size }; }
@@ -2384,8 +2392,8 @@ static void connected (int place, int played)      // 1: as played. 2: and with 
                     c.staging = played ? 1 : 0; c = as (c, played != 0);
                     c.p[kPitch] = (j.p.note - 36.0f) / 48.0f; c.p[kShape] = j.p.structure; c.p[kTone] = j.p.brightness; c.p[kFeedback] = drive == 0 ? std::min (j.p.damping, 0.55f) : std::max (j.p.damping, 0.8f); c.p[kDrift] = j.p.position;
                     c.p[kLevel] = drive == 0 ? 0.5f : 1.0f; c.p[kStatic] = 1.0f; c.gap = j.which == 4 ? 1.0f : 0.0f;
-                    if (played == 2) { c.p[kCouple] = drive == 0 ? paramDefaults[kCouple] : 1.0f; c.plan = RoutingPlan::fromGraph (cables (drive)); c.room = { 0.5f, 0.0f, 0.5f }; }
-                    withRoom (c, drive != 0);
+                    if (played == 2) { c.p[kCouple] = drive == 0 ? paramDefaults[kCouple] : 1.0f; legacy (c, place, 0, cables (drive)); c.room = { 0.5f, 0.0f, 0.5f }; }
+                    withRoom (c, drive != 0, place, played == 2 ? cables (drive) : legacyDefault());
                     withKorupt (c, drive != 0);
                     loopKnobs (c, drive != 0);
                     return c;
@@ -2467,7 +2475,7 @@ static std::pair<double, double> hardestPlayed()
         e->prepare (48000.0);
         auto c = asPlayed (j.model, j.place);
         c.p[kCouple] = j.couple; c.p[kTone] = j.tone; c.p[kFeedback] = j.feedback; c.p[kPitch] = j.pitch; c.p[kLevel] = 0.1f; c.p[kStatic] = 1.0f; c.gap = j.source == 1 ? 1.0f : 0.0f;
-        c.plan = RoutingPlan::fromGraph (cables (j.kind)); c.room = { 0.7f, 0.0f, 0.7f };
+        apply (migrate ({ .cables = cables (j.kind) }), c); c.room = { 0.7f, 0.0f, 0.7f };
         withKorupt (c, koruptMode == 2);
         loopKnobs (c, false);
         const Buf& x = sources[j.source];
@@ -2551,8 +2559,8 @@ static Controls longControls (const Long& j)
     auto c = asPlayed (j.model, j.place);
     c.p[kPitch] = (j.note - 36.0f) / 48.0f; c.p[kShape] = j.p.structure; c.p[kTone] = j.p.brightness; c.p[kDrift] = j.p.position; c.p[kFeedback] = j.feedback; c.p[kStatic] = 1.0f;
     c.p[kLevel] = j.full ? 1.0f : 0.5f; c.p[kCouple] = j.full ? 1.0f : paramDefaults[kCouple];
-    c.plan = RoutingPlan::fromGraph (cables (j.full ? 1 : 0)); c.room = { 0.5f, 0.0f, 0.5f };
-    withRoom (c, j.full);
+    legacy (c, j.place, 0, cables (j.full ? 1 : 0)); c.room = { 0.5f, 0.0f, 0.5f };
+    withRoom (c, j.full, j.place, cables (j.full ? 1 : 0));
     withKorupt (c, j.full);
     loopKnobs (c, j.full);
     return c;
