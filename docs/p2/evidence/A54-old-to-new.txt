@@ -238,3 +238,114 @@ FNV-1a digests are in section 2.
   rt01-9-48000.f32         exact (288000 frames)
   rt01-9-96000.f32         exact (576000 frames)
   summary: 21 change in sound, 45 exact, 24 rounding-level (90 compared)
+
+6. Additions and a correction (2026-12-08, after 9538d7d; sections 1 to 5 stand as committed)
+----------------------------------------------------------------------------------------------
+6.1 The digests section 2 promised. The dump prints digests only for the 54 renders it compares twice; the 36 RT-01
+    renders are compared with the oracle and their digests were not printed. Every render's FNV-1a digest (A51's
+    `digest(l, r)`), from `wildband_routing_tests --digests docs/p2/evidence/renders/a54-old-to-new`, exit 0:
+    dissolve-1-44100.f32 be2123481279aa0a 176400
+    dissolve-1-48000.f32 b538cac5d5e63904 192000
+    dissolve-1-96000.f32 f60a52e7a5a5ac48 384000
+    dissolve-2-44100.f32 200e5c212609b981 176400
+    dissolve-2-48000.f32 93b4f87ee328008e 192000
+    dissolve-2-96000.f32 cab93d4d638ffb61 384000
+    dissolve-3-44100.f32 6c0e76fad15ee6bf 176400
+    dissolve-3-48000.f32 163486521ac7d06d 192000
+    dissolve-3-96000.f32 55b68588880691df 384000
+    dissolve-4-44100.f32 5303525f95d1cd33 176400
+    dissolve-4-48000.f32 75a67b9d67e4683e 192000
+    dissolve-4-96000.f32 00c29fd9ce13fa79 384000
+    dp-1-44100.f32 4b73d0cedd8bef89 176400
+    dp-1-48000.f32 8f2d66a828a2c121 192000
+    dp-1-96000.f32 536531aea60c5ba5 384000
+    dp-10-44100.f32 dbad37d6ccdc78b0 176400
+    dp-10-48000.f32 ccb04fca0d017074 192000
+    dp-10-96000.f32 ec598b9a10d23a7a 384000
+    dp-11-44100.f32 76a1bdcbc8d026e5 176400
+    dp-11-48000.f32 e97b5f4adc4da987 192000
+    dp-11-96000.f32 3046b19707742840 384000
+    dp-12-44100.f32 aa59972b19720061 176400
+    dp-12-48000.f32 1b0595ddd6a35dfd 192000
+    dp-12-96000.f32 1bb2e517cd08cde9 384000
+    dp-13-44100.f32 8ff2ec847fa8b11d 176400
+    dp-13-48000.f32 a32b1477a00bcb17 192000
+    dp-13-96000.f32 8b677608ee51eef3 384000
+    dp-14-44100.f32 5f913c98cffd6f66 176400
+    dp-14-48000.f32 4f23d0fa0a31cca8 192000
+    dp-14-96000.f32 b85f28c81336e60c 384000
+    dp-2-44100.f32 8bfe7ebc70adc51c 176400
+    dp-2-48000.f32 3d88142f9abf17d4 192000
+    dp-2-96000.f32 b3e7062d43eb2b0e 384000
+    dp-3-44100.f32 d74f5ceaf6db9575 176400
+    dp-3-48000.f32 fe78212d979e0439 192000
+    dp-3-96000.f32 bf31b350daa4e8a9 384000
+    dp-4-44100.f32 9e5376719c4e22ab 176400
+    dp-4-48000.f32 b6616321979a6b1f 192000
+    dp-4-96000.f32 54abc1cd10ca9153 384000
+    dp-5-44100.f32 5de997d6426e9f02 176400
+    dp-5-48000.f32 ec54f2a665ccfd10 192000
+    dp-5-96000.f32 49404abac9371a96 384000
+    dp-6-44100.f32 966294fa68cc5185 176400
+    dp-6-48000.f32 7ff5acc03ec5d0c1 192000
+    dp-6-96000.f32 ebb77a7973c933e8 384000
+    dp-7-44100.f32 4e787f14a991ba9c 176400
+    dp-7-48000.f32 7ef00527bd4ea13c 192000
+    dp-7-96000.f32 c52bad2e1aab7cfe 384000
+    dp-8-44100.f32 7c2e39c605faa72f 176400
+    dp-8-48000.f32 25fd82934f9beee1 192000
+    dp-8-96000.f32 d2a669022d74d741 384000
+    dp-9-44100.f32 ee07353897f75f5f 176400
+    dp-9-48000.f32 8179cf911b0eb01a 192000
+    dp-9-96000.f32 f4128c536ef8c9ee 384000
+    rt01-0-44100.f32 ee424d6cc8dc73b7 264600
+    rt01-0-48000.f32 8641860fb9076048 288000
+    rt01-0-96000.f32 6b514dd421c3e39b 576000
+    rt01-1-44100.f32 2f1ec3d155c11369 264600
+    rt01-1-48000.f32 4fdac52ad494b9bd 288000
+    rt01-1-96000.f32 9481d298bb2e2d4e 576000
+    rt01-10-44100.f32 7fc8400e6c609da1 264600
+    rt01-10-48000.f32 8f50fcd9eda7678b 288000
+    rt01-10-96000.f32 0b81cd5abf4d27d7 576000
+    rt01-11-44100.f32 ac3b04300dbb3ad2 264600
+    rt01-11-48000.f32 2d1f524a7f6919ed 288000
+    rt01-11-96000.f32 38e37b16ca64a20e 576000
+    rt01-2-44100.f32 358b36b1f05f5760 264600
+    rt01-2-48000.f32 8c04b7c2ceb3bd39 288000
+    rt01-2-96000.f32 63c6e1319cd5b165 576000
+    rt01-3-44100.f32 936298f2f378b07b 264600
+    rt01-3-48000.f32 3be4930b45d15888 288000
+    rt01-3-96000.f32 24e8ffb4bbc868b8 576000
+    rt01-4-44100.f32 98727a67ed103948 264600
+    rt01-4-48000.f32 9e1326eb7e6d2d85 288000
+    rt01-4-96000.f32 68c26b5505d5a0f3 576000
+    rt01-5-44100.f32 e27daf61c1f44fa7 264600
+    rt01-5-48000.f32 3b33f2a1b90a530b 288000
+    rt01-5-96000.f32 62c22acb7b2341ee 576000
+    rt01-6-44100.f32 bae1b560582af336 264600
+    rt01-6-48000.f32 7382f6c94a04d525 288000
+    rt01-6-96000.f32 bb0d63011fd16d0d 576000
+    rt01-7-44100.f32 a5fe01b69bd193c1 264600
+    rt01-7-48000.f32 c81030850ac9e797 288000
+    rt01-7-96000.f32 1bd85ab84a8049b0 576000
+    rt01-8-44100.f32 abd663448fe45465 264600
+    rt01-8-48000.f32 71babffd62f28852 288000
+    rt01-8-96000.f32 68b47fe4b7e37205 576000
+    rt01-9-44100.f32 6667a576b0885e60 264600
+    rt01-9-48000.f32 2cd56847ea293b0a 288000
+    rt01-9-96000.f32 521e2add52eab32e 576000
+
+6.2 The cause in section 4, confirmed from the diff rather than from `git log -L`: `git show 3f4571c -- src/Engine.h`
+    removes `put (kKoruptMixedOut, t * koruptY, t * koruptY)` (t, A31's trim) and writes MIXED as
+    `il + e * (y - il)`, untrimmed. A31's failing lines agree: 192000 samples, which is 96000 frames times two sides,
+    so exactly one of the four outputs, MIXED, is not the trim times the untrimmed one.
+
+6.3 Correction. Section 4 says "How mixed_out should be staged now that it also feeds the voice is the owner's, not
+    changed here", as if undecided. It was decided: Q5, approved as recommended with Q1 to Q10 (A50;
+    EXPLICIT-PATCHING.md §8): "the accepted sound is kept, and A31's -18 dB trim then comes from a mixer LEVEL". RT-35
+    and RT-18 (d) restate MIXED without A31's trim. So dp-3, dp-7 and dp-8 louder by about 17 dB is Q5 as approved,
+    not a defect of step 2b. What remains open, and is the owner's (a re-baseline is R3):
+    - whether the migration of a legacy patch that cables MIXED out of the voice should set the mixer LEVEL that Q5
+      names, so that dp-3 and dp-8 (MIXED straight into a mixer input) keep their A51 level. It would not restore
+      dp-4 (MIXED into RINGS) or dp-7 exactly (through SPACE);
+    - A31's four failing lines, which still assert the trimmed MIXED, and which RT-18 (d)'s restatement would revise.
