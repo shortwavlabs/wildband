@@ -280,6 +280,7 @@ No paid service and nothing installed. **Stopping points:**
 | A53 | A52, §16.5 (UI-11), §16.2; RP-12's editor lines, PU-03, PU-04, UI-09, UI-10; [EXPLICIT-PATCHING.md](EXPLICIT-PATCHING.md) §3, §9.5 (step 2c's design, 2026-12-08; registered before its tests) | **§16.6.** UI-11 (g) decided: DISSOLVE's place becomes DISSOLVE A's and B's on/bypass, ROOM's switch the on/bypass of its three processors; both IN VOICE switches go. One edit path: every gesture edits the patch the engine plays and holds it explicit. Cables are keyed by both ends. CLEAR, NEW and "WILDBAND" are commands. The shells' checks worded around the removed controls are restated or withdrawn as listed there, before the tests change. |
 | A54 | A52, A53, §16.3, §16.5, §16.6; RT-10, RT-32, RT-41, RT-42 (the RT-41 checkpoint, 2026-12-08; registered before the renders) | **§16.7.** What each old-to-new render is compared against, and how Q11's investigation is run. Found first: sealed standalones keep `explicitPatch` (a `PropertiesFile`, and the same default profile), so RT-42 (b) and the `off|` gap are reachable in the standalone. Notes correct §16.5 and EXPLICIT-PATCHING.md §9.3; the originals stand. |
 | A55 | A52 (RT-10, PU-08), A53 (§16.6, the shells' checks), A54 (the owner's window, 2026-12-08; registered before the corrections) | **§16.8.** The window checks' first run after Stage 2, recorded, and their corrections registered before they are made. Three stale readings are corrected, each line asserting what it asserted: DepthCheck's aiming, the processor's patch read as played, ROOM's switch read from the patch. Two SettingsCheck lines are restated under A52's RT-10 (B) and its decision to write `explicitPatch` always. |
+| A56 | A31, A52 (the `off\|` fingerprint), A54, A55, §16.2, §16.3; RT-02, RT-03, RT-08, Q5, D2, D4, D7, A47 (the owner's decisions after A55, 2026-12-08; registered before any assertion changes) | **§16.9.** Step 2d: the `off\|` gap accepted as a documented limitation; Q5's staging kept, with no migrated LEVEL and compensated versions as new fixtures; A31's four lines revised narrowly to the Q5 output contract (R3, the owner's); the disposition matrix of A54's 62 lines; RT-02's, RT-03's and RT-08's setups restated in explicit terms; UI-12, the development controls; D7's causes and the listening pack; D2, D4, and A47's re-registration plan. |
 
 ## 12. The routing's semantics after the owner's audition of `4c68d34` (2026-12-07; registered before the code, A42)
 
@@ -890,3 +891,107 @@ The first run's failures stay recorded. The corrected checks run again in the sa
 
 **Result (A55):** on 7935820 every window check passes, from a clean tree, in one run: EditorCheck 31/0, DepthCheck 33/0, SettingsCheck 118/0 and RT-41 with p2-routing-3's standalone 3/0 ([A55-window.txt](evidence/A55-window.txt) §4). The first run's 28 failures and the second's one stay recorded (§1 to §3).
 
+
+### 16.9 Step 2d: the owner's decisions and the integrated qualification (2026-12-08; registered before any assertion changes, A56)
+
+The owner accepted A55's results and UI-05's restatement. Their decisions are recorded here before anything is changed. Nothing here applies retroactively to an earlier candidate.
+
+#### The `off|` gap: a documented limitation
+
+**The owner's words:** "Accept the documented limitation. Keep off| entries out of the fingerprint." "Prioritize preservation of the explicit patch when an older standalone re-saves settings without recognizing the newer architecture." "Do not introduce speculative heuristics, modify sealed builds or spend further development time trying to solve this historical compatibility ambiguity."
+- **Unchanged:** the fingerprint (A52, RT-42).
+- **Documented** in EXPLICIT-PATCHING.md §9.3, standalone and plug-in apart.
+- **Q11's bounded investigation is complete.** It is accepted as evidence of the limitations measured, not as a guarantee of silence.
+
+#### Q5: KORUPT's MIXED and the mixer's LEVEL
+
+**The owner's words:** "Retain KORUPT's approved untrimmed MIXED output staging." "Do not automatically change users' saved mixer LEVEL parameters during general legacy migration." "No hidden gain compensation, automatic mixing heuristics or new DSP utility modules in this step." "Do not interpret this as musical acceptance of the louder renders."
+- **Migration changes no saved mixer parameter.** This is as built: `migrate` touches no host parameter.
+- **A31's four lines, revised (R3, narrow).** The owner's words: "The four A31 assertions concerning MIXED's former trim can be revised under R3 narrowly to reflect the already approved Q5 output contract." In each of the four configurations (KORUPT in the voice and out of it, VINTAGE and not):
+  - **SQUARE, OSC and SUB:** exactly the trim times their untrimmed render's samples. This is A31, unchanged for them.
+  - **MIXED:** the same samples in both renders, because Q5 gives it no trim.
+  - **The line beside it stands:** "the voice and every other output the same to the bit".
+  - **The trim's own line stands:** −18 dB.
+  - **On record:** the four lines' failing output at `9538d7d` ([A54-failing-lines.txt](evidence/A54-failing-lines.txt)).
+- **The compensated versions** are new fixtures under `tests/fixtures/patches-q5/`, named as the patches they compensate. DP-1 to DP-14, their files and A51's renders are unchanged.
+  - **Where MIXED is the only signal on a mixer channel** (DP-3 and DP-8, channel 2): that channel's LEVEL is set so that its gain is A31's −18 dB below the original's. By §5's law, (x / 0.75)² = 10^(−18/20), so x = 0.26611 where the original is 0.75. This is verified by render against A51's samples, by §16.3's measures.
+  - **Where MIXED feeds a processor** (DP-4 into RINGS; DP-7 into DELAY, then REVERB), downstream attenuation is not assumed to reproduce upstream behaviour. The same LEVEL is rendered and measured against A51's samples. Where it does not come to rounding level, the difference is reported as not compensable without changing KORUPT's output, and no other compensation is attempted.
+  - A compensated channel attenuates everything on it. Each fixture states what else that channel carries.
+
+#### Step 2d: the disposition matrix
+
+[DISPOSITIONS.md](DISPOSITIONS.md) has one row for each of the 62 failing lines of A54's full run. Each row gives:
+- the criterion, and its original requirement;
+- the measured failure, and the cause;
+- the class, one of the owner's six: **obsolete requirement**, **stale harness**, **numerical difference**, **intentional architectural change**, **actual regression**, or **unresolved**;
+- the corrective action, and whether R3 or musical acceptance is needed.
+
+A cause given in `3f4571c`'s message is REPORTED until it is measured at this revision. A row whose cause is not measured is classed **unresolved**.
+
+#### Setup restatements
+
+Each of these lines' assertions keeps its text and what it compares. Only the setup changes, as A55 did. A restated line that still fails is a finding: it is reported in the matrix, and not changed again.
+
+| Line | Why the setup no longer tests the property | Restated setup |
+|---|---|---|
+| RT-02, ROOM's FILTER, DELAY and REVERB | LOCAL is cabled into each of the three, but no cable hears FILTER's or DELAY's output. By RT-33 (A50, D3: a module runs only where a cable hears it), they do not run. | Each of the three outputs is also cabled into a mixer channel, muted. |
+| RT-03, DISSOLVE | In the fan-out setup, LOCAL's cable into RINGS IN replaces DISSOLVE's old normal, so no cable hears DISSOLVE's output, and DISSOLVE does not run. | In the single-cable and fan-out setups alike, DISSOLVE's output is also cabled into a muted channel. The other modules' lines are unchanged. |
+| RT-08a and RT-08b (development) | The graphs are older forms, migrated. In an older form, a cable replaces an input's normal, so "plugged" also changes which modules the voice's chain reaches. The replay (A29) must differ from the change only in what one input reads, but at the four inputs that carried the voice's normals it differs before the handover. | **Explicit graphs.** The base is the explicit patch the harness migrates now, with KORUPT on or off as now. For each input, g0 is the base with every cable into that input removed, g1 is g0 plus RADIO AUDIO into it, and g2 is g0 plus LOCAL into it. "Plugged" is g0 to g1, "pulled" g1 to g0, "moved" g1 to g2, and the second changes are as now.<br>**Unchanged:** the replay, the instant splice, every measure, the bounds (1.1 ×, +0.5 dB) and the 1 dB negative controls.<br>**Added,** as §16.1's RT-08 row registers and the harness has not yet run: DISSOLVE B's IN, REFERENCE's IN, VOICE WET's ENGINE and REFERENCE, and VOICE BLEND's WET. |
+
+#### Proposed, not changed (R3, the owner's)
+
+Each of these stays red, with its evidence and a recommendation in DISPOSITIONS.md:
+- RP-05's transitions (5 lines), whose oracle read VOICE's removed internals;
+- RT-38 (2 lines);
+- RT-24b's clause "MIX OUT unchanged", since §16.2 says RT-24 (b) stands;
+- KI-01's, RQ-01's and LI-01's exactness, where the difference is rounding-level;
+- RT-01 (D7);
+- RT-24f;
+- RD12's clamp on what were VOICE's internal paths.
+
+#### UI-12: the development controls (the owner's list)
+
+These are functional development controls, not production design. They are tested in process in the state check (the plug-in's editor). The standalone's editor gets the same controls; its window check runs in the owner's next window, and until then it is built and not run.
+
+| ID | Requirement and test |
+|---|---|
+| UI-12 | **(a)** The editor shows:<br>• DISSOLVE A's and DISSOLVE B's wet amounts (the patch's `wetA` and `wetB`, 0 to 1);<br>• VOICE WET's LEVEL (`voiceLevel`, 0 to 4, the engine's range, which holds the migrated trims from 1 to 1.58);<br>• REFERENCE's switch (on, or bypassed);<br>• FILTER's, DELAY's and REVERB's switches, each its own.<br>**(b)** Each shows the patch played's value exactly, after every load, command and restore (a migrated 0.5 or 1.39 as such). A restore under the editor writes nothing back, and tells the host nothing.<br>**(c)** Each edit changes only its own setting in the patch played. It holds the patch explicit, tells the host there is something to save, and reaches the engine (the patch mailbox).<br>**(d)** Moving a wet amount or LEVEL leaves the plan's cables unchanged, so no cable fades. The engine glides the value, as it does now.<br>**(e)** ROOM's switch stays a convenience. It shows on when all three are on, off when none is, and mixed otherwise. Pressed when all three are on, it bypasses all three; otherwise it turns all three on. The three switches act independently of it.<br>**(f)** MODE (ENGINE, DRY, REFERENCE) is labelled as VOICE's. It acts on VOICE WET and VOICE BLEND only, not on the whole instrument.<br>**(g)** No host parameter, parameter ID or MIDI target is added or changed: still 42 parameters, the same IDs. |
+
+#### D7: the changes in sound, by cause, and the listening pack
+
+- **The 21 changes in sound** (A54-old-to-new.txt) are grouped by root cause, not by rate or fixture.
+  - Where an experiment is cheap, it confirms the cause: for example, a trim or a configuration applied on the test's side that brings the residual to rounding level.
+  - Each group is labelled measured or inferred.
+  - RD12's clamp events are counted for each render.
+- **The listening pack:** representative, musically meaningful differences, each pair A51's render and this one:
+  - DISSOLVE's configurations and their switching;
+  - ROOM;
+  - KORUPT's gain staging;
+  - the Q5 compensated versions;
+  - any remaining difference from the accepted voice.
+
+  **Level matching:** by RMS over the render, not by least-squares gain. Where gain itself is the subject, each pair is also given at its original level. The WAV files stay local and ignored. Their sha256 and the gains applied are committed.
+- **Unchanged:** RT-01's oracle.
+
+#### D2, D4, A47 and RT-13
+
+- **D2 (KORUPT's staging):** for DP-3, DP-4, DP-7 and DP-8, renders of the three stagings the owner named:
+  - the normalled voice staging: KORUPT in "WILDBAND"'s voice, untrimmed then as now;
+  - the patch-output staging: A51's samples, with A31's trim;
+  - the staging now: untrimmed MIXED, and its compensated version.
+
+  Their levels go in the listening pack.
+- **D4 (LEVEL aligned with the voice):** measured on the test's side at each rate, with no engine change. For LEVEL automated (a ramp, and steps), the master with LEVEL as aligned now, against LEVEL applied `late` samples earlier. Reported: the difference's peak and RMS against the signal's.
+- **A47:** a re-registration plan for H1 to H7 in explicit terms (DISPOSITIONS.md). It touches no held-out signal and adds no harness.
+- **RT-13:** kept for the next sealed candidate.
+
+#### Order
+
+1. This registration.
+2. A54's 62 lines preserved: [A54-failing-lines.txt](evidence/A54-failing-lines.txt).
+3. A31's revision and the setup restatements, each in its own commit, with its run.
+4. The matrix.
+5. Any product regression it finds, fixed test-first.
+6. UI-12, test-first.
+7. The renders: D7's groups, the Q5 versions, D2, D4 and the pack.
+8. A47's plan, the documents, the draft PR, and the readiness report.

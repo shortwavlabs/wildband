@@ -257,6 +257,11 @@ The owner's words: "Stage 1 accepted. Proceed with the revised Stage 2 architect
 
 **Known limits:**
 - The fingerprint ignores `off|` entries. A build that kept `explicitPatch` and only reconnected a normal would therefore not be detected, and the explicit patch would be restored over that change. This is hypothetical for the tested builds, none of which keeps the attribute. The engine's test of this case simulates such a build. *(Corrected by A54, [ROUTING.md](ROUTING.md) §16.7: the sealed standalones keep `explicitPatch`, so with p2-routing-3's standalone, the one that knows `off|`, this case is reachable. Reported to the owner.)*
+  - **The owner's decision (2026-12-08, A56; [ROUTING.md](ROUTING.md) §16.9):** accepted as a documented limitation. `off|` entries stay out of the fingerprint, so that the explicit patch survives when an older standalone merely re-saves. No heuristic is added, no sealed build is changed, and no further work goes into it.
+  - **In the standalone:** the sealed standalones share this build's settings file (profile `integration`) and keep keys they do not know, `explicitPatch` among them. In p2-routing-3's standalone, the one sealed build that writes `off|`, an edit that only reconnects or disconnects a normal changes nothing but `off|` entries. When this build reopens the file, it restores the explicit patch, and that edit is ignored. Any other edit there (a cable, a depth, one of the four switches) changes the fingerprint, and that build's older form is restored, as RT-42 (b) requires.
+  - **In the plug-in:** no sealed plug-in keeps `explicitPatch`. A state re-saved by an older plug-in has only its older form, which this build restores as it is, its normal edits included. The explicit patch is lost there (above), but no edit is ignored.
+  - **Keep your original current-format project** before opening and re-saving it in an older development build, as above.
+- **Q11's bounded investigation is complete (A56).** The owner accepted it as evidence of the limitations measured above, not as a guarantee that any fallback is silent.
 - ~~Until step 2c, the patch bay shows an explicit patch as its silent form.~~ Resolved by step 2c (A53): the field draws the patch played.
 - The `--snapshot` test aid's depth edits are no longer saved.
 
