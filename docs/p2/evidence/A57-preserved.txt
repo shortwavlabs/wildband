@@ -60,3 +60,10 @@ commented exception in .gitignore; the rest of docs/p2/evidence/renders/ stays i
    (410 .f32 and 95 .wav renders, a56-pack.zip and the packs' 3 READMEs), deleted, not kept anywhere. The A51 to A57
    records keep their results and every sha256; the files they name are gone, and so are the copies 5 counted under
    renders/. From here on no renders are made: the owner tests by hand.
+
+7. The audio in auditions/ (local, ignored): retired at the owner's word (2026-12-08, "Delete the 1.28gb of audio"):
+   667 files, 1,278,308,341 bytes (583 .wav, 84 .m4a), deleted, not kept anywhere. From p1-korupt, p1-korupt-2,
+   p1-korupt-ab, p1-korupt-sub, p1-lab (voice-lab, the P0 listening set, with KORUPT's original reference renders that
+   p1/evidence/korupt-reference-renders.txt lists), p1-loop, p1r-r6, p2-routing, p2-routing-2 and p2-routing-3. None was
+   inside a plug-in or app bundle. Each folder's SHA256SUMS still passes for every file kept (the builds, their notes and
+   reports); its only failures are the deleted audio. The records citing these files keep their findings and sha256.
