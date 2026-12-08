@@ -160,3 +160,21 @@ the error energy against the oracle's signal, in dB, at VOICE WET, VOICE BLEND a
   check read -76.5 dB at 88.2 kHz (A51-BEFORE-ctest.txt). Now its 20 ms linear switch reaches 0, it rests (D3) and starts
   again empty. Whether the old engine restarted it in this sequence is a question for the historical engine (§16.10,
   rt01-10's hypothesis (b)).
+
+7. RP-05's committed check, and the probe's neutrality
+------------------------------------------------------------------------------
+- Run: `wildband_rings_tests --rp05` (RP-05 and RP-07 only), at the commit that adds the check.
+      44.1 kHz  pass  -67.4, -75.3, -75.3 dB   DRY late -67.4, -10.2, -10.2   without wait -44.3, -52.3, -52.3
+      48 kHz    pass  -165.4, -169.1, -168.9   DRY late -165.4, -10.8, -10.8  without wait -57.7, -65.7, -65.7
+      88.2 kHz  FAIL  -58.9, -66.9, -66.9      DRY late -58.9, -16.0, -16.0   without wait -44.8, -52.7, -52.7
+      96 kHz    pass  -65.0, -72.9, -72.9      DRY late -65.0, -16.7, -16.7   without wait -44.9, -52.8, -52.8
+      192 kHz   pass  -61.7, -69.6, -69.6      DRY late -61.7, -22.6, -22.6   without wait -44.9, -52.8, -52.8
+  (VOICE WET, VOICE BLEND and the master; MIX 0.5.) Reported beside them: the model against RINGS' output -64.3,
+  -163.1, -55.9, -61.9, -58.6 dB; the replica -300.0 dB at all five; the master at MIX 1 -67.4, -164.2, -58.9, -65.0,
+  -61.7 dB. "62 checks, 1 failed": the 88.2 kHz line.
+- The probe's neutrality: the full rings suite built without and with WILDBAND_ENGINE_PROBE, diffed. The only lines
+  that differ are RP-05's own (the old "not evaluable" line at five rates, now the check), and timing figures: RP-10's
+  "the end of a decay costs X of noise" (e.g. 0.99 against 0.95; the peaks, not-finite counts and faults identical)
+  and the CPU table "cost of the Rings path alone, ns per device sample". Totals: 568 checks, 5 failed (the five
+  "not evaluable" lines) before; 568 checks, 1 failed (88.2 kHz) after.
+- RP-05 stays red at 88.2 kHz: unresolved (see §6), not qualified.

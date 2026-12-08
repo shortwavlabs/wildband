@@ -263,6 +263,7 @@ add_test(NAME wildband_tests COMMAND wildband_tests)
 # ---- P1-R gates without JUCE (docs/p1/RINGS-PRODUCTION-PLAN.md)
 add_executable(wildband_rings_tests tests/RingsTests.cpp)
 target_compile_options(wildband_rings_tests PRIVATE -Wall -Wextra -fno-access-control)
+target_compile_definitions(wildband_rings_tests PRIVATE WILDBAND_ENGINE_PROBE=1)      # RP-05's control hands VOICE BLEND's DRY one sample late (A57); the probe changes no sample
 target_link_libraries(wildband_rings_tests PRIVATE wildband_rings)
 add_test(NAME wildband_rings_tests COMMAND wildband_rings_tests)
 # ---- ROOM, the filter, delay and reverb section (docs/p1/ROOM.md); not the microphone helper above

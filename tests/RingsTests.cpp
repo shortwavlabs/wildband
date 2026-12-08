@@ -723,46 +723,147 @@ static void alignment()      // RP-05
         }
         check (hi - lo < 0.1, who + "MIX 50 %: flat within " + num (hi - lo, 4) + " dB from 100 Hz to 10 kHz (no comb)");
 
-        // transitions between every model and every place of DISSOLVE: NOT EVALUABLE since Stage 2. The comparison reads the voice's
-        // internals of before it (voiceW, Waiting::xl to alone), which Stage 2 removed; kept here as it was, its restatement proposed to
-        // the owner (A51). Counted as a failure until then
-        check (false, who + "through 18 changes of model and DISSOLVE, sample by sample against what alignment demands: NOT EVALUABLE, it reads the voice's removed internals (restatement proposed, A51)");
-#if 0
-        // transitions between every model and every place of DISSOLVE, with Rings handing its input through, sample by sample against what alignment demands
+        // Transitions between every model and every place of DISSOLVE (RP-05, restated in explicit terms: docs/p2/ROUTING.md,
+        // section 16.10, A57): 18 changes every 60 ms, DISSOLVE at its shortest time, Rings handing its input through, MIX at 0.5
+        // so that DRY is heard. Against an oracle of the test's own, at VOICE WET's and VOICE BLEND's outputs and at the master.
+        // It never reads RINGS' output nor anything after it: RINGS' output is RINGS IN's signal `late` samples earlier, as
+        // before, and each wait is the test's reading of RT-38's rule. From the engine it takes values, not alignment: the
+        // cables, RD10's gate, the alignment's crossfade weight while it moves, and the controls as the engine computes them,
+        // before their wait, which the test delays itself. Controls: 1, the probe hands VOICE BLEND's DRY one sample late; 2, the
+        // test reads the controls without their wait. Each must be detected: at one point, at least -60 dB and 10 dB above the
+        // primary. Reported: the controls read one sample late (the measure's resolution), the master at MIX 1, and how well
+        // Rings hands its input through, by the model and by a replica (a RingsPath of the test's own, fed RINGS IN)
         {
-            Engine now;
-            now.prepare (fs);
             static const int order[][2] = { { 0, 0 }, { 0, 1 }, { 1, 0 }, { 1, 2 }, { 2, 0 }, { 2, 1 }, { 2, 2 }, { 0, 2 }, { 0, 1 }, { 1, 1 }, { 1, 0 }, { 0, 0 }, { 2, 0 }, { 2, 1 }, { 0, 0 }, { 1, 2 }, { 1, 1 }, { 2, 2 } };
-            std::vector<Engine::Waiting> sent (n);
-            std::vector<double> heard (n);      // what the resonator was given at each sample
-            double errorE = 0, signalE = 0, held = 0;
-            size_t from = 0;
-            bool wasRunning = false;
-            for (size_t i = 0; i < n; ++i)
+            std::vector<Controls> step;
+            for (const auto& o : order) { auto c = ringsControls (o[0], o[1]); c.p[kPitch] = 0.9f; step.push_back (c); }
+            const size_t every = (size_t) (fs * 0.06);
+            struct Two { float l = 0.0f, r = 0.0f; };
+            auto clip = [] (float v) { return std::isfinite (v) ? std::min (4.0f, std::max (-4.0f, v)) : 0.0f; };
+            auto transitions = [&] (int control, float mixAt, double& ringsModel, double& replica) -> std::array<double, 3>
             {
-                const auto& o = order[(i / (size_t) (fs * 0.06)) % 18];
-                auto c = ringsControls (o[0], o[1]);
-                c.p[kPitch] = 0.9f;             // DISSOLVE's shortest time, so that there is something in it
-                float l, r;
-                noisy (now.rings);
-                now.process (&x[i], &x[i], &local[i], &l, &r, 1, c);
-                if (now.ringsRunning && ! wasRunning) from = i;
-                wasRunning = now.ringsRunning;
-                const auto& w = sent[i] = now.waiting[(size_t) ((now.waitAt + late - 1) % late)];
-                const double w2 = now.voiceW[2];
-                heard[i] = now.ringsRunning ? 0.5 * ((w.xl + w2 * (w.dl - w.xl)) + (w.xr + w2 * (w.dr - w.xr))) * now.ringsP.drive : 0.0;
-                if (i < (size_t) late) continue;
-                const size_t j = i - (size_t) late;
-                const auto& f = sent[j];
-                const double rings = now.ringsRunning && j >= from ? heard[j] : 0.0, level = 2.0 * f.level * f.level;
-                const double expect = Engine::kCeiling * std::tanh (level * f.mix * f.trim * ((1.0 - f.alone) * 0.5 * rings + f.alone * f.dl) / Engine::kCeiling);
-                errorE += (l - expect) * (l - expect);
-                signalE += expect * expect;
-                held = std::max (held, std::abs (l - expect));
-            }
-            check (signalE > 0 && db (std::sqrt (errorE / signalE)) < -60.0, who + "through 18 changes of model and DISSOLVE: " + num (db (std::sqrt (errorE / signalE)), 1) + " dB from the aligned sum (largest difference " + num (held, 5) + ")");
+                Engine e;
+                e.prepare (fs);
+                const size_t L = (size_t) e.latency(), extra = control == 3 ? 1 : 0;
+                RingsPath twin;
+                twin.prepare (fs);
+                if (control == 1) e.replace = [held = Two {}] (int input, float& l, float& r) mutable { if (input == kResAudioIn) { std::swap (l, held.l); std::swap (r, held.r); } };
+                std::vector<Engine::Waiting> fresh (n);
+                std::vector<float> given (n, 0.0f);                 // what the resonator was given: RINGS IN's signal, mono, times its drive
+                std::vector<std::vector<Two>> line (kNumAligned, std::vector<Two> (n));
+                double err[3] = {}, sig[3] = {}, rErr = 0, rSig = 0, tErr = 0;
+                size_t from = 0;
+                bool was = false, first = true, after[kNumNodes] = {};
+                std::string unknown;      // what the oracle does not model, the first time it is met
+                RoutingPlan seen {};
+                for (size_t i = 0; i < n; ++i)
+                {
+                    float ml, mr;
+                    noisy (e.rings);
+                    auto c = step[(i / every) % 18];
+                    c.p[kMix] = mixAt;
+                    e.process (&x[i], &x[i], &local[i], &ml, &mr, 1, c);
+                    fresh[i] = e.waiting[(size_t) (((int) e.waitAt + (int) L - 1) % (int) L)];      // this sample's controls, before their wait
+                    if (first || std::memcmp (seen.source, e.live.source, sizeof (seen.source)) != 0)
+                    {   // RT-38, read by the test: the steps the resonator's answer reaches, and those after them
+                        first = false; seen = e.live;
+                        std::fill (after, after + kNumNodes, false);
+                        after[kNodeRings] = after[kNodeVoiceWet] = after[kNodeVoice] = true;
+                        for (bool more = true; more;)
+                        {
+                            more = false;
+                            for (int k = 0; k < kNumInputs; ++k)
+                                for (int q = 0; q < kMaxFanIn && seen.source[k][q] >= 0; ++q)
+                                    if (const int to = ports[kFirstInput + k].node; ! after[to] && after[ports[seen.source[k][q]].node]) after[to] = more = true;
+                        }
+                    }
+                    Two rings, dissolveB, vw, room[3], vb, mix;
+                    auto out = [&] (int port) -> Two
+                    {
+                        switch (port)
+                        {
+                            case kRingsAudioOut:     return rings;
+                            case kDissolveBAudioOut: return dissolveB;
+                            case kVoiceWetAudioOut:  return vw;
+                            case kFilterAudioOut:    return room[0];
+                            case kDelayAudioOut:     return room[1];
+                            case kReverbAudioOut:    return room[2];
+                            case kResAudioOut:       return vb;
+                            case kMixerMixOut:       return mix;
+                            default:                 if (after[ports[port].node] && unknown.empty()) unknown = std::string (ports[port].id) + " (after the resonator) at sample " + std::to_string (i); return { e.output (port, 0), e.output (port, 1) };
+                        }
+                    };
+                    auto in = [&] (int input) -> Two      // its cables, each held to 4, summed, times RD10's gate
+                    {
+                        const int k = input - kFirstInput;
+                        Two s;
+                        for (int q = 0; q < kMaxFanIn && e.live.source[k][q] >= 0; ++q) { const Two v = out (e.live.source[k][q]); s.l += clip (v.l); s.r += clip (v.r); }
+                        return { s.l * e.gate[k], s.r * e.gate[k] };
+                    };
+                    auto aligned = [&] (int a, Two v) -> Two      // `late` samples earlier if it waits, by the test's rule
+                    {
+                        line[(size_t) a][i] = v;
+                        const int k = kAligned[a] - kFirstInput;
+                        bool waits = e.live.source[k][0] >= 0;
+                        for (int q = 0; q < kMaxFanIn && e.live.source[k][q] >= 0; ++q) waits = waits && ! after[ports[e.live.source[k][q]].node];
+                        const float w = e.alignW[a] > 0.0f && e.alignW[a] < 1.0f ? e.alignW[a] : waits ? 1.0f : 0.0f;
+                        const Two d = i >= L ? line[(size_t) a][i - L] : Two {};
+                        return w == 1.0f ? d : w == 0.0f ? v : Two { (1.0f - w) * v.l + w * d.l, (1.0f - w) * v.r + w * d.r };
+                    };
+                    // RINGS, handing its input through: what it was given `late` samples earlier, from its start
+                    const Two ri = in (kRingsAudioIn);
+                    given[i] = e.ringsRunning ? 0.5f * (ri.l + ri.r) * e.ringsP.drive : 0.0f;
+                    if (e.ringsRunning && ! was) from = i;
+                    if (! e.ringsRunning && was) twin.reset();      // the replica rests where the engine's does
+                    float tl = 0.0f, tr = 0.0f;
+                    if (e.ringsRunning) { noisy (twin); twin.process (0.5f * (ri.l + ri.r), tl, tr, e.ringsP); }
+                    tErr += (double) (0.5f * tl - e.output (kRingsAudioOut, 0)) * (0.5f * tl - e.output (kRingsAudioOut, 0));
+                    was = e.ringsRunning;
+                    const float ro = e.ringsRunning && i >= L && i - L >= from ? 0.5f * given[i - L] : 0.0f;
+                    rings = { ro, ro };
+                    rErr += (double) (ro - e.output (kRingsAudioOut, 0)) * (ro - e.output (kRingsAudioOut, 0)); rSig += (double) ro * ro;
+                    if (e.bRuns && unknown.empty()) unknown = "DISSOLVE B running at sample " + std::to_string (i);      // bypassed throughout: its output is its input
+                    dissolveB = e.hears[kNodeDissolveB] ? in (kDissolveBAudioIn) : Two {};
+                    const bool known = i >= L + extra;
+                    const auto& wt = control == 2 ? fresh[i] : known ? fresh[i - L - extra] : e.now;      // (the first `late` samples are not compared)
+                    const Two en = aligned (0, in (kVoiceWetEngineIn)), re = aligned (1, in (kVoiceWetReferenceIn));
+                    if (e.hears[kNodeVoiceWet]) vw = { wt.engine * (wt.trim * en.l) + wt.reference * re.l, wt.engine * (wt.trim * en.r) + wt.reference * re.r };
+                    for (int k = 0; k < 3; ++k)      // ROOM's three, bypassed throughout (ROOM off): each its input where heard
+                    {
+                        if (e.roomRuns[k] && unknown.empty()) unknown = "ROOM running at sample " + std::to_string (i);
+                        if (e.hears[kNodeFilter + k]) room[k] = in (kFilterAudioIn + k);
+                    }
+                    const Two dry = aligned (2, in (kResAudioIn)), wet = aligned (3, in (kVoiceBlendWetIn));
+                    if (e.hears[kNodeVoice]) vb = { wt.dry * dry.l + (1.0f - wt.dry) * (1.0f - wt.mix) * dry.l + wt.mix * wet.l, wt.dry * dry.r + (1.0f - wt.dry) * (1.0f - wt.mix) * dry.r + wt.mix * wet.r };
+                    for (int ch = 1; ch < kNumChannels; ++ch) if (e.live.source[kMixerIn1 + ch - kFirstInput][0] >= 0 && unknown.empty()) unknown = "mixer channel " + std::to_string (ch + 1) + " cabled";
+                    mix = aligned (kFirstMixerAligned, in (kMixerIn1));      // one channel at its defaults passes it bit for bit (MX-01)
+                    const Two m = in (kMasterAudioIn);
+                    const float level = 2.0f * wt.level * wt.level;
+                    const Two master { Engine::kCeiling * std::tanh (level * m.l / Engine::kCeiling), Engine::kCeiling * std::tanh (level * m.r / Engine::kCeiling) };
+                    if (! known) continue;
+                    auto add = [&] (int k, Two want, float l, float r) { err[k] += (double) (l - want.l) * (l - want.l) + (double) (r - want.r) * (r - want.r); sig[k] += (double) want.l * want.l + (double) want.r * want.r; };
+                    add (0, vw, e.output (kVoiceWetAudioOut, 0), e.output (kVoiceWetAudioOut, 1));
+                    add (1, vb, e.output (kResAudioOut, 0), e.output (kResAudioOut, 1));
+                    add (2, master, ml, mr);
+                }
+                ringsModel = rSig > 0 ? db (std::sqrt (rErr / rSig)) : 0.0;
+                replica = rSig > 0 ? db (std::sqrt (tErr / rSig)) : 0.0;
+                std::array<double, 3> d;
+                if (! unknown.empty()) std::printf ("          RP-05 transitions, control %d: not modelled: %s\n", control, unknown.c_str());
+                for (int k = 0; k < 3; ++k) d[(size_t) k] = ! unknown.empty() || sig[k] <= 0 ? 999.0 : db (std::sqrt (err[k] / sig[k]));
+                return d;
+            };
+            double rm = 0, twin = 0, unused = 0;
+            const auto r0 = transitions (0, 0.5f, rm, twin), r1 = transitions (1, 0.5f, unused, unused), r2 = transitions (2, 0.5f, unused, unused);
+            const auto r3 = transitions (3, 0.5f, unused, unused), one = transitions (0, 1.0f, unused, unused);
+            auto passes = [] (const std::array<double, 3>& r) { return r[0] < -60.0 && r[1] < -60.0 && r[2] < -60.0; };
+            auto detected = [&] (const std::array<double, 3>& r) { bool d = false; for (size_t k = 0; k < 3; ++k) d = d || (r[k] >= -60.0 && r[k] >= r0[k] + 10.0); return d; };
+            auto three = [] (const std::array<double, 3>& r) { return num (r[0], 1) + ", " + num (r[1], 1) + ", " + num (r[2], 1); };
+            std::printf ("          RP-05 transitions (reported): Rings handing its input through, the model (RINGS IN `late` samples earlier) against RINGS' output %.1f dB, the replica %.1f dB; "
+                         "the controls read one sample late %s dB; at MIX 1, %s dB\n", rm, twin, three (r3).c_str(), three (one).c_str());
+            check (passes (r0) && detected (r1) && detected (r2), who + "through 18 changes of model and DISSOLVE, MIX 0.5, against the test's own oracle (RT-38's rule; RINGS IN `late` samples earlier): "
+                   + three (r0) + " dB at VOICE WET, VOICE BLEND and the master (below -60 dB); the controls: DRY one sample late " + three (r1) + " dB, the controls without their wait " + three (r2) + " dB (each detected)");
         }
-#endif
         {   // DISSOLVE after the resonator, and half and half: its echo stands as far behind the dry sound as it does alone
             double gap[5] = {};
             for (int place : { 1, 3, 4 })
@@ -3672,6 +3773,7 @@ static void amended()
 
 int main (int argc, char** argv)
 {
+    if (argc > 1 && std::string (argv[1]) == "--rp05") { alignment(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // RP-05 alone (A57)
     if (argc > 1 && std::string (argv[1]) == "--rp21-gate") { rp21gate::all(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--rp21-onset") { rp21gate::onsetControls(); rp21gate::boundaryMatched(); rp21gate::lead = 0.5; rp21gate::all(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--rp21-revised-controls") { rp21gate::onsetControls(); rp21gate::boundaryMatched(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
