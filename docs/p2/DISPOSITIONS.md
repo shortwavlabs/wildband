@@ -331,7 +331,7 @@ A47 (§14) wrote H1 to H7 in the instrument's terms of A42: switches, normals, I
 ## 7. Readiness for the next musical audition
 
 - **Regressions:** the one actual product regression the matrix found (RT-24f) is fixed test-first. Its remainder and every other red line are dispositioned individually above, with their evidence. None is silently omitted: G1 (RP-05's transitions), G9 (RT-38), G7 (RT-24b) and G8 (RT-24f) are in the table.
-- **The development controls (UI-12):** DISSOLVE A's and B's wet amounts, VOICE WET's LEVEL, REFERENCE's switch, and FILTER's, DELAY's and REVERB's own switches, in both editors (`9e6f869`). MODE is labelled VOICE MODE and says it acts on VOICE WET and VOICE BLEND only. Host parameters unchanged (42). **Built and checked headless; the standalone's editor is not yet run on screen** (the owner's next window).
+- **The development controls (UI-12):** DISSOLVE A's and B's wet amounts, VOICE WET's LEVEL, REFERENCE's switch, and FILTER's, DELAY's and REVERB's own switches, in both editors (`9e6f869`). MODE is labelled VOICE MODE and says it acts on VOICE WET and VOICE BLEND only. Host parameters unchanged (42). **Built and checked headless; the standalone's editor is not yet run on screen** (the owner's next window). **A57:** the standalone's UI-12 checks, (a) to (e), are written in `SettingsCheck` and built; they run in that window.
 - **Known open items an audition will meet:**
   - RP-05's transition property is unverified since Stage 2 (G1).
   - RT-38's arrival measure is open (G9). At 48 kHz it passes. At 44.1 and 96 kHz, alignment is exact within 20 dB of the peak.

@@ -260,6 +260,148 @@ static void standaloneReceive (const juce::File& path, const juce::File& fixture
 
 static std::vector<float> pattern;      // LP-13: captured frames, as the reel holds them
 
+// UI-12 in the standalone (A56's development controls; prepared at A57 for the owner's window, docs/p2/ROUTING.md section
+// 16.10): the plug-in's editor checks them in process (StateCheck's UI-12); here, the same on the real MainComponent, at
+// its own size, on this check's settings profile. Operation: each edit changes only its own setting of the patch played,
+// holds it explicit, marks the settings to save and hands the engine the patch; a wet or LEVEL dragged moves no cable.
+// State restoration: each control shows the patch played after "WILDBAND", NEW and CLEAR, and after the settings are
+// saved and opened again, which marks nothing to save. ROOM's mixed state, and FILTER's, DELAY's and REVERB's switches
+// acting on their own.
+static void standaloneUi12 (const juce::File& path)
+{
+    std::printf ("UI-12 the development controls, in the standalone (A56; checked in the owner's window, A57)\n");
+    const char* const sliders[] = { "dissolveAWet", "dissolveBWet", "voiceLevel" };
+    const char* const switches[] = { "reference", "filterOn", "delayOn", "reverbOn" };
+    auto byId = [] (juce::Component& root, const juce::String& id)
+    {
+        std::function<juce::Component* (juce::Component&)> f = [&] (juce::Component& c) -> juce::Component* {
+            if (c.getComponentID() == id) return &c;
+            for (auto* k : c.getChildren()) if (auto* x = f (*k)) return x;
+            return nullptr;
+        };
+        return f (root);
+    };
+    auto slider = [&] (MainComponent& m, const char* id) { return dynamic_cast<juce::Slider*> (byId (m, id)); };
+    auto button = [&] (MainComponent& m, const char* id) { return dynamic_cast<juce::Button*> (byId (m, id)); };
+    auto press = [] (juce::Button& b) { b.setToggleState (! b.getToggleState(), juce::dontSendNotification); if (b.onClick) b.onClick(); };      // as a click on a toggling button
+    auto shows = [&] (MainComponent& m) {
+        const PatchState s = playedOf (m.heldNow());
+        juce::String wrong;
+        const float values[] = { s.wetA, s.wetB, s.voiceLevel };
+        const int ons[] = { s.reference, s.spaceOn[0], s.spaceOn[1], s.spaceOn[2] };
+        for (int i = 0; i < 3; ++i)
+            if (auto* x = slider (m, sliders[i]); x == nullptr || x->getValue() != (double) values[i])
+                wrong << " " << sliders[i] << " " << (x == nullptr ? juce::String ("missing") : juce::String (x->getValue(), 6)) << " for " << juce::String (values[i], 6) << ";";
+        for (int i = 0; i < 4; ++i)
+            if (auto* x = button (m, switches[i]); x == nullptr || x->getToggleState() != (ons[i] == 1)) wrong << " " << switches[i] << (x == nullptr ? " missing" : "") << ";";
+        return wrong;
+    };
+    auto open = [] { auto m = std::make_unique<MainComponent> (juce::String(), true, -1, juce::String()); m->stopTimer(); m->instrument.radio.resume ({}); return m; };
+    auto save = [] (MainComponent& m) { m.settingsDirty = true; const_cast<bool&> (m.transient) = false; m.saveSettings(); const_cast<bool&> (m.transient) = true; };
+    path.replaceWithText ("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\n<PROPERTIES/>\n");      // a new instrument, never the owner's settings
+    {   // (a) shown, inside the window at its size
+        auto m = open();
+        m->load (Factory::Wildband);
+        juce::String missing;
+        for (const auto* id : { "dissolveAWet", "dissolveBWet", "voiceLevel", "reference", "filterOn", "delayOn", "reverbOn" })
+        {
+            auto* c = byId (*m, id);
+            bool visible = c != nullptr;
+            for (auto* q = c; visible && q != nullptr && q != m.get(); q = q->getParentComponent()) visible = q->isVisible();
+            const auto r = c != nullptr ? m->getLocalArea (c, c->getLocalBounds()) : juce::Rectangle<int>();
+            if (! visible || r.isEmpty() || ! m->getLocalBounds().contains (r)) missing << " " << id;
+        }
+        check (missing.isEmpty(), "UI-12a the standalone (" + juce::String (m->getWidth()) + " x " + juce::String (m->getHeight()) + ") shows DISSOLVE A's and B's wet, VOICE WET's LEVEL, "
+                                  "REFERENCE's switch and FILTER's, DELAY's and REVERB's switches inside its window" + (missing.isEmpty() ? juce::String() : " (not:" + missing + ")"));
+    }
+    {   // (b) state restoration
+        juce::String wrong;
+        HeldPatch saved;
+        {
+            auto m = open();
+            auto after = [&] (const char* step) { if (const auto w = shows (*m); w.isNotEmpty()) wrong << " after " << step << ":" << w; };
+            m->load (Factory::Wildband); after ("WILDBAND");
+            m->load (Factory::New); after ("NEW");
+            m->load (Factory::Clear); after ("CLEAR");
+            m->load (Factory::Wildband);
+            m->edit ([] (PatchState& s) { s.wetA = 0.25f; s.wetB = 0.75f; s.voiceLevel = 1.39f; s.reference = 0; s.spaceOn = { 1, 0, 1 }; });
+            after ("the five edited");
+            saved = m->heldNow();
+            save (*m);
+        }
+        auto o = open();
+        if (const auto w = shows (*o); w.isNotEmpty()) wrong << " after the settings opened again:" << w;
+        const bool same = o->heldNow() == saved && o->instrument.cables.read() == saved, quiet = ! o->settingsDirty;
+        check (wrong.isEmpty() && same && quiet, "UI-12b each control shows the patch played after WILDBAND, NEW and CLEAR, and after the settings are saved and opened again "
+                                                 "(wet 0.25 and 0.75, LEVEL 1.39, REFERENCE bypassed, DELAY off), which restores the patch exactly and marks nothing to save"
+                                                 + (wrong.isEmpty() ? juce::String() : " (not:" + wrong + ")") + (same ? "" : " (another patch)") + (quiet ? "" : " (marked to save)"));
+    }
+    {   // (c) and (d) operation
+        juce::String wrong, moved;
+        const PatchState wild = playedOf (factoryPatch (Factory::Wildband));
+        for (int i = 0; i < 7; ++i)
+        {
+            auto m = open();
+            m->load (Factory::Wildband);
+            m->settingsDirty = false;
+            PatchState want = wild;
+            const juce::String id = i < 3 ? sliders[i] : switches[i - 3];
+            if (i < 3)
+            {
+                auto* x = slider (*m, sliders[i]);
+                if (x == nullptr) { wrong << " " << id << " missing;"; continue; }
+                const double steps[] = { 0.25, 0.75, 1.39 };
+                for (int k = 1; k <= 20; ++k) x->setValue (steps[i] * k / 20.0, juce::sendNotificationSync);      // dragged there
+                (i == 0 ? want.wetA : i == 1 ? want.wetB : want.voiceLevel) = (float) steps[i];
+                if (! (playedOf (m->heldNow()).graph == wild.graph) || ! (playedOf (m->instrument.cables.read()).graph == wild.graph)) moved << " " << id << ";";
+            }
+            else
+            {
+                auto* x = button (*m, switches[i - 3]);
+                if (x == nullptr) { wrong << " " << id << " missing;"; continue; }
+                press (*x);
+                int& v = i == 3 ? want.reference : want.spaceOn[(size_t) (i - 4)];
+                v = v == 1 ? 0 : 1;
+            }
+            const HeldPatch now = m->heldNow();
+            if (! (now.isExplicit && samePatch (playedOf (now), want) && m->instrument.cables.read() == now && m->settingsDirty && shows (*m).isEmpty())) wrong << " " << id << ";";
+        }
+        check (wrong.isEmpty(), "UI-12c on \"WILDBAND\", each control changes only its own setting of the patch played, holds it explicit, marks the settings to save, hands the engine the patch "
+                                "and shows it" + (wrong.isEmpty() ? juce::String() : " (not:" + wrong + ")"));
+        check (moved.isEmpty(), "UI-12d a wet or LEVEL dragged (20 moves) leaves the cables played and handed to the engine as they were, so no cable fades"
+                                + (moved.isEmpty() ? juce::String() : " (not:" + moved + ")"));
+    }
+    {   // (e) ROOM's mixed state; the three switches on their own
+        auto m = open();
+        m->load (Factory::Wildband);
+        juce::String wrong;
+        auto state = [&] (std::array<int, 3> want, const char* step) {
+            const auto got = playedOf (m->heldNow()).spaceOn;
+            const bool all = want == std::array<int, 3> { 1, 1, 1 }, none = want == std::array<int, 3> { 0, 0, 0 };
+            const bool mixedShown = m->room.on.getButtonText().containsIgnoreCase ("mixed");
+            if (got != want || m->room.on.getToggleState() != all || mixedShown != (! all && ! none) || ! m->heldNow().isExplicit || ! shows (*m).isEmpty())
+                wrong << " " << step << " (" << got[0] << got[1] << got[2] << ", ROOM " << (m->room.on.getToggleState() ? "on" : "off") << ", \"" << m->room.on.getButtonText() << "\");";
+        };
+        auto* filter = button (*m, "filterOn");
+        auto* delay = button (*m, "delayOn");
+        auto* reverb = button (*m, "reverbOn");
+        if (filter != nullptr && delay != nullptr && reverb != nullptr)
+        {
+            press (*filter); state ({ 1, 0, 0 }, "FILTER pressed");
+            press (m->room.on); state ({ 1, 1, 1 }, "then ROOM");
+            press (m->room.on); state ({ 0, 0, 0 }, "ROOM again");
+            press (*delay); state ({ 0, 1, 0 }, "DELAY");
+            press (*reverb); state ({ 0, 1, 1 }, "REVERB");
+            press (*filter); state ({ 1, 1, 1 }, "FILTER");
+            press (*delay); state ({ 1, 0, 1 }, "DELAY again");
+        }
+        else wrong << " the three switches missing";
+        check (wrong.isEmpty(), "UI-12e the standalone's ROOM shows on when FILTER, DELAY and REVERB are all on, off when none is, mixed otherwise; pressed when all are on it bypasses them, "
+                                "otherwise it turns all on; the three act on their own" + (wrong.isEmpty() ? juce::String() : " (not:" + wrong + ")"));
+    }
+    path.deleteFile();
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
@@ -851,6 +993,7 @@ int main (int argc, char** argv)
         }
         path.deleteFile();
     }
+    standaloneUi12 (path);
     standaloneReceive (path, fixture);
     std::printf ("%d checks, %d failed\n", n, fails);
     return fails;

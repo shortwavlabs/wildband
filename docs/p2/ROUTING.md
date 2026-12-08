@@ -1262,6 +1262,7 @@ DISPOSITIONS.md §5's table is the re-registration, with these changes:
   
   The corrections and historical checksums stay; missing copies are not reconstructed.
 - **UI-12's standalone checks** are prepared for the next hands-off window, built and not run: operation, state restoration, ROOM's mixed state, and the independent bypass controls.
+  - **Prepared (A57):** `SettingsCheck`'s UI-12 cases, on the standalone's own window (`MainComponent`). (a) the seven controls visible; (b) shown after WILDBAND, NEW and CLEAR, then edited, saved and reopened: the same patch exactly, the engine handed it, nothing left to save; (c) and (d) each control changes only its own setting, keeps the patch explicit, reaches the engine and marks the settings to save, and 20 moves of a wet amount or LEVEL leave the cables unchanged; (e) ROOM's mixed state, by StateCheck's sequence of presses. Built, not run: they run with `tools/run_window_checks.sh` in the next window.
 
 #### Order
 
