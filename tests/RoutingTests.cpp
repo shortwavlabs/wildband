@@ -3926,6 +3926,81 @@ static void alignment()
     }
 }
 
+/** A57 (section 16.10), development: a processor that LOOP's start makes heard, without a plan change. RT-24f's input guard
+    at RINGS IN from LOOP's adoption, at 8 input phases, with RT-24f's control (n2); reported, RINGS' own output from its
+    start against the same patch where RINGS runs throughout (the condition before Stage 2) */
+static void loopStart()
+{
+    std::printf ("RT-24f (development, A57) LOOP's start: a processor heard again through LOOP alone\n");
+    const double fs = 48000.0;
+    const size_t m = (size_t) (1.0 * fs), cut = (size_t) (0.2 * fs), press = (size_t) (0.4 * fs), d = (size_t) (0.04 * fs);
+    Graph g;      // RINGS heard by a muted channel until 0.2 s, then by nothing until LOOP captures it
+    const bool wired = g.connect (kRadioAudioOut, kRingsAudioIn) == ConnectError::None && g.connect (kRingsAudioOut, kLoopAudioIn) == ConnectError::None
+                    && g.connect (kRingsAudioOut, kMixerIn3) == ConnectError::None && g.connect (kLocalAudioOut, kMasterAudioIn) == ConnectError::None
+                    && g.connect (kMixerMixOut, kMasterAudioIn) == ConnectError::None;
+    Graph unheard = g;
+    const bool cutOk = unheard.disconnect (kRingsAudioOut, kMixerIn3) == ConnectError::None;
+    const auto guardStep = [d, fs] (const Buf& x, size_t first) {      // RT-24f's: from `first`, the input counted as zero before it
+        float step = std::abs (x[first]);
+        for (size_t i = first + 1; i < first + d; ++i) step = std::max (step, std::abs (x[i] - x[i - 1]));
+        return step / std::max (1.0e-9f, maxStep (x, first + (size_t) (0.06 * fs), (size_t) (0.1 * fs)));
+    };
+    const auto sanitized = [] (float x) { return std::isfinite (x) ? std::min (4.0f, std::max (-4.0f, x)) : 0.0f; };
+    float worst = 0, worstRings = 0, worstThroughout = 0;
+    int need = 0, hit = 0;
+    bool restarted = true;
+    std::string phases;
+    for (int k = 0; k < 8; ++k)
+    {
+        const double ph = 2.0 * 3.141592653589793 * (double) k / 8.0;
+        Buf radio (m), loc (m);
+        for (size_t i = 0; i < m; ++i)
+        {
+            radio[i] = 0.5f * (float) std::sin (2.0 * 3.141592653589793 * 1000.0 * (double) i / fs + ph);
+            loc[i] = 0.25f * (float) std::sin (2.0 * 3.141592653589793 * 440.0 * (double) i / fs + ph);
+        }
+        auto run = [&] (bool cutAt, bool ungated) {      // cutAt: the muted cable removed at 0.2 s; ungated: (n2), RINGS IN read past RD10's gate
+            Rig r;
+            r.radioL = radio; r.radioR = radio; r.local = loc; r.g = g; r.outs = { kRingsAudioOut }; r.ins = { kRingsAudioIn }; r.nodes = { kNodeLoop, kNodeRings };
+            r.set = [] (Controls& c) { c.mx[(size_t) (kMixMute1 + 2)] = 1.0f; };
+            size_t now = 0;
+            r.at = [&, cutAt, ungated] (size_t i, Controls& c, Engine& e) {
+                now = i;
+                if (i == 0 && ungated)
+                    e.replace = [&e, &now, press, d, &sanitized] (int in, float& l, float& rr) {
+                        if (in != kRingsAudioIn || now < press || now >= press + d) return;
+                        l = sanitized (e.output (kRadioAudioOut, 0)); rr = sanitized (e.output (kRadioAudioOut, 1)); };
+                if (i == cut && cutAt) c.plan = RoutingPlan::fromGraph (unheard);
+                if (i == press) ++c.la[kLoopCapture];
+            };
+            return take (r, fs);
+        };
+        const auto t = run (true, false), throughout = run (false, false), n2 = run (true, true);
+        size_t adopt = press;
+        while (adopt < press + d && ! t.ran[0][adopt]) ++adopt;      // LOOP's start
+        bool stopped = true;
+        for (size_t i = cut + d; i < press; ++i) stopped = stopped && ! t.ran[1][i];
+        restarted = restarted && stopped && adopt < press + d && t.ran[1][adopt];
+        const float guard = std::max (guardStep (t.in[0], adopt), guardStep (t.in[1], adopt));
+        const float st = std::max (1.0e-9f, maxStep (t.in[0], adopt + (size_t) (0.06 * fs), (size_t) (0.1 * fs)));
+        const float effect = std::abs (n2.in[0][adopt]) / st, flagged = std::max (guardStep (n2.in[0], adopt), guardStep (n2.in[1], adopt));
+        need += effect > 1.1f; hit += effect > 1.1f && flagged > 1.1f;
+        const float rings = guardStep (t.o[0], adopt), ringsThroughout = maxStep (throughout.o[0], adopt, d) / std::max (1.0e-9f, maxStep (throughout.o[0], adopt + (size_t) (0.06 * fs), (size_t) (0.1 * fs)));
+        worst = std::max (worst, guard); worstRings = std::max (worstRings, rings); worstThroughout = std::max (worstThroughout, ringsThroughout);
+        char b[160];
+        std::snprintf (b, sizeof b, "%s%d: guard %.2f x, n2 %.2f x %s, RINGS' output %.2f x (throughout %.2f x)", k == 0 ? "" : "; ", k, guard, effect,
+                       effect > 1.1f ? (flagged > 1.1f ? "hit" : "MISSED") : "-", rings, ringsThroughout);
+        phases += b;
+    }
+    std::printf ("  report  LOOP's start, by phase (RINGS IN's step from LOOP's adoption against its steady; (n2)'s effect size; RINGS' output step from its start, and "
+                 "where it runs throughout): %s\n", phases.c_str());
+    check (wired && cutOk && restarted && worst <= 1.1f && need > 0 && hit == need,
+           "RT-24f (development, A57) LOOP's start: RINGS, stopped at 0.2 s, heard again through LOOP alone at CAPTURE (" + std::string (restarted ? "checked" : "NOT checked")
+               + " by Engine::running): RINGS IN steps at most " + decimals (worst, 2) + " x its steady from LOOP's adoption, at 8 phases (at most 1.1 x: RT-24f's input guard); (n2) "
+               + std::to_string (hit) + " of " + std::to_string (need) + " phases detected where required; RINGS' output at most " + decimals (worstRings, 2) + " x its steady (reported; "
+               + decimals (worstThroughout, 2) + " x where it runs throughout)");
+}
+
 static void index32()
 {
     std::printf ("RT-26 its end-to-end proof, due with Stage 2 (A48): an input at index 32 (A51)\n");
@@ -4550,6 +4625,7 @@ int main (int argc, char** argv)
     const bool rt07Configs = argc > 1 && std::string (argv[1]) == "--rt07-configs";      // A30's other development configurations and its positive control
     const bool rt08Dev = argc > 1 && std::string (argv[1]) == "--rt08-dev";      // A29: the development signals at other rates and blocks
     std::printf ("P2's routing, docs/p2/ROUTING.md\n");
+    if (argc > 1 && std::string (argv[1]) == "--a57-loop") { loopStart(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // LOOP's start (A57) alone
     if (argc > 1 && std::string (argv[1]) == "--a45") { masterIn(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // MASTER IN (A45) alone (development)
     if (argc > 1 && std::string (argv[1]) == "--a48") { stage1(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // Option 2's Stage 1 (A48) alone (development)
     if (argc > 1 && std::string (argv[1]) == "--a51") { stage2(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // Stage 2 (A51) alone (development)
@@ -4585,6 +4661,7 @@ int main (int argc, char** argv)
     mixer();
     audition3();      // A42 (section 12)
     masterIn();       // A45 (section 13)
+    loopStart();      // A57 (section 16.10): LOOP's start, development
     stage1();         // A48 (section 15)
     stage2();         // A51 (section 16)
     latency();

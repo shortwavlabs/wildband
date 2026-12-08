@@ -93,3 +93,13 @@ the swap back from LOCAL, 1.34 x) is replaced by the restated rule; its 1.34 x s
 Reading: from the adoption on, the swap back is the same samples as the equivalent cold start, at every phase: D3's restart
 discards the processors' history and leaves nothing stale. Only the processors' own response from rest remains, and the
 input guard shows their inputs entering faded.
+
+4. LOOP's start (development): red, the same mechanism as RT-24f
+----------------------------------------------------------------
+wildband_routing_tests --a57-loop, at the commit that adds the check (the engine unchanged):
+    report  LOOP's start, by phase (RINGS IN's step from LOOP's adoption against its steady; (n2)'s effect size; RINGS' output step from its start, and where it runs throughout): 0: guard 1.00 x, n2 0.00 x -, RINGS' output 4.06 x (throughout 0.95 x); 1: guard 5.42 x, n2 5.42 x hit, RINGS' output 11.94 x (throughout 0.95 x); 2: guard 7.66 x, n2 7.66 x hit, RINGS' output 13.98 x (throughout 0.95 x); 3: guard 5.42 x, n2 5.42 x hit, RINGS' output 9.15 x (throughout 0.95 x); 4: guard 1.00 x, n2 0.00 x -, RINGS' output 4.06 x (throughout 0.95 x); 5: guard 5.42 x, n2 5.42 x hit, RINGS' output 11.94 x (throughout 0.95 x); 6: guard 7.66 x, n2 7.66 x hit, RINGS' output 13.98 x (throughout 0.95 x); 7: guard 5.42 x, n2 5.42 x hit, RINGS' output 9.15 x (throughout 0.95 x)
+    FAIL  RT-24f (development, A57) LOOP's start: RINGS, stopped at 0.2 s, heard again through LOOP alone at CAPTURE (checked by Engine::running): RINGS IN steps at most 7.66 x its steady from LOOP's adoption, at 8 phases (at most 1.1 x: RT-24f's input guard); (n2) 6 of 6 phases detected where required; RINGS' output at most 13.98 x its steady (reported; 0.95 x where it runs throughout)
+Reading: when CAPTURE makes RINGS heard again through LOOP alone, nothing fades RINGS IN in: it steps from zero to the
+sine (up to 7.66 x its steady; 1.00 x at phases 0 and 4, where the sine starts at a zero crossing), and the resonator,
+struck, rings up to 13.98 x its steady from its start. That is what LOOP records. Before Stage 2 RINGS always ran: where it
+runs throughout, its output steps 0.95 x. The mechanism is RT-24f's (A56), so the case is an actual regression.
