@@ -1262,6 +1262,30 @@ DISPOSITIONS.md §5's table is the re-registration, with these changes:
 - **H7:** topology and criteria unchanged. If an authorized staging or clamp change (RD12) alters its development behaviour, that is documented before qualification.
 - **The harness** is written after this registration, on development signals only (§12.5, §13.5, seed 12345), with its negative controls. §14.2's held-out values are entered last, in their own commit, before a candidate is sealed. Their first run is the qualification.
 
+**Addendum (A57; registered before the harness's code):**
+- **H3's instants.** H3 is now a plan change: the return cable is removed and restored. So it takes §14.2's plan-change timings, as H1 does, not the 20 ms switch's. H5's PANIC during H3's change comes at the plan-change instants (in RD10's fade-out, and apart in its fade-in). The switch's timings stay for H2 alone.
+- **A row with one change** (no second change in its fade): the reverse follows 0.5 s later, at the same offset from its control tick, and is judged as a change of its own. So H1's and H3's cables are removed and restored, H4's inserts swapped in and out, in every row.
+- **A change and its reverse (a pair)** is judged as one change, from the first:
+  - the measure's window is the 40 ms from the first change; its steady references are the 100 ms before the first and the 100 ms from 60 ms after the second.
+  - **What the engine adopts decides the class,** not what was requested. RD10: a reverse arriving in the first change's fade-out replaces the plan waited for, so the plan in between is never adopted. One arriving in its fade-in follows that plan, adopted.
+  - A processor heard before and after the pair is **active again** where the plan the engine adopted in between does not hear it. The harness reads the adopted plan through the probe, and prints, row by row, whether the plan in between was adopted and which branch judged the change.
+  - No processor active again: RT-08's bounds. One active again: the restated RT-24f. Its equivalent cold start, for a pair, holds the plan in between from the start and requests the final plan at the sample where the measured render requests it. The input guard runs from that plan's adoption.
+- **Inputs with more than one cable (H1, H3).** In "WILDBAND", KORUPT IN reads two cables: the excitation (RADIO) and LOOP OUT, since LOOP's place comes before KORUPT's (`migration::build`; RD12's census counts two cables there, [A57-rd12.txt](evidence/A57-rd12.txt)). The harness prints the cables it removes.
+  - Removing one, the input hears exactly the other's source; restored, the removed source comes back exactly once, on top.
+  - **Its control:** the same identity, computed as if the removed cable still contributed, must fail.
+- **One table of sets drives one judge.**
+  - Each row gives the signals, the block size, the change instants, the rate, KORUPT on or off, and the seed. The held-out rows are added in their own commit, with no change to code.
+  - The development rows cover every shape §14.2 names, with values of their own, none of §14.2's: a change off the control tick, a reverse in the fade-out, a reverse in the fade-in, H2's switch reversed mid-fade and once faded, odd block sizes, a two-tone radio, the three rates.
+  - `--qualify` with no held-out rows entered says so and fails; it never passes.
+- **Every control shown firing on development signals before held-out entry:**
+  - the instant step for H1, H3 and H4;
+  - RT-24f's (n1) and (n2) where a processor is active again;
+  - RT-08c's;
+  - RT-07's control 1 on H7's topology;
+  - the multi-cable identity's.
+  
+  A control not met invalidates its set (§14.3).
+
 #### The record and the UI window
 
 - **Two lessons,** in the private engineering retrospective:
