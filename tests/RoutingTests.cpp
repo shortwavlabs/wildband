@@ -1762,14 +1762,14 @@ static void switching (const Rt08Set& s)
 // (A29's total); both statistics, peak and RMS, must exceed +0.5 dB, or the set's verdicts are invalid (A37). The master
 // never above the ceiling; nothing non-finite. Then PANIC 3 ms into a fade, at its sample: exact silence at the master within 25 ms, and
 // nothing back without its gesture (the instrument's holds silence RADIO and LOCAL, so the sources here go silent with it).
-static void accumulation (const Rt08Set& s)
+static void accumulation (const Rt08Set& s, const PatchState* base = nullptr, std::vector<RoutingPlan> plans = {})      // A47: `base`'s own changes, `plans` (RT-08c in one H1 set)
 {
     const double fs = s.fs;
     const int inputs[] = { kResAudioIn, kLoopAudioIn, kKoruptAudioIn, kDissolveAudioIn, kRingsAudioIn, kFilterAudioIn, kDelayAudioIn, kReverbAudioIn,
                            kMixerIn1, kMixerIn2, kMixerIn3, kMixerIn4 };
-    std::vector<RoutingPlan> plans;
     for (const int in : inputs)
     {
+        if (base != nullptr) break;
         Graph g0 = noControl();
         g0.disconnect (kRadioAudioOut, in);
         Graph g1 = g0, g2 = g0;
@@ -1781,7 +1781,7 @@ static void accumulation (const Rt08Set& s)
     const size_t every = (size_t) std::lround (0.25 * fs), cycle = plans.size() * every, start = (size_t) (1.5 * fs), n = start + kCycles * cycle;
     const size_t late = (size_t) std::lround (0.003 * fs), press1 = (size_t) (fs / 6.0), warm = (size_t) fs;
     Buf radio (s.block), local (s.block), l (s.block), r (s.block);      // one block at a time (A41's length: 9216 changes)
-    const RoutingPlan common = migrated (noControl(), 2, 1);
+    const RoutingPlan common = base != nullptr ? RoutingPlan::fromGraph (base->graph) : migrated (noControl(), 2, 1);
     struct Run { std::vector<double> peak, rms; bool inside = true; };
     auto run = [&] (bool korupt, bool grow) {
         Engine e;
@@ -1789,7 +1789,7 @@ static void accumulation (const Rt08Set& s)
         Controls c;
         for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
         c.korupt = korupt ? 1 : 0;
-        apply (migrate ({ .cables = noControl(), .dissolve = 2, .space = 1 }), c);
+        apply (base != nullptr ? *base : migrate ({ .cables = noControl(), .dissolve = 2, .space = 1 }), c);
         std::vector<float> pk (kCycles, 0.0f);
         std::vector<double> en (kCycles, 0.0);
         size_t k = 0;
@@ -1851,12 +1851,32 @@ static void accumulation (const Rt08Set& s)
         for (size_t q = 0; q < kCycles; ++q) { pt += (q ? " " : "") + decimals (x.peak[q], 2); rt += (q ? " " : "") + decimals (x.rms[q], 2); }
         std::printf ("  report  RT-08c %s: each cycle at the mix, dB from the first's: peak %s; RMS %s\n", what.c_str(), pt.c_str(), rt.c_str());
         std::printf ("  report  RT-08c %s: A29's statistics, not judged (A37): %s\n", what.c_str(), a29 (x).c_str());
+        if (base != nullptr)      // A57, reported: cycles in which the mix stays silent throughout (below -100 dB of the first), and A41's statistics without them
+        {
+            std::vector<double> qs, pk, rm;
+            for (size_t q = 0; q < kCycles; ++q) if (x.peak[q] >= -100.0) { qs.push_back ((double) q); pk.push_back (x.peak[q]); rm.push_back (x.rms[q]); }
+            const auto trend = [&qs] (const std::vector<double>& y) {
+                double mq = 0, my = 0, sqq = 0, sqy = 0;
+                for (size_t i = 0; i < y.size(); ++i) { mq += qs[i]; my += y[i]; }
+                mq /= (double) y.size(); my /= (double) y.size();
+                for (size_t i = 0; i < y.size(); ++i) { sqq += (qs[i] - mq) * (qs[i] - mq); sqy += (qs[i] - mq) * (y[i] - my); }
+                return sqy / sqq * (double) (kCycles - 1); };
+            const auto halves = [&qs] (const std::vector<double>& y) {
+                double a = 0, b = 0; int na = 0, nb = 0;
+                for (size_t i = 0; i < y.size(); ++i) if (qs[i] < (double) (kCycles / 2)) { a += y[i]; ++na; } else { b += y[i]; ++nb; }
+                return b / nb - a / na; };
+            std::string where;
+            for (size_t q = 0; q < kCycles && where.size() < 60; ++q) if (x.peak[q] < -100.0) where += (where.empty() ? "" : " ") + std::to_string (q);
+            std::printf ("  report  RT-08c %s: %zu of %zu cycles with the mix silent throughout (cycles %s ...); without them, trend peak %.2f, RMS %.2f dB; the last half over the first, peak %.2f, RMS %.2f dB\n",
+                         what.c_str(), kCycles - qs.size(), kCycles, where.c_str(), trend (pk), trend (rm), halves (pk), halves (rm));
+        }
         const double most = *std::max_element (a.begin(), a.end());
         check (controlSeen && most <= 0.5, "RT-08c " + what + ": " + std::to_string (kCycles * plans.size()) + " changes, no sustained accumulation at the mix (" + said (a) + "; at most +0.5)"
                                            + (controlSeen ? "" : "; INVALID: its positive control was not seen (A37)"));
         check (x.inside, "RT-08c " + what + ": the master never above the ceiling, nothing non-finite");
     }
-    {      // PANIC 3 ms into a moved cable's fade, at its sample, everything on
+    if (base == nullptr)      // PANIC 3 ms into a moved cable's fade, at its sample, everything on (A47's H5 has its own)
+    {
         Graph g1 = noControl(), g2 = noControl();
         g1.connect (kRadioAudioOut, kMixerIn2); g2.connect (kLocalAudioOut, kMixerIn2);
         const RoutingPlan p1 = migrated (g1, 2, 1), p2 = migrated (g2, 2, 1);
@@ -3370,15 +3390,15 @@ static std::vector<float> orderRender (const Graph& g, const std::function<void 
 
 /** RT-25's judgement of one patch: 12 random orders, each consistent with every declared edge (seed 12345), give every audio
     output and the master the same, sample for sample, as the plan's own order */
-static void ordersHold (const std::string& name, const Graph& g, const std::function<void (Controls&)>& set, bool loop)
+static void ordersHold (const std::string& name, const Graph& g, const std::function<void (Controls&)>& set, bool loop, int trials = 12, uint32_t seed = 12345u)      // A47's H6: its own count and seed
 {
     const double fs = 48000.0;
     const int n = (int) (1.6 * fs);
     const auto base = orderRender (g, set, loop, nullptr, fs, n);
-    std::mt19937 rng (12345u);
+    std::mt19937 rng (seed);
     const auto plan = RoutingPlan::fromGraph (g);
     int tried = 0, differ = 0; std::string first;
-    for (int trial = 0; trial < 12; ++trial)
+    for (int trial = 0; trial < trials; ++trial)
     {
         const auto order = randomPlanOrder (plan, rng);
         if (order.empty()) { first = " (no order)"; break; }
@@ -3391,7 +3411,7 @@ static void ordersHold (const std::string& name, const Graph& g, const std::func
             for (auto s : order) first += " " + std::to_string ((int) s);
         }
     }
-    check (tried == 12 && differ == 0, name + ": " + std::to_string (differ) + " of " + std::to_string (tried) + " orders differ" + first);
+    check (tried == trials && differ == 0, name + ": " + std::to_string (differ) + " of " + std::to_string (tried) + " orders differ" + first);
 }
 
 static void orderIndependence()
@@ -4805,6 +4825,607 @@ static int rt0110Experiment (const std::string& oldProbe, const std::string& dir
     return p && o && ! keptRefused ? 0 : 1;
 }
 
+// ---- A47 (section 14), re-registered by A57 (section 16.10's addendum; DISPOSITIONS.md section 5): one table of rows and
+// one judge. The development rows only, until section 14.2's values are entered, in their own commit, before a candidate
+// is sealed (section 14.4). Every number section 14.2 names is a field of the table, so entering them changes no code.
+struct Tone { double hz, amp; };
+struct A47Row
+{
+    std::string name;
+    double fs = 48000.0;
+    size_t block = 64, offset = 0;      // a change `offset` samples after the control tick at or before 1.5 s, at the next block's start
+    double second = 0;                  // the reverse this long after a plan change, the block split there; 0: 0.5 s later, a change of its own
+    double switchBack = 0;              // H2: the switch reversed this long after it, likewise
+    std::vector<Tone> radio, local;
+    bool korupt = true;                 // KORUPT's switch, wherever KORUPT is not what changes
+    bool loopPlays = true;              // LOOP captures from 1/6 s and plays from 1 s; false: never pressed (the calibration, as RT-24f's and RT-18f's tests)
+    double at1 = 1.5, at2 = 2.0;        // the change, and its reverse when it is a change of its own (the calibration: RT-24f's and RT-18f's 0.4 s and 0.8 s)
+};
+struct A47Table
+{
+    std::string name;
+    std::vector<A47Row> rows;
+    double panic[2] = {}, panicSwitch[2] = {};      // H5: PANIC this long after a plan change (in RD10's fade-out; apart, in its fade-in), and after the switch
+    uint32_t seed = 0; int orders = 0;              // H6
+    std::vector<double> h7Rates; std::vector<float> h7Levels;      // H7: the radio fixture's rates (of fs) and levels
+    int rt08cRow = -1;                              // RT-08c: the row whose channel-1 cable is removed and restored, repeated
+};
+static A47Table a47Development()      // section 16.10's addendum: every shape of section 14.2, with values of their own
+{
+    const std::vector<Tone> one { { 1000.0, 0.5 } }, two { { 300.0, 0.25 }, { 2100.0, 0.25 } }, local { { 330.0, 0.4 } };
+    A47Table t;
+    t.name = "development";
+    t.rows = {
+        { "13-sample blocks, the change 13 samples after a control tick, 44.1 kHz, the radio 1 kHz at 0.5, KORUPT on", 44100.0, 13, 13, 0.0, 0.0, one, local, true },
+        { "61-sample blocks, the change 997 samples after one, 48 kHz, the radio 300 Hz and 2.1 kHz at 0.25 each, KORUPT off", 48000.0, 61, 997, 0.0, 0.0, two, local, false },
+        { "601-sample blocks, the reverse 1.5 ms after (RD10's fade-out), the switch's 9 ms after (mid-fade), 96 kHz, 1 kHz, KORUPT off", 96000.0, 601, 0, 0.0015, 0.009, one, local, false },
+        { "1499-sample blocks, the reverse 7 ms after (its fade-in), the switch's 30 ms after (faded), 44.1 kHz, 300 Hz and 2.1 kHz, KORUPT on", 44100.0, 1499, 0, 0.007, 0.030, two, local, true } };
+    t.panic[0] = 0.0025; t.panic[1] = 0.008; t.panicSwitch[0] = 0.0025; t.panicSwitch[1] = 0.013;
+    t.seed = 12345u; t.orders = 16;
+    t.h7Rates = { 0.73 }; t.h7Levels = { kRt07Levels[0], kRt07Levels[1], kRt07Levels[2] };
+    t.rt08cRow = 1;
+    return t;
+}
+static A47Table a47HeldOut() { A47Table t; t.name = "held out (section 14.2)"; return t; }      // not entered: section 14.4
+
+/** A change's sample: `offset` after the control tick at or before `seconds`, at the next block's start (as `handover`) */
+static size_t a47At (const A47Row& w, double seconds)
+{
+    const size_t at = (size_t) (seconds * w.fs) / Engine::kControlInterval * Engine::kControlInterval + w.offset;
+    return (at + w.block - 1) / w.block * w.block;
+}
+/** What a plan hears (D3), as the engine's `hearing`: MASTER, and LOOP while it runs, and back through every cable */
+static std::array<bool, kNumNodes> a47Hears (const RoutingPlan& p, bool loopRuns)
+{
+    std::array<bool, kNumNodes> h {};
+    h[kNodeMaster] = true; h[kNodeLoop] = loopRuns;
+    for (bool more = true; more;)
+    {
+        more = false;
+        for (int i = 0; i < kNumInputs; ++i)
+        {
+            const int in = kFirstInput + i, to = ports[in].node;
+            const bool there = to == kNodeVoice && ports[in].type == PortType::CV ? h[kNodeVoice] || h[kNodeRings] || h[kNodeDissolve] || h[kNodeDissolveB] || h[kNodeReference] : h[to];
+            if (! there) continue;
+            for (int k = 0; k < kMaxFanIn && p.source[i][k] >= 0; ++k) if (! h[ports[p.source[i][k]].node]) { h[ports[p.source[i][k]].node] = true; more = true; }
+        }
+    }
+    return h;
+}
+static bool samePlan (const RoutingPlan& a, const RoutingPlan& b) { return std::memcmp (a.source, b.source, sizeof a.source) == 0; }
+/** The audio inputs whose cables differ between two plans */
+static std::vector<int> a47Changed (const RoutingPlan& a, const RoutingPlan& b)
+{
+    std::vector<int> v;
+    for (int i = 0; i < kNumInputs; ++i)
+        if (ports[kFirstInput + i].type == PortType::Audio && std::memcmp (a.source[i], b.source[i], sizeof a.source[i]) != 0) v.push_back (kFirstInput + i);
+    return v;
+}
+static bool hasCable (const Graph& g, int from, int to) { for (int k = 0; k < g.size(); ++k) if (g[k].from == from && g[k].to == to) return true; return false; }
+static std::string a47Cables (const Graph& a, const Graph& b)      // b's cables that a lacks, then a's that b lacks
+{
+    std::string s;
+    for (int k = 0; k < b.size(); ++k) if (! hasCable (a, b[k].from, b[k].to)) s += std::string (s.empty() ? "" : ", ") + "+" + ports[b[k].from].id + " > " + ports[b[k].to].id;
+    for (int k = 0; k < a.size(); ++k) if (! hasCable (b, a[k].from, a[k].to)) s += std::string (s.empty() ? "" : ", ") + "-" + ports[a[k].from].id + " > " + ports[a[k].to].id;
+    return s.empty() ? "none" : s;
+}
+static float a47Tones (const std::vector<Tone>& v, double t, int phase)
+{
+    double x = 0;
+    for (const auto& q : v) x += q.amp * std::sin (2.0 * 3.141592653589793 * q.hz * t + 2.0 * 3.141592653589793 * (double) phase / 8.0);
+    return (float) x;
+}
+struct A47Take { Buf l, r; std::vector<Buf> o, in; std::vector<uint8_t> plan; std::vector<char> loop; };
+/** One render, in the row's blocks, split at each of `cuts` (as a host splits its block at a change it renders
+    sample-accurately). `act` at each block's start. The engine's adopted plan each sample, as an index into `known`
+    (255: another), and whether LOOP runs. LOOP captures from 1/6 s and plays from 1 s. The sources silent from `mute`.
+    `hook`: the probe's `replace`, with the sample's index */
+using A47Hook = std::function<void (size_t, int, float&, float&, const Engine&)>;
+static A47Take a47Render (const A47Row& w, int phase, size_t n, std::vector<size_t> cuts, const std::function<void (size_t, Controls&, Engine&)>& act,
+                          const std::vector<int>& outs, const std::vector<int>& ins, const std::vector<RoutingPlan>& known, size_t mute = SIZE_MAX, const A47Hook& hook = {})
+{
+    const double fs = w.fs;
+    auto e = std::make_unique<Engine>();
+    e->prepare (fs);
+    Controls c;
+    for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+    A47Take t;
+    t.l.assign (n, 0.0f); t.r.assign (n, 0.0f); t.o.assign (2 * outs.size(), Buf (n)); t.in.assign (2 * ins.size(), Buf (n)); t.plan.assign (n, 255); t.loop.assign (n, 0);
+    Buf radio (n), local (n);
+    for (size_t i = 0; i < n; ++i)
+    {
+        const double s = (double) i / fs;
+        radio[i] = i < mute ? a47Tones (w.radio, s, phase) : 0.0f;
+        local[i] = i < mute ? a47Tones (w.local, s, phase) : 0.0f;
+    }
+    size_t k = 0;
+    e->eachSample = [&] (const Engine& en) {
+        for (size_t j = 0; j < outs.size(); ++j) { t.o[2 * j][k] = en.output (outs[j], 0); t.o[2 * j + 1][k] = en.output (outs[j], 1); }
+        for (size_t j = 0; j < ins.size(); ++j) { t.in[2 * j][k] = en.heard (ins[j], 0); t.in[2 * j + 1][k] = en.heard (ins[j], 1); }
+        for (size_t q = 0; q < known.size(); ++q) if (samePlan (en.adoptedPlan(), known[q])) { t.plan[k] = (uint8_t) q; break; }
+        t.loop[k] = en.looper().capturing() || en.looper().sounding();
+        ++k;
+    };
+    if (hook) e->replace = [&hook, &k, &en = *e] (int in, float& l, float& r) { hook (k, in, l, r, en); };
+    const size_t press1 = (size_t) (fs / 6.0), play = (size_t) fs;
+    for (size_t i = 0; i < n;)
+    {
+        size_t end = std::min (n, (i / w.block + 1) * w.block);
+        for (const size_t s : cuts) if (s > i && s < end) end = s;
+        act (i, c, *e);
+        for (const size_t p : { press1, play }) if (w.loopPlays && p >= i && p < end) ++c.la[kLoopCapture];
+        e->process (&radio[i], &radio[i], &local[i], &t.l[i], &t.r[i], (int) (end - i), c);
+        i = end;
+    }
+    return t;
+}
+/** A plan change of H1, H3 or H4: `from` until the change, `to` after it, and back */
+struct A47Change { std::string group, name; PatchState from, to; int korupt = -1; };      // korupt: -1, the row's
+static std::vector<A47Change> a47Changes()
+{
+    std::vector<A47Change> v;
+    const int nine[] = { kLoopAudioIn, kKoruptAudioIn, kDissolveAudioIn, kRingsAudioIn, kFilterAudioIn, kDelayAudioIn, kReverbAudioIn, kMixerIn1, kMasterAudioIn };
+    for (const int in : nine)      // H1: each cable of "WILDBAND" (by migration) into the nine inputs that had normals, removed; ROOM on for its three
+    {
+        const bool room = in == kFilterAudioIn || in == kDelayAudioIn || in == kReverbAudioIn;
+        const PatchState p = legacyInstrument (Controls::kPlayedDissolve, room ? 1 : 0);
+        int cables = 0;
+        for (int k = 0; k < p.graph.size(); ++k)
+        {
+            if (p.graph[k].to != in) continue;
+            ++cables;
+            PatchState q = p;
+            q.graph.disconnect (p.graph[k].from, in);
+            v.push_back ({ "H1", std::string (ports[p.graph[k].from].id) + " > " + ports[in].id + " removed" + (room ? ", ROOM on" : ""), p, q });
+        }
+        if (cables == 0) v.push_back ({ "H1", std::string ("no cable into ") + ports[in].id + " in \"WILDBAND\"", p, p });
+    }
+    Legacy L { legacyDefault(), 0, Controls::kPlayedDissolve };
+    for (const bool kor : { true, false })      // H3: the return that replaced IN VOICE, removed: the place-off patch
+    {
+        Legacy off = L;
+        (kor ? off.koruptVoice : off.loopVoice) = 0;
+        v.push_back ({ "H3", kor ? "KORUPT's return removed (its place off)" : "LOOP's return removed (its place off), LOOP playing", migrate (L), migrate (off) });
+    }
+    const struct { const char* name; std::vector<Cable> cables; int space, korupt; } inserts[] = {      // H4: swapped against MIX OUT > MASTER IN
+        { "(i) MIX OUT into FILTER IN, REVERB OUT into MASTER IN, ROOM off", { { kMixerMixOut, kFilterAudioIn }, { kReverbAudioOut, kMasterAudioIn } }, 0, -1 },
+        { "(ii) the same, ROOM on", { { kMixerMixOut, kFilterAudioIn }, { kReverbAudioOut, kMasterAudioIn } }, 1, -1 },
+        { "(iii) MIX OUT into DELAY IN, DELAY OUT into MASTER IN", { { kMixerMixOut, kDelayAudioIn }, { kDelayAudioOut, kMasterAudioIn } }, 0, -1 },
+        { "(iv) LOCAL into MASTER IN", { { kLocalAudioOut, kMasterAudioIn } }, 0, -1 },
+        { "(v) MIX OUT into KORUPT IN (on), MIXED into MASTER IN", { { kMixerMixOut, kKoruptAudioIn }, { kKoruptMixedOut, kMasterAudioIn } }, 0, 1 },
+        { "(vi) MIX OUT into DISSOLVE IN, DISSOLVE OUT into MASTER IN", { { kMixerMixOut, kDissolveAudioIn }, { kDissolveAudioOut, kMasterAudioIn } }, 0, -1 } };
+    for (const auto& x : inserts)
+    {
+        Legacy a = L, b = L;
+        a.space = b.space = x.space;
+        for (const auto& k : x.cables) b.cables.connect (k.from, k.to);
+        v.push_back ({ "H4", std::string ("insert ") + x.name, migrate (a), migrate (b), x.korupt });
+    }
+    return v;
+}
+static std::string a47Ms (size_t a, size_t b, double fs) { return decimals (1000.0 * ((double) a - (double) b) / fs, 2) + " ms"; }
+static float a47Cable (float x) { return std::isfinite (x) ? std::min (Engine::cableLimit, std::max (-Engine::cableLimit, x)) : 0.0f; }      // an audio cable's read, as the engine's (RD12)
+/** What an input reads from a plan's cables, ungated, from the outputs as they are now: `read`'s sum, in its order */
+static void a47Sum (const RoutingPlan& p, int in, const Engine& e, float& l, float& r)
+{
+    l = r = 0.0f;
+    const auto* s = p.source[in - kFirstInput];
+    for (int k = 0; k < kMaxFanIn && s[k] >= 0; ++k) { l += a47Cable (e.output (s[k], 0)); r += a47Cable (e.output (s[k], 1)); }
+}
+/** RT-08's measure (`switchClean`'s), for a change at `first` whose last part is at `last` (a pair; `last == first` for one
+    change): the largest step and 10 ms RMS in the 40 ms from `first`, against the larger of the 100 ms before `first`
+    and the 100 ms from 60 ms after `last` (section 16.10's addendum) */
+struct A47Measure { float step, steady, env, envSteady; bool ok() const { return step <= 1.1f * steady + 1.0e-7f && env <= envSteady * std::pow (10.0f, 0.5f / 20.0f) + 1.0e-7f; } };
+static A47Measure a47Measure (const Buf& y, size_t first, size_t last, double fs)
+{
+    const size_t w = (size_t) (0.1 * fs), d = (size_t) (0.04 * fs), a = last + (size_t) (0.06 * fs);
+    return { maxStep (y, first, d), std::max (maxStep (y, first - w, w), maxStep (y, a, w)),
+             maxEnvelope (y, first, d, fs), std::max (maxEnvelope (y, first - w, w, fs), maxEnvelope (y, a, w, fs)) };
+}
+static std::string said (const A47Measure& m) { return "step " + decimals (m.step / std::max (1.0e-9f, m.steady), 2) + " x, envelope " + decimals (20.0 * std::log10 ((m.env + 1e-12) / (m.envSteady + 1e-12)), 2) + " dB"; }
+/** RT-24f's input guard: the largest step in the 40 ms from `first`, the input counted as zero before it (a node that does
+    not run reads nothing), over its steady step (the 100 ms from 60 ms after) */
+static float a47Guard (const Buf& x, size_t first, double fs)
+{
+    const size_t d = (size_t) (0.04 * fs);
+    float step = std::abs (x[first]);
+    for (size_t i = first + 1; i < first + d; ++i) step = std::max (step, std::abs (x[i] - x[i - 1]));
+    return step / std::max (1.0e-9f, maxStep (x, first + (size_t) (0.06 * fs), (size_t) (0.1 * fs)));
+}
+static bool a47Finite (const A47Take& t) { for (size_t i = 0; i < t.l.size(); ++i) if (! std::isfinite (t.l[i]) || ! std::isfinite (t.r[i]) || std::abs (t.l[i]) > Engine::kCeiling || std::abs (t.r[i]) > Engine::kCeiling) return false; return true; }
+static size_t a47Loudest (const Buf& y, size_t from, size_t to) { size_t k = from; for (size_t i = from; i < to; ++i) if (std::abs (y[i]) > std::abs (y[k])) k = i; return k; }
+/** Reported: where in the 40 ms from `first` the largest step and the loudest 10 ms (the measure's) fall */
+static std::string a47Where (const Buf& y, size_t first, double fs)
+{
+    const size_t d = (size_t) (0.04 * fs), w = (size_t) std::lround (0.010 * fs), hop = (size_t) std::lround (0.001 * fs);
+    size_t ks = first, ke = first;
+    float ms = -1.0f;
+    double me = -1.0;
+    for (size_t i = first; i < first + d; ++i) if (std::abs (y[i] - y[i - 1]) > ms) { ms = std::abs (y[i] - y[i - 1]); ks = i; }
+    for (size_t i = first; i + w <= first + d; i += hop) { double s = 0; for (size_t k = i; k < i + w; ++k) s += (double) y[k] * y[k]; if (s > me) { me = s; ke = i; } }
+    return "its largest step at " + a47Ms (ks, first, fs) + ", its loudest 10 ms from " + a47Ms (ke, first, fs);
+}
+
+struct A47Tally { int controls = 0, met = 0, identities = 0, identitiesMet = 0; std::string notMet; };
+/** H1, H3 and H4's judge (section 16.10's addendum): one change and its reverse, or a pair, classified by what the engine
+    adopts; RT-08's bounds with the instant step's control where no processor becomes active again, the restated RT-24f
+    where one does; the identity at every changed input; MASTER IN without a cable silent; H4's master as RT-24(d) */
+static void a47PlanChange (const A47Row& w, const std::string& tag, const A47Change& ch, A47Tally& tally)
+{
+    const double fs = w.fs;
+    const RoutingPlan P = RoutingPlan::fromGraph (ch.from.graph), Q = RoutingPlan::fromGraph (ch.to.graph);
+    const auto changed = a47Changed (P, Q);
+    const std::string what = "A47 " + ch.group + " " + tag + ", " + ch.name;
+    if (changed.empty()) { check (false, what + ": nothing to change (" + a47Cables (ch.from.graph, ch.to.graph) + ")"); return; }
+    const bool pair = w.second > 0;
+    const size_t h1 = a47At (w, w.at1), h2 = pair ? h1 + (size_t) std::lround (w.second * fs) : a47At (w, w.at2), n = h2 + (size_t) (0.25 * fs);
+    const size_t d = (size_t) (0.04 * fs), settle = (size_t) (0.01 * fs);
+    const int kor = ch.korupt >= 0 ? ch.korupt : w.korupt ? 1 : 0;
+    const auto act = [&] (bool cold) { return [&, cold] (size_t i, Controls& c, Engine&) {      // cold: the plan in between from the start (RT-24f)
+        if (i == 0) apply (cold ? ch.to : ch.from, c);
+        if (i == h1 && ! cold) apply (ch.to, c);
+        if (i == h2) apply (ch.from, c);
+        c.korupt = kor; }; };
+    std::vector<int> ins = changed;
+    if (std::find (ins.begin(), ins.end(), kMasterAudioIn) == ins.end()) ins.push_back (kMasterAudioIn);
+    const auto idx = [&ins] (int in) { return (size_t) (std::find (ins.begin(), ins.end(), in) - ins.begin()); };
+    // The identity (section 16.10): once a plan is adopted and its fade is done, each changed input reads exactly that plan's
+    // cables (exact zeros where it has none: read from the record, since `read` is not called for an input without a cable).
+    // Its control, only for H1's and H3's inputs with more than one cable (the addendum): while the change is in use, the
+    // same sum as if the removed cables still contributed (both plans' cables) must differ. [0]: the change's plan in use;
+    // [1]: "WILDBAND"'s again
+    Graph both = ch.from.graph;
+    for (int k = 0; k < ch.to.graph.size(); ++k) if (! hasCable (both, ch.to.graph[k].from, ch.to.graph[k].to)) both.connect (ch.to.graph[k].from, ch.to.graph[k].to);
+    const RoutingPlan U = RoutingPlan::fromGraph (both);
+    const auto multi = [&] (int in) { return (ch.group == "H1" || ch.group == "H3") && U.source[in - kFirstInput][1] >= 0; };
+    size_t checked[2] = {}, off[2] = {}, controlChecked = 0, controlOff = 0, since = 0;
+    int cur = -2;
+    const A47Hook identity = [&] (size_t k, int in, float& l, float& r, const Engine& e) {
+        const int now = samePlan (e.adoptedPlan(), Q) ? 0 : samePlan (e.adoptedPlan(), P) ? 1 : -1;
+        if (now != cur) { cur = now; since = k; }
+        if (std::find (changed.begin(), changed.end(), in) == changed.end() || k < h1 || now < 0) return;
+        const size_t req = k >= h2 ? h2 : h1;
+        if (k < std::max (since + settle, req + 2 * settle)) return;
+        float el, er;
+        a47Sum (now == 0 ? Q : P, in, e, el, er);
+        ++checked[now]; off[now] += el != l || er != r;
+        if (now == 0 && multi (in)) { float cl, cr; a47Sum (U, in, e, cl, cr); ++controlChecked; controlOff += cl != l || cr != r; }
+    };
+    const auto u0 = a47Render (w, 0, n, { h1, h2 }, act (false), {}, ins, { P, Q }, SIZE_MAX, identity);
+    size_t q1 = SIZE_MAX, p2 = SIZE_MAX;      // Q's adoption; "WILDBAND"'s again after it
+    for (size_t i = h1; i < n && p2 == SIZE_MAX; ++i) { if (q1 == SIZE_MAX && u0.plan[i] == 1) q1 = i; if (q1 != SIZE_MAX && u0.plan[i] == 0) p2 = i; }
+    {
+        int now0 = -2;
+        size_t since0 = 0;
+        for (size_t i = h1; i < n; ++i)      // the changed inputs without a cable in the plan in use: exact zeros, from the record
+        {
+            const int now = u0.plan[i] == 1 ? 0 : u0.plan[i] == 0 ? 1 : -1;
+            if (now != now0) { now0 = now; since0 = i; }
+            if (now < 0 || i < std::max (since0 + settle, (i >= h2 ? h2 : h1) + 2 * settle)) continue;
+            for (const int in : changed)
+                if ((now == 0 ? Q : P).source[in - kFirstInput][0] < 0) { ++checked[now]; off[now] += u0.in[2 * idx (in)][i] != 0.0f || u0.in[2 * idx (in) + 1][i] != 0.0f; }
+        }
+        std::string ids;
+        bool anyMulti = false;
+        for (const int in : changed) { ids += std::string (ids.empty() ? "" : ", ") + ports[in].id; anyMulti = anyMulti || multi (in); }
+        const bool needControl = anyMulti && checked[0] > 0, met = ! needControl || controlOff > 0;
+        if (needControl) { ++tally.identities; tally.identitiesMet += met; }
+        const std::string inUse = checked[0] > 0 ? "exactly its cables in " + std::to_string (checked[0] - off[0]) + " of " + std::to_string (checked[0]) + " reads"
+                                : pair && q1 == SIZE_MAX ? "not applicable: the plan in between never adopted"
+                                : pair ? "not applicable: adopted, never settled before the reverse" : "NO reads checked";
+        const std::string control = ! anyMulti ? "one cable per input: no control (RT-20(d)'s exact zeros)"
+                                  : ! needControl ? "its control not applicable (nothing read with the change in use)"
+                                  : "its control (as if the removed cables still contributed) differs in " + std::to_string (controlOff) + " of " + std::to_string (controlChecked)
+                                        + (met ? "" : ": NOT MET, the identity's verdict invalid");
+        check (off[0] == 0 && off[1] == 0 && checked[1] > 0 && (pair || checked[0] > 0) && met,
+               what + ": the identity at " + ids + " (" + a47Cables (ch.from.graph, ch.to.graph) + "): with the change in use, " + inUse + "; restored, exactly \"WILDBAND\"'s in "
+               + std::to_string (checked[1] - off[1]) + " of " + std::to_string (checked[1]) + "; " + control);
+    }
+    if (! pair && q1 != SIZE_MAX)
+    {
+        const size_t a = std::max (q1 + settle, h1 + 2 * settle);
+        if (Q.source[kMasterAudioIn - kFirstInput][0] < 0)      // RT-24(c), RT-29: MASTER IN without a cable, exact silence
+            check (zeros (Buf (u0.l.begin() + (std::ptrdiff_t) a, u0.l.begin() + (std::ptrdiff_t) h2)) && zeros (Buf (u0.r.begin() + (std::ptrdiff_t) a, u0.r.begin() + (std::ptrdiff_t) h2)),
+                   what + ": MASTER IN without a cable, exact silence at the master once the change is adopted and faded");
+        if (ch.group == "H4")      // RT-24(d): the master the ceiling of 2 LEVEL^2 the insert's output, exactly
+        {
+            const float g = 2.0f * paramDefaults[kLevel] * paramDefaults[kLevel];
+            size_t bad = 0;
+            for (size_t i = a; i < h2; ++i)
+                bad += u0.l[i] != Engine::kCeiling * std::tanh (g * u0.in[2 * idx (kMasterAudioIn)][i] / Engine::kCeiling) || u0.r[i] != Engine::kCeiling * std::tanh (g * u0.in[2 * idx (kMasterAudioIn) + 1][i] / Engine::kCeiling);
+            check (bad == 0, what + ": RT-24(d), the master the ceiling of 2 LEVEL^2 what MASTER IN reads, exactly, once adopted (" + std::to_string (bad) + " samples differ)");
+        }
+    }
+    // The changes judged: one and its reverse 0.5 s later, or the pair as one (from the first; the plan the engine adopted in between decides)
+    struct Judged { const char* part; size_t first, last; const RoutingPlan* between; const RoutingPlan* final; };
+    std::vector<Judged> judged;
+    if (! pair) judged = { { "the change", h1, h1, &P, &Q }, { "its reverse", h2, h2, &Q, &P } };
+    else judged = { { q1 != SIZE_MAX ? "the pair (the plan in between adopted)" : "the pair (the plan in between never adopted)", h1, h2, q1 != SIZE_MAX ? &Q : &P, &P } };
+    // The instant step's control (section 14.3; RT-24(f)'s setup): the changed inputs switched instantly by the probe, at the
+    // master's largest sample in the 40 ms after each change (for a pair, the first's before the second)
+    const size_t kc1 = a47Loudest (u0.l, h1, pair ? h2 : h1 + d), kc2 = a47Loudest (u0.l, h2, pair ? std::max (h2 + 1, h1 + d) : h2 + d);
+    std::vector<char> replaced (n, 0);      // reported: where the probe's switch changed what an input read
+    const A47Hook instant = [&] (size_t k, int in, float& l, float& r, const Engine& e) {
+        if (std::find (changed.begin(), changed.end(), in) == changed.end() || k < h1) return;
+        const float ol = l, orr = r;
+        a47Sum (k < kc1 || k >= kc2 ? P : Q, in, e, l, r);
+        if (l != ol || r != orr) replaced[k] = 1; };
+    const auto inst0 = a47Render (w, 0, n, { h1, h2 }, act (false), {}, ins, { P, Q }, SIZE_MAX, instant);
+    const std::vector<char> replaced0 = replaced;
+    const auto at = [&] (size_t i) { return i == SIZE_MAX ? std::string ("never") : a47Ms (i, h1, fs); };
+    if (pair)
+        std::printf ("  report  %s, the pair's instants from the first change: the second at %s; the plan in between adopted at %s; \"WILDBAND\"'s again at %s\n",
+                     what.c_str(), at (h2).c_str(), at (q1).c_str(), at (p2).c_str());
+    for (const auto& j : judged)
+    {
+        const bool loop = u0.loop[j.first] != 0;
+        const auto hP = a47Hears (P, loop), hB = a47Hears (*j.between, loop), hF = a47Hears (*j.final, loop);
+        std::vector<int> again;
+        std::string againNames;
+        for (int node = 0; node < kNumNodes; ++node)
+            if (node != kNodeLoop && node != kNodeMaster && node != kNodeRadio && node != kNodeLocal && node != kNodeMic && hF[(size_t) node] && ! hB[(size_t) node] && hP[(size_t) node]) again.push_back (node);
+        for (const int node : again) for (int p = 0; p < kNumPorts; ++p) if (ports[p].node == node) { const std::string id = ports[p].id; againNames += (againNames.empty() ? "" : ", ") + id.substr (0, id.find ('.')); break; }
+        const std::string here = what + ", " + j.part;
+        if (again.empty())
+        {   // RT-08's bounds, at the master, both sides, with the instant step's control
+            const A47Measure ml = a47Measure (u0.l, j.first, j.last, fs), mr = a47Measure (u0.r, j.first, j.last, fs);
+            const A47Measure cl = a47Measure (inst0.l, j.first, j.last, fs), cr = a47Measure (inst0.r, j.first, j.last, fs);
+            const bool met = cl.step > 1.1f * cl.steady || cr.step > 1.1f * cr.steady;
+            ++tally.controls; tally.met += met;
+            if (! met) tally.notMet += (tally.notMet.empty() ? "" : "; ") + tag + " " + ch.group + " " + ch.name + ", " + j.part;
+            const bool bounds = ml.ok() && mr.ok();
+            check (a47Finite (u0) && bounds && met, here + ": no processor active again, RT-08's bounds at the master " + (bounds ? "met" : "NOT met") + " (L " + said (ml) + "; R " + said (mr)
+                                                    + "); the instant step's control " + (met ? "met (" : "NOT MET, the set's verdict invalid (") + said (cl) + ")");
+            // Reported (L40): did the control land, and did it reach the master in the window?
+            size_t reads = 0, diff = SIZE_MAX;
+            float jumpAt = 0, most = 0;
+            for (size_t i = j.first; i < j.first + d; ++i)
+            {
+                reads += replaced0[i] != 0;
+                const float dl = std::max (std::abs (inst0.l[i] - u0.l[i]), std::abs (inst0.r[i] - u0.r[i]));
+                if (dl > 0 && diff == SIZE_MAX) diff = i;
+                most = std::max (most, dl);
+            }
+            for (const int in : changed)
+                for (int sd = 0; sd < 2; ++sd)
+                {
+                    const A47Measure mi = a47Measure (inst0.in[2 * idx (in) + (size_t) sd], j.first, j.last, fs);
+                    jumpAt = std::max (jumpAt, mi.step / std::max (1.0e-9f, mi.steady));
+                }
+            std::printf ("  report  %s: the control landed in %zu reads of the 40 ms; the switched inputs' largest step %.2f x their steady; the master %s%s\n", here.c_str(), reads, jumpAt,
+                         diff == SIZE_MAX ? "the same as the measured render throughout the 40 ms (no path within the window)"
+                                          : ("first differs from the measured render " + a47Ms (diff, j.first, fs) + " after the change, by at most " + decimals (most, 4)
+                                             + " (the steady's largest step " + decimals (std::max (cl.steady, cr.steady), 4) + ")").c_str(),
+                         pair ? ("; measured, L " + a47Where (u0.l, j.first, fs) + "; R " + a47Where (u0.r, j.first, fs)).c_str() : "");
+            continue;
+        }
+        // The restated RT-24f, at 8 input phases: the step against the equivalent cold start's, the envelope, the input guard,
+        // and its two controls, (n1) the change made instantly, (n2) the first guarded input read ungated from the adoption
+        size_t adopt = SIZE_MAX;
+        for (size_t i = j.last; i < n && adopt == SIZE_MAX; ++i) if (u0.plan[i] == 0) adopt = i;
+        std::vector<int> guarded;
+        for (int in = kFirstInput; in < kFirstInput + kNumInputs; ++in)
+        {
+            if (ports[in].type != PortType::Audio || std::find (again.begin(), again.end(), ports[in].node) == again.end()) continue;
+            int cables = 0, throughout = 0;
+            bool fit = true;
+            for (int k = 0; k < kMaxFanIn && j.final->source[in - kFirstInput][k] >= 0; ++k)
+            {
+                ++cables;
+                const int src = ports[j.final->source[in - kFirstInput][k]].node;
+                const bool steady = src == kNodeRadio || src == kNodeLocal || src == kNodeMic || (src == kNodeLoop ? loop : hB[(size_t) src] && hF[(size_t) src]);
+                throughout += steady; fit = fit && steady;
+            }
+            if (cables > 0 && fit && throughout > 0) guarded.push_back (in);
+        }
+        std::string guardNames;
+        for (const int in : guarded) guardNames += std::string (guardNames.empty() ? "" : ", ") + ports[in].id;
+        std::vector<int> gins = guarded;
+        float worstStep = 0, worstGuard = 0;
+        double worstEnv = -1.0e9, worstColdEnv = -1.0e9, sideEnv[2] = { -1.0e9, -1.0e9 };
+        float sideStep[2] = {};
+        bool finite = true;
+        int n1Need = 0, n1Hit = 0, n2Need = 0, n2Hit = 0;
+        std::string where0;
+        for (int k = 0; k < 8 && adopt != SIZE_MAX; ++k)
+        {
+            const auto u = a47Render (w, k, n, { h1, h2 }, act (false), {}, gins, { P, Q });
+            const auto cold = a47Render (w, k, n, { h1, h2 }, act (true), {}, {}, { P, Q });
+            const auto n1 = a47Render (w, k, n, { h1, h2 }, act (false), {}, ins, { P, Q }, SIZE_MAX, instant);
+            if (k == 0) where0 = "measured, L " + a47Where (u.l, j.first, fs) + "; R " + a47Where (u.r, j.first, fs) + "; the cold start, L " + a47Where (cold.l, j.first, fs) + "; R " + a47Where (cold.r, j.first, fs);
+            const int g = guarded.empty() ? -1 : guarded[0];
+            const auto n2 = a47Render (w, k, n, { h1, h2 }, act (false), {}, gins, { P, Q }, SIZE_MAX, A47Hook ([&] (size_t at, int in, float& l, float& r, const Engine& e) {
+                if (in == g && at >= adopt && at < adopt + d) a47Sum (*j.final, in, e, l, r); }));
+            finite = finite && a47Finite (u);
+            for (const Buf* side : { &u.l, &u.r })
+            {
+                const Buf& coldSide = side == &u.l ? cold.l : cold.r;
+                const float coldStep = maxStep (coldSide, j.first, d);
+                worstStep = std::max (worstStep, maxStep (*side, j.first, d) / std::max (1.0e-9f, coldStep));
+                const A47Measure m = a47Measure (*side, j.first, j.last, fs), mc = a47Measure (coldSide, j.first, j.last, fs);
+                worstEnv = std::max (worstEnv, 20.0 * std::log10 ((m.env + 1e-12) / (m.envSteady + 1e-12)));
+                const size_t sdx = side == &u.l ? 0 : 1;      // reported apart: RT-24f's and RT-18f's own tests judge the left side only
+                sideEnv[sdx] = std::max (sideEnv[sdx], 20.0 * std::log10 ((m.env + 1e-12) / (m.envSteady + 1e-12)));
+                sideStep[sdx] = std::max (sideStep[sdx], maxStep (*side, j.first, d) / std::max (1.0e-9f, coldStep));
+                worstColdEnv = std::max (worstColdEnv, 20.0 * std::log10 ((mc.env + 1e-12) / (mc.envSteady + 1e-12)));
+                const Buf& n1Side = side == &u.l ? n1.l : n1.r;
+                const size_t sd = side == &u.l ? 0 : 1;
+                float jump = 0;      // the instant switch's own jump (section 16.10's n1): at the switched inputs, where the probe switches them
+                for (const size_t kc : { kc1, kc2, adopt })
+                    if (kc != SIZE_MAX && kc >= j.first && kc < j.first + d)
+                        for (const int in : changed) jump = std::max (jump, std::abs (n1.in[2 * idx (in) + sd][kc] - n1.in[2 * idx (in) + sd][kc - 1]));
+                const bool need = jump > 1.1f * coldStep;
+                n1Need += need; n1Hit += need && maxStep (n1Side, j.first, d) > 1.1f * coldStep;
+            }
+            for (size_t q = 0; q < gins.size(); ++q) worstGuard = std::max ({ worstGuard, a47Guard (u.in[2 * q], adopt, fs), a47Guard (u.in[2 * q + 1], adopt, fs) });
+            if (g >= 0)
+            {
+                const float st = std::max (1.0e-9f, maxStep (u.in[0], adopt + (size_t) (0.06 * fs), (size_t) (0.1 * fs)));
+                const bool need = std::abs (n2.in[0][adopt]) / st > 1.1f;
+                n2Need += need; n2Hit += need && std::max (a47Guard (n2.in[0], adopt, fs), a47Guard (n2.in[1], adopt, fs)) > 1.1f;
+            }
+        }
+        const bool controls = n1Need > 0 && n1Hit == n1Need && n2Need > 0 && n2Hit == n2Need;
+        check (adopt != SIZE_MAX && finite && worstStep <= 1.1f && worstEnv <= 0.5 && ! guarded.empty() && worstGuard <= 1.1f && controls,
+               here + ": active again: " + againNames + "; the restated RT-24f at 8 phases: the master's step at most " + decimals (worstStep, 2) + " x the equivalent cold start's (1.1), its envelope at most "
+               + decimals (worstEnv, 2) + " dB (+0.5), " + (finite ? "finite and within the ceiling" : "NOT finite or above the ceiling") + "; the input guard (" + (guardNames.empty() ? "no input" : guardNames)
+               + ") at most " + decimals (worstGuard, 2) + " x (1.1); adopted " + (adopt == SIZE_MAX ? "never" : a47Ms (adopt, j.last, fs) + " after") + "; controls: (n1) " + std::to_string (n1Hit) + " of "
+               + std::to_string (n1Need) + ", (n2) " + std::to_string (n2Hit) + " of " + std::to_string (n2Need) + (controls ? "" : ": NOT MET, the set's verdict invalid"));
+        std::printf ("  report  %s: by side, the step against the cold start's L %.2f x, R %.2f x; the envelope L %.2f dB, R %.2f dB\n", here.c_str(), sideStep[0], sideStep[1], sideEnv[0], sideEnv[1]);
+        std::printf ("  report  %s: the cold start's own envelope at most %.2f dB over its steady; (n1) counted per phase and side where the switched inputs' own jump exceeds 1.1 x the cold start's step; %s\n",
+                     here.c_str(), worstColdEnv, where0.c_str());
+    }
+}
+/** H2 (section 14.1, restated: DISPOSITIONS.md section 5): KORUPT's switch, no plan change. RT-18(f)'s measure at the
+    master (no instant control: section 14.3), on and off, a pair judged as one; once faded off, RT-18(a)'s identity */
+static void a47Switch (const A47Row& w, const std::string& tag, std::vector<std::pair<std::string, PatchState>> setups = {})      // setups: H2's three unless given (the calibration)
+{
+    const double fs = w.fs;
+    Legacy L { legacyDefault(), 0, Controls::kPlayedDissolve };
+    Legacy two = L, three = L;
+    two.cables.connect (kLocalAudioOut, kKoruptAudioIn);
+    three.cables.connect (kLocalAudioOut, kKoruptAudioIn); three.cables.connect (kKoruptMixedOut, kMixerIn2); three.koruptVoice = 0;
+    if (setups.empty()) setups = { { "(i) in the voice's chain", migrate (L) }, { "(ii) LOCAL cabled into KORUPT IN, in the voice", migrate (two) },
+                                   { "(iii) the same, MIXED cabled into IN 2, in no chain", migrate (three) } };
+    const bool pair = w.switchBack > 0;
+    const size_t h1 = a47At (w, w.at1), h2 = pair ? h1 + (size_t) std::lround (w.switchBack * fs) : a47At (w, w.at2), n = h2 + (size_t) (0.25 * fs), faded = (size_t) (0.025 * fs);
+    const std::vector<int> outs { kKoruptMixedOut, kKoruptSquareOut, kKoruptOscillatorOut, kKoruptSubharmonicOut, kKoruptLockOut, kKoruptTrackingOut, kKoruptGlitchOut };
+    for (const auto& x : setups)
+        for (const int first : { 1, 0 })      // switched on first, then off first
+        {
+            const RoutingPlan P = RoutingPlan::fromGraph (x.second.graph);
+            const auto t = a47Render (w, 0, n, { h1, h2 }, [&] (size_t i, Controls& c, Engine&) {
+                if (i == 0) apply (x.second, c);
+                c.korupt = i < h1 ? 1 - first : i < h2 ? first : 1 - first; }, outs, { kKoruptAudioIn }, { P });
+            const std::string what = "A47 H2 " + tag + ", KORUPT's switch " + x.first + (first ? ", on" : ", off");
+            std::vector<std::pair<std::string, std::pair<size_t, size_t>>> judged;
+            if (pair) judged.push_back ({ first ? " and back off (a pair)" : " and back on (a pair)", { h1, h2 } });
+            else { judged.push_back ({ "", { h1, h1 } }); judged.push_back ({ first ? ", then off" : ", then on", { h2, h2 } }); }
+            for (const auto& j : judged)
+            {
+                const A47Measure ml = a47Measure (t.l, j.second.first, j.second.second, fs), mr = a47Measure (t.r, j.second.first, j.second.second, fs);
+                check (a47Finite (t) && ml.ok() && mr.ok(), what + j.first + ": RT-18(f)'s measure at the master (L " + said (ml) + "; R " + said (mr) + "); no plan change, so no instant control (section 14.3)");
+                if (pair)
+                    std::printf ("  report  %s%s: the switch back at %s, faded at 20 ms; L %s; R %s\n",
+                                 what.c_str(), j.first.c_str(), a47Ms (h2, h1, fs).c_str(), a47Where (t.l, h1, fs).c_str(), a47Where (t.r, h1, fs).c_str());
+            }
+            // RT-18(a), once faded off: MIXED its input exactly; SQUARE, OSC, SUB and the control outputs 0
+            const size_t from = (first ? h2 : h1) + faded, to = first ? n : h2;
+            if (from >= to) continue;
+            size_t mixed = 0, others = 0;
+            for (size_t i = from; i < to; ++i)
+            {
+                mixed += t.o[0][i] != t.in[0][i] || t.o[1][i] != t.in[1][i];
+                for (size_t q = 2; q < t.o.size(); ++q) others += t.o[q][i] != 0.0f;
+            }
+            check (mixed == 0 && others == 0 && sounds (Buf (t.in[0].begin() + (std::ptrdiff_t) from, t.in[0].begin() + (std::ptrdiff_t) to)),
+                   what + ": once faded off, RT-18(a): MIXED its input exactly (" + std::to_string (mixed) + " samples differ), SQUARE, OSC, SUB and the control outputs 0 (" + std::to_string (others) + " not)");
+        }
+}
+/** H5: PANIC during H1's channel-1 cable removed, H2 (i), H3's LOOP return removed and H4 (i) swapped in, at the table's two
+    instants (in RD10's fade-out; apart, in its fade-in; for the switch, its own). RT-12: exact silence at the master and every
+    audio output from 25 ms after (the sources silent from PANIC, as the instrument's holds); the patch unchanged: the plan
+    requested is the one the engine has adopted; nothing comes back without its gesture */
+static void a47Panic (const A47Row& w, const std::string& tag, const A47Table& tb)
+{
+    const double fs = w.fs;
+    const auto changes = a47Changes();
+    const A47Change* picked[3] = {};
+    for (const auto& ch : changes)
+    {
+        if (ch.group == "H1" && ch.name.find ("> mixer.in_1") != std::string::npos) picked[0] = &ch;
+        if (ch.group == "H3" && ch.name.find ("LOOP") == 0) picked[1] = &ch;
+        if (ch.group == "H4" && ch.name.find ("(i) ") != std::string::npos) picked[2] = &ch;
+    }
+    const size_t h = a47At (w, 1.5);
+    const auto judge = [&] (const std::string& what, size_t at, const std::function<void (size_t, Controls&, Engine&)>& act, const RoutingPlan& want) {
+        const size_t n = at + (size_t) (0.3 * fs), quiet = at + (size_t) std::lround (0.025 * fs);
+        const auto t = a47Render (w, 0, n, { h, at }, [&] (size_t i, Controls& c, Engine& e) { act (i, c, e); if (i == at) e.panic(); }, audioOutputs(), {}, { want }, at);
+        std::string loud;
+        for (size_t o = 0; o < audioOutputs().size(); ++o) if (! zeros (t.o[2 * o], quiet) || ! zeros (t.o[2 * o + 1], quiet)) loud += std::string (" ") + ports[audioOutputs()[o]].id;
+        const bool before = sounds (Buf (t.l.begin(), t.l.begin() + (std::ptrdiff_t) at)), kept = t.plan[n - 1] == 0;
+        check (before && zeros (t.l, quiet) && zeros (t.r, quiet) && loud.empty() && kept, what + ": PANIC " + a47Ms (at, h, fs) + " after it: sound before; exact silence at the master and every audio output from 25 ms after"
+               + (loud.empty() ? "" : " (not:" + loud + ")") + "; the plan requested is the one adopted" + (kept ? "" : ": NOT"));
+    };
+    for (const auto* ch : picked)
+    {
+        if (ch == nullptr) { check (false, "A47 H5 " + tag + ": a change of section 14.1's H5 is missing from the table"); continue; }
+        const int kor = ch->korupt >= 0 ? ch->korupt : w.korupt ? 1 : 0;
+        for (const double p : tb.panic)
+            judge ("A47 H5 " + tag + ", " + ch->group + " " + ch->name, h + (size_t) std::lround (p * fs),
+                   [&] (size_t i, Controls& c, Engine&) { if (i == 0) apply (ch->from, c); if (i == h) apply (ch->to, c); c.korupt = kor; }, RoutingPlan::fromGraph (ch->to.graph));
+    }
+    const PatchState s = wildbandPatch();
+    for (const double p : tb.panicSwitch)
+        judge ("A47 H5 " + tag + ", H2 (i) KORUPT switched on in the voice", h + (size_t) std::lround (p * fs),
+               [&] (size_t i, Controls& c, Engine&) { if (i == 0) apply (s, c); c.korupt = i < h ? 0 : 1; }, RoutingPlan::fromGraph (s.graph));
+}
+/** H6's patches: H1 to H4's after their changes; MIX OUT into five inputs; LOCAL into the resonator, the radio cabled nowhere */
+static std::vector<std::pair<std::string, PatchState>> a47OrderPatches()
+{
+    std::vector<std::pair<std::string, PatchState>> v;
+    for (const auto& ch : a47Changes()) v.push_back ({ ch.group + " " + ch.name, ch.to });
+    Legacy L { legacyDefault(), 0, Controls::kPlayedDissolve };
+    for (const int in : { kLoopAudioIn, kKoruptAudioIn, kDissolveAudioIn, kRingsAudioIn, kFilterAudioIn })
+    {
+        Legacy x = L;
+        x.cables.connect (kMixerMixOut, in);
+        v.push_back ({ std::string ("MIX OUT into ") + ports[in].id, migrate (x) });
+    }
+    Legacy x = L;
+    x.cables = swapped();
+    v.push_back ({ "LOCAL into the resonator's audio input, the radio cabled nowhere", migrate (x) });
+    return v;
+}
+static void a47 (const A47Table& tb)
+{
+    std::printf ("A47 (section 14), re-registered (A57, section 16.10): the %s rows\n", tb.name.c_str());
+    const auto changes = a47Changes();
+    A47Tally tally;
+    for (size_t r = 0; r < tb.rows.size(); ++r)
+    {
+        const auto& w = tb.rows[r];
+        const std::string tag = "row " + std::to_string (r + 1);
+        std::printf ("  report  A47 %s: %s\n", tag.c_str(), w.name.c_str());
+        for (const auto& ch : changes) a47PlanChange (w, tag, ch, tally);
+        a47Switch (w, tag);
+        a47Panic (w, tag, tb);
+    }
+    check (tally.controls > 0 && tally.met == tally.controls, "A47 the instant step's control (section 14.3), where no processor becomes active again: met in " + std::to_string (tally.met) + " of "
+           + std::to_string (tally.controls) + " changes" + (tally.notMet.empty() ? "" : "; not met (each set's verdict invalid): " + tally.notMet));
+    check (tally.identities > 0 && tally.identitiesMet == tally.identities, "A47 the multi-cable identity's control (section 16.10): shown in " + std::to_string (tally.identitiesMet) + " of "
+           + std::to_string (tally.identities) + " identities read with an input of more than one cable while the change was in use");
+    for (const auto& [name, s] : a47OrderPatches())      // H6: exact identity under other orders, every audio output and the master
+    {
+        bool radioNowhere = true;
+        for (int k = 0; k < s.graph.size(); ++k) radioNowhere = radioNowhere && s.graph[k].from != kRadioAudioOut;
+        for (const int kor : { 1, 0 })
+            ordersHold ("A47 H6 " + name + (s.dropped > 0 ? " (" + std::to_string (s.dropped) + " cables the migration could not keep)" : "")
+                            + (name.rfind ("LOCAL", 0) == 0 ? (radioNowhere ? "" : " (the radio still cabled)") : "") + ", KORUPT " + (kor ? "on" : "off"),
+                        s.graph, [&s, kor] (Controls& c) { apply (s, c); c.korupt = kor; }, true, tb.orders, tb.seed);
+    }
+    for (const double rate : tb.h7Rates)      // H7: RT-07 as A30 registered it, on H7's topology
+    {
+        for (const float level : tb.h7Levels)
+            for (const bool korupt : { false, true })
+                regeneration ({ "A47 H7 the fixture at " + decimals (rate, 2) + " fs, " + decimals (level, 2) + ", KORUPT " + (korupt ? "on" : "off"), rate, level, korupt, -1.0f, 1.0f, 0.0f, 3 });
+        const auto a = regeneration ({ "A47 H7 positive control 1, the fixture at " + decimals (rate, 2) + " fs, " + decimals (tb.h7Levels.front(), 2) + ", KORUPT off, loop.audio_in rising 0.03 dB a cycle with the path",
+                                       rate, tb.h7Levels.front(), false, -1.0f, 1.0f, 0.03f, 3 }, false);
+        check (rt07Worst (a) > 1.0, "A47 H7 RT-07's positive control 1 on H7's topology at " + decimals (rate, 2) + " fs: a rise of 0.03 dB a cycle in the loop is seen by the statistic (largest "
+               + decimals (rt07Worst (a), 2) + " dB, above +1)");
+    }
+    if (tb.rt08cRow >= 0 && (size_t) tb.rt08cRow < tb.rows.size())      // RT-08c in one H1 set: channel 1's cable removed and restored, repeated
+    {
+        const auto& w = tb.rows[(size_t) tb.rt08cRow];
+        const auto* ch = &changes.front();
+        for (const auto& x : changes) if (x.group == "H1" && x.name.find ("> mixer.in_1") != std::string::npos) ch = &x;
+        const auto rad = w.radio, loc = w.local;
+        const Rt08Set s { "A47 row " + std::to_string (tb.rt08cRow + 1) + ", H1's " + ch->name + " and restored, repeated", w.fs, w.block, w.offset, 0.0,
+                          [rad] (double t) { return a47Tones (rad, t, 0); }, [loc] (double t) { return a47Tones (loc, t, 0); } };
+        accumulation (s, &ch->from, { RoutingPlan::fromGraph (ch->to.graph), RoutingPlan::fromGraph (ch->from.graph) });
+    }
+}
+
 int main (int argc, char** argv)
 {
     if (argc > 4 && std::string (argv[1]) == "--rt0110-exp") return rt0110Experiment (argv[2], argv[3], argv[4], argc > 5 ? std::atoi (argv[5]) : (int) kMoves);      // A57: rt01-10's experiments (section 16.10)
@@ -4873,6 +5494,34 @@ int main (int argc, char** argv)
     const bool rt07Configs = argc > 1 && std::string (argv[1]) == "--rt07-configs";      // A30's other development configurations and its positive control
     const bool rt08Dev = argc > 1 && std::string (argv[1]) == "--rt08-dev";      // A29: the development signals at other rates and blocks
     std::printf ("P2's routing, docs/p2/ROUTING.md\n");
+    if (argc > 1 && std::string (argv[1]) == "--a47-calibrate")      // A57, development: the harness on RT-24f's and RT-18f's own patches and signals
+    {                                                                  // (their lines in the default run are the reference); with LOOP playing as the rows, and apart idle as theirs
+        const Graph local = withCables (noControl(), { { kLocalAudioOut, kMasterAudioIn } });
+        const A47Row rt24f { "calibration, RT-24f's: 1-sample blocks, 48 kHz, the radio 1 kHz at 0.5, LOCAL 440 Hz at 0.25, KORUPT off", 48000.0, 1, 0, 0.0, 0.0, { { 1000.0, 0.5 } }, { { 440.0, 0.25 } }, false };
+        const A47Change swap { "H4", "calibration: noControl's MASTER IN swapped for LOCAL (RT-24f's)", migrate ({ .cables = noControl() }), migrate ({ .cables = local }) };
+        A47Tally tally;
+        const A47Row rt18f { "calibration, RT-18f's: 1-sample blocks, 48 kHz, the radio 1 kHz at 0.5, LOCAL silent", 48000.0, 1, 0, 0.0, 0.0, { { 1000.0, 0.5 } }, {}, false };
+        for (const int k : { 0, 1, 2 })      // LOOP idle at their instants (0.4 s, 0.8 s); LOOP idle at the rows' (1.5 s, 2 s); LOOP playing at the rows'
+        {
+            A47Row a = rt24f, b = rt18f;
+            a.loopPlays = b.loopPlays = k == 2;
+            if (k == 0) a.at1 = b.at1 = 0.4, a.at2 = b.at2 = 0.8;
+            const std::string tag = k == 0 ? "calibration, LOOP idle, at 0.4 s and 0.8 s" : k == 1 ? "calibration, LOOP idle, at 1.5 s and 2 s" : "calibration, LOOP playing, at 1.5 s and 2 s";
+            a47PlanChange (a, tag, swap, tally);
+            a47Switch (b, tag, { { "RT-18f's (in the voice, noControl)", migrate ({ .cables = noControl() }) } });
+        }
+        std::printf ("\n%d checks, %d failed (development calibration, not a verdict)\n", checks, failures);
+        return 0;
+    }
+    if (argc > 1 && std::string (argv[1]) == "--a47")      // A47's harness (A57, section 16.10): its development rows; with --qualify, section 14.2's held-out rows, once (section 14.4)
+    {
+        const bool heldOut = argc > 2 && std::string (argv[2]) == "--qualify";
+        const auto tb = heldOut ? a47HeldOut() : a47Development();
+        if (tb.rows.empty()) check (false, "A47 " + tb.name + ": no rows entered, so nothing is judged and nothing qualified (section 14.4)");
+        else a47 (tb);
+        std::printf ("%d checks, %d failed\n", checks, failures);
+        return failures == 0 ? 0 : 1;
+    }
     if (argc > 1 && std::string (argv[1]) == "--a57-loop") { loopStart(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // LOOP's start (A57) alone
     if (argc > 1 && std::string (argv[1]) == "--a45") { masterIn(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // MASTER IN (A45) alone (development)
     if (argc > 1 && std::string (argv[1]) == "--a48") { stage1(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // Option 2's Stage 1 (A48) alone (development)

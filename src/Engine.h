@@ -581,6 +581,8 @@ public:
         sample, after RD10's gate (0 if nothing read it), and a call after each sample, so that a test reads inputs and
         outputs sample by sample at any block size. No sample changes. */
     float heard (int input, int side) const noexcept { return side == 0 ? heardL[input - kFirstInput] : heardR[input - kFirstInput]; }
+    /** Tests only (A47, A57): the plan in use, as RD10 adopted it, not the one requested */
+    const RoutingPlan& adoptedPlan() const noexcept { return live; }
     std::function<void (const Engine&)> eachSample;
     /** Tests only (A29, A30): what an input reads this sample, replaced after RD10's gate (a replay of a recorded input, or a
         gain in a loop for RT-07's positive control). Unset, it changes nothing */
