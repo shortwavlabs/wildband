@@ -2,7 +2,7 @@ A54: RT-41's historical states and Q11's investigation, in the built VST3s (ROUT
 ===================================================================================================================
 
 This build: src as at 9538d7d (the later commits change tools/PluginCheck.cpp only). WILDBAND_Plugin_VST3 and
-wildband_plugin_check built at 9538d7d; the plug-in check rebuilt at each of 039ab66, bdcf844, 62d8ae0 and 63619a5 (§5). Every
+wildband_plugin_check built at 9538d7d; the plug-in check rebuilt at each of 039ab66, bdcf844, 62d8ae0, 63619a5 (§5) and 2ea2d4c (§5.1). Every
 render: 48 kHz, blocks of 512, the test input in the radio's place (WILDBAND_TEST_INPUT, set before any bundle loads).
 Sealed builds: auditions/<name>/build/WILDBAND_Plugin_artefacts/Release/VST3/WILDBAND.vst3, loaded read only.
 Recorded, not judged: §16.7 adds no pass criterion; the a54= mode's results are notes.
@@ -89,7 +89,8 @@ Recorded, not judged: §16.7 adds no pass criterion; the a54= mode's results are
   - a reconstructed patch with unintended cables: every older build's re-save read back here (above);
   - a patch that rendered silence under the conditions measured: the silent form in the eight builds before A42.
     It is silent from a fresh start under plain, (a), (b) and (c), each stimulus shown live; it is not silent after
-    sound, whose tails decay over seconds (from "WILDBAND", above, and from KORUPT on with LOOP playing, §5). In
+    sound, whose tails decay over seconds (from "WILDBAND", above, and in the five with KORUPT from KORUPT on after
+    LOOP's CAPTURE, §5 and §5.1). In
     p2-routing-3 it is silent under all five conditions.
 
   The deciding question. For (d) in the eight builds before A42: could any datum those builds read silence it,
@@ -258,3 +259,24 @@ Recorded, not judged: §16.7 adds no pass criterion; the a54= mode's results are
     note  Q11 (d) diagnostic, KORUPT on and LOOP playing before the set: there peak 0.269159, 768512 samples not zero, the last at 10.0053 s, peaks over 2-3 s 0.269, 5-6 s 0.00406, 9-10 s 4.8e-06; here peak 0.275333, 768512 samples not zero, the last at 10.0053 s, peaks 0.275, 0.00408, 4.92e-06
     p2-routing-3:
     note  Q11 (d) diagnostic, KORUPT on and LOOP playing before the set: there peak 0.239046, 992 samples not zero, the last at 2.0103 s, peaks over 2-3 s 0.239, 5-6 s 0, 9-10 s 0; here peak 0.239046, 992 samples not zero, the last at 2.0103 s, peaks 0.239, 0, 0
+
+5.1 Correction and a further run (2ea2d4c, 06:10:06Z to 06:11:26Z, clean tree, all nine builds exit 0; every other line
+    of the output identical to section 5's run). Section 5's set carried korupt=0 (the silent form as the table and
+    "plain" build it), so the set itself turned KORUPT off; its sentence "A LOOP or KORUPT signal that went on playing
+    would hold its level; none did" therefore showed nothing about KORUPT going on. Section 5 stands as run. Here the
+    silent form is set with korupt=1, there, and here from the older build's re-save of that form ((b)'s).
+    Peaks after the set, over 2-3 s, 5-6 s and 9-10 s; there | here:
+    - p1-korupt, p1-korupt-2:            0.269, 0.00182, 1.86e-06 | 0.274, 0.00314, 3.45e-06
+    - p1-loop, p2-routing, p2-routing-2: 0.311, 0.00384, 5.04e-06 | 0.299, 0.00418, 5.06e-06
+    - p2-routing-3: a 10.3 ms fade (992 samples not zero, the last at 2.0103 s), then exact zeros; the same here.
+    With KORUPT left on by the set, the output still decays, to 5.06e-06 (about -106 dBFS) or below at 9-10 s, and is
+    not exactly zero at the render's end. So KORUPT on in the silent form sustains nothing these renders show; that
+    agrees with (b)'s exact zeros from a fresh start.
+    Scope, for sections 5 and 5.1: five builds (those with KORUPT; three of them with LOOP), not the eight. LOOP's
+    CAPTURE was pressed as in (a), whose control shows it live from a fresh start; that LOOP was still playing at the
+    set is inferred (the first second's peak, 0.269 to 0.311 with LOOP against 0.238 to 0.269 without), not shown by
+    its own control. Whether the older builds' restore empties LOOP is not shown separately.
+    The lines, as printed (p1-korupt-2 as p1-korupt; p2-routing and p2-routing-2 as p1-loop):
+    note  Q11 (d) diagnostic, the same with the silent form set with korupt=1: there peak 0.269391, 768512 samples not zero, the last at 10.0053 s, peaks over 2-3 s 0.269, 5-6 s 0.00182, 9-10 s 1.86e-06; here peak 0.274478, 768512 samples not zero, the last at 10.0053 s, peaks 0.274, 0.00314, 3.45e-06
+    note  Q11 (d) diagnostic, the same with the silent form set with korupt=1: there peak 0.311079, 768512 samples not zero, the last at 10.0053 s, peaks over 2-3 s 0.311, 5-6 s 0.00384, 9-10 s 5.04e-06; here peak 0.299253, 768512 samples not zero, the last at 10.0053 s, peaks 0.299, 0.00418, 5.06e-06
+    note  Q11 (d) diagnostic, the same with the silent form set with korupt=1: there peak 0.239046, 992 samples not zero, the last at 2.0103 s, peaks over 2-3 s 0.239, 5-6 s 0, 9-10 s 0; here peak 0.239046, 992 samples not zero, the last at 2.0103 s, peaks 0.239, 0, 0

@@ -243,7 +243,7 @@ The owner's words: "Stage 1 accepted. Proceed with the revised Stage 2 architect
   - Silence was measured only there: not with LOOP, KORUPT or the resonator played, and not in the standalone.
   - **Measured further at the RT-41 checkpoint (A54; [A54-hosted.txt](evidence/A54-hosted.txt)):**
     - In the nine builds, and here from their re-saves, the silent form plays exact zeros from a fresh start with LOOP's CAPTURE pressed, KORUPT on, or a note every 0.5 s. Each stimulus was shown live in each build.
-    - **It is not silent after sound** in the eight builds before A42. When it is set while "WILDBAND" plays, the processors' tails play on: peak 0.13, decaying to about −131 dBFS 8 s later, not exactly zero within the 8 s measured. Set while KORUPT and LOOP play, they decay the same way, to −106 dBFS or below at 9–10 s, with nothing sustained. Only p2-routing-3 fades to exact zeros, in 10.3 ms.
+    - **It is not silent after sound** in the eight builds before A42. When it is set while "WILDBAND" plays, the processors' tails play on: peak 0.13, decaying to about −131 dBFS 8 s later, not exactly zero within the 8 s measured. In the five with KORUPT (three with LOOP), set while KORUPT plays after LOOP's CAPTURE, with KORUPT off or on in the silent form, they decay the same way, to −106 dBFS or below at 9–10 s, with nothing sustained. Only p2-routing-3 fades to exact zeros, in 10.3 ms.
     - No datum those builds read could prevent this without breaking current-to-current restoration or carrying the microphone ([ROUTING.md](ROUTING.md) §16.7, Results). It is a documented limitation.
 
 **The owner's decision (2026-12-08, A52; [ROUTING.md](ROUTING.md) §16.5):**
