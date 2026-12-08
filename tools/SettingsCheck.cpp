@@ -346,9 +346,8 @@ int main (int argc, char** argv)
                 MainComponent m ({}, true, -1, {});
                 m.stopTimer();
                 m.instrument.radio.resume ({});
-                m.patch.graph = g->cables;
-                m.patch.normalsOff = g->normalsOff;
-                m.patch.onChange();
+                m.held = HeldPatch { { g->cables, g->normalsOff } };      // an older patch held, as a load holds it (A53: the field's edits hold it explicit)
+                m.instrument.cables.publish (m.held);
                 m.settingsDirty = true;
                 const_cast<bool&> (m.transient) = false;
                 m.saveSettings();
@@ -358,10 +357,10 @@ int main (int argc, char** argv)
             m.stopTimer();
             m.instrument.radio.resume ({});
             // A51: the engine is handed the standalone's older patch, its old normals' gestures included, and plays what it means
-            bool ok = juce::String (savePatch (m.patch.graph, true)) == juce::String (savePatch (g->cables, true));
+            bool ok = juce::String (savePatch (olderOf (m.heldNow()).cables, true)) == juce::String (savePatch (g->cables, true)) && m.patch.graph == playedOf (m.heldNow()).graph;      // A53: the field shows the patch played
             ok = ok && m.instrument.cables.read() == HeldPatch { *g };
             same += ok;
-            saved += (saved.isEmpty() ? "" : " / ") + juce::String (savePatch (m.patch.graph, true));
+            saved += (saved.isEmpty() ? "" : " / ") + juce::String (savePatch (olderOf (m.heldNow()).cables, true));
         }
         check (made && same == 2, "RT-24j the standalone's settings: a cable from REVERB OUT into MASTER IN and, apart, its normal disconnected, opened again the same, the plan included ("
                                       + juce::String (same) + " of 2; " + saved + ")");
@@ -380,9 +379,8 @@ int main (int argc, char** argv)
                 MainComponent m ({}, true, -1, {});
                 m.stopTimer();
                 m.instrument.radio.resume ({});
-                m.patch.graph = d.legacy.cables;
-                m.patch.normalsOff = d.legacy.normalsOff;
-                m.patch.onChange();
+                m.held = HeldPatch { { d.legacy.cables, d.legacy.normalsOff } };      // the demo patch held in its older form, as a load holds it (A53)
+                m.instrument.cables.publish (m.held);
                 for (int i = 0; i < kNumMixerParams; ++i) m.instrument.mixer[(size_t) i] = d.mx[(size_t) i];
                 m.instrument.loopVoice = d.legacy.loopVoice;
                 m.instrument.koruptOn = d.korupt;
@@ -399,8 +397,9 @@ int main (int argc, char** argv)
                 m.stopTimer();
                 m.instrument.radio.resume ({});
                 same = same && m.instrument.cables.read() == HeldPatch { { d.legacy.cables, d.legacy.normalsOff } };      // A51: what the engine is handed
-                same = same && juce::String (savePatch (m.patch.graph, true)) == juce::String (savePatch (d.legacy.cables, true)) && m.instrument.loopVoice.load() == d.legacy.loopVoice && m.loop.inVoice.getToggleState() == (d.legacy.loopVoice != 0)
-                            && m.instrument.koruptOn.load() == d.korupt && m.instrument.koruptVoice.load() == d.legacy.koruptVoice && m.korupt.inVoice.getToggleState() == (d.legacy.koruptVoice != 0);
+                // A53: the field shows the patch played; the IN VOICE switches are withdrawn (UI-11 b), their settings the older form's
+                same = same && juce::String (savePatch (olderOf (m.heldNow()).cables, true)) == juce::String (savePatch (d.legacy.cables, true)) && m.patch.graph == playedOf (m.heldNow()).graph && m.instrument.loopVoice.load() == d.legacy.loopVoice
+                            && m.instrument.koruptOn.load() == d.korupt && m.instrument.koruptVoice.load() == d.legacy.koruptVoice;
                 for (int i = 0; i < kNumMixerParams; ++i) same = same && juce::exactlyEqual (m.instrument.mixer[(size_t) i].load(), d.mx[(size_t) i]);
                 for (int ch = 0; ch < kNumChannels; ++ch) same = same && m.mixer.mutes[(size_t) ch].getToggleState() == (d.mx[(size_t) (kMixMute1 + ch)] >= 0.5f);
                 m.settingsDirty = true;
@@ -480,10 +479,10 @@ int main (int argc, char** argv)
             MainComponent m ({}, true, -1, {});
             m.stopTimer();
             m.instrument.radio.resume ({});
-            opens = opens && m.instrument.loopVoice.load() == 1 && m.loop.inVoice.getToggleState() && m.instrument.koruptVoice.load() == 1 && m.korupt.inVoice.getToggleState() && std::abs (m.instrument.params[kTone].load() - 0.8f) < 1.0e-6f
+            opens = opens && m.instrument.loopVoice.load() == 1 && m.instrument.koruptVoice.load() == 1 && std::abs (m.instrument.params[kTone].load() - 0.8f) < 1.0e-6f
                     && juce::String (savePatch (m.patch.graph, true)) == patched;
             for (int i = 0; i < kNumMixerParams; ++i) opens = opens && juce::exactlyEqual (m.instrument.mixer[(size_t) i].load(), mixerParamDefaults[i]);
-            seen << "IN VOICE " << m.instrument.loopVoice.load() << (m.loop.inVoice.getToggleState() ? " (shown on)" : " (shown off)") << ", TONE " << juce::String (m.instrument.params[kTone].load(), 4)
+            seen << "IN VOICE " << m.instrument.loopVoice.load() << ", TONE " << juce::String (m.instrument.params[kTone].load(), 4)
                  << ", LEVEL 2 " << juce::String (m.instrument.mixer[kMixLevel2].load(), 3) << ", MUTE 1 " << juce::String (m.instrument.mixer[kMixMute1].load(), 1)
                  << (juce::String (savePatch (m.patch.graph, true)) == patched ? ", the patch as saved" : ", another patch")
                  << (patched == juce::String (savePatch (legacyDefault(), true)) ? " (the default patch)" : " (not the default patch)");
@@ -548,7 +547,7 @@ int main (int argc, char** argv)
             const auto& i = m.instrument;
             const juce::String who = juce::String (k.name) + ": ";
             check (i.model.load() == k.model && i.dissolve.load() == k.dissolve && i.decay.load() == k.decay && i.drift.load() == k.drift, who + "model " + juce::String (i.model.load()) + ", DISSOLVE " + juce::String (i.dissolve.load()) + ", FEEDBACK " + juce::String (i.decay.load()) + ", DRIFT " + juce::String (i.drift.load()));
-            check (m.places.getSelectedId() == k.dissolve + 1 && m.feedbackModes.getSelectedId() == k.decay + 1 && m.driftModes.getSelectedId() == k.drift + 1, who + "the selectors show it");
+            check (m.feedbackModes.getSelectedId() == k.decay + 1 && m.driftModes.getSelectedId() == k.drift + 1, who + "the selectors show it (DISSOLVE's place: withdrawn with its selector, A53)");
             {   // RM-16: settings from before ROOM open with it off and its nine at their migration defaults
                 int wrong = i.spaceOn.load() != 0 || m.room.on.getToggleState();
                 for (int q = 0; q < kNumSpaceParams; ++q) wrong += ! juce::exactlyEqual (i.space[(size_t) q].load(), spaceParamDefaults[q]) || std::abs (m.room.knobs[(size_t) q].getValue() - spaceParamDefaults[q]) > 1.0e-6;
@@ -566,7 +565,7 @@ int main (int argc, char** argv)
                 check (wrong == 0 && i.engine.loopState.load() == (int) loop::State::empty, who + "LI-06 LOOP's five at their defaults, as its panel shows, and LOOP EMPTY (" + juce::String (wrong) + " wrong)");
             }
             {   // RT-11 (docs/p2/ROUTING.md): settings from before the mixer open with its twelve at their defaults and IN VOICE on
-                int wrong = i.loopVoice.load() != 1 || ! m.loop.inVoice.getToggleState();
+                int wrong = i.loopVoice.load() != 1;      // its switch withdrawn (UI-11 b, A53)
                 for (int q = 0; q < kNumMixerParams; ++q) wrong += ! juce::exactlyEqual (i.mixer[(size_t) q].load(), mixerParamDefaults[q]);
                 for (int q = 0; q < 2 * kNumChannels; ++q) wrong += std::abs (m.mixer.knobs[(size_t) q].getValue() - mixerParamDefaults[q]) > 1.0e-6;
                 for (int q = 0; q < kNumChannels; ++q) wrong += m.mixer.mutes[(size_t) q].getToggleState();
@@ -616,7 +615,8 @@ int main (int argc, char** argv)
             m.instrument.radio.resume ({});
             if (round == 0)
             {
-                m.places.setSelectedId (4, juce::sendNotificationSync); m.feedbackModes.setSelectedId (2, juce::sendNotificationSync); m.driftModes.setSelectedId (2, juce::sendNotificationSync);
+                m.feedbackModes.setSelectedId (2, juce::sendNotificationSync);      // DISSOLVE's place: its selector withdrawn (A53)
+                m.driftModes.setSelectedId (2, juce::sendNotificationSync);
                 check (m.settingsDirty, "operating a selector marks the settings for saving");
                 {
                     MainComponent::AudioSettings dialog (m);      // RM-17: the audio settings name the microphone MIC, never ROOM
@@ -673,11 +673,10 @@ int main (int argc, char** argv)
                     m.mixer.knobs[kMixLevel2].setValue (0.4, juce::sendNotificationSync);
                     m.mixer.mutes[2].setToggleState (true, juce::dontSendNotification);
                     m.mixer.onMute (2);
-                    m.loop.inVoice.setToggleState (false, juce::dontSendNotification);
-                    m.loop.inVoice.onClick();
+                    // LOOP's IN VOICE: withdrawn with its switch (UI-11 b, A53)
                     m.instrument.ccMap[48] = (int8_t) (Instrument::kMixerTarget + kMixPan4);
-                    check (m.settingsDirty && juce::exactlyEqual (m.instrument.mixer[kMixLevel2].load(), 0.4f) && juce::exactlyEqual (m.instrument.mixer[kMixMute3].load(), 1.0f) && m.instrument.loopVoice.load() == 0,
-                           "RT-11 the mixer's LEVEL and MUTE and LOOP's IN VOICE act on the instrument and mark the settings for saving");
+                    check (m.settingsDirty && juce::exactlyEqual (m.instrument.mixer[kMixLevel2].load(), 0.4f) && juce::exactlyEqual (m.instrument.mixer[kMixMute3].load(), 1.0f),
+                           "RT-11 the mixer's LEVEL and MUTE act on the instrument and mark the settings for saving");
                     m.settingsDirty = m.settingsDirty || was;
                 }
                 check (m.settingsDirty && m.instrument.koruptOn.load() == 1 && juce::exactlyEqual (m.instrument.korupt[kKoruptRate].load(), 0.9f) && m.instrument.koruptChoices[kKoruptOscProgram].load() == 3
@@ -700,7 +699,7 @@ int main (int argc, char** argv)
                 const bool found = pattern.empty() || std::search (data, data + bytes.getSize(), want, want + pattern.size() * sizeof (float)) != data + bytes.getSize();
                 check (! found && ! saved.containsIgnoreCase ("reel") && ! saved.containsIgnoreCase ("splice"), "LP-13 the settings file (" + juce::String ((int) bytes.getSize()) + " bytes) holds none of the captured frames, and nothing of LOOP's state");
             }
-            check (m.instrument.dissolve.load() == 3 && m.instrument.decay.load() == 1 && m.instrument.drift.load() == 1, round == 0 ? "the selectors act on the instrument" : "and are there again when it opens");
+            check (m.instrument.decay.load() == 1 && m.instrument.drift.load() == 1, round == 0 ? "the two selectors act on the instrument (DISSOLVE's place withdrawn, A53)" : "and are there again when it opens");
             if (round == 1)
                 check (m.instrument.spaceOn.load() == 1 && m.room.on.getToggleState() && juce::exactlyEqual (m.instrument.space[kTime].load(), 0.9f) && std::abs (m.room.knobs[kTime].getValue() - 0.9) < 1.0e-6
                        && m.instrument.ccMap[44].load() == Instrument::kSpaceTarget + kSize, "RM-16 and ROOM on, TIME at 0.9 and CC 44 on SIZE are there again, as its panel shows");
@@ -717,8 +716,8 @@ int main (int argc, char** argv)
                        "LI-06, LI-08 and LOOP's SPEED, CC 46 on SCAN, CC 47 on CAPTURE and note 73 on PLAY are there again; the loop is not (EMPTY)");
             if (round == 1)
                 check (juce::exactlyEqual (m.instrument.mixer[kMixLevel2].load(), 0.4f) && std::abs (m.mixer.knobs[kMixLevel2].getValue() - 0.4) < 1.0e-6 && juce::exactlyEqual (m.instrument.mixer[kMixMute3].load(), 1.0f)
-                       && m.mixer.mutes[2].getToggleState() && m.instrument.ccMap[48].load() == Instrument::kMixerTarget + kMixPan4 && m.instrument.loopVoice.load() == 0 && ! m.loop.inVoice.getToggleState(),
-                       "RT-11 and the mixer's LEVEL 2 at 0.4, MUTE 3 on, CC 48 on PAN 4 and IN VOICE off are there again, as the panels show");
+                       && m.mixer.mutes[2].getToggleState() && m.instrument.ccMap[48].load() == Instrument::kMixerTarget + kMixPan4,
+                       "RT-11 and the mixer's LEVEL 2 at 0.4, MUTE 3 on and CC 48 on PAN 4 are there again, as the panels show");
         }
         path.deleteFile();
     }

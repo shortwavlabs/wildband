@@ -234,6 +234,18 @@ inline Legacy silentLegacy() noexcept
 /** What an older build reads of a held patch: its older form, or the silent one */
 inline Legacy olderOf (const HeldPatch& h) noexcept { return h.isExplicit ? silentLegacy() : h.legacy; }
 
+/** An edit in the patch field (step 2c; docs/p2/ROUTING.md, section 16.6, A53): made to the patch the engine plays, which
+    is then held explicit, even where the older form could express it (RT-10, obligation C). `h` carries an older form's
+    four settings. What a migration did not keep stays reported until this edit, which starts from what is played */
+template <typename Change>
+HeldPatch editPatch (const HeldPatch& h, Change&& change)
+{
+    PatchState s = playedOf (h);
+    s.dropped = 0;
+    change (s);
+    return { {}, s, true };
+}
+
 namespace migration
 {
 /** The older form as every older build keeps it on re-saving: its cables, depths and four settings, `off|` aside (a build

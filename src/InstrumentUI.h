@@ -126,7 +126,7 @@ struct RoomPanel final : juce::Component
         on.setClickingTogglesState (true);
         on.setColour (juce::TextButton::buttonOnColourId, kSpace);
         on.setColour (juce::TextButton::textColourOnId, kBack);
-        on.setTooltip ("ROOM: a filter, a delay and a reverb after the voice. Off, the instrument sounds exactly as without it. Saved, not automated");
+        on.setTooltip ("ROOM: its three processors (FILTER, DELAY, REVERB) on, or bypassed, wherever they are cabled. A setting of the patch: saved with it, not automated");
         clear.setButtonText ("CLEAR");
         clear.setTooltip ("Empties ROOM's delay and reverb at once (ROOM only: PANIC silences the whole instrument)");
         addAndMakeVisible (on);
@@ -179,7 +179,7 @@ struct RoomPanel final : juce::Component
     instrument; on/off, VINTAGE and the choices to the instrument. Nothing here acts by itself. */
 struct KoruptPanel final : juce::Component
 {
-    juce::TextButton on, inVoice, original;
+    juce::TextButton on, original;
     std::array<juce::Slider, kNumKoruptParams> knobs;
     std::array<juce::Label, kNumKoruptParams> names;
     std::array<juce::ComboBox, kNumKoruptChoices> choices;
@@ -192,18 +192,11 @@ struct KoruptPanel final : juce::Component
         on.setColour (juce::TextButton::buttonOnColourId, kKorupt);
         on.setColour (juce::TextButton::textColourOnId, kBack);
         on.setTooltip ("KORUPT: a tracking fuzz on what its input brings, by default what excites the resonator (ROOM comes after it). Off, it is a bypass: MIXED is its input at unity, untouched, and SQUARE, OSC and SUB are silent; with nothing patched, the instrument sounds exactly as without it. A cable never turns it on. Saved, not automated");
-        inVoice.setButtonText ("IN VOICE");
-        inVoice.setClickingTogglesState (true);
-        inVoice.setToggleState (true, juce::dontSendNotification);
-        inVoice.setColour (juce::TextButton::buttonOnColourId, kKorupt);
-        inVoice.setColour (juce::TextButton::textColourOnId, kBack);
-        inVoice.setTooltip ("IN VOICE: KORUPT's MIXED takes the place of what excites the resonator, as in P1. Off, KORUPT is heard only through its patch outputs. Saved, not automated");
         original.setButtonText ("VINTAGE");
         original.setClickingTogglesState (true);
         original.setColour (juce::TextButton::buttonOnColourId, kKorupt.withAlpha (0.6f));
         original.setTooltip ("VINTAGE: KORUPT as the original module computes it, which sounds even on silence, at the corrected version's level. Off, KORUPT plays its corrected version. Never saved; off at start-up; PANIC turns it off");
         addAndMakeVisible (on);
-        addAndMakeVisible (inVoice);
         addAndMakeVisible (original);
         for (int i = 0; i < kNumKoruptParams; ++i)
         {
@@ -240,7 +233,6 @@ struct KoruptPanel final : juce::Component
     {
         const bool isOn = in.koruptOn.load() == 1;
         if (on.getToggleState() != isOn) { on.setToggleState (isOn, juce::dontSendNotification); repaint(); }
-        inVoice.setToggleState (in.koruptVoice.load() != 0, juce::dontSendNotification);
         original.setToggleState (in.koruptOriginal.load(), juce::dontSendNotification);
         for (int i = 0; i < kNumKoruptChoices; ++i) choices[(size_t) i].setSelectedId (choiceOr (0, in.koruptChoices[(size_t) i].load(), koruptChoiceCounts[i]) + 1, juce::dontSendNotification);
     }
@@ -255,9 +247,7 @@ struct KoruptPanel final : juce::Component
     {
         auto area = getLocalBounds().reduced (8, 6);
         auto side = area.removeFromLeft (84);
-        const int third = side.getHeight() / 3;
-        on.setBounds (side.removeFromTop (third).reduced (0, 2));
-        inVoice.setBounds (side.removeFromTop (third).reduced (0, 2));
+        on.setBounds (side.removeFromTop (side.getHeight() / 2).reduced (0, 2));
         original.setBounds (side.reduced (0, 2));
         area.removeFromLeft (8);
         for (int i = 0; i < kNumKoruptParams; ++i)
@@ -399,7 +389,6 @@ struct LoopPanel final : juce::Component
     std::array<juce::Slider, kNumLoopParams> knobs;
     std::array<juce::Label, kNumLoopParams> names;
     juce::Label status;
-    juce::TextButton inVoice;      // IN VOICE (docs/p2/ROUTING.md, section 3): saved configuration, bound by each shell
     LoopWaveform waveform;
     std::function<void (int action)> onAction;
     static constexpr int kHeight = 168;      // 80, and the waveform's 88 (LE-D1)
@@ -434,13 +423,6 @@ struct LoopPanel final : juce::Component
             names[(size_t) i].setText (loopParamNames[i], juce::dontSendNotification);
             addAndMakeVisible (names[(size_t) i]);
         }
-        inVoice.setButtonText ("IN VOICE");
-        inVoice.setClickingTogglesState (true);
-        inVoice.setToggleState (true, juce::dontSendNotification);
-        inVoice.setColour (juce::TextButton::buttonOnColourId, kLoop);
-        inVoice.setColour (juce::TextButton::textColourOnId, kBack);
-        inVoice.setTooltip ("IN VOICE: LOOP's playback is added to the voice, as in P1. Off, it is heard only through a cable from loop.audio_out. Saved, not automated");
-        addAndMakeVisible (inVoice);
         status.setFont (juce::FontOptions (12.0f));
         status.setText ("EMPTY", juce::dontSendNotification);
         addAndMakeVisible (status);
@@ -457,8 +439,6 @@ struct LoopPanel final : juce::Component
     {
         actions[(size_t) a].setButtonText (juce::String (loopActionNames[a]) + (waiting ? " ?" : cc >= 0 ? " cc" + juce::String (cc) : note >= 0 ? " n" + juce::String (note) : ""));
     }
-    /** IN VOICE as the shell holds it (a restore changes it). */
-    void showVoice (bool on) { if (inVoice.getToggleState() != on) inVoice.setToggleState (on, juce::dontSendNotification); }
     /** What LOOP is doing now (the engine's status and snapshot). */
     void show (Instrument& in)
     {
@@ -508,15 +488,13 @@ struct LoopPanel final : juce::Component
             actions[(size_t) a].setBounds (row.removeFromLeft (90).reduced (0, 3));
             row.removeFromLeft (6);
         }
-        row.removeFromLeft (12);
-        inVoice.setBounds (row.removeFromLeft (90).reduced (0, 3));
         status.setBounds (area);
     }
 };
 
 /** The mixer (docs/p2/ROUTING.md, section 5): four channels, each a LEVEL and a PAN knob, MUTE and a meter, the peak after
-    LEVEL, PAN and MUTE as the engine holds it (decaying; PANIC clears it). Channel 1 is the voice by its normal; the others
-    hear what is patched into them. Each shell binds the knobs and MUTE: the plug-ins' to their host parameters, the
+    LEVEL, PAN and MUTE as the engine holds it (decaying; PANIC clears it). Each channel hears what is patched into it
+    (in "WILDBAND", channel 1 the voice). Each shell binds the knobs and MUTE: the plug-ins' to their host parameters, the
     standalone's to the instrument. Nothing here acts by itself. Prototype, not the design. */
 struct MixerPanel final : juce::Component
 {
@@ -621,24 +599,22 @@ private:
     std::array<juce::Rectangle<int>, kNumChannels> number, meter;
 };
 
-/** Outputs along the top, inputs along the bottom, cables in between. Drag from an output to an input to patch: on a taken
-    input the new cable replaces what is in it, and with Shift held it is one more, summed (an audio input takes four,
-    RD7). Drag a cable off its input to move it, or drop it in space to pull it out. All edits go through Graph.
-    Normals (A42, S3), apart from cables: an active one is a thin dashed line from its source where that is a socket (VOICE
-    OUT into IN 1, FILTER into DELAY, DELAY into REVERB), a dot on its input otherwise; a disconnected one is crossed.
-    Double-click an input to disconnect or reconnect its normal; drag the dashed line's input end to move it (the normal
-    disconnected, a cable from its source where it is dropped). Each module's place in the voice is named on the field.
+/** The patch field (Stage 2, step 2c; docs/p2/ROUTING.md, section 16.6, A53): outputs along the top, inputs along the
+    bottom, and between them exactly the cables of the patch the engine plays. No normals. Drag from an output to an input
+    to patch: on a taken input the new cable replaces what is in it, and with Shift held it is one more, summed (an audio
+    input takes four, RD7). Drag a cable off its input to move it, or drop it in space to pull it out; double-click a cable
+    to remove it. A cable is keyed by both its ends: where several share an input, the one under the mouse is the one
+    selected or removed. All edits go through Graph, and the shell makes each one to the patch played (editPatch).
     P2's sockets in one row each, labels on two lines: a prototype until the patch field is enlarged (docs/p2/ROUTING.md, section 10) */
 struct PatchBay final : juce::Component, juce::SettableTooltipClient
 {
-    Graph graph = legacyDefault();
-    Mask normalsOff = 0;                           // its old normals' gestures, until the patch field (Stage 2, step 2c): Legacy
-    int selected = -1;                             // input port of the selected cable (an input has at most one), or -1
+    Graph graph;                                   // the patch played's cables, as the shell gives them
+    int selected = -1, selectedFrom = -1;          // the selected cable's input and output, or -1
     bool roomNeutral = false;                      // the plug-ins: MIC (the microphone) is not there, so its sockets are shown dimmed and named so
     std::function<void()> onChange, onSelect;
     std::function<void (const juce::String&)> onMessage;
     std::function<float (int port)> valueOf;      // live 0..1 value of an output port
-    const Instrument* instrument = nullptr;        // the shells': each module's place in the voice, named (A42, S3)
+    const Instrument* instrument = nullptr;        // the shells': what a migration did not keep, reported
 
     static constexpr float kRing = 22.0f;
     /** The sockets along each row, module by module in the voice's order (not the registry's, which puts every control
@@ -673,21 +649,6 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
         for (int i = 0; i < kNumPorts; ++i) if (socket (i).getDistanceFrom (p) < reach) return i;
         return -1;
     }
-    Legacy legacy() const noexcept { return { graph, normalsOff }; }
-    bool normalConnected (int input) const noexcept { return legacy().normalConnected (input); }
-    /** An input's old normal, connected or disconnected by its gesture: only an input that had one (Migrate.h) */
-    bool setNormal (int input, bool connected) noexcept
-    {
-        if (! hadNormal (input)) return false;
-        const Mask bit = maskBit (input - kFirstInput);
-        normalsOff = connected ? normalsOff & ~bit : normalsOff | bit;
-        return true;
-    }
-    /** The output a normal comes from where it is a socket (A42, S3), or -1 */
-    static int normalSocket (int input) noexcept
-    {
-        return input == kMixerIn1 ? kResAudioOut : input == kDelayAudioIn ? kFilterAudioOut : input == kReverbAudioIn ? kDelayAudioOut : input == kMasterAudioIn ? kMixerMixOut : -1;
-    }
     /** Where a cable's signed amount is drawn, if it is: on the selected control cable, and on any not at the default. */
     juce::Rectangle<float> badge (int input) const
     {
@@ -696,26 +657,32 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
         const auto path = cable (socket (from), socket (input));
         return juce::Rectangle<float> (46.0f, 16.0f).withCentre (path.getPointAlongPath (path.getLength() * 0.55f));
     }
-    /** The cable under `p` (as its input port), or -1. A badge belongs to its own cable, whatever crosses under it. */
+    int indexOf (int from, int to) const noexcept { for (int i = 0; i < graph.size(); ++i) if (graph[i].from == from && graph[i].to == to) return i; return -1; }
+    /** The cable under `p` (its index in the graph), or -1: the one drawn on top. A badge (a control cable's: one to an
+        input) belongs to its own cable, whatever crosses under it. */
     int cableAt (juce::Point<float> p) const
     {
-        if (selected >= 0 && badge (selected).contains (p)) return selected;
-        for (int i = graph.size(); --i >= 0;) if (badge (graph[i].to).contains (p)) return graph[i].to;
+        if (selected >= 0 && badge (selected).contains (p)) return indexOf (selectedFrom, selected);
+        for (int i = graph.size(); --i >= 0;) if (badge (graph[i].to).contains (p)) return i;
         for (int i = graph.size(); --i >= 0;)
         {
             juce::Point<float> nearest;
             cable (socket (graph[i].from), socket (graph[i].to)).getNearestPoint (p, nearest);
-            if (nearest.getDistanceFrom (p) < 10.0f) return graph[i].to;
+            if (nearest.getDistanceFrom (p) < 10.0f) return i;
         }
         return -1;
     }
-    void select (int input)
+    /** One cable, by both its ends; none if the graph does not hold it */
+    void select (int from, int to)
     {
-        if (input >= 0 && graph.cableInto (input) < 0) input = -1;
-        selected = input;
+        if (to < 0 || indexOf (from, to) < 0) from = to = -1;
+        selectedFrom = from;
+        selected = to;
         if (onSelect) onSelect();
         repaint();
     }
+    /** The (first) cable into `input`: a control input takes one */
+    void select (int input) { select (input >= 0 ? graph.cableInto (input) : -1, input); }
     static juce::Path cable (juce::Point<float> a, juce::Point<float> b)
     {
         juce::Path p;
@@ -775,7 +742,7 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
             juce::Path drawn;
             if (c.depth < 0.0f) { const float dashes[] = { 9.0f, 7.0f }; stroke.createDashedStroke (drawn, path, dashes, 2); }   // inverted cables are dashed
             else stroke.createStrokedPath (drawn, path);
-            if (c.to == selected)
+            if (c.to == selected && c.from == selectedFrom)
             {
                 g.setColour (juce::Colours::white.withAlpha (0.9f));
                 g.strokePath (path, juce::PathStrokeType (stroke.getStrokeThickness() + 5.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
@@ -792,45 +759,12 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
                 g.drawText (text, box, juce::Justification::centred);
             }
         }
-        for (int in = kFirstInput; in < kNumPorts; ++in)      // normals: dashed or a dot while active, crossed while disconnected
+        if (instrument != nullptr && instrument->dropped.load() > 0)      // what a migration did not keep: reported, never silent
         {
-            if (! hadNormal (in)) continue;
-            const auto mark = socket (in).translated (0.0f, -0.5f * kRing - 9.0f);
-            if (! normalConnected (in))
-            {
-                const auto box = juce::Rectangle<float> (8.0f, 8.0f).withCentre (mark);
-                g.setColour (kText.withAlpha (0.9f));
-                g.drawLine ({ box.getTopLeft(), box.getBottomRight() }, 1.5f);
-                g.drawLine ({ box.getBottomLeft(), box.getTopRight() }, 1.5f);
-            }
-            else if (graph.cableInto (in) < 0)
-            {
-                if (const int from = normalSocket (in); from >= 0)
-                {
-                    juce::Path dashed;
-                    const float dashes[] = { 4.0f, 4.0f };
-                    juce::PathStrokeType (1.5f).createDashedStroke (dashed, cable (socket (from), socket (in)), dashes, 2);
-                    g.setColour (moduleColour (ports[from].module).withAlpha (0.7f));
-                    g.fillPath (dashed);
-                }
-                else
-                {
-                    g.setColour (moduleColour (ports[in].module).withAlpha (0.8f));
-                    g.fillEllipse (juce::Rectangle<float> (6.0f, 6.0f).withCentre (mark));
-                }
-            }
-        }
-        if (instrument != nullptr)      // each module's place in the voice
-        {
-            const auto& in = *instrument;
-            const juce::String text = juce::String ("IN THE VOICE:  LOOP ") + (in.loopVoice.load() != 0 ? "in" : "out")
-                                    + "   KORUPT " + (in.koruptVoice.load() != 0 ? "in" : "out") + (in.koruptOn.load() == 1 ? ", on" : ", bypassed")
-                                    + "   ROOM " + (in.spaceOn.load() == 1 ? "on" : "off")
-                                    + "   DISSOLVE " + dissolveNames[choiceOr (0, in.dissolve.load(), kNumDissolves)]
-                                    + (in.dropped.load() > 0 ? "   (" + juce::String (in.dropped.load()) + " cables not kept)" : juce::String());
             g.setColour (kText.withAlpha (0.6f));
             g.setFont (10.0f);
-            g.drawText (text, juce::Rectangle<float> ((float) getWidth() - 20.0f, 12.0f).withPosition (10.0f, 70.0f), juce::Justification::left, true);
+            g.drawText (juce::String (instrument->dropped.load()) + " cables of the older patch not kept (a loop, or a full input)",
+                        juce::Rectangle<float> ((float) getWidth() - 20.0f, 12.0f).withPosition (10.0f, 70.0f), juce::Justification::left, true);
         }
         if (dragFrom >= 0)
         {
@@ -840,44 +774,38 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
     }
 
     // Click a cable (or an occupied input) to select it for the DEPTH control. Drag from an output to patch. Drag a
-    // cable off its input to move it - it keeps its depth - or drop it in space to pull it out.
+    // cable off its input to move it - it keeps its depth - or drop it in space to pull it out. Double-click a cable to
+    // remove it. Nothing reaches the shell unless the graph changed.
     void mouseDown (const juce::MouseEvent& e) override
     {
         pressAt = dragAt = e.position;
         pendingInput = -1;
         const int port = socketAt (e.position);
-        if (port < 0) return select (cableAt (e.position));                    // a cable, or empty space (deselects)
+        if (port < 0) { const int i = cableAt (e.position); return i < 0 ? select (-1, -1) : select (graph[i].from, graph[i].to); }   // a cable, or empty space (deselects)
         if (port < kFirstInput) { dragFrom = port; dragDepth = 1.0f; }
         else if (graph.cableInto (port) >= 0) pendingInput = port;             // decided on release: click selects, drag picks up
-        else if (normalSocket (port) >= 0 && normalConnected (port)) pendingNormal = port;      // its dashed normal, picked up by a drag
         repaint();
     }
-    void mouseDoubleClick (const juce::MouseEvent& e) override      // an input's normal, disconnected or connected again
+    void mouseDoubleClick (const juce::MouseEvent& e) override      // the cable under the mouse removed, and only it
     {
-        const int port = socketAt (e.position);
-        if (port < kFirstInput || ! setNormal (port, ! normalConnected (port))) return;
-        if (onMessage) onMessage (juce::String (normalConnected (port) ? "Normal connected: " : "Normal disconnected: ") + ports[port].id);
+        if (socketAt (e.position) >= 0) return;
+        const int i = cableAt (e.position);
+        if (i < 0) return;
+        const auto c = graph[i];
+        graph.disconnect (c.from, c.to);
+        if (onMessage) onMessage (juce::String ("Removed: ") + ports[c.from].id + " -> " + ports[c.to].id);
         changed();
-        repaint();
+        select (-1, -1);
     }
     void mouseDrag (const juce::MouseEvent& e) override
     {
-        if (pendingNormal >= 0 && e.position.getDistanceFrom (pressAt) > 6.0f)  // the dashed normal moved: disconnected, its source in hand
-        {
-            normalFrom = pendingNormal;
-            pendingNormal = -1;
-            setNormal (normalFrom, false);
-            dragFrom = normalSocket (normalFrom);
-            dragDepth = 1.0f;
-            changed();
-        }
         if (pendingInput >= 0 && e.position.getDistanceFrom (pressAt) > 6.0f)  // it is a drag: pick the cable up by its input end
         {
-            dragFrom = graph.cableInto (pendingInput);
-            dragDepth = graph.depthInto (pendingInput);
+            dragFrom = selected == pendingInput && indexOf (selectedFrom, selected) >= 0 ? selectedFrom : graph.cableInto (pendingInput);    // the selected one, if it ends here
+            dragDepth = graph[indexOf (dragFrom, pendingInput)].depth;
             graph.disconnect (dragFrom, pendingInput);
             pendingInput = -1;
-            select (-1);
+            select (-1, -1);
             changed();
         }
         dragAt = e.position;
@@ -886,17 +814,8 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
     }
     void mouseUp (const juce::MouseEvent& e) override
     {
-        const int fromNormal = std::exchange (normalFrom, -1);
-        pendingNormal = -1;
         if (pendingInput >= 0) { const int input = pendingInput; pendingInput = -1; return select (input); }
         if (dragFrom < 0) return;
-        if (fromNormal >= 0 && socketAt (e.position) == fromNormal)       // the normal put back where it was
-        {
-            setNormal (fromNormal, true);
-            changed();
-            dragFrom = hover = -1;
-            return repaint();
-        }
         if (const int to = socketAt (e.position); to >= 0 && to != dragFrom)
         {
             auto error = graph.check (dragFrom, to);
@@ -907,21 +826,20 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
                 for (int from; (from = trial.cableInto (to)) >= 0;) trial.disconnect (from, to);
                 if ((error = trial.check (dragFrom, to)) == ConnectError::None) graph = trial;
             }
-            if (error == ConnectError::None) graph.connect (dragFrom, to, dragDepth);
+            if (error == ConnectError::None) { graph.connect (dragFrom, to, dragDepth); changed(); }
             if (onMessage) onMessage (error == ConnectError::None ? juce::String (ports[dragFrom].id) + " -> " + ports[to].id : juce::String ("Not patched: ") + describe (error));
-            changed();
-            dragFrom = hover = -1;
-            return select (error == ConnectError::None ? to : -1);             // a new cable is selected, ready for DEPTH
+            const int from = std::exchange (dragFrom, -1);
+            hover = -1;
+            return error == ConnectError::None ? select (from, to) : select (-1, -1);    // a new cable is selected, ready for DEPTH
         }
-        if (fromNormal >= 0 && onMessage) onMessage (juce::String ("Normal disconnected: ") + ports[fromNormal].id);
         dragFrom = hover = -1;
-        if (selected >= 0 && graph.cableInto (selected) < 0) select (-1);
+        if (selected >= 0 && indexOf (selectedFrom, selected) < 0) select (-1, -1);
         repaint();
     }
 
 private:
     void changed() { if (onChange) onChange(); }
-    int dragFrom = -1, hover = -1, pendingInput = -1, pendingNormal = -1, normalFrom = -1;
+    int dragFrom = -1, hover = -1, pendingInput = -1;
     float dragDepth = 1.0f;
     juce::Point<float> dragAt, pressAt;
 };

@@ -45,7 +45,7 @@ int main (int argc, char** argv)
     juce::Process::makeForegroundProcess(); w.setAlwaysOnTop (true); w.toFront (true);
     pump (500);
     Mouse mouse { *m, w.getPeer() };
-    auto reset = [&] { m->patch.graph = legacyDefault(); m->patch.normalsOff = 0; m->patch.onChange(); m->patch.select (-1); m->hint.setVisible (true); pump (30); };
+    auto reset = [&] { m->load (Factory::Wildband); m->patch.select (-1, -1);      /* A53: "WILDBAND", its cables as played */ m->hint.setVisible (true); pump (30); };
     auto inMain = [&] (juce::Point<float> p) { return m->getLocalPoint (&m->patch, p); };
     auto depths = [&] { juce::String s; for (int i = kFirstInput; i < kNumPorts; ++i) if (m->patch.graph.cableInto (i) >= 0) s << juce::String (ports[i].label) << "=" << juce::roundToInt (m->patch.graph.depthInto (i) * 100) << " "; return s; };
     auto cablePoint = [&] (int to) -> juce::Point<float> { const auto a = m->patch.socket (m->patch.graph.cableInto (to)), b = m->patch.socket (to); const auto path = PatchBay::cable (a, b); for (float t = 0.2f; t < 0.9f; t += 0.02f) { const auto p = path.getPointAlongPath (path.getLength() * t); if (m->patch.cableAt (p) == to && m->patch.socketAt (p) < 0) return p; } return { -1, -1 }; };
@@ -110,7 +110,7 @@ int main (int argc, char** argv)
     for (auto p : { track.getCentre(), track.getRelativePoint (1.0f, 0.5f) - juce::Point<float> (3, 0), track.getRelativePoint (0.0f, 0.5f) + juce::Point<float> (3, 0) }) note ("hit test at " + p.toInt().toString() + ": " + what (m->getComponentAt (p.toInt()), *m));
     auto xFor = [&] (double v) { return m->depth.getX() + m->depth.getPositionOfValue (v); };
     const float y = track.getCentreY();
-    auto expect = [&] (double v, const juce::String& how) { const float g = m->patch.graph.depthInto (to), d = m->instrument.cables.read().legacy.cables.depthInto (to);      /* A51: the patch handed to the audio thread */ check (std::abs (g * 100 - v) < 6.0 && std::abs (g - d) < 1.0e-6f, how + ": graph " + juce::String (g * 100, 0) + " %, published to the audio thread " + juce::String (d * 100, 0) + " % (aimed at " + juce::String (v, 0) + ")"); };
+    auto expect = [&] (double v, const juce::String& how) { const float g = m->patch.graph.depthInto (to), d = playedOf (m->instrument.cables.read()).graph.depthInto (to);      /* A51: the patch handed to the audio thread (A53: an edit holds it explicit) */ check (std::abs (g * 100 - v) < 6.0 && std::abs (g - d) < 1.0e-6f, how + ": graph " + juce::String (g * 100, 0) + " %, published to the audio thread " + juce::String (d * 100, 0) + " % (aimed at " + juce::String (v, 0) + ")"); };
     mouse.stroke ({ xFor (100), y }, { xFor (50), y }); expect (50, "drag the thumb from +100 to +50");
     mouse.stroke ({ xFor (50), y }, { xFor (0), y }); expect (0, "drag on to 0"); snap ("3-depth-zero.png");
     mouse.stroke ({ xFor (0), y }, { xFor (-75), y }); expect (-75, "drag on to -75"); snap ("4-depth-negative.png");
@@ -161,9 +161,7 @@ int main (int argc, char** argv)
         return true;
     };
     snap ("8-selectors.png");
-    int wrongPlaces = 0;
-    for (int k = 0; k < kNumDissolves; ++k) wrongPlaces += ! pick (m->places, k) || m->instrument.dissolve.load() != k || m->places.getText() != juce::String ("DISSOLVE: ") + dissolveNames[k];
-    check (wrongPlaces == 0, "each of DISSOLVE's five places, chosen from its menu (" + juce::String (wrongPlaces) + " wrong)");
+    // DISSOLVE's five places from its menu: withdrawn with the selector (UI-11 b; docs/p2/ROUTING.md, section 16.6, A53)
     check (pick (m->feedbackModes, 1) && m->instrument.decay.load() == 1 && pick (m->feedbackModes, 0) && m->instrument.decay.load() == 0, "FEEDBACK: damps the strings, and back");
     check (pick (m->driftModes, 1) && m->instrument.drift.load() == 1 && pick (m->driftModes, 0) && m->instrument.drift.load() == 0, "DRIFT: a movement, and back");
     check (pick (m->models, 2) && m->instrument.model.load() == 2 && pick (m->models, 0) && m->instrument.model.load() == 0, "the model: the third, and back to the first");

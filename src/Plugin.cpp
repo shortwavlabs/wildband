@@ -142,13 +142,13 @@ public:
         }
         return h;
     }
-    /** The patch bay's view until the patch field (Stage 2, step 2c): the older form's cables and its old normals' gestures.
-        An explicit patch shows as its silent older form, which the patch bay can show */
+    /** The older form, as an older build reads it (an explicit patch's is the silent one): the tools' checks of the older
+        format. The patch field shows the patch played (playedOf) */
     Graph patch() const { return legacyPatch().cables; }
     Legacy legacyPatch() const { return olderOf (heldPatch()); }
     bool normalConnected (int input) const { return legacyPatch().normalConnected (input); }
-    /** The editor's patch bay: its cables and gestures, the four settings left as they are. The engine plays it from its next
-        block, and the host is told there is something to save. */
+    /** An older form's cables and normals' gestures, the four settings left as they are (the tools' setups). The engine plays
+        it from its next block, and the host is told there is something to save. */
     void setPatch (const Legacy& p) { setPatch (HeldPatch { { p.cables, p.normalsOff } }, false); }
     /** A graph alone: every old normal connected, as a graph meant before Stage 2 (the tools' setups) */
     void setPatch (const Graph& g) { setPatch (Legacy { g }); }
@@ -168,6 +168,9 @@ public:
     }
     /** Clear, New or "WILDBAND" (EXPLICIT-PATCHING.md, section 4). The patch field's commands (step 2c) */
     void load (Factory f) { setPatch (factoryPatch (f)); }
+    /** An edit from the editor (step 2c, A53): a cable, a depth or a module's switch, made to the patch the engine plays,
+        which is then held explicit. The engine plays it from its next block, and the host is told */
+    template <typename Change> void edit (Change&& change) { setPatch (editPatch (heldPatch(), std::forward<Change> (change)), false); }
     /** These change whenever the patch, or the MIDI map, is replaced by an edit or a restore: the editor follows them. */
     int patchVersion() const noexcept { return patchEdits.load(); }
     int midiMapVersion() const noexcept { return mapEdits.load(); }
@@ -733,7 +736,6 @@ public:
             box.setTooltip (tip);
             addAndMakeVisible (box);
         };
-        offer (places, "DISSOLVE", dissolveNames, kNumDissolves, owner.instrument.dissolve, "Where DISSOLVE is (PITCH = time, SHAPE = echo to cloud, DRIFT = spray, FEEDBACK = regeneration, TONE = damping)");
         offer (feedbackModes, "FEEDBACK", feedbackModeNames, kNumModes, owner.instrument.decay, "In the sympathetic strings: they ring about 10 s wherever FEEDBACK is, as upstream; or FEEDBACK damps them. The damping is on their output: the strings' own decay is as it was");
         offer (driftModes, "DRIFT", driftModeNames, kNumModes, owner.instrument.drift, "In the resonator: a position that stays; or a movement around a fixed position, DRIFT being how wide and how fast");
 
@@ -772,7 +774,7 @@ public:
             room.knobs[(size_t) i].onDragStart = [this, i] { if (learn.getToggleState()) owner.instrument.learnTarget = Instrument::kSpaceTarget + i; };
             spaceAttachments[(size_t) i] = std::make_unique<juce::SliderParameterAttachment> (owner.spaceParameter (i), room.knobs[(size_t) i]);
         }
-        room.on.onClick = [this] { owner.setSpace (room.on.getToggleState()); };
+        room.on.onClick = [this] { const int on = room.on.getToggleState() ? 1 : 0; editSettings ([on] (PatchState& s) { s.spaceOn = { on, on, on }; }); };
         room.clear.onClick = [this] { owner.clearSpace(); };
         // KORUPT (KR-12): the same; ORIGINAL straight to the instrument, as it is never saved
         for (int i = 0; i < kNumKoruptParams; ++i)
@@ -781,7 +783,6 @@ public:
             koruptAttachments[(size_t) i] = std::make_unique<juce::SliderParameterAttachment> (owner.koruptParameter (i), korupt.knobs[(size_t) i]);
         }
         korupt.on.onClick = [this] { owner.setKorupt (korupt.on.getToggleState()); };
-        korupt.inVoice.onClick = [this] { owner.setKoruptVoice (korupt.inVoice.getToggleState()); };
         korupt.original.onClick = [this] { owner.instrument.koruptOriginal = korupt.original.getToggleState(); };
         for (int i = 0; i < kNumKoruptChoices; ++i)
             korupt.choices[(size_t) i].onChange = [this, i] { owner.choose (owner.instrument.koruptChoices[(size_t) i], korupt.choices[(size_t) i].getSelectedId() - 1); };
@@ -797,7 +798,6 @@ public:
             if (learn.getToggleState()) { owner.instrument.learnTarget = Instrument::kLoopActionTarget + a; return flash ("Now press the button, pad or key on your controller for this."); }
             owner.instrument.loopActions[(size_t) a].fetch_add (1);
         };
-        loop.inVoice.onClick = [this] { owner.setLoopVoice (loop.inVoice.getToggleState()); };
         // the mixer (docs/p2/ROUTING.md, section 5): LEVEL and PAN through their host parameters; MUTE a gesture on its own,
         // or in MIDI LEARN armed instead (and left as it was)
         for (int i = 0; i < 2 * kNumChannels; ++i)
@@ -828,10 +828,33 @@ public:
         hint.setColour (juce::Label::textColourId, ui::kText.withAlpha (0.7f));
         receiveMapping.setFont (juce::FontOptions (12.0f));
 
+        // the patch field (step 2c, A53): the patch played, its three commands and DISSOLVE's two switches beside it
+        for (auto [button, id, text, tip] : { std::tuple<juce::TextButton*, const char*, const char*, const char*> {
+                  &clearButton, "clear", "CLEAR", "Clear all cables: an empty patch, silent after the routing's 5 ms fade" },
+                { &newButton, "new", "NEW", "A new patch: LOCAL through the resonator to the master. It needs neither RECEIVE nor the microphone" },
+                { &wildbandButton, "wildband", "WILDBAND", "The factory patch: the instrument as it was before cables, now as cables" },
+                { &dissolveA, "dissolveA", "DISSOLVE A", "DISSOLVE A on, or bypassed, wherever it is cabled. A setting of the patch" },
+                { &dissolveB, "dissolveB", "DISSOLVE B", "DISSOLVE B on, or bypassed, wherever it is cabled. A setting of the patch" } })
+        {
+            button->setComponentID (id);
+            button->setButtonText (text);
+            button->setTooltip (tip);
+            addAndMakeVisible (button);
+        }
+        clearButton.onClick = [this] { owner.load (Factory::Clear); showPatch(); };
+        newButton.onClick = [this] { owner.load (Factory::New); showPatch(); };
+        wildbandButton.onClick = [this] { owner.load (Factory::Wildband); showPatch(); };
+        for (auto* b : { &dissolveA, &dissolveB })
+        {
+            b->setClickingTogglesState (true);
+            b->setColour (juce::TextButton::buttonOnColourId, ui::kOrange);
+            b->setColour (juce::TextButton::textColourOnId, ui::kBack);
+        }
+        dissolveA.onClick = [this] { const int on = dissolveA.getToggleState() ? 1 : 0; editSettings ([on] (PatchState& s) { s.dissolveA = on; }); };
+        dissolveB.onClick = [this] { const int on = dissolveB.getToggleState() ? 1 : 0; editSettings ([on] (PatchState& s) { s.dissolveB = on; }); };
         patch.roomNeutral = true;
         patch.instrument = &owner.instrument;
-        patch.graph = owner.patch();
-        patch.normalsOff = owner.legacyPatch().normalsOff;
+        patch.graph = playedOf (owner.heldPatch()).graph;
         patchSeen = owner.patchVersion();
         mapSeen = owner.midiMapVersion();
         patch.valueOf = [this] (int port)
@@ -846,7 +869,7 @@ public:
                 default:                return 0.0f;    // ROOM: nothing in the plug-in
             }
         };
-        patch.onChange = [this] { owner.setPatch (patch.legacy()); patchSeen = owner.patchVersion(); };
+        patch.onChange = [this] { editSettings ([g = patch.graph] (PatchState& s) { s.graph = g; }); };      // the field's cables, the rest as played
         patch.onSelect = [this] { showDepthFor (patch.selected); };
         patch.onMessage = [this] (const juce::String& m) { flash (m); };
 
@@ -898,8 +921,10 @@ private:
 
         area.removeFromTop (4);
         auto choices = area.removeFromTop (24);
-        places.setBounds (choices.removeFromLeft (300));
-        choices.removeFromLeft (6);
+        dissolveA.setBounds (choices.removeFromLeft (110));
+        choices.removeFromLeft (4);
+        dissolveB.setBounds (choices.removeFromLeft (110));
+        choices.removeFromLeft (12);
         feedbackModes.setBounds (choices.removeFromLeft (250));
         choices.removeFromLeft (6);
         driftModes.setBounds (choices.removeFromLeft (170));
@@ -948,6 +973,8 @@ private:
 
         area.removeFromTop (6);
         auto line = area.removeFromTop (26);
+        for (auto* b : { &wildbandButton, &newButton, &clearButton }) { b->setBounds (line.removeFromRight (90).reduced (2, 1)); }
+        line.removeFromRight (6);
         hint.setBounds (line);
         depthRoute.setBounds (line.removeFromLeft (250));
         depth.setBounds (line.reduced (4, 0));
@@ -985,6 +1012,17 @@ private:
 
     void flash (const juce::String& m) { hint.setText (m, juce::dontSendNotification); flashUntil = juce::Time::getMillisecondCounter() + 3000; }
 
+    /** The field shows the patch the engine plays (UI-11 c), nothing selected */
+    void showPatch()
+    {
+        patchSeen = owner.patchVersion();
+        patch.graph = playedOf (owner.heldPatch()).graph;
+        patch.select (-1, -1);
+        showDepthFor (-1);
+    }
+    /** An edit by the field or a switch (UI-11 g): to the patch played, which is then held explicit. The field already shows it */
+    template <typename Change> void editSettings (Change&& change) { owner.edit (std::forward<Change> (change)); patchSeen = owner.patchVersion(); }
+
     void timerCallback() override
     {
         auto& in = owner.instrument;
@@ -1009,7 +1047,10 @@ private:
             for (int n = 0; n < 128; ++n) if (in.ccMap[(size_t) n].load() == Instrument::kSpaceTarget + i) cc = n;
             room.label (i, cc, in.learnTarget.load() == Instrument::kSpaceTarget + i);
         }
-        if (room.on.getToggleState() != (in.spaceOn.load() == 1)) { room.on.setToggleState (in.spaceOn.load() == 1, juce::dontSendNotification); room.repaint(); }   // a restored state changes it
+        const PatchState played = playedOf (owner.heldPatch());      // the switches show the patch played: an edit, a load or a restore changes it
+        if (const bool on = played.spaceOn == std::array<int, 3> { 1, 1, 1 }; room.on.getToggleState() != on) { room.on.setToggleState (on, juce::dontSendNotification); room.repaint(); }
+        dissolveA.setToggleState (played.dissolveA == 1, juce::dontSendNotification);
+        dissolveB.setToggleState (played.dissolveB == 1, juce::dontSendNotification);
         for (int i = 0; i < kNumKoruptParams; ++i)
         {
             int cc = -1;
@@ -1031,7 +1072,6 @@ private:
             loop.labelAction (a, cc, note, in.learnTarget.load() == target);
         }
         loop.show (in);
-        loop.showVoice (in.loopVoice.load() != 0);      // a restored state changes it
         for (int i = 0; i < kNumMixerParams; ++i)
         {
             const int target = Instrument::kMixerTarget + i;
@@ -1062,20 +1102,13 @@ private:
 
         receive.setToggleState (owner.receiving(), juce::dontSendNotification);       // MIDI, restore and PANIC change it too
         receiveMapping.setText (owner.learningReceive() ? "move a control..." : "RECEIVE: " + owner.receiveMapping(), juce::dontSendNotification);
-        places.setSelectedId (in.dissolve.load() + 1, juce::dontSendNotification);    // a restored state changes these
+        // a restored state changes these
         feedbackModes.setSelectedId (in.decay.load() + 1, juce::dontSendNotification);
         driftModes.setSelectedId (in.drift.load() + 1, juce::dontSendNotification);
         const int mode = in.mode.load();
         if (mode >= 0 && mode < 3 && ! modes[(size_t) mode].getToggleState()) modes[(size_t) mode].setToggleState (true, juce::dontSendNotification);
 
-        if (const int v = owner.patchVersion(); v != patchSeen)       // replaced by a restore: show it, write nothing back
-        {
-            patchSeen = v;
-            patch.graph = owner.patch();
-            patch.normalsOff = owner.legacyPatch().normalsOff;
-            patch.select (-1);
-            showDepthFor (-1);
-        }
+        if (owner.patchVersion() != patchSeen) showPatch();      // replaced by a restore or a load: show it, write nothing back
         patch.repaint();
         localButton.setEnabled (in.localHeld());
 
@@ -1107,7 +1140,8 @@ private:
     std::array<juce::TextButton, 3> modes;
     juce::ToggleButton learn;
     juce::TextButton panicButton, localButton, receive, receiveLearn;
-    juce::ComboBox models, places, feedbackModes, driftModes;
+    juce::TextButton clearButton, newButton, wildbandButton, dissolveA, dissolveB;      // the patch field's (step 2c, A53)
+    juce::ComboBox models, feedbackModes, driftModes;
     std::unique_ptr<juce::ComboBoxParameterAttachment> modelAttachment;
     std::array<juce::TextButton, 2> nav;
     juce::Label title, status, hint, depthRoute, receiveMapping, absent;

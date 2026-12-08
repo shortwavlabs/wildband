@@ -129,7 +129,7 @@ int main (int argc, char** argv)
     std::printf ("UI-01 the interface\n");
     check (e->getWidth() == 980 && e->getHeight() == 1098, "the editor is " + juce::String (e->getWidth()) + " x " + juce::String (e->getHeight()) + " (980 x 1098, the standalone's, with LOOP's editor and the mixer: LE-D1, P2)");
     std::vector<std::pair<juce::String, juce::Component*>> controls = {
-        { "title", &e->title }, { "status", &e->status }, { "MODEL", &e->models }, { "PANIC", &e->panicButton }, { "LOCAL", &e->localButton }, { "DISSOLVE", &e->places }, { "FEEDBACK mode", &e->feedbackModes },
+        { "title", &e->title }, { "status", &e->status }, { "MODEL", &e->models }, { "PANIC", &e->panicButton }, { "LOCAL", &e->localButton }, { "DISSOLVE A", &e->dissolveA }, { "DISSOLVE B", &e->dissolveB }, { "CLEAR", &e->clearButton }, { "NEW", &e->newButton }, { "WILDBAND", &e->wildbandButton }, { "FEEDBACK mode", &e->feedbackModes },
         { "DRIFT mode", &e->driftModes }, { "<", &e->nav[0] }, { "dial", &e->dialView }, { ">", &e->nav[1] }, { "RECEIVE", &e->receive }, { "RECEIVE LEARN", &e->receiveLearn },
         { "RECEIVE mapping", &e->receiveMapping }, { "absent note", &e->absent }, { "ENGINE", &e->modes[0] }, { "DRY", &e->modes[1] }, { "REFERENCE", &e->modes[2] },
         { "MIDI LEARN", &e->learn }, { "hint", &e->hint }, { "patch bay", &e->patch } };
@@ -147,7 +147,7 @@ int main (int argc, char** argv)
     for (int a = 0; a < kNumLoopActions; ++a) controls.push_back ({ juce::String ("LOOP ") + loopActionNames[a], &e->loop.actions[(size_t) a] });
     for (int i = 0; i < kNumLoopParams; ++i) { controls.push_back ({ juce::String ("LOOP ") + loopParamNames[i] + " knob", &e->loop.knobs[(size_t) i] }); controls.push_back ({ juce::String ("LOOP ") + loopParamNames[i] + " name", &e->loop.names[(size_t) i] }); }
     controls.push_back ({ "LOOP status", &e->loop.status });
-    controls.push_back ({ "LOOP IN VOICE", &e->loop.inVoice });
+    // LOOP's IN VOICE: withdrawn with the switch (UI-11 b; docs/p2/ROUTING.md, section 16.6, A53)
     controls.push_back ({ "mixer section", &e->mixer });      // P2 (docs/p2/ROUTING.md, section 5): four channels' LEVEL, PAN and MUTE
     for (int i = 0; i < 2 * kNumChannels; ++i) { controls.push_back ({ juce::String ("mixer ") + mixerParamNames[i] + " knob", &e->mixer.knobs[(size_t) i] }); controls.push_back ({ juce::String ("mixer ") + mixerParamNames[i] + " name", &e->mixer.names[(size_t) i] }); }
     for (int ch = 0; ch < kNumChannels; ++ch) controls.push_back ({ juce::String ("mixer ") + mixerParamNames[kMixMute1 + ch], &e->mixer.mutes[(size_t) ch] });
@@ -210,10 +210,9 @@ int main (int argc, char** argv)
     }
     {
         e->models.setSelectedId (3, juce::sendNotificationSync);      // what the menu does (JUCE's menus need the app in front: see the DEPTH check)
-        e->places.setSelectedId (2, juce::sendNotificationSync);
-        e->feedbackModes.setSelectedId (2, juce::sendNotificationSync);
+        e->feedbackModes.setSelectedId (2, juce::sendNotificationSync);      // DISSOLVE's place: withdrawn with its selector (UI-11 b, A53)
         e->driftModes.setSelectedId (2, juce::sendNotificationSync);
-        check (p.modelParameter().getIndex() == 2 && p.instrument.dissolve.load() == 1 && p.instrument.decay.load() == 1 && p.instrument.drift.load() == 1, "MODEL is its host parameter; the three choices are the processor's (selected as the menus do)");
+        check (p.modelParameter().getIndex() == 2 && p.instrument.decay.load() == 1 && p.instrument.drift.load() == 1, "MODEL is its host parameter; the two choices are the processor's (selected as the menus do)");
         e->models.setSelectedId (1, juce::sendNotificationSync);
     }
     {   // RQ-14 (docs/p1/ROOM.md, RM-17): ROOM on, a ROOM knob and CLEAR by mouse, through the processor
@@ -496,13 +495,15 @@ int main (int argc, char** argv)
         p.setStateInformation (mb.getData(), (int) mb.getSize());
         pump (400);
         p.removeListener (&heard);
-        check (patchText (e->patch.graph) == patchText (g) && e->places.getSelectedId() == 4 && heard.state == 0, "a restored state shows its patch and choices, and nothing is written back (" + juce::String (heard.state) + " notifications)");
+        // A53: the field shows the patch played (UI-11 c); the place a state restores is the instrument's (its selector withdrawn)
+        check (patchText (e->patch.graph) == patchText (playedOf (p.heldPatch()).graph) && patchText (p.patch()) == patchText (g) && p.instrument.dissolve.load() == 3 && heard.state == 0,
+               "a restored state shows its patch and choices, and nothing is written back (" + juce::String (heard.state) + " notifications)");
     }
 
     // ---- UI-04: closed and opened again
     std::printf ("UI-04 closed and opened again\n");
     {
-        const auto patchBefore = patchText (p.patch());
+        const auto patchBefore = patchText (playedOf (p.heldPatch()).graph);      // A53: the field shows the patch played
         const double drift = p.parameter (kDrift).get();
         w.clearContentComponent();
         made.reset();
@@ -513,7 +514,7 @@ int main (int argc, char** argv)
             w.setContentNonOwned (made.get(), true);
             pump (250);
             auto* again = dynamic_cast<WildbandEditor*> (made.get());
-            same = same && again != nullptr && patchText (again->patch.graph) == patchBefore && std::abs (again->knobs[kDrift].getValue() - drift) < 1.0e-4 && again->places.getSelectedId() == 4;
+            same = same && again != nullptr && patchText (again->patch.graph) == patchBefore && std::abs (again->knobs[kDrift].getValue() - drift) < 1.0e-4;
             w.clearContentComponent();
             made.reset();
             pump (100);
