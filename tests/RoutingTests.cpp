@@ -2900,7 +2900,7 @@ static void masterIn()
             for (const int instant : { 0, 1 })
             {
                 Rig s; s.legacy = true;
-                s.radioL = sine1k; s.radioR = sine1k; s.local = sineLocal; s.g = normal; s.outs = { kMixerMixOut };
+                s.radioL = sine1k; s.radioR = sine1k; s.local = sineLocal; s.g = normal; s.outs = { kMixerMixOut, kKoruptMixedOut, kDissolveAudioOut };
                 size_t now = 0;
                 s.at = [&, instant] (size_t i, Controls& c, Engine& e)
                 {
@@ -2948,6 +2948,14 @@ static void masterIn()
                              "MIX OUT's level in the 100 ms before %.1f dB against after\n", w.name, 1000.0 * (double) (at - from) / fs,
                              maxStep (t.o[0], from, d) / std::max (1.0e-9f, maxStep (t.o[0], from + (size_t) (0.06 * fs), span)),
                              20.0 * std::log10 ((before + 1e-12) / (after + 1e-12)));
+            }
+            {   // RT-24f (development, A56; section 16.9): the processors heard again after the swap back start from their inputs faded in
+                const size_t after = (size_t) (0.06 * fs);
+                const float kor = maxStep (t.o[2], from, d) / std::max (1.0e-9f, maxStep (t.o[2], from + after, span));
+                const float dis = maxStep (t.o[4], from, d) / std::max (1.0e-9f, maxStep (t.o[4], from + after, span));
+                check (port && kor <= 1.1f && dis <= 1.1f, std::string ("RT-24f (development, A56) MASTER IN's normal swapped live for ") + w.name
+                       + " and back: KORUPT's MIXED and DISSOLVE's output (bypassed), heard again, step " + decimals (kor, 2) + " x and " + decimals (dis, 2)
+                       + " x their steady in the 40 ms after the swap back (at most 1.1 x: their inputs fade in)");
             }
             const auto& u = took[1];
             const float atTo = maxStep (u.l, to, d) / std::max (1.0e-9f, std::max (maxStep (u.l, to - span, span), maxStep (u.l, to + (size_t) (0.06 * fs), span)));

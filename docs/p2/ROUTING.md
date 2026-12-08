@@ -946,8 +946,24 @@ Each of these stays red, with its evidence and a recommendation in DISPOSITIONS.
 - RT-24b's clause "MIX OUT unchanged", since §16.2 says RT-24 (b) stands;
 - KI-01's, RQ-01's and LI-01's exactness, where the difference is rounding-level;
 - RT-01 (D7);
-- RT-24f;
+- ~~RT-24f;~~ measured as a regression and fixed test-first (below);
 - RD12's clamp on what were VOICE's internal paths.
+
+#### RT-24f: a regression in Stage 2, fixed test-first (registered before the code)
+
+**Measured** ([A56-matrix-evidence.txt](evidence/A56-matrix-evidence.txt) §5, `--resume`):
+- RD10 fades MASTER IN out over 5 ms, adopts the plan at the next control tick (5.33 ms here), and fades it in.
+- KORUPT, DISSOLVE, the resonator and the mixer are heard again only from that adoption, and they start there.
+- Their own input cables did not change, so nothing fades them. KORUPT (bypassed) and DISSOLVE step from zero to the sine at 5.33 ms, 6.63 × their steady. The resonator, struck by that step, rings 11.51 × its steady.
+- The master's largest step, 1.54 ×, comes at 10.48 ms, as MASTER IN's fade-in ends.
+
+**Class:** actual regression. RT-24 (f) stands, restated in cable terms (§16.2), with RT-08's bounds. Before Stage 2 these processors always ran. D3 itself stands: a processor runs only where a cable hears it.
+
+**The fix:**
+- When a plan change makes a processor heard that was not, its cabled audio inputs fade in over RD10's 5 ms, as a changed input does.
+- Unchanged, sample for sample: the first block of a prepare, PANIC, a patch that does not change, and LOOP starting to run. LOOP's start is not a plan change. A processor heard again only through LOOP starts as before, and that remains a known limit.
+
+**Its development check (RT-24f, A56):** in RT-24f's two swaps, KORUPT's MIXED and DISSOLVE's output, both bypassed. Their largest step in the 40 ms after the swap back must be at most 1.1 × their steady (RT-08's bound). The resonator is not held to 1.1 ×: from rest, its onset alone reaches 4.06 × at a cold start (§5).
 
 #### UI-12: the development controls (the owner's list)
 
