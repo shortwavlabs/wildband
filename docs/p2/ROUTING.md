@@ -1187,6 +1187,39 @@ LEVEL's current alignment stays. No DSP change for D4. D2's shared-voice deviati
   - LI-01's affected renders against the historical engine's samples (above), and a representative musical example per path, level-matched.
 - **The proposal:** the smallest limit at which no legitimate musical signal of that corpus reaches it, with every protection above holding. It is proposed to the owner as an R3 decision; production does not change until then.
 
+**RT-16's maximum reachable drive, restated for explicit routing** (A57; written before any measurement at another limit; L is the limit on an audio cable's read):
+1. **One cable:** an audio input reads at most L in magnitude from each cable, and 0 for a non-finite sample.
+   - **Fan-in:** an input sums at most four cables (`kMaxFanIn`), then RD10's gate (at most 1). So any audio input, from any patch, reads at most 4L: 16 (+24.1 dBFS) at L = 4 and 64 (+36.1 dBFS) at 16. With no limit, the routing bounds nothing; only the sources and the processors do.
+2. **The voice's former internal paths,** now cables, are each read at L. Before Stage 2 they were P1's arithmetic, not limited. The registered levels on them (A24, REPORTED from LQ-12 and KORUPT.md §10):
+   - DISSOLVE alone up to +16.5 dBFS RMS. That is above 4 (+12.0 dBFS), so the limit is reachable from DISSOLVE's output.
+   - KORUPT into the resonator, 16 to 24 dB above the radio's staging.
+   - VOICE WET at its largest LEVEL (1.39): its output reaches 4 × 1.39 = 5.56 where its input is at the limit (A56).
+   - A56 measured reads beyond ±4 on three of these paths, all with KORUPT on (DISPOSITIONS.md G4): DISSOLVE into VOICE WET's ENGINE, REFERENCE into its REFERENCE input, and DISSOLVE into RINGS.
+3. **Downstream of a larger limit,** a processor receives up to 4L. How each processor behaves with more input:
+   - DISSOLVE's regeneration, ROOM's DELAY feedback and KORUPT's transfer saturate (tanh).
+   - RINGS' resonator, ROOM's FILTER and its REVERB scale with their input.
+   
+   No processor's DSP changes. RP-21's qualified ranges are not extended by this investigation, and the corpus decides what level is legitimate; it is not assumed.
+4. **Feedback** is possible only through LOOP IN (§4, RT-06). LOOP's output is silent while it captures, and LOOP does not hear its input while it plays (A42). So no loop accumulates within a cycle; across cycles, RT-07's statistic judges it.
+   - The limit bounds each wire of a runaway loop at L. With a larger L, a runaway grows larger before it is bounded. With none, only the processors' saturation bounds it, or a non-finite sample read as 0.
+   - **A30's runaway control** (×40 at LOOP IN) must be flagged at every limit: by the statistic, by a non-finite sample, or by a wire at the limit. Which one flags it is reported. RT-07's "below RD12's clamp" is read at each limit as below L.
+5. **The master** reads at most 4L at MASTER IN, times 2 · LEVEL² (at most 2), then `kCeiling · tanh (x / kCeiling)`. It is never above 0.89 and finite for any finite input, whatever L, and a non-finite read is 0 at any limit. PANIC silences the sources and clears the processors' state (RT-12, RT-40). Neither depends on L by construction; both are measured anyway.
+6. **CV and trigger inputs** are read at ±4 in every variant (`cable`'s control branch). That is a limit on control values, not on audio. It is unchanged, and reported apart.
+7. **One limit for every audio cable.** No per-module, per-path or hidden exception (the owner's words).
+
+**Predictions (written before the measurements):**
+- **At 4:** A56's reads beyond the limit, and LI-01's 20 changes in sound against the historical engine.
+- **At a limit above the corpus's largest legitimate read:** no read beyond it, and LI-01 rounding-level against the historical engine. A56 found the 8 renders the clamp alone changed exact at ±16.
+
+**Legitimate** means the corpus without A30's two positive controls, which exist to be flagged.
+
+**The proposal** is the smallest such limit among 6, 8, 12 and 16 with every protection holding. If there is none, the evidence is reported without a proposal.
+
+**The instrument:**
+- A census in the probe's build only (`Engine::census`, off by default, so no other test counts). For each audio input: its largest cable value before the limit, the cable reads beyond it, its non-finite reads, and its summed read's peak.
+- One report mode, `wildband_routing_tests --rd12`, which renders the corpus at each limit and prints them. Every render's master is checked finite and at most the ceiling.
+- LI-01's renders against the historical samples are compared by `tools/d7_measures.py`, from `wildband_loop_integration_probe`'s dumps at each limit.
+
 #### A47: H1 to H6 re-registered (R3, approved)
 
 DISPOSITIONS.md §5's table is the re-registration, with these changes:
