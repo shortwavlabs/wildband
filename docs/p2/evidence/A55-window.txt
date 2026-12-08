@@ -4,7 +4,8 @@ A55: the owner's hands-off window after Stage 2 (ROUTING.md §16.8)
 The window was given by the owner on 2026-12-08. `sh tools/run_window_checks.sh build <scratch>/window-shots`, from a
 clean tree. EditorCheck, DepthCheck and SettingsCheck as built in the build folder at the revision named; p2-routing-3's
 sealed standalone (auditions/p2-routing-3, read only) under the test profile a54-older, quit from its own menu
-(WILDBAND > Quit WILDBAND) by the agent, through the accessibility menu, after it opened. Screenshots kept in scratch only.
+(WILDBAND > Quit WILDBAND) by the agent, through the accessibility menu, after it opened. Screenshots kept in scratch only. (2026-12-08: preserved in docs/p2/evidence/renders/a57-preserved/a55-window-shots/
+before the scratch was deleted; see A57-preserved.txt.)
 
 1. First run, 12868f8 (06:17:05Z to 06:18:57Z; the runner exits 1)
 -------------------------------------------------------------------

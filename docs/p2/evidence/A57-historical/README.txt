@@ -23,3 +23,7 @@ Results:
 - rt01-10-and-6.txt: rt01-10's cause measured (the moves' transitions, RD10 and D3, carried by RINGS' and ROOM's memory),
   with its controls; rt01-6's cause (C) confirmed against the historical engine.
 A rounding-level result reclassifies a line; it re-baselines nothing (ROUTING.md §16.10). The re-baselines are the owner's.
+
+2026-12-08, after the scratch was deleted at the owner's word: the binaries cited here are preserved in
+docs/p2/evidence/renders/a57-preserved/binaries/hist/. The compared sample files these records say are kept in the
+session's scratch are held outside the repository until the owner decides on them (A57-preserved.txt, section 4).

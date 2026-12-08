@@ -6,6 +6,8 @@ Revision 7cb0b8f. Binary: wildband_routing_tests built at 7cb0b8f, Release (-O3)
 3e467f7e5efa3c4537258bf525b0e377fa4350e12fcb7cc2117ad1f8c88d7aeb, copied to scratch, run under nice:
   --a47-calibrate      30 checks, 4 failed (a calibration, not a verdict)
   --a47                351 checks, 86 failed; 188 s of CPU, 3 min 9 s
+(2026-12-08: that binary is preserved as docs/p2/evidence/renders/a57-preserved/binaries/a47/bin-a47-5, same sha256,
+before the scratch was deleted; see A57-preserved.txt.)
 The default mode at the same revision is unchanged by the harness (the probe's adoptedPlan() reads; it changes nothing).
 
 1. Calibration: the harness's judge against the original tests, on their own cases

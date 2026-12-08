@@ -1,0 +1,55 @@
+A57: what the session's scratch held that the records cite, preserved before the scratch was deleted
+=====================================================================================================
+The owner's word, 2026-12-08: "delete the 5gb of session scratch after preserving the harness". Before deleting, every
+file in the scratch (4009) was hashed and matched against every sha256 (64 hex) and 16-hex digest in the tracked files,
+and against the files already kept under docs/p2/evidence/renders/ and auditions/.
+
+Where: docs/p2/evidence/renders/a57-preserved/ (ignored by /docs/p2/evidence/renders/, kept on the development machine;
+no independent backup yet). Its MANIFEST.sha256 lists the 72 files. Each copy was checked against its original by
+sha256 and permission bits before anything was deleted.
+
+1. The binaries and output cited by sha256 (a rebuild would not reproduce their bytes), copied as they were:
+   3e467f7e5efa3c4537258bf525b0e377fa4350e12fcb7cc2117ad1f8c88d7aeb  binaries/a47/bin-a47-5
+      cited in: docs/p2/evidence/A57-a47-dev.txt, docs/p2/evidence/A57-rt01.txt
+   c0a420a4e6d1f8495059e1fe289dc7db5b0fe563ef219cebd78f4c63cca05947  binaries/hist/bin-hist-7acef6b-routing_tests
+      cited in: docs/p2/evidence/A57-historical/rt01-10-and-6.txt
+   46df5470d038614e9b3cf59b7173cde9f1c7b834b7457d8726b9cca974e6bc6f  binaries/hist/bin-hist-ddc9961-korupt_integration_tests
+      cited in: docs/p2/evidence/A57-historical/ki01.txt
+   8ef3785d5a47dd01eb15b43a7a2be2eb9edea0c4bfd139defe71c7ca79b2ce73  binaries/hist/bin-hist-e15f3dc-room_section_tests
+      cited in: docs/p2/evidence/A57-historical/rq01.txt
+   0815761cb23d17b5bf8519ec5c4997f9d3df0b3b7ab9993e63fabd3fb64a1938  binaries/hist/bin-hist-f3f379b-loop_integration_tests
+      cited in: docs/p2/evidence/A57-historical/li01.txt
+   44edb92dea47c3f8990580d8151d9ffa11c913dfd73360eda3bcb4c185a417db  binaries/hist/bin-korupt_integration_tests
+      cited in: docs/p2/evidence/A57-final-ctest.txt
+   92301a82cb162bbbc0cd527f9f6f24b8f61e87f25d8d49b836fd915e88b9cbab  binaries/hist/bin-loop_integration_tests
+      cited in: docs/p2/evidence/A57-final-ctest.txt
+   d7e0f4d416cc53487943daa9b2f0e2f754a7f8707f5a682cf0950827d05165bc  binaries/hist/bin-probe-91f0638-loop_integration
+      cited in: docs/p2/evidence/A57-rd12.txt
+   440b19773100dbe66bb7c8fd8616e285b10a186e0b33f1198ede81be1aebf696  binaries/hist/bin-room_section_tests
+      cited in: docs/p2/evidence/A57-final-ctest.txt
+   47f99c291a1880c2228bdac8c6834d42fe75776a72a49891da1cfbcf0b2a404d  binaries/ks/rp21-new.out
+      cited in: docs/p1/evidence/korupt-2-regression.txt
+   4b4d7c167a1231cf01dcc7af7b44549aafb27ac359444c81a42a063cc3648645  binaries/rd12/bin-before-routing_tests
+      cited in: docs/p2/evidence/A57-rd12.txt
+   bb916c8ca8fb2f6be00fd5476004c5743b8ab86c828464c1b7d8ae0c76f128c8  binaries/rd12/bin-rd12-routing_tests
+      cited in: docs/p2/evidence/A57-rd12.txt
+   15afe70738a085d748bdaa7a0104159eaa84c7680299eb4fc7b2bff0bb4074c8  binaries/rd12b/bin-routing_tests
+      cited in: docs/p2/evidence/A57-rd12.txt
+   f07f604c41d31e558eb51c996b4b1e22c41fb060bfcaf36aafdfe0f0c8f2e487  binaries/rt01/bin-rt01
+      cited in: docs/p2/evidence/A57-final-ctest.txt
+
+2. The A55 window's screenshots (A55-window.txt: "Screenshots kept in scratch only"): a55-window-shots/window-shots,
+   window-shots-2 and window-shots-4, 19 files each. The window cannot be repeated without the owner.
+
+3. named/a51-digests.txt, the input of A57-rt01.txt's verification command (d7_measures.py verify).
+
+4. The compared sample files of A57-historical (rq01.txt, ki01.txt, li01.txt, rt01-10-and-6.txt; "kept outside the
+   repository, in the session's scratch"): 529 files, 1.99 GB, 295 of them distinct (1.23 GB). Held outside the
+   repository, not deleted, until the owner decides between keeping them and retiring them. They can be regenerated
+   with the preserved binaries in 1; that has not been demonstrated. 332 other copies (RD12's folders and the
+   pre-comparison folder) were byte-identical to these and were removed.
+
+5. Everything else in the scratch was deleted: 3148 files, 2,780,339,083 bytes. 592 of them are cited by digest, and
+   each has a byte-identical copy kept: in 1 to 3, in 4, or under docs/p2/evidence/renders/ or auditions/ (840 of the
+   3148 are identical to files kept there). The rest is cited by no digest: dumps, run outputs, intermediate renders,
+   tools' scratch and development screenshots.
