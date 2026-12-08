@@ -1817,6 +1817,20 @@ void q11Hosted (juce::AudioPluginFormatManager& fm, const juce::String& newer, c
         const auto ex = stateOf ("VST3", saved (*e));
         std::printf ("  note  Q11 (d) diagnostic, the message thread run, 8 s after the set: there %s, the last second's peak %.3g; here %s, the last second's peak %.3g; here it then plays explicitPatch=\"%s\"\n",
                      said (hc).toRawUTF8(), (double) lastSecond (hc), said (he).toRawUTF8(), (double) lastSecond (he), ex != nullptr ? ex->getStringAttribute ("explicitPatch").toRawUTF8() : "(no state)");
+        // added before the report (not registered): what sounds before the set is KORUPT on and, where the build has LOOP,
+        // LOOP captured at 0.25 s and 1.25 s and playing; the silent form set at 2 s; peaks over three seconds after it
+        if (hasKorupt)
+        {
+            auto f = load (fm, "VST3", older, 48000.0, 512), g = load (fm, "VST3", newer, 48000.0, 512);
+            if (f == nullptr || g == nullptr) { check (false, "Q11 the bundles load"); return; }
+            const auto own = ownWith (1);
+            setTo (*f, own);
+            setTo (*g, own);
+            const auto hf = hear (*f, 10.0, hasLoop, false, &sf, 2.0, 2.0, true), hg = hear (*g, 10.0, hasLoop, false, &resaved, 2.0, 2.0, true);
+            auto peakIn = [] (const Heard& h, double t0, double t1) { float m = 0; for (size_t i = (size_t) (2 * t0 * 48000); i < (size_t) (2 * t1 * 48000) && i < h.lr.size(); ++i) m = std::max (m, std::abs (h.lr[i])); return m; };
+            std::printf ("  note  Q11 (d) diagnostic, KORUPT on%s before the set: there %s, peaks over 2-3 s %.3g, 5-6 s %.3g, 9-10 s %.3g; here %s, peaks %.3g, %.3g, %.3g\n", hasLoop ? " and LOOP playing" : "",
+                         said (hf).toRawUTF8(), (double) peakIn (hf, 2, 3), (double) peakIn (hf, 5, 6), (double) peakIn (hf, 9, 10), said (hg).toRawUTF8(), (double) peakIn (hg, 2, 3), (double) peakIn (hg, 5, 6), (double) peakIn (hg, 9, 10));
+        }
     }
 }
 

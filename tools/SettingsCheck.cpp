@@ -815,11 +815,15 @@ int main (int argc, char** argv)
             m.load (Factory::New);
             m.edit ([] (PatchState& s) { s.graph.connect (kLocalAudioOut, kMixerIn3); });      // explicit, and off every older form
             made = m.heldNow();
+            m.roomButton.setToggleState (true, juce::dontSendNotification);      // MIC on when the settings are saved (no helper here): it must not be saved
+            m.instrument.roomEnabled = true;
             m.settingsDirty = true;
             const_cast<bool&> (m.transient) = false;
             m.saveSettings();
             const_cast<bool&> (m.transient) = true;
             text = path.loadFileAsString();
+            m.roomButton.setToggleState (false, juce::dontSendNotification);
+            m.instrument.roomEnabled = false;
         }
         {
             MainComponent m ({}, true, -1, {});
@@ -841,7 +845,7 @@ int main (int argc, char** argv)
             }
             m.roomButton.setToggleState (false, juce::dontSendNotification);
             m.instrument.roomEnabled = false;
-            check (offAtOpen && moved == 0, "RT-30 the standalone's MIC: off when the saved settings open (never saved), RECEIVE off; CLEAR, NEW and \"WILDBAND\", with MIC off and with it on, leave it as it was ("
+            check (offAtOpen && moved == 0, "RT-30 the standalone's MIC: saved while on, it is off when the settings open (never saved), RECEIVE off; CLEAR, NEW and \"WILDBAND\", with MIC off and with it on, leave it as it was ("
                                                 + juce::String (moved) + " moved)");
         }
         path.deleteFile();
