@@ -886,3 +886,5 @@ The owner's window ran on 12868f8 ([A55-window.txt](evidence/A55-window.txt) §1
 
 The first run's failures stay recorded. The corrected checks run again in the same window.
 
+**Added after the second run (A55, registered before the change).** On afab9ee, 27 of the 28 failures are gone; UI-05 still fails ([A55-window.txt](evidence/A55-window.txt) §2 and §3). Every part of its line holds except one. Read as played, the first instance's cable into the resonator's IN is KORUPT's MIXED: its voice chain migrated (RADIO > LOOP > KORUPT > the resonator), where the older form had RADIO AUDIO into IN with the IN VOICE normals hidden. The line's property, the first instance untouched by the second, stands. **Disposition:** the first instance's patch played after the second instance acted equals the patch it played before, the whole patch rather than its one cable into IN.
+

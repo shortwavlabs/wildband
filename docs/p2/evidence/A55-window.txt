@@ -255,3 +255,33 @@ sealed standalone (auditions/p2-routing-3, read only) under the test profile a54
   2 checks, 0 failed
   window checks: exit 1
   runner exit 1; stopped 06:18:57Z
+
+2. Second run, afab9ee (the corrections of §16.8; 06:24:43Z to 06:26:35Z; the runner exits 1)
+----------------------------------------------------------------------------------------------
+  EditorCheck 1 of 31 fails (UI-05, two instances); DepthCheck 33/0; SettingsCheck 118/0; RT-41 with p2-routing-3's
+  standalone passes again (quit from its menu by the agent). The failures, and EditorCheck's UI-05 line, as printed:
+  revision afab9ee, tree clean: 0 entries; started 06:24:43Z
+  == EditorCheck
+    FAIL  the second instance's knob, cable, DRY and RECEIVE act on it alone; the first's MIDI map is its own
+  31 checks, 1 failed
+  == DepthCheck
+  33 checks, 0 failed
+  == SettingsCheck
+  118 checks, 0 failed
+  == RT-41: p2-routing-3's standalone and this build's settings (profile a54-older)
+  1 checks, 0 failed
+  2 checks, 0 failed
+  window checks: exit 1
+  runner exit 1; stopped 06:26:35Z
+
+3. EditorCheck alone, d6906e9 (a note added that prints UI-05's parts; 06:27:06Z to 06:27:50Z)
+----------------------------------------------------------------------------------------------
+  Every part holds but one. The second instance: SHAPE 0.640, LOCAL AUDIO the only cable into the resonator's IN, DRY,
+  RECEIVE on; the first: SHAPE unmoved, mode ENGINE, RECEIVE off, the second's CC 30 unmapped. The first instance's
+  cable into the resonator's IN is port 5, KORUPT's MIXED, not RADIO AUDIO (0) as the line expects: read as played,
+  the first instance's voice chain is its migration (RADIO > LOOP > KORUPT > the resonator, the IN VOICE normals made
+  cables, A51), where the older form had RADIO AUDIO into IN with the normals hidden. Disposition: ROUTING.md §16.8,
+  added after the second run. The note, as printed:
+  revision d6906e9, tree clean: 0 entries; started 06:27:06Z
+    ....  UI-05 parts: second SHAPE 0.640, its cables into the resonator's IN "radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|1.0000;radio.audio_out|loop.audio_in|1.0000;radio.audio_out|korupt.audio_in|1.0000;loop.audio_out|korupt.audio_in|1.0000;korupt.mixed_out|dissolve.audio_in|1.0000;dissolve.audio_out|rings.audio_in|1.0000;korupt.mixed_out|reference.audio_in|1.0000;rings.audio_out|dissolve_b.audio_in|1.0000;dissolve_b.audio_out|voice_wet.engine_in|1.0000;reference.audio_out|voice_wet.reference_in|1.0000;mixer.mix_out|master.audio_in|1.0000;voice_wet.audio_out|space.filter_in|1.0000;space.filter_out|space.delay_in|1.0000;space.delay_out|space.reverb_in|1.0000;space.reverb_out|resonator.wet_in|1.0000;resonator.audio_out|mixer.in_1|1.0000;local.audio_out|resonator.audio_in|1.0000", DRY 1, RECEIVE 1; first SHAPE moved 0, first cable into IN 5 (RADIO AUDIO 0, LOCAL 1), mode 0, RECEIVE 0, second's CC 30 -1
+  31 checks, 1 failed
