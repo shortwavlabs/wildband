@@ -1,0 +1,1705 @@
+A51, ROUTING.md section 16.4: the engine's suites after the engine without normals, built and run at 3f4571c (the shells and tools do not compile there; ctest's state check needs them). Each suite run alone, under nice, from the build directory (KORUPT's and LOOP's own suites include only their modules, which this commit leaves unchanged); the routing suite run again after RT-19b's restatement (5e79fde), the others unchanged since their run. Reds by class are in the commit message of 3f4571c.
+
+==== wildband_tests (exit 0)
+1137 checks, 0 failed
+
+==== wildband_rings_tests (exit 1)
+RP-06 random state
+  pass  a fresh instance is deterministic, whatever ran before it in the process
+  pass  reset() restores the same stream
+  pass  two instances interleaved on one thread: each as if alone
+  pass  two instances on two threads at once: each as if alone
+  pass  an instance moved between threads mid-stream: as if it had stayed
+  pass  control: the output depends on the settings under which the noise is heard
+RP-07 first use on a fresh thread
+  pass  no allocation when a thread that never ran Rings processes an instance (0)
+  pass  control: the counter sees an allocation on a fresh thread
+  pass  no draw was ever made outside a binding
+  pass  upstream's generator and seed; an inner binding does not disturb the outer
+RP-02 at 48 kHz the output is upstream's
+  pass  modal: 60 s with moving controls, 0 of 2880000 samples differ from rings::Part (control: shifted by one, 2879972)
+  pass  sympathetic: 60 s with moving controls, 0 of 2880000 samples differ from rings::Part (control: shifted by one, 2879975)
+  pass  string: 60 s with moving controls, 0 of 2880000 samples differ from rings::Part (control: shifted by one, 2879971)
+  pass  modal, upstream's own pluck: 60 s with moving controls, 0 of 2880000 samples differ from rings::Part (control: shifted by one, 2879973)
+  pass  sympathetic, upstream's own pluck: 60 s with moving controls, 0 of 2880000 samples differ from rings::Part (control: shifted by one, 2879967)
+  pass  string, upstream's own pluck: 60 s with moving controls, 0 of 2880000 samples differ from rings::Part (control: shifted by one, 2879968)
+  pass  modal, the pluck beside the broadcast: 60 s with moving controls, 0 of 2880000 samples differ from rings::Part (control: shifted by one, 2879972)
+  pass  sympathetic, the pluck beside the broadcast: 60 s with moving controls, 0 of 2880000 samples differ from rings::Part (control: shifted by one, 2879969)
+  pass  string, the pluck beside the broadcast: 60 s with moving controls, 0 of 2880000 samples differ from rings::Part (control: shifted by one, 2879968)
+RP-03 the same instrument at every rate (reference: 48 kHz)
+        modal A, 48.0 kHz: 2 peaks within 30 dB (130.8 Hz strongest), decay 4.06 / 3.69 / 4.06 s
+  pass  modal A, 48.0 kHz: the reference can be measured
+  pass  modal A, 44.1 kHz: third octaves within 0.102 dB (41 bands)
+  pass  modal A, 44.1 kHz: 1 of 1 peaks, pitch within 0.000 cents
+  pass  modal A, 44.1 kHz: decay within 0.002 % (4.05 / 3.69 / 4.05 s)
+  pass  modal A, 88.2 kHz: third octaves within 0.103 dB (41 bands)
+  pass  modal A, 88.2 kHz: 1 of 1 peaks, pitch within 0.000 cents
+  pass  modal A, 88.2 kHz: decay within 0.003 % (4.06 / 3.69 / 4.06 s)
+  pass  modal A, 96.0 kHz: third octaves within 0.036 dB (41 bands)
+  pass  modal A, 96.0 kHz: 1 of 1 peaks, pitch within 0.000 cents
+  pass  modal A, 96.0 kHz: decay within 0.004 % (4.06 / 3.69 / 4.06 s)
+  pass  modal A, 192.0 kHz: third octaves within 0.036 dB (41 bands)
+  pass  modal A, 192.0 kHz: 1 of 1 peaks, pitch within 0.000 cents
+  pass  modal A, 192.0 kHz: decay within 0.002 % (4.05 / 3.69 / 4.05 s)
+        modal B, 48.0 kHz: 2 peaks within 30 dB (1418.3 Hz strongest), decay 8.62 / 9.08 / 8.62 s
+  pass  modal B, 48.0 kHz: the reference can be measured
+  pass  modal B, 44.1 kHz: third octaves within 0.089 dB (20 bands)
+  pass  modal B, 44.1 kHz: 1 of 1 peaks, pitch within 0.000 cents
+  pass  modal B, 44.1 kHz: decay within 0.006 % (8.62 / 9.08 / 8.62 s)
+  pass  modal B, 88.2 kHz: third octaves within 0.068 dB (20 bands)
+  pass  modal B, 88.2 kHz: 1 of 1 peaks, pitch within 0.000 cents
+  pass  modal B, 88.2 kHz: decay within 0.007 % (8.62 / 9.08 / 8.62 s)
+  pass  modal B, 96.0 kHz: third octaves within 0.060 dB (20 bands)
+  pass  modal B, 96.0 kHz: 1 of 1 peaks, pitch within 0.000 cents
+  pass  modal B, 96.0 kHz: decay within 0.002 % (8.62 / 9.08 / 8.62 s)
+  pass  modal B, 192.0 kHz: third octaves within 0.095 dB (20 bands)
+  pass  modal B, 192.0 kHz: 1 of 1 peaks, pitch within 0.000 cents
+  pass  modal B, 192.0 kHz: decay within 0.006 % (8.62 / 9.08 / 8.62 s)
+        sympathetic A, 48.0 kHz: 11 peaks within 30 dB (261.8 Hz strongest), decay 11.45 / 11.40 / 10.37 s
+  pass  sympathetic A, 48.0 kHz: the reference can be measured
+  pass  sympathetic A, 44.1 kHz: third octaves within 0.218 dB (37 bands)
+  pass  sympathetic A, 44.1 kHz: 11 of 11 peaks, pitch within 0.001 cents
+  pass  sympathetic A, 44.1 kHz: decay within 0.025 % (11.45 / 11.40 / 10.37 s)
+  pass  sympathetic A, 88.2 kHz: third octaves within 0.193 dB (37 bands)
+  pass  sympathetic A, 88.2 kHz: 11 of 11 peaks, pitch within 0.001 cents
+  pass  sympathetic A, 88.2 kHz: decay within 0.025 % (11.45 / 11.40 / 10.37 s)
+  pass  sympathetic A, 96.0 kHz: third octaves within 0.190 dB (37 bands)
+  pass  sympathetic A, 96.0 kHz: 11 of 11 peaks, pitch within 0.001 cents
+  pass  sympathetic A, 96.0 kHz: decay within 0.023 % (11.45 / 11.40 / 10.37 s)
+  pass  sympathetic A, 192.0 kHz: third octaves within 0.189 dB (37 bands)
+  pass  sympathetic A, 192.0 kHz: 11 of 11 peaks, pitch within 0.001 cents
+  pass  sympathetic A, 192.0 kHz: decay within 0.023 % (11.45 / 11.40 / 10.37 s)
+        sympathetic B, 48.0 kHz: 10 peaks within 30 dB (294.8 Hz strongest), decay 10.89 / 10.53 / 9.01 s
+  pass  sympathetic B, 48.0 kHz: the reference can be measured
+  pass  sympathetic B, 44.1 kHz: third octaves within 0.159 dB (42 bands)
+  pass  sympathetic B, 44.1 kHz: 10 of 10 peaks, pitch within 0.007 cents
+  pass  sympathetic B, 44.1 kHz: decay within 0.036 % (10.89 / 10.53 / 9.00 s)
+  pass  sympathetic B, 88.2 kHz: third octaves within 0.160 dB (42 bands)
+  pass  sympathetic B, 88.2 kHz: 10 of 10 peaks, pitch within 0.006 cents
+  pass  sympathetic B, 88.2 kHz: decay within 0.034 % (10.89 / 10.53 / 9.00 s)
+  pass  sympathetic B, 96.0 kHz: third octaves within 0.014 dB (42 bands)
+  pass  sympathetic B, 96.0 kHz: 10 of 10 peaks, pitch within 0.006 cents
+  pass  sympathetic B, 96.0 kHz: decay within 0.028 % (10.89 / 10.53 / 9.01 s)
+  pass  sympathetic B, 192.0 kHz: third octaves within 0.014 dB (42 bands)
+  pass  sympathetic B, 192.0 kHz: 10 of 10 peaks, pitch within 0.006 cents
+  pass  sympathetic B, 192.0 kHz: decay within 0.028 % (10.89 / 10.53 / 9.01 s)
+        string A, 48.0 kHz: 3 peaks within 30 dB (130.8 Hz strongest), decay 3.85 / 3.74 / 2.12 s
+  pass  string A, 48.0 kHz: the reference can be measured
+  pass  string A, 44.1 kHz: third octaves within 0.080 dB (32 bands)
+  pass  string A, 44.1 kHz: 3 of 3 peaks, pitch within 0.000 cents
+  pass  string A, 44.1 kHz: decay within 0.103 % (3.85 / 3.74 / 2.12 s)
+  pass  string A, 88.2 kHz: third octaves within 0.062 dB (32 bands)
+  pass  string A, 88.2 kHz: 3 of 3 peaks, pitch within 0.000 cents
+  pass  string A, 88.2 kHz: decay within 0.105 % (3.85 / 3.74 / 2.12 s)
+  pass  string A, 96.0 kHz: third octaves within 0.062 dB (32 bands)
+  pass  string A, 96.0 kHz: 3 of 3 peaks, pitch within 0.000 cents
+  pass  string A, 96.0 kHz: decay within 0.001 % (3.85 / 3.74 / 2.12 s)
+  pass  string A, 192.0 kHz: third octaves within 0.062 dB (32 bands)
+  pass  string A, 192.0 kHz: 3 of 3 peaks, pitch within 0.000 cents
+  pass  string A, 192.0 kHz: decay within 0.001 % (3.85 / 3.74 / 2.12 s)
+        string B, 48.0 kHz: 4 peaks within 30 dB (322.4 Hz strongest), decay 9.77 / 9.73 / 2.53 s
+  pass  string B, 48.0 kHz: the reference can be measured
+  pass  string B, 44.1 kHz: third octaves within 0.096 dB (41 bands)
+  pass  string B, 44.1 kHz: 3 of 3 peaks, pitch within 0.000 cents
+  pass  string B, 44.1 kHz: decay within 0.036 % (9.77 / 9.73 / 2.53 s)
+  pass  string B, 88.2 kHz: third octaves within 0.064 dB (41 bands)
+  pass  string B, 88.2 kHz: 3 of 3 peaks, pitch within 0.000 cents
+  pass  string B, 88.2 kHz: decay within 0.036 % (9.77 / 9.73 / 2.53 s)
+  pass  string B, 96.0 kHz: third octaves within 0.038 dB (41 bands)
+  pass  string B, 96.0 kHz: 3 of 3 peaks, pitch within 0.000 cents
+  pass  string B, 96.0 kHz: decay within 0.003 % (9.77 / 9.73 / 2.53 s)
+  pass  string B, 192.0 kHz: third octaves within 0.037 dB (41 bands)
+  pass  string B, 192.0 kHz: 3 of 3 peaks, pitch within 0.000 cents
+  pass  string B, 192.0 kHz: decay within 0.003 % (9.77 / 9.73 / 2.53 s)
+RP-03 images and aliases
+  pass  44.100 kHz: everything but the sine itself, 60 Hz to 20.0 kHz: -103.0 dB (worst at 17000 Hz)
+  pass  44.1 kHz: path flat within 0.0004 dB to 19.0 kHz
+  pass  44.100 kHz, any input up to 22.0 kHz: nothing above -99.6 dB lands at or below 20.0 kHz (19750 -> 15851 Hz)
+        (above it, in the transition band: at most -105.2 dB, 17000 -> 20901 Hz)
+  pass  88.200 kHz: everything but the sine itself, 60 Hz to 20.0 kHz: -97.6 dB (worst at 20000 Hz)
+  pass  88.2 kHz: path flat within 0.0002 dB to 19.0 kHz
+  pass  88.200 kHz, any input up to 44.1 kHz: nothing above -98.1 dB lands at or below 20.0 kHz (28500 -> 19498 Hz)
+        (above it, in the transition band: at most -95.8 dB, 21750 -> 26249 Hz)
+  pass  96.000 kHz: everything but the sine itself, 60 Hz to 20.0 kHz: -96.5 dB (worst at 20000 Hz)
+  pass  96.0 kHz: path flat within 0.0004 dB to 19.0 kHz
+  pass  96.000 kHz, any input up to 48.0 kHz: nothing above -97.3 dB lands at or below 20.0 kHz (28000 -> 19998 Hz)
+        (above it, in the transition band: at most -95.7 dB, 26250 -> 21750 Hz)
+  pass  192.000 kHz: everything but the sine itself, 60 Hz to 20.0 kHz: -96.6 dB (worst at 20000 Hz)
+  pass  192.0 kHz: path flat within 0.0003 dB to 19.0 kHz
+  pass  192.000 kHz, any input up to 95.9 kHz: nothing above -97.1 dB lands at or below 20.0 kHz (28000 -> 19992 Hz)
+        (above it, in the transition band: at most -95.7 dB, 26250 -> 21750 Hz)
+  pass  32.000 kHz: everything but the sine itself, 60 Hz to 14.5 kHz: -102.3 dB (worst at 10000 Hz)
+  pass  32.0 kHz: path flat within 0.0002 dB to 13.8 kHz
+        (not an agreed rate, reported) 32.000 kHz, any input up to 16.0 kHz: at most -102.1 dB at or below 14.5 kHz
+        (above it, in the transition band: at most -102.7 dB, 1250 -> 14750 Hz)
+  pass  44.056 kHz: everything but the sine itself, 60 Hz to 20.0 kHz: -103.4 dB (worst at 12500 Hz)
+  pass  44.1 kHz: path flat within 0.0004 dB to 19.0 kHz
+        (not an agreed rate, reported) 44.056 kHz, any input up to 22.0 kHz: at most -99.7 dB at or below 20.0 kHz
+        (above it, in the transition band: at most -106.0 dB, 17000 -> 20944 Hz)
+  pass  47.952 kHz: everything but the sine itself, 60 Hz to 20.0 kHz: -97.6 dB (worst at 19000 Hz)
+  pass  48.0 kHz: path flat within 0.0002 dB to 19.0 kHz
+        (not an agreed rate, reported) 47.952 kHz, any input up to 24.0 kHz: at most -98.5 dB at or below 20.0 kHz
+        (above it, in the transition band: at most -84.7 dB, 23750 -> 23797 Hz)
+  pass  Rings at 48 kHz into 44.100 kHz, any output of Rings up to 24 kHz: nothing above -95.0 dB lands at or below 20.0 kHz (23500 -> 19601 Hz)
+        (above it, in the transition band: at most -53.7 dB, 22250 -> 21851 Hz)
+        (not an agreed rate, reported) Rings at 48 kHz into 44.056 kHz, any output of Rings up to 24 kHz: at most -94.7 dB at or below 20.0 kHz
+        (above it, in the transition band: at most -55.6 dB, 22250 -> 21805 Hz)
+        (not an agreed rate, reported) Rings at 48 kHz into 32.000 kHz, any output of Rings up to 24 kHz: at most -93.6 dB at or below 14.5 kHz
+        (above it, in the transition band: at most -68.0 dB, 16250 -> 15750 Hz)
+RP-03 (review) what the three models put above 20 kHz, at 48 kHz: the loudest of 180 settings each, dB below that setting's own output up to 20 kHz
+        modal        white noise  20-24 kHz  -13.6 dB, 22.05-24 kHz  -34.1 dB (mean  -72.6; at level -10.4 dB; structure 0.50 brightness 0.6 damping 0.95 position 0.6)
+          at 44.1 kHz its alias: -90.3 dB at 20-22.05 kHz, -131.6 dB up to 20 kHz; at 96 kHz its image above 24 kHz: -112.2 dB; through the safety clip at full scale, below 19.5 kHz: -99.0 dB from alias and image, -53.4 dB from everything above 20 kHz
+          RP-21 through DISSOLVE (cloud, regeneration 0.8), below 19.5 kHz: -119.7 dB from alias and image
+  pass  modal, white noise: the alias of Rings' real output at or below 20 kHz is -131.6 dB of its output
+        modal        tuner static 20-24 kHz  -26.7 dB, 22.05-24 kHz  -37.8 dB (mean  -81.3; at level -13.2 dB; structure 0.75 brightness 1.0 damping 0.30 position 0.3)
+          at 44.1 kHz its alias: -115.5 dB at 20-22.05 kHz, -145.2 dB up to 20 kHz; at 96 kHz its image above 24 kHz: -109.5 dB; through the safety clip at full scale, below 19.5 kHz: -114.9 dB from alias and image, -43.6 dB from everything above 20 kHz
+          RP-21 through DISSOLVE (cloud, regeneration 0.8), below 19.5 kHz: -134.1 dB from alias and image
+  pass  modal, tuner static: the alias of Rings' real output at or below 20 kHz is -145.2 dB of its output
+        sympathetic  white noise  20-24 kHz  -34.8 dB, 22.05-24 kHz  -45.7 dB (mean  -79.6; at level -13.0 dB; structure 0.95 brightness 1.0 damping 0.60 position 0.9)
+          at 44.1 kHz its alias: -101.2 dB at 20-22.05 kHz, -144.4 dB up to 20 kHz; at 96 kHz its image above 24 kHz: -114.2 dB; through the safety clip at full scale, below 19.5 kHz: -108.7 dB from alias and image, -46.7 dB from everything above 20 kHz
+          RP-21 through DISSOLVE (cloud, regeneration 0.8), below 19.5 kHz: -118.0 dB from alias and image
+  pass  sympathetic, white noise: the alias of Rings' real output at or below 20 kHz is -144.4 dB of its output
+        sympathetic  tuner static 20-24 kHz  -50.0 dB, 22.05-24 kHz  -59.9 dB (mean  -95.2; at level -12.4 dB; structure 0.95 brightness 1.0 damping 0.30 position 0.9)
+          at 44.1 kHz its alias: -113.4 dB at 20-22.05 kHz, -158.7 dB up to 20 kHz; at 96 kHz its image above 24 kHz: -115.1 dB; through the safety clip at full scale, below 19.5 kHz: -122.5 dB from alias and image, -62.2 dB from everything above 20 kHz
+          RP-21 through DISSOLVE (cloud, regeneration 0.8), below 19.5 kHz: -131.7 dB from alias and image
+  pass  sympathetic, tuner static: the alias of Rings' real output at or below 20 kHz is -158.7 dB of its output
+        string       white noise  20-24 kHz  -28.2 dB, 22.05-24 kHz  -37.6 dB (mean  -84.0; at level -13.0 dB; structure 0.95 brightness 1.0 damping 0.60 position 0.9)
+          at 44.1 kHz its alias: -85.5 dB at 20-22.05 kHz, -137.3 dB up to 20 kHz; at 96 kHz its image above 24 kHz: -115.5 dB; through the safety clip at full scale, below 19.5 kHz: -95.8 dB from alias and image, -40.8 dB from everything above 20 kHz
+          RP-21 through DISSOLVE (cloud, regeneration 0.8), below 19.5 kHz: -110.6 dB from alias and image
+  pass  string, white noise: the alias of Rings' real output at or below 20 kHz is -137.3 dB of its output
+        string       tuner static 20-24 kHz  -30.7 dB, 22.05-24 kHz  -40.3 dB (mean  -92.3; at level -16.4 dB; structure 0.95 brightness 1.0 damping 0.60 position 0.1)
+          at 44.1 kHz its alias: -89.2 dB at 20-22.05 kHz, -140.2 dB up to 20 kHz; at 96 kHz its image above 24 kHz: -114.5 dB; through the safety clip at full scale, below 19.5 kHz: -97.9 dB from alias and image, -41.4 dB from everything above 20 kHz
+          RP-21 through DISSOLVE (cloud, regeneration 0.8), below 19.5 kHz: -116.2 dB from alias and image
+  pass  string, tuner static: the alias of Rings' real output at or below 20 kHz is -140.2 dB of its output
+  pass  88.2 kHz: tuner static above 24 kHz folds into Rings' input at -118.0 dB above 20 kHz and -122.1 dB at or below it
+  pass  96.0 kHz: tuner static above 24 kHz folds into Rings' input at -117.4 dB above 20 kHz and -124.6 dB at or below it
+  pass  192.0 kHz: tuner static above 24 kHz folds into Rings' input at -116.9 dB above 20 kHz and -123.2 dB at or below it
+RP-04 host blocks: identical sample-positioned controls, models, DISSOLVE, modes, PANIC
+  pass  44.1 kHz: it sounds
+  pass  44.1 kHz, blocks of 64: the resampler always has its next sample
+  pass  44.1 kHz, blocks of 1: 0 samples differ from blocks of 64
+  pass  44.1 kHz, blocks of 1: the resampler always has its next sample
+  pass  44.1 kHz, blocks of 16: 0 samples differ from blocks of 64
+  pass  44.1 kHz, blocks of 16: the resampler always has its next sample
+  pass  44.1 kHz, blocks of 24: 0 samples differ from blocks of 64
+  pass  44.1 kHz, blocks of 24: the resampler always has its next sample
+  pass  44.1 kHz, blocks of 511: 0 samples differ from blocks of 64
+  pass  44.1 kHz, blocks of 511: the resampler always has its next sample
+  pass  44.1 kHz, blocks of 1024: 0 samples differ from blocks of 64
+  pass  44.1 kHz, blocks of 1024: the resampler always has its next sample
+  pass  48.0 kHz: it sounds
+  pass  48.0 kHz, blocks of 64: the resampler always has its next sample
+  pass  48.0 kHz, blocks of 1: 0 samples differ from blocks of 64
+  pass  48.0 kHz, blocks of 1: the resampler always has its next sample
+  pass  48.0 kHz, blocks of 16: 0 samples differ from blocks of 64
+  pass  48.0 kHz, blocks of 16: the resampler always has its next sample
+  pass  48.0 kHz, blocks of 24: 0 samples differ from blocks of 64
+  pass  48.0 kHz, blocks of 24: the resampler always has its next sample
+  pass  48.0 kHz, blocks of 511: 0 samples differ from blocks of 64
+  pass  48.0 kHz, blocks of 511: the resampler always has its next sample
+  pass  48.0 kHz, blocks of 1024: 0 samples differ from blocks of 64
+  pass  48.0 kHz, blocks of 1024: the resampler always has its next sample
+  pass  88.2 kHz: it sounds
+  pass  88.2 kHz, blocks of 64: the resampler always has its next sample
+  pass  88.2 kHz, blocks of 1: 0 samples differ from blocks of 64
+  pass  88.2 kHz, blocks of 1: the resampler always has its next sample
+  pass  88.2 kHz, blocks of 16: 0 samples differ from blocks of 64
+  pass  88.2 kHz, blocks of 16: the resampler always has its next sample
+  pass  88.2 kHz, blocks of 24: 0 samples differ from blocks of 64
+  pass  88.2 kHz, blocks of 24: the resampler always has its next sample
+  pass  88.2 kHz, blocks of 511: 0 samples differ from blocks of 64
+  pass  88.2 kHz, blocks of 511: the resampler always has its next sample
+  pass  88.2 kHz, blocks of 1024: 0 samples differ from blocks of 64
+  pass  88.2 kHz, blocks of 1024: the resampler always has its next sample
+  pass  96.0 kHz: it sounds
+  pass  96.0 kHz, blocks of 64: the resampler always has its next sample
+  pass  96.0 kHz, blocks of 1: 0 samples differ from blocks of 64
+  pass  96.0 kHz, blocks of 1: the resampler always has its next sample
+  pass  96.0 kHz, blocks of 16: 0 samples differ from blocks of 64
+  pass  96.0 kHz, blocks of 16: the resampler always has its next sample
+  pass  96.0 kHz, blocks of 24: 0 samples differ from blocks of 64
+  pass  96.0 kHz, blocks of 24: the resampler always has its next sample
+  pass  96.0 kHz, blocks of 511: 0 samples differ from blocks of 64
+  pass  96.0 kHz, blocks of 511: the resampler always has its next sample
+  pass  96.0 kHz, blocks of 1024: 0 samples differ from blocks of 64
+  pass  96.0 kHz, blocks of 1024: the resampler always has its next sample
+  pass  192.0 kHz: it sounds
+  pass  192.0 kHz, blocks of 64: the resampler always has its next sample
+  pass  192.0 kHz, blocks of 1: 0 samples differ from blocks of 64
+  pass  192.0 kHz, blocks of 1: the resampler always has its next sample
+  pass  192.0 kHz, blocks of 16: 0 samples differ from blocks of 64
+  pass  192.0 kHz, blocks of 16: the resampler always has its next sample
+  pass  192.0 kHz, blocks of 24: 0 samples differ from blocks of 64
+  pass  192.0 kHz, blocks of 24: the resampler always has its next sample
+  pass  192.0 kHz, blocks of 511: 0 samples differ from blocks of 64
+  pass  192.0 kHz, blocks of 511: the resampler always has its next sample
+  pass  192.0 kHz, blocks of 1024: 0 samples differ from blocks of 64
+  pass  192.0 kHz, blocks of 1024: the resampler always has its next sample
+RP-05 alignment and latency
+  pass  44.1 kHz: latency 102 samples, 2.313 ms
+  pass  44.1 kHz: DISSOLVE alone, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (0 samples differ)
+  pass  44.1 kHz: dry under the resonator: delayed by exactly the latency (0 samples differ)
+  pass  44.1 kHz: DRY and REFERENCE: delayed by exactly the latency (0 samples differ)
+  pass  44.1 kHz: MIX, LEVEL and the mode moving: delayed by exactly the latency (0 samples differ)
+  pass  44.1 kHz: Rings' path is the reported latency within 0.0000 samples
+  pass  44.1 kHz: MIX 50 %: flat within 0.0001 dB from 100 Hz to 10 kHz (no comb)
+  FAIL  44.1 kHz: through 18 changes of model and DISSOLVE, sample by sample against what alignment demands: NOT EVALUABLE, it reads the voice's removed internals (restatement proposed, A51)
+  pass  44.1 kHz: DISSOLVE after the resonator: its echo is -0.000 samples from where it is alone (149.48 ms behind the dry)
+  pass  44.1 kHz: the latency is set in prepare only (400 blocks of random models, DISSOLVE, modes and parameters, and PANIC)
+  pass  44.1 kHz: PANIC in the middle of 33 changes of model and place of DISSOLVE, silence in: exact silence out
+  pass  44.1 kHz: a reset path is a new path, bit for bit
+  pass  48.0 kHz: latency 24 samples, 0.500 ms
+  pass  48.0 kHz: DISSOLVE alone, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (0 samples differ)
+  pass  48.0 kHz: dry under the resonator: delayed by exactly the latency (0 samples differ)
+  pass  48.0 kHz: DRY and REFERENCE: delayed by exactly the latency (0 samples differ)
+  pass  48.0 kHz: MIX, LEVEL and the mode moving: delayed by exactly the latency (0 samples differ)
+  pass  48.0 kHz: Rings' path is the reported latency within 0.0000 samples
+  pass  48.0 kHz: MIX 50 %: flat within 0.0000 dB from 100 Hz to 10 kHz (no comb)
+  FAIL  48.0 kHz: through 18 changes of model and DISSOLVE, sample by sample against what alignment demands: NOT EVALUABLE, it reads the voice's removed internals (restatement proposed, A51)
+  pass  48.0 kHz: DISSOLVE after the resonator: its echo is -0.000 samples from where it is alone (149.49 ms behind the dry)
+  pass  48.0 kHz: the latency is set in prepare only (400 blocks of random models, DISSOLVE, modes and parameters, and PANIC)
+  pass  48.0 kHz: PANIC in the middle of 225 changes of model and place of DISSOLVE, silence in: exact silence out
+  pass  48.0 kHz: a reset path is a new path, bit for bit
+  pass  88.2 kHz: latency 191 samples, 2.166 ms
+  pass  88.2 kHz: DISSOLVE alone, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (0 samples differ)
+  pass  88.2 kHz: dry under the resonator: delayed by exactly the latency (0 samples differ)
+  pass  88.2 kHz: DRY and REFERENCE: delayed by exactly the latency (0 samples differ)
+  pass  88.2 kHz: MIX, LEVEL and the mode moving: delayed by exactly the latency (0 samples differ)
+  pass  88.2 kHz: Rings' path is the reported latency within 0.0000 samples
+  pass  88.2 kHz: MIX 50 %: flat within 0.0000 dB from 100 Hz to 10 kHz (no comb)
+  FAIL  88.2 kHz: through 18 changes of model and DISSOLVE, sample by sample against what alignment demands: NOT EVALUABLE, it reads the voice's removed internals (restatement proposed, A51)
+  pass  88.2 kHz: DISSOLVE after the resonator: its echo is -0.000 samples from where it is alone (149.48 ms behind the dry)
+  pass  88.2 kHz: the latency is set in prepare only (400 blocks of random models, DISSOLVE, modes and parameters, and PANIC)
+  pass  88.2 kHz: PANIC in the middle of 33 changes of model and place of DISSOLVE, silence in: exact silence out
+  pass  88.2 kHz: a reset path is a new path, bit for bit
+  pass  96.0 kHz: latency 208 samples, 2.167 ms
+  pass  96.0 kHz: DISSOLVE alone, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (0 samples differ)
+  pass  96.0 kHz: dry under the resonator: delayed by exactly the latency (0 samples differ)
+  pass  96.0 kHz: DRY and REFERENCE: delayed by exactly the latency (0 samples differ)
+  pass  96.0 kHz: MIX, LEVEL and the mode moving: delayed by exactly the latency (0 samples differ)
+  pass  96.0 kHz: Rings' path is the reported latency within 0.0000 samples
+  pass  96.0 kHz: MIX 50 %: flat within 0.0001 dB from 100 Hz to 10 kHz (no comb)
+  FAIL  96.0 kHz: through 18 changes of model and DISSOLVE, sample by sample against what alignment demands: NOT EVALUABLE, it reads the voice's removed internals (restatement proposed, A51)
+  pass  96.0 kHz: DISSOLVE after the resonator: its echo is -0.000 samples from where it is alone (149.49 ms behind the dry)
+  pass  96.0 kHz: the latency is set in prepare only (400 blocks of random models, DISSOLVE, modes and parameters, and PANIC)
+  pass  96.0 kHz: PANIC in the middle of 33 changes of model and place of DISSOLVE, silence in: exact silence out
+  pass  96.0 kHz: a reset path is a new path, bit for bit
+  pass  192.0 kHz: latency 416 samples, 2.167 ms
+  pass  192.0 kHz: DISSOLVE alone, in ENGINE, DRY and REFERENCE: delayed by exactly the latency (0 samples differ)
+  pass  192.0 kHz: dry under the resonator: delayed by exactly the latency (0 samples differ)
+  pass  192.0 kHz: DRY and REFERENCE: delayed by exactly the latency (0 samples differ)
+  pass  192.0 kHz: MIX, LEVEL and the mode moving: delayed by exactly the latency (0 samples differ)
+  pass  192.0 kHz: Rings' path is the reported latency within 0.0000 samples
+  pass  192.0 kHz: MIX 50 %: flat within 0.0001 dB from 100 Hz to 10 kHz (no comb)
+  FAIL  192.0 kHz: through 18 changes of model and DISSOLVE, sample by sample against what alignment demands: NOT EVALUABLE, it reads the voice's removed internals (restatement proposed, A51)
+  pass  192.0 kHz: DISSOLVE after the resonator: its echo is 0.002 samples from where it is alone (149.49 ms behind the dry)
+  pass  192.0 kHz: the latency is set in prepare only (400 blocks of random models, DISSOLVE, modes and parameters, and PANIC)
+  pass  192.0 kHz: PANIC in the middle of 33 changes of model and place of DISSOLVE, silence in: exact silence out
+  pass  192.0 kHz: a reset path is a new path, bit for bit
+RP-07 no allocation with the resamplers, on a thread that has never run the engine
+  pass  44.1 kHz: 0 allocations in 3000 blocks with model and DISSOLVE changes and PANIC
+  pass  96.0 kHz: 0 allocations in 3000 blocks with model and DISSOLVE changes and PANIC
+RP-22 control timing
+  pass  MIX, 48.0 kHz: first heard 0 samples after the latency (one control tick is 16)
+  pass  MIX, 44.1 kHz: first heard 0 samples after the latency (one control tick is 16)
+  pass  MIX, 88.2 kHz: first heard 0 samples after the latency (one control tick is 16)
+  pass  MIX, 96.0 kHz: first heard 0 samples after the latency (one control tick is 16)
+  pass  MIX, 192.0 kHz: first heard 0 samples after the latency (one control tick is 16)
+  pass  LEVEL, 48.0 kHz: first heard 0 samples after the latency (one control tick is 16)
+  pass  LEVEL, 44.1 kHz: first heard 0 samples after the latency (one control tick is 16)
+  pass  LEVEL, 88.2 kHz: first heard 0 samples after the latency (one control tick is 16)
+  pass  LEVEL, 96.0 kHz: first heard 0 samples after the latency (one control tick is 16)
+  pass  LEVEL, 192.0 kHz: first heard 0 samples after the latency (one control tick is 16)
+  pass  DRY, 48.0 kHz: first heard 0 samples after the latency (one control tick is 16)
+  pass  DRY, 44.1 kHz: first heard 0 samples after the latency (one control tick is 16)
+  pass  DRY, 88.2 kHz: first heard 0 samples after the latency (one control tick is 16)
+  pass  DRY, 96.0 kHz: first heard 0 samples after the latency (one control tick is 16)
+  pass  DRY, 192.0 kHz: first heard 0 samples after the latency (one control tick is 16)
+  pass  REFERENCE, 48.0 kHz: first heard 0 samples after the latency (one control tick is 16)
+  pass  REFERENCE, 44.1 kHz: first heard 0 samples after the latency (one control tick is 16)
+  pass  REFERENCE, 88.2 kHz: first heard 0 samples after the latency (one control tick is 16)
+  pass  REFERENCE, 96.0 kHz: first heard 0 samples after the latency (one control tick is 16)
+  pass  REFERENCE, 192.0 kHz: first heard 0 samples after the latency (one control tick is 16)
+  pass  PITCH, 48.0 kHz: first heard 24 samples after the latency (one block of Rings is 24)
+  pass  PITCH, 44.1 kHz: -0.223 ms from 48 kHz
+  pass  PITCH, 88.2 kHz: -0.257 ms from 48 kHz
+  pass  PITCH, 96.0 kHz: -0.125 ms from 48 kHz
+  pass  PITCH, 192.0 kHz: -0.276 ms from 48 kHz
+  pass  SHAPE, 48.0 kHz: first heard 0 samples after the latency (one block of Rings is 24)
+  pass  SHAPE, 44.1 kHz: 0.005 ms from 48 kHz
+  pass  SHAPE, 88.2 kHz: -0.029 ms from 48 kHz
+  pass  SHAPE, 96.0 kHz: -0.021 ms from 48 kHz
+  pass  SHAPE, 192.0 kHz: -0.036 ms from 48 kHz
+  pass  TONE, 48.0 kHz: first heard 0 samples after the latency (one block of Rings is 24)
+  pass  TONE, 44.1 kHz: -0.184 ms from 48 kHz
+  pass  TONE, 88.2 kHz: -0.252 ms from 48 kHz
+  pass  TONE, 96.0 kHz: -0.188 ms from 48 kHz
+  pass  TONE, 192.0 kHz: -0.266 ms from 48 kHz
+  pass  FEEDBACK, 48.0 kHz: first heard 0 samples after the latency (one block of Rings is 24)
+  pass  FEEDBACK, 44.1 kHz: -0.016 ms from 48 kHz
+  pass  FEEDBACK, 88.2 kHz: -0.118 ms from 48 kHz
+  pass  FEEDBACK, 96.0 kHz: -0.052 ms from 48 kHz
+  pass  FEEDBACK, 192.0 kHz: -0.167 ms from 48 kHz
+  pass  DRIFT, 48.0 kHz: first heard 0 samples after the latency (one block of Rings is 24)
+  pass  DRIFT, 44.1 kHz: -0.009 ms from 48 kHz
+  pass  DRIFT, 88.2 kHz: -0.032 ms from 48 kHz
+  pass  DRIFT, 96.0 kHz: -0.021 ms from 48 kHz
+  pass  DRIFT, 192.0 kHz: -0.052 ms from 48 kHz
+RP-08 switching the model, strum 0, centre 0
+  pass  modal to sympathetic: steepest sample step 0.0014 (without the switch 0.0014)
+  pass  modal to sympathetic: the old tail within 0.000 dB of itself without the switch, for 1.0 s, down to -57.6 dB
+  pass  modal to string: steepest sample step 0.0014 (without the switch 0.0014)
+  pass  modal to string: the old tail within 0.000 dB of itself without the switch, for 1.0 s, down to -57.6 dB
+  pass  sympathetic to modal: steepest sample step 0.0341 (without the switch 0.0341)
+  pass  sympathetic to modal: the old tail within 0.000 dB of itself without the switch, for 7.8 s, down to -46.0 dB
+  pass  sympathetic to string: steepest sample step 0.0341 (without the switch 0.0341)
+  pass  sympathetic to string: the old tail within 0.000 dB of itself without the switch, for 7.8 s, down to -46.0 dB
+  pass  string to modal: steepest sample step 0.0028 (without the switch 0.0028)
+  pass  string to modal: the old tail within 0.000 dB of itself without the switch, for 2.0 s, down to -55.9 dB
+  pass  string to sympathetic: steepest sample step 0.0028 (without the switch 0.0028)
+  pass  string to sympathetic: the old tail within 0.000 dB of itself without the switch, for 2.0 s, down to -55.9 dB
+  pass  modal to sympathetic while a broadcast plays: the two engines and nothing else, for a second (0 samples differ)
+  pass  modal to string while a broadcast plays: the two engines and nothing else, for a second (0 samples differ)
+  pass  sympathetic to modal while a broadcast plays: the two engines and nothing else, for a second (0 samples differ)
+  pass  sympathetic to string while a broadcast plays: the two engines and nothing else, for a second (0 samples differ)
+  pass  string to modal while a broadcast plays: the two engines and nothing else, for a second (0 samples differ)
+  pass  string to sympathetic while a broadcast plays: the two engines and nothing else, for a second (0 samples differ)
+  pass  the tail used here does outlast 8 s (-5.6 dB)
+  pass  for 8 s it is within 0.000 dB of itself without the switch
+  pass  half way through the second it is -6.02 dB (a raised cosine is -6)
+  pass  after it, nothing: -200 dB
+  pass  without a step
+  pass  before the second switch the first tail is there
+  pass  20 ms after the second switch it is gone (-200 dB)
+  pass  without a step
+  pass  after the crossfade of the excitation the new model sounds as it does alone (42 samples apart)
+RP-08 switching the model, strum 2, centre 1
+  pass  modal to sympathetic: steepest sample step 0.0014 (without the switch 0.0014)
+  pass  modal to sympathetic: the old tail within 0.000 dB of itself without the switch, for 1.0 s, down to -57.6 dB
+  pass  modal to string: steepest sample step 0.0014 (without the switch 0.0014)
+  pass  modal to string: the old tail within 0.000 dB of itself without the switch, for 1.0 s, down to -57.6 dB
+  pass  sympathetic to modal: steepest sample step 0.0341 (without the switch 0.0341)
+  pass  sympathetic to modal: the old tail within 0.000 dB of itself without the switch, for 7.8 s, down to -46.0 dB
+  pass  sympathetic to string: steepest sample step 0.0341 (without the switch 0.0341)
+  pass  sympathetic to string: the old tail within 0.000 dB of itself without the switch, for 7.8 s, down to -46.0 dB
+  pass  string to modal: steepest sample step 0.0028 (without the switch 0.0028)
+  pass  string to modal: the old tail within 0.000 dB of itself without the switch, for 2.0 s, down to -55.9 dB
+  pass  string to sympathetic: steepest sample step 0.0028 (without the switch 0.0028)
+  pass  string to sympathetic: the old tail within 0.000 dB of itself without the switch, for 2.0 s, down to -55.9 dB
+  pass  modal to sympathetic while a broadcast plays: the two engines and nothing else, for a second (0 samples differ)
+  pass  modal to string while a broadcast plays: the two engines and nothing else, for a second (0 samples differ)
+  pass  sympathetic to modal while a broadcast plays: the two engines and nothing else, for a second (0 samples differ)
+  pass  sympathetic to string while a broadcast plays: the two engines and nothing else, for a second (0 samples differ)
+  pass  string to modal while a broadcast plays: the two engines and nothing else, for a second (0 samples differ)
+  pass  string to sympathetic while a broadcast plays: the two engines and nothing else, for a second (0 samples differ)
+  pass  the tail used here does outlast 8 s (-5.6 dB)
+  pass  for 8 s it is within 0.000 dB of itself without the switch
+  pass  half way through the second it is -6.02 dB (a raised cosine is -6)
+  pass  after it, nothing: -200 dB
+  pass  without a step
+  pass  before the second switch the first tail is there
+  pass  20 ms after the second switch it is gone (-200 dB)
+  pass  without a step
+  pass  after the crossfade of the excitation the new model sounds as it does alone (42 samples apart)
+R8 what the instrument opens with: the pluck beside the broadcast, stepped over, DISSOLVE half and half
+  pass  modal: without hits the broadcast sounds as the resonator alone makes it sound, sample for sample
+  pass  modal: a hit plucks
+  pass  sympathetic: without hits the broadcast sounds as the resonator alone makes it sound, sample for sample
+  pass  sympathetic: a hit plucks
+  pass  string: without hits the broadcast sounds as the resonator alone makes it sound, sample for sample
+  pass  string: a hit plucks
+  pass  the pluck beside the broadcast, STEP OVER, DISSOLVE half before and half after, STRIKE's response Organic
+  pass  STRIKE backs off as Organic does: 90 % after 0.59 s, under half 3.92 s after the hits end, under 1 % after 7.82 s
+RP-09 as played, after reset, PANIC and prepare: a new engine's samples
+  pass  reset, 48.0 kHz, live input afterwards, 30 configurations: 0 differ
+  pass  PANIC, 48.0 kHz, live input afterwards, 30 configurations: 0 differ
+  pass  prepare, 48.0 kHz, live input afterwards, 30 configurations: 0 differ
+  pass  reset, 44.1 kHz, live input afterwards, 30 configurations: 0 differ
+  pass  PANIC, 44.1 kHz, live input afterwards, 30 configurations: 0 differ
+  pass  prepare, 44.1 kHz, live input afterwards, 30 configurations: 0 differ
+R6 strum: one pluck per hit, none from a model switch, none in a tail
+  pass  modal: silent before the hit, plucked by it (peak 0.5672)
+  pass  modal: without the option a hit plucks nothing
+  pass  modal: neither a start nor a switch plucks, whatever the count of hits
+  pass  modal: a hit after a switch plucks the new model only (0.0000 from the new one plucked plus the old one ringing on)
+  pass  sympathetic: silent before the hit, plucked by it (peak 0.3422)
+  pass  sympathetic: without the option a hit plucks nothing
+  pass  sympathetic: neither a start nor a switch plucks, whatever the count of hits
+  pass  sympathetic: a hit after a switch plucks the new model only (0.0000 from the new one plucked plus the old one ringing on)
+  pass  string: silent before the hit, plucked by it (peak 0.3140)
+  pass  string: without the option a hit plucks nothing
+  pass  string: neither a start nor a switch plucks, whatever the count of hits
+  pass  string: a hit after a switch plucks the new model only (0.0000 from the new one plucked plus the old one ringing on)
+  pass  modal: silent before the hit, plucked by it (peak 0.5782)
+  pass  modal: without the option a hit plucks nothing
+  pass  modal: neither a start nor a switch plucks, whatever the count of hits
+  pass  modal: a hit after a switch plucks the new model only (0.0000 from the new one plucked plus the old one ringing on)
+  pass  sympathetic: silent before the hit, plucked by it (peak 0.5987)
+  pass  sympathetic: without the option a hit plucks nothing
+  pass  sympathetic: neither a start nor a switch plucks, whatever the count of hits
+  pass  sympathetic: a hit after a switch plucks the new model only (0.0000 from the new one plucked plus the old one ringing on)
+  pass  string: silent before the hit, plucked by it (peak 0.3115)
+  pass  string: without the option a hit plucks nothing
+  pass  string: neither a start nor a switch plucks, whatever the count of hits
+  pass  string: a hit after a switch plucks the new model only (0.0000 from the new one plucked plus the old one ringing on)
+R7 strike: the pluck beside the broadcast
+  pass  modal: a harder hit is louder, 0.1, 0.25, 0.5, 1.0, at 3 notes, 3 brightnesses, 2 positions (smallest rise 3.1 dB, at least 2)
+  pass  modal: at full strength within 6 dB of upstream's own pluck (-0.0 to 0.2)
+  pass  modal: between hits the broadcast sounds as without it, sample for sample
+  pass  modal: a pluck into a ringing tail adds no step of its own (0.0000)
+  pass  modal: reset in the middle of a pluck leaves silence
+  pass  sympathetic: a harder hit is louder, 0.1, 0.25, 0.5, 1.0, at 3 notes, 3 brightnesses, 2 positions (smallest rise 3.6 dB, at least 2)
+        (listed for the owner) sympathetic: all strings are struck, upstream's own strikes one: -16.3 to 0.0 dB from its level
+  pass  sympathetic: between hits the broadcast sounds as without it, sample for sample
+  pass  sympathetic: a pluck into a ringing tail adds no step of its own (0.0023)
+  pass  sympathetic: reset in the middle of a pluck leaves silence
+  pass  string: a harder hit is louder, 0.1, 0.25, 0.5, 1.0, at 3 notes, 3 brightnesses, 2 positions (smallest rise 5.2 dB, at least 2)
+  pass  string: at full strength within 6 dB of upstream's own pluck (-2.8 to 1.7)
+  pass  string: between hits the broadcast sounds as without it, sample for sample
+  pass  string: a pluck into a ringing tail adds no step of its own (0.0006)
+  pass  string: reset in the middle of a pluck leaves silence
+  pass  strum 1: a hit plucks (-44.8 dBFS)
+  pass  strum 1: nothing with COUPLE 0, DEPTH 0, a negative DEPTH (it ducks) or too small a hit
+  pass  strum 2: a hit plucks (-46.7 dBFS)
+  pass  strum 2: nothing with COUPLE 0, DEPTH 0, a negative DEPTH (it ducks) or too small a hit
+  pass  strum 2: DEPTH 0.25, 0.5, 1.0: each louder (smallest rise 6.0 dB)
+  pass  strum 2: COUPLE 0.25, 0.5, 1.0: each louder (smallest rise 5.9 dB)
+  pass  strum 2: a hit's strength is its peak in its first 4 ms, times COUPLE (0.80, 0.40)
+  pass  strum 2: a hit of 1.0 is louder than one of 0.5 (6.0 dB)
+R7 FEEDBACK: seconds to -60 dB at FEEDBACK 0.1 ... 1.0, notes 36, 48, 72, in the gates' configuration
+        as auditioned            modal        note 36:    0.12    0.30    0.84    2.34    6.42   20.82   42.34
+        as auditioned            modal        note 48:    0.12    0.24    0.90    3.48   13.68   48.78  134.53
+        as auditioned            modal        note 72:    0.12    0.24    0.72    3.60   14.88   64.87 684000.00
+        as auditioned            sympathetic  note 36:    6.18    6.72    7.74    8.64    9.84   10.38  106.10
+        as auditioned            sympathetic  note 48:    7.44    8.34    9.00   10.08   10.26   11.70  251.46
+        as auditioned            sympathetic  note 72:    5.88    6.24    7.68    8.40   10.08   11.40   89.14
+        as auditioned            string       note 36:    0.72    0.96    1.86    4.14    8.04   11.16 684000.00
+        as auditioned            string       note 48:    0.72    1.02    2.04    3.54    5.04    6.66 684000.00
+        as auditioned            string       note 72:    0.72    1.08    2.34    2.40    5.10    7.86 684000.00
+        strings damped           modal        note 36:    0.12    0.30    0.84    2.34    6.42   20.82   42.34
+        strings damped           modal        note 48:    0.12    0.24    0.90    3.48   13.68   48.78  134.53
+        strings damped           modal        note 72:    0.12    0.24    0.72    3.60   14.88   64.87 684000.00
+        strings damped           sympathetic  note 36:    0.24    0.54    1.32    3.24    8.64   10.38  106.10
+        strings damped           sympathetic  note 48:    0.24    0.54    1.32    3.36    9.18   11.70  251.46
+        strings damped           sympathetic  note 72:    0.24    0.54    1.26    3.72    9.12   11.40   89.14
+        strings damped           string       note 36:    0.72    0.96    1.86    4.14    8.04   11.16 684000.00
+        strings damped           string       note 48:    0.72    1.02    2.04    3.54    5.04    6.66 684000.00
+        strings damped           string       note 72:    0.72    1.08    2.34    2.40    5.10    7.86 684000.00
+  pass  modal: as auditioned either way
+  pass  modal: at the stop it holds, as auditioned (135 s)
+  pass  sympathetic, strings damped: within a factor of 1.08 of 0.12 e^(6.17 FEEDBACK) seconds at note 48, where that is shorter than its own (1.6)
+  pass  sympathetic: at the stop it holds, as auditioned (251 s)
+  pass  string: as auditioned either way
+  pass  string: at the stop it holds, as auditioned (684000 s)
+  pass  sympathetic: a steady broadcast keeps its level (-0.09 dB)
+        (listed for the owner) sympathetic, 10 dB softer from 3 s on: -5.3 dB below as auditioned in the first second after, -0.1 in the third, -0.1 later
+  pass  sympathetic: 4 s after a 10 dB drop the softer broadcast has its level back (-0.09 dB)
+  pass  sympathetic: no step from it (0.0146, as auditioned 0.0147)
+  pass  sympathetic, damped, strum 1: what rang before is gone (-159.2 dB), a hit is heard (-3.7 dB)
+  pass  sympathetic, damped, strum 2: what rang before is gone (-160.7 dB), a hit is heard (-2.8 dB)
+  pass  sympathetic, damped: its tail stays damped when the model is left (0.0 dB from staying)
+  pass  the choice undone comes back over a fifth of a second, not at once (-61.7 dB in the first 50 ms, -47.9 after 0.3 s)
+R7 DRIFT: position over 60 s
+  pass  as auditioned: the knob is the position, which stays
+  pass  movement: none at 0, wider and faster with the knob (0.22 wide at 0.4, 0.50 at 0.9)
+  pass  anything else is a position
+  pass  movement: its cable moves it faster (4.04 times at full depth), slower when negative (0.22), not at all at depth 0
+  pass  movement: no steps (0.000217 per 16 samples)
+R7 FEEDBACK: seconds to -60 dB at FEEDBACK 0.1 ... 1.0, notes 36, 48, 72, as played
+        as auditioned            modal        note 36:    0.12    0.30    0.84    2.34    6.42   20.82   42.34
+        as auditioned            modal        note 48:    0.12    0.24    0.90    3.48   13.68   48.78  134.53
+        as auditioned            modal        note 72:    0.12    0.24    0.72    3.60   14.88   64.87 684000.00
+        as auditioned            sympathetic  note 36:    6.18    6.72    7.74    8.64    9.84   10.38  106.10
+        as auditioned            sympathetic  note 48:    7.44    8.34    9.00   10.08   10.26   11.70  251.46
+        as auditioned            sympathetic  note 72:    5.88    6.24    7.68    8.40   10.08   11.40   89.14
+        as auditioned            string       note 36:    0.72    0.96    1.86    4.14    8.04   11.16 684000.00
+        as auditioned            string       note 48:    0.72    1.02    2.04    3.54    5.04    6.66 684000.00
+        as auditioned            string       note 72:    0.72    1.08    2.34    2.40    5.10    7.86 684000.00
+        strings damped           modal        note 36:    0.12    0.30    0.84    2.34    6.42   20.82   42.34
+        strings damped           modal        note 48:    0.12    0.24    0.90    3.48   13.68   48.78  134.53
+        strings damped           modal        note 72:    0.12    0.24    0.72    3.60   14.88   64.87 684000.00
+        strings damped           sympathetic  note 36:    0.24    0.54    1.32    3.24    8.64   10.38  106.10
+        strings damped           sympathetic  note 48:    0.24    0.54    1.32    3.36    9.18   11.70  251.46
+        strings damped           sympathetic  note 72:    0.24    0.54    1.26    3.72    9.12   11.40   89.14
+        strings damped           string       note 36:    0.72    0.96    1.86    4.14    8.04   11.16 684000.00
+        strings damped           string       note 48:    0.72    1.02    2.04    3.54    5.04    6.66 684000.00
+        strings damped           string       note 72:    0.72    1.08    2.34    2.40    5.10    7.86 684000.00
+  pass  modal: as auditioned either way
+  pass  modal: at the stop it holds, as auditioned (135 s)
+  pass  sympathetic, strings damped: within a factor of 1.08 of 0.12 e^(6.17 FEEDBACK) seconds at note 48, where that is shorter than its own (1.6)
+  pass  sympathetic: at the stop it holds, as auditioned (251 s)
+  pass  string: as auditioned either way
+  pass  string: at the stop it holds, as auditioned (684000 s)
+  pass  sympathetic: a steady broadcast keeps its level (-0.09 dB)
+        (listed for the owner) sympathetic, 10 dB softer from 3 s on: -5.3 dB below as auditioned in the first second after, -0.1 in the third, -0.1 later
+  pass  sympathetic: 4 s after a 10 dB drop the softer broadcast has its level back (-0.09 dB)
+  pass  sympathetic: no step from it (0.0146, as auditioned 0.0147)
+  pass  sympathetic, damped, strum 1: what rang before is gone (-159.2 dB), a hit is heard (-3.7 dB)
+  pass  sympathetic, damped, strum 2: what rang before is gone (-160.7 dB), a hit is heard (-2.8 dB)
+  pass  sympathetic, damped: its tail stays damped when the model is left (0.0 dB from staying)
+  pass  the choice undone comes back over a fifth of a second, not at once (-61.7 dB in the first 50 ms, -47.9 after 0.3 s)
+R7 DRIFT: position over 60 s
+  pass  as auditioned: the knob is the position, which stays
+  pass  movement: none at 0, wider and faster with the knob (0.22 wide at 0.4, 0.50 at 0.9)
+  pass  anything else is a position
+  pass  movement: its cable moves it faster (4.04 times at full depth), slower when negative (0.22), not at all at depth 0
+  pass  movement: no steps (0.000217 per 16 samples)
+STEP OVER: the nearer edge, and the crossing between the two
+  pass  at rest at 0.50: where the jump stood, sample for sample, outside 5 ms at each crossing (0 differ)
+  pass  at rest at 0.50, Rings' limiter at work: outside 5 ms at each crossing the same within 0.00 dB in any 50 ms (0.5), the difference -200 dB of the sound at most
+  pass  at rest at 0.47: where the jump stood, sample for sample, outside 5 ms at each crossing (0 differ)
+  pass  at rest at 0.47, Rings' limiter at work: outside 5 ms at each crossing the same within 0.00 dB in any 50 ms (0.5), the difference -200 dB of the sound at most
+  pass  at rest at 0.53: where the jump stood, sample for sample, outside 5 ms at each crossing (0 differ)
+  pass  at rest at 0.53, Rings' limiter at work: outside 5 ms at each crossing the same within 0.00 dB in any 50 ms (0.5), the difference -200 dB of the sound at most
+  pass  at rest elsewhere: where the jump stood, sample for sample, outside 5 ms at each crossing (0 differ)
+  pass  at rest elsewhere, Rings' limiter at work: outside 5 ms at each crossing the same within 0.00 dB in any 50 ms (0.5), the difference -200 dB of the sound at most
+  pass  through it in 6 s: where the jump stood, sample for sample, outside 5 ms at each crossing (0 differ)
+  pass  through it in 6 s, Rings' limiter at work: outside 5 ms at each crossing the same within 0.15 dB in any 50 ms (0.5), the difference -35 dB of the sound at most
+  pass  through it and back, in 0.25 s: where the jump stood, sample for sample, outside 5 ms at each crossing (0 differ)
+  pass  through it and back, in 0.25 s, Rings' limiter at work: outside 5 ms at each crossing the same within 0.10 dB in any 50 ms (0.5), the difference -39 dB of the sound at most
+  pass  a knob that jumps over it: where the jump stood, sample for sample, outside 5 ms at each crossing (0 differ)
+  pass  a knob that jumps over it, Rings' limiter at work: outside 5 ms at each crossing the same within 0.00 dB in any 50 ms (0.5), the difference -200 dB of the sound at most
+  pass  one that jumps over it and then goes in from there: where the jump stood, sample for sample, outside 5 ms at each crossing (0 differ)
+  pass  one that jumps over it and then goes in from there, Rings' limiter at work: outside 5 ms at each crossing the same within 0.00 dB in any 50 ms (0.5), the difference -200 dB of the sound at most
+  pass  sympathetic: not touched
+  pass  string: not touched
+  pass  anything else (FILL, stepped over at rest, as they were) is upstream's, sample for sample
+RP-19 modal, position moving through the middle: five structures, TONE 0 to 1, two damping, noise; levels over 50 ms windows; steps of Rings' own output with a 220 Hz tone
+        by hand, 0.3 to 0.7 in 0.25 s                as upstream  | TONE 0.00: one side 24 dB down 84.5 % of the time at most, worst  66.5 dB, largest change per 50 ms 20.9 dB, step over elsewhere +0.0000 | TONE 0.25: one side 24 dB down  0.5 % of the time at most, worst  42.0 dB, largest change per 50 ms 21.1 dB, step over elsewhere +0.0001 | TONE 0.50: one side 24 dB down  0.0 % of the time at most, worst  20.7 dB, largest change per 50 ms 19.1 dB, step over elsewhere +0.0001 | TONE 0.75: one side 24 dB down  0.0 % of the time at most, worst  16.0 dB, largest change per 50 ms 14.7 dB, step over elsewhere +0.0000 | TONE 1.00: one side 24 dB down  0.0 % of the time at most, worst  13.7 dB, largest change per 50 ms 13.7 dB, step over elsewhere +0.0005
+        by hand, 0.3 to 0.7 in 0.25 s                stepped over | TONE 0.00: one side 24 dB down 84.5 % of the time at most, worst  59.0 dB, largest change per 50 ms 14.5 dB, step over elsewhere +0.0000 | TONE 0.25: one side 24 dB down  0.5 % of the time at most, worst  34.5 dB, largest change per 50 ms 14.6 dB, step over elsewhere +0.0001 | TONE 0.50: one side 24 dB down  0.0 % of the time at most, worst  20.7 dB, largest change per 50 ms 12.9 dB, step over elsewhere +0.0001 | TONE 0.75: one side 24 dB down  0.0 % of the time at most, worst  16.0 dB, largest change per 50 ms  8.4 dB, step over elsewhere +0.0000 | TONE 1.00: one side 24 dB down  0.0 % of the time at most, worst  13.7 dB, largest change per 50 ms  8.6 dB, step over elsewhere +0.0000
+  pass  RP-19 by hand, 0.3 to 0.7 in 0.25 s, stepped over: what crossing the middle adds to the steepest sample step of Rings' own output with a tone: 0.0001 (0.03)
+        by hand, in 2 s                              as upstream  | TONE 0.00: one side 24 dB down 84.5 % of the time at most, worst  89.3 dB, largest change per 50 ms 15.2 dB, step over elsewhere +0.0000 | TONE 0.25: one side 24 dB down  7.5 % of the time at most, worst  69.3 dB, largest change per 50 ms 15.9 dB, step over elsewhere +0.0001 | TONE 0.50: one side 24 dB down  3.0 % of the time at most, worst  54.4 dB, largest change per 50 ms 17.3 dB, step over elsewhere +0.0001 | TONE 0.75: one side 24 dB down  1.0 % of the time at most, worst  36.1 dB, largest change per 50 ms 15.5 dB, step over elsewhere +0.0000 | TONE 1.00: one side 24 dB down  1.0 % of the time at most, worst  34.9 dB, largest change per 50 ms 15.1 dB, step over elsewhere +0.0004
+        by hand, in 2 s                              stepped over | TONE 0.00: one side 24 dB down 84.5 % of the time at most, worst  60.0 dB, largest change per 50 ms  7.6 dB, step over elsewhere +0.0000 | TONE 0.25: one side 24 dB down  7.5 % of the time at most, worst  38.3 dB, largest change per 50 ms 10.1 dB, step over elsewhere +0.0001 | TONE 0.50: one side 24 dB down  0.0 % of the time at most, worst  23.4 dB, largest change per 50 ms  7.3 dB, step over elsewhere +0.0001 | TONE 0.75: one side 24 dB down  0.0 % of the time at most, worst  18.1 dB, largest change per 50 ms  5.1 dB, step over elsewhere +0.0000 | TONE 1.00: one side 24 dB down  0.0 % of the time at most, worst  17.4 dB, largest change per 50 ms  8.6 dB, step over elsewhere +0.0000
+  pass  RP-19 by hand, in 2 s, stepped over: what crossing the middle adds to the steepest sample step of Rings' own output with a tone: 0.0001 (0.03)
+        by hand, in 8 s                              as upstream  | TONE 0.00: one side 24 dB down 96.0 % of the time at most, worst 103.8 dB, largest change per 50 ms 19.7 dB, step over elsewhere +0.0000 | TONE 0.25: one side 24 dB down 27.0 % of the time at most, worst  81.8 dB, largest change per 50 ms 18.3 dB, step over elsewhere +0.0001 | TONE 0.50: one side 24 dB down  9.0 % of the time at most, worst  71.5 dB, largest change per 50 ms 16.5 dB, step over elsewhere +0.0001 | TONE 0.75: one side 24 dB down  6.5 % of the time at most, worst  66.8 dB, largest change per 50 ms 17.0 dB, step over elsewhere +0.0000 | TONE 1.00: one side 24 dB down  6.0 % of the time at most, worst  64.7 dB, largest change per 50 ms 18.3 dB, step over elsewhere +0.0001
+        by hand, in 8 s                              stepped over | TONE 0.00: one side 24 dB down 96.0 % of the time at most, worst  60.2 dB, largest change per 50 ms  7.6 dB, step over elsewhere +0.0000 | TONE 0.25: one side 24 dB down 24.5 % of the time at most, worst  36.7 dB, largest change per 50 ms  9.9 dB, step over elsewhere +0.0001 | TONE 0.50: one side 24 dB down  0.0 % of the time at most, worst  21.6 dB, largest change per 50 ms  7.6 dB, step over elsewhere +0.0001 | TONE 0.75: one side 24 dB down  0.0 % of the time at most, worst  22.2 dB, largest change per 50 ms  8.7 dB, step over elsewhere +0.0000 | TONE 1.00: one side 24 dB down  0.0 % of the time at most, worst  21.1 dB, largest change per 50 ms  7.6 dB, step over elsewhere +0.0000
+  pass  RP-19 by hand, in 8 s, stepped over: what crossing the middle adds to the steepest sample step of Rings' own output with a tone: 0.0001 (0.03)
+        DRIFT as movement, knob 0.6 (0.13 to 0.47)   as upstream  | TONE 0.00: one side 24 dB down 80.5 % of the time at most, worst  62.4 dB, largest change per 50 ms  8.9 dB, step over elsewhere +0.0000 | TONE 0.25: one side 24 dB down  9.5 % of the time at most, worst  41.9 dB, largest change per 50 ms 11.4 dB, step over elsewhere +0.0000 | TONE 0.50: one side 24 dB down  1.0 % of the time at most, worst  26.1 dB, largest change per 50 ms  7.4 dB, step over elsewhere +0.0005 | TONE 0.75: one side 24 dB down  1.0 % of the time at most, worst  26.5 dB, largest change per 50 ms  7.5 dB, step over elsewhere +0.0001 | TONE 1.00: one side 24 dB down  0.0 % of the time at most, worst  21.2 dB, largest change per 50 ms  7.2 dB, step over elsewhere +0.0002
+        DRIFT as movement, knob 0.6 (0.13 to 0.47)   stepped over | TONE 0.00: one side 24 dB down 80.5 % of the time at most, worst  60.5 dB, largest change per 50 ms  8.9 dB, step over elsewhere +0.0000 | TONE 0.25: one side 24 dB down  9.5 % of the time at most, worst  38.8 dB, largest change per 50 ms 11.4 dB, step over elsewhere +0.0000 | TONE 0.50: one side 24 dB down  1.0 % of the time at most, worst  26.1 dB, largest change per 50 ms  7.4 dB, step over elsewhere +0.0005 | TONE 0.75: one side 24 dB down  1.0 % of the time at most, worst  26.5 dB, largest change per 50 ms  7.5 dB, step over elsewhere +0.0001 | TONE 1.00: one side 24 dB down  0.0 % of the time at most, worst  21.2 dB, largest change per 50 ms  7.2 dB, step over elsewhere +0.0002
+  pass  RP-19 DRIFT as movement, knob 0.6 (0.13 to 0.47), stepped over: what crossing the middle adds to the steepest sample step of Rings' own output with a tone: 0.0005 (0.03)
+        DRIFT as movement, knob 1 (0.02 to 0.58)     as upstream  | TONE 0.00: one side 24 dB down 75.5 % of the time at most, worst  95.0 dB, largest change per 50 ms 26.3 dB, step over elsewhere +0.0000 | TONE 0.25: one side 24 dB down 17.5 % of the time at most, worst  70.7 dB, largest change per 50 ms 23.3 dB, step over elsewhere +0.0000 | TONE 0.50: one side 24 dB down  7.5 % of the time at most, worst  62.6 dB, largest change per 50 ms 22.9 dB, step over elsewhere +0.0004 | TONE 0.75: one side 24 dB down  4.5 % of the time at most, worst  51.2 dB, largest change per 50 ms 23.0 dB, step over elsewhere +0.0003 | TONE 1.00: one side 24 dB down  4.5 % of the time at most, worst  49.8 dB, largest change per 50 ms 23.4 dB, step over elsewhere +0.0002
+        DRIFT as movement, knob 1 (0.02 to 0.58)     stepped over | TONE 0.00: one side 24 dB down 75.5 % of the time at most, worst  57.4 dB, largest change per 50 ms  9.0 dB, step over elsewhere +0.0000 | TONE 0.25: one side 24 dB down 15.5 % of the time at most, worst  34.9 dB, largest change per 50 ms 11.1 dB, step over elsewhere +0.0000 | TONE 0.50: one side 24 dB down  1.0 % of the time at most, worst  24.9 dB, largest change per 50 ms  9.9 dB, step over elsewhere +0.0004 | TONE 0.75: one side 24 dB down  0.0 % of the time at most, worst  21.2 dB, largest change per 50 ms  8.5 dB, step over elsewhere +0.0001 | TONE 1.00: one side 24 dB down  0.5 % of the time at most, worst  25.6 dB, largest change per 50 ms  8.1 dB, step over elsewhere +0.0001
+  pass  RP-19 DRIFT as movement, knob 1 (0.02 to 0.58), stepped over: what crossing the middle adds to the steepest sample step of Rings' own output with a tone: 0.0004 (0.03)
+        a cable, 0.35 to 0.65 twice a second         as upstream  | TONE 0.00: one side 24 dB down 99.5 % of the time at most, worst  53.8 dB, largest change per 50 ms 15.5 dB, step over elsewhere +0.0000 | TONE 0.25: one side 24 dB down 18.0 % of the time at most, worst  32.1 dB, largest change per 50 ms 15.5 dB, step over elsewhere +0.0000 | TONE 0.50: one side 24 dB down  1.5 % of the time at most, worst  26.9 dB, largest change per 50 ms 16.6 dB, step over elsewhere +0.0005 | TONE 0.75: one side 24 dB down  0.0 % of the time at most, worst  17.9 dB, largest change per 50 ms 13.5 dB, step over elsewhere +0.0013 | TONE 1.00: one side 24 dB down  0.0 % of the time at most, worst  16.0 dB, largest change per 50 ms 10.0 dB, step over elsewhere +0.0014
+        a cable, 0.35 to 0.65 twice a second         stepped over | TONE 0.00: one side 24 dB down 99.5 % of the time at most, worst  53.3 dB, largest change per 50 ms 15.1 dB, step over elsewhere +0.0000 | TONE 0.25: one side 24 dB down 17.5 % of the time at most, worst  31.2 dB, largest change per 50 ms 15.2 dB, step over elsewhere +0.0008 | TONE 0.50: one side 24 dB down  1.5 % of the time at most, worst  26.9 dB, largest change per 50 ms 16.0 dB, step over elsewhere +0.0005 | TONE 0.75: one side 24 dB down  0.0 % of the time at most, worst  17.9 dB, largest change per 50 ms 12.7 dB, step over elsewhere +0.0012 | TONE 1.00: one side 24 dB down  0.0 % of the time at most, worst  15.9 dB, largest change per 50 ms 10.0 dB, step over elsewhere +0.0013
+  pass  RP-19 a cable, 0.35 to 0.65 twice a second, stepped over: what crossing the middle adds to the steepest sample step of Rings' own output with a tone: 0.0013 (0.03)
+RP-13 every destination, per model
+  pass  modal, gates' configuration: depth 0 is neutral
+  pass  modal, gates' configuration: COUPLE 0 is neutral
+  pass  modal, gates' configuration: a source that reads zero is neutral at any depth
+  pass  modal, gates' configuration: depths -1, 0, 0.5, 1 act in order
+  pass  modal, gates' configuration: depth flipped every 25 ms: no click
+  pass  sympathetic, gates' configuration: depth 0 is neutral
+  pass  sympathetic, gates' configuration: COUPLE 0 is neutral
+  pass  sympathetic, gates' configuration: a source that reads zero is neutral at any depth
+  pass  sympathetic, gates' configuration: depths -1, 0, 0.5, 1 act in order
+  pass  sympathetic, gates' configuration: depth flipped every 25 ms: no click
+  pass  string, gates' configuration: depth 0 is neutral
+  pass  string, gates' configuration: COUPLE 0 is neutral
+  pass  string, gates' configuration: a source that reads zero is neutral at any depth
+  pass  string, gates' configuration: depths -1, 0, 0.5, 1 act in order
+  pass  string, gates' configuration: depth flipped every 25 ms: no click
+  pass  modal, what is played: depth 0 is neutral
+  pass  modal, what is played: COUPLE 0 is neutral
+  pass  modal, what is played: a source that reads zero is neutral at any depth
+  pass  modal, what is played: depths -1, 0, 0.5, 1 act in order
+  pass  modal, what is played: depth flipped every 25 ms: no click
+  pass  sympathetic, what is played: depth 0 is neutral
+  pass  sympathetic, what is played: COUPLE 0 is neutral
+  pass  sympathetic, what is played: a source that reads zero is neutral at any depth
+  pass  sympathetic, what is played: depths -1, 0, 0.5, 1 act in order
+  pass  sympathetic, what is played: depth flipped every 25 ms: no click
+  pass  string, what is played: depth 0 is neutral
+  pass  string, what is played: COUPLE 0 is neutral
+  pass  string, what is played: a source that reads zero is neutral at any depth
+  pass  string, what is played: depths -1, 0, 0.5, 1 act in order
+  pass  string, what is played: depth flipped every 25 ms: no click
+  pass  modal, what is played, FEEDBACK damping, DRIFT a movement: depth 0 is neutral
+  pass  modal, what is played, FEEDBACK damping, DRIFT a movement: COUPLE 0 is neutral
+  pass  modal, what is played, FEEDBACK damping, DRIFT a movement: a source that reads zero is neutral at any depth
+  pass  modal, what is played, FEEDBACK damping, DRIFT a movement: depths -1, 0, 0.5, 1 act in order
+  pass  modal, what is played, FEEDBACK damping, DRIFT a movement: depth flipped every 25 ms: no click
+  pass  sympathetic, what is played, FEEDBACK damping, DRIFT a movement: depth 0 is neutral
+  pass  sympathetic, what is played, FEEDBACK damping, DRIFT a movement: COUPLE 0 is neutral
+  pass  sympathetic, what is played, FEEDBACK damping, DRIFT a movement: a source that reads zero is neutral at any depth
+  pass  sympathetic, what is played, FEEDBACK damping, DRIFT a movement: depths -1, 0, 0.5, 1 act in order
+  pass  sympathetic, what is played, FEEDBACK damping, DRIFT a movement: depth flipped every 25 ms: no click
+  pass  string, what is played, FEEDBACK damping, DRIFT a movement: depth 0 is neutral
+  pass  string, what is played, FEEDBACK damping, DRIFT a movement: COUPLE 0 is neutral
+  pass  string, what is played, FEEDBACK damping, DRIFT a movement: a source that reads zero is neutral at any depth
+  pass  string, what is played, FEEDBACK damping, DRIFT a movement: depths -1, 0, 0.5, 1 act in order
+  pass  string, what is played, FEEDBACK damping, DRIFT a movement: depth flipped every 25 ms: no click
+RP-19 balance, mono and character, registered fixture (5 s): as auditioned (0), stepped over, as played (1)
+        (listed for the owner) modal, option 0: structure 1.00 brightness 0.00 damping 0.25 position 0.25: 24.5 dB, loudest channel -63.3 dBFS
+        (listed for the owner) modal, option 0: structure 1.00 brightness 0.00 damping 0.25 position 0.75: 24.5 dB, loudest channel -63.3 dBFS
+        (listed for the owner) modal, option 0: structure 1.00 brightness 0.00 damping 0.50 position 0.25: 26.8 dB, loudest channel -54.0 dBFS
+        (listed for the owner) modal, option 0: structure 1.00 brightness 0.00 damping 0.50 position 0.75: 26.8 dB, loudest channel -54.0 dBFS
+        modal, option 0: worst balance 107.1 dB, 129 of 625 settings beyond 24 (125 of them at position 0.5); mono sum -0.62 dB at worst; width -4.48 dB over 496 settings (+0.00 from as auditioned); largest level step 59.41 dB (structure 0.00 brightness 0.25, to position 0.51)
+  pass  modal, option 0: mono sum not more than 6 dB below the power sum
+  pass  modal, option 0: character within 3 dB of as auditioned
+        RP-19 balance (24 dB) NOT MET; step (6 dB) NOT MET: modal, option 0: recorded (docs/p1/RINGS-R8.md)
+        (listed for the owner) modal, option 1: structure 0.25 brightness 0.00 damping 0.75 position 0.50: 26.1 dB, loudest channel -47.9 dBFS
+        (listed for the owner) modal, option 1: structure 0.25 brightness 0.00 damping 1.00 position 0.50: 26.6 dB, loudest channel -46.8 dBFS
+        (listed for the owner) modal, option 1: structure 0.50 brightness 0.00 damping 0.75 position 0.50: 29.5 dB, loudest channel -47.9 dBFS
+        (listed for the owner) modal, option 1: structure 0.50 brightness 0.00 damping 1.00 position 0.50: 29.1 dB, loudest channel -46.6 dBFS
+        (listed for the owner) modal, option 1: structure 0.75 brightness 0.00 damping 0.25 position 0.50: 25.7 dB, loudest channel -62.8 dBFS
+        (listed for the owner) modal, option 1: structure 0.75 brightness 0.00 damping 0.50 position 0.50: 34.4 dB, loudest channel -53.9 dBFS
+        (listed for the owner) modal, option 1: structure 0.75 brightness 0.00 damping 0.75 position 0.50: 39.4 dB, loudest channel -48.0 dBFS
+        (listed for the owner) modal, option 1: structure 0.75 brightness 0.00 damping 1.00 position 0.50: 36.5 dB, loudest channel -47.0 dBFS
+        (listed for the owner) modal, option 1: structure 1.00 brightness 0.00 damping 0.00 position 0.50: 38.9 dB, loudest channel -68.7 dBFS
+        (listed for the owner) modal, option 1: structure 1.00 brightness 0.00 damping 0.25 position 0.25: 24.5 dB, loudest channel -63.3 dBFS
+        (listed for the owner) modal, option 1: structure 1.00 brightness 0.00 damping 0.25 position 0.50: 44.3 dB, loudest channel -63.2 dBFS
+        (listed for the owner) modal, option 1: structure 1.00 brightness 0.00 damping 0.25 position 0.75: 24.5 dB, loudest channel -63.3 dBFS
+        (listed for the owner) modal, option 1: structure 1.00 brightness 0.00 damping 0.50 position 0.25: 26.8 dB, loudest channel -54.0 dBFS
+        (listed for the owner) modal, option 1: structure 1.00 brightness 0.00 damping 0.50 position 0.50: 52.3 dB, loudest channel -53.9 dBFS
+        (listed for the owner) modal, option 1: structure 1.00 brightness 0.00 damping 0.50 position 0.75: 26.8 dB, loudest channel -54.0 dBFS
+        (listed for the owner) modal, option 1: structure 1.00 brightness 0.00 damping 0.75 position 0.50: 52.2 dB, loudest channel -48.0 dBFS
+        (listed for the owner) modal, option 1: structure 1.00 brightness 0.00 damping 1.00 position 0.50: 45.3 dB, loudest channel -47.0 dBFS
+        (listed for the owner) modal, option 1: structure 1.00 brightness 0.25 damping 0.25 position 0.50: 28.1 dB, loudest channel -41.5 dBFS
+        (listed for the owner) modal, option 1: structure 1.00 brightness 0.25 damping 0.50 position 0.50: 30.1 dB, loudest channel -31.7 dBFS
+        (listed for the owner) modal, option 1: structure 1.00 brightness 0.25 damping 0.75 position 0.50: 26.7 dB, loudest channel -24.9 dBFS
+        modal, option 1: worst balance 52.3 dB, 20 of 625 settings beyond 24 (16 of them at position 0.5); mono sum -0.62 dB at worst; width -4.48 dB over 496 settings (+0.00 from as auditioned); largest level step 4.74 dB (structure 0.75 brightness 0.75, to position 0.55)
+  pass  modal, option 1: mono sum not more than 6 dB below the power sum
+  pass  modal, option 1: character within 3 dB of as auditioned
+        RP-19 balance (24 dB) NOT MET; step (6 dB) met: modal, option 1: recorded (docs/p1/RINGS-R8.md)
+        sympathetic, option 0: worst balance 2.6 dB, 0 of 625 settings beyond 24 (0 of them at position 0.5); mono sum -2.01 dB at worst; width -11.89 dB over 625 settings (+0.00 from as auditioned); largest level step 0.25 dB (structure 0.25 brightness 0.75, to position 0.49)
+  pass  sympathetic, option 0: mono sum not more than 6 dB below the power sum
+  pass  sympathetic, option 0: character within 3 dB of as auditioned
+        RP-19 balance (24 dB) met; step (6 dB) met: sympathetic, option 0: recorded (docs/p1/RINGS-R8.md)
+        string, option 0: worst balance 0.7 dB, 0 of 625 settings beyond 24 (0 of them at position 0.5); mono sum -2.62 dB at worst; width -10.78 dB over 625 settings (+0.00 from as auditioned); largest level step 0.02 dB (structure 0.75 brightness 0.75, to position 0.49)
+  pass  string, option 0: mono sum not more than 6 dB below the power sum
+  pass  string, option 0: character within 3 dB of as auditioned
+        RP-19 balance (24 dB) met; step (6 dB) met: string, option 0: recorded (docs/p1/RINGS-R8.md)
+R8 DISSOLVE's levels, as played
+  pass  L1 off, alone and before: R6's samples
+  pass  L1 and R6's wet levels, every place (the comparison above is within this build; with R6's own sources: docs/p1/RINGS-R8.md)
+  pass  L1 stations, after, FEEDBACK 0.30: -0.00 to 0.01 dB from R6's levels (-0.5 to +0.5)
+  pass  L1 stations, after, FEEDBACK 0.55: -0.03 to 0.03 dB from R6's levels (-0.5 to +0.5)
+  pass  L1 stations, after, FEEDBACK 0.80: -0.26 to 0.02 dB from R6's levels (-0.5 to +0.5)
+  pass  L1 stations, after, FEEDBACK 1.00: -1.27 to -0.06 dB from R6's levels (-2.0 to +0.5)
+  pass  L1 stations, half and half, FEEDBACK 0.30: -0.00 to 0.00 dB from R6's levels (-0.5 to +0.5)
+  pass  L1 stations, half and half, FEEDBACK 0.55: -0.03 to -0.00 dB from R6's levels (-0.5 to +0.5)
+  pass  L1 stations, half and half, FEEDBACK 0.80: -0.39 to -0.02 dB from R6's levels (-0.5 to +0.5)
+  pass  L1 stations, half and half, FEEDBACK 1.00: -1.67 to -0.05 dB from R6's levels (-2.0 to +0.5)
+  pass  L2 after: 1, 3 and 6 s after a station stops, FEEDBACK 0.55, 0.8, 1.0: within 0.47 dB of R6's levels (1.5)
+  pass  L2 after, sympathetic at FEEDBACK 1.0: 1, 3 and 6 s after a station stops, FEEDBACK 0.55, 0.8, 1.0: within 0.35 dB of R6's levels (1.5)
+  pass  L2 half and half: 1, 3 and 6 s after a station stops, FEEDBACK 0.55, 0.8, 1.0: within 1.26 dB of R6's levels (1.5)
+        (NOT MET, listed for the owner) L2 half and half, sympathetic at FEEDBACK 1.0: 1, 3 and 6 s after a station stops, FEEDBACK 0.55, 0.8, 1.0: within 3.68 dB of R6's levels (1.5)
+        (listed, R6's levels) L3 instead, COUPLE 0.4: the clip takes at most 0.05 dB off at LEVEL 0.5 (1.0), 0 % of samples beyond half the ceiling at most
+        (listed, R6's levels) L3 instead, COUPLE 1.0: the clip takes at most 0.05 dB off at LEVEL 0.5 (1.0), 0 % of samples beyond half the ceiling at most
+        (listed, R6's levels) L3 before, COUPLE 0.4: the clip takes at most 0.05 dB off at LEVEL 0.5 (1.0), 0 % of samples beyond half the ceiling at most
+        (listed, R6's levels) L3 before, COUPLE 1.0: the clip takes at most 0.05 dB off at LEVEL 0.5 (1.0), 0 % of samples beyond half the ceiling at most
+        (listed, R6's levels) L3 after, COUPLE 0.4: the clip takes at most 0.05 dB off at LEVEL 0.5 (1.0), 0 % of samples beyond half the ceiling at most
+        (listed, R6's levels) L3 after, COUPLE 1.0: the clip takes at most 0.05 dB off at LEVEL 0.5 (1.0), 0 % of samples beyond half the ceiling at most
+        (listed, R6's levels) L3 half and half, COUPLE 0.4: the clip takes at most 0.05 dB off at LEVEL 0.5 (1.0), 0 % of samples beyond half the ceiling at most
+        (listed, R6's levels) L3 half and half, COUPLE 1.0: the clip takes at most 0.05 dB off at LEVEL 0.5 (1.0), 0 % of samples beyond half the ceiling at most
+        (listed, R6's level, on purpose) L3 instead, COUPLE 0.4: the clip takes at most 0.05 dB off at LEVEL 0.5 (1.0), 0 % of samples beyond half the ceiling at most
+        (listed, R6's level, on purpose) L3 instead, COUPLE 1.0: the clip takes at most 0.05 dB off at LEVEL 0.5 (1.0), 0 % of samples beyond half the ceiling at most
+  pass  L3 before, COUPLE 0.4: the clip takes at most 0.05 dB off at LEVEL 0.5 (1.0), 0 % of samples beyond half the ceiling at most
+  pass  L3 before, COUPLE 1.0: the clip takes at most 0.05 dB off at LEVEL 0.5 (1.0), 0 % of samples beyond half the ceiling at most
+  pass  L3 after, COUPLE 0.4: the clip takes at most 0.05 dB off at LEVEL 0.5 (1.0), 0 % of samples beyond half the ceiling at most
+  pass  L3 after, COUPLE 1.0: the clip takes at most 0.05 dB off at LEVEL 0.5 (1.0), 0 % of samples beyond half the ceiling at most
+  pass  L3 half and half, COUPLE 0.4: the clip takes at most 0.05 dB off at LEVEL 0.5 (1.0), 0 % of samples beyond half the ceiling at most
+  pass  L3 half and half, COUPLE 1.0: the clip takes at most 0.05 dB off at LEVEL 0.5 (1.0), 0 % of samples beyond half the ceiling at most
+        (listed, R6's levels) L4 after, FEEDBACK 0.8: in silence the largest change from one 20 s to the next 0.00 dB, loudest -28.3 dBFS RMS, -48.4 after 120 s
+        (listed, R6's levels) L4 half and half, FEEDBACK 0.8: in silence the largest change from one 20 s to the next 0.00 dB, loudest -26.0 dBFS RMS, -46.3 after 120 s
+        (listed, R6's levels) L4 after, FEEDBACK 1.0: in silence the largest change from one 20 s to the next 10.26 dB, loudest -13.8 dBFS RMS, -13.8 after 120 s
+        (listed, R6's levels) L4 half and half, FEEDBACK 1.0: in silence the largest change from one 20 s to the next 8.38 dB, loudest -4.2 dBFS RMS, -4.2 after 120 s
+  pass  L4 instead, FEEDBACK 0.8: in silence the largest change from one 20 s to the next 0.00 dB, loudest -157.9 dBFS RMS, -172.0 after 120 s (no growth)
+  pass  L4 before, FEEDBACK 0.8: in silence the largest change from one 20 s to the next 0.00 dB, loudest -24.5 dBFS RMS, -50.5 after 120 s (no growth)
+  pass  L4 after, FEEDBACK 0.8: in silence the largest change from one 20 s to the next 0.00 dB, loudest -28.3 dBFS RMS, -48.4 after 120 s (no growth)
+  pass  L4 half and half, FEEDBACK 0.8: in silence the largest change from one 20 s to the next 0.00 dB, loudest -26.0 dBFS RMS, -46.3 after 120 s (no growth)
+  pass  L4 instead, FEEDBACK 1.0: in silence the largest change from one 20 s to the next 8.66 dB, loudest -26.4 dBFS RMS, -27.9 after 120 s (goes on by itself, on purpose: at most -8 dBFS)
+  pass  L4 before, FEEDBACK 1.0: in silence the largest change from one 20 s to the next 2.72 dB, loudest -14.1 dBFS RMS, -14.2 after 120 s (goes on by itself, on purpose: at most -8 dBFS)
+  pass  L4 after, FEEDBACK 1.0: in silence the largest change from one 20 s to the next 10.12 dB, loudest -16.5 dBFS RMS, -16.5 after 120 s (goes on by itself, on purpose: at most -8 dBFS)
+  pass  L4 half and half, FEEDBACK 1.0: in silence the largest change from one 20 s to the next 8.15 dB, loudest -8.5 dBFS RMS, -8.5 after 120 s (goes on by itself, on purpose: at most -8 dBFS)
+RP-09 as played: 2 s of noise, then silence
+  pass  RP-09 off: below -90 dBFS and staying there, every FEEDBACK up to 0.9, TONE 0.1, 0.6, 1.0, three models, both FEEDBACK modes; at most after 17 / 19 / 20 / 108 / 273 s at FEEDBACK 0.1 / 0.4 / 0.55 / 0.8 / 0.9 (longest: modal, TONE 1.0)
+  pass  RP-09 instead: below -90 dBFS and staying there, every FEEDBACK up to 0.9, TONE 0.1, 0.6, 1.0, three models, both FEEDBACK modes; at most after 2 / 4 / 5 / 12 / 25 s at FEEDBACK 0.1 / 0.4 / 0.55 / 0.8 / 0.9 (longest: modal, TONE 0.1)
+  pass  RP-09 before: below -90 dBFS and staying there, every FEEDBACK up to 0.9, TONE 0.1, 0.6, 1.0, three models, both FEEDBACK modes; at most after 18 / 20 / 21 / 114 / 289 s at FEEDBACK 0.1 / 0.4 / 0.55 / 0.8 / 0.9 (longest: modal, TONE 1.0)
+  pass  RP-09 after: below -90 dBFS and staying there, every FEEDBACK up to 0.9, TONE 0.1, 0.6, 1.0, three models, both FEEDBACK modes; at most after 17 / 20 / 20 / 109 / 275 s at FEEDBACK 0.1 / 0.4 / 0.55 / 0.8 / 0.9 (longest: modal, TONE 1.0)
+  pass  RP-09 half and half: below -90 dBFS and staying there, every FEEDBACK up to 0.9, TONE 0.1, 0.6, 1.0, three models, both FEEDBACK modes; at most after 16 / 20 / 20 / 105 / 262 s at FEEDBACK 0.1 / 0.4 / 0.55 / 0.8 / 0.9 (longest: modal, TONE 1.0)
+  pass  RP-09 at the stop, where it holds: after a host's reset, and after PANIC, exact silence in all of them (0.000000000)
+RP-10 ten minutes per model and rate, as played and every choice, hostile input, every control at its ends
+  pass  RP-10 modal, 44.1 kHz: 600 s, peak 0.7194, 0 not finite, 0 faults; the end of a decay costs 0.95 of noise (1.5)
+  pass  RP-10 modal, 48.0 kHz: 600 s, peak 0.7035, 0 not finite, 0 faults; the end of a decay costs 1.02 of noise (1.5)
+  pass  RP-10 modal, 88.2 kHz: 600 s, peak 0.7234, 0 not finite, 0 faults; the end of a decay costs 1.01 of noise (1.5)
+  pass  RP-10 modal, 96.0 kHz: 600 s, peak 0.7533, 0 not finite, 0 faults; the end of a decay costs 0.99 of noise (1.5)
+  pass  RP-10 modal, 192.0 kHz: 600 s, peak 0.7554, 0 not finite, 0 faults; the end of a decay costs 1.01 of noise (1.5)
+  pass  RP-10 sympathetic, 44.1 kHz: 600 s, peak 0.7707, 0 not finite, 0 faults; the end of a decay costs 1.00 of noise (1.5)
+  pass  RP-10 sympathetic, 48.0 kHz: 600 s, peak 0.7058, 0 not finite, 0 faults; the end of a decay costs 0.98 of noise (1.5)
+  pass  RP-10 sympathetic, 88.2 kHz: 600 s, peak 0.7486, 0 not finite, 0 faults; the end of a decay costs 0.98 of noise (1.5)
+  pass  RP-10 sympathetic, 96.0 kHz: 600 s, peak 0.7729, 0 not finite, 0 faults; the end of a decay costs 0.92 of noise (1.5)
+  pass  RP-10 sympathetic, 192.0 kHz: 600 s, peak 0.7665, 0 not finite, 0 faults; the end of a decay costs 1.01 of noise (1.5)
+  pass  RP-10 string, 44.1 kHz: 600 s, peak 0.7390, 0 not finite, 0 faults; the end of a decay costs 0.98 of noise (1.5)
+  pass  RP-10 string, 48.0 kHz: 600 s, peak 0.7007, 0 not finite, 0 faults; the end of a decay costs 1.01 of noise (1.5)
+  pass  RP-10 string, 88.2 kHz: 600 s, peak 0.7340, 0 not finite, 0 faults; the end of a decay costs 1.02 of noise (1.5)
+  pass  RP-10 string, 96.0 kHz: 600 s, peak 0.7544, 0 not finite, 0 faults; the end of a decay costs 0.98 of noise (1.5)
+  pass  RP-10 string, 192.0 kHz: 600 s, peak 0.7246, 0 not finite, 0 faults; the end of a decay costs 1.01 of noise (1.5)
+cost of the Rings path alone, ns per device sample (modal / sympathetic / string), synthetic
+         44.1 kHz:   86.8  106.1   74.7
+         48.0 kHz:   47.9   66.2   37.5
+         88.2 kHz:   61.4   70.6   54.6
+         96.0 kHz:   60.6   69.6   55.5
+        192.0 kHz:   49.4   54.0   46.4
+568 checks, 5 failed
+
+==== wildband_room_section_tests (exit 1)
+RQ-01 ROOM off: the baseline's output, sample for sample
+  pass  RQ-01 at 44100 Hz: every render is audible (above -40 dB RMS): 17 of 17
+  FAIL  RQ-01 at 44100 Hz: 14 of 17 renders identical to the baseline's
+  FAIL  RQ-01 at 44100 Hz, ROOM off with its controls moving and CLEAR pressed: 14 of 17 identical
+  pass  RQ-01 at 48000 Hz: every render is audible (above -40 dB RMS): 17 of 17
+  FAIL  RQ-01 at 48000 Hz: 14 of 17 renders identical to the baseline's
+  FAIL  RQ-01 at 48000 Hz, ROOM off with its controls moving and CLEAR pressed: 14 of 17 identical
+  pass  RQ-01 at 96000 Hz: every render is audible (above -40 dB RMS): 17 of 17
+  FAIL  RQ-01 at 96000 Hz: 14 of 17 renders identical to the baseline's
+  FAIL  RQ-01 at 96000 Hz, ROOM off with its controls moving and CLEAR pressed: 14 of 17 identical
+  pass  RQ-01 at 192000 Hz: every render is audible (above -40 dB RMS): 17 of 17
+  FAIL  RQ-01 at 192000 Hz: 14 of 17 renders identical to the baseline's
+  FAIL  RQ-01 at 192000 Hz, ROOM off with its controls moving and CLEAR pressed: 14 of 17 identical
+RQ-03 stereo
+  pass  RQ-03 ROOM has a tail once its input stops: -39.6 dB
+  pass  RQ-03 a mono input: L and R within 1 dB (-26.1, -26.1 dB)
+  pass  RQ-03 a hard-left input, REVERB 0: its dry and delayed sound stays left (L -23.4, R -300.0 dB)
+  pass  RQ-03 the reverb's tail is decorrelated: correlation -0.04 (|r| < 0.5; 1.0 = no tail)
+  pass  RQ-03 mono compatibility: (L+R)/sqrt 2 no more than 3 dB below the mean of L and R, no cancellation (2.3 dB; a mono signal is +3.0)
+RQ-04 hostile input, every control at its ends
+  pass  RQ-04 at 44100 Hz: finite, and within 6 dB of the input's peak (RM-04); the loudest sample 6.15 for an input of 4.0
+  pass  RQ-04 at 48000 Hz: finite, and within 6 dB of the input's peak (RM-04); the loudest sample 5.51 for an input of 4.0
+  pass  RQ-04 at 96000 Hz: finite, and within 6 dB of the input's peak (RM-04); the loudest sample 4.00 for an input of 4.0
+  pass  RQ-04 at 192000 Hz: finite, and within 6 dB of the input's peak (RM-04); the loudest sample 4.00 for an input of 4.0
+  pass  RQ-04 a tone at the cutoff, RESONANCE at its end: at most 6 dB above the input's peak (RM-04; 5.6 dB)
+RQ-05 every control jumped end to end during a tone
+  pass  RQ-05 CUTOFF 0 to its end and back: no click (steepest step 0.0089, the tone's own 0.0072)
+  pass  RQ-05 RESONANCE 0 to its end and back: no click (steepest step 0.0070, the tone's own 0.0072)
+  pass  RQ-05 REPEATS 0 to its end and back: no click (steepest step 0.0111, the tone's own 0.0072)
+  pass  RQ-05 AGE 0 to its end and back: no click (steepest step 0.0124, the tone's own 0.0072)
+  pass  RQ-05 DELAY 0 to its end and back: no click (steepest step 0.0104, the tone's own 0.0072)
+  pass  RQ-05 SIZE 0 to its end and back: no click (steepest step 0.0153, the tone's own 0.0072)
+  pass  RQ-05 DECAY 0 to its end and back: no click (steepest step 0.0126, the tone's own 0.0072)
+  pass  RQ-05 REVERB 0 to its end and back: no click (steepest step 0.0091, the tone's own 0.0072)
+  (TIME 0 to 1 during the tone: its glide's steepest step 0.2022, the tone's own 0.0072; a tape-like sweep, heard at the audition)
+RQ-06 every loop decays below the stop
+  pass  RQ-06 below -90 dBFS within 60 s after 2 s of noise at -10 dBFS: 72 of 72; the longest 17.4 s (REPEATS 0.95 DECAY 0.95 AGE 0.0 SIZE 1 TIME 1.0)
+RQ-07 the hold at the stop
+  pass  RQ-07 REPEATS at its stop: a held tone stays within 3 dB over 30 s (-22.7 dB at first, then -0.6 to +1.6 dB)
+  pass  RQ-07 DECAY at its stop: a held tone stays within 3 dB over 30 s (-20.3 dB at first, then -0.2 to +0.6 dB)
+  pass  RQ-07 REPEATS at its stop, 10 s of full-scale noise: the loop never above -6 dBFS (its loudest sample -6.0 dBFS)
+  pass  RQ-07 DECAY at its stop, 10 s of full-scale noise: the loop never above -6 dBFS (its loudest sample -6.0 dBFS)
+  pass  RQ-07 the stop left (REPEATS 0.9): it decays again (-22.0 dB held, -300.0 dB 30 s later)
+RQ-08 the delay's noise follows its input, and silence stays silent
+  pass  RQ-08 from silence, silent input, the stops and four random settings: exactly zero for 60 s in 6 of 6
+  pass  RQ-08 REPEATS 0.99, AGE 0: the noise is there while the input is (its gate reached 1.00)
+  pass  RQ-08 REPEATS 0.99, AGE 0: the noise is exactly zero 10.0 s after its input stopped, and stays so (at most 10 s)
+  pass  RQ-08 REPEATS 0.99, AGE 0: below -90 dBFS 9.4 s after the burst (RM-06's 60 s)
+  pass  RQ-08 REPEATS 0.99, AGE 1: the noise is there while the input is (its gate reached 1.00)
+  pass  RQ-08 REPEATS 0.99, AGE 1: the noise is exactly zero 10.0 s after its input stopped, and stays so (at most 10 s)
+  pass  RQ-08 REPEATS 0.99, AGE 1: below -90 dBFS 9.7 s after the burst (RM-06's 60 s)
+  pass  RQ-08 REPEATS at its stop: the noise is there while the input is (its gate reached 1.00)
+  pass  RQ-08 REPEATS at its stop: the noise is exactly zero 10.0 s after its input stopped, and stays so (at most 10 s)
+RQ-09 PANIC and a reset; RQ-10 CLEAR
+  pass  RQ-09 the loops are full at the stops: -17.4 dB after the input stopped
+  pass  RQ-09 after clear(), silent input: exactly zero for 30 s (0 samples not)
+  pass  RQ-09 and it sounds again with new input, 0.0 ms later (TIME 0.5 is about 110 ms)
+  pass  RQ-09 after clear(), ROOM is a new ROOM: identical to a new instance, bit for bit, for 3 s
+  pass  RQ-10 a tail is ringing when CLEAR is pressed: -26.2 dB
+  pass  RQ-10 CLEAR: below -90 dBFS within 50 ms, then exactly zero and nothing returns over 10 s (0 samples above, 0 not zero)
+  pass  RQ-10 CLEAR leaves the filtered signal itself untouched (DELAY and REVERB at 0: identical output)
+  pass  RQ-10 CLEAR during a tone: no click (steepest step 0.0152, the tone's own 0.0072)
+RQ-02 ROOM on and off in the engine
+  pass  RQ-02 ROOM on is heard: what it changes is -2.6 dB against the output
+  pass  RQ-02 switched on and off during a tone: no step above the tone's own (0.0010, without switching 0.0024)
+  pass  RQ-02 the hold sounds on with the voice gone: -30.5 dB, without ROOM -125.3 dB
+  pass  RQ-02 ROOM off, then on again: what it held is gone; identical to a ROOM never on, for 4 s (0 samples differ)
+RQ-09 PANIC in the engine silences ROOM
+  pass  RQ-09 blocks of 64: ROOM holding (-29.6 dB), then PANIC: exactly zero from its block for 4 s (0 samples not)
+  pass  RQ-09 blocks of 1: ROOM holding (-29.6 dB), then PANIC: exactly zero from its block for 4 s (0 samples not)
+  pass  RQ-09 blocks of 511: ROOM holding (-29.6 dB), then PANIC: exactly zero from its block for 4 s (0 samples not)
+RQ-13 a cable into each space.* input moves its control
+  pass  RQ-13 COUPLE 0.5: 9 of 9 inputs are the knob plus COUPLE x depth x source, the others untouched
+  pass  RQ-13 COUPLE 0: 9 of 9 inputs are the knob plus COUPLE x depth x source, the others untouched
+RQ-16 ROOM on: host blocks, and two instances on two threads
+  pass  44100 Hz: it sounds
+  pass  RQ-16 44100 Hz, blocks of 1: 0 samples differ from blocks of 64
+  pass  RQ-16 44100 Hz, blocks of 16: 0 samples differ from blocks of 64
+  pass  RQ-16 44100 Hz, blocks of 24: 0 samples differ from blocks of 64
+  pass  RQ-16 44100 Hz, blocks of 511: 0 samples differ from blocks of 64
+  pass  RQ-16 44100 Hz, blocks of 1024: 0 samples differ from blocks of 64
+  pass  RQ-16 44100 Hz: two instances on two threads, each identical to one alone
+  pass  96000 Hz: it sounds
+  pass  RQ-16 96000 Hz, blocks of 1: 0 samples differ from blocks of 64
+  pass  RQ-16 96000 Hz, blocks of 16: 0 samples differ from blocks of 64
+  pass  RQ-16 96000 Hz, blocks of 24: 0 samples differ from blocks of 64
+  pass  RQ-16 96000 Hz, blocks of 511: 0 samples differ from blocks of 64
+  pass  RQ-16 96000 Hz, blocks of 1024: 0 samples differ from blocks of 64
+  pass  RQ-16 96000 Hz: two instances on two threads, each identical to one alone
+RQ-11 no allocation with ROOM on, on a thread that has never run the engine
+  pass  RQ-11 44100 Hz: 0 allocations in 3000 blocks with every control moving, CLEAR, on/off and PANIC
+  pass  RQ-11 44100 Hz: ROOM's memory, allocated in prepare: 1067 KiB
+  pass  RQ-11 192000 Hz: 0 allocations in 3000 blocks with every control moving, CLEAR, on/off and PANIC
+  pass  RQ-11 192000 Hz: ROOM's memory, allocated in prepare: 4646 KiB
+  pass  RQ-18 modal, broadcast-like: ROOM on at its defaults -28.2 dBFS, off -27.6 (-0.59 dB; within 1.0)
+  pass  RQ-18 modal, tuner static: ROOM on at its defaults -35.6 dBFS, off -34.8 (-0.88 dB; within 1.0)
+  pass  RQ-18 sympathetic strings, broadcast-like: ROOM on at its defaults -26.0 dBFS, off -25.8 (-0.24 dB; within 1.0)
+  pass  RQ-18 sympathetic strings, tuner static: ROOM on at its defaults -33.6 dBFS, off -32.7 (-0.92 dB; within 1.0)
+  pass  RQ-18 inharmonic string, broadcast-like: ROOM on at its defaults -26.6 dBFS, off -26.2 (-0.38 dB; within 1.0)
+  pass  RQ-18 inharmonic string, tuner static: ROOM on at its defaults -35.9 dBFS, off -35.2 (-0.70 dB; within 1.0)
+86 checks, 8 failed
+
+==== wildband_korupt_tests (exit 0)
+KORUPT, docs/p1/KORUPT.md
+  pass  KQ-03 interval tables
+  pass  KQ-03 audio pot law
+  pass  KQ-03 input stage conditioning
+  pass  KQ-03 4024 counter bits and rising edges
+  pass  KQ-03 4017 counter pulse and reset change
+  pass  KQ-03 silence stays finite
+  pass  KQ-03 extreme parameters stay finite and bounded
+  pass  KQ-03 driven input produces voices
+  pass  KQ-03 voice mixes gate the mixed output
+  pass  KQ-03 input root choice affects the subharmonic voice
+  pass  KQ-03 tracking follows the input envelope
+KORUPT corrections (KQ-04, KQ-05)
+        as written: capacitor 0.120000 to 0.120000, VCO 754.3 to 754.3 Hz; C1 alone: capacitor 0.000000 to 0.089956, VCO 57.0 to 435.0 Hz
+  pass  C1: the leak moves the loop
+  pass  C2, C3: reset, then silence, is exactly zero
+        C1 to C3, 220 Hz at 0.8, 48 kHz: below -120 dBFS after 2.395 s, exactly zero after 4.490 s; without C3: 2.395 s, 12.000000 s
+        held out (440 and 55 Hz at 0.8, noise at 0.5; 3 rates, both modes, RATE 0.35 and 1): worst below -120 dBFS 2.442 s, exactly zero 4.654 s
+  pass  C2, C3: silence settles to exact zero
+KORUPT robustness (KQ-06 to KQ-08)
+        108 cases (inputs x controls x versions): bounded during 108, after 108; reset then equal to fresh 108
+  pass  KQ-06 hostile input and controls
+  pass  KQ-07 reset and rate
+  pass  KQ-08 no allocation
+87 checks, 0 failed
+
+==== wildband_korupt_integration_tests (exit 1)
+KORUPT in the instrument, docs/p1/KORUPT.md section 8
+KI-01 KORUPT off: the engine before KORUPT, sample for sample
+  pass  KI-01 at 44100 Hz: every render is audible (above -40 dB RMS): 34 of 34
+  FAIL  KI-01 at 44100 Hz: 15 of 34 renders (ROOM off and on) identical to the engine before KORUPT
+  pass  KI-01 at 48000 Hz: every render is audible (above -40 dB RMS): 34 of 34
+  FAIL  KI-01 at 48000 Hz: 15 of 34 renders (ROOM off and on) identical to the engine before KORUPT
+  pass  KI-01 at 96000 Hz: every render is audible (above -40 dB RMS): 34 of 34
+  FAIL  KI-01 at 96000 Hz: 15 of 34 renders (ROOM off and on) identical to the engine before KORUPT
+KR-01 KORUPT turned off no longer runs once faded
+  pass  KR-01 at 44100 Hz: ran while on; stopped 890 samples after the off (limit 898)
+  pass  KR-01 at 48000 Hz: ran while on; stopped 961 samples after the off (limit 976)
+  pass  KR-01 at 96000 Hz: ran while on; stopped 1921 samples after the off (limit 1936)
+KR-02 KORUPT takes the excitation, and DRY is its output
+  pass  KR-02 at 44100 Hz, corrected: largest difference 0.000000 (limit 1e-6), the reference audible
+  pass  KR-02 at 44100 Hz, as written: largest difference 0.000000 (limit 1e-6), the reference audible
+  pass  KR-02 at 48000 Hz, corrected: largest difference 0.000000 (limit 1e-6), the reference audible
+  pass  KR-02 at 48000 Hz, as written: largest difference 0.000000 (limit 1e-6), the reference audible
+  pass  KR-02 at 96000 Hz, corrected: largest difference 0.000000 (limit 1e-6), the reference audible
+  pass  KR-02 at 96000 Hz, as written: largest difference 0.000000 (limit 1e-6), the reference audible
+KR-03 on and off fade over 20 ms
+  pass  KR-03 at 44100 Hz: largest step 1.000000 x the sine's (limit 1.1); silent while on (peak 0.000000); back after off
+  pass  KR-03 at 48000 Hz: largest step 1.000000 x the sine's (limit 1.1); silent while on (peak 0.000000); back after off
+  pass  KR-03 at 96000 Hz: largest step 1.000000 x the sine's (limit 1.1); silent while on (peak 0.000000); back after off
+KR-04 turned on again, KORUPT starts empty
+  pass  KR-04 at 44100 Hz, corrected: bit-identical to a first turn-on
+  pass  KR-04 at 44100 Hz, as written: bit-identical to a first turn-on
+  pass  KR-04 at 48000 Hz, corrected: bit-identical to a first turn-on
+  pass  KR-04 at 48000 Hz, as written: bit-identical to a first turn-on
+  pass  KR-04 at 96000 Hz, corrected: bit-identical to a first turn-on
+  pass  KR-04 at 96000 Hz, as written: bit-identical to a first turn-on
+KR-05 PANIC with KORUPT on
+  pass  KR-05 at 44100 Hz, corrected: exact silence from the first sample after PANIC (peak 0.000000)
+  pass  KR-05 at 44100 Hz, as written: exact silence from the first sample after PANIC (peak 0.000000)
+  pass  KR-05 control at 44100 Hz, as written: the original kept through PANIC sounds on silence (peak 0.199751)
+  pass  KR-05 at 48000 Hz, corrected: exact silence from the first sample after PANIC (peak 0.000000)
+  pass  KR-05 at 48000 Hz, as written: exact silence from the first sample after PANIC (peak 0.000000)
+  pass  KR-05 control at 48000 Hz, as written: the original kept through PANIC sounds on silence (peak 0.201330)
+  pass  KR-05 at 96000 Hz, corrected: exact silence from the first sample after PANIC (peak 0.000000)
+  pass  KR-05 at 96000 Hz, as written: exact silence from the first sample after PANIC (peak 0.000000)
+  pass  KR-05 control at 96000 Hz, as written: the original kept through PANIC sounds on silence (peak 0.196801)
+KR-10 no allocation with KORUPT
+  pass  control: the hook counts an allocation on this thread
+  pass  KR-10 no allocation in the engine's processing with KORUPT on, off, in both versions, at three rates: 0
+KR-11 the level that reaches KORUPT and leaves it (figures, no limit)
+  radio (KI-01's stand-in)   corrected  in: RMS  -18.8 dBFS, peak   -7.8 dBFS; tracking: mean 1.00, fully open 100.0 % of the time; out: RMS   -0.7 dBFS
+  radio (KI-01's stand-in)   as written in: RMS  -18.8 dBFS, peak   -7.8 dBFS; tracking: mean 1.00, fully open 100.0 % of the time; out: RMS   -0.7 dBFS
+  LOCAL                      corrected  in: RMS  -23.3 dBFS, peak  -11.9 dBFS; tracking: mean 1.00, fully open 100.0 % of the time; out: RMS   -1.0 dBFS
+  LOCAL                      as written in: RMS  -23.3 dBFS, peak  -11.9 dBFS; tracking: mean 1.00, fully open 100.0 % of the time; out: RMS   -1.0 dBFS
+  the instrument, ENGINE KORUPT off: out RMS  -25.7 dBFS (left), peak  -13.9 dBFS (the ceiling is -1.0)
+  the instrument, ENGINE KORUPT on : out RMS  -17.0 dBFS (left), peak   -9.5 dBFS (the ceiling is -1.0)
+  the instrument, DRY    KORUPT off: out RMS  -24.9 dBFS (left), peak  -14.0 dBFS (the ceiling is -1.0)
+  the instrument, DRY    KORUPT on : out RMS   -7.7 dBFS (left), peak   -4.9 dBFS (the ceiling is -1.0)
+35 checks, 3 failed
+
+==== wildband_loop_tests (exit 0)
+LOOP LQ-03: upstream's tests (vcv-tapestry 48517c8, src/tests/test_tapestry.cpp) re-typed against the port, corrections off
+  pass  LQ-03 util_clamp
+  pass  LQ-03 util_hann_window
+  pass  LQ-03 util_cubic_interpolate
+  pass  LQ-03 util_varispeed_calculation
+  pass  LQ-03 util_fast_random
+  pass  LQ-03 buffer_basic_operations
+  pass  LQ-03 buffer_bounded_interpolation
+  pass  LQ-03 splice_initialization
+  pass  LQ-03 splice_marker_creation
+  pass  LQ-03 splice_navigation_shift
+  pass  LQ-03 splice_extend_for_recording
+  pass  LQ-03 grain_basic_setup
+  pass  LQ-03 grain_stopped_mode
+  pass  LQ-03 grain_retrigger
+  pass  LQ-03 grain_slide_parameter
+  pass  LQ-03 grain_reverse_playback
+  pass  LQ-03 grain_multiple_voices
+  pass  LQ-03 grain_position_wrapping
+  pass  LQ-03 edge_empty_splice
+  pass  LQ-03 dsp_initialization
+  pass  LQ-03 dsp_basic_recording
+  pass  LQ-03 dsp_playback_basic
+  pass  LQ-03 dsp_varispeed_stopped
+  pass  LQ-03 dsp_splice_creation
+  pass  LQ-03 dsp_shift_navigation
+  pass  LQ-03 dsp_morph_parameter
+  pass  LQ-03 dsp_slide_parameter
+  pass  LQ-03 dsp_gene_size_parameter
+  pass  LQ-03 dsp_clear_operations
+  pass  LQ-03 edge_max_splices
+  pass  LQ-03 edge_buffer_boundaries
+  pass  LQ-03 stress_continuous_playback
+  omitted  util_lerp: not used by the ported code
+  omitted  buffer_interpolation: the unbounded read is not used by the ported code (only the bounded one is)
+  omitted  buffer_sound_on_sound, dsp_sound_on_sound, dsp_overdub_mode_* (5): overdub and sound-on-sound are not ported
+  omitted  buffer_bulk_operations: bulk copy (the module's file load and save) is not ported
+  omitted  buffer_clear_range, splice_marker_deletion, splice_delete_all, dsp_clear_all_markers, dsp_clear_markers_* (2): deletion is not ported
+  omitted  splice_navigation_organize, splice_pending_system, splice_organize_vs_shift_priority, dsp_organize_parameter: ORGANIZE and the pending shift are not ported (inert at Select 0; LQ-01)
+  omitted  bitcrusher_* (6), moog_filter_* (9): the effects are not ported
+  omitted  splice_count_* (3): the module's splice-count setting is not ported
+LOOP LP and LQ-04: the corrected port (Corrections::all())
+  pass  LP-01 capture is sample-accurate
+  pass  LP-02 the cap; 0 and 1 frames
+  pass  LP-03 replace, CLEAR and PANIC
+  pass  LP-06 rate; LD8's same-rate prepare
+  pass  LP-07 the seam
+  pass  LP-08 speed and reverse
+  pass  LP-09 splices
+  pass  LP-10 bounds
+  info  LQ-04 cost 44100 Hz the plain loop: 15.6 ns per sample
+  info  LQ-04 cost 44100 Hz DENSITY 1 (four voices): 69.8 ns per sample
+  info  LQ-04 cost 48000 Hz the plain loop: 15.9 ns per sample
+  info  LQ-04 cost 48000 Hz DENSITY 1 (four voices): 66.5 ns per sample
+  info  LQ-04 cost 96000 Hz the plain loop: 15.3 ns per sample
+  info  LQ-04 cost 96000 Hz DENSITY 1 (four voices): 68.6 ns per sample
+  info  LQ-04 cost 192000 Hz the plain loop: 15.4 ns per sample
+  info  LQ-04 cost 192000 Hz DENSITY 1 (four voices): 68.0 ns per sample
+  info  LQ-04 worst single sample, 192 kHz, as written: 16.3 us in the 1 s after MARK one frame into a full 8 s capture at DENSITY 1; 17.3 us in a second capture after it; 17.5 us in the 1 s before MARK (the timer and the scheduler)
+  info  LQ-04 worst single sample, 192 kHz, corrected: 16.8 us in the 1 s after MARK one frame into a full 8 s capture at DENSITY 1; 11.5 us in a second capture after it; 17.7 us in the 1 s before MARK (the timer and the scheduler)
+  pass  LQ-04 real time
+574 checks, 0 failed
+
+==== wildband_loop_integration_tests (exit 1)
+LOOP in the instrument, docs/p1/LOOP.md section 4
+LI-01 the references: the engine before LOOP, whole, with PANIC at T, and from T on
+  pass  LI-01 at 44100 Hz: every render is audible (above -40 dB RMS), and after PANIC: 68 of 68
+  FAIL  LI-01 at 44100 Hz: 27 of 68 renders (ROOM and KORUPT off and on) identical to the engine before LOOP, whole, with PANIC, and from PANIC on
+  pass  LI-01 at 48000 Hz: every render is audible (above -40 dB RMS), and after PANIC: 68 of 68
+  FAIL  LI-01 at 48000 Hz: 28 of 68 renders (ROOM and KORUPT off and on) identical to the engine before LOOP, whole, with PANIC, and from PANIC on
+  pass  LI-01 at 96000 Hz: every render is audible (above -40 dB RMS), and after PANIC: 68 of 68
+  FAIL  LI-01 at 96000 Hz: 27 of 68 renders (ROOM and KORUPT off and on) identical to the engine before LOOP, whole, with PANIC, and from PANIC on
+  pass  LI-01 PANIC forgets: with another radio before it, 14 of 14 renders (every 5th, 48 kHz) identical from PANIC on
+LI-01 LOOP used: EMPTY after CLEAR and STOPPED after PANIC are the engine before LOOP
+  FAIL  LI-01 at 44100 Hz, of 68: 27 CAPTURE, then CLEAR while capturing: the engine before LOOP, whole
+  FAIL  LI-01 at 44100 Hz, of 68: 27 CAPTURE, then PANIC while capturing: the engine before LOOP with PANIC, whole
+  FAIL  LI-01 at 44100 Hz, of 68: 29 a loop heard (68 changed the output), then PANIC: from PANIC on, the engine before LOOP
+  FAIL  LI-01 at 44100 Hz, of 68: 29 a loop heard, then CLEAR, then PANIC: from PANIC on, the engine before LOOP
+  pass  LI-01 at 44100 Hz, of 68: 68 with the states expected along the way (capturing, EMPTY, STOPPED, PLAYING)
+  FAIL  LI-01 at 48000 Hz, of 68: 28 CAPTURE, then CLEAR while capturing: the engine before LOOP, whole
+  FAIL  LI-01 at 48000 Hz, of 68: 28 CAPTURE, then PANIC while capturing: the engine before LOOP with PANIC, whole
+  FAIL  LI-01 at 48000 Hz, of 68: 29 a loop heard (68 changed the output), then PANIC: from PANIC on, the engine before LOOP
+  FAIL  LI-01 at 48000 Hz, of 68: 29 a loop heard, then CLEAR, then PANIC: from PANIC on, the engine before LOOP
+  pass  LI-01 at 48000 Hz, of 68: 68 with the states expected along the way (capturing, EMPTY, STOPPED, PLAYING)
+  FAIL  LI-01 at 96000 Hz, of 68: 27 CAPTURE, then CLEAR while capturing: the engine before LOOP, whole
+  FAIL  LI-01 at 96000 Hz, of 68: 27 CAPTURE, then PANIC while capturing: the engine before LOOP with PANIC, whole
+  FAIL  LI-01 at 96000 Hz, of 68: 29 a loop heard (68 changed the output), then PANIC: from PANIC on, the engine before LOOP
+  FAIL  LI-01 at 96000 Hz, of 68: 29 a loop heard, then CLEAR, then PANIC: from PANIC on, the engine before LOOP
+  pass  LI-01 at 96000 Hz, of 68: 68 with the states expected along the way (capturing, EMPTY, STOPPED, PLAYING)
+LI-02 a retune stops a capture; a finished loop plays on
+  pass  LI-02 at 44100 Hz: the retune stopped the capture within a control tick (22016 frames, 22016 expected) and it plays
+  pass  LI-02 at 44100 Hz: a second retune leaves the finished loop playing, unchanged
+  pass  LI-02 at 48000 Hz: the retune stopped the capture within a control tick (24064 frames, 24064 expected) and it plays
+  pass  LI-02 at 48000 Hz: a second retune leaves the finished loop playing, unchanged
+  pass  LI-02 at 96000 Hz: the retune stopped the capture within a control tick (48128 frames, 48128 expected) and it plays
+  pass  LI-02 at 96000 Hz: a second retune leaves the finished loop playing, unchanged
+LI-03 a capture during a retune's static says so
+  pass  LI-03 STATIC at 0.8: the loop is flagged
+  pass  LI-03 STATIC at 0: it is not
+  pass  LI-03 no retune: not flagged; the status says PLAYING
+LI-04 PANIC, the host's reset and a re-prepare; LP-04 no hidden capture
+  pass  LI-04 at 44100 Hz: the host's reset and a re-prepare at the same rate keep the loop playing (LD8)
+  pass  LI-04 at 44100 Hz: PANIC: exact silence on silence at once, STOPPED, the loop kept
+  pass  LI-04 at 44100 Hz: after PANIC, nothing of IR3's list starts it; PLAY does
+  pass  LI-04 at 44100 Hz: a re-prepare at another rate empties it, and the status says so
+  pass  LP-04 at 44100 Hz: with CAPTURE never pressed, nothing is ever captured
+  pass  LI-04 at 48000 Hz: the host's reset and a re-prepare at the same rate keep the loop playing (LD8)
+  pass  LI-04 at 48000 Hz: PANIC: exact silence on silence at once, STOPPED, the loop kept
+  pass  LI-04 at 48000 Hz: after PANIC, nothing of IR3's list starts it; PLAY does
+  pass  LI-04 at 48000 Hz: a re-prepare at another rate empties it, and the status says so
+  pass  LP-04 at 48000 Hz: with CAPTURE never pressed, nothing is ever captured
+  pass  LI-04 at 96000 Hz: the host's reset and a re-prepare at the same rate keep the loop playing (LD8)
+  pass  LI-04 at 96000 Hz: PANIC: exact silence on silence at once, STOPPED, the loop kept
+  pass  LI-04 at 96000 Hz: after PANIC, nothing of IR3's list starts it; PLAY does
+  pass  LI-04 at 96000 Hz: a re-prepare at another rate empties it, and the status says so
+  pass  LP-04 at 96000 Hz: with CAPTURE never pressed, nothing is ever captured
+LI-10 LOOP never records itself
+  pass  LI-10 a capture made while the loop plays is the one made where it never played, frame for frame (24064 frames)
+LI-06 a restore gives EMPTY, whatever LOOP was doing; a press counted before it is not a press
+  pass  LI-06 capturing, playing (after its fade) and STOPPED: EMPTY, not running, the status EMPTY and not "emptied: the sample rate changed" (3 of 3)
+  pass  LP-04 a CAPTURE counted before a restore captures nothing after it
+  pass  LP-04 control: the next CAPTURE does
+LOOP's actions: each press once; several in one control tick in a fixed order (CLEAR, CAPTURE, MARK, NEXT, PLAY)
+  pass  LOOP actions: two presses in a tick count once; CLEAR and CAPTURE in one tick while playing: a fresh capture
+LQ-04 no allocation with LOOP in the engine
+  pass  LQ-04 control: the hook counts an allocation on this thread
+  pass  LQ-04 no allocation in process(), panic() or reset() with LOOP capturing, playing and acted on, three rates: 0
+53 checks, 15 failed
+
+==== wildband_loop_editor_tests (exit 0)
+LOOP's editor (docs/p1/LOOP-EDITOR.md)
+  pass  LE-04 add: inside the loop, accepted
+  pass  LE-04 add: split; its first half current
+  pass  LE-04 add: the revision advances
+  pass  LE-04 add: refused on a marker
+  pass  LE-04 add: refused at the loop's start
+  pass  LE-04 add: refused at the loop's end
+  pass  LE-04 add: refused outside the loop
+  pass  LE-04 add: a refusal changes nothing
+  pass  LE-04 select: the second splice current
+  pass  LE-04 add: before the current splice, accepted
+  pass  LE-04 add: before the current splice, the same splice stays current
+  pass  LE-04 add: inside the current splice, accepted
+  pass  LE-04 add: inside the current splice, its first half stays current
+  pass  LE-04 add: after the current splice, accepted
+  pass  LE-04 add: after the current splice, the current unchanged
+  pass  LE-04 add: up to 16 splices
+  pass  LE-04 add: a 17th refused
+  pass  LE-04 remove: the loop's start is not a marker
+  pass  LE-04 remove: refused where there is no marker
+  pass  LE-04 remove: a marker before the current splice, accepted
+  pass  LE-04 remove: merged; the same splice stays current
+  pass  LE-04 remove: the revision advances
+  pass  LE-04 remove: the current splice's start, accepted
+  pass  LE-04 remove: merged into the splice before it, which is current
+  pass  LE-04 remove: the current splice's end, accepted
+  pass  LE-04 remove: the current splice takes in the next
+  pass  LE-04 move: accepted
+  pass  LE-04 move: moved; the current unchanged
+  pass  LE-04 move: the revision advances
+  pass  LE-04 move: onto the loop's start, accepted
+  pass  LE-04 move: clamped one frame after the previous marker
+  pass  LE-04 move: past the next marker, accepted
+  pass  LE-04 move: clamped one frame before the next marker
+  pass  LE-04 move: refused where there is no marker
+  pass  LE-04 move: the loop's start is not a marker
+  pass  LE-04 select: from STOPPED, accepted
+  pass  LE-04 select: from STOPPED, that splice plays
+  pass  LE-04 select: while playing, accepted
+  pass  LE-04 select: in grain mode, at once
+  pass  LE-04 select: the splice list unchanged
+  pass  LE-04 select: refused outside the loop
+  pass  LE-04 select: in plain mode, after the fade
+  pass  LE-04 select: in plain mode, the splice current after the fade
+  pass  LE-04 EMPTY: operation 0 refused
+  pass  LE-04 EMPTY: operation 1 refused
+  pass  LE-04 EMPTY: operation 2 refused
+  pass  LE-04 EMPTY: operation 3 refused
+  pass  LE-04 CAPTURING: operation 0 refused
+  pass  LE-04 CAPTURING: operation 1 refused
+  pass  LE-04 CAPTURING: operation 2 refused
+  pass  LE-04 CAPTURING: operation 3 refused
+  pass  LE-04 a stale revision (a MARK came between): refused
+  pass  LE-04 a stale edit changes nothing
+  pass  LE-05 plain: an add in another splice acts at once
+  pass  LE-05 plain: an add in another splice changes no sample
+  pass  LE-05 plain: a move of another splice's marker acts at once
+  pass  LE-05 plain: a move of another splice's marker changes no sample
+  pass  LE-05 plain: a remove of another splice's marker acts at once
+  pass  LE-05 plain: a remove of another splice's marker changes no sample
+  pass  LE-05 grain: an add in another splice acts at once
+  pass  LE-05 grain: an add in another splice changes no sample
+  pass  LE-05 grain: a move of another splice's marker acts at once
+  pass  LE-05 grain: a move of another splice's marker changes no sample
+  pass  LE-05 grain: a remove of another splice's marker acts at once
+  pass  LE-05 grain: a remove of another splice's marker changes no sample
+  pass  LE-05 plain: an add in the current splice waits for the fade
+  pass  LE-05 plain: it acts after N3's 5 ms (240 samples)
+  pass  LE-05 plain: the sample where it acts is exact silence
+  pass  LE-05 plain: then the split is made
+  pass  LE-05 grain: an add in the current splice acts at once, as MARK does (LE-D2)
+  pass  LE-09 an edit waits for its fade
+  pass  LE-09 PANIC applies it, as a pending MARK
+  pass  LE-09 PANIC keeps the loop, STOPPED
+  pass  LE-02 the overview is the capture's peaks, bin for bin at 44100 Hz
+  pass  LE-02 a new capture starts the overview again at 44100 Hz
+  pass  LE-02 the overview is the capture's peaks, bin for bin at 48000 Hz
+  pass  LE-02 a new capture starts the overview again at 48000 Hz
+  pass  LE-02 the overview is the capture's peaks, bin for bin at 96000 Hz
+  pass  LE-02 a new capture starts the overview again at 96000 Hz
+  pass  LE-03 EMPTY
+  pass  LE-03 CAPTURING
+  pass  LE-03 PLAYING
+  pass  LE-05 an edit queued
+  pass  LE-05 taken at a control tick; LE-03 the snapshot follows
+  pass  LE-03 after a move
+  pass  LE-03 after a select
+  pass  LE-03 STOPPED
+  pass  LE-05 a select from STOPPED is heard (the loop runs)
+  pass  LE-03 after a remove
+  pass  LE-03 after CLEAR
+  pass  LE-03 10^6 reads while a thread publishes: none torn (130682 fresh)
+  pass  LE-06 32 queued; a 33rd dropped and counted
+  pass  LE-06 32 edits from one snapshot: the first applies, 31 are stale, refused and counted
+  pass  LE-06 a stale and an invalid edit refused and counted
+  pass  LE-06 control: the hook counts an allocation on this thread
+  pass  LE-06 no allocation on the processing thread while 2002 edits flow (0)
+  pass  LE-09 the engine's edit waits for its fade
+  pass  LE-09 PANIC applies it; the loop kept, STOPPED
+  pass  LE-12 an edit to one instance: the other's splices and snapshot unchanged
+  pass  LE-12 the other's output unchanged
+  pass  LE-07 map: frames to pixels across the captured length
+  pass  LE-07 map: pixels to frames, the last pixel the last frame
+  pass  LE-07 map: clamped to the loop
+  pass  LE-07 map: an empty loop maps to frame 0
+  pass  LE-07 reach: the marker within 5 px
+  pass  LE-07 reach: none beyond 5 px
+  pass  LE-07 reach: the loop's start is no marker
+  pass  LE-07 a click selects the splice there
+  pass  LE-07 a double-click adds a marker there
+  pass  LE-07 the double-click's release does nothing more
+  pass  LE-07 a dragged marker is shown where it is going
+  pass  LE-07 a drag moves the marker, on release
+  pass  LE-07 under 3 px it is a click
+  pass  LE-07 alt-click or right-click on a marker removes it; its release does nothing more
+  pass  LE-07 alt-click away from a marker does nothing
+  pass  LE-07 STOPPED: a click selects (and plays)
+  pass  LE-07 EMPTY: no gesture edits
+  pass  LE-07 CAPTURING: no gesture edits
+118 checks, 0 failed
+
+==== wildband_routing_tests (routing exit 1)
+2026-12-08T01:54:05Z
+P2's routing, docs/p2/ROUTING.md
+RT-01 the oracle (ROUTING.md section 11, A5): 12 configurations at 44.1, 48 and 96 kHz
+  FAIL  RT-01 LOOP: every sample as before the routing (0 of 3 rates)
+  FAIL  RT-01 LOOP, ROOM on: every sample as before the routing (0 of 3 rates)
+  FAIL  RT-01 LOOP, KORUPT on: every sample as before the routing (0 of 3 rates)
+  FAIL  RT-01 LOOP, ROOM and KORUPT on: every sample as before the routing (0 of 3 rates)
+  FAIL  RT-01 LOOP, DRY: every sample as before the routing (0 of 3 rates)
+  FAIL  RT-01 a swap to LOCAL and back: every sample as before the routing (0 of 3 rates)
+  FAIL  RT-01 a swap to LOCAL and back, ROOM and KORUPT on: every sample as before the routing (0 of 3 rates)
+  pass  RT-01 no control cable: every sample as before the routing (3 of 3 rates)
+  FAIL  RT-01 other control cables: every sample as before the routing (0 of 3 rates)
+  pass  RT-01 the default patch, the microphone moving: every sample as before the routing (3 of 3 rates)
+  FAIL  RT-01 DISSOLVE's places, the mode, KORUPT and ROOM switched: every sample as before the routing (0 of 3 rates)
+  pass  RT-01 tuner static, retunes and PANIC: every sample as before the routing (3 of 3 rates)
+  pass  RT-01 control: without LOOP's presses, the swap, the switches or the static, those renders differ (7 of 7)
+RT-06 the graph's rules (section 4, A1), over the registry's 61 ports
+  pass  RT-06 every verdict as section 4 gives it: 1198638 pairs on 302 graphs, 0 wrong
+  pass  RT-06 control: each of the 10 reachable verdicts was met (10), and loops through LOOP's input were accepted (798)
+  pass  RT-06 64000 random edits: every verdict as section 4 gives it (0 wrong), the graph always valid (0 not)
+  pass  RT-06 after each of 400 edit sequences: saved, loaded, equal (0 not)
+  pass  RT-06 the same cables in another order: every one accepted (0 refused), the same patch (0 differ)
+  pass  RT-06 a patch filled as far as the rules let it: 64 cables (at most 64), every one in the plan (64)
+A1 the plan: LOOP's input
+  pass  A1 "WILDBAND": nothing late
+  pass  A1 LOOP's input: DP-9's reverb read a sample late; DP-1's radio not
+  pass  A1 3000 random patches: every plan valid, in an order its edges keep, with no loop but through LOOP's input (0 not)
+  pass  A1 every late edge is into LOOP, from a source LOOP reaches (330 edges, 0 not)
+A1 at the engine: the plan checked where it is adopted
+  pass  A1 a valid plan is heard: LOCAL into the resonator changes the output
+  pass  A1 a plan that is not valid is refused: the engine stays on the plan it had
+RT-02 to RT-05 the modules' ports: each through a cable, as through its normal
+  pass  RT-02 radio.audio_out and local.audio_out carry their inputs; room.audio_out is silent (MIC off by default; no shell hands the engine a stream yet, A18)
+  pass  RT-02 LOOP: through a cable from LOCAL, every output the same samples as through its normal (1 outputs)
+  pass  RT-03 LOOP: LOCAL into four inputs at once, the same samples as with that cable alone
+  pass  RT-02 KORUPT: through a cable from LOCAL, every output the same samples as through its normal (4 outputs)
+  pass  RT-03 KORUPT: LOCAL into four inputs at once, the same samples as with that cable alone
+  pass  RT-02 DISSOLVE: through a cable from LOCAL, every output the same samples as through its normal (1 outputs)
+  FAIL  RT-03 DISSOLVE: LOCAL into four inputs at once, the same samples as with that cable alone
+  pass  RT-02 RINGS: through a cable from LOCAL, every output the same samples as through its normal (3 outputs)
+  pass  RT-03 RINGS: LOCAL into four inputs at once, the same samples as with that cable alone
+  FAIL  RT-02 ROOM's FILTER, DELAY and REVERB: each through a cable, the samples of ROOM's section driven directly
+  pass  RT-02 resonator.audio_out is the mix with nothing else in it; LOCAL into mixer.in_2 is added to it, `late` samples later (RD9)
+  pass  RT-04 RADIO and LOCAL into KORUPT: it hears their exact sum; a fifth cable into one input is refused (FanIn)
+  pass  RT-05 LOCAL into loop.audio_in: with LOOP empty, the voice is as with no cable, every sample (the excitation still everywhere else)
+A9 a module runs while in the voice or heard by a cable; it stops, and forgets, when neither
+  pass  A9 KORUPT on, out of the voice, heard through a cable into the mixer: it runs and sounds, and the voice is as with no cable, every sample
+  pass  A9 ROOM off, heard through a cable into the mixer: it runs and sounds, and the voice is as with no cable, every sample
+  pass  A9 DISSOLVE off, heard through a cable into the mixer: it runs and sounds, and the voice is as with no cable, every sample
+  pass  A9 the resonator, resting while DISSOLVE is alone, runs and sounds again once a cable into the mixer hears it
+  pass  A9 KORUPT: its cable pulled, it stops; plugged again, it runs again
+  pass  A9 ROOM: its cable pulled, it stops; plugged again, it runs again
+  pass  A9 DISSOLVE: its cable pulled, it stops; plugged again, it runs again
+  pass  A9 KORUPT plugged again starts from its reset: the same samples as plugged then for the first time
+  pass  A9 LOOP's IN VOICE off: LOOP plays at its output, and the voice is as with LOOP empty, every sample
+RT-02 KORUPT's control outputs
+  pass  RT-02 korupt.lock_out, tracking_out and glitch_out: every sample KORUPT's LOCK, TRACKING and GLITCH, as its DSP driven directly with the same signal
+  pass  A9 KORUPT on, out of the voice, heard through a control cable into the resonator's PITCH: it runs, TRACKING moves, and the voice follows it
+MIC's audio, the engine's part (A18)
+  pass  MIC off by default: room.audio_out silent with a stream handed in
+  pass  MIC on: room.audio_out the stream exactly after its 5 ms fade, sanitized as a cable (non-finite 0, clamped to 4)
+  pass  MIC on with no stream handed in (the plug-ins): silent
+  pass  MIC and PANIC: silent from PANIC on while MIC stays on; back only after its control is seen off and on again
+  pass  MIC on, no cable from room.audio_out: the default patch's output exactly as without MIC
+KORUPT's patch outputs, trimmed (A31)
+  pass  A31 the trim on KORUPT's patch outputs is -18 dB (-18.0000)
+  FAIL  A31 KORUPT in the voice: its four patch outputs exactly the trim times the untrimmed ones (192000 samples not; largest untrimmed 1.350)
+  pass  A31 KORUPT in the voice: the voice and every other output the same to the bit (0 samples not)
+  FAIL  A31 KORUPT in the voice, VINTAGE: its four patch outputs exactly the trim times the untrimmed ones (192000 samples not; largest untrimmed 1.359)
+  pass  A31 KORUPT in the voice, VINTAGE: the voice and every other output the same to the bit (0 samples not)
+  FAIL  A31 KORUPT out of it: its four patch outputs exactly the trim times the untrimmed ones (192000 samples not; largest untrimmed 1.350)
+  pass  A31 KORUPT out of it: the voice and every other output the same to the bit (0 samples not)
+  FAIL  A31 KORUPT out of it, VINTAGE: its four patch outputs exactly the trim times the untrimmed ones (192000 samples not; largest untrimmed 1.359)
+  pass  A31 KORUPT out of it, VINTAGE: the voice and every other output the same to the bit (0 samples not)
+The mixer (MX, section 5)
+  pass  MX-01 each channel at LEVEL 0.75 and PAN 0.5 passes its input bit for bit (the others muted or empty), `late` samples later: RD9 aligns it
+  pass  MX-02 LEVEL (x / 0.75)^2 and PAN's balance, stereo and mono, 0 to 1: worst 0.00000 dB from section 5 (299488 samples), 0 not exactly 0 where the gain is
+  pass  MX-04 a known peak reads within 0.1 dB at LEVEL 0.75 and 1; PANIC clears every meter at once
+RT-18 KORUPT: its switch a bypass, IN VOICE its place in the voice, a cable never turning it on (A42, S1)
+  pass  RT-18a KORUPT off, the radio (left != right) cabled into it: MIXED is its input on both sides, sample for sample, VINTAGE off (0 and 0 samples differ)
+  pass  RT-18a  and SQUARE, OSC, SUB, LOCK, TRACKING and GLITCH exact zeros, KORUPT's DSP never running, VINTAGE off
+  pass  RT-18a KORUPT off, the radio (left != right) cabled into it: MIXED is its input on both sides, sample for sample, VINTAGE on (0 and 0 samples differ)
+  pass  RT-18a  and SQUARE, OSC, SUB, LOCK, TRACKING and GLITCH exact zeros, KORUPT's DSP never running, VINTAGE on
+  pass  RT-18b the owner's first case: LOOP OUT into KORUPT IN, KORUPT off and in the voice: the resonator's input is LOOP's output, sample for sample (0 samples differ)
+  pass  RT-18c the owner's second case: MIXED into IN 1, KORUPT off: channel 1 hears KORUPT's input, unprocessed (0 samples differ)
+  pass  RT-18f KORUPT switched on and off in the voice, 1 kHz at 0.5: RT-08's bounds (on: step 0.1302 against 0.1487 (0.88 x), envelope -0.21 dB; off: step 0.1035 against 0.1371 (0.76 x), envelope -1.90 dB)
+  pass  RT-18f KORUPT switched on and off by cable (out of the voice), 1 kHz at 0.5: RT-08's bounds (on: step 0.4064 against 0.4305 (0.94 x), envelope -0.30 dB; off: step 0.3249 against 0.4305 (0.75 x), envelope -2.92 dB)
+  pass  RT-18g PANIC in a bypass patch (the radio through KORUPT, off, into channel 2): sound before; exact silence at the master and every audio output from 25 ms after it
+RT-19 the resonator alone, and the names of the voice and the resonator (A42, S2)
+  pass  RT-19a RESONATOR IN from LOCAL: it hears LOCAL exactly, and sounds
+  pass  RT-19a  ODD, EVEN and OUT the same samples with KORUPT on, LOOP capturing in the voice, DISSOLVE in each place, ROOM on (7 of 7)
+  pass  RT-19b every port ID of 4c68d34, and master.audio_in since, kept once and never renamed (Q9: indices are internal)
+  pass  RT-19b the patch field names VOICE IN, VOICE OUT, and RESONATOR's IN, ODD, EVEN and OUT (now VOICE, RESONATOR)
+RT-22 the mixer's staging: the same source the same in each channel, the voice by normal and by cable (A42, S5)
+  pass  RT-22a LOCAL into each of the four inputs alone, at the same LEVEL, PAN and MUTE: the same samples (4 of 4)
+  pass  RT-22c the voice swapped from its normal to a cable into IN 1 and back, live: RT-08's bounds (step 0.0104 against 0.0105 (1.00 x), envelope -0.03 dB; step 0.0105 against 0.0106 (1.00 x), envelope -0.04 dB); RD10's dip, the smallest 10 ms RMS against the steady: -0.0 dB (reported)
+  report  RT-22d the voice by its normal into IN 1: -25.9 dBFS RMS (the reference). Each output alone into IN 1, against it:
+  report  RT-22d   radio.audio_out            +4.0 dB: the radio as received; the voice is the resonator's response to it, mixed with it
+  report  RT-22d   local.audio_out           -10.3 dB: LOCAL at its own level (F17)
+  report  RT-22d   room.audio_out           silent: MIC (room.*): no shell turns it on here
+  report  RT-22d   loop.audio_out             +1.0 dB: the module at its defaults, on what its normal brings
+  report  RT-22d   korupt.mixed_out          +18.5 dB: KORUPT on, out of the voice: its patch outputs' trim, -18 dB (A31, provisional), and its processing
+  report  RT-22d   korupt.square_out          +1.9 dB: KORUPT on, out of the voice: its patch outputs' trim, -18 dB (A31, provisional), and its processing
+  report  RT-22d   korupt.oscillator_out      +1.9 dB: KORUPT on, out of the voice: its patch outputs' trim, -18 dB (A31, provisional), and its processing
+  report  RT-22d   korupt.subharmonic_out     +1.9 dB: KORUPT on, out of the voice: its patch outputs' trim, -18 dB (A31, provisional), and its processing
+  report  RT-22d   dissolve.audio_out         -3.8 dB: the module at its defaults, on what its normal brings
+  report  RT-22d   rings.odd_out              +4.6 dB: the resonator's own output x 0.5, its wet alone; the voice mixes the wet at MIX with the dry excitation, at its own gains (F17)
+  report  RT-22d   rings.even_out            -19.0 dB: the resonator's own output x 0.5, its wet alone; the voice mixes the wet at MIX with the dry excitation, at its own gains (F17)
+  report  RT-22d   rings.audio_out            +1.7 dB: the resonator's own output x 0.5, its wet alone; the voice mixes the wet at MIX with the dry excitation, at its own gains (F17)
+  report  RT-22d   space.filter_out           +1.7 dB: the module at its defaults, on what its normal brings
+  report  RT-22d   space.delay_out            +2.1 dB: the module at its defaults, on what its normal brings
+  report  RT-22d   space.reverb_out           +0.4 dB: the module at its defaults, on what its normal brings
+  report  RT-22d   dissolve_b.audio_out       +1.7 dB: the module at its defaults, on what its normal brings
+  report  RT-22d   reference.audio_out        +5.7 dB: the module at its defaults, on what its normal brings
+  report  RT-22d   voice_wet.audio_out        +1.7 dB: the module at its defaults, on what its normal brings
+RT-23 MIX OUT: the mixer's sum before the master (A42, S6)
+  pass  RT-23a LOCAL into channel 2 alone, LEVEL 0.50: MIX OUT is LOCAL `late` samples late, exactly; the master the ceiling of 2 LEVEL^2 MIX OUT (0 and 0 samples differ)
+  pass  RT-23a LOCAL into channel 2 alone, LEVEL 0.62: MIX OUT is LOCAL `late` samples late, exactly; the master the ceiling of 2 LEVEL^2 MIX OUT (0 and 0 samples differ)
+  pass  RT-23b MIX OUT refused into the mixer's own inputs; into LOOP's input accepted, read a sample late (refused, 2 late)
+  pass  RT-23c PANIC with MIX OUT into LOOP and LOOP into channel 2, LOOP playing: exact silence at the master and every audio output from 25 ms after it
+A42 LOOP through KORUPT back into itself, bypassed and on (development, reported)
+  report  KORUPT bypassed (a unity wire): finite; LOOP's output, each second's peak: 0.000 0.000 0.000 0.000 0.000 0.000 0.472 0.454 0.460 0.458 0.458 0.472; the master's: 0.000 0.000 0.000 0.000 0.000 0.000 0.231 0.222 0.225 0.224 0.224 0.231
+  report  KORUPT on (processed, -18 dB): finite; LOOP's output, each second's peak: 0.000 0.000 0.000 0.000 0.000 0.000 0.472 0.454 0.460 0.458 0.458 0.472; the master's: 0.000 0.000 0.000 0.000 0.000 0.000 0.231 0.222 0.225 0.224 0.224 0.231
+  report  bypassed and on, LOOP's output and the master: the same samples (LOOP's output is silent while it captures, and LOOP does not hear its input while it plays)
+RT-24 MASTER IN, normalled to MIX OUT (A45, S7)
+  pass  RT-24a LEVEL 0.50: the master is the ceiling of 2 LEVEL^2 MIX OUT by MASTER IN's normal (0 samples differ) and with MIX OUT cabled into it (0), the same samples
+  pass  RT-24a LEVEL 0.62: the master is the ceiling of 2 LEVEL^2 MIX OUT by MASTER IN's normal (0 samples differ) and with MIX OUT cabled into it (0), the same samples
+  FAIL  RT-24b LOCAL alone into MASTER IN: the master is the ceiling of 2 LEVEL^2 LOCAL from its first sample (0 samples differ); MIX OUT unchanged
+  pass  RT-24b LOCAL and MIX OUT both into MASTER IN: the master is the ceiling of 2 LEVEL^2 their sum (0 samples differ)
+  pass  RT-24d the insert, MIX OUT into FILTER IN and REVERB OUT into MASTER IN, ROOM off: the master is the ceiling of 2 LEVEL^2 REVERB OUT (0 samples differ); REVERB OUT not MIX OUT; FILTER IN hears MIX OUT; DELAY IN's and REVERB IN's normals in the plan, as cables
+  pass  RT-24d the insert, ROOM on: accepted; the master is the ceiling of 2 LEVEL^2 REVERB OUT (0 samples differ); VOICE OUT the voice without ROOM, as with ROOM off (0 samples differ)
+  pass  RT-24d one processor alone, MIX OUT into DELAY IN and DELAY OUT into MASTER IN: the master is the ceiling of 2 LEVEL^2 DELAY OUT (0 samples differ)
+  pass  RT-24e into MASTER IN, in the default patch: 20 of 20 audio outputs accepted, 8 of 8 control outputs refused (audio and control do not mix); MIX OUT still refused into the mixer's own inputs
+  pass  RT-24f MASTER IN's normal swapped live for the insert (REVERB OUT) and back: RT-08's bounds (step 0.0101 against 0.0105 (0.96 x), envelope -1.26 dB; step 0.0105 against 0.0122 (0.86 x), envelope -1.11 dB); RD10's dip, the smallest 10 ms RMS against the steady: -6.7 dB (reported)
+  report  RT-24f control, the same swaps made instantly by the probe: steps 1.22 x and 5.37 x the steady
+  FAIL  RT-24f MASTER IN's normal swapped live for LOCAL and back: RT-08's bounds (step 0.0102 against 0.0105 (0.97 x), envelope +0.00 dB; step 0.0180 against 0.0117 (1.54 x), envelope -3.55 dB); RD10's dip, the smallest 10 ms RMS against the steady: -2.7 dB (reported)
+  report  RT-24f control, the same swaps made instantly by the probe: steps 16.83 x and 22.00 x the steady
+  pass  RT-24g the radio, LOCAL, MIX OUT and KORUPT's SQUARE (on) all into MASTER IN, LEVEL at its top: the largest sample 0.8605 against the ceiling 0.89, all finite
+  pass  RT-24h PANIC with the insert, DELAY's REPEATS at its top: exact silence at the master and every audio output from 25 ms after it
+  pass  RT-24h PANIC 2 ms after MASTER IN's normal is swapped for the insert, in its fade, DELAY's REPEATS at its top: exact silence at the master and every audio output from 25 ms after it
+  pass  RT-24i MIX OUT into ROOM's FILTER IN, channel 1's normal disconnected, the radio into IN 2: the master is the ceiling of 2 LEVEL^2 MIX OUT (0 samples differ; against VOICE OUT, 35976)
+  pass  RT-24i LOCAL into IN 1, MIX OUT into KORUPT's input: the master is the ceiling of 2 LEVEL^2 MIX OUT (0 samples differ; against VOICE OUT, 35976)
+RT-25 no step depends on anything but the plan's declared edges (A48): the audit's 23 cases, 12 random orders each
+  pass  DP-1 loads
+  pass  DP-2 loads
+  pass  DP-3 loads
+  pass  DP-4 loads
+  pass  DP-5 loads
+  pass  DP-6 loads
+  pass  DP-7 loads
+  pass  DP-8 loads
+  pass  DP-9 loads
+  pass  DP-10 loads
+  pass  DP-11 loads
+  pass  DP-12 loads
+  pass  DP-13 loads
+  pass  DP-14 loads
+  pass  default: 0 of 12 orders differ
+  pass  default, ROOM on, KORUPT on, DISSOLVE half: 0 of 12 orders differ
+  pass  default, DISSOLVE instead: 0 of 12 orders differ
+  pass  default, LOOP capturing then playing: 0 of 12 orders differ
+  pass  LOCAL alone into VOICE IN (the radio cabled nowhere): 0 of 12 orders differ
+  pass  LOCAL into VOICE IN, the radio into IN 2: 0 of 12 orders differ
+  pass  F19 (a): IN 1 off, radio into IN 2, MIX OUT into FILTER IN: 0 of 12 orders differ
+  pass  F19 (b): LOCAL into IN 1, MIX OUT into KORUPT IN: 0 of 12 orders differ
+  pass  MASTER IN insert, ROOM on: 0 of 12 orders differ
+  pass  DP-1: 0 of 12 orders differ
+  pass  DP-2: 0 of 12 orders differ
+  pass  DP-3: 0 of 12 orders differ
+  pass  DP-4: 0 of 12 orders differ
+  pass  DP-5: 0 of 12 orders differ
+  pass  DP-6: 0 of 12 orders differ
+  pass  DP-7: 0 of 12 orders differ
+  pass  DP-8: 0 of 12 orders differ
+  pass  DP-9: 0 of 12 orders differ
+  pass  DP-10: 0 of 12 orders differ
+  pass  DP-11: 0 of 12 orders differ
+  pass  DP-12: 0 of 12 orders differ
+  pass  DP-13: 0 of 12 orders differ
+  pass  DP-14: 0 of 12 orders differ
+RT-26 the routing fields at 64 bits (A48)
+  pass  a mask holds 64 bits
+  pass  bits 0, 31, 32 and 63, each where it belongs
+  pass  membership at bits 31, 32 and 63, none aliased
+  pass  inputs, steps and nodes fit a mask; ports an int8_t
+RT-27 the trigger type (A48)
+  pass  a third port type
+  pass  nothing below 0.35
+  pass  a rise through 0.35: a trigger, the first at once
+  pass  held high for 200 ms: still the one trigger
+  pass  down to 0.25 and up again: not re-armed above 0.2
+  pass  below 0.2, then up: the next trigger
+  pass  rising every interval: one trigger each 80 ms, as soon as the hold-off ends (25 in 2 s)
+  pass  a rise not allowed passes unheard, and leaves it armed (STRIKE's COUPLE)
+  pass  within 80 ms of a trigger: nothing
+  pass  reset: armed, no hold-off
+RT-26 its end-to-end proof, due with Stage 2 (A48): an input at index 32 (A51)
+  pass  VOICE BLEND's WET is the input at index 32, the last of 33
+  pass  RT-26 LOCAL into it: accepted, in the plan, heard exactly as LOCAL's output, and at the master
+RT-28 no hidden paths: an input with no cable hears exact zeros, every source sounding; a cable pulled leaves its others, then zeros (A51)
+  pass  RT-28 every source sounding (the radio, LOCAL, MIC, LOOP playing), every processor heard by its output alone: each of its 12 uncabled audio inputs hears exact zeros, every processor running at 44.1 kHz
+  pass  RT-28 KORUPT IN hearing the radio and LOCAL: the radio pulled, from 12 ms it hears LOCAL's output exactly; LOCAL pulled, exact zeros at 44.1 kHz
+  pass  RT-28 every source sounding (the radio, LOCAL, MIC, LOOP playing), every processor heard by its output alone: each of its 12 uncabled audio inputs hears exact zeros, every processor running at 48.0 kHz
+  pass  RT-28 KORUPT IN hearing the radio and LOCAL: the radio pulled, from 12 ms it hears LOCAL's output exactly; LOCAL pulled, exact zeros at 48.0 kHz
+  pass  RT-28 every source sounding (the radio, LOCAL, MIC, LOOP playing), every processor heard by its output alone: each of its 12 uncabled audio inputs hears exact zeros, every processor running at 96.0 kHz
+  pass  RT-28 KORUPT IN hearing the radio and LOCAL: the radio pulled, from 12 ms it hears LOCAL's output exactly; LOCAL pulled, exact zeros at 96.0 kHz
+RT-29 Clear all cables: exact silence at the master and every processor's output; the sources' outputs carry their signals (A51)
+  pass  RT-29 LOOP playing into the master, then Clear: from 50 ms on, for 2 s, the master and every non-source output exact zeros, no processor running; the radio, LOCAL, MIC and LOOP still carrying their signals at 44.1 kHz
+  pass  RT-29 LOOP playing into the master, then Clear: from 50 ms on, for 2 s, the master and every non-source output exact zeros, no processor running; the radio, LOCAL, MIC and LOOP still carrying their signals at 48.0 kHz
+  pass  RT-29 LOOP playing into the master, then Clear: from 50 ms on, for 2 s, the master and every non-source output exact zeros, no processor running; the radio, LOCAL, MIC and LOOP still carrying their signals at 96.0 kHz
+RT-31 the New patch (provisional, LOCAL-based, EXPLICIT-PATCHING.md section 9.2) sounds (A51)
+  pass  RT-31 its cables are section 9.2's six, exactly (6)
+  pass  RT-31 LOCAL playing, the radio silent, MIC off: every 100 ms from 100 ms to 2 s above -60 dBFS RMS (quietest -33.1 dBFS), finite, never above the ceiling (peak 0.147)
+RT-33 independent module routing: a module's output depends only on its own inputs, controls and state; it runs only where a cable hears it (A51)
+  pass  RT-33 LOOP cabled alone: it runs; every uncabled module never does
+  pass  RT-33 LOOP on LOCAL: its output and the master the same, sample for sample, with every other module chained from the radio into a muted channel (0 samples differ)
+  pass  RT-33 KORUPT cabled alone: it runs; every uncabled module never does
+  pass  RT-33 KORUPT on LOCAL: its output and the master the same, sample for sample, with every other module chained from the radio into a muted channel (0 samples differ)
+  pass  RT-33 DISSOLVE A cabled alone: it runs; every uncabled module never does
+  pass  RT-33 DISSOLVE A on LOCAL: its output and the master the same, sample for sample, with every other module chained from the radio into a muted channel (0 samples differ)
+  pass  RT-33 DISSOLVE B cabled alone: it runs; every uncabled module never does
+  pass  RT-33 DISSOLVE B on LOCAL: its output and the master the same, sample for sample, with every other module chained from the radio into a muted channel (0 samples differ)
+  pass  RT-33 RESONATOR cabled alone: it runs; every uncabled module never does
+  pass  RT-33 RESONATOR on LOCAL: its output and the master the same, sample for sample, with every other module chained from the radio into a muted channel (0 samples differ)
+  pass  RT-33 REFERENCE cabled alone: it runs; every uncabled module never does
+  pass  RT-33 REFERENCE on LOCAL: its output and the master the same, sample for sample, with every other module chained from the radio into a muted channel (0 samples differ)
+  pass  RT-33 FILTER cabled alone: it runs; every uncabled module never does
+  pass  RT-33 FILTER on LOCAL: its output and the master the same, sample for sample, with every other module chained from the radio into a muted channel (0 samples differ)
+  pass  RT-33 DELAY cabled alone: it runs; every uncabled module never does
+  pass  RT-33 DELAY on LOCAL: its output and the master the same, sample for sample, with every other module chained from the radio into a muted channel (0 samples differ)
+  pass  RT-33 REVERB cabled alone: it runs; every uncabled module never does
+  pass  RT-33 REVERB on LOCAL: its output and the master the same, sample for sample, with every other module chained from the radio into a muted channel (0 samples differ)
+  pass  RT-33 VOICE WET cabled alone: it runs; every uncabled module never does
+  pass  RT-33 VOICE WET on LOCAL: its output and the master the same, sample for sample, with every other module chained from the radio into a muted channel (0 samples differ)
+  pass  RT-33 VOICE BLEND cabled alone: it runs; every uncabled module never does
+  pass  RT-33 VOICE BLEND on LOCAL: its output and the master the same, sample for sample, with every other module chained from the radio into a muted channel (0 samples differ)
+RT-34 multiple inputs and fan-out (RD7): up to four cables summed, a fifth refused; one output into four inputs (A51)
+  pass  RT-34 2 cables into KORUPT IN (the radio, LOCAL, MIC, LOOP's playback): it hears their sum, exactly, every sample
+  pass  RT-34 3 cables into KORUPT IN (the radio, LOCAL, MIC, LOOP's playback): it hears their sum, exactly, every sample
+  pass  RT-34 4 cables into KORUPT IN (the radio, LOCAL, MIC, LOOP's playback): it hears their sum, exactly, every sample
+  pass  RT-34 a fifth refused (FanIn)
+  pass  RT-34 the radio into KORUPT, DISSOLVE A, REFERENCE and FILTER: each hears the radio's output, sample for sample
+RT-35 bypass and switching (D3, D5): bypassed, the main output is the input in stereo, the generated outputs nothing, the DSP not running (A51)
+  pass  RT-35 KORUPT bypassed, the radio (left != right) into it: its output is its input on both sides, sample for sample, its DSP never running; SQUARE, OSC, SUB, LOCK, TRACKING and GLITCH exact zeros at 44.1 kHz (0 samples differ)
+  pass  RT-35 DISSOLVE A bypassed, the radio (left != right) into it: its output is its input on both sides, sample for sample, its DSP never running at 44.1 kHz (0 samples differ)
+  pass  RT-35 DISSOLVE B bypassed, the radio (left != right) into it: its output is its input on both sides, sample for sample, its DSP never running at 44.1 kHz (0 samples differ)
+  pass  RT-35 FILTER bypassed, the radio (left != right) into it: its output is its input on both sides, sample for sample, its DSP never running at 44.1 kHz (0 samples differ)
+  pass  RT-35 DELAY bypassed, the radio (left != right) into it: its output is its input on both sides, sample for sample, its DSP never running at 44.1 kHz (0 samples differ)
+  pass  RT-35 REVERB bypassed, the radio (left != right) into it: its output is its input on both sides, sample for sample, its DSP never running at 44.1 kHz (0 samples differ)
+  pass  RT-35 REFERENCE bypassed, the radio (left != right) into it: its output is its input on both sides, sample for sample, its DSP never running at 44.1 kHz (0 samples differ)
+  pass  RT-35 KORUPT bypassed, the radio (left != right) into it: its output is its input on both sides, sample for sample, its DSP never running; SQUARE, OSC, SUB, LOCK, TRACKING and GLITCH exact zeros at 48.0 kHz (0 samples differ)
+  pass  RT-35 DISSOLVE A bypassed, the radio (left != right) into it: its output is its input on both sides, sample for sample, its DSP never running at 48.0 kHz (0 samples differ)
+  pass  RT-35 DISSOLVE B bypassed, the radio (left != right) into it: its output is its input on both sides, sample for sample, its DSP never running at 48.0 kHz (0 samples differ)
+  pass  RT-35 FILTER bypassed, the radio (left != right) into it: its output is its input on both sides, sample for sample, its DSP never running at 48.0 kHz (0 samples differ)
+  pass  RT-35 DELAY bypassed, the radio (left != right) into it: its output is its input on both sides, sample for sample, its DSP never running at 48.0 kHz (0 samples differ)
+  pass  RT-35 REVERB bypassed, the radio (left != right) into it: its output is its input on both sides, sample for sample, its DSP never running at 48.0 kHz (0 samples differ)
+  pass  RT-35 REFERENCE bypassed, the radio (left != right) into it: its output is its input on both sides, sample for sample, its DSP never running at 48.0 kHz (0 samples differ)
+  pass  RT-35 KORUPT bypassed, the radio (left != right) into it: its output is its input on both sides, sample for sample, its DSP never running; SQUARE, OSC, SUB, LOCK, TRACKING and GLITCH exact zeros at 96.0 kHz (0 samples differ)
+  pass  RT-35 DISSOLVE A bypassed, the radio (left != right) into it: its output is its input on both sides, sample for sample, its DSP never running at 96.0 kHz (0 samples differ)
+  pass  RT-35 DISSOLVE B bypassed, the radio (left != right) into it: its output is its input on both sides, sample for sample, its DSP never running at 96.0 kHz (0 samples differ)
+  pass  RT-35 FILTER bypassed, the radio (left != right) into it: its output is its input on both sides, sample for sample, its DSP never running at 96.0 kHz (0 samples differ)
+  pass  RT-35 DELAY bypassed, the radio (left != right) into it: its output is its input on both sides, sample for sample, its DSP never running at 96.0 kHz (0 samples differ)
+  pass  RT-35 REVERB bypassed, the radio (left != right) into it: its output is its input on both sides, sample for sample, its DSP never running at 96.0 kHz (0 samples differ)
+  pass  RT-35 REFERENCE bypassed, the radio (left != right) into it: its output is its input on both sides, sample for sample, its DSP never running at 96.0 kHz (0 samples differ)
+  pass  RT-35 KORUPT switched on and off, 1 kHz at 0.5: RT-08's bounds (on: step 0.4064 against 0.4305 (0.94 x), envelope -0.30 dB; off: step 0.3252 against 0.4073 (0.80 x), envelope -3.09 dB)
+  pass  RT-35 DISSOLVE A switched on and off, 1 kHz at 0.5: RT-08's bounds (on: step 0.0326 against 0.0326 (1.00 x), envelope -2.04 dB; off: step 0.0326 against 0.0326 (1.00 x), envelope +0.00 dB)
+  pass  RT-35 DISSOLVE B switched on and off, 1 kHz at 0.5: RT-08's bounds (on: step 0.0326 against 0.0326 (1.00 x), envelope -1.80 dB; off: step 0.0326 against 0.0326 (1.00 x), envelope +0.00 dB)
+  pass  RT-35 FILTER switched on and off, 1 kHz at 0.5: RT-08's bounds (on: step 0.0327 against 0.0327 (1.00 x), envelope +0.00 dB; off: step 0.0327 against 0.0327 (1.00 x), envelope -0.00 dB)
+  pass  RT-35 DELAY switched on and off, 1 kHz at 0.5: RT-08's bounds (on: step 0.0326 against 0.0326 (1.00 x), envelope -0.21 dB; off: step 0.0339 against 0.0395 (0.86 x), envelope -1.17 dB)
+  pass  RT-35 REVERB switched on and off, 1 kHz at 0.5: RT-08's bounds (on: step 0.0326 against 0.0326 (1.00 x), envelope -0.15 dB; off: step 0.0326 against 0.0326 (1.00 x), envelope +0.00 dB)
+  pass  RT-35 REFERENCE switched on and off, 1 kHz at 0.5: RT-08's bounds (on: step 0.0326 against 0.0326 (1.00 x), envelope -2.06 dB; off: step 0.0326 against 0.0326 (1.00 x), envelope +0.00 dB)
+RT-36 feedback over the new graph: every two- and three-module loop refused, but through LOOP IN (A51)
+  pass  RT-36 over 12 modules, DISSOLVE B, REFERENCE, VOICE WET and VOICE BLEND among them: 132 two-module and 1320 three-module loops, each refused unless through LOOP IN (0 not)
+RT-36 a LOOP loop through DISSOLVE B and VOICE BLEND: block independence from 32 to 4096 samples, then RT-07's development criteria (A51)
+  pass  RT-36 the loop's playback and the master the same, sample for sample, in blocks of 32 and of 4096 (0 values differ)
+  report  RT-07 RT-36: a LOOP loop through DISSOLVE B and VOICE BLEND, the fixture at 1.6: with the path over without it, cycles 21 to 120: trend peak +0.819, RMS +0.675 dB; cycles 101 to 120 over 21 to 40, peak +0.346, RMS -0.172 dB
+  report  RT-07 RT-36: a LOOP loop through DISSOLVE B and VOICE BLEND, the fixture at 1.6: settled -25.3 dBFS RMS (cycles 21 to 120, with the path); free decay +0.002 dB a cycle (40 silent cycles above -150 dBFS); wires' peaks: rings.audio_out 0.383, dissolve_b.audio_out 0.511, resonator.audio_out 0.358, loop.audio_out 0.345
+  pass  RT-07 RT-36: a LOOP loop through DISSOLVE B and VOICE BLEND, the fixture at 1.6: no sustained accumulation (trend peak 0.82, RMS 0.67 dB; blocks peak 0.35, RMS -0.17 dB; at most +1)
+  pass  RT-07 RT-36: a LOOP loop through DISSOLVE B and VOICE BLEND, the fixture at 1.6: nothing non-finite, the loop's wires below RD12's clamp (largest 0.511)
+RT-37 DISSOLVE A and B: independent state, and the panel's macro mappings (A51)
+  pass  RT-37 A on the radio: its output the same, sample for sample, with B on LOCAL or uncabled
+  pass  RT-37 B on LOCAL: its output the same, sample for sample, with A on the radio or uncabled
+  pass  RT-37 B bypassed at 0.5 s, its state cleared: A's samples unchanged
+  pass  RT-37 A bypassed at 0.5 s, its state cleared: B's samples unchanged
+  pass  RT-37 B's drive is 1: a STRIKE cable (the radio's HITS) changes A's samples, whose drive follows the excitation, and not B's
+  pass  RT-37 B's knee follows the staging setting, A's does not
+RT-38 alignment (RD9, extended): RINGS, VOICE WET and VOICE BLEND align; their inputs and the mixer's wait the resonator's latency once (A51)
+  FAIL  RT-38 an impulse from LOCAL through the resonator into channel 2: first heard 22 samples later, from the latency (102) and before twice it at 44.1 kHz
+  pass  RT-38 an impulse from LOCAL through DISSOLVE A at half (m 0.5) into VOICE WET's ENGINE (DISSOLVE instead): first heard 102 samples later, exactly the latency (102) at 44.1 kHz
+  pass  RT-38 an impulse from LOCAL through REFERENCE alone into VOICE WET's REFERENCE, MODE at REFERENCE: first heard 102 samples later, exactly the latency (102) at 44.1 kHz
+  pass  RT-38 an impulse from LOCAL into VOICE WET's ENGINE, no resonator: first heard 102 samples later, exactly the latency (102) at 44.1 kHz
+  pass  RT-38 an impulse from LOCAL into VOICE WET, then VOICE BLEND's WET: first heard 102 samples later, exactly the latency (102) at 44.1 kHz
+  pass  RT-38 an impulse from LOCAL into VOICE BLEND's DRY: first heard 102 samples later, exactly the latency (102) at 44.1 kHz
+  pass  RT-38 an impulse from LOCAL straight into channel 2: first heard 102 samples later, exactly the latency (102) at 44.1 kHz
+  pass  RT-38 an impulse from LOCAL through the resonator into channel 2: first heard 24 samples later, from the latency (24) and before twice it at 48.0 kHz
+  pass  RT-38 an impulse from LOCAL through DISSOLVE A at half (m 0.5) into VOICE WET's ENGINE (DISSOLVE instead): first heard 24 samples later, exactly the latency (24) at 48.0 kHz
+  pass  RT-38 an impulse from LOCAL through REFERENCE alone into VOICE WET's REFERENCE, MODE at REFERENCE: first heard 24 samples later, exactly the latency (24) at 48.0 kHz
+  pass  RT-38 an impulse from LOCAL into VOICE WET's ENGINE, no resonator: first heard 24 samples later, exactly the latency (24) at 48.0 kHz
+  pass  RT-38 an impulse from LOCAL into VOICE WET, then VOICE BLEND's WET: first heard 24 samples later, exactly the latency (24) at 48.0 kHz
+  pass  RT-38 an impulse from LOCAL into VOICE BLEND's DRY: first heard 24 samples later, exactly the latency (24) at 48.0 kHz
+  pass  RT-38 an impulse from LOCAL straight into channel 2: first heard 24 samples later, exactly the latency (24) at 48.0 kHz
+  FAIL  RT-38 an impulse from LOCAL through the resonator into channel 2: first heard 51 samples later, from the latency (208) and before twice it at 96.0 kHz
+  pass  RT-38 an impulse from LOCAL through DISSOLVE A at half (m 0.5) into VOICE WET's ENGINE (DISSOLVE instead): first heard 208 samples later, exactly the latency (208) at 96.0 kHz
+  pass  RT-38 an impulse from LOCAL through REFERENCE alone into VOICE WET's REFERENCE, MODE at REFERENCE: first heard 208 samples later, exactly the latency (208) at 96.0 kHz
+  pass  RT-38 an impulse from LOCAL into VOICE WET's ENGINE, no resonator: first heard 208 samples later, exactly the latency (208) at 96.0 kHz
+  pass  RT-38 an impulse from LOCAL into VOICE WET, then VOICE BLEND's WET: first heard 208 samples later, exactly the latency (208) at 96.0 kHz
+  pass  RT-38 an impulse from LOCAL into VOICE BLEND's DRY: first heard 208 samples later, exactly the latency (208) at 96.0 kHz
+  pass  RT-38 an impulse from LOCAL straight into channel 2: first heard 208 samples later, exactly the latency (208) at 96.0 kHz
+RT-39 order independence over the new graph (RT-25): 12 orders each, consistent with every declared edge (A51)
+  pass  DP-1 loads
+  pass  DP-2 loads
+  pass  DP-3 loads
+  pass  DP-4 loads
+  pass  DP-5 loads
+  pass  DP-6 loads
+  pass  DP-7 loads
+  pass  DP-8 loads
+  pass  DP-9 loads
+  pass  DP-10 loads
+  pass  DP-11 loads
+  pass  DP-12 loads
+  pass  DP-13 loads
+  pass  DP-14 loads
+  pass  RT-39 Clear: 0 of 12 orders differ
+  pass  RT-39 New: 0 of 12 orders differ
+  pass  RT-39 WILDBAND: 0 of 12 orders differ
+  pass  RT-39 WILDBAND, KORUPT on, ROOM on: 0 of 12 orders differ
+  pass  RT-39 WILDBAND, LOOP capturing then playing: 0 of 12 orders differ
+  pass  RT-39 WILDBAND, DISSOLVE nowhere: 0 of 12 orders differ
+  pass  RT-39 WILDBAND, DISSOLVE instead: 0 of 12 orders differ
+  pass  RT-39 WILDBAND, DISSOLVE before: 0 of 12 orders differ
+  pass  RT-39 WILDBAND, DISSOLVE after: 0 of 12 orders differ
+  pass  RT-39 DP-1, migrated: 0 of 12 orders differ
+  pass  RT-39 DP-2, migrated: 0 of 12 orders differ
+  pass  RT-39 DP-3, migrated: 0 of 12 orders differ
+  pass  RT-39 DP-4, migrated: 0 of 12 orders differ
+  pass  RT-39 DP-5, migrated: 0 of 12 orders differ
+  pass  RT-39 DP-6, migrated: 0 of 12 orders differ
+  pass  RT-39 DP-7, migrated: 0 of 12 orders differ
+  pass  RT-39 DP-8, migrated: 0 of 12 orders differ
+  pass  RT-39 DP-9, migrated: 0 of 12 orders differ
+  pass  RT-39 DP-10, migrated: 0 of 12 orders differ
+  pass  RT-39 DP-11, migrated: 0 of 12 orders differ
+  pass  RT-39 DP-12, migrated: 0 of 12 orders differ
+  pass  RT-39 DP-13, migrated: 0 of 12 orders differ
+  pass  RT-39 DP-14, migrated: 0 of 12 orders differ
+  pass  RT-39 RT-33's LOOP with every other module: 0 of 12 orders differ
+  pass  RT-39 RT-33's KORUPT with every other module: 0 of 12 orders differ
+  pass  RT-39 RT-33's DISSOLVE A with every other module: 0 of 12 orders differ
+  pass  RT-39 RT-33's DISSOLVE B with every other module: 0 of 12 orders differ
+  pass  RT-39 RT-33's RESONATOR with every other module: 0 of 12 orders differ
+  pass  RT-39 RT-33's REFERENCE with every other module: 0 of 12 orders differ
+  pass  RT-39 RT-33's FILTER with every other module: 0 of 12 orders differ
+  pass  RT-39 RT-33's DELAY with every other module: 0 of 12 orders differ
+  pass  RT-39 RT-33's REVERB with every other module: 0 of 12 orders differ
+  pass  RT-39 RT-33's VOICE WET with every other module: 0 of 12 orders differ
+  pass  RT-39 RT-33's VOICE BLEND with every other module: 0 of 12 orders differ
+  pass  RT-39 RT-34's four cables into KORUPT IN: 0 of 12 orders differ
+  pass  RT-39 RT-37's two DISSOLVEs: 0 of 12 orders differ
+  pass  RT-39 RT-26's input at index 32: 0 of 12 orders differ
+  pass  RT-39 RT-36's LOOP loop through DISSOLVE B and VOICE BLEND: 0 of 12 orders differ
+RT-40 PANIC over the new graph (RT-12's criteria): exact silence at the master and every audio output from 25 ms (A51)
+  pass  DP-1 loads
+  pass  DP-2 loads
+  pass  DP-3 loads
+  pass  DP-4 loads
+  pass  DP-5 loads
+  pass  DP-6 loads
+  pass  DP-7 loads
+  pass  DP-8 loads
+  pass  DP-9 loads
+  pass  DP-10 loads
+  pass  DP-11 loads
+  pass  DP-12 loads
+  pass  DP-13 loads
+  pass  DP-14 loads
+  pass  RT-40 Clear: exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 New: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 WILDBAND: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 WILDBAND, KORUPT on, ROOM on: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 WILDBAND, LOOP capturing then playing: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 WILDBAND, DISSOLVE nowhere: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 WILDBAND, DISSOLVE instead: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 WILDBAND, DISSOLVE before: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 WILDBAND, DISSOLVE after: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 DP-1, migrated: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 DP-2, migrated: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 DP-3, migrated: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 DP-4, migrated: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 DP-5, migrated: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 DP-6, migrated: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 DP-7, migrated: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 DP-8, migrated: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 DP-9, migrated: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 DP-10, migrated: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 DP-11, migrated: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 DP-12, migrated: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 DP-13, migrated: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 DP-14, migrated: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 RT-36's LOOP loop: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 WILDBAND, KORUPT switched off 5 ms before (mid-bypass): sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 WILDBAND, the New patch's cables 2 ms before (mid-change): sound before; exact silence at the master and every audio output from 25 ms after PANIC
+RT-09 latency and the mixer's alignment (RD9)
+  pass  RT-09 the 14 demo patches load and each reports `late`, by the rate alone (102, 24, 208 samples at 44.1, 48 and 96 kHz)
+  pass  RT-09 44100 Hz: LOCAL through Rings into channel 2 and straight into channel 3: the mix is rings.audio_out as it is plus LOCAL exactly 102 samples later, to the sample
+  pass  RT-09 48000 Hz: LOCAL through Rings into channel 2 and straight into channel 3: the mix is rings.audio_out as it is plus LOCAL exactly 24 samples later, to the sample
+  pass  RT-09 96000 Hz: LOCAL through Rings into channel 2 and straight into channel 3: the mix is rings.audio_out as it is plus LOCAL exactly 208 samples later, to the sample
+  pass  RT-09 the channels delayed, by demo patch: DP-3's 2, DP-4's 3, DP-8's 2 to 4; none in DP-5, DP-9 and DP-10 (0 wrong)
+RT-09 the mixer's alignment through a pulled cable (A26, first kind)
+  pass  RT-09 44100 Hz: channel 3's last cable pulled: its line plays out (largest of its last 102 samples heard 0.209452), the channel exactly its input 102 samples later, at blocks of 64 and 37
+  pass  RT-09 44100 Hz: pulled, then plugged in again from the radio, at 28 moments around the drain: exactly delayed in every one (0 not)
+  pass  RT-09 44100 Hz: pulled, then rings.audio_out plugged in while the line drains (28 moments): no step beyond the input's own and the crossover's (0 sides beyond), the resonator heard after
+  pass  RT-09 44100 Hz: the radio plugged into channel 3 never used, at 11 moments and blocks: exactly delayed from its first sample in every one (0 not)
+  pass  RT-09 44100 Hz: rings.audio_out plugged into channel 3 after its line drained, at 8 moments: the radio exactly delayed before, rings.audio_out exactly at once after, in every one (0 not)
+  pass  RT-09 44100 Hz: PANIC at 20 moments of the drain, the sources held: exact silence at the mix from there on (0 samples not)
+  pass  RT-09 48000 Hz: channel 3's last cable pulled: its line plays out (largest of its last 24 samples heard 0.027064), the channel exactly its input 24 samples later, at blocks of 64 and 37
+  pass  RT-09 48000 Hz: pulled, then plugged in again from the radio, at 18 moments around the drain: exactly delayed in every one (0 not)
+  pass  RT-09 48000 Hz: pulled, then rings.audio_out plugged in while the line drains (18 moments): no step beyond the input's own and the crossover's (0 sides beyond), the resonator heard after
+  pass  RT-09 48000 Hz: the radio plugged into channel 3 never used, at 11 moments and blocks: exactly delayed from its first sample in every one (0 not)
+  pass  RT-09 48000 Hz: rings.audio_out plugged into channel 3 after its line drained, at 8 moments: the radio exactly delayed before, rings.audio_out exactly at once after, in every one (0 not)
+  pass  RT-09 48000 Hz: PANIC at 10 moments of the drain, the sources held: exact silence at the mix from there on (0 samples not)
+  pass  RT-09 96000 Hz: channel 3's last cable pulled: its line plays out (largest of its last 208 samples heard 0.194319), the channel exactly its input 208 samples later, at blocks of 64 and 37
+  pass  RT-09 96000 Hz: pulled, then plugged in again from the radio, at 41 moments around the drain: exactly delayed in every one (0 not)
+  pass  RT-09 96000 Hz: pulled, then rings.audio_out plugged in while the line drains (41 moments): no step beyond the input's own and the crossover's (0 sides beyond), the resonator heard after
+  pass  RT-09 96000 Hz: the radio plugged into channel 3 never used, at 11 moments and blocks: exactly delayed from its first sample in every one (0 not)
+  pass  RT-09 96000 Hz: rings.audio_out plugged into channel 3 after its line drained, at 8 moments: the radio exactly delayed before, rings.audio_out exactly at once after, in every one (0 not)
+  pass  RT-09 96000 Hz: PANIC at 33 moments of the drain, the sources held: exact silence at the mix from there on (0 samples not)
+RT-12 PANIC in every demo patch, at the engine
+  pass  RT-12 the 14 demo patches, ROOM and KORUPT on, LOOP playing: sound before; from 25 ms after PANIC, exact silence at the master and every audio output for 1 s; LOOP stopped, its loop kept (14, 14, 14 of 14)
+RT-14 two instances
+  pass  RT-14 DP-1 (LOOP every 1 s) and DP-9 (KORUPT and ROOM on, LOOP every 1.5 s), interleaved in one process: each exactly as alone
+RT-13 no allocation through the demo patches
+  pass  RT-13 control: the counter sees an allocation on a fresh thread
+  pass  RT-13 no allocation in process() or panic(), on a thread that never ran the engine: the 14 demo patches in turn, every module running, the models switched, the mixer moved, LOOP capturing and playing (3978 blocks), PANIC; 3000 blocks of 64 at 44.1, 48 and 96 kHz (0, 0, 0; the output's peak 0.648930)
+RT-07 feedback: loops refused but through LOOP's input, which runs the same at any block and never builds up
+  pass  RT-07 every two- and three-module loop refused as it closes, every pair of ports (6536 loops, 0 not)
+  pass  RT-07 the same loops through LOOP's input accepted (0 not)
+  pass  RT-07 DP-9, LOOP in the voice: at 32 to 4096-sample blocks, the same samples
+  report  RT-07 DP-9, LOOP in the voice, 30 s of capture and play: LOOP's output peak 0.4176 against the input's 0.4084 (+0.19 dB); its first 15 s 0.4083, its last 0.4176; without the feedback path (LOOP out of the voice) 0.3741
+  pass  RT-07 DP-9, LOOP in the voice, 30 s of capture and play: LOOP's output at most +1 dB above the input's peak (A17, provisional), and nothing non-finite
+RT-07 as amended (A30): sustained accumulation against the same patch without the feedback path; the free decay; the clamp
+  report  RT-07 DP-9, the fixture at 1.6, KORUPT on: with the path over without it, cycles 21 to 120: trend peak +0.164, RMS -0.186 dB; cycles 101 to 120 over 21 to 40, peak +0.066, RMS -0.261 dB
+  report  RT-07 DP-9, the fixture at 1.6, KORUPT on: settled -20.9 dBFS RMS (cycles 21 to 120, with the path); free decay +0.005 dB a cycle (40 silent cycles above -150 dBFS); wires' peaks: rings.audio_out 0.421, space.delay_out 0.478, space.reverb_out 0.442, loop.audio_out 0.442
+  pass  RT-07 DP-9, the fixture at 1.6, KORUPT on: no sustained accumulation (trend peak 0.16, RMS -0.19 dB; blocks peak 0.07, RMS -0.26 dB; at most +1)
+  pass  RT-07 DP-9, the fixture at 1.6, KORUPT on: nothing non-finite, the loop's wires below RD12's clamp (largest 0.478)
+  report  RT-07 DP-9, the fixture at 1.6, KORUPT off: with the path over without it, cycles 21 to 120: trend peak +0.447, RMS +0.474 dB; cycles 101 to 120 over 21 to 40, peak -0.076, RMS -0.373 dB
+  report  RT-07 DP-9, the fixture at 1.6, KORUPT off: settled -19.7 dBFS RMS (cycles 21 to 120, with the path); free decay -0.004 dB a cycle (40 silent cycles above -150 dBFS); wires' peaks: rings.audio_out 0.371, space.delay_out 0.481, space.reverb_out 0.453, loop.audio_out 0.439
+  pass  RT-07 DP-9, the fixture at 1.6, KORUPT off: no sustained accumulation (trend peak 0.45, RMS 0.47 dB; blocks peak -0.08, RMS -0.37 dB; at most +1)
+  pass  RT-07 DP-9, the fixture at 1.6, KORUPT off: nothing non-finite, the loop's wires below RD12's clamp (largest 0.481)
+  pass  RT-07 DP-9, PANIC mid-play: exact silence at the master and on the loop's wires from 25 ms on, for 2 s; LOOP stopped, its loop kept
+RT-08 live repatching at each audio input (A12: the bounds reported, not yet met)
+  report  RT-08 with a 1 kHz sine: worst step 1.04 x the steady signal's (space.filter_in moved (R) at 72 ms), worst envelope +1.09 dB (space.delay_in plugged (L) at 65 ms); 0 of 72 changes' sides above 1.1 x, 4 above +0.5 dB
+  pass  RT-08 guard with a 1 kHz sine: no change's step above 1.1 x the steady signal's (0 sides)
+  pass  RT-08 with a 1 kHz sine: 36 changes at 12 audio inputs, nothing non-finite
+  pass  RT-08 control with a 1 kHz sine: at each input a change alters the output
+  report  RT-08 with the radio fixture: worst step 1.11 x the steady signal's (resonator.audio_in pulled (L) at 72 ms), worst envelope +0.95 dB (resonator.audio_in moved (R) at 63 ms); 2 of 72 changes' sides above 1.1 x, 4 above +0.5 dB
+  pass  RT-08 with the radio fixture: 36 changes at 12 audio inputs, nothing non-finite
+  pass  RT-08 control with the radio fixture: at each input a change alters the output
+RT-08 as amended (A16, A29): switching, gain, accumulation and protection
+  pass  RT-08b's control at its measurement point (A36), development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, KORUPT on: the mix 1 dB higher from the handover, at the plug into each of 7 inputs, flagged in every one (7; measured 1.00 to 1.00 dB above the replay)
+  pass  RT-08b's end-to-end control (A36), development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, KORUPT on: ROOM's delay alone in the mix, its output 1 dB higher from the handover, in the transition only, flagged and measured as predicted (1.000 dB above the replay; predicted 1.000, within 0.05)
+  report  RT-08a development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, KORUPT on: worst step 1.045 x (space.delay_in pulled at the mix (L)); 52 vacuous (no instant switch above 1.1 x there): resonator.audio_in plugged at the input (L); resonator.audio_in plugged at the input (R); resonator.audio_in pulled at the input (L); resonator.audio_in pulled at the input (R); resonator.audio_in pulled at the mix (L); loop.audio_in plugged at the input (L); loop.audio_in plugged at the input (R); loop.audio_in plugged at the mix (L); loop.audio_in plugged at the mix (R); loop.audio_in pulled at the input (L); loop.audio_in pulled at the input (R); loop.audio_in pulled at the mix (L); loop.audio_in pulled at the mix (R); loop.audio_in moved at the mix (L); loop.audio_in moved at the mix (R); korupt.audio_in plugged at the mix (R); korupt.audio_in pulled at the mix (L); korupt.audio_in moved at the mix (L); korupt.audio_in moved at the mix (R); dissolve.audio_in plugged at the mix (L); dissolve.audio_in plugged at the mix (R); dissolve.audio_in pulled at the mix (L); dissolve.audio_in pulled at the mix (R); dissolve.audio_in moved at the mix (L); dissolve.audio_in moved at the mix (R); rings.audio_in plugged at the mix (L); rings.audio_in plugged at the mix (R); rings.audio_in pulled at the input (L); rings.audio_in pulled at the input (R); rings.audio_in pulled at the mix (L); rings.audio_in pulled at the mix (R); rings.audio_in moved at the mix (L); rings.audio_in moved at the mix (R); space.filter_in pulled at the mix (L); space.filter_in pulled at the mix (R); space.filter_in moved at the mix (L); space.filter_in moved at the mix (R); space.delay_in moved at the mix (L); space.delay_in moved at the mix (R); space.reverb_in plugged at the input (L); space.reverb_in moved at the mix (L); space.reverb_in moved at the mix (R); mixer.in_1 plugged at the mix (L); mixer.in_1 plugged at the mix (R); mixer.in_1 pulled at the mix (L); mixer.in_1 pulled at the mix (R); mixer.in_2 plugged at the input (L); mixer.in_2 plugged at the input (R); mixer.in_3 plugged at the input (L); mixer.in_3 plugged at the input (R); mixer.in_4 plugged at the input (L); mixer.in_4 plugged at the input (R)
+  FAIL  RT-08a switching, development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, KORUPT on: 84 measures (inputs and the mixer's paths against the plans' renders, the modules' paths against the replay), 0 above 1.1 x (resonator.audio_in plugged: its replay differs before the handover; space.filter_in plugged: its replay differs before the handover; space.delay_in plugged: its replay differs before the handover; space.reverb_in plugged: its replay differs before the handover)
+  pass  RT-08 development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, KORUPT on: nothing non-finite
+  report  RT-08 development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, KORUPT on: 24 of 29 replays equal the transition at the mix throughout (the change touched nothing but what its input reads); the others: resonator.audio_in pulled; resonator.audio_in moved; space.filter_in pulled; space.delay_in pulled; space.reverb_in pulled
+  report  RT-08b development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, KORUPT on: the envelope at the mix over the larger of the plans' renders, at most +0.51 dB (resonator.audio_in moved (R))
+  FAIL  RT-08b gain, development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, KORUPT on: 58 envelopes at the mix over 1 s within +0.5 dB of the replay's (every input but mixer.in_1, reported) (worst 3.775 dB, space.delay_in pulled (R))
+  pass  RT-08b's control at its measurement point (A36), development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, KORUPT off: the mix 1 dB higher from the handover, at the plug into each of 7 inputs, flagged in every one (7; measured 1.00 to 1.00 dB above the replay)
+  pass  RT-08b's end-to-end control (A36), development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, KORUPT off: ROOM's delay alone in the mix, its output 1 dB higher from the handover, in the transition only, flagged and measured as predicted (1.000 dB above the replay; predicted 1.000, within 0.05)
+  report  RT-08a development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, KORUPT off: worst step 1.000 x (resonator.audio_in pulled at the mix (R)); 27 vacuous (no instant switch above 1.1 x there): resonator.audio_in moved at the input (L); resonator.audio_in moved at the input (R); resonator.audio_in moved at the mix (L); resonator.audio_in moved at the mix (R); loop.audio_in plugged at the input (L); loop.audio_in plugged at the input (R); loop.audio_in plugged at the mix (L); loop.audio_in plugged at the mix (R); loop.audio_in pulled at the input (L); loop.audio_in pulled at the input (R); loop.audio_in pulled at the mix (L); loop.audio_in pulled at the mix (R); loop.audio_in moved at the mix (L); loop.audio_in moved at the mix (R); dissolve.audio_in plugged at the mix (L); dissolve.audio_in plugged at the mix (R); dissolve.audio_in pulled at the mix (L); dissolve.audio_in pulled at the mix (R); dissolve.audio_in moved at the mix (L); dissolve.audio_in moved at the mix (R); mixer.in_1 plugged at the mix (L); mixer.in_2 plugged at the input (L); mixer.in_2 plugged at the input (R); mixer.in_3 plugged at the input (L); mixer.in_3 plugged at the input (R); mixer.in_4 plugged at the input (L); mixer.in_4 plugged at the input (R)
+  FAIL  RT-08a switching, development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, KORUPT off: 109 measures (inputs and the mixer's paths against the plans' renders, the modules' paths against the replay), 0 above 1.1 x (resonator.audio_in plugged: its replay differs before the handover; space.filter_in plugged: its replay differs before the handover; space.delay_in plugged: its replay differs before the handover; space.reverb_in plugged: its replay differs before the handover)
+  pass  RT-08 development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, KORUPT off: nothing non-finite
+  report  RT-08 development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, KORUPT off: 24 of 29 replays equal the transition at the mix throughout (the change touched nothing but what its input reads); the others: resonator.audio_in pulled; resonator.audio_in moved; space.filter_in pulled; space.delay_in pulled; space.reverb_in pulled
+  report  RT-08b development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, KORUPT off: the envelope at the mix over the larger of the plans' renders, at most +1.02 dB (resonator.audio_in pulled (R))
+  FAIL  RT-08b gain, development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, KORUPT off: 58 envelopes at the mix over 1 s within +0.5 dB of the replay's (every input but mixer.in_1, reported) (worst 13.752 dB, space.filter_in pulled (R))
+  pass  RT-08c development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks: the positive control, KORUPT on, each change leaving every channel's LEVEL higher (+1.9 dB over the 255 cycles), is seen by both statistics, peak and RMS (trend over the 256 cycles peak 1.92, RMS 1.91 dB; the last 128 over the first 128, peak 0.96, RMS 0.96 dB; each above +0.5)
+  report  RT-08c development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, KORUPT on: each cycle at the mix, dB from the first's: peak 0.00 -0.81 -1.04 0.11 -0.70 -1.17 -0.49 -0.18 0.14 -0.09 -0.90 -0.55 -0.38 -0.31 0.19 -0.54 -0.02 -0.36 -0.29 -0.86 -0.48 -0.26 0.20 -0.05 -0.76 0.49 0.34 -0.01 -0.05 -0.98 0.09 -0.66 0.20 -0.30 -0.90 0.05 -0.62 -0.05 0.30 -1.08 -0.10 -0.82 -0.41 -0.09 -0.87 -0.01 -0.69 -1.05 -0.29 -0.47 -0.07 -0.67 -1.28 0.35 -0.21 -0.79 -0.43 -0.87 -0.14 0.14 -0.84 0.12 -0.38 -0.31 -0.29 -0.36 0.51 -0.08 0.15 -0.82 0.63 0.34 -0.16 -0.05 -0.54 0.20 -0.92 -0.31 -0.25 -0.71 0.03 -0.46 -0.05 -0.27 -0.69 -0.51 -0.42 -0.05 0.02 -0.81 0.44 -1.09 -0.86 -0.18 -0.35 -0.11 -0.40 -1.19 -0.00 -0.68 -0.73 -0.42 -0.73 -0.10 0.04 -0.60 -0.12 -0.64 -0.53 -0.01 -0.47 0.08 -0.18 0.02 -0.98 0.09 0.34 0.26 -0.05 -1.04 0.13 0.34 -0.16 -0.57 -1.01 0.19 -0.91 0.14 -0.45 -0.79 -0.44 -0.42 -0.05 0.32 -0.49 0.29 -0.63 -0.54 0.31 -0.58 0.16 -0.86 -0.56 -0.01 -0.69 -0.94 -0.49 -0.49 0.33 -0.10 -0.54 -0.25 -0.50 -0.50 -0.41 -0.31 0.28 0.36 -0.19 -0.63 -0.05 0.34 0.25 -0.05 -0.64 -0.08 0.34 -0.16 -0.37 -0.90 0.07 -0.89 -0.02 -0.72 -0.94 -0.43 -0.34 -0.05 0.23 -0.78 0.12 -0.73 -1.22 0.04 -0.54 -0.05 -0.47 -1.22 0.51 -0.49 -0.40 -0.41 -0.63 0.09 0.01 -0.86 -0.49 -0.49 -0.13 0.21 -0.56 -0.25 -0.32 0.03 -0.65 -0.48 0.20 0.16 -0.05 -0.64 0.12 0.34 -0.49 -0.64 -0.90 0.12 -0.52 0.04 0.30 -1.04 -0.07 -0.77 -0.05 -0.10 -0.65 -0.17 -0.73 -0.41 -0.06 -0.79 -0.05 -0.99 -0.38 0.38 -0.54 -0.95 -0.58 -0.58 0.40 0.17 -0.81 -0.41 -0.66 -0.34 0.36 -0.81 -0.00 -0.69 -0.42 -0.61 -0.15 -0.02 -0.15 -0.05 -0.85 -0.22; RMS 0.00 -0.16 -0.42 0.08 -0.07 -0.16 -0.01 -0.38 0.06 -0.06 -0.18 0.05 -0.29 0.04 -0.01 -0.13 0.14 -0.24 0.08 -0.06 -0.12 0.07 -0.18 0.09 -0.02 -0.08 0.03 -0.12 -0.04 0.01 -0.12 0.02 -0.24 0.02 0.02 -0.07 -0.08 -0.29 -0.02 -0.08 -0.09 -0.12 -0.44 0.07 -0.12 0.01 -0.16 -0.37 0.09 -0.05 -0.08 -0.07 -0.38 0.08 -0.08 -0.16 0.05 -0.34 -0.00 0.02 -0.14 0.12 -0.20 0.05 -0.04 -0.13 0.09 -0.16 0.07 -0.02 -0.03 0.01 -0.14 0.00 0.01 -0.11 0.00 -0.22 0.00 0.01 -0.08 -0.07 -0.29 -0.03 -0.02 -0.11 -0.14 -0.40 0.12 -0.08 -0.02 -0.19 -0.40 0.07 -0.10 -0.06 -0.08 -0.40 0.09 -0.08 -0.19 0.04 -0.38 0.05 0.01 -0.24 0.05 -0.24 0.03 -0.00 -0.14 0.12 -0.18 0.03 -0.04 -0.06 0.08 -0.13 0.02 -0.05 -0.07 0.02 -0.18 -0.01 0.01 -0.14 -0.06 -0.23 -0.02 0.00 -0.11 -0.14 -0.34 -0.00 -0.05 -0.06 -0.18 -0.40 0.09 -0.09 -0.02 -0.13 -0.39 0.10 -0.10 -0.14 0.06 -0.38 0.08 -0.00 -0.21 0.08 -0.23 0.05 -0.02 -0.08 0.10 -0.15 0.10 -0.06 -0.07 0.09 -0.11 0.02 -0.02 -0.09 0.00 -0.18 0.01 0.01 -0.16 -0.01 -0.19 -0.04 -0.01 -0.10 -0.12 -0.36 0.03 -0.07 -0.02 -0.15 -0.44 0.09 -0.11 0.00 -0.16 -0.38 0.10 -0.06 -0.15 0.00 -0.40 0.01 -0.07 -0.18 0.06 -0.27 -0.01 0.02 -0.17 0.14 -0.21 0.08 -0.06 -0.10 0.11 -0.11 0.08 0.01 -0.04 0.03 -0.11 0.00 0.01 -0.11 0.03 -0.19 -0.01 0.01 -0.07 -0.09 -0.34 0.02 -0.03 -0.10 -0.11 -0.40 0.12 -0.10 0.01 -0.17 -0.43 0.06 -0.07 -0.15 -0.04 -0.44 0.10 -0.07 -0.19 0.04 -0.31 0.06 0.05 -0.13 0.10 -0.17 0.06 -0.05 -0.08 0.10 -0.17 0.09 -0.02 -0.03
+  report  RT-08c development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, KORUPT on: A29's statistics, not judged (A37): trend over the first 20 cycles peak 0.18, RMS 0.11 dB; their last five over their first five, peak 0.07, RMS 0.07 dB
+  pass  RT-08c development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, KORUPT on: 9216 changes, no sustained accumulation at the mix (trend over the 256 cycles peak 0.02, RMS 0.01 dB; the last 128 over the first 128, peak 0.01, RMS 0.00 dB; at most +0.5)
+  pass  RT-08c development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, KORUPT on: the master never above the ceiling, nothing non-finite
+  report  RT-08c development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, KORUPT off: each cycle at the mix, dB from the first's: peak 0.00 0.57 0.14 0.11 -0.95 0.74 0.48 -0.50 -0.29 -1.03 0.95 0.08 -0.05 -0.21 -1.10 0.28 -0.70 -0.05 0.38 -1.36 0.42 -0.74 -0.29 0.57 -1.17 -0.15 -0.71 -0.79 0.77 -1.20 0.03 -0.24 -1.12 0.52 0.31 0.11 -0.02 -0.91 0.18 0.41 -0.82 -0.15 0.61 -0.05 -0.05 0.55 0.57 -0.00 -0.05 -0.68 0.21 0.57 -0.23 -0.29 -1.03 0.60 0.08 -0.05 0.28 -1.18 0.52 -0.78 -0.05 0.72 -1.36 -0.38 -1.03 -0.29 0.43 -1.21 -0.15 -0.54 -0.29 0.62 -1.63 -0.21 -0.36 -0.64 0.43 0.97 -0.01 -0.65 -1.29 -0.23 0.74 -1.60 -0.15 0.39 -0.05 -0.14 0.26 0.57 -0.27 -0.05 0.13 0.49 0.57 -0.45 0.28 -0.91 0.31 0.08 -0.05 -0.29 -0.88 0.73 0.00 -0.05 0.64 -1.36 0.17 -1.32 0.02 0.19 -1.74 -0.15 -0.08 -0.29 0.21 -1.53 0.12 -0.09 -1.69 0.62 0.69 0.08 -0.96 -1.34 0.24 0.78 -1.58 -0.15 0.09 -0.07 0.40 -0.71 0.17 -0.26 -0.05 0.07 0.17 0.57 0.31 0.37 -1.03 0.21 0.08 0.04 -0.29 -0.72 0.41 0.08 -0.05 0.34 -0.69 -0.03 -0.61 0.45 -0.07 -1.36 -0.15 -0.40 -0.29 0.37 -1.44 -0.28 -0.10 -1.99 0.46 0.68 -0.16 -0.36 -1.06 -0.01 0.42 -1.71 -0.15 -0.66 -0.15 0.46 -0.65 -0.15 -0.10 -0.05 -0.13 -0.13 0.57 -0.03 -0.09 -1.03 0.72 0.25 -0.15 -0.29 -0.78 1.06 0.08 -0.05 0.25 -0.77 -0.26 -0.19 0.23 -0.27 -1.36 -0.15 -0.58 -0.29 0.87 -1.52 -0.28 -0.25 -1.71 0.74 -0.12 -0.08 -0.55 -1.30 0.21 0.15 -1.74 0.04 -0.74 0.05 0.52 -1.56 -0.15 0.60 -0.05 -0.07 0.06 0.57 0.20 0.04 -1.05 0.83 0.51 -0.33 -0.29 -1.03 0.92 0.08 -0.05 0.00 -0.99 0.29 -0.62 0.00 0.47 -1.36 0.45 -0.74 -0.29 0.68 -1.25 -0.15; RMS 0.00 0.04 -0.25 0.04 -0.32 0.20 0.04 -0.08 0.12 -0.38 0.27 -0.19 -0.06 0.04 -0.46 0.17 -0.16 -0.32 0.18 -0.52 0.17 -0.42 -0.60 0.23 -0.57 0.07 -0.45 -1.03 0.46 -0.66 -0.18 -0.46 -1.02 0.30 -0.48 -0.21 -0.14 -0.78 0.18 -0.38 -0.32 0.05 -0.40 0.13 -0.15 -0.00 0.04 -0.25 0.04 -0.26 0.06 0.07 -0.13 0.11 -0.37 0.27 -0.17 -0.02 0.04 -0.50 0.15 -0.17 -0.26 0.21 -0.48 0.10 -0.39 -0.54 0.14 -0.57 0.07 -0.46 -0.93 0.44 -0.63 -0.15 -0.47 -1.07 0.27 -0.47 -0.16 -0.21 -0.86 0.25 -0.36 -0.36 0.07 -0.55 0.11 -0.17 -0.09 0.03 -0.28 0.03 -0.24 0.02 0.06 -0.24 0.12 -0.30 0.20 -0.14 -0.05 0.05 -0.50 0.17 -0.16 -0.20 0.19 -0.43 0.16 -0.36 -0.44 0.18 -0.57 0.09 -0.46 -0.86 0.35 -0.52 -0.05 -0.44 -1.10 0.26 -0.58 -0.14 -0.27 -0.89 0.34 -0.34 -0.34 0.06 -0.67 0.12 -0.21 -0.18 0.02 -0.34 0.04 -0.21 0.04 0.06 -0.21 0.06 -0.31 0.19 -0.08 -0.05 0.09 -0.49 0.16 -0.14 -0.16 0.12 -0.37 0.15 -0.28 -0.40 0.14 -0.58 0.11 -0.48 -0.76 0.30 -0.51 -0.02 -0.38 -1.09 0.35 -0.67 -0.16 -0.33 -0.91 0.31 -0.41 -0.35 -0.00 -0.79 0.14 -0.29 -0.24 0.03 -0.37 0.05 -0.19 -0.06 0.04 -0.22 0.03 -0.34 0.22 0.00 -0.07 0.10 -0.43 0.22 -0.19 -0.13 0.06 -0.40 0.15 -0.20 -0.38 0.11 -0.55 0.17 -0.50 -0.67 0.31 -0.55 0.00 -0.40 -1.07 0.41 -0.66 -0.17 -0.42 -0.98 0.29 -0.46 -0.31 -0.10 -0.81 0.15 -0.34 -0.29 0.03 -0.37 0.11 -0.12 -0.06 0.03 -0.25 0.04 -0.32 0.19 0.04 -0.07 0.11 -0.38 0.27 -0.18 -0.06 0.04 -0.45 0.17 -0.15 -0.31 0.19 -0.52 0.16 -0.43 -0.60 0.22 -0.56 0.07
+  report  RT-08c development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, KORUPT off: A29's statistics, not judged (A37): trend over the first 20 cycles peak -0.64, RMS -0.17 dB; their last five over their first five, peak -0.26, RMS -0.03 dB
+  pass  RT-08c development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, KORUPT off: 9216 changes, no sustained accumulation at the mix (trend over the 256 cycles peak -0.07, RMS -0.01 dB; the last 128 over the first 128, peak -0.00, RMS 0.02 dB; at most +0.5)
+  pass  RT-08c development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, KORUPT off: the master never above the ceiling, nothing non-finite
+  pass  RT-08c development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks: PANIC 3 ms into a fade, at its sample, exact silence at the master from 25 ms on, for 1 s
+  pass  MX-03 development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks: MUTE, LEVEL and PAN moved at once on each channel, 48 measures, 0 above 1.1 x (worst 1.000 x, PAN 1 (L)); 0 vacuous by the negative control
+  pass  RT-08b's control at its measurement point (A36), development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 3 ms in (the first's fade-out), KORUPT on: the mix 1 dB higher from the handover, at the plug into each of 7 inputs, flagged in every one (7; measured 1.00 to 1.00 dB above the replay)
+  pass  RT-08b's end-to-end control (A36), development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 3 ms in (the first's fade-out), KORUPT on: ROOM's delay alone in the mix, its output 1 dB higher from the handover, in the transition only, flagged and measured as predicted (1.000 dB above the replay; predicted 1.000, within 0.05)
+  report  RT-08a development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 3 ms in (the first's fade-out), KORUPT on: worst step 1.067 x (space.reverb_in moved at the mix (R)); 50 vacuous (no instant switch above 1.1 x there): resonator.audio_in moved at the input (L); resonator.audio_in moved at the input (R); resonator.audio_in moved at the mix (L); loop.audio_in plugged at the mix (L); loop.audio_in plugged at the mix (R); loop.audio_in pulled at the mix (L); loop.audio_in pulled at the mix (R); loop.audio_in moved at the input (L); loop.audio_in moved at the input (R); loop.audio_in moved at the mix (L); loop.audio_in moved at the mix (R); korupt.audio_in plugged at the mix (L); korupt.audio_in plugged at the mix (R); korupt.audio_in pulled at the mix (L); korupt.audio_in pulled at the mix (R); korupt.audio_in moved at the mix (L); dissolve.audio_in plugged at the mix (L); dissolve.audio_in plugged at the mix (R); dissolve.audio_in pulled at the input (L); dissolve.audio_in pulled at the input (R); dissolve.audio_in pulled at the mix (L); dissolve.audio_in pulled at the mix (R); dissolve.audio_in moved at the mix (L); dissolve.audio_in moved at the mix (R); rings.audio_in plugged at the mix (L); rings.audio_in plugged at the mix (R); rings.audio_in pulled at the input (L); rings.audio_in pulled at the input (R); rings.audio_in pulled at the mix (L); rings.audio_in pulled at the mix (R); rings.audio_in moved at the input (L); rings.audio_in moved at the input (R); rings.audio_in moved at the mix (L); rings.audio_in moved at the mix (R); space.filter_in pulled at the mix (L); space.filter_in pulled at the mix (R); space.filter_in moved at the mix (L); space.filter_in moved at the mix (R); space.delay_in pulled at the mix (L); space.delay_in pulled at the mix (R); space.reverb_in pulled at the mix (L); space.reverb_in pulled at the mix (R); mixer.in_1 moved at the mix (L); mixer.in_1 moved at the mix (R); mixer.in_2 plugged at the input (L); mixer.in_2 plugged at the input (R); mixer.in_3 plugged at the input (L); mixer.in_3 plugged at the input (R); mixer.in_4 plugged at the input (L); mixer.in_4 plugged at the input (R)
+  FAIL  RT-08a switching, development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 3 ms in (the first's fade-out), KORUPT on: 86 measures (inputs and the mixer's paths against the plans' renders, the modules' paths against the replay), 0 above 1.1 x (resonator.audio_in plugged: its replay differs before the handover; space.filter_in plugged: its replay differs before the handover; space.delay_in plugged: its replay differs before the handover; space.reverb_in plugged: its replay differs before the handover)
+  pass  RT-08 development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 3 ms in (the first's fade-out), KORUPT on: nothing non-finite
+  report  RT-08 development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 3 ms in (the first's fade-out), KORUPT on: 24 of 29 replays equal the transition at the mix throughout (the change touched nothing but what its input reads); the others: resonator.audio_in pulled; resonator.audio_in moved; space.filter_in moved; space.delay_in moved; space.reverb_in moved
+  report  RT-08b development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 3 ms in (the first's fade-out), KORUPT on: the envelope at the mix over the larger of the plans' renders, at most +0.81 dB (korupt.audio_in plugged (L))
+  FAIL  RT-08b gain, development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 3 ms in (the first's fade-out), KORUPT on: 58 envelopes at the mix over 1 s within +0.5 dB of the replay's (every input but mixer.in_1, reported) (worst 3.775 dB, space.delay_in moved (R))
+  pass  RT-08b's control at its measurement point (A36), development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 3 ms in (the first's fade-out), KORUPT off: the mix 1 dB higher from the handover, at the plug into each of 7 inputs, flagged in every one (7; measured 1.00 to 1.00 dB above the replay)
+  pass  RT-08b's end-to-end control (A36), development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 3 ms in (the first's fade-out), KORUPT off: ROOM's delay alone in the mix, its output 1 dB higher from the handover, in the transition only, flagged and measured as predicted (1.000 dB above the replay; predicted 1.000, within 0.05)
+  report  RT-08a development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 3 ms in (the first's fade-out), KORUPT off: worst step 1.000 x (resonator.audio_in moved at the mix (R)); 29 vacuous (no instant switch above 1.1 x there): resonator.audio_in plugged at the input (L); resonator.audio_in plugged at the input (R); resonator.audio_in pulled at the input (L); resonator.audio_in pulled at the input (R); resonator.audio_in pulled at the mix (L); resonator.audio_in pulled at the mix (R); loop.audio_in plugged at the mix (L); loop.audio_in plugged at the mix (R); loop.audio_in pulled at the mix (L); loop.audio_in pulled at the mix (R); loop.audio_in moved at the input (L); loop.audio_in moved at the input (R); loop.audio_in moved at the mix (L); loop.audio_in moved at the mix (R); dissolve.audio_in plugged at the mix (L); dissolve.audio_in plugged at the mix (R); dissolve.audio_in pulled at the mix (L); dissolve.audio_in pulled at the mix (R); dissolve.audio_in moved at the mix (L); dissolve.audio_in moved at the mix (R); space.reverb_in plugged at the input (L); mixer.in_1 plugged at the mix (L); mixer.in_1 plugged at the mix (R); mixer.in_2 plugged at the input (L); mixer.in_2 plugged at the input (R); mixer.in_3 plugged at the input (L); mixer.in_3 plugged at the input (R); mixer.in_4 plugged at the input (L); mixer.in_4 plugged at the input (R)
+  FAIL  RT-08a switching, development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 3 ms in (the first's fade-out), KORUPT off: 107 measures (inputs and the mixer's paths against the plans' renders, the modules' paths against the replay), 0 above 1.1 x (resonator.audio_in plugged: its replay differs before the handover; space.filter_in plugged: its replay differs before the handover; space.delay_in plugged: its replay differs before the handover; space.reverb_in plugged: its replay differs before the handover)
+  pass  RT-08 development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 3 ms in (the first's fade-out), KORUPT off: nothing non-finite
+  report  RT-08 development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 3 ms in (the first's fade-out), KORUPT off: 24 of 29 replays equal the transition at the mix throughout (the change touched nothing but what its input reads); the others: resonator.audio_in pulled; resonator.audio_in moved; space.filter_in moved; space.delay_in moved; space.reverb_in moved
+  report  RT-08b development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 3 ms in (the first's fade-out), KORUPT off: the envelope at the mix over the larger of the plans' renders, at most +0.97 dB (resonator.audio_in pulled (L))
+  FAIL  RT-08b gain, development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 3 ms in (the first's fade-out), KORUPT off: 58 envelopes at the mix over 1 s within +0.5 dB of the replay's (every input but mixer.in_1, reported) (worst 13.752 dB, space.filter_in moved (R))
+  pass  MX-03 development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 3 ms in (the first's fade-out): MUTE, LEVEL and PAN moved at once on each channel, 48 measures, 0 above 1.1 x (worst 1.000 x, PAN 1 (L)); 0 vacuous by the negative control
+  pass  RT-08b's control at its measurement point (A36), development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 7.5 ms in (the first's fade-in), KORUPT on: the mix 1 dB higher from the handover, at the plug into each of 7 inputs, flagged in every one (7; measured 1.00 to 1.00 dB above the replay)
+  pass  RT-08b's end-to-end control (A36), development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 7.5 ms in (the first's fade-in), KORUPT on: ROOM's delay alone in the mix, its output 1 dB higher from the handover, in the transition only, flagged and measured as predicted (1.000 dB above the replay; predicted 1.000, within 0.05)
+  report  RT-08a development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 7.5 ms in (the first's fade-in), KORUPT on: worst step 1.055 x (space.delay_in moved at the mix (L)); 55 vacuous (no instant switch above 1.1 x there): resonator.audio_in moved at the input (L); resonator.audio_in moved at the input (R); resonator.audio_in moved at the mix (L); resonator.audio_in moved at the mix (R); loop.audio_in plugged at the mix (L); loop.audio_in plugged at the mix (R); loop.audio_in pulled at the mix (L); loop.audio_in pulled at the mix (R); loop.audio_in moved at the input (L); loop.audio_in moved at the input (R); loop.audio_in moved at the mix (L); loop.audio_in moved at the mix (R); korupt.audio_in plugged at the mix (L); korupt.audio_in plugged at the mix (R); korupt.audio_in pulled at the mix (L); korupt.audio_in pulled at the mix (R); korupt.audio_in moved at the mix (L); dissolve.audio_in plugged at the mix (L); dissolve.audio_in plugged at the mix (R); dissolve.audio_in pulled at the input (L); dissolve.audio_in pulled at the input (R); dissolve.audio_in pulled at the mix (L); dissolve.audio_in pulled at the mix (R); dissolve.audio_in moved at the mix (L); dissolve.audio_in moved at the mix (R); rings.audio_in plugged at the mix (L); rings.audio_in plugged at the mix (R); rings.audio_in pulled at the input (L); rings.audio_in pulled at the input (R); rings.audio_in pulled at the mix (L); rings.audio_in pulled at the mix (R); rings.audio_in moved at the input (L); rings.audio_in moved at the input (R); rings.audio_in moved at the mix (L); rings.audio_in moved at the mix (R); space.filter_in pulled at the mix (L); space.filter_in pulled at the mix (R); space.filter_in moved at the mix (L); space.filter_in moved at the mix (R); space.delay_in pulled at the mix (L); space.delay_in pulled at the mix (R); space.reverb_in pulled at the mix (L); space.reverb_in pulled at the mix (R); mixer.in_1 plugged at the input (L); mixer.in_1 moved at the mix (L); mixer.in_1 moved at the mix (R); mixer.in_2 plugged at the input (L); mixer.in_2 plugged at the input (R); mixer.in_2 plugged at the mix (L); mixer.in_3 plugged at the input (L); mixer.in_3 plugged at the input (R); mixer.in_3 plugged at the mix (L); mixer.in_4 plugged at the input (L); mixer.in_4 plugged at the input (R); mixer.in_4 plugged at the mix (L)
+  FAIL  RT-08a switching, development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 7.5 ms in (the first's fade-in), KORUPT on: 81 measures (inputs and the mixer's paths against the plans' renders, the modules' paths against the replay), 0 above 1.1 x (resonator.audio_in plugged: its replay differs before the handover; space.filter_in plugged: its replay differs before the handover; space.delay_in plugged: its replay differs before the handover; space.reverb_in plugged: its replay differs before the handover)
+  pass  RT-08 development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 7.5 ms in (the first's fade-in), KORUPT on: nothing non-finite
+  report  RT-08 development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 7.5 ms in (the first's fade-in), KORUPT on: 21 of 29 replays equal the transition at the mix throughout (the change touched nothing but what its input reads); the others: resonator.audio_in pulled; resonator.audio_in moved; space.filter_in pulled; space.filter_in moved; space.delay_in pulled; space.delay_in moved; space.reverb_in pulled; space.reverb_in moved
+  report  RT-08b development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 7.5 ms in (the first's fade-in), KORUPT on: the envelope at the mix over the larger of the plans' renders, at most +0.59 dB (korupt.audio_in plugged (L))
+  FAIL  RT-08b gain, development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 7.5 ms in (the first's fade-in), KORUPT on: 58 envelopes at the mix over 1 s within +0.5 dB of the replay's (every input but mixer.in_1, reported) (worst 3.784 dB, space.delay_in moved (R))
+  pass  RT-08b's control at its measurement point (A36), development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 7.5 ms in (the first's fade-in), KORUPT off: the mix 1 dB higher from the handover, at the plug into each of 7 inputs, flagged in every one (7; measured 1.00 to 1.00 dB above the replay)
+  pass  RT-08b's end-to-end control (A36), development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 7.5 ms in (the first's fade-in), KORUPT off: ROOM's delay alone in the mix, its output 1 dB higher from the handover, in the transition only, flagged and measured as predicted (1.000 dB above the replay; predicted 1.000, within 0.05)
+  report  RT-08a development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 7.5 ms in (the first's fade-in), KORUPT off: worst step 1.000 x (resonator.audio_in moved at the mix (R)); 29 vacuous (no instant switch above 1.1 x there): resonator.audio_in plugged at the input (L); resonator.audio_in plugged at the input (R); resonator.audio_in pulled at the input (L); resonator.audio_in pulled at the input (R); resonator.audio_in pulled at the mix (L); resonator.audio_in pulled at the mix (R); loop.audio_in plugged at the mix (L); loop.audio_in plugged at the mix (R); loop.audio_in pulled at the mix (L); loop.audio_in pulled at the mix (R); loop.audio_in moved at the input (L); loop.audio_in moved at the input (R); loop.audio_in moved at the mix (L); loop.audio_in moved at the mix (R); dissolve.audio_in plugged at the mix (L); dissolve.audio_in plugged at the mix (R); dissolve.audio_in pulled at the mix (L); dissolve.audio_in pulled at the mix (R); dissolve.audio_in moved at the mix (L); dissolve.audio_in moved at the mix (R); rings.audio_in pulled at the mix (R); space.reverb_in plugged at the input (L); mixer.in_1 plugged at the mix (L); mixer.in_2 plugged at the input (L); mixer.in_2 plugged at the input (R); mixer.in_3 plugged at the input (L); mixer.in_3 plugged at the input (R); mixer.in_4 plugged at the input (L); mixer.in_4 plugged at the input (R)
+  FAIL  RT-08a switching, development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 7.5 ms in (the first's fade-in), KORUPT off: 107 measures (inputs and the mixer's paths against the plans' renders, the modules' paths against the replay), 0 above 1.1 x (resonator.audio_in plugged: its replay differs before the handover; space.filter_in plugged: its replay differs before the handover; space.delay_in plugged: its replay differs before the handover; space.reverb_in plugged: its replay differs before the handover)
+  pass  RT-08 development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 7.5 ms in (the first's fade-in), KORUPT off: nothing non-finite
+  report  RT-08 development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 7.5 ms in (the first's fade-in), KORUPT off: 21 of 29 replays equal the transition at the mix throughout (the change touched nothing but what its input reads); the others: resonator.audio_in pulled; resonator.audio_in moved; space.filter_in pulled; space.filter_in moved; space.delay_in pulled; space.delay_in moved; space.reverb_in pulled; space.reverb_in moved
+  report  RT-08b development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 7.5 ms in (the first's fade-in), KORUPT off: the envelope at the mix over the larger of the plans' renders, at most +1.13 dB (resonator.audio_in pulled (L))
+  FAIL  RT-08b gain, development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 7.5 ms in (the first's fade-in), KORUPT off: 58 envelopes at the mix over 1 s within +0.5 dB of the replay's (every input but mixer.in_1, reported) (worst 12.364 dB, space.filter_in moved (R))
+  pass  MX-03 development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 7.5 ms in (the first's fade-in): MUTE, LEVEL and PAN moved at once on each channel, 48 measures, 0 above 1.1 x (worst 1.000 x, PAN 1 (L)); 0 vacuous by the negative control
+422 checks, 31 failed
