@@ -631,7 +631,8 @@ private:
     P2's sockets in one row each, labels on two lines: a prototype until the patch field is enlarged (docs/p2/ROUTING.md, section 10) */
 struct PatchBay final : juce::Component, juce::SettableTooltipClient
 {
-    Graph graph = Graph::defaultPatch();
+    Graph graph = legacyDefault();
+    Mask normalsOff = 0;                           // its old normals' gestures, until the patch field (Stage 2, step 2c): Legacy
     int selected = -1;                             // input port of the selected cable (an input has at most one), or -1
     bool roomNeutral = false;                      // the plug-ins: MIC (the microphone) is not there, so its sockets are shown dimmed and named so
     std::function<void()> onChange, onSelect;
@@ -671,6 +672,16 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
         const float reach = std::min (22.0f, 0.5f * (float) getWidth() / (float) kNumInputs);
         for (int i = 0; i < kNumPorts; ++i) if (socket (i).getDistanceFrom (p) < reach) return i;
         return -1;
+    }
+    Legacy legacy() const noexcept { return { graph, normalsOff }; }
+    bool normalConnected (int input) const noexcept { return legacy().normalConnected (input); }
+    /** An input's old normal, connected or disconnected by its gesture: only an input that had one (Migrate.h) */
+    bool setNormal (int input, bool connected) noexcept
+    {
+        if (! hadNormal (input)) return false;
+        const Mask bit = maskBit (input - kFirstInput);
+        normalsOff = connected ? normalsOff & ~bit : normalsOff | bit;
+        return true;
     }
     /** The output a normal comes from where it is a socket (A42, S3), or -1 */
     static int normalSocket (int input) noexcept
@@ -783,9 +794,9 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
         }
         for (int in = kFirstInput; in < kNumPorts; ++in)      // normals: dashed or a dot while active, crossed while disconnected
         {
-            if (! normalled (in)) continue;
+            if (! hadNormal (in)) continue;
             const auto mark = socket (in).translated (0.0f, -0.5f * kRing - 9.0f);
-            if (! graph.normalConnected (in))
+            if (! normalConnected (in))
             {
                 const auto box = juce::Rectangle<float> (8.0f, 8.0f).withCentre (mark);
                 g.setColour (kText.withAlpha (0.9f));
@@ -815,7 +826,8 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
             const juce::String text = juce::String ("IN THE VOICE:  LOOP ") + (in.loopVoice.load() != 0 ? "in" : "out")
                                     + "   KORUPT " + (in.koruptVoice.load() != 0 ? "in" : "out") + (in.koruptOn.load() == 1 ? ", on" : ", bypassed")
                                     + "   ROOM " + (in.spaceOn.load() == 1 ? "on" : "off")
-                                    + "   DISSOLVE " + dissolveNames[choiceOr (0, in.dissolve.load(), kNumDissolves)];
+                                    + "   DISSOLVE " + dissolveNames[choiceOr (0, in.dissolve.load(), kNumDissolves)]
+                                    + (in.dropped.load() > 0 ? "   (" + juce::String (in.dropped.load()) + " cables not kept)" : juce::String());
             g.setColour (kText.withAlpha (0.6f));
             g.setFont (10.0f);
             g.drawText (text, juce::Rectangle<float> ((float) getWidth() - 20.0f, 12.0f).withPosition (10.0f, 70.0f), juce::Justification::left, true);
@@ -837,14 +849,14 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
         if (port < 0) return select (cableAt (e.position));                    // a cable, or empty space (deselects)
         if (port < kFirstInput) { dragFrom = port; dragDepth = 1.0f; }
         else if (graph.cableInto (port) >= 0) pendingInput = port;             // decided on release: click selects, drag picks up
-        else if (normalSocket (port) >= 0 && graph.normalConnected (port)) pendingNormal = port;      // its dashed normal, picked up by a drag
+        else if (normalSocket (port) >= 0 && normalConnected (port)) pendingNormal = port;      // its dashed normal, picked up by a drag
         repaint();
     }
     void mouseDoubleClick (const juce::MouseEvent& e) override      // an input's normal, disconnected or connected again
     {
         const int port = socketAt (e.position);
-        if (port < kFirstInput || ! graph.setNormal (port, ! graph.normalConnected (port))) return;
-        if (onMessage) onMessage (juce::String (graph.normalConnected (port) ? "Normal connected: " : "Normal disconnected: ") + ports[port].id);
+        if (port < kFirstInput || ! setNormal (port, ! normalConnected (port))) return;
+        if (onMessage) onMessage (juce::String (normalConnected (port) ? "Normal connected: " : "Normal disconnected: ") + ports[port].id);
         changed();
         repaint();
     }
@@ -854,7 +866,7 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
         {
             normalFrom = pendingNormal;
             pendingNormal = -1;
-            graph.setNormal (normalFrom, false);
+            setNormal (normalFrom, false);
             dragFrom = normalSocket (normalFrom);
             dragDepth = 1.0f;
             changed();
@@ -880,7 +892,7 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
         if (dragFrom < 0) return;
         if (fromNormal >= 0 && socketAt (e.position) == fromNormal)       // the normal put back where it was
         {
-            graph.setNormal (fromNormal, true);
+            setNormal (fromNormal, true);
             changed();
             dragFrom = hover = -1;
             return repaint();

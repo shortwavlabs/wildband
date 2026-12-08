@@ -312,6 +312,14 @@ public:
         for (int i = 0; i < count; ++i) n += conns[i].to == input;
         return n;
     }
+    /** The same cables in the same order, depths bit for bit (a shell's change test: Instrument) */
+    bool operator== (const Graph& o) const noexcept
+    {
+        if (count != o.count) return false;
+        for (int i = 0; i < count; ++i)
+            if (conns[i].from != o.conns[i].from || conns[i].to != o.conns[i].to || std::bit_cast<uint32_t> (conns[i].depth) != std::bit_cast<uint32_t> (o.conns[i].depth)) return false;
+        return true;
+    }
 
 private:
     Connection conns[kMaxConnections];

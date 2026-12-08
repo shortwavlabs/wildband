@@ -253,7 +253,7 @@ public:
                 default:                 return 0.0f;
             }
         };
-        patch.onChange = [this] { instrument.plans.publish (RoutingPlan::fromGraph (patch.graph)); settingsDirty = true; };
+        patch.onChange = [this] { instrument.cables.publish (patch.legacy()); settingsDirty = true; };
         patch.onSelect = [this] { showDepthFor (patch.selected); };
 
         depth.setSliderStyle (juce::Slider::LinearHorizontal);
@@ -879,7 +879,11 @@ private:
         instrument.drift = choiceOr (0, p.getIntValue ("driftMode", 0), kNumModes);
         instrument.params[kLevel] = juce::jmin (instrument.params[kLevel].load(), paramDefaults[kLevel]);   // never start loud
         // "cables" stays in P0's format so both builds can share one settings file; depths live under their own key
-        if (p.containsKey ("cables")) patch.graph = loadPatch (p.getValue ("cables").toStdString(), p.getValue ("cableDepths").toStdString());
+        if (p.containsKey ("cables"))      // and its disconnected normals, `off|` (A42), which Migrate.h reads
+        {
+            patch.graph = loadPatch (p.getValue ("cables").toStdString(), p.getValue ("cableDepths").toStdString());
+            patch.normalsOff = legacyNormalsOff (p.getValue ("cables").toStdString());
+        }
         wanted = tuned = dial (instrument.params[kTune].load(), kNumStations).station;
         receiver.select (stations[(size_t) tuned].url);          // selected, not connected: RECEIVE is off at start-up whatever is saved (SR-02)
         urlEditor.setText (stations[(size_t) tuned].url, false);
@@ -953,8 +957,8 @@ private:
         p.setValue ("dissolve", instrument.dissolve.load());
         p.setValue ("feedbackMode", instrument.decay.load());
         p.setValue ("driftMode", instrument.drift.load());
-        p.setValue ("cables", juce::String (savePatch (patch.graph)));
-        p.setValue ("cableDepths", juce::String (savePatch (patch.graph, true)));
+        p.setValue ("cables", juce::String (saveLegacy (patch.graph, patch.normalsOff)));
+        p.setValue ("cableDepths", juce::String (saveLegacy (patch.graph, patch.normalsOff, true)));
         if (auto xml = devices.createStateXml()) p.setValue ("audio", xml.get());
         p.saveIfNeeded();
         settingsDirty = false;
@@ -1056,15 +1060,15 @@ private:
             measureLoopPresses = 0;
             // RT-13: DP-8 (tests/fixtures/patches/DP-8.patch: the radio into KORUPT, DISSOLVE, ROOM and LOOP, each into the
             // mixer, channel 1 on), or the patch as set
-            Graph g = patch.graph;
+            Legacy g = patch.legacy();
             if (step.dp8)
             {
-                g = Graph::defaultPatch();
+                g = { legacyDefault() };
                 const Graph cables = loadPatch ("radio.audio_out|korupt.audio_in;radio.audio_out|dissolve.audio_in;radio.audio_out|space.filter_in;radio.audio_out|loop.audio_in;"
                                                 "korupt.mixed_out|mixer.in_2;dissolve.audio_out|mixer.in_3;loop.audio_out|mixer.in_4;space.reverb_out|mixer.in_4");
-                for (int i = 0; i < cables.size(); ++i) g.connect (cables[i].from, cables[i].to);
+                for (int i = 0; i < cables.size(); ++i) g.cables.connect (cables[i].from, cables[i].to);
             }
-            instrument.plans.publish (RoutingPlan::fromGraph (g));
+            instrument.cables.publish (g);
             for (int i = 0; i < kNumMixerParams; ++i) instrument.mixer[(size_t) i] = mixerParamDefaults[i];
         }
         devices.setAudioDeviceSetup (setup, true);

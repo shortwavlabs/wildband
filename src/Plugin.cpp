@@ -127,14 +127,19 @@ public:
     /** The station the receiver holds a connection to, or -1 (RECEIVE off, or the host not playing). */
     int tunedStation() const { const juce::ScopedLock sl (receiverLock); return connected ? tuned : -1; }
     juce::AudioParameterFloat& parameter (int i) { return *hostParams[(size_t) i]; }
-    /** The patch the engine plays: a copy. */
-    Graph patch() const { const juce::ScopedLock sl (patchLock); return graph; }
-    /** The editor's patch bay: the engine plays `g` from its next block, and the host is told there is something to save. */
-    void setPatch (const Graph& g)
+    /** The patch the engine plays: a copy of its cables. Until the patch field (Stage 2, step 2c) the patch also holds its old
+        normals' gestures (Migrate.h, Legacy), which the engine reads with the settings as the explicit patch they mean. */
+    Graph patch() const { const juce::ScopedLock sl (patchLock); return held.cables; }
+    Legacy legacyPatch() const { const juce::ScopedLock sl (patchLock); return held; }
+    bool normalConnected (int input) const { return legacyPatch().normalConnected (input); }
+    /** The editor's patch bay: the engine plays `p` from its next block, and the host is told there is something to save. */
+    void setPatch (const Legacy& p)
     {
-        applyPatch (g);
+        applyPatch (p);
         updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true));
     }
+    /** A graph alone: every old normal connected, as a graph meant before Stage 2 (the tools' setups) */
+    void setPatch (const Graph& g) { setPatch (Legacy { g }); }
     /** These change whenever the patch, or the MIDI map, is replaced by an edit or a restore: the editor follows them. */
     int patchVersion() const noexcept { return patchEdits.load(); }
     int midiMapVersion() const noexcept { return mapEdits.load(); }
@@ -273,7 +278,7 @@ public:
         xml.setAttribute ("receiveCc", m.cc);
         xml.setAttribute ("receiveNote", m.note);
         // optional attributes of version 3 (docs/p1/PLUGIN-UI.md): an older build ignores them
-        xml.setAttribute ("patch", juce::String (savePatch (patch(), true)));
+        xml.setAttribute ("patch", juce::String ([this] { const auto p = legacyPatch(); return saveLegacy (p.cables, p.normalsOff, true); }()));
         // the MIDI map by name (docs/p1/MIDI-TARGETS.md): midiTargets for this build and later ones; midiMap in format 1
         // for older builds, with only the targets format 1 can name, so that none of them is ever read as another
         if (const auto map = midiTargetsText(); map.isNotEmpty()) xml.setAttribute ("midiTargets", map);
@@ -354,7 +359,8 @@ public:
             hostMixer[(size_t) i]->setValueNotifyingHost (v);
         }
         // a state without them (saved before they existed) is the instrument as it was: the default patch, no MIDI map
-        applyPatch (xml->hasAttribute ("patch") ? loadPatch (xml->getStringAttribute ("patch").toStdString()) : Graph::defaultPatch());
+        if (const auto text = xml->getStringAttribute ("patch").toStdString(); xml->hasAttribute ("patch")) applyPatch ({ loadPatch (text), legacyNormalsOff (text) });
+        else applyPatch ({ legacyDefault() });
         if (xml->hasAttribute ("midiTargets")) restoreMidiMap (xml->getStringAttribute ("midiTargets"), true);
         else restoreMidiMap (xml->getStringAttribute ("midiMap"), false);
     }
@@ -391,11 +397,11 @@ public:
     Instrument instrument;      // public for the headless check
 
 private:
-    void applyPatch (const Graph& g)
+    void applyPatch (const Legacy& p)
     {
-        const juce::ScopedLock sl (patchLock);       // one writer at a time for the plan's mailbox (the editor, a host's restore)
-        graph = g;
-        instrument.plans.publish (RoutingPlan::fromGraph (graph));
+        const juce::ScopedLock sl (patchLock);       // one writer at a time for the patch's mailbox (the editor, a host's restore)
+        held = { p.cables, p.normalsOff };           // the four settings are the instrument's atomics
+        instrument.cables.publish (held);
         ++patchEdits;
     }
     // ---- saved MIDI targets (docs/p1/MIDI-TARGETS.md). A target is saved by its name, never by its position (MT-1).
@@ -613,7 +619,7 @@ private:
 
     // the patch: edited by the editor (message thread), replaced by a restore (any host thread), played by the engine
     juce::CriticalSection patchLock;                    // never taken by the audio thread
-    Graph graph = Graph::defaultPatch();                // under patchLock; the instrument starts with the same plan
+    Legacy held { legacyDefault() };                    // under patchLock; the instrument starts with the same patch
     std::atomic<int> patchEdits { 0 }, mapEdits { 0 };
 
     std::array<juce::AudioParameterFloat*, kNumParams> hostParams {};
@@ -788,6 +794,7 @@ public:
         patch.roomNeutral = true;
         patch.instrument = &owner.instrument;
         patch.graph = owner.patch();
+        patch.normalsOff = owner.legacyPatch().normalsOff;
         patchSeen = owner.patchVersion();
         mapSeen = owner.midiMapVersion();
         patch.valueOf = [this] (int port)
@@ -802,7 +809,7 @@ public:
                 default:                return 0.0f;    // ROOM: nothing in the plug-in
             }
         };
-        patch.onChange = [this] { owner.setPatch (patch.graph); patchSeen = owner.patchVersion(); };
+        patch.onChange = [this] { owner.setPatch (patch.legacy()); patchSeen = owner.patchVersion(); };
         patch.onSelect = [this] { showDepthFor (patch.selected); };
         patch.onMessage = [this] (const juce::String& m) { flash (m); };
 
@@ -1028,6 +1035,7 @@ private:
         {
             patchSeen = v;
             patch.graph = owner.patch();
+            patch.normalsOff = owner.legacyPatch().normalsOff;
             patch.select (-1);
             showDepthFor (-1);
         }

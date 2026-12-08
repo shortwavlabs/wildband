@@ -52,13 +52,17 @@ public:
         for (int i = 0; i < kNumMixerParams; ++i) mixer[(size_t) i] = mixerParamDefaults[i];
         for (auto& c : ccMap) c = -1;      // no controller is mapped until MIDI LEARN maps one: no guessed defaults
         for (auto& n : noteMap) n = -1;
-        plans.publish (RoutingPlan::fromGraph (Graph::defaultPatch()));
+        cables.publish ({ legacyDefault() });
     }
 
     // ---- shared state
     std::array<std::atomic<float>, kNumParams> params;
     std::atomic<int> mode { 0 };
-    PlanMailbox plans;                                      // written by the patch bay (message thread), read by the callback
+    // The patch bay's cables and its old normals' gestures, written by the message thread and read by the callback. Until the
+    // patch field (Stage 2, step 2c) the shells hold an older patch: these, DISSOLVE's place, ROOM's switch and the two IN
+    // VOICE switches below. The engine plays the explicit patch they mean (Migrate.h), derived in the callback on a change
+    Mailbox<Legacy> cables;
+    std::atomic<int> dropped { 0 };                         // cables that derivation could not keep (Migrate.h): reported, never silent
     std::atomic<int> model { 0 };                           // the resonator's model, Controls::model
     std::atomic<int> dissolve { Controls::kPlayedDissolve }, decay { 0 }, drift { 0 };      // selectable in every shell: see Controls
     std::atomic<bool> roomEnabled { false }, panic { false }, clear { false }, stallOnce { false };   // roomEnabled: the microphone (MIC). stallOnce: --measure positive control only
@@ -179,24 +183,34 @@ public:
         c.request = radio.request();
         c.strikeResponse = Controls::kPlayedStrikeResponse;
         c.model = model.load (std::memory_order_relaxed);
-        c.dissolve = dissolve.load (std::memory_order_relaxed);
         c.stereo = Controls::kPlayedStereo;
         c.strum = Controls::kPlayedStrum;
         c.decay = decay.load (std::memory_order_relaxed);
         c.drift = drift.load (std::memory_order_relaxed);
-        c.space = spaceOn.load (std::memory_order_relaxed);
         for (int i = 0; i < kNumSpaceParams; ++i) c.sp[(size_t) i] = space[(size_t) i].load (std::memory_order_relaxed);
         c.spaceClear = spaceClear.load (std::memory_order_relaxed);
         c.korupt = koruptOn.load (std::memory_order_relaxed);
-        c.loopVoice = loopVoice.load (std::memory_order_relaxed) == 0 ? 0 : 1;
-        c.koruptVoice = koruptVoice.load (std::memory_order_relaxed) == 0 ? 0 : 1;
         for (int i = 0; i < kNumMixerParams; ++i) c.mx[(size_t) i] = mixer[(size_t) i].load (std::memory_order_relaxed);
         for (int i = 0; i < kNumKoruptParams; ++i) c.kp[(size_t) i] = korupt[(size_t) i].load (std::memory_order_relaxed);
         for (int i = 0; i < kNumKoruptChoices; ++i) c.kc[(size_t) i] = koruptChoices[(size_t) i].load (std::memory_order_relaxed);
         c.koruptOriginal = koruptOriginal.load();      // after the PANIC flag above (requestPanic)
         for (int i = 0; i < kNumLoopParams; ++i) c.lp[(size_t) i] = loopKnobs[(size_t) i].load (std::memory_order_relaxed);
         for (int a = 0; a < kNumLoopActions; ++a) c.la[(size_t) a] = loopActions[(size_t) a].load();      // after the PANIC and restore flags above
-        c.plan = plans.read();                              // whole plan or the previous whole plan, never a mixture
+        Legacy now = cables.read();                         // whole or the previous whole, never a mixture
+        now.dissolve = dissolve.load (std::memory_order_relaxed);
+        now.space = spaceOn.load (std::memory_order_relaxed);
+        now.koruptVoice = koruptVoice.load (std::memory_order_relaxed) == 0 ? 0 : 1;
+        now.loopVoice = loopVoice.load (std::memory_order_relaxed) == 0 ? 0 : 1;
+        if (! derived || ! (now == heard))                  // migrate and fromGraph allocate nothing
+        {
+            heard = now;
+            derived = true;
+            patch = migrate (now);
+            plan = RoutingPlan::fromGraph (patch.graph);
+            dropped = patch.dropped;
+        }
+        applySettings (patch, c);
+        c.plan = plan;
         const auto nowMs = (int64_t) juce::Time::getMillisecondCounter();
 
         for (int at = 0; at < n; at += kScratch)
@@ -321,6 +335,10 @@ private:
     float radioL[kScratch], radioR[kScratch], localBuf[kScratch], spare[kScratch];
     uint64_t lastHostNs = 0;
     int lastN = 0;
+    Legacy heard;                                           // the callback's: the older patch last migrated, and what it means
+    bool derived = false;
+    PatchState patch;
+    RoutingPlan plan;
 };
 
 } // namespace wildband

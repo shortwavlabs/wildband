@@ -316,12 +316,17 @@ struct Controls
     RoutingPlan plan = legacyPlan();
 };
 
+/** A patch's modules' settings, apart from its cables' plan (which a shell derives once per change: Instrument) */
+inline void applySettings (const PatchState& s, Controls& c) noexcept
+{
+    c.dissolveA = s.dissolveA; c.dissolveB = s.dissolveB; c.reference = s.reference;
+    c.wetA = s.wetA; c.wetB = s.wetB; c.voiceLevel = s.voiceLevel; c.spaceOn = s.spaceOn;
+}
 /** A patch, as the engine is given it: its cables' plan and its modules' settings */
 inline void apply (const PatchState& s, Controls& c) noexcept
 {
     c.plan = RoutingPlan::fromGraph (s.graph);
-    c.dissolveA = s.dissolveA; c.dissolveB = s.dissolveB; c.reference = s.reference;
-    c.wetA = s.wetA; c.wetB = s.wetB; c.voiceLevel = s.voiceLevel; c.spaceOn = s.spaceOn;
+    applySettings (s, c);
 }
 /** "WILDBAND", the factory patch: the accepted instrument as cables (RT-32), DISSOLVE half before and half after */
 inline PatchState wildbandPatch() { return legacyInstrument (Controls::kPlayedDissolve); }
@@ -960,10 +965,10 @@ private:
             for (int i = 0; i < kNumInputs; ++i)
             {
                 const int in = kFirstInput + i, to = ports[in].node;
-                const bool hears = to == kNodeVoice && ports[in].type == PortType::CV
+                const bool heardThere = to == kNodeVoice && ports[in].type == PortType::CV
                     ? h[kNodeVoice] || h[kNodeRings] || h[kNodeDissolve] || h[kNodeDissolveB] || h[kNodeReference]
                     : h[to];
-                if (! hears) continue;
+                if (! heardThere) continue;
                 for (int k = 0; k < kMaxFanIn && live.source[i][k] >= 0; ++k)
                 {
                     const int from = ports[live.source[i][k]].node;

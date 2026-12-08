@@ -37,7 +37,20 @@ struct Legacy
     Graph cables;
     Mask normalsOff = 0;      // one bit per input, from kFirstInput
     int dissolve = 0, space = 0, koruptVoice = 1, loopVoice = 1;
+    bool operator== (const Legacy&) const noexcept = default;
+    /** The shells' gesture until the patch field (Stage 2, step 2c): an input's old normal, connected or not */
+    bool normalConnected (int input) const noexcept { return input < kFirstInput || (normalsOff & maskBit (input - kFirstInput)) == 0; }
 };
+
+/** An older patch's text, as its build wrote it: its cables, then `off|input` for each disconnected normal (A42). An
+    older build drops the `off|` entries, which name no port */
+inline std::string saveLegacy (const Graph& cables, Mask normalsOff, bool withDepths = false)
+{
+    std::string text = savePatch (cables, withDepths);
+    for (int in = kFirstInput; in < kNumPorts; ++in)
+        if ((normalsOff & maskBit (in - kFirstInput)) != 0) text += std::string (text.empty() ? "" : ";") + "off|" + ports[in].id;
+    return text;
+}
 
 /** The inputs that had a normal before Stage 2 (section 3, RD6; A42, S3; A45, S7) */
 inline bool hadNormal (int input) noexcept
