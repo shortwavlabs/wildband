@@ -962,7 +962,7 @@ Each of these stays red, with its evidence and a recommendation in DISPOSITIONS.
 
 **The fix:**
 - When a plan change makes a processor heard that was not, its cabled audio inputs fade in over RD10's 5 ms, as a changed input does.
-- Unchanged, sample for sample: the first block of a prepare, PANIC, a patch that does not change, and LOOP starting to run. LOOP's start is not a plan change. A processor heard again only through LOOP starts as before, and that remains a known limit.
+- Unchanged, sample for sample: the first block of a prepare, PANIC, a patch that does not change, and LOOP starting to run. LOOP's start is not a plan change. A processor heard again only through LOOP starts as before, and that remains a known limit. *(A57: measured red, the same mechanism, and fixed test-first: §16.10, LOOP's start.)*
 
 **Its development check (RT-24f, A56):** in RT-24f's two swaps, KORUPT's MIXED and DISSOLVE's output, both bypassed. Their largest step in the 40 ms after the swap back must be at most 1.1 × their steady (RT-08's bound). The resonator is not held to 1.1 ×: from rest, its onset alone reaches 4.06 × at a cold start (§5).
 
@@ -1060,6 +1060,7 @@ A56 left one case unchanged: a processor heard only through LOOP starts, without
 - **The development check:** RT-24f's input guard (4) at RINGS IN, from RINGS' first running sample after LOOP starts, with RT-24f's control (n2).
 - **Reported:** RINGS' output step from its start (what LOOP records), against the same patch where RINGS runs throughout (its output also cabled into a muted channel: the condition before Stage 2).
 - **If the guard is red,** the mechanism is RT-24f's, and the case is an actual regression. **The fix, test-first:** a processor LOOP's start makes heard starts with its cabled audio inputs fading in over RD10's 5 ms, as after a plan change. Unchanged, sample for sample: the first block after prepare and after PANIC, and a LOOP start that makes nothing newly heard. Its effect on D7's renders is measured and reported, render by render.
+- **Result (A57):** red at the engine as it was (RINGS IN stepped up to 7.66 × its steady; RINGS' output from its start up to 13.98 ×), so an actual regression. Fixed test-first: the guard now 1.00 × at all 8 phases, (n2) detected at the 6 phases where it must be, RINGS' output from its start at most 2.16 × (0.95 × where it runs throughout). D7's 90 renders byte-identical before and after (in RT-01's LOOP rows, MASTER already hears what LOOP hears). The routing suite otherwise unchanged, line for line ([A57-evidence.txt](evidence/A57-evidence.txt) §4 and §5).
 
 #### RT-24b, restated (R3, approved)
 

@@ -103,3 +103,18 @@ Reading: when CAPTURE makes RINGS heard again through LOOP alone, nothing fades 
 sine (up to 7.66 x its steady; 1.00 x at phases 0 and 4, where the sine starts at a zero crossing), and the resonator,
 struck, rings up to 13.98 x its steady from its start. That is what LOOP records. Before Stage 2 RINGS always ran: where it
 runs throughout, its output steps 0.95 x. The mechanism is RT-24f's (A56), so the case is an actual regression.
+
+5. LOOP's start: the fix, test-first, and its effect
+----------------------------------------------------
+The fix (src/Engine.h, hearing()): a processor LOOP's start makes heard again starts with its cabled audio inputs fading in
+over RD10's 5 ms, as after a plan change. LOOP's own inputs are left to its gestures' fades (N3). A LOOP kept across a
+prepare (LD8) is not a start; PANIC stops it. wildband_routing_tests --a57-loop, with the fix:
+  report  LOOP's start, by phase (RINGS IN's step from LOOP's adoption against its steady; (n2)'s effect size; RINGS' output step from its start, and where it runs throughout): 0: guard 1.00 x, n2 0.00 x -, RINGS' output 2.08 x (throughout 0.95 x); 1: guard 1.00 x, n2 5.42 x hit, RINGS' output 2.16 x (throughout 0.95 x); 2: guard 1.00 x, n2 7.66 x hit, RINGS' output 2.14 x (throughout 0.95 x); 3: guard 1.00 x, n2 5.42 x hit, RINGS' output 2.12 x (throughout 0.95 x); 4: guard 1.00 x, n2 0.00 x -, RINGS' output 2.08 x (throughout 0.95 x); 5: guard 1.00 x, n2 5.42 x hit, RINGS' output 2.16 x (throughout 0.95 x); 6: guard 1.00 x, n2 7.66 x hit, RINGS' output 2.14 x (throughout 0.95 x); 7: guard 1.00 x, n2 5.42 x hit, RINGS' output 2.12 x (throughout 0.95 x)
+  pass  RT-24f (development, A57) LOOP's start: RINGS, stopped at 0.2 s, heard again through LOOP alone at CAPTURE (checked by Engine::running): RINGS IN steps at most 1.00 x its steady from LOOP's adoption, at 8 phases (at most 1.1 x: RT-24f's input guard); (n2) 6 of 6 phases detected where required; RINGS' output at most 2.16 x its steady (reported; 0.95 x where it runs throughout)
+The suite: 464 checks, 9 failed: RT-01's nine rows, as before. Against the run before the check was added, every line is
+byte-identical, numbers included; the only additions are LOOP's start's three lines and the total.
+D7's 90 renders (--dump-oracle), before the fix (c1fb6f8) and with it: byte-identical, 90 of 90 (sha256 of each file),
+63 ok and 27 FAIL against the oracle's digests in both, the same lines. In RT-01's LOOP rows, what LOOP hears MASTER
+already hears, so LOOP's start makes nothing newly heard and nothing fades.
+Reading: RINGS IN enters faded at every phase (1.00 x). RINGS' output from its start falls from up to 13.98 x to 2.16 x its
+steady: the resonator's own response from rest to an input faded in over 5 ms (0.95 x where it runs throughout).

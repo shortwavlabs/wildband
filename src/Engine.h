@@ -406,6 +406,7 @@ public:
         loop.corrections = loop::Corrections::all();      // what the candidate plays (LD5)
         loop.prepare (fs);                                 // at the same rate it keeps the loop as it is; at another it empties (LD8)
         loopRuns = loop.capturing() || loop.sounding();
+        loopRanBefore = loopRuns;      // a loop kept across a prepare (LD8) is not a start (A57)
         late = rings.latency();
         waiting.assign ((size_t) late, {});
         for (auto& a : alignLine) a.assign ((size_t) (2 * std::max (late, 1)), 0.0f);      // RT-38: the alignment lines
@@ -431,7 +432,7 @@ public:
         micHeld = true;          // MIC stays off until its control has been seen off and then on again (A18)
         for (auto& m : meterChannel) m = 0.0f;      // MX-04
         loop.panic();      // LOOP: exact silence, the loop kept, STOPPED until PLAY (IR8); reset() leaves it as it is (LD8)
-        loopRuns = false;
+        loopRuns = loopRanBefore = false;
     }
 
     /** Clears all audio state; controls keep their values. Safe on the audio thread. */
@@ -987,9 +988,13 @@ private:
                 }
             }
         }
-        if (planChanged)      // RT-24f (A56): a processor a plan change makes heard again starts with its cabled audio inputs fading in, over RD10's 5 ms
+        // RT-24f: a processor a plan change (A56), or LOOP's start (A57), makes heard again starts with its cabled audio inputs fading
+        // in, over RD10's 5 ms. LOOP's own inputs are left to it at its start: its gestures have their own fades (N3)
+        const bool loopStarted = loopRuns && ! loopRanBefore;
+        loopRanBefore = loopRuns;
+        if (planChanged || loopStarted)
             for (int i = 0; i < kNumInputs; ++i)
-                if (const int n = ports[kFirstInput + i].node; h[n] && ! hears[n] && ports[kFirstInput + i].type == PortType::Audio && live.source[i][0] >= 0)
+                if (const int n = ports[kFirstInput + i].node; h[n] && ! hears[n] && (planChanged || n != kNodeLoop) && ports[kFirstInput + i].type == PortType::Audio && live.source[i][0] >= 0)
                 { gate[i] = 0.0f; gateT[i] = 1.0f; gating = true; }
         planChanged = false;
         std::copy (h, h + kNumNodes, hears);
@@ -1368,6 +1373,7 @@ private:
     float gate[kNumInputs], gateT[kNumInputs], gateStep = 0;
     bool gating = false;
     bool planChanged = false;      // adopt() took a plan whose cables differ: hearing() fades in what it makes heard again (RT-24f)
+    bool loopRanBefore = false;    // LOOP ran at the last hearing(): its start fades in what it makes heard again (RT-24f, A57)
     int lastSpaceClear = 0;
     korupt::Channel korupt;       // KORUPT (docs/p1/KORUPT.md)
     float koruptE = 0, koruptET = 0;      // its switch: 1 on, 0 bypassed (A42, S1), fading 20 ms (KR-03)
