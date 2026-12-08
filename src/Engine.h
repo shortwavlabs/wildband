@@ -465,6 +465,7 @@ public:
         for (auto& g : gate) g = 1.0f;
         for (auto& g : gateT) g = 1.0f;
         gating = false;
+        planChanged = false;
         first = true;
     }
 
@@ -954,6 +955,7 @@ private:
         }
         if (silent)
         {
+            planChanged = planChanged || std::memcmp (live.source, next.source, sizeof (live.source)) != 0;
             live = next;
             for (auto& g : gateT) g = 1.0f;
         }
@@ -985,6 +987,11 @@ private:
                 }
             }
         }
+        if (planChanged)      // RT-24f (A56): a processor a plan change makes heard again starts with its cabled audio inputs fading in, over RD10's 5 ms
+            for (int i = 0; i < kNumInputs; ++i)
+                if (const int n = ports[kFirstInput + i].node; h[n] && ! hears[n] && ports[kFirstInput + i].type == PortType::Audio && live.source[i][0] >= 0)
+                { gate[i] = 0.0f; gateT[i] = 1.0f; gating = true; }
+        planChanged = false;
         std::copy (h, h + kNumNodes, hears);
     }
     /** RT-38: the steps the resonator's answer reaches (RINGS, VOICE WET, VOICE BLEND and after them). An aligned input with
@@ -1360,6 +1367,7 @@ private:
 #endif
     float gate[kNumInputs], gateT[kNumInputs], gateStep = 0;
     bool gating = false;
+    bool planChanged = false;      // adopt() took a plan whose cables differ: hearing() fades in what it makes heard again (RT-24f)
     int lastSpaceClear = 0;
     korupt::Channel korupt;       // KORUPT (docs/p1/KORUPT.md)
     float koruptE = 0, koruptET = 0;      // its switch: 1 on, 0 bypassed (A42, S1), fading 20 ms (KR-03)
