@@ -1776,7 +1776,7 @@ void q11Hosted (juce::AudioPluginFormatManager& fm, const juce::String& newer, c
     struct Cond { const char* name; int korupt; bool capture, notes, applies; };
     const Cond conds[] = { { "plain", 0, false, false, true }, { "(a) LOOP's CAPTURE on CC 60 at 0.25 s and 1.25 s", 0, true, false, hasLoop },
                            { "(b) KORUPT on", 1, false, false, hasKorupt }, { "(c) a note every 0.5 s", 0, false, true, true } };
-    juce::MemoryBlock resaved;
+    juce::MemoryBlock resaved, resavedOn;      // the older build's re-saves of the silent form with KORUPT off and on
     for (const auto& k : conds)
     {
         if (! k.applies) { std::printf ("  note  Q11 %s: not run, the build has no %s\n", k.name, k.capture ? "LOOP" : "KORUPT"); continue; }
@@ -1789,6 +1789,7 @@ void q11Hosted (juce::AudioPluginFormatManager& fm, const juce::String& newer, c
         setTo (*a, silentWith (k.korupt));
         const auto r = saved (*a);       // the older build's re-save, before it plays
         if (k.korupt == 0 && ! k.capture && ! k.notes) resaved = r;
+        if (k.korupt == 1) resavedOn = r;
         const auto rx = stateOf ("VST3", r);
         const auto ha = hear (*a, 3.0, k.capture, k.notes);
         setTo (*b, r);
@@ -1830,6 +1831,15 @@ void q11Hosted (juce::AudioPluginFormatManager& fm, const juce::String& newer, c
             auto peakIn = [] (const Heard& h, double t0, double t1) { float m = 0; for (size_t i = (size_t) (2 * t0 * 48000); i < (size_t) (2 * t1 * 48000) && i < h.lr.size(); ++i) m = std::max (m, std::abs (h.lr[i])); return m; };
             std::printf ("  note  Q11 (d) diagnostic, KORUPT on%s before the set: there %s, peaks over 2-3 s %.3g, 5-6 s %.3g, 9-10 s %.3g; here %s, peaks %.3g, %.3g, %.3g\n", hasLoop ? " and LOOP playing" : "",
                          said (hf).toRawUTF8(), (double) peakIn (hf, 2, 3), (double) peakIn (hf, 5, 6), (double) peakIn (hf, 9, 10), said (hg).toRawUTF8(), (double) peakIn (hg, 2, 3), (double) peakIn (hg, 5, 6), (double) peakIn (hg, 9, 10));
+            // the same, with the silent form set with KORUPT on (korupt=1), so that the set itself does not turn KORUPT off
+            auto f1 = load (fm, "VST3", older, 48000.0, 512), g1 = load (fm, "VST3", newer, 48000.0, 512);
+            if (f1 == nullptr || g1 == nullptr) { check (false, "Q11 the bundles load"); return; }
+            const auto sfOn = silentWith (1);
+            setTo (*f1, own);
+            setTo (*g1, own);
+            const auto hf1 = hear (*f1, 10.0, hasLoop, false, &sfOn, 2.0, 2.0, true), hg1 = hear (*g1, 10.0, hasLoop, false, &resavedOn, 2.0, 2.0, true);
+            std::printf ("  note  Q11 (d) diagnostic, the same with the silent form set with korupt=1: there %s, peaks over 2-3 s %.3g, 5-6 s %.3g, 9-10 s %.3g; here %s, peaks %.3g, %.3g, %.3g\n",
+                         said (hf1).toRawUTF8(), (double) peakIn (hf1, 2, 3), (double) peakIn (hf1, 5, 6), (double) peakIn (hf1, 9, 10), said (hg1).toRawUTF8(), (double) peakIn (hg1, 2, 3), (double) peakIn (hg1, 5, 6), (double) peakIn (hg1, 9, 10));
         }
     }
 }
