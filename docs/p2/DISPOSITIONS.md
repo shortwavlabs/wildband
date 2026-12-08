@@ -411,7 +411,29 @@ A47 (§14) wrote H1 to H7 in the instrument's terms of A42: switches, normals, I
     - (f) Both sides judged where the original tests judged the left.
     - (g) No (n2) in H4 insert (vi).
 
+**A58 decided items 10 to 15** (the owner's R3 decisions, 2026-12-08; ROUTING.md §16.11):
+- 10: **RD12 at 12** for audio cable reads; CV and trigger cables at ±4, non-finite samples 0, the engine's inputs at ±4, and every protection kept (`123f6e6`).
+- 11: **RQ-01 and KI-01 re-baselined**: 3 and 19 configurations, the historical tables kept. Each render at 12 is byte-identical to one A57 measured rounding-level. At 12 their renders are the same as at ±4.
+- 12: **LI-01's 38 whole renders re-baselined** the same way. Its renders with PANIC and from PANIC on are **not**: they were never measured against `f273d37`, and a historical build is not made. Their 15 lines stay red ([A58-rebaseline.txt](evidence/A58-rebaseline.txt)).
+- 13: **RT-01 rows 5, 6 and 10 wait on the owner's manual audition** of `auditions/p2-routing-4` (ROUTING-AUDITION.md, rows A4 to A6).
+- 14: **RP-05 at 88.2 kHz stays unresolved.** No historical worktree is made to investigate it now.
+- 15: **Deferred.** No held-out fixture is entered or consumed; the audition is not formal qualification.
+
 ## 7. Readiness for the next musical audition
+
+**At A58** (`123f6e6`, [A58-ctest.txt](evidence/A58-ctest.txt); the candidate `auditions/p2-routing-4`, ROUTING.md §16.11):
+
+- **RD12 is at 12** for audio cable reads; at 12, LI-01's whole renders lose the clamp-only changes in sound A57 measured at ±4 (A58's identity check). Its PANIC renders are not measured.
+- **Still red, 19 lines, none new:**
+  - RP-05 at 88.2 kHz (G1, 1): unresolved;
+  - RT-01's rows 5, 6 and 10 (G6, 3): waiting on the owner's audition;
+  - LI-01's PANIC and tail lines (G4, 15): not measured, so not re-baselined.
+- **Green since A57:** RQ-01 (8 lines) and KI-01 (3), re-baselined, and LI-01's 3 "CAPTURE, then CLEAR" lines, judged against its whole renders' re-baseline.
+- **Not done:**
+  - no install, no merge, no release, and no held-out run;
+  - A47's item 15 is deferred;
+  - RT-13 is not run;
+  - the audition is not qualification.
 
 **At A57's final full run** (`c74b139`, [A57-final-ctest.txt](evidence/A57-final-ctest.txt)):
 

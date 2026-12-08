@@ -89,7 +89,7 @@ Their AU order is frozen in `tools/PluginCheck.cpp` from the first build. They a
 
 - **Override (RD1).** A cable into an input replaces its normal; several cables into one audio input replace it together. A cable from an output never removes anything: outputs fan out without limit, and every normal they feed stays. Supplementing a normal is the mixer's job.
 - **Summing (RD7).** Up to four cables into one audio input are added, sample by sample, with no scaling and no normalisation. A CV input takes one cable until the modulation increment.
-- **Cables are sanitized (RD12)** as the engine's own inputs are: non-finite to 0, then clamped to ±4. Normals are not, so the normalled path stays the P1 arithmetic.
+- **Cables are sanitized (RD12):** non-finite to 0, then an audio cable's read clamped to ±12, a CV or trigger cable's to ±4 (A58; every cable at ±4 before). The engine's own inputs keep ±4. Normals are not, so the normalled path stays the P1 arithmetic.
 - **Cycles (RD8).** A cable that closes a loop is refused, except into LOOP's input: LOOP is the one declared feedback point. Its edge is read one sample late, whatever the host's block, and LOOP never plays while it captures, so nothing it records can build up (LI-10's reason, kept). A cable straight from LOOP's output to its input stays refused. A voice place that would close a loop (KORUPT on while the resonator is patched into KORUPT, for example) is suspended while that cable is there, and the panel says so; it comes back when the cable goes. The same rule applies after a restore, so a saved state can never bring a loop.
 - **Latency (RD9).** The reported latency stays `late`, for every patch. The mixer aligns its channels to it: a channel whose source never passed through Rings is delayed by `late`, and one that did is not. Nothing else is aligned: paths summed at a module's input arrive as they are, and a path through Rings twice (through the voice and a cable) is `late` later than reported. Each is stated on the patch bay's hover.
 - **Repatching (RD10).** The inputs a new plan changes fade out over 5 ms, still reading their old sources; the new plan is adopted at the zero; they fade in over 5 ms. A module that starts being heard starts from its reset. The voice's switches keep their own fades.
@@ -181,7 +181,7 @@ Set against the registered findings: ROOM's input level (up to +2.2 dBFS RMS whe
 | RD9 | Latency | **Reported `late`, always;** the mixer aligns; nothing else does |
 | RD10 | A cable change | **5 ms out, adopt, 5 ms in** |
 | RD11 | **MIC's audio (for the owner)** | **The standalone only;** silent in the plug-ins, which keep their bus layout: an audio input would change what the hosts see and load. Heard only through a cable (nothing is normalled from it). With speakers, the microphone can feed back acoustically: the ceiling bounds it, PANIC stops it **Amended: A14, A18.** |
-| RD12 | Cables' values | **Sanitized like the engine's inputs;** normals untouched |
+| RD12 | Cables' values | **Non-finite to 0; audio cables clamped to ±12, CV and trigger cables to ±4;** the engine's inputs at ±4; normals untouched **Amended: A58 (§16.11).** |
 | RD13 | The jacks' scale | **Rings at the voice's × 0.5; KORUPT's three voices raw (KP-1), MIXED with VINTAGE's trim** **Amended: A42 (§12).** |
 | RD14 | Scope | **Audio routing, the mixer, and KORUPT's three CV outputs.** Triggers, signed CV, CV fan-in, new destinations, DRIFT A and B and GLUE are the rest of P2 (§3) |
 | RD15 | ROOM's three processors | **One module's three sockets pairs, one control clock and one CLEAR:** the code moved into three calls, not rewritten; in the voice's order they are today's call, sample for sample |
@@ -282,6 +282,7 @@ No paid service and nothing installed. **Stopping points:**
 | A55 | A52 (RT-10, PU-08), A53 (§16.6, the shells' checks), A54 (the owner's window, 2026-12-08; registered before the corrections) | **§16.8.** The window checks' first run after Stage 2, recorded, and their corrections registered before they are made. Three stale readings are corrected, each line asserting what it asserted: DepthCheck's aiming, the processor's patch read as played, ROOM's switch read from the patch. Two SettingsCheck lines are restated under A52's RT-10 (B) and its decision to write `explicitPatch` always. |
 | A56 | A31, A52 (the `off\|` fingerprint), A54, A55, §16.2, §16.3; RT-02, RT-03, RT-08, Q5, D2, D4, D7, A47 (the owner's decisions after A55, 2026-12-08; registered before any assertion changes) | **§16.9.** Step 2d: the `off\|` gap accepted as a documented limitation; Q5's staging kept, with no migrated LEVEL and compensated versions as new fixtures; A31's four lines revised narrowly to the Q5 output contract (R3, the owner's); the disposition matrix of A54's 62 lines; RT-02's, RT-03's and RT-08's setups restated in explicit terms; UI-12, the development controls; D7's causes and the listening pack; D2, D4, and A47's re-registration plan. **Results ([DISPOSITIONS.md](DISPOSITIONS.md)):** 44 of the 62 lines red, as at A56, each dispositioned; 18 pass. **One actual regression found, RT-24f, fixed test-first** (`56f2197`, `4a538da`); its remainder, a processor heard again ringing from rest, is proposed for R3. D7's 21 changes in sound: Q5 (12; A31's trim put back on the test's side brings all 12 to rounding level), RD10's transition (3), KORUPT's state after it (3), and rt01-10 (3), whose cause is not identified: unresolved. The compensated DP-3 and DP-8 are rounding-level; DP-4 and DP-7 are not compensable downstream. The fix changes none of D7's 90 renders. **Corrections:** rt01-6 is not louder after the swap back; it is anti-correlated at the same level. rt01-10 was put under RD10's transition (`4fd7a5a`), then under a state that follows it (`b5757bb`); neither held. A controlled discriminator (`809226e`) excludes RINGS's restart from rest, and nothing measured here identifies the cause (DISPOSITIONS.md section 3). |
 | A57 | RT-24b, RT-24f, RT-38, RP-05, RT-01, RD12, D4, A47 H1 to H7, KI-01, RQ-01, LI-01 (the owner's decisions after step 2d, 2026-12-08; registered before any assertion changes) | **§16.10.** RT-24f restated: RT-08's bounds where no processor becomes active again; where one does, the equivalent cold start at 8 input phases, with the envelope, master protection and an input guard kept, and two negative controls. LOOP's start evaluated by the same rule. RT-24b's clause as "MIX OUT, heard elsewhere, unchanged". RT-38 by the main response's arrival, pre-ringing reported apart, with an excess-delay control. RP-05's transitions restored with an oracle of its own and a misalignment control. RT-01's six rounding-level rows re-baselined last, in a table of their own. D4 kept. The historical engines measured in one temporary worktree, timeboxed. RD12's limit investigated in the probe's builds only. A47's H1 to H6 re-registered. *Results (§16.10): RT-24b, RT-24f and RT-38 pass restated; LOOP's start a regression, fixed; RP-05 passes at four rates, red at 88.2 kHz (unresolved); the historical engines measured (rounding-level but RD12's clamp; rt01-10's cause found); RD12: 12 proposed, production at ±4; RT-01's six rows re-baselined; A47's harness on development rows, held-out entry waiting on the owner.* |
+| A58 | RD12, RQ-01, KI-01, LI-01, RT-01 rows 5, 6 and 10, RP-05, A47 item 15 (the owner's R3 decisions after A57, 2026-12-08) | **§16.11.** RD12 at 12 for audio cable reads (`123f6e6`); CV and trigger cables, non-finite samples, the engine's inputs and every protection as before. RQ-01's 3, KI-01's 19 and LI-01's 38 configurations re-baselined where each render at 12 is byte-identical to one A57 measured rounding-level, the historical tables kept; LI-01's PANIC and tail renders not (never measured). RT-01 rows 5, 6 and 10 wait on the owner's audition; RP-05 at 88.2 kHz unresolved; A47 item 15 deferred. *Results (§16.11): RD12 at 12 GREEN test-first; the full suite 13 of 16, 19 lines red and none new (RP-05 at 88.2 kHz, RT-01 rows 5, 6 and 10, LI-01's 15 PANIC and tail lines); RQ-01 and KI-01 green; the fourth candidate, `auditions/p2-routing-4`, sealed for audition, not qualification.* |
 
 ## 12. The routing's semantics after the owner's audition of `4c68d34` (2026-12-07; registered before the code, A42)
 
@@ -1172,7 +1173,7 @@ LEVEL's current alignment stays. No DSP change for D4. D2's shared-voice deviati
     - KORUPT's output (with A31's trim) differs from 2.0 s to the end while its input is identical.
     - With A51's KORUPT IN, KORUPT's output, ROOM's input and the master are A51's throughout (below −60 dB; ROOM's input bit-identical).
     - **(C) confirmed.**
-  - **Recommendation, for the owner (R3; nothing re-baselined here):** re-baseline RQ-01's 3 and KI-01's 19 configurations, and LI-01's except the 7 RD12 decides, keeping the historical digests and tables beside the new ones. LI-01's 7 follow RD12's decision.
+  - **Recommendation, for the owner (R3; nothing re-baselined here):** re-baseline RQ-01's 3 and KI-01's 19 configurations, and LI-01's except the 7 RD12 decides, keeping the historical digests and tables beside the new ones. LI-01's 7 follow RD12's decision. *Decided (A58): re-baselined where measured at 12, §16.11.*
   - **The worktree:** removed at 12:17 CST by the system clock (the first historical configure was at 11:58), with a plain `git worktree remove`. Before that, its local patch was reverted (the patch is committed), it was clean, and the in-use check was CLEAR. Its build went with it. The evidence is in the checkout (`78dac34`); the dumps and binaries stay in the session's scratch, regenerable from the commits and patches. The timebox was not reached.
 
 #### RD12: internal audio headroom (investigation; production unchanged)
@@ -1253,7 +1254,7 @@ LEVEL's current alignment stays. No DSP change for D4. D2's shared-voice deviati
     - RT-01: of the 36 renders (12 rows, 3 rates), only row 10's three differ between ±4 and 12. The six rounding-level rows are byte-identical, so their re-baseline does not depend on RD12.
     - LI-01: 30 of its 204 renders (13 configurations) differ between ±4 and 12: the seven configurations that change in sound and six whose difference is below hearing. LI-01's re-baseline should follow RD12's decision, or be done twice.
     - RQ-01's and KI-01's renders were not in the census. Whether they move at 12 is not measured.
-  - Production stays at ±4 until the owner decides.
+  - Production stays at ±4 until the owner decides. *Decided (A58): 12 for audio cable reads, §16.11.*
 
 #### A47: H1 to H6 re-registered (R3, approved)
 
@@ -1321,3 +1322,49 @@ DISPOSITIONS.md §5's table is the re-registration, with these changes:
 7. UI-12's window checks, prepared.
 8. RT-01's six rows, after D7 again.
 9. The full suite on the final code revision; the matrix, the documents, the draft PR and the report.
+
+### 16.11 The owner's R3 decisions after A57, and the fourth candidate (2026-12-08, A58)
+
+**The owner's words:**
+- "Approve RD12 at ±12 for audio cable reads. Retain existing CV/trigger limits, finite-value safeguards, feedback protections, PANIC and master protection."
+- "Approve RQ-01, KI-01 and LI-01 re-baselines where the measured evidence establishes numerical equivalence at the chosen limit. Preserve the historical digest tables. Do not silently accept additional differences."
+- "RT-01 rows 5, 6 and 10 remain pending my manual audition."
+- "Keep RP-05 at 88.2 kHz unresolved. Do not create another historical worktree to investigate it at this stage."
+- "Defer A47 item 15. Do not enter or consume held-out fixtures. This audition is not formal qualification."
+- "Authorization to seal applies only to this audition build. No production installation, merge or release."
+- "Do not generate listening packs, persistent diagnostic audio renders, additional archives or historical builds. Automated tests may process audio in memory."
+
+**RD12, as built** (`123f6e6`):
+- `Engine::cable` limits an audio cable's read to ±`kAudioCableLimit`, which is 12. A CV or trigger cable's read stays at ±4, and a non-finite sample reads 0 at any limit.
+- The engine's own inputs (MIC, LOCAL and the host's) keep `sanitize`'s ±4.
+- The probe's variable `cableLimit` defaults to the product's limit.
+- Test-first: `rd12Limit` (`--a58`) failed 2 of 4 checks at 4 and passes 4 of 4 at 12.
+- RT-07 keeps its stricter test of the loop's wires, "below 4". The master's ceiling, PANIC, the refused loops and A30's controls are unchanged.
+
+**The re-baselines** ([A58-rebaseline.txt](evidence/A58-rebaseline.txt)):
+- **Method:** each suite at 12 hashed, in memory, every render whose digest moved, and wrote no audio. Every such render is byte-identical to a render A57 measured rounding-level against its historical engine. The hashes were 12 of 12 for RQ-01, 57 of 57 for KI-01, and 114 of 114 of LI-01's whole renders (against A57's unclamped set).
+- **Re-baselined:** exactly those renders, in tables of their own (`kBaselineA58`, `kBeforeA58`, `kPlainA58`). The configurations whose digests moved are exactly the listed ones: RQ-01's 3, KI-01's 19 and LI-01's 38.
+- **Kept:** the historical tables, byte for byte. They are still reported.
+- **Measured at 12, not before:** RQ-01's and KI-01's renders are the same at ±4 and at 12.
+- **Not re-baselined: LI-01's renders with PANIC and from PANIC on.** A57 measured whole renders only, and a historical build is not made. LI-01's combined check is split into three, whole, PANIC and tail, so that what is re-baselined shows apart. Its 15 PANIC and tail lines stay red: 30 of 68 identical at each rate.
+  - LI-01's control "a loop heard (N changed the output)" compares against `kPanic` with `!=`. For those 38 configurations it passes whatever the loop does. This is recorded, not changed.
+- **Wording:** the MIC check no longer calls MIC's sanitizing "as a cable", and RT-07's message no longer calls 4 "RD12's clamp".
+
+**The regression checks after the change:** the full suite at `123f6e6` ([A58-ctest.txt](evidence/A58-ctest.txt)), 13 of 16 passing.
+- **Green now:** RQ-01 (86 checks, 0 failed) and KI-01 (35, 0 failed). LI-01's "CAPTURE, then CLEAR" also passes.
+- **19 lines red, none new:**
+  - RP-05 at 88.2 kHz (1);
+  - RT-01's rows 5, 6 and 10 (3);
+  - LI-01's PANIC and tail lines (15): the same checks as at A57, 30 of 68 at each rate at 12 against 27 to 29 at ±4.
+- The six RT-01 rows re-baselined in A57 still pass at 12, and RT-07's loop wires stay below 4 (largest 0.511).
+- A57's final run had 30 lines red. They are compared line by line in the evidence's section 3.
+
+**Kept open:**
+- RT-01's rows 5, 6 and 10 wait on the owner's audition, and their three lines stay red.
+- RP-05 at 88.2 kHz stays unresolved.
+- A47's item 15 is deferred: nothing held out is entered or run, and RT-13 is not run.
+
+**The candidate:**
+- `auditions/p2-routing-4`, sealed by `tools/make_candidate.sh` from the commit that records this section. Its guide is [ROUTING-AUDITION.md](ROUTING-AUDITION.md).
+- `make_candidate.sh` no longer writes audio renders into a candidate.
+- A musical audition build, not qualification. Nothing is installed, merged or released.
