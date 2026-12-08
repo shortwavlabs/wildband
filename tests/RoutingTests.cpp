@@ -1500,7 +1500,7 @@ struct Rt08Trace { std::array<Buf, 2> in, mix, out; };
 // the handover (RT-08b's negative controls; the probe's output hook; kMixerMixOut: the mix, RT-08b's measurement point)
 static Rt08Trace rt08Render (const Rt08Set& s, bool korupt, int input, const Graph& from, const Graph& to, const Graph* then,
                              size_t n, size_t h, size_t h2, const Buf& radio, const Buf& local, const std::array<Buf, 2>* replay = nullptr, int bump = -1,
-                             bool mute1 = false)
+                             bool mute1 = false, bool asExplicit = false)      // asExplicit: `from`, `to` and `then` are explicit patches, played as they are (A56)
 {
     Engine e;
     e.prepare (s.fs);
@@ -1515,8 +1515,8 @@ static Rt08Trace rt08Render (const Rt08Set& s, bool korupt, int input, const Gra
     e.eachSample = [&] (const Engine& en) { for (int sd = 0; sd < 2; ++sd) { t.in[(size_t) sd][k] = en.heard (input, sd); t.mix[(size_t) sd][k] = en.output (kMixerMixOut, sd); } ++k; };
     if (replay != nullptr) e.replace = [&] (int in, float& l, float& r) { if (in == input) { l = (*replay)[0][k]; r = (*replay)[1][k]; } };
     if (bump >= 0) e.shape = [&] (int o, float& l, float& r) { if (o == bump && k >= h) { l *= 1.12201845f; r *= 1.12201845f; } };
-    const RoutingPlan pCommon = migrated (noControl(), 2, 1), pFrom = migrated (from, 2, 1), pTo = migrated (to, 2, 1),
-                      pThen = migrated (then ? *then : to, 2, 1);
+    const auto planOf = [asExplicit] (const Graph& g) { return asExplicit ? RoutingPlan::fromGraph (g) : migrated (g, 2, 1); };
+    const RoutingPlan pCommon = migrated (noControl(), 2, 1), pFrom = planOf (from), pTo = planOf (to), pThen = planOf (then ? *then : to);
     const size_t warm = (size_t) s.fs, press1 = (size_t) (s.fs / 6.0);
     for (size_t i = 0; i < n;)
     {
@@ -1536,24 +1536,36 @@ static void switching (const Rt08Set& s)
     const size_t span = (size_t) fs, n = std::max (h, h2) + span + 64;
     Buf radio (n), local (n);
     for (size_t i = 0; i < n; ++i) { radio[i] = s.radio ((double) i / fs); local[i] = s.local ((double) i / fs); }
+    // RT-08's graphs restated in explicit terms (A56, section 16.9): the base is the explicit patch the harness migrated (its
+    // older form's cables replaced normals, so a plug changed more than what one input read). Each input with no cable (g0),
+    // RADIO's (g1) or LOCAL's (g2). With Stage 2's inputs, as section 16.1's RT-08 row registers
+    const Graph base = migrate ({ .cables = noControl(), .dissolve = 2, .space = 1 }).graph;
     const int inputs[] = { kResAudioIn, kLoopAudioIn, kKoruptAudioIn, kDissolveAudioIn, kRingsAudioIn, kFilterAudioIn, kDelayAudioIn, kReverbAudioIn,
-                           kMixerIn1, kMixerIn2, kMixerIn3, kMixerIn4 };
+                           kMixerIn1, kMixerIn2, kMixerIn3, kMixerIn4, kDissolveBAudioIn, kReferenceAudioIn, kVoiceWetEngineIn, kVoiceWetReferenceIn, kVoiceBlendWetIn };
     for (const bool korupt : { true, false })
     {
         int cases = 0, fails = 0, vacuous = 0, broken = 0, unreferenced = 0, envelopes = 0, envFails = 0, replays = 0, same = 0, atMix = 0, atMixSeen = 0;
         double worst = 0, worstEnv = -1.0e9, worstPlug = -1.0e9, atMixLeast = 1.0e9, atMixMost = -1.0e9;
-        std::string worstAt, worstEnvAt, worstPlugAt, failed, empty, differ, atMixMissed;
+        std::string worstAt, worstEnvAt, worstPlugAt, failed, empty, differ, atMixMissed, unreplayed;
         for (const int in : inputs)
         {
-            Graph g0 = noControl();
-            g0.disconnect (kRadioAudioOut, in);                       // nothing into `in`: its normal, if it has one
+            Graph g0 = base;
+            for (int f; (f = g0.cableInto (in)) >= 0;) g0.disconnect (f, in);      // nothing into `in` (A56)
             if (! korupt && in == kKoruptAudioIn) g0.connect (kKoruptMixedOut, kMixerIn4);      // heard, though out of the voice
             Graph g1 = g0, g2 = g0;
             g1.connect (kRadioAudioOut, in);
             g2.connect (kLocalAudioOut, in);
             const bool memoryless = in >= kMixerIn1 && in <= kMixerIn4;
+            // A29's reason, restated in explicit terms (A56): a replay renders g1, whose cable from RADIO waits for the resonator
+            // (RT-38). Where the base has a cable into `in` that does not (it comes from RINGS, VOICE WET or VOICE BLEND, which
+            // align), its line holds what that cable carried, and the warm-up's change of plan plays it out in the replay, not in
+            // "plugged" (from g0): no replay of "plugged" can be exact there
+            const auto alignedIn = [in] (const Graph& g) { const auto a = alignedInputs (RoutingPlan::fromGraph (g));
+                                                           for (int q = 0; q < kNumAligned; ++q) if (kAligned[q] == in) return (int) a[(size_t) q];
+                                                           return -1; };
+            const bool plugReplays = base.cableInto (in) < 0 || alignedIn (base) == alignedIn (g1);
             const size_t w = (size_t) std::lround ((in == kResAudioIn ? 0.150 : 0.015) * fs), len = (h2 > 0 ? h2 - h : 0) + w;
-            auto go = [&] (const Graph& a, const Graph& b, const Graph* c, const std::array<Buf, 2>* replay = nullptr) { return rt08Render (s, korupt, in, a, b, c, n, h, h2, radio, local, replay); };
+            auto go = [&] (const Graph& a, const Graph& b, const Graph* c, const std::array<Buf, 2>* replay = nullptr) { return rt08Render (s, korupt, in, a, b, c, n, h, h2, radio, local, replay, -1, false, true); };
             const auto s0 = go (g0, g0, nullptr), s1 = go (g1, g1, nullptr), s2 = go (g2, g2, nullptr);
             const bool two = h2 > 0;
             struct Change { const char* name; const Graph *from, *to, *then; const Rt08Trace *before, *mid, *after; };
@@ -1565,7 +1577,9 @@ static void switching (const Rt08Set& s)
                 const auto y = go (*k.from, *k.to, k.then);
                 for (int sd = 0; sd < 2; ++sd) for (const float x : y.out[(size_t) sd]) broken += ! std::isfinite (x);
                 const std::string change = std::string (ports[in].id) + " " + k.name;
-                const bool replayed = in != kMixerIn1;      // channel 1's normal (the voice) is not aligned and a cable is: no replay can be exact (A29)
+                const bool replayed = in != kMixerIn1      // channel 1's normal (the voice) is not aligned and a cable is: no replay can be exact (A29)
+                                      && (k.from != &g0 || plugReplays);      // the same, for "plugged" into an input whose base cable is not (A56)
+                if (! replayed && in != kMixerIn1) unreplayed += (unreplayed.empty() ? "" : ", ") + change;
                 const auto replay = replayed ? go (g1, g1, nullptr, &y.in) : Rt08Trace {};      // g1: `in` has a cable, so it is read
                 bool exact = true;
                 if (replayed) for (int sd = 0; sd < 2; ++sd) for (size_t i = 0; i < h; ++i) exact = exact && replay.mix[(size_t) sd][i] == y.mix[(size_t) sd][i];
@@ -1577,7 +1591,7 @@ static void switching (const Rt08Set& s)
                     else differ += (differ.empty() ? "" : "; ") + change;
                 }
                 Rt08Trace instant;
-                if (! memoryless && exact)
+                if (! memoryless && exact && replayed)
                 {
                     size_t cut = h;
                     for (size_t i = h; i < h + len; ++i) if (std::abs (k.before->in[0][i]) > std::abs (k.before->in[0][cut])) cut = i;
@@ -1599,7 +1613,7 @@ static void switching (const Rt08Set& s)
                         }
                         else      // A29: through the modules, against their own response to what they heard
                         {
-                            if (! exact) continue;
+                            if (! exact || ! replayed) continue;      // no reference through the modules (A56)
                             ref = maxStep (replay.mix[(size_t) sd], h, len);
                             control = maxStep (instant.mix[(size_t) sd], h, len);
                         }
@@ -1612,7 +1626,7 @@ static void switching (const Rt08Set& s)
                 if (! exact) continue;
                 if (replayed && k.from == &g0)      // RT-08b's control at its measurement point (A36): the plug, the mix 1 dB higher from the handover
                 {
-                    const auto f = rt08Render (s, korupt, in, *k.from, *k.to, k.then, n, h, h2, radio, local, nullptr, kMixerMixOut);
+                    const auto f = rt08Render (s, korupt, in, *k.from, *k.to, k.then, n, h, h2, radio, local, nullptr, kMixerMixOut, false, true);
                     double db = -1.0e9;
                     for (int sd = 0; sd < 2; ++sd) db = std::max (db, envelopeExcess (f.mix[(size_t) sd], replay.mix[(size_t) sd], h, span, fs));
                     const bool seen = f.in == y.in && db > 0.5;      // the input read as without it, so the replay is still its reference
@@ -1660,13 +1674,14 @@ static void switching (const Rt08Set& s)
         }
         std::printf ("  report  RT-08a %s: worst step %.3f x (%s); %d vacuous (no instant switch above 1.1 x there): %s\n", what.c_str(), worst, worstAt.c_str(), vacuous, empty.empty() ? "none" : empty.c_str());
         check (fails == 0 && unreferenced == 0 && cases > 0, "RT-08a switching, " + what + ": " + std::to_string (cases) + " measures (inputs and the mixer's paths against the plans' renders, "
-                                                             "the modules' paths against the replay), " + std::to_string (fails) + " above 1.1 x" + (failed.empty() ? "" : " (" + failed + ")"));
+                                                             "the modules' paths against the replay; not at the mix where no replay can be exact: " + (unreplayed.empty() ? std::string ("none") : unreplayed)
+                                                             + "), " + std::to_string (fails) + " above 1.1 x" + (failed.empty() ? "" : " (" + failed + ")"));
         check (broken == 0, "RT-08 " + what + ": nothing non-finite");
         std::printf ("  report  RT-08 %s: %d of %d replays equal the transition at the mix throughout (the change touched nothing but what its input reads); the others: %s\n",
                      what.c_str(), same, replays, differ.empty() ? "none" : differ.c_str());
         std::printf ("  report  RT-08b %s: the envelope at the mix over the larger of the plans' renders, at most %+.2f dB (%s)\n", what.c_str(), worstPlug, worstPlugAt.c_str());
         const bool controlsMet = atMixMet && moduleMet;      // A36: a control not met, and the verdict has no working control
-        check (controlsMet && envFails == 0 && unreferenced == 0 && envelopes > 0, "RT-08b gain, " + what + ": " + std::to_string (envelopes) + " envelopes at the mix over 1 s within +0.5 dB of the replay's (every input but mixer.in_1, reported) (worst "
+        check (controlsMet && envFails == 0 && unreferenced == 0 && envelopes > 0, "RT-08b gain, " + what + ": " + std::to_string (envelopes) + " envelopes at the mix over 1 s within +0.5 dB of the replay's (every input but mixer.in_1, and " + (unreplayed.empty() ? std::string ("no other") : unreplayed) + ", reported) (worst "
                                                                     + decimals (worstEnv, 3) + " dB, " + worstEnvAt + ")" + (controlsMet ? "" : "; INVALID: a control was not met (A36)"));
     }
 }
