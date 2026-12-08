@@ -1287,7 +1287,20 @@ DISPOSITIONS.md §5's table is the re-registration, with these changes:
   
   A control not met invalidates its set (§14.3).
 
-#### The record and the UI window
+**Result (A57, development rows only; nothing held out entered or run)** ([A57-a47-dev.txt](evidence/A57-a47-dev.txt), at `7cb0b8f`):
+- **Calibration:** on RT-24f's and RT-18f's own cases, the judge gives the original tests' figures where they overlap. It also judges the right side and LOOP playing, which those tests do not: RT-24f's case is +2.47 dB on the right, in its cold start as well, and KORUPT switched back on with LOOP playing is 1.12 ×.
+- **The development rows:** 351 checks, 86 failed. H5, H6 and H7 pass (32, 48, 13). The identity passes 70 of 72. RT-08's branch fails 43 of 78, RT-24f's 27 of 30, H2 10 of 57, RT-08c 2 of 5.
+- **Not every control fires, so held-out entry waits:**
+  - the instant step is met in 39 of 78: for deep changes the voice smooths the un-faded step below 1.1 × before the master, or no path reaches it within 40 ms;
+  - RT-24f's (n1) is short in 23 of 30;
+  - the multi-cable identity's control cannot fail in H3, since D3 stops the removed source.
+  
+  Eight points need the owner's decision first (the evidence's §6). Among them: RT-08a's "vacuous" treatment for the instant control and (n1), and H2's pair measure, which judges an on-state against off-state steadies.
+- **Findings kept visible:**
+  - ROOM's FILTER IN or DELAY IN removed: +0.76 dB on the left;
+  - the input guard at 1.19 to 1.44 × in the KORUPT-on rows;
+  - 15 of RT-08c's 256 cycles with the mix silent throughout, cause not yet isolated. Without them there is no accumulation.
+
 
 - **Two lessons,** in the private engineering retrospective:
   - a diagnostic must show that its intervention reaches the hypothesized mechanism; a null result without a control excludes nothing;
