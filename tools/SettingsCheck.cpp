@@ -263,6 +263,60 @@ static std::vector<float> pattern;      // LP-13: captured frames, as the reel h
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
+    // RT-41, an older standalone in the owner's window (docs/p2/ROUTING.md, section 16.7, A54), on the test profile
+    // "a54-older", never the owner's: --a54-write writes this build's settings with an explicit patch; p2-routing-3's
+    // standalone then opens them (--profile=a54-older), plays and re-saves; --a54-read opens what it wrote, checks that
+    // explicitPatch is kept and the explicit patch restored, prints the older form it wrote, and removes the profile
+    if (argc > 1 && (juce::String (argv[1]) == "--a54-write" || juce::String (argv[1]) == "--a54-read"))
+    {
+        settingsProfile = "a54-older";
+        juce::PropertiesFile::Options po;
+        po.applicationName = "WILDBAND-" + settingsProfile; po.filenameSuffix = "settings"; po.osxLibrarySubFolder = "Application Support";
+        const auto file = po.getDefaultFile(), kept = file.getSiblingFile ("WILDBAND-a54-older.written");
+        auto made = [] (MainComponent& m) { m.load (Factory::New); m.edit ([] (PatchState& s) { s.graph.connect (kLocalAudioOut, kMixerIn3); }); return m.heldNow(); };
+        if (juce::String (argv[1]) == "--a54-write")
+        {
+            if (file.existsAsFile()) { check (false, "the test profile exists already: remove it first"); return 1; }
+            file.replaceWithText ("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\n<PROPERTIES/>\n");
+            {
+                MainComponent m ({}, true, -1, {});
+                m.stopTimer();
+                m.instrument.radio.resume ({});
+                made (m);
+                m.settingsDirty = true;
+                const_cast<bool&> (m.transient) = false;
+                m.saveSettings();
+                const_cast<bool&> (m.transient) = true;
+            }
+            kept.replaceWithText (file.loadFileAsString());
+            const auto x = juce::XmlDocument::parse (file);
+            check (x != nullptr && file.loadFileAsString().contains ("explicitPatch"), "RT-41 the test profile written, with explicitPatch: open it in p2-routing-3's standalone with --profile=a54-older, then --a54-read");
+        }
+        else
+        {
+            const auto before = kept.loadFileAsString(), after = file.loadFileAsString();
+            check (after.isNotEmpty() && after != before, "RT-41 p2-routing-3's standalone re-saved the test profile (the file changed since --a54-write)");
+            HeldPatch want;
+            {
+                MainComponent w ({}, true, -1, {});      // what --a54-write made, made again for the comparison; this instance never saves
+                w.stopTimer();
+                want = made (w);
+            }
+            file.replaceWithText (after);      // the comparison's instance read the file; put the older build's bytes back before opening them
+            MainComponent m ({}, true, -1, {});
+            m.stopTimer();
+            m.instrument.radio.resume ({});
+            juce::String olderForm;
+            if (const auto x = juce::XmlDocument::parse (after))
+                for (auto* v : x->getChildIterator()) if (v->getStringAttribute ("name") == "patch") olderForm = v->getStringAttribute ("val");
+            check (after.contains ("explicitPatch") && m.heldNow() == want && m.patch.graph == want.state.graph,
+                   "RT-41 reopened here after p2-routing-3's standalone re-saved it: explicitPatch kept, and the explicit patch restored exactly (the older form it wrote: \"" + olderForm + "\")");
+            file.deleteFile();
+            kept.deleteFile();
+        }
+        std::printf ("%d checks, %d failed\n", n, fails);
+        return fails;
+    }
     const juce::File fixture (argc > 1 ? juce::String (argv[1]) : juce::String());
     if (! fixture.existsAsFile()) { std::printf ("usage: wildband_settings_check /path/standalone.settings\n"); return 2; }
     setenv ("WILDBAND_TEST_INPUT", "1", 1);      // an injected signal in the radio's place
@@ -744,6 +798,51 @@ int main (int argc, char** argv)
                      || ! juce::exactlyEqual (i.mixer[kMixMute1].load(), 0.0f) || i.loopVoice.load() != 1;
             check (wrong == 0, "KR-07, LI-06, LI-08, RT-11 nonsense settings (korupt 2, level -3, rate nan, choices 8, 01, x, -1, CC 120 on RATE and on CAPTURE, \"07\", a note on a LOOP knob, a name that is no ID): KORUPT off, inside 0..1, every choice the first, nothing mapped ("
                                    + juce::String (wrong) + " wrong)");
+        }
+        path.deleteFile();
+    }
+    // RT-41 new to new and RT-30, the standalone's part (docs/p2/ROUTING.md, sections 16.5 and 16.7, A54): an explicit patch
+    // made in the field (NEW, then a cable) saved and opened again exactly, with explicitPatch; and opening it, or pressing
+    // CLEAR, NEW or "WILDBAND", never turns MIC on or off: MIC is never saved, and a patch command leaves it as it was
+    {
+        path.replaceWithText (empty);
+        HeldPatch made;
+        juce::String text;
+        {
+            MainComponent m ({}, true, -1, {});
+            m.stopTimer();
+            m.instrument.radio.resume ({});
+            m.load (Factory::New);
+            m.edit ([] (PatchState& s) { s.graph.connect (kLocalAudioOut, kMixerIn3); });      // explicit, and off every older form
+            made = m.heldNow();
+            m.settingsDirty = true;
+            const_cast<bool&> (m.transient) = false;
+            m.saveSettings();
+            const_cast<bool&> (m.transient) = true;
+            text = path.loadFileAsString();
+        }
+        {
+            MainComponent m ({}, true, -1, {});
+            m.stopTimer();
+            m.instrument.radio.resume ({});
+            check (made.isExplicit && m.heldNow() == made && m.patch.graph == made.state.graph && m.instrument.cables.read() == made && text.contains ("explicitPatch"),
+                   "RT-41 the standalone: an explicit patch made in the field (NEW, then LOCAL into IN 3) saved and opened again exactly, from explicitPatch ("
+                       + juce::String (made.state.graph.size()) + " cables)");
+            const bool offAtOpen = ! m.roomButton.getToggleState() && ! m.instrument.roomEnabled.load() && ! m.receiver.receiving();
+            int moved = 0;
+            for (const bool on : { false, true })
+            {
+                if (on) { m.roomButton.setToggleState (true, juce::dontSendNotification); m.instrument.roomEnabled = true; }      // MIC on, as its own gesture leaves it (no helper here)
+                for (const auto f : { Factory::Clear, Factory::New, Factory::Wildband })
+                {
+                    m.load (f);
+                    moved += m.roomButton.getToggleState() != on || m.instrument.roomEnabled.load() != on || m.receiver.receiving();
+                }
+            }
+            m.roomButton.setToggleState (false, juce::dontSendNotification);
+            m.instrument.roomEnabled = false;
+            check (offAtOpen && moved == 0, "RT-30 the standalone's MIC: off when the saved settings open (never saved), RECEIVE off; CLEAR, NEW and \"WILDBAND\", with MIC off and with it on, leave it as it was ("
+                                                + juce::String (moved) + " moved)");
         }
         path.deleteFile();
     }
