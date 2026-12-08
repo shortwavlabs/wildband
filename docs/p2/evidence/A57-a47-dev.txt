@@ -52,8 +52,9 @@ did not cover (the right side; LOOP playing), not from the judge.
    held-out entry)
 ------------------------------------------------------------------------------------------------------------
 - The instant step (H1, H3, H4), where no processor is active again: met in 39 of 78. The control lands at the switched
-  inputs in every case. At the master it shows in 72 of 78 within the 40 ms, but in 39 its step there is under 1.1 x.
-  In the other 6, no path reaches the master within the window. Shown firing: yes, in 39.
+  inputs in every case. At the master it shows in 72 of 78 within the 40 ms, but in 33 its step there is under 1.1 x.
+  In the other 6, no path reaches the master within the window: 33 and 6, the 39 not met. Shown firing: yes, in 39.
+  (Corrected: c74b139 first said "in 39 its step there is under 1.1 x", counting the 6 twice.)
 - RT-24f's (n1): detected at every phase where required in 7 of 30. (n2): shown in 27 of 30; in 3 none was required
   (0 of 0), all H4 insert (vi).
 - RT-08c's positive control: ran and passed.
@@ -87,8 +88,9 @@ RT-08c, 2 failed: 15 of 256 cycles have the mix silent throughout (below -100 dB
 6. What needs the owner's decision before held-out entry (no criterion is changed here)
 ---------------------------------------------------------------------------------------
  1. The instant control at the master cannot fire for a deep change: the voice's processors smooth the un-faded step
-    below 1.1 x before the master (39 of 78), or no path reaches it within 40 ms (6). Proposal: RT-08a's treatment
+    below 1.1 x before the master (33 of 78), or no path reaches it within 40 ms (6). Proposal: RT-08a's treatment
     (A16), measured at the switched inputs as well, and the case reported as vacuous where the control cannot show.
+    (Corrected: c74b139 first said 39 of 78 here, as in section 4.)
  2. RT-24f's (n1), likewise, for deep changes (23 of 30 short). The same proposal.
     Items 1 and 2 are inferences from where the controls land and what they measure there; no experiment yet isolates
     the smoothing.

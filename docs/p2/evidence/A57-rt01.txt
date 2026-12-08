@@ -91,8 +91,9 @@ copied to scratch before it ran. Private paths are written <scratch>.
     rt01-8-96000.f32 68b47fe4b7e37205 576000
   tests/RoutingOracleDigests.inc is unchanged, byte for byte (git diff: empty). For the six rows the suite still reports
   the oracle (0 of 3 rates, as before) and checks the new table; every other row is checked against the oracle as before.
-  RT-01's control (renders differ without LOOP's presses, the swap, the switches or the static) takes row 1's digests from
-  the table in force for it.
+  RT-01's control (renders differ without LOOP's presses, the swap, the switches or the static) compares each render at
+  48 kHz with the digest in force for its row: the new table's for the six, the oracle's for the others. (Corrected:
+  9281b0f's message and this file first said "row 1"; the index is the rate, 48 kHz, not RT-01's row 1.)
 
 5. The routing suite, with the re-baseline
 ------------------------------------------

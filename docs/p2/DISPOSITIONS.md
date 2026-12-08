@@ -4,11 +4,28 @@ Registered in [ROUTING.md §16.9](ROUTING.md) before any assertion changed. One 
 - [A56-matrix-evidence.txt](evidence/A56-matrix-evidence.txt): A56's full run at `9e6f869`, the report lines, RD12's clamp, the ±16 experiment, RT-24f's swap back, and D7's profiles over time;
 - [A56-renders.txt](evidence/A56-renders.txt): the full run after RT-24f's fix at `4a538da`, D7 again, the Q5 versions, D2, D4, the sensitivity experiment and the listening pack.
 
-Nothing here re-baselines a criterion, and nothing changes a sealed candidate. Every line still red stays red, with its evidence, until the owner decides.
+Nothing here re-baselines or restates a criterion without the owner's R3 decision (A57 granted RT-01's six rounding-level rows and the restatements of RP-05, RT-24b, RT-24f and RT-38), and nothing changes a sealed candidate. Every line still red stays red, with its evidence, until the owner decides.
 
 ## 1. Summary
 
-**Status now** (full ctest at `4a538da`): 44 of the 62 lines fail, as at A56. 18 pass since A54. No line fails that did not before.
+**Status at A57's final full run** (ctest at `c74b139`, every test and window target built at this revision; [A57-final-ctest.txt](evidence/A57-final-ctest.txt)): **30 of the 62 lines fail; 32 pass.** No line fails that did not before. By group:
+
+| Group | Lines | Class at A57 | Status | Needs (section 6) |
+|---|---|---|---|---|
+| G1 RP-05's transitions | 5 | restated (R3 granted); 88.2 kHz: its mechanism MEASURED (D3's restart of DISSOLVE A), whether a regression **unresolved** | 4 pass; **88.2 kHz red (−58.9 dB)** | item 14 |
+| G2 RQ-01 | 8 | numerical difference, MEASURED | red | item 11 |
+| G3 KI-01 | 3 | numerical difference, MEASURED | red | item 11 |
+| G4 LI-01 | 15 | numerical difference, MEASURED; RD12's clamp, an intentional architectural change not yet accepted | red | items 10 and 12 |
+| G5 RT-01, rounding-level | 6 | numerical difference, re-baselined (R3 granted) | **pass** | done |
+| G6 RT-01, changes in sound | 3 | intentional architectural change, MEASURED (row 10 against A51's engine) | red | item 13 |
+| G7 RT-24b | 1 | restated (R3 granted) | **pass** | done |
+| G8 RT-24f | 1 | actual regression, fixed; restated (R3 granted) | **pass** | done |
+| G9 RT-38 | 2 | restated (R3 granted) | **pass** | done |
+| G10 fixed since A54 | 18 | as A56 | pass | done |
+
+**Actual product regressions found:** RT-24f's (A56) and LOOP's start (A57), the same mechanism, both fixed test-first. **Unresolved: one line,** RP-05 at 88.2 kHz (G1). Its mechanism in this engine is MEASURED; that the old engine avoided it is only INFERRED, so a regression is not excluded. DISSOLVE A's step from exact silence is present at all five rates; only the −60 dB breach is specific to 88.2 kHz. Every other red line's cause is MEASURED, and none is a regression.
+
+**A56's status, for the record** (full ctest at `4a538da`): 44 of the 62 lines failed, and 18 passed since A54. The table below it, and its "owner's six classes", are A56's.
 
 | Group | Lines | Class | Status | Needs |
 |---|---|---|---|---|
@@ -32,58 +49,57 @@ Nothing here re-baselines a criterion, and nothing changes a sealed candidate. E
 - G4's 15 lines carry numerical differences, MEASURED, and RD12's clamp (an intentional architectural change, not yet accepted).
 - Row 10 is an intentional architectural change, MEASURED at 48 kHz to 4.1 s.
 
-The counts above are A56's. They are recounted at A57's final full run.
 
 ## Table 1. The 62 lines
 
 Lines 1 to 44 are A56's failing lines in its order; 45 to 62 are A54's lines that pass since. Each line's full text is in the evidence files.
 
-| # | Suite | Failing line at A54 (shortened) | Group | Class | Now (`4a538da`) | Needs |
+| # | Suite | Failing line at A54 (shortened) | Group | Class | Now (A57's final run, `c74b139`) | Needs |
 |---|---|---|---|---|---|---|
-| 1 | rings | 44.1 kHz: through 18 changes of model and DISSOLVE, sample by sample against what alignment demands: NOT EVALUABLE, it reads the voice's removed in... | G1 | stale harness | fails, as at A56 | R3 |
-| 2 | rings | 48.0 kHz: through 18 changes of model and DISSOLVE, sample by sample against what alignment demands: NOT EVALUABLE, it reads the voice's removed in... | G1 | stale harness | fails, as at A56 | R3 |
-| 3 | rings | 88.2 kHz: through 18 changes of model and DISSOLVE, sample by sample against what alignment demands: NOT EVALUABLE, it reads the voice's removed in... | G1 | stale harness | fails, as at A56 | R3 |
-| 4 | rings | 96.0 kHz: through 18 changes of model and DISSOLVE, sample by sample against what alignment demands: NOT EVALUABLE, it reads the voice's removed in... | G1 | stale harness | fails, as at A56 | R3 |
-| 5 | rings | 192.0 kHz: through 18 changes of model and DISSOLVE, sample by sample against what alignment demands: NOT EVALUABLE, it reads the voice's removed i... | G1 | stale harness | fails, as at A56 | R3 |
-| 6 | room_section | RQ-01 at 44100 Hz: 14 of 17 renders identical to the baseline's | G2 | unresolved | fails, as at A56 | R3, or an authorized historical measurement |
-| 7 | room_section | RQ-01 at 44100 Hz, ROOM off with its controls moving and CLEAR pressed: 14 of 17 identical | G2 | unresolved | fails, as at A56 | R3, or an authorized historical measurement |
-| 8 | room_section | RQ-01 at 48000 Hz: 14 of 17 renders identical to the baseline's | G2 | unresolved | fails, as at A56 | R3, or an authorized historical measurement |
-| 9 | room_section | RQ-01 at 48000 Hz, ROOM off with its controls moving and CLEAR pressed: 14 of 17 identical | G2 | unresolved | fails, as at A56 | R3, or an authorized historical measurement |
-| 10 | room_section | RQ-01 at 96000 Hz: 14 of 17 renders identical to the baseline's | G2 | unresolved | fails, as at A56 | R3, or an authorized historical measurement |
-| 11 | room_section | RQ-01 at 96000 Hz, ROOM off with its controls moving and CLEAR pressed: 14 of 17 identical | G2 | unresolved | fails, as at A56 | R3, or an authorized historical measurement |
-| 12 | room_section | RQ-01 at 192000 Hz: 14 of 17 renders identical to the baseline's | G2 | unresolved | fails, as at A56 | R3, or an authorized historical measurement |
-| 13 | room_section | RQ-01 at 192000 Hz, ROOM off with its controls moving and CLEAR pressed: 14 of 17 identical | G2 | unresolved | fails, as at A56 | R3, or an authorized historical measurement |
-| 14 | korupt_integration | KI-01 at 44100 Hz: 15 of 34 renders (ROOM off and on) identical to the engine before KORUPT | G3 | unresolved | fails, as at A56 | as G2 |
-| 15 | korupt_integration | KI-01 at 48000 Hz: 15 of 34 renders (ROOM off and on) identical to the engine before KORUPT | G3 | unresolved | fails, as at A56 | as G2 |
-| 16 | korupt_integration | KI-01 at 96000 Hz: 15 of 34 renders (ROOM off and on) identical to the engine before KORUPT | G3 | unresolved | fails, as at A56 | as G2 |
-| 17 | loop_integration | LI-01 at 44100 Hz: 27 of 68 renders (ROOM and KORUPT off and on) identical to the engine before LOOP, whole, with PANIC, and from PANIC on | G4 | unresolved (38 renders); intentional architectural change (RD12, 30 renders) | fails, as at A56 | R3 on RD12, musical acceptance; as G2 |
-| 18 | loop_integration | LI-01 at 48000 Hz: 28 of 68 renders (ROOM and KORUPT off and on) identical to the engine before LOOP, whole, with PANIC, and from PANIC on | G4 | unresolved (38 renders); intentional architectural change (RD12, 30 renders) | fails, as at A56 | R3 on RD12, musical acceptance; as G2 |
-| 19 | loop_integration | LI-01 at 96000 Hz: 27 of 68 renders (ROOM and KORUPT off and on) identical to the engine before LOOP, whole, with PANIC, and from PANIC on | G4 | unresolved (38 renders); intentional architectural change (RD12, 30 renders) | fails, as at A56 | R3 on RD12, musical acceptance; as G2 |
-| 20 | loop_integration | LI-01 at 44100 Hz, of 68: 27 CAPTURE, then CLEAR while capturing: the engine before LOOP, whole | G4 | unresolved (38 renders); intentional architectural change (RD12, 30 renders) | fails, as at A56 | R3 on RD12, musical acceptance; as G2 |
-| 21 | loop_integration | LI-01 at 44100 Hz, of 68: 27 CAPTURE, then PANIC while capturing: the engine before LOOP with PANIC, whole | G4 | unresolved (38 renders); intentional architectural change (RD12, 30 renders) | fails, as at A56 | R3 on RD12, musical acceptance; as G2 |
-| 22 | loop_integration | LI-01 at 44100 Hz, of 68: 29 a loop heard (68 changed the output), then PANIC: from PANIC on, the engine before LOOP | G4 | unresolved (38 renders); intentional architectural change (RD12, 30 renders) | fails, as at A56 | R3 on RD12, musical acceptance; as G2 |
-| 23 | loop_integration | LI-01 at 44100 Hz, of 68: 29 a loop heard, then CLEAR, then PANIC: from PANIC on, the engine before LOOP | G4 | unresolved (38 renders); intentional architectural change (RD12, 30 renders) | fails, as at A56 | R3 on RD12, musical acceptance; as G2 |
-| 24 | loop_integration | LI-01 at 48000 Hz, of 68: 28 CAPTURE, then CLEAR while capturing: the engine before LOOP, whole | G4 | unresolved (38 renders); intentional architectural change (RD12, 30 renders) | fails, as at A56 | R3 on RD12, musical acceptance; as G2 |
-| 25 | loop_integration | LI-01 at 48000 Hz, of 68: 28 CAPTURE, then PANIC while capturing: the engine before LOOP with PANIC, whole | G4 | unresolved (38 renders); intentional architectural change (RD12, 30 renders) | fails, as at A56 | R3 on RD12, musical acceptance; as G2 |
-| 26 | loop_integration | LI-01 at 48000 Hz, of 68: 29 a loop heard (68 changed the output), then PANIC: from PANIC on, the engine before LOOP | G4 | unresolved (38 renders); intentional architectural change (RD12, 30 renders) | fails, as at A56 | R3 on RD12, musical acceptance; as G2 |
-| 27 | loop_integration | LI-01 at 48000 Hz, of 68: 29 a loop heard, then CLEAR, then PANIC: from PANIC on, the engine before LOOP | G4 | unresolved (38 renders); intentional architectural change (RD12, 30 renders) | fails, as at A56 | R3 on RD12, musical acceptance; as G2 |
-| 28 | loop_integration | LI-01 at 96000 Hz, of 68: 27 CAPTURE, then CLEAR while capturing: the engine before LOOP, whole | G4 | unresolved (38 renders); intentional architectural change (RD12, 30 renders) | fails, as at A56 | R3 on RD12, musical acceptance; as G2 |
-| 29 | loop_integration | LI-01 at 96000 Hz, of 68: 27 CAPTURE, then PANIC while capturing: the engine before LOOP with PANIC, whole | G4 | unresolved (38 renders); intentional architectural change (RD12, 30 renders) | fails, as at A56 | R3 on RD12, musical acceptance; as G2 |
-| 30 | loop_integration | LI-01 at 96000 Hz, of 68: 29 a loop heard (68 changed the output), then PANIC: from PANIC on, the engine before LOOP | G4 | unresolved (38 renders); intentional architectural change (RD12, 30 renders) | fails, as at A56 | R3 on RD12, musical acceptance; as G2 |
-| 31 | loop_integration | LI-01 at 96000 Hz, of 68: 29 a loop heard, then CLEAR, then PANIC: from PANIC on, the engine before LOOP | G4 | unresolved (38 renders); intentional architectural change (RD12, 30 renders) | fails, as at A56 | R3 on RD12, musical acceptance; as G2 |
-| 32 | routing | RT-01 LOOP: every sample as before the routing (0 of 3 rates) | G5 | numerical difference | fails, as at A56 | R3 |
-| 33 | routing | RT-01 LOOP, ROOM on: every sample as before the routing (0 of 3 rates) | G5 | numerical difference | fails, as at A56 | R3 |
-| 34 | routing | RT-01 LOOP, KORUPT on: every sample as before the routing (0 of 3 rates) | G5 | numerical difference | fails, as at A56 | R3 |
-| 35 | routing | RT-01 LOOP, ROOM and KORUPT on: every sample as before the routing (0 of 3 rates) | G5 | numerical difference | fails, as at A56 | R3 |
-| 36 | routing | RT-01 LOOP, DRY: every sample as before the routing (0 of 3 rates) | G5 | numerical difference | fails, as at A56 | R3 |
-| 37 | routing | RT-01 a swap to LOCAL and back: every sample as before the routing (0 of 3 rates) | G6 | see section 3 | fails, as at A56 | musical acceptance, then R3 |
-| 38 | routing | RT-01 a swap to LOCAL and back, ROOM and KORUPT on: every sample as before the routing (0 of 3 rates) | G6 | see section 3 | fails, as at A56 | musical acceptance, then R3 |
-| 39 | routing | RT-01 other control cables: every sample as before the routing (0 of 3 rates) | G5 | numerical difference | fails, as at A56 | R3 |
-| 40 | routing | RT-01 DISSOLVE's places, the mode, KORUPT and ROOM switched: every sample as before the routing (0 of 3 rates) | G6 | unresolved (section 3) | fails, as at A56 | musical acceptance, then R3; its cause open |
-| 41 | routing | RT-24b LOCAL alone into MASTER IN: the master is the ceiling of 2 LEVEL^2 LOCAL from its first sample (0 samples differ); MIX OUT unchanged | G7 | obsolete requirement | fails, as at A56 | R3 |
-| 42 | routing | RT-24f MASTER IN's normal swapped live for LOCAL and back: RT-08's bounds (step 0.0102 against 0.0105 (0.97 x), envelope +0.00 dB; step 0.0180 agai... | G8 | actual regression (fixed); the remainder: intentional architectural change | fails: 1.34 x (1.54 x at A56) | R3 for the remainder |
-| 43 | routing | RT-38 an impulse from LOCAL through the resonator into channel 2: first heard 22 samples later, from the latency (102) and before twice it at 44.1 kHz | G9 | numerical difference | fails, as at A56 | R3 |
-| 44 | routing | RT-38 an impulse from LOCAL through the resonator into channel 2: first heard 51 samples later, from the latency (208) and before twice it at 96.0 kHz | G9 | numerical difference | fails, as at A56 | R3 |
+| 1 | rings | 44.1 kHz: through 18 changes of model and DISSOLVE, sample by sample against what alignment demands: NOT EVALUABLE, it reads the voice's removed in... | G1 | stale harness | passes (restated, A57) | done (R3 granted, A57) |
+| 2 | rings | 48.0 kHz: through 18 changes of model and DISSOLVE, sample by sample against what alignment demands: NOT EVALUABLE, it reads the voice's removed in... | G1 | stale harness | passes (restated, A57) | done (R3 granted, A57) |
+| 3 | rings | 88.2 kHz: through 18 changes of model and DISSOLVE, sample by sample against what alignment demands: NOT EVALUABLE, it reads the voice's removed in... | G1 | stale harness, restated; the remaining failure: its mechanism MEASURED (D3's restart of DISSOLVE A), whether a regression unresolved | fails: VOICE WET −58.9 dB against −60 (restated, A57) | the owner (§6, item 14) |
+| 4 | rings | 96.0 kHz: through 18 changes of model and DISSOLVE, sample by sample against what alignment demands: NOT EVALUABLE, it reads the voice's removed in... | G1 | stale harness | passes (restated, A57) | done (R3 granted, A57) |
+| 5 | rings | 192.0 kHz: through 18 changes of model and DISSOLVE, sample by sample against what alignment demands: NOT EVALUABLE, it reads the voice's removed i... | G1 | stale harness | passes (restated, A57) | done (R3 granted, A57) |
+| 6 | room_section | RQ-01 at 44100 Hz: 14 of 17 renders identical to the baseline's | G2 | numerical difference (MEASURED against the historical engine, A57) | fails, as at A56 | R3 re-baseline, the historical digests kept (§6, item 11) |
+| 7 | room_section | RQ-01 at 44100 Hz, ROOM off with its controls moving and CLEAR pressed: 14 of 17 identical | G2 | numerical difference (MEASURED against the historical engine, A57) | fails, as at A56 | R3 re-baseline, the historical digests kept (§6, item 11) |
+| 8 | room_section | RQ-01 at 48000 Hz: 14 of 17 renders identical to the baseline's | G2 | numerical difference (MEASURED against the historical engine, A57) | fails, as at A56 | R3 re-baseline, the historical digests kept (§6, item 11) |
+| 9 | room_section | RQ-01 at 48000 Hz, ROOM off with its controls moving and CLEAR pressed: 14 of 17 identical | G2 | numerical difference (MEASURED against the historical engine, A57) | fails, as at A56 | R3 re-baseline, the historical digests kept (§6, item 11) |
+| 10 | room_section | RQ-01 at 96000 Hz: 14 of 17 renders identical to the baseline's | G2 | numerical difference (MEASURED against the historical engine, A57) | fails, as at A56 | R3 re-baseline, the historical digests kept (§6, item 11) |
+| 11 | room_section | RQ-01 at 96000 Hz, ROOM off with its controls moving and CLEAR pressed: 14 of 17 identical | G2 | numerical difference (MEASURED against the historical engine, A57) | fails, as at A56 | R3 re-baseline, the historical digests kept (§6, item 11) |
+| 12 | room_section | RQ-01 at 192000 Hz: 14 of 17 renders identical to the baseline's | G2 | numerical difference (MEASURED against the historical engine, A57) | fails, as at A56 | R3 re-baseline, the historical digests kept (§6, item 11) |
+| 13 | room_section | RQ-01 at 192000 Hz, ROOM off with its controls moving and CLEAR pressed: 14 of 17 identical | G2 | numerical difference (MEASURED against the historical engine, A57) | fails, as at A56 | R3 re-baseline, the historical digests kept (§6, item 11) |
+| 14 | korupt_integration | KI-01 at 44100 Hz: 15 of 34 renders (ROOM off and on) identical to the engine before KORUPT | G3 | numerical difference (MEASURED against the historical engine, A57) | fails, as at A56 | R3 re-baseline, the historical digests kept (§6, item 11) |
+| 15 | korupt_integration | KI-01 at 48000 Hz: 15 of 34 renders (ROOM off and on) identical to the engine before KORUPT | G3 | numerical difference (MEASURED against the historical engine, A57) | fails, as at A56 | R3 re-baseline, the historical digests kept (§6, item 11) |
+| 16 | korupt_integration | KI-01 at 96000 Hz: 15 of 34 renders (ROOM off and on) identical to the engine before KORUPT | G3 | numerical difference (MEASURED against the historical engine, A57) | fails, as at A56 | R3 re-baseline, the historical digests kept (§6, item 11) |
+| 17 | loop_integration | LI-01 at 44100 Hz: 27 of 68 renders (ROOM and KORUPT off and on) identical to the engine before LOOP, whole, with PANIC, and from PANIC on | G4 | numerical difference (MEASURED, A57); RD12's clamp: intentional architectural change, not yet accepted | fails, as at A56 | RD12 first, then R3 re-baseline (§6, items 10 and 12) |
+| 18 | loop_integration | LI-01 at 48000 Hz: 28 of 68 renders (ROOM and KORUPT off and on) identical to the engine before LOOP, whole, with PANIC, and from PANIC on | G4 | numerical difference (MEASURED, A57); RD12's clamp: intentional architectural change, not yet accepted | fails, as at A56 | RD12 first, then R3 re-baseline (§6, items 10 and 12) |
+| 19 | loop_integration | LI-01 at 96000 Hz: 27 of 68 renders (ROOM and KORUPT off and on) identical to the engine before LOOP, whole, with PANIC, and from PANIC on | G4 | numerical difference (MEASURED, A57); RD12's clamp: intentional architectural change, not yet accepted | fails, as at A56 | RD12 first, then R3 re-baseline (§6, items 10 and 12) |
+| 20 | loop_integration | LI-01 at 44100 Hz, of 68: 27 CAPTURE, then CLEAR while capturing: the engine before LOOP, whole | G4 | numerical difference (MEASURED, A57); RD12's clamp: intentional architectural change, not yet accepted | fails, as at A56 | RD12 first, then R3 re-baseline (§6, items 10 and 12) |
+| 21 | loop_integration | LI-01 at 44100 Hz, of 68: 27 CAPTURE, then PANIC while capturing: the engine before LOOP with PANIC, whole | G4 | numerical difference (MEASURED, A57); RD12's clamp: intentional architectural change, not yet accepted | fails, as at A56 | RD12 first, then R3 re-baseline (§6, items 10 and 12) |
+| 22 | loop_integration | LI-01 at 44100 Hz, of 68: 29 a loop heard (68 changed the output), then PANIC: from PANIC on, the engine before LOOP | G4 | numerical difference (MEASURED, A57); RD12's clamp: intentional architectural change, not yet accepted | fails, as at A56 | RD12 first, then R3 re-baseline (§6, items 10 and 12) |
+| 23 | loop_integration | LI-01 at 44100 Hz, of 68: 29 a loop heard, then CLEAR, then PANIC: from PANIC on, the engine before LOOP | G4 | numerical difference (MEASURED, A57); RD12's clamp: intentional architectural change, not yet accepted | fails, as at A56 | RD12 first, then R3 re-baseline (§6, items 10 and 12) |
+| 24 | loop_integration | LI-01 at 48000 Hz, of 68: 28 CAPTURE, then CLEAR while capturing: the engine before LOOP, whole | G4 | numerical difference (MEASURED, A57); RD12's clamp: intentional architectural change, not yet accepted | fails, as at A56 | RD12 first, then R3 re-baseline (§6, items 10 and 12) |
+| 25 | loop_integration | LI-01 at 48000 Hz, of 68: 28 CAPTURE, then PANIC while capturing: the engine before LOOP with PANIC, whole | G4 | numerical difference (MEASURED, A57); RD12's clamp: intentional architectural change, not yet accepted | fails, as at A56 | RD12 first, then R3 re-baseline (§6, items 10 and 12) |
+| 26 | loop_integration | LI-01 at 48000 Hz, of 68: 29 a loop heard (68 changed the output), then PANIC: from PANIC on, the engine before LOOP | G4 | numerical difference (MEASURED, A57); RD12's clamp: intentional architectural change, not yet accepted | fails, as at A56 | RD12 first, then R3 re-baseline (§6, items 10 and 12) |
+| 27 | loop_integration | LI-01 at 48000 Hz, of 68: 29 a loop heard, then CLEAR, then PANIC: from PANIC on, the engine before LOOP | G4 | numerical difference (MEASURED, A57); RD12's clamp: intentional architectural change, not yet accepted | fails, as at A56 | RD12 first, then R3 re-baseline (§6, items 10 and 12) |
+| 28 | loop_integration | LI-01 at 96000 Hz, of 68: 27 CAPTURE, then CLEAR while capturing: the engine before LOOP, whole | G4 | numerical difference (MEASURED, A57); RD12's clamp: intentional architectural change, not yet accepted | fails, as at A56 | RD12 first, then R3 re-baseline (§6, items 10 and 12) |
+| 29 | loop_integration | LI-01 at 96000 Hz, of 68: 27 CAPTURE, then PANIC while capturing: the engine before LOOP with PANIC, whole | G4 | numerical difference (MEASURED, A57); RD12's clamp: intentional architectural change, not yet accepted | fails, as at A56 | RD12 first, then R3 re-baseline (§6, items 10 and 12) |
+| 30 | loop_integration | LI-01 at 96000 Hz, of 68: 29 a loop heard (68 changed the output), then PANIC: from PANIC on, the engine before LOOP | G4 | numerical difference (MEASURED, A57); RD12's clamp: intentional architectural change, not yet accepted | fails, as at A56 | RD12 first, then R3 re-baseline (§6, items 10 and 12) |
+| 31 | loop_integration | LI-01 at 96000 Hz, of 68: 29 a loop heard, then CLEAR, then PANIC: from PANIC on, the engine before LOOP | G4 | numerical difference (MEASURED, A57); RD12's clamp: intentional architectural change, not yet accepted | fails, as at A56 | RD12 first, then R3 re-baseline (§6, items 10 and 12) |
+| 32 | routing | RT-01 LOOP: every sample as before the routing (0 of 3 rates) | G5 | numerical difference | passes (re-baselined, A57; the oracle kept) | done (R3 granted, A57) |
+| 33 | routing | RT-01 LOOP, ROOM on: every sample as before the routing (0 of 3 rates) | G5 | numerical difference | passes (re-baselined, A57; the oracle kept) | done (R3 granted, A57) |
+| 34 | routing | RT-01 LOOP, KORUPT on: every sample as before the routing (0 of 3 rates) | G5 | numerical difference | passes (re-baselined, A57; the oracle kept) | done (R3 granted, A57) |
+| 35 | routing | RT-01 LOOP, ROOM and KORUPT on: every sample as before the routing (0 of 3 rates) | G5 | numerical difference | passes (re-baselined, A57; the oracle kept) | done (R3 granted, A57) |
+| 36 | routing | RT-01 LOOP, DRY: every sample as before the routing (0 of 3 rates) | G5 | numerical difference | passes (re-baselined, A57; the oracle kept) | done (R3 granted, A57) |
+| 37 | routing | RT-01 a swap to LOCAL and back: every sample as before the routing (0 of 3 rates) | G6 | intentional architectural change (MEASURED) | fails, as at A56 | musical acceptance, then R3 (§6, item 13) |
+| 38 | routing | RT-01 a swap to LOCAL and back, ROOM and KORUPT on: every sample as before the routing (0 of 3 rates) | G6 | intentional architectural change (MEASURED) | fails, as at A56 | musical acceptance, then R3 (§6, item 13) |
+| 39 | routing | RT-01 other control cables: every sample as before the routing (0 of 3 rates) | G5 | numerical difference | passes (re-baselined, A57; the oracle kept) | done (R3 granted, A57) |
+| 40 | routing | RT-01 DISSOLVE's places, the mode, KORUPT and ROOM switched: every sample as before the routing (0 of 3 rates) | G6 | intentional architectural change (MEASURED against A51's engine, A57) | fails, as at A56 | musical acceptance, then R3 (§6, item 13) |
+| 41 | routing | RT-24b LOCAL alone into MASTER IN: the master is the ceiling of 2 LEVEL^2 LOCAL from its first sample (0 samples differ); MIX OUT unchanged | G7 | obsolete requirement | passes (restated, A57) | done (R3 granted, A57) |
+| 42 | routing | RT-24f MASTER IN's normal swapped live for LOCAL and back: RT-08's bounds (step 0.0102 against 0.0105 (0.97 x), envelope +0.00 dB; step 0.0180 agai... | G8 | actual regression (fixed); the remainder: intentional architectural change | passes (restated, A57) | done (R3 granted, A57) |
+| 43 | routing | RT-38 an impulse from LOCAL through the resonator into channel 2: first heard 22 samples later, from the latency (102) and before twice it at 44.1 kHz | G9 | numerical difference | passes (restated, A57) | done (R3 granted, A57) |
+| 44 | routing | RT-38 an impulse from LOCAL through the resonator into channel 2: first heard 51 samples later, from the latency (208) and before twice it at 96.0 kHz | G9 | numerical difference | passes (restated, A57) | done (R3 granted, A57) |
 | 45 | routing | RT-03 DISSOLVE: LOCAL into four inputs at once, the same samples as with that cable alone | G10 | stale harness | passes | none (setup restated, registered) |
 | 46 | routing | RT-02 ROOM's FILTER, DELAY and REVERB: each through a cable, the samples of ROOM's section driven directly | G10 | stale harness | passes | none (setup restated, registered) |
 | 47 | routing | A31 KORUPT in the voice: its four patch outputs exactly the trim times the untrimmed ones (192000 samples not; largest | G10 | obsolete requirement | passes | R3, granted (Q5) |
@@ -115,6 +131,13 @@ Each group gives the criterion, the original requirement, the measured failure, 
 - **Class:** stale harness.
 - **Action:** a restatement in explicit terms, proposed since A51, not made. Proposed: the same −60 dB, the same 18 changes and five rates, the aligned sum computed from what VOICE WET's and VOICE BLEND's cabled inputs read, through the engine probe (`output (port, side)`), each delayed by `late` where RT-38 says it waits. The other RP-05 lines (latency, the comb, PANIC's silence) pass and are unchanged.
 - **Owner:** R3 (the restatement). Until it is made, **RP-05's transition property is unverified since Stage 2.** No musical acceptance. **A57: approved,** with an oracle of its own and two misalignment controls (ROUTING.md §16.10); not qualified until it has run green.
+- **A57, restated and run** (`50cf978`; [A57-evidence.txt](evidence/A57-evidence.txt) §6 and §7):
+  - **Passes at 44.1, 48, 96 and 192 kHz** (VOICE WET −67.4, −165.4, −65.0 and −61.7 dB). Both misalignment controls are detected at every rate: DRY one sample late (−10.2 to −22.6 dB) and the weights read without their wait (−44.3 to −57.7 dB).
+  - **Fails at 88.2 kHz:** VOICE WET at −58.9 dB, so RP-05 is not qualified.
+  - **Cause, MEASURED:** at the two changes that bring DISSOLVE before the resonator, DISSOLVE A restarts empty (D3). Its delayed signal then steps in from exact silence, up to half the radio's RMS, and the converters around the resonator band-limit that step.
+  - **INFERRED, not measured:** before Stage 2, DISSOLVE A did not rest in this sequence.
+  - **Class of the remaining failure: unresolved.** The mechanism in this engine is MEASURED; that the old engine avoided it is INFERRED, so a regression is not excluded. DISSOLVE A's step from exact silence is present at all five rates ([A57-evidence.txt](evidence/A57-evidence.txt) §6); only the −60 dB breach is specific to 88.2 kHz.
+  - The owner's: §6, item 14.
 
 ### G2. RQ-01 (lines 6 to 13; `wildband_room_section_tests`)
 
@@ -172,6 +195,10 @@ Each group gives the criterion, the original requirement, the measured failure, 
 - **Class:** numerical difference.
 - **Action:** keep the oracle intact (the owner's words); propose re-baselining these six rows' digests, keeping A51's samples and the oracle's table as history.
 - **Owner:** R3. No musical acceptance. **A57: approved for these six rows only,** after D7 again at the final revision, in a table of their own; the oracle kept byte for byte (ROUTING.md §16.10).
+- **A57, re-baselined** (`9281b0f`; [A57-rt01.txt](evidence/A57-rt01.txt)):
+  - D7 at `7cb0b8f` against A51's samples (90 of 90 as recorded) finds the six rows still rounding-level at all three rates.
+  - Their 18 digests are in `tests/RoutingOracleA57.inc`; the oracle is unchanged.
+  - The six now pass against the new table and still report 0 of 3 rates against the oracle.
 
 ### G6. RT-01, changes in sound (lines 37, 38 and 40)
 
@@ -199,6 +226,10 @@ Each group gives the criterion, the original requirement, the measured failure, 
 - **Class:** obsolete requirement. "MIX OUT unchanged" assumed MIX OUT always runs; RT-33 (A50, D3) made it run only where heard.
 - **Action:** restate the clause as "MIX OUT, heard elsewhere, unchanged" (for example cabled into a muted channel of LOOP's input), or drop it, since RT-33 tests it.
 - **Owner:** R3. **A57: approved,** restated by ROUTING.md §16.10.
+- **A57, restated** (`17369af`; [A57-evidence.txt](evidence/A57-evidence.txt) §1). The master part is unchanged.
+  - **The setup:** "WILDBAND" with LOOP out of the voice, MIX OUT also cabled into LOOP IN while LOOP captures, and MASTER IN moved from MIX OUT to LOCAL.
+  - **The check:** the mixer runs every sample, and MIX OUT gives the same samples as heard by MASTER IN alone. Passes.
+  - **A first form, with LOOP in the voice, differed:** MIX OUT into LOOP IN puts LOOP downstream of an aligned step, so VOICE BLEND's DRY stops waiting (RT-38's rule). That is the rule as registered; it was reported, not changed.
 
 ### G8. RT-24f (line 42): an actual regression, fixed test-first; a remainder
 
@@ -212,6 +243,10 @@ Each group gives the criterion, the original requirement, the measured failure, 
 - **Action, the options:** (a) restate RT-24 (f) for a swap that leaves processors unheard: RT-08's bounds for the outputs heard throughout, and for a processor heard again, a step at most its cold start's; (b) keep unheard processors running during a swap, which reverses D3 and RT-33's silence; (c) fade a restarted processor's output, which changes its onset, a DSP change the owner has excluded. Recommended: (a).
 - **A caveat on (a):** a cold start's step depends on the phase at which its input begins (the test's sine starts at phase zero). The bound is therefore only as strong as that onset. A restatement should name the input and its onset phase, or take the cold start's largest step over several onset phases.
 - **Owner:** R3 for (a). The line stays red until then. **A57: (a) approved with safeguards,** restated by ROUTING.md §16.10 (the equivalent cold start at 8 phases, the input guard, two negative controls); LOOP's start evaluated by the same rule.
+- **A57, restated** (`dced01b`; [A57-evidence.txt](evidence/A57-evidence.txt) §3):
+  - The swap holds RT-08's bounds where no processor is active again.
+  - The swap back, which makes 11 processors active again, is at most 1.00 × the equivalent cold start's step at 8 phases. The envelope and the guard are within bounds, and both negative controls are detected. Passes.
+- **LOOP's start, the same mechanism, a second regression:** red at the engine as it was (RINGS IN 7.66 ×). Fixed test-first (`c1fb6f8` red, `d8f246b` green): what LOOP's start makes heard again fades in over RD10's 5 ms, so RINGS IN now steps 1.00 ×. RINGS' output from its start is at most 2.16 × its steady (13.98 × before); this is the resonator's response from rest, reported.
 
 ### G9. RT-38 (lines 43 and 44)
 
@@ -221,6 +256,11 @@ Each group gives the criterion, the original requirement, the measured failure, 
 - **Class:** numerical difference: the measure "the first sample heard" is ill-posed where a resampler rings before the main response. No sample is delayed twice.
 - **Action:** restate to a threshold that measures the arrival, for example the first sample within 20 dB of the peak at `late`, and the peak before `2 · late`. A −60 dB threshold does not pass (it is still early). This is RP-05's latency measure in spirit.
 - **Owner:** R3. **A57: approved,** with the arrival at exactly `late` and two excess-delay controls (ROUTING.md §16.10).
+- **A57, restated** (`e279b26`):
+  - **Arrival:** the main response arrives exactly at `late` at all three rates (102, 24 and 208 samples), and the peak 2 to 3 samples after.
+  - **Controls:** channel 2 read 1 sample late, and `late` samples late, is detected at every rate.
+  - **Pre-ringing:** reported apart, as the first mathematically nonzero sample.
+  - Passes.
 
 ### G10. Fixed since A54 (18 lines)
 
@@ -317,6 +357,17 @@ A47 (§14) wrote H1 to H7 in the instrument's terms of A42: switches, normals, I
 
 **RT-13** stays for the next sealed candidate. **A38's and A30's sets** stay spent.
 
+**A57, steps 1 to 3 done:** G8 and G7 decided and restated; this table re-registered, with ROUTING.md §16.10's addendum, before the harness (`a82f123`); the harness written on development signals only (`7cb0b8f`).
+
+**A57, the harness on its development rows** ([A57-a47-dev.txt](evidence/A57-a47-dev.txt)). Nothing held out is entered or run.
+- **Calibration:** on RT-24f's and RT-18f's own cases, the judge gives the original tests' figures where they overlap.
+- **Totals:** 351 checks, 86 failed. H5, H6 and H7 pass; the identity passes 70 of 72.
+- **Step 4 waits:** not every control fires on the development rows, and the addendum requires each to be shown firing before held-out entry:
+  - the instant step at the master is met in 39 of 78;
+  - RT-24f's (n1) is short in 23 of 30;
+  - H3's multi-cable control cannot fail under D3.
+- **The owner's decisions needed first:** section 6, item 15.
+
 ## 6. Decisions for the owner
 
 1. **RT-24f's remainder (G8):** restate RT-24 (f) so that a processor heard again is held to its own cold start's step, and the outputs heard throughout to RT-08's bounds. Recommended. The alternatives are to reverse D3 during swaps, or to fade a restarted processor's output (a DSP change).
@@ -329,15 +380,57 @@ A47 (§14) wrote H1 to H7 in the instrument's terms of A42: switches, normals, I
 8. **D4:** keep LEVEL's wait, or remove it, on the numbers of section 3.
 9. **A47:** approve section 5's restatements (R3) before the harness is written.
 
+**A57 decided items 1 to 9** (ROUTING.md §16.10):
+- 1, 2, 3 and 4 restated as proposed, with safeguards;
+- 5: the historical engines measured, no re-baseline yet;
+- 6: RD12 investigated, production unchanged;
+- 7: the six rounding-level rows re-baselined, the other three kept open;
+- 8: D4 kept;
+- 9: the re-registration approved.
+
+**Open after A57:**
+
+10. **RD12 (G4):** the limit on audio cable reads. Proposed: 12, the smallest registered limit no legitimate read of the corpus reaches (its largest, 8.946), with every protection holding ([A57-rd12.txt](evidence/A57-rd12.txt)). Production stays at ±4 until decided.
+11. **RQ-01 and KI-01 (G2, G3):** re-baseline, now that the historical engines measure every differing render rounding-level (RQ-01: 12 of 12; KI-01: 57 of 57); the historical tables kept. RQ-01's and KI-01's renders were not in RD12's census, so whether they move at 12 is not measured.
+12. **LI-01 (G4):** re-baseline after item 10, at the limit decided. 30 of its 204 renders differ between ±4 and 12.
+13. **RT-01 rows 5, 6 and 10 (G6):** musical acceptance (the listening pack's 01, 12 and 13), then R3. All three are now MEASURED as intentional architectural changes.
+14. **RP-05 at 88.2 kHz (G1):** VOICE WET at −58.9 dB against −60 dB. Measured: DISSOLVE A restarts empty (D3), and its delayed signal steps in from exact silence, which the converters around the resonator band-limit. Inferred, not measured: before Stage 2 it did not rest in this sequence. So it is unresolved, and a regression is not excluded. Options:
+    - accept it as D3's consequence and restate;
+    - measure it against the historical engine (a new authorization: A57's worktree is removed);
+    - keep it red.
+
+    The other four rates pass.
+15. **A47, before held-out entry (section 5; [A57-a47-dev.txt](evidence/A57-a47-dev.txt) §6):**
+    - (a) The instant control at the master, and RT-24f's (n1), cannot fire for a deep change. Proposed: RT-08a's A16 treatment, also measured at the switched inputs, with the case reported as vacuous where the control cannot show.
+    - (b) H2's pair: an on-state judged against off-state steadies.
+    - (c) RT-24f's cold start for a pair lacks the first plan's history.
+    - (d) H3's multi-cable control cannot fail under D3.
+    - (e) RT-08c's statistic is dominated by silent cycles when the mix's only cable is removed. Their cause is still open.
+    - (f) Both sides judged where the original tests judged the left.
+    - (g) No (n2) in H4 insert (vi).
+
 ## 7. Readiness for the next musical audition
 
-- **Regressions:** the one actual product regression the matrix found (RT-24f) is fixed test-first. Its remainder and every other red line are dispositioned individually above, with their evidence. None is silently omitted: G1 (RP-05's transitions), G9 (RT-38), G7 (RT-24b) and G8 (RT-24f) are in the table.
-- **The development controls (UI-12):** DISSOLVE A's and B's wet amounts, VOICE WET's LEVEL, REFERENCE's switch, and FILTER's, DELAY's and REVERB's own switches, in both editors (`9e6f869`). MODE is labelled VOICE MODE and says it acts on VOICE WET and VOICE BLEND only. Host parameters unchanged (42). **Built and checked headless; the standalone's editor is not yet run on screen** (the owner's next window). **A57:** the standalone's UI-12 checks, (a) to (e), are written in `SettingsCheck` and built; they run in that window.
+**At A57's final full run** (`c74b139`, [A57-final-ctest.txt](evidence/A57-final-ctest.txt)):
+
+- **Regressions:** two actual product regressions are found and both are fixed test-first:
+  - RT-24f's (G8);
+  - LOOP's start, the same mechanism (A57).
+  
+  One red line is unresolved: RP-05 at 88.2 kHz. Its mechanism is MEASURED; that the old engine avoided it is only INFERRED, so a regression is not excluded. Every other red line's cause is MEASURED, and none is a regression.
+- **Still red, each dispositioned:** 30 lines: RP-05 at 88.2 kHz (G1, 1), RQ-01 (G2, 8), KI-01 (G3, 3), LI-01 (G4, 15) and RT-01's rows 5, 6 and 10 (G6, 3). Every one waits on an owner's decision listed in section 6.
+- **The development controls (UI-12):**
+  - In both editors since `9e6f869`, checked headless.
+  - The standalone's UI-12 checks, (a) to (e), are written in `SettingsCheck` and built (`8741203`), and are not yet run. They run in the next hands-off window with `sh tools/run_window_checks.sh`, beside EditorCheck and DepthCheck, which are also built at this revision.
 - **Known open items an audition will meet:**
-  - RP-05's transition property is unverified since Stage 2 (G1).
-  - RT-38's arrival measure is open (G9). At 48 kHz it passes. At 44.1 and 96 kHz, alignment is exact within 20 dB of the peak.
-  - RT-24f's remainder: a processor heard again rings from rest (G8).
-  - RD12's clamp's audible effect with KORUPT on (G4).
+  - RP-05 at 88.2 kHz (G1): DISSOLVE A's restart from empty when it moves before the resonator. Its step from exact silence is there at every rate; only at 88.2 kHz does it breach −60 dB.
+  - RD12's clamp's audible effect with KORUPT on (G4). Production is still at ±4; 12 is proposed.
+  - The resonator rings from rest when a plan change or LOOP's start makes it heard again (D3). Its inputs fade in over RD10's 5 ms; its output is not faded. After a plan change, RT-24f's swap back holds it to an equivalent cold start (passes). After LOOP's start, RINGS' output steps up to 2.16 × its steady, reported against the steady, not against a cold start.
   - Q5's louder MIXED in existing user patches (by design; the compensated versions are fixtures only).
-  - rt01-10's difference when DISSOLVE's place, the mode, KORUPT and ROOM switch: its cause is not identified (G6, cause D).
-- **Not done:** no sealed candidate, no install, no held-out run. A47's set is not consumed. RT-13 waits for the next sealed candidate.
+  - RT-01 rows 5, 6 and 10: the transitions under RD10 and D3, audible as changes from the old engine (the pack's 01, 12 and 13).
+- **Not done:**
+  - no sealed candidate, no install, no held-out run;
+  - A47's set is not consumed, and its entry waits on section 6, item 15;
+  - A47's development run (351 checks, 86 failed) and its calibration (30 checks, 4 failed) ran on `7cb0b8f`'s binary, a build of the harness, and were not rerun at the final revision (src/ is unchanged since; the tests changed only for RT-01's re-baseline);
+  - the window checks are built, not run;
+  - RT-13 waits for the next sealed candidate.
