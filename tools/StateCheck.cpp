@@ -1552,6 +1552,139 @@ int main()
             check (wrong == 0, "UI-11e the hint under the field says what the patch plays: after NEW, LOCAL (not \"nothing patched\"); after CLEAR, that nothing reaches MASTER IN; after \"WILDBAND\", not \"nothing\" (" + juce::String (wrong) + " wrong:" + said + ")");
         }
     }
+    // UI-12, the development controls (A56, docs/p2/ROUTING.md section 16.9): DISSOLVE A's and B's wet, VOICE WET's LEVEL,
+    // REFERENCE's switch and FILTER's, DELAY's and REVERB's switches, each the patch's own setting, shown as played
+    std::printf ("UI-12 the development controls, in the plug-in's editor (A56)\n");
+    {
+        auto isExplicitAs = [] (OpenEditor& o, const PatchState& want) { return o.p.heldPatch().isExplicit && sameState (o.played(), want); };
+        auto slider = [] (OpenEditor& o, const char* id) { return dynamic_cast<juce::Slider*> (findByID (o.editor, id)); };
+        auto button = [] (OpenEditor& o, const char* id) { return dynamic_cast<juce::Button*> (findByID (o.editor, id)); };
+        const char* const sliders[] = { "dissolveAWet", "dissolveBWet", "voiceLevel" };
+        const char* const switches[] = { "reference", "filterOn", "delayOn", "reverbOn" };
+        // every control showing the patch played's value exactly; what is not, named
+        auto shows = [&] (OpenEditor& o) {
+            const PatchState s = o.played();
+            juce::String wrong;
+            const float values[] = { s.wetA, s.wetB, s.voiceLevel };
+            const int ons[] = { s.reference, s.spaceOn[0], s.spaceOn[1], s.spaceOn[2] };
+            for (int i = 0; i < 3; ++i)
+                if (auto* x = slider (o, sliders[i]); x == nullptr || x->getValue() != (double) values[i])
+                    wrong << " " << sliders[i] << " " << (x == nullptr ? juce::String ("missing") : juce::String (x->getValue(), 6)) << " for " << juce::String (values[i], 6) << ";";
+            for (int i = 0; i < 4; ++i)
+                if (auto* x = button (o, switches[i]); x == nullptr || x->getToggleState() != (ons[i] == 1)) wrong << " " << switches[i] << (x == nullptr ? " missing" : "") << ";";
+            return wrong;
+        };
+        {
+            OpenEditor o;
+            o.press (o.editor.wildbandButton);
+            juce::String missing;
+            for (auto* id : sliders) if (auto* x = slider (o, id); x == nullptr || ! shownIn (o.editor, x)) missing << " " << id;
+            for (auto* id : switches) if (auto* x = button (o, id); x == nullptr || ! shownIn (o.editor, x)) missing << " " << id;
+            check (missing.isEmpty(), "UI-12a DISSOLVE A's and B's wet, VOICE WET's LEVEL, REFERENCE's switch and FILTER's, DELAY's and REVERB's switches are shown in the editor"
+                                      + (missing.isEmpty() ? juce::String() : " (not:" + missing + ")"));
+        }
+        {   // (b) after every load, command and restore, as played; a restore under the editor writes nothing back and tells nothing
+            OpenEditor o;
+            juce::String wrong;
+            auto after = [&] (const juce::String& step) { o.settle(); if (const auto w = shows (o); w.isNotEmpty()) wrong << " after " << step << ":" << w; };
+            o.press (o.editor.wildbandButton); after ("WILDBAND");
+            o.press (o.editor.newButton); after ("NEW");
+            o.press (o.editor.clearButton); after ("CLEAR");
+            o.p.setPatch (HeldPatch { Legacy { legacyDefault(), 0, 4, 1, 1, 1 } }); after ("an older form, DISSOLVE half and half, ROOM on (wet 0.5, LEVEL 1.58)");
+            o.p.setPatch (HeldPatch { Legacy { legacyDefault(), 0, 1, 0, 1, 1 } }); after ("an older form, DISSOLVE instead (LEVEL 1.39)");
+            juce::MemoryBlock saved;
+            {
+                WildbandProcessor s;
+                s.setPatch (HeldPatch { Legacy { legacyDefault(), 0, 3, 1, 1, 1 } });
+                pumpFor (20);
+                s.getStateInformation (saved);
+            }
+            const auto held = o.p.heldPatch();
+            const int told = o.listener.state;
+            o.p.setStateInformation (saved.getData(), (int) saved.getSize());
+            after ("a state restored under the editor (DISSOLVE after, ROOM on: LEVEL 1.43)");
+            const bool quiet = o.listener.state == told && ! o.p.heldPatch().isExplicit && ! (o.p.heldPatch() == held);
+            check (wrong.isEmpty() && quiet, "UI-12b each shows the patch played's value exactly after WILDBAND, NEW, CLEAR, two older forms (0.5, 1.58, 1.39) and a state restored under the editor, "
+                                             "which writes nothing back and tells the host nothing" + (wrong.isEmpty() ? juce::String() : " (not:" + wrong + ")") + (quiet ? "" : " (the restore wrote or told)"));
+        }
+        {   // (c) and (d): each edit changes only its own setting, holds the patch explicit, tells the host and reaches the engine; a
+            // wet or LEVEL moved changes no cable
+            juce::String wrong, moved;
+            const PatchState wild = playedOf (factoryPatch (Factory::Wildband));
+            for (int i = 0; i < 7; ++i)
+            {
+                OpenEditor o;
+                o.press (o.editor.wildbandButton);
+                const int told = o.listener.state;
+                PatchState want = wild;
+                juce::String id;
+                if (i < 3)
+                {
+                    id = sliders[i];
+                    auto* x = slider (o, sliders[i]);
+                    if (x == nullptr) { wrong << " " << id << " missing;"; moved << " " << id << " missing;"; continue; }
+                    const double steps[] = { 0.25, 0.75, 1.39 };
+                    for (int k = 1; k <= 20; ++k) x->setValue (steps[i] * k / 20.0, juce::sendNotificationSync);      // dragged there
+                    o.settle();
+                    (i == 0 ? want.wetA : i == 1 ? want.wetB : want.voiceLevel) = (float) steps[i];
+                    if (! sameCables (o.played().graph, wild.graph) || ! sameCables (enginePlays (o.p).graph, wild.graph)) moved << " " << id << ";";
+                }
+                else
+                {
+                    id = switches[i - 3];
+                    auto* x = button (o, switches[i - 3]);
+                    if (x == nullptr) { wrong << " " << id << " missing;"; continue; }
+                    o.press (*x);
+                    int& v = i == 3 ? want.reference : want.spaceOn[(size_t) (i - 4)];
+                    v = v == 1 ? 0 : 1;
+                }
+                if (! (isExplicitAs (o, want) && o.listener.state > told && o.showsPlayed() && shows (o).isEmpty())) wrong << " " << id << ";";
+            }
+            check (wrong.isEmpty(), "UI-12c on \"WILDBAND\", each control changes only its own setting in the patch played, holds the patch explicit, tells the host, reaches the engine and shows it"
+                                    + (wrong.isEmpty() ? juce::String() : " (not:" + wrong + ")"));
+            check (moved.isEmpty(), "UI-12d a wet or LEVEL dragged (20 moves) leaves the cables played and handed to the engine as they were, so no cable fades"
+                                    + (moved.isEmpty() ? juce::String() : " (not:" + moved + ")"));
+        }
+        {   // (e) ROOM: on when all three are, off when none, mixed otherwise; pressed when all three are on it bypasses them,
+            // otherwise it turns all three on; the three act on their own
+            OpenEditor o;
+            o.press (o.editor.wildbandButton);
+            juce::String wrong;
+            auto state = [&] (std::array<int, 3> want, const char* step) {
+                const auto got = o.played().spaceOn;
+                const bool all = want == std::array<int, 3> { 1, 1, 1 }, none = want == std::array<int, 3> { 0, 0, 0 };
+                const bool mixedShown = o.editor.room.on.getButtonText().containsIgnoreCase ("mixed");
+                if (got != want || o.editor.room.on.getToggleState() != all || mixedShown != (! all && ! none) || ! o.p.heldPatch().isExplicit || ! shows (o).isEmpty())
+                    wrong << " " << step << " (" << got[0] << got[1] << got[2] << ", ROOM " << (o.editor.room.on.getToggleState() ? "on" : "off") << ", \"" << o.editor.room.on.getButtonText() << "\");";
+            };
+            auto* filter = button (o, "filterOn");
+            auto* delay = button (o, "delayOn");
+            auto* reverb = button (o, "reverbOn");
+            if (filter != nullptr && delay != nullptr && reverb != nullptr)
+            {
+                o.press (*filter); state ({ 1, 0, 0 }, "FILTER pressed");
+                o.press (o.editor.room.on); state ({ 1, 1, 1 }, "then ROOM");
+                o.press (o.editor.room.on); state ({ 0, 0, 0 }, "ROOM again");
+                o.press (*delay); state ({ 0, 1, 0 }, "DELAY");
+                o.press (*reverb); state ({ 0, 1, 1 }, "REVERB");
+                o.press (*filter); state ({ 1, 1, 1 }, "FILTER");
+                o.press (*delay); state ({ 1, 0, 1 }, "DELAY again");
+            }
+            else wrong << " the three switches missing";
+            check (wrong.isEmpty(), "UI-12e ROOM shows on when FILTER, DELAY and REVERB are all on, off when none is, mixed otherwise; pressed when all are on it bypasses them, otherwise it turns all on; "
+                                    "the three act on their own" + (wrong.isEmpty() ? juce::String() : " (not:" + wrong + ")"));
+        }
+        {   // (f) MODE is labelled as VOICE's; (g) no host parameter added
+            OpenEditor o;
+            auto* label = dynamic_cast<juce::Label*> (findByID (o.editor, "voiceMode"));
+            int told = 0;
+            for (auto& m : o.editor.modes) told += m.getTooltip().contains ("VOICE WET and VOICE BLEND");
+            check (label != nullptr && shownIn (o.editor, label) && label->getText().contains ("VOICE") && told == 3,
+                   "UI-12f MODE (ENGINE, DRY, REFERENCE) is labelled as VOICE's, and each of its buttons says it acts on VOICE WET and VOICE BLEND only (" + juce::String (told) + " of 3)");
+            check (o.p.getParameters().size() == kNumParams + 1 + kNumSpaceParams + kNumKoruptParams + kNumLoopParams + kNumMixerParams,
+                   "UI-12g no host parameter added: " + juce::String (o.p.getParameters().size()) + " (the 42 of before)");
+        }
+    }
     std::printf ("%d checks, %d failed\n", checks, failures);
     return failures;
 }
