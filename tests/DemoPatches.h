@@ -76,4 +76,19 @@ inline bool playsAsPatched (const DemoPatch& d, float peak, const float* seen, s
     }
     return ok;
 }
+
+/** PU-08 and RT-42 (docs/p2/ROUTING.md, section 16.5, A52): a patch as large as the graph takes, the first 64 cables it
+    accepts with inputs and outputs in the registry's order, `skip`'s inputs left empty. Each control cable has its own
+    depth, off any grid, or on the 4-decimal grid an older form's text keeps (`grid`) */
+inline Graph fullGraph (bool grid, Mask skip = 0)
+{
+    Graph g;
+    for (int in = kFirstInput; in < kNumPorts; ++in)
+        for (int out = 0; out < kFirstInput && ! inMask (skip, in - kFirstInput); ++out)
+        {
+            const float d = (g.size() % 2 != 0 ? -1.0f : 1.0f) * (0.1234567f + 0.0123457f * (float) g.size());
+            if (g.size() < Graph::kMaxConnections) g.connect (out, in, grid ? std::round (d * 1.0e4f) / 1.0e4f : d);
+        }
+    return g;
+}
 } // namespace wildband

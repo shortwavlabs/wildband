@@ -216,7 +216,7 @@ int main()
         juce::MemoryBlock full;
         q.setPatch (mine);
         q.getStateInformation (full);
-        check (full.getSize() < 2048, "PU-08 with a patch and a map, the state is " + juce::String ((int) full.getSize()) + " bytes (settings only)");
+        std::printf ("  note  PU-08 with a patch and a map, the state is %d bytes (A52: reported; the bound and the largest configurations are section 16.5's, below)\n", (int) full.getSize());
         p.removeListener (&listener);
     }
     // ---- saved MIDI targets by name (docs/p1/MIDI-TARGETS.md, MC-01..MC-03, MC-05, MC-06; MC-04 hosts an older bundle in
@@ -597,29 +597,73 @@ int main()
             }
             check (empties == 6, "LI-06 a restore (its own state, or one that is not WILDBAND's) then a prepare at the same rate: capturing, playing and STOPPED all give EMPTY (" + juce::String (empties) + " of 6)");
         }
-        {   // LP-13: no audio in the state. A run of the captured frames, as the reel holds them (32-bit floats), is searched for byte for byte
+        {   // LP-13 (docs/p2/ROUTING.md, section 16.5, A52): no captured audio, splice or LOOP state in the state, checked directly.
+            // (a) A43's property in process: the same bytes before LOOP captures, while it captures and while it plays. (b) A run of
+            // the captured frames, as the reel holds them (32-bit floats), searched for byte for byte. (c) The state taken while it
+            // plays, restored: EMPTY. (d) No attribute named for a reel, a splice or a position. Each with its negative control
             WildbandProcessor p;
             configure (p);
             blocks (p, 2);
+            juce::MemoryBlock before, capturing, playing;
+            p.getStateInformation (before);
             press (p, kLoopCapture);
             blocks (p, 100);
+            p.getStateInformation (capturing);
             press (p, kLoopCapture);
-            blocks (p, 2);
+            blocks (p, 20);
+            p.getStateInformation (playing);
+            const bool plays = state (p) == loop::State::playing;
             const auto& reel = p.instrument.engine.looper().reel();
             const size_t frames = p.instrument.engine.looper().capturedFrames();
             std::vector<float> run;
             for (size_t i = frames / 2; i < frames / 2 + 8; ++i) { float l = 0, r = 0; reel.read (i, l, r); run.push_back (l); run.push_back (r); }
             bool loud = false;
             for (float v : run) loud = loud || std::abs (v) > 1.0e-4f;
-            juce::MemoryBlock mb;
-            p.getStateInformation (mb);
-            const auto* bytes = static_cast<const char*> (mb.getData());
-            const auto* want = reinterpret_cast<const char*> (run.data());
-            const bool found = std::search (bytes, bytes + mb.getSize(), want, want + run.size() * sizeof (float)) != bytes + mb.getSize();
-            std::printf ("  note  LP-13 apart: the captured frames %s in the state; the state %d bytes, against the check's 2048 (A51: the explicit patch's attribute)\n",
-                         found ? "FOUND" : "not found", (int) mb.getSize());
-            check (loud && frames > 20000 && ! found && mb.getSize() < 2048, "LP-13 with " + juce::String ((int) frames) + " frames captured, the state (" + juce::String ((int) mb.getSize()) + " bytes) holds none of them");
-            check (state (p) == loop::State::playing, "LP-13 control: the loop plays, kept, after the state was taken");
+            auto same = [&before] (const juce::MemoryBlock& mb) { return mb == before; };                                        // (a)
+            auto holds = [&run] (const juce::MemoryBlock& mb)                                                                     // (b)
+            {
+                const auto* bytes = static_cast<const char*> (mb.getData());
+                const auto* want = reinterpret_cast<const char*> (run.data());
+                return std::search (bytes, bytes + mb.getSize(), want, want + run.size() * sizeof (float)) != bytes + mb.getSize();
+            };
+            auto named = [] (const juce::MemoryBlock& mb)                                                                         // (d)
+            {
+                juce::String bad;
+                const auto x = juce::AudioProcessor::getXmlFromBinary (mb.getData(), (int) mb.getSize());
+                if (x == nullptr) return juce::String ("(unreadable)");
+                for (int i = 0; i < x->getNumAttributes(); ++i)
+                    for (const char* w : { "reel", "splice", "position", "frame", "capture", "marker", "playhead", "audio" })
+                        if (x->getAttributeName (i).toLowerCase().contains (w)) bad << " " << x->getAttributeName (i);
+                return bad;
+            };
+            check (loud && frames > 20000 && same (capturing) && same (playing), "LP-13a with " + juce::String ((int) frames) + " frames captured, the state is byte for byte the same before LOOP captures, while it captures and while it plays ("
+                                                                                + juce::String ((int) before.getSize()) + " bytes)");
+            check (! holds (capturing) && ! holds (playing), "LP-13b a run of 8 captured frames, as the reel holds them, is not found in the state, captured or playing");
+            check (named (playing).isEmpty(), "LP-13d no attribute is named for a reel, a splice, a position, a frame, a capture, a marker, a playhead or audio" + named (playing));
+            // the negative controls, each through its check's own predicate
+            juce::MemoryBlock raw (playing);
+            raw.append (run.data(), run.size() * sizeof (float));
+            auto x = juce::AudioProcessor::getXmlFromBinary (playing.getData(), (int) playing.getSize());
+            juce::String asText;
+            for (float v : run) asText << juce::String (v, 9) << " ";
+            x->setAttribute ("loop.data", asText);
+            juce::MemoryBlock textual;
+            juce::AudioProcessor::copyXmlToBinary (*x, textual);
+            x->removeAttribute ("loop.data");
+            x->setAttribute ("loop.reel", 1);
+            juce::MemoryBlock reelNamed;
+            juce::AudioProcessor::copyXmlToBinary (*x, reelNamed);
+            check (holds (raw) && ! same (textual) && ! holds (textual) && named (reelNamed).isNotEmpty(),
+                   "LP-13 controls: the run appended raw, (b) finds it; the run as text in an attribute, (a) finds the difference and (b) does not, which is why (a) is needed; an attribute loop.reel, (d) finds it");
+            p.setStateInformation (playing.getData(), (int) playing.getSize());
+            p.prepareToPlay (48000.0, 256);
+            blocks (p, 4);
+            check (plays && state (p) == loop::State::empty && p.instrument.engine.looper().capturedFrames() == 0,
+                   "LP-13c the state taken while LOOP plays, restored into the instance that plays it: EMPTY, no frame held (control: it played until then)");
+            p.loopParameter (kLoopSize).setValueNotifyingHost (0.95f);
+            juce::MemoryBlock knob;
+            p.getStateInformation (knob);
+            check (! same (knob), "LP-13 control: a LOOP knob moved between the snapshots, (a) finds the difference");
         }
         {   // LE-08: the editor's markers are not saved. The state after an add and a move is byte for byte the state before them; a restore gives EMPTY
             WildbandProcessor p;
@@ -938,16 +982,141 @@ int main()
         }
     }
 
-    // ---- RT-30 (docs/p2/ROUTING.md, section 16.1; EXPLICIT-PATCHING.md, section 9.2): loading authorizes nothing. Each
-    // load with RECEIVE unauthorized and MIC off, and again with both on: both stay as they were
-    std::printf ("RT-30 loading authorizes nothing: RECEIVE and MIC as they were (A51)\n");
+    // ---- PU-08 (b, c) and RT-42 (docs/p2/ROUTING.md, section 16.5, A52): the largest configurations with every MIDI target
+    // mapped, restored exactly and bounded by the state's structure; and which representation a state restores
+    std::printf ("PU-08 the largest configurations, and RT-42 the two representations' precedence, in the plug-in's state (A52)\n");
     {
-        juce::MemoryBlock saved;
+        auto bytesOf = [] (WildbandProcessor& p) { juce::MemoryBlock mb; p.getStateInformation (mb); return mb; };
+        auto xmlOf = [] (WildbandProcessor& p) { juce::MemoryBlock mb; p.getStateInformation (mb); return juce::AudioProcessor::getXmlFromBinary (mb.getData(), (int) mb.getSize()); };
+        auto restoreXml = [] (WildbandProcessor& p, const juce::XmlElement& x) { juce::MemoryBlock mb; juce::AudioProcessor::copyXmlToBinary (x, mb); p.setStateInformation (mb.getData(), (int) mb.getSize()); };
+        // the patch the engine plays, read as Instrument reads it: the published patch, an older form's four switches from the atomics
+        auto engineHeld = [] (WildbandProcessor& p)
+        {
+            HeldPatch h = p.instrument.cables.read();
+            if (! h.isExplicit)
+            {
+                h.legacy.dissolve = p.instrument.dissolve.load();
+                h.legacy.space = p.instrument.spaceOn.load();
+                h.legacy.koruptVoice = p.instrument.koruptVoice.load() == 0 ? 0 : 1;
+                h.legacy.loopVoice = p.instrument.loopVoice.load() == 0 ? 0 : 1;
+            }
+            return h;
+        };
+        auto mapAll = [] (WildbandProcessor& p)      // every target once, by the highest numbers (CC 120 refused), an action by a note as LEARN maps it
+        {
+            int cc = 127, note = 127;
+            for (int t = 0; t < Instrument::kNumTargets; ++t)
+            {
+                if (Instrument::isAction (t)) { p.instrument.noteMap[(size_t) note--] = (int8_t) t; continue; }
+                if (cc == 120) --cc;
+                p.instrument.ccMap[(size_t) cc--] = (int8_t) t;
+            }
+        };
+        Mask normals = 0;
+        for (int in = kFirstInput; in < kNumPorts; ++in) if (hadNormal (in)) normals |= maskBit (in - kFirstInput);
+        PatchState big;
+        big.graph = fullGraph (false);
+        big.dissolveA = 1; big.dissolveB = 1; big.reference = 0; big.wetA = 1.0f / 3.0f; big.wetB = 0.123456789f; big.voiceLevel = 1.39f; big.spaceOn = { 1, 1, 1 };
+        const Legacy allOff { fullGraph (true, maskBit (kResAudioIn - kFirstInput)), normals, 4, 1, 1, 1 };      // no VOICE IN cable, so migration keeps all 64
+        Mask fixedNormals = 0;      // the old normals whose source is one output (VOICE WET, FILTER, DELAY, the resonator, the mixer): left empty, so they connect
+        for (const int in : { kFilterAudioIn, kDelayAudioIn, kReverbAudioIn, kMixerIn1, kMasterAudioIn }) fixedNormals |= maskBit (in - kFirstInput);
+        const Legacy overflowing { fullGraph (true, fixedNormals), 0, 3, 0, 1, 1 };                              // every old normal connected: more than 64 once migrated
+        const std::pair<const char*, HeldPatch> configs[] = { { "an explicit patch of 64 cables", { {}, big, true } },
+                                                              { "a legacy patch of 64 cables, every normal disconnected", HeldPatch { allOff } },
+                                                              { "a legacy patch that migrates past 64", HeldPatch { overflowing } } };
+        constexpr int E = 66;
+        for (const auto& [name, h] : configs)
+        {
+            WildbandProcessor p, q;
+            p.setPatch (h);
+            mapAll (p);
+            pump (20);
+            const auto s0 = bytesOf (p);
+            q.setStateInformation (s0.getData(), (int) s0.getSize());
+            pump (20);
+            const auto s1 = bytesOf (q);
+            const PatchState played = playedOf (engineHeld (q));
+            juce::String wrong;
+            if (! (q.heldPatch() == h)) wrong << " the held patch;";
+            if (! samePatch (played, playedOf (h))) wrong << " the patch played;";
+            if (mapText (q) != mapText (p) || mapText (p).isEmpty()) wrong << " the map;";
+            if (! (s1 == s0)) wrong << " the re-save;";
+            juce::MemoryBlock cycled (s0);
+            for (int c = 0; c < 3; ++c) { WildbandProcessor t; t.setStateInformation (cycled.getData(), (int) cycled.getSize()); pump (5); cycled = bytesOf (t); }
+            for (int bl = 0; bl < 120; ++bl) { if (bl == 10 || bl == 70) q.instrument.loopActions[kLoopCapture].fetch_add (1); block (q, {}); }
+            const auto afterAudio = bytesOf (q);
+            const auto x = juce::AudioProcessor::getXmlFromBinary (s0.getData(), (int) s0.getSize());
+            const int legacyCables = x == nullptr ? -1 : loadPatch (x->getStringAttribute ("patch").toStdString()).size();
+            if (! (cycled == s0)) wrong << " 3 cycles;";
+            if (! (afterAudio == s0)) wrong << " after audio;";
+            p.setPatch (HeldPatch { {}, PatchState {}, true });
+            const auto clear = bytesOf (p);
+            const int bound = (int) clear.getSize() + 128 * E + 9 * 16;
+            std::printf ("  note  PU-08 %s: %d bytes (`patch` %d cables, `explicitPatch` %d, %d dropped in migration); the same instance holding Clear %d bytes, the bound %d\n",
+                         name, (int) s0.getSize(), legacyCables, played.graph.size(), playedOf (h).dropped, (int) clear.getSize(), bound);
+            const bool largest = h.isExplicit ? played.graph.size() == Graph::kMaxConnections
+                                              : h.legacy.normalsOff != 0 ? legacyCables == Graph::kMaxConnections && played.graph.size() == Graph::kMaxConnections
+                                                                         : played.graph.size() == Graph::kMaxConnections && playedOf (h).dropped > 0;
+            if (! largest) wrong << " not the largest;";
+            if ((int) s0.getSize() > bound) wrong << " past the bound;";
+            check (wrong.isEmpty(), juce::String ("PU-08 ") + name + ", every MIDI target mapped: restored exactly (the held patch, the patch the engine plays, the map), re-saved byte for byte, the same bytes after 3 cycles and after audio with LOOP; "
+                                        + juce::String ((int) s0.getSize()) + " bytes, within " + juce::String (bound) + (wrong.isEmpty() ? juce::String() : " (not:" + wrong + ")"));
+        }
+
+        // RT-42 (d, e), the shells' part: a state of this architecture with no `patch` attribute, or with representations that do not read
+        const HeldPatch clearH { {}, PatchState {}, true }, newH { {}, newPatch(), true }, wildbandH { Legacy { legacyDefault(), 0, Controls::kPlayedDissolve } };
+        auto stateWith = [&] (const HeldPatch& h, const std::function<void (juce::XmlElement&)>& change) { WildbandProcessor p; p.setPatch (h); pump (5); auto x = xmlOf (p); change (*x); return x; };
+        auto isDefault = [] (const HeldPatch& r) { return ! r.isExplicit && r.legacy.cables == legacyDefault(); };
+        struct Case { const char* name; std::unique_ptr<juce::XmlElement> x; PatchState want; bool wildbandOlder; };
+        std::vector<Case> cases;
+        auto noPatch = [] (juce::XmlElement& x) { x.removeAttribute ("patch"); };
+        cases.push_back ({ "Clear, no `patch`", stateWith (clearH, noPatch), PatchState {}, false });
+        cases.push_back ({ "New, no `patch`", stateWith (newH, noPatch), newPatch(), false });
+        cases.push_back ({ "\"WILDBAND\", no `patch`", stateWith (wildbandH, noPatch), wildbandPatch(), false });
+        cases.push_back ({ "Clear, `explicitPatch` not reading, no `patch`", stateWith (clearH, [] (juce::XmlElement& x) { x.removeAttribute ("patch"); x.setAttribute ("explicitPatch", "dissolveA=0;garbage"); }), PatchState {}, false });
+        cases.push_back ({ "New, `explicitPatch` empty, no `patch`", stateWith (newH, [] (juce::XmlElement& x) { x.removeAttribute ("patch"); x.setAttribute ("explicitPatch", ""); }), PatchState {}, false });
+        cases.push_back ({ "Clear, its `off|` entries dropped", stateWith (clearH, [] (juce::XmlElement& x) { x.setAttribute ("patch", ""); }), PatchState {}, false });
+        const auto rest = [] (juce::XmlElement& x) { x.setAttribute ("patch", "zz|yy;;|;radio.audio_out|nowhere;off|nowhere"); };
+        cases.push_back ({ "New, `patch` garbage", stateWith (newH, rest), {}, false });
+        cases.push_back ({ "\"WILDBAND\", `explicitPatch` garbage", stateWith (wildbandH, [] (juce::XmlElement& x) { x.setAttribute ("explicitPatch", "#;=|"); }), wildbandPatch(), true });
+        cases.push_back ({ "New, unknown ports in `explicitPatch`", stateWith (newH, [] (juce::XmlElement& x) { x.setAttribute ("explicitPatch", "nowhere.audio_out|mixer.in_2|1;" + x.getStringAttribute ("explicitPatch")); }), newPatch(), false });
+        juce::String absent, unreadable, unstable, fallback;
+        for (size_t k = 0; k < cases.size(); ++k)
+        {
+            auto& c = cases[k];
+            WildbandProcessor a, b;
+            restoreXml (a, *c.x);
+            restoreXml (b, *c.x);
+            pump (5);
+            const HeldPatch ra = a.heldPatch(), rb = b.heldPatch();
+            if (! (ra == rb) || ! (bytesOf (a) == bytesOf (b))) unstable << " " << c.name << ";";
+            if (isDefault (ra) && ! c.wildbandOlder) fallback << " " << c.name << ";";
+            const bool right = k == 6 || samePatch (playedOf (engineHeld (a)), c.want);      // case 6: any result, the same every time
+            if (! right) (k < 3 ? absent : unreadable) << " " << c.name << ";";
+        }
+        check (absent.isEmpty(), "RT-42d a state with `explicitPatch` that reads and no `patch` attribute restores the explicit patch, as no older form exists to have been edited: Clear, New and \"WILDBAND\" play exactly as saved"
+                                    + (absent.isEmpty() ? juce::String() : " (not:" + absent + ")"));
+        check (unreadable.isEmpty(), "RT-42d/e `explicitPatch` not reading with no `patch` restores Clear; Clear with its `off|` entries dropped restores Clear; \"WILDBAND\" with `explicitPatch` garbage its older form; New with unknown ports New"
+                                        + (unreadable.isEmpty() ? juce::String() : " (not:" + unreadable + ")"));
+        check (unstable.isEmpty() && fallback.isEmpty(), "RT-42d " + juce::String ((int) cases.size()) + " such states, each restored into two instances: the same held patch and the same bytes, and never the default instrument unless the older form is \"WILDBAND\""
+                                                            + (unstable.isEmpty() ? juce::String() : " (unstable:" + unstable + ")") + (fallback.isEmpty() ? juce::String() : " (the default:" + fallback + ")"));
+    }
+
+    // ---- RT-30 (docs/p2/ROUTING.md, section 16.5, A52, revised from section 16.1): restoring a state never authorizes or turns
+    // on RECEIVE or MIC, and a restored state turns RECEIVE off (PLUGIN-RECEIVE.md). (a) Each load with RECEIVE unauthorized and
+    // MIC off: both stay off, and the radio is never asked. (b) With both on: a factory or demo patch leaves both on; a saved or
+    // legacy-format state turns RECEIVE off and leaves MIC, which the plug-in does not have, as it was
+    std::printf ("RT-30 loading authorizes nothing: RECEIVE and MIC never turned on, RECEIVE off after a restore (A52)\n");
+    {
+        juce::MemoryBlock saved, legacy;
         {
             WildbandProcessor s;
             s.setPatch (HeldPatch { loadDemoPatch (WILDBAND_FIXTURES "/patches", 8).legacy });
             pump (50);
             s.getStateInformation (saved);
+            auto x = juce::AudioProcessor::getXmlFromBinary (saved.getData(), (int) saved.getSize());
+            x->removeAttribute ("explicitPatch");      // as a build before Stage 2 wrote it: read by migration
+            juce::AudioProcessor::copyXmlToBinary (*x, legacy);
         }
         std::vector<std::pair<juce::String, std::function<void (WildbandProcessor&)>>> loads {
             { "Clear", [] (WildbandProcessor& p) { p.load (Factory::Clear); } },
@@ -956,6 +1125,7 @@ int main()
         for (int k = 1; k <= kNumDemoPatches; ++k)
             loads.push_back ({ "DP-" + juce::String (k), [k] (WildbandProcessor& p) { p.setPatch (HeldPatch { loadDemoPatch (WILDBAND_FIXTURES "/patches", k).legacy }); } });
         loads.push_back ({ "a saved state (DP-8's)", [&saved] (WildbandProcessor& p) { p.setStateInformation (saved.getData(), (int) saved.getSize()); } });
+        loads.push_back ({ "a legacy-format state (DP-8's, no explicitPatch)", [&legacy] (WildbandProcessor& p) { p.setStateInformation (legacy.getData(), (int) legacy.getSize()); } });
         for (const bool on : { false, true })
         {
             juce::String moved;
@@ -964,12 +1134,17 @@ int main()
                 WildbandProcessor p;
                 p.setReceive (on);
                 p.instrument.roomEnabled = on;
+                const int connects = p.instrument.radio.connects.load(), asked = p.instrument.radio.request();
                 load (p);
                 pump (20);
-                if (p.receiving() != on || p.instrument.roomEnabled.load() != on) moved += " " + name;
+                const bool restored = name.startsWith ("a saved") || name.startsWith ("a legacy");
+                const bool asBefore = on || (p.instrument.radio.connects.load() == connects && p.instrument.radio.request() == asked);
+                if (p.receiving() != (on && ! restored) || p.instrument.roomEnabled.load() != on || ! asBefore) moved += " " + name;
             }
-            check (moved.isEmpty(), juce::String ("RT-30 Clear, New, \"WILDBAND\", the 14 demo patches and a saved state, each loaded with RECEIVE and MIC ")
-                                        + (on ? "on" : "off") + ": both stay " + (on ? "on" : "off") + (moved.isEmpty() ? "" : " (not after:" + moved + ")"));
+            check (moved.isEmpty(), on ? juce::String ("RT-30b with RECEIVE and MIC on: Clear, New, \"WILDBAND\" and the 14 demo patches leave both on; a saved and a legacy-format state turn RECEIVE off and leave MIC on; nothing turns either on")
+                                         + (moved.isEmpty() ? "" : " (not after:" + moved + ")")
+                                       : juce::String ("RT-30a with RECEIVE unauthorized and MIC off: Clear, New, \"WILDBAND\", the 14 demo patches, a saved and a legacy-format state leave both off, and the radio is not asked (its connections and requests unchanged)")
+                                         + (moved.isEmpty() ? "" : " (not after:" + moved + ")"));
         }
     }
     std::printf ("%d checks, %d failed\n", checks, failures);

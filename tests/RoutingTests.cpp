@@ -3756,6 +3756,127 @@ static void migrationBothWays()
     }
 }
 
+// ---- RT-42 (section 16.5, A52): which of the two representations a state restores, at the engine's restorePatch. A state
+// with no `patch` attribute is the shells' case (tools/StateCheck.cpp), where the attribute is read
+static void precedence()
+{
+    std::printf ("RT-42 the two representations' precedence: unchanged keeps the explicit patch, an edit wins, order and notation are no edit (A52)\n");
+    const Legacy wildband { legacyDefault(), 0, Controls::kPlayedDissolve };
+    const Legacy dp8 = loadDemoPatch (fixtures(), 8).legacy;
+    PatchState full;
+    full.graph = fullGraph (false);
+    const std::pair<std::string, HeldPatch> held[] = { { "\"WILDBAND\"", HeldPatch { wildband } }, { "DP-8", HeldPatch { dp8 } },
+                                                       { "Clear", { {}, PatchState {}, true } }, { "New", { {}, newPatch(), true } }, { "64 cables", { {}, full, true } } };
+    auto textOf = [] (const HeldPatch& h) { return saveExplicit (playedOf (h), olderOf (h)); };
+    auto isDefault = [] (const HeldPatch& r) { return ! r.isExplicit && r.legacy.cables == legacyDefault(); };
+    check (full.graph.size() == Graph::kMaxConnections, "RT-42 the largest explicit patch the graph takes: " + std::to_string (full.graph.size()) + " cables");
+
+    // (a) the older form unchanged: the explicit patch, exactly, and in the form it was held
+    std::string wrong;
+    for (const auto& [name, h] : held)
+    {
+        const std::string text = textOf (h);
+        const HeldPatch back = restorePatch (&text, olderOf (h));
+        if (! (back == h) || ! samePatch (playedOf (back), playedOf (h))) wrong += " " + name;
+    }
+    check (wrong.empty(), "RT-42a the older form unchanged: \"WILDBAND\", DP-8, Clear, New and 64 cables restore exactly, each held as it was" + (wrong.empty() ? "" : " (not:" + wrong + ")"));
+
+    // (b) a meaningful edit to the older form wins, as edited: a cable removed, moved or added, a depth, each of the four switches
+    {
+        std::vector<std::pair<std::string, Legacy>> edits;
+        auto edit = [&edits] (const std::string& what, Legacy L, const std::function<void (Legacy&)>& f) { f (L); edits.push_back ({ what, L }); };
+        edit ("\"WILDBAND\": a cable removed", wildband, [] (Legacy& L) { L.cables.disconnect (kRoomBrightnessOut, kResShapeIn); });
+        edit ("\"WILDBAND\": a cable moved", wildband, [] (Legacy& L) { L.cables.disconnect (kRadioLevelOut, kResDriftIn); L.cables.connect (kRadioLevelOut, kSpaceCutoffIn); });
+        edit ("\"WILDBAND\": a depth", wildband, [] (Legacy& L) { L.cables.setDepth (kRadioLevelOut, kResDampIn, -0.4f); });
+        edit ("\"WILDBAND\": DISSOLVE's place", wildband, [] (Legacy& L) { L.dissolve = 2; });
+        edit ("\"WILDBAND\": ROOM", wildband, [] (Legacy& L) { L.space = 1; });
+        edit ("\"WILDBAND\": KORUPT's IN VOICE", wildband, [] (Legacy& L) { L.koruptVoice = 0; });
+        edit ("\"WILDBAND\": LOOP's IN VOICE", wildband, [] (Legacy& L) { L.loopVoice = 0; });
+        const std::string wildbandText = textOf (HeldPatch { wildband });
+        std::string lost;
+        for (const auto& [what, L] : edits)
+            if (const HeldPatch r = restorePatch (&wildbandText, L); r.isExplicit || ! (r.legacy == L)) lost += " " + what + ";";
+        const Legacy silent = silentLegacy();
+        const std::string newText = textOf ({ {}, newPatch(), true });
+        edit ("New: a cable added", silent, [] (Legacy& L) { L.cables.connect (kRadioAudioOut, kResAudioIn); });
+        edit ("New: ROOM", silent, [] (Legacy& L) { L.space = 1; });
+        edit ("New: KORUPT's IN VOICE", silent, [] (Legacy& L) { L.koruptVoice = 1; });
+        edit ("New: LOOP's IN VOICE", silent, [] (Legacy& L) { L.loopVoice = 1; });
+        for (size_t k = 7; k < edits.size(); ++k)
+            if (const HeldPatch r = restorePatch (&newText, edits[k].second); r.isExplicit || ! (r.legacy == edits[k].second)) lost += " " + edits[k].first + ";";
+        check (lost.empty(), "RT-42b an edit to the older form wins, restored as edited: on \"WILDBAND\" a cable removed or moved, a depth, each of the four switches; on New a cable added, ROOM and both IN VOICE"
+               + (lost.empty() ? std::string() : " (not:" + lost + ")"));
+    }
+
+    // (c) differences of order or notation alone keep the explicit patch exactly
+    {
+        auto reversed = [] (Legacy L) { Graph g; for (int i = L.cables.size() - 1; i >= 0; --i) g.connect (L.cables[i].from, L.cables[i].to, L.cables[i].depth); L.cables = g; return L; };
+        std::string moved;
+        for (const auto& [name, L] : { std::pair<std::string, Legacy> { "\"WILDBAND\"", wildband }, { "DP-8", dp8 } })
+        {
+            const std::string text = textOf (HeldPatch { L });
+            const Legacy r = reversed (L);
+            if (r.cables == L.cables || ! samePatch (playedOf (restorePatch (&text, r)), migrate (L))) moved += " " + name;
+        }
+        check (moved.empty(), "RT-42c the older form's cables in reverse order, as another build may write them: \"WILDBAND\" and DP-8 play exactly the patch saved"
+               + (moved.empty() ? std::string() : " (not:" + moved + ")"));
+
+        Legacy depthed = wildband;
+        depthed.cables.setDepth (kRadioLevelOut, kResDampIn, -0.4f);
+        depthed.normalsOff = maskBit (kFilterAudioIn - kFirstInput);
+        const std::string text = textOf (HeldPatch { depthed });
+        std::string older = saveLegacy (depthed.cables, depthed.normalsOff, true);
+        for (const auto& [from, to] : { std::pair<std::string, std::string> { "|-0.4000", "|-4e-1" }, { "|1.0000", "|1" } })
+            for (size_t at = older.find (from); at != std::string::npos; at = older.find (from, at + to.size())) older.replace (at, from.size(), to);
+        Legacy renoted = depthed;
+        renoted.cables = loadPatch (older);
+        renoted.normalsOff = legacyNormalsOff (older);
+        Legacy dropped = depthed;
+        dropped.normalsOff = 0;      // a build before A42 re-saved it without the `off|` entry it never read
+        check (older.find ("-4e-1") != std::string::npos && samePatch (playedOf (restorePatch (&text, renoted)), migrate (depthed))
+                   && samePatch (playedOf (restorePatch (&text, dropped)), migrate (depthed)),
+               "RT-42c the older form's depths in another notation (-4e-1, 1), or its `off|` entry dropped: the patch saved, exactly (" + older.substr (0, 60) + "...)");
+    }
+
+    // (d) empty, malformed and unsupported: the same result every time, and never the default instrument where the older form is not "WILDBAND"
+    {
+        const Legacy silent = silentLegacy();
+        const std::string good = textOf ({ {}, newPatch(), true });
+        const size_t reverb = good.find ("reverb="), beside = good.find ("beside=");
+        std::vector<std::pair<std::string, std::string>> texts { { "empty", "" },
+            { "a setting missing", good.substr (0, reverb) + good.substr (good.find (';', reverb) + 1) },
+            { "`beside` not hexadecimal", good.substr (0, good.size() - 1) + "z" }, { "`beside` short", good.substr (0, good.size() - 1) },
+            { "`beside` absent", good.substr (0, beside) }, { "an entry broken", "local.audio_out|rings.audio_in|;" + good },
+            { "unknown ports", "nowhere.audio_out|mixer.in_2|1;local.audio_out|nowhere.in|1;" + good }, { "nonsense", "#;=|;;|=;\xff" } };
+        Legacy garbage = silent;
+        garbage.cables = loadPatch ("zz|yy;;|;radio.audio_out|nowhere;off|nowhere");
+        garbage.normalsOff = legacyNormalsOff ("zz|yy;;|;radio.audio_out|nowhere;off|nowhere");
+        std::string unstable, fallback;
+        for (const auto& [name, t] : texts)
+            for (const auto& [olderName, older] : { std::pair<std::string, Legacy> { "", silent }, { " (the older form garbage too)", garbage } })
+            {
+                const HeldPatch r1 = restorePatch (&t, older), r2 = restorePatch (&t, older);
+                if (! (r1 == r2) || r1.state.dropped != r2.state.dropped) unstable += " " + name + olderName + ";";
+                if (isDefault (r1)) fallback += " " + name + olderName + ";";
+            }
+        const HeldPatch u = restorePatch (&texts[6].second, silent);
+        check (unstable.empty() && fallback.empty() && u.isExplicit && u.state.dropped == 2 && u.state.graph == newPatch().graph,
+               "RT-42d " + std::to_string (texts.size()) + " malformed or unsupported `explicitPatch` texts, each beside New's older form and beside a garbage one: the same result twice, never the default instrument; unknown ports dropped and counted (2)"
+                   + (unstable.empty() ? std::string() : " (unstable:" + unstable + ")") + (fallback.empty() ? std::string() : " (the default:" + fallback + ")"));
+    }
+
+    // (e) Clear restores Clear, with its older form and with its `off|` entries dropped. Without one: the shells'
+    {
+        const HeldPatch clear { {}, PatchState {}, true };
+        const std::string text = textOf (clear);
+        Legacy dropped = olderOf (clear);
+        dropped.normalsOff = 0;
+        const HeldPatch a = restorePatch (&text, olderOf (clear)), b = restorePatch (&text, dropped);
+        check (a.isExplicit && samePatch (a.state, PatchState {}) && b.isExplicit && samePatch (b.state, PatchState {}) && a.state.graph.size() == 0 && b.state.graph.size() == 0,
+               "RT-42e Clear restores Clear, no cable: with its older form, and with that form's `off|` entries dropped");
+    }
+}
+
 static void stage2()      // A51 (section 16)
 {
     index32();
@@ -3772,6 +3893,7 @@ static void stage2()      // A51 (section 16)
     ordersStage2();
     panicStage2();
     migrationBothWays();
+    precedence();
 }
 
 int main (int argc, char** argv)
