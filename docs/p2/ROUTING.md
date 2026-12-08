@@ -1062,10 +1062,12 @@ A56 left one case unchanged: a processor heard only through LOOP starts, without
 
 **The owner's words:** "Restate the clause as MIX OUT, heard elsewhere, unchanged. Retain the independent mixer behavior test with a legitimate downstream connection. Do not require an otherwise unused mixer to continue processing."
 - **Unchanged:** "LOCAL alone into MASTER IN: the master is the ceiling of 2 LEVEL² LOCAL from its first sample", and the sum line.
-- **The clause, its own setup:** LOCAL into MASTER IN, and MIX OUT into LOOP IN, CAPTURE pressed at the first sample. LOOP running hears the mixer (D3).
-  - The master: still the ceiling of 2 LEVEL² LOCAL, every sample.
-  - MIX OUT: the same samples as by MASTER IN's normal (RT-24a's render), from the first sample.
-  - LOOP running from the first block, checked by `Engine::running`, so that the clause cannot pass on a mixer that is not heard.
+- **The clause, its own setup** *(corrected before its first green run; the registered form below it)*: "WILDBAND" as cables with LOOP out of the voice, MIX OUT also into LOOP IN, CAPTURE pressed at the second sample. At 0.25 s, MASTER IN's cable moves from MIX OUT to LOCAL; from then on only LOOP hears the mixer (D3).
+  - MIX OUT: the same samples, every sample, as the same patch without the LOOP IN cable, heard by MASTER IN.
+  - The mixer running every sample, and LOOP from its press on (`Engine::running`), so that the clause cannot pass on a mixer that is not heard.
+  - The master: the ceiling of 2 LEVEL² LOCAL from 0.375 s, so that MIX OUT is shown to have left MASTER IN.
+  - **Why corrected:** (1) a press in the first block is not one (LP-04), so LOOP cannot hear MIX OUT from the first sample; MASTER IN's move keeps the mixer heard throughout instead. (2) With LOOP in the voice, MIX OUT into LOOP IN closes a loop through LOOP, and the voice's inputs after LOOP stop waiting (RT-38's rule): MIX OUT differed from its first sample (72 000 of 72 000 samples, the first run, [A57-evidence.txt](evidence/A57-evidence.txt) §1). LOOP is therefore out of the voice in both renders. That effect of RT-38's rule is reported to the owner (§16.10's results), not changed.
+  - *Registered form, not run:* LOCAL into MASTER IN, and MIX OUT into LOOP IN, CAPTURE pressed at the first sample; MIX OUT the same samples as RT-24a's render from the first sample; LOOP running from the first block.
 
 #### RT-38, restated (R3, approved)
 

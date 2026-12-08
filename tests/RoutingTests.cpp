@@ -2864,13 +2864,43 @@ static void masterIn()
                    + std::to_string (b) + "), the same samples");
     }
     const auto byNormal = take (rig (noControl()));
-    {   // RT-24b
+    {   // RT-24b. Its clause "MIX OUT unchanged" restated by A57 (section 16.10): MIX OUT, heard elsewhere, unchanged (D3: an
+        // otherwise unused mixer does not run)
         Rig s = rig (withCables (noControl(), { { kLocalAudioOut, kMaster } }));
         s.outs = { kMixerMixOut, kLocalAudioOut };
         const auto t = take (s);
         const size_t off = offMaster (t, t.o[2], t.o[3], level);
-        check (port && sounds (t.o[2]) && off == 0 && same (t.o[0], byNormal.o[0]) && same (t.o[1], byNormal.o[1]),
-               "RT-24b LOCAL alone into MASTER IN: the master is the ceiling of 2 LEVEL^2 LOCAL from its first sample (" + std::to_string (off) + " samples differ); MIX OUT unchanged");
+        check (port && sounds (t.o[2]) && off == 0,
+               "RT-24b LOCAL alone into MASTER IN: the master is the ceiling of 2 LEVEL^2 LOCAL from its first sample (" + std::to_string (off) + " samples differ)");
+        {   // "WILDBAND" as cables with LOOP out of the voice (in it, MIX OUT into LOOP IN closes a loop through LOOP, and the
+            // voice's inputs after LOOP stop waiting: RT-38's rule, A51), MIX OUT also into LOOP IN, CAPTURE pressed at the second
+            // sample (a press in the first block is not one, LP-04); at 0.25 s MASTER IN's cable moves from MIX OUT to LOCAL, and
+            // only LOOP hears the mixer. Against the same patch without the LOOP IN cable, heard by MASTER IN
+            const PatchState alone = migrate ({ .cables = noControl(), .loopVoice = 0 });
+            PatchState both = alone, moved;
+            const bool wired = both.graph.connect (kMixerMixOut, kLoopAudioIn) == ConnectError::None;
+            moved = both;
+            const bool movedOk = moved.graph.disconnect (kMixerMixOut, kMaster) == ConnectError::None && moved.graph.connect (kLocalAudioOut, kMaster) == ConnectError::None;
+            Rig h;
+            h.radioL = sg.rl; h.radioR = sg.rr; h.local = sg.loc; h.g = both.graph; h.outs = { kMixerMixOut, kLocalAudioOut }; h.nodes = { kNodeLoop, kNodeMixer };
+            const size_t at = (size_t) (0.25 * 48000.0), half = sg.n / 2;
+            h.set = [&both] (Controls& c) { apply (both, c); };
+            h.at = [&moved, at] (size_t i, Controls& c, Engine&) { if (i == 1) ++c.la[kLoopCapture]; if (i == at) apply (moved, c); };
+            const auto v = take (h);
+            Rig k = h;
+            k.g = alone.graph; k.set = [&alone] (Controls& c) { apply (alone, c); }; k.at = nullptr;
+            const auto ref = take (k);
+            size_t loopFrom = sg.n, mixerOff = 0;
+            for (size_t i = 0; i < sg.n; ++i) { if (v.ran[0][i] && loopFrom == sg.n) loopFrom = i; mixerOff += ! v.ran[1][i]; }
+            bool loopThroughout = loopFrom < at;
+            for (size_t i = loopFrom; i < sg.n; ++i) loopThroughout = loopThroughout && v.ran[0][i];
+            const size_t tailOff = offMaster (v, v.o[2], v.o[3], level, half);
+            check (port && wired && movedOk && loopThroughout && mixerOff == 0 && tailOff == 0 && sounds (ref.o[0]) && same (v.o[0], ref.o[0]) && same (v.o[1], ref.o[1]),
+                   "RT-24b (A57) MIX OUT, heard elsewhere, unchanged (\"WILDBAND\", LOOP out of the voice): MIX OUT also into LOOP IN, LOOP capturing from sample " + std::to_string (loopFrom)
+                       + ", MASTER IN moved from MIX OUT to LOCAL at 0.25 s: the mixer runs every sample (" + std::to_string (mixerOff) + " without), MIX OUT the same samples as heard by MASTER IN alone ("
+                       + std::to_string (differ (v.o[0], ref.o[0]) + differ (v.o[1], ref.o[1])) + " differ), the master the ceiling of 2 LEVEL^2 LOCAL from 0.375 s ("
+                       + std::to_string (tailOff) + " samples differ)");
+        }
         s.g = withCables (noControl(), { { kLocalAudioOut, kMaster }, { kMixerMixOut, kMaster } });
         const auto u = take (s);
         Buf l (sg.n), r (sg.n);

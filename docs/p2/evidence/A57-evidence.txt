@@ -1,0 +1,26 @@
+A57: the owner's decisions after step 2d (ROUTING.md section 16.10), their runs
+==============================================================================
+Engine and test sources as committed at each section's revision. Each section is written with its run.
+"Not committed" marks a form that ran in the working tree and was corrected before its commit.
+
+1. RT-24b, the clause restated ("MIX OUT, heard elsewhere, unchanged")
+-----------------------------------------------------------------------
+First form, not committed (the registered setup, with CAPTURE at the second sample: a press in the first block is not
+one, LP-04), "WILDBAND" with LOOP in the voice, against RT-24a's render by MASTER IN's normal:
+  FAIL  RT-24b (A57) MIX OUT, heard elsewhere, unchanged: MIX OUT also into LOOP IN, LOOP capturing from sample 16,
+        MASTER IN moved from MIX OUT to LOCAL at 0.25 s: the mixer runs every sample (0 without), MIX OUT the same samples
+        as by MASTER IN's normal (72000 differ), the master the ceiling of 2 LEVEL^2 LOCAL from 0.375 s (0 samples differ)
+  A diagnostic print (not committed): the first differing sample is sample 0, 0.00545 against 0; the largest difference
+  0.156 against a signal peak of 0.254. MIX OUT no longer waits `late` samples from its first sample.
+  Reading: in "WILDBAND", LOOP OUT is cabled into KORUPT IN (migration, LOOP's place). MIX OUT into LOOP IN makes LOOP,
+  and every step after it, downstream of an aligned step, so VOICE BLEND's DRY stops waiting (RT-38's rule, A51). This
+  is the rule as registered, not a defect of the mixer. Reported to the owner.
+
+Committed form (section 16.10, corrected): LOOP out of the voice in both renders, against the same patch without the
+LOOP IN cable, heard by MASTER IN:
+  pass  RT-24b LOCAL alone into MASTER IN: the master is the ceiling of 2 LEVEL^2 LOCAL from its first sample (0 samples differ)
+  pass  RT-24b (A57) MIX OUT, heard elsewhere, unchanged ("WILDBAND", LOOP out of the voice): MIX OUT also into LOOP IN,
+        LOOP capturing from sample 16, MASTER IN moved from MIX OUT to LOCAL at 0.25 s: the mixer runs every sample
+        (0 without), MIX OUT the same samples as heard by MASTER IN alone (0 differ), the master the ceiling of 2 LEVEL^2
+        LOCAL from 0.375 s (0 samples differ)
+  pass  RT-24b LOCAL and MIX OUT both into MASTER IN: the master is the ceiling of 2 LEVEL^2 their sum (0 samples differ)
