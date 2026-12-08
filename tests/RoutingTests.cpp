@@ -2649,10 +2649,12 @@ static void resonatorAlone()
         "space.reverb_cv_in", "loop.audio_in", "korupt.audio_in", "dissolve.audio_in", "rings.audio_in", "space.filter_in", "space.delay_in", "space.reverb_in", "mixer.in_1", "mixer.in_2",
         "mixer.in_3", "mixer.in_4" };
     static const char* const appended[] = { "master.audio_in" };      // since 4c68d34, at the end (A45: RT-19b's assertion changed, section 13.3)
-    constexpr size_t kAt = std::size (at4c68d34);
-    bool ids = kAt + std::size (appended) == (size_t) kNumPorts;
-    for (int i = 0; ids && i < kNumPorts; ++i) ids = std::string (ports[i].id) == ((size_t) i < kAt ? at4c68d34[i] : appended[(size_t) i - kAt]);
-    check (ids, "RT-19b every port ID as at 4c68d34, in its place; after them only the ports appended since: master.audio_in");
+    // Q9 (A50): "every ID kept and never renamed; indices are internal" (section 16.2): each ID once, wherever it now is
+    auto kept = [] (const char* id) { int n = 0; for (int i = 0; i < kNumPorts; ++i) n += std::string (ports[i].id) == id; return n == 1; };
+    bool ids = true;
+    for (const char* id : at4c68d34) ids = ids && kept (id);
+    for (const char* id : appended) ids = ids && kept (id);
+    check (ids, "RT-19b every port ID of 4c68d34, and master.audio_in since, kept once and never renamed (Q9: indices are internal)");
     check (std::string (moduleNames[kModResonator]) == "VOICE" && std::string (moduleNames[kModRings]) == "RESONATOR"
                && std::string (ports[kResAudioIn].label) == "IN" && std::string (ports[kResAudioOut].label) == "OUT"
                && std::string (ports[kRingsAudioIn].label) == "IN" && std::string (ports[kRingsOddOut].label) == "ODD" && std::string (ports[kRingsEvenOut].label) == "EVEN" && std::string (ports[kRingsAudioOut].label) == "OUT",
