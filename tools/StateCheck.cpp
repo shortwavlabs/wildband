@@ -11,6 +11,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <optional>
 
 using namespace wildband;
 static int failures = 0, checks = 0;
@@ -60,6 +61,148 @@ struct Listener final : juce::AudioProcessorListener
     int state = 0;
     void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override {}
     void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails& d) override { state += d.nonParameterStateChanged; }
+};
+
+// ---- UI-11's harness (docs/p2/ROUTING.md, sections 16.5 and 16.6, A53): the plug-in editor's patch field, driven in process
+// by synthesized mouse events. The mouse itself, through a real window, is the owner's window's.
+static void pumpFor (int ms) { juce::MessageManager::getInstance()->runDispatchLoopUntil (ms); }
+static juce::MouseEvent mouseAt (juce::Component& c, juce::Point<float> at, juce::ModifierKeys mods, int clicks, bool dragged, juce::Point<float> down)
+{
+    const auto now = juce::Time::getCurrentTime();
+    return { juce::Desktop::getInstance().getMainMouseSource(), at, mods, juce::MouseInputSource::defaultPressure, juce::MouseInputSource::defaultOrientation,
+             juce::MouseInputSource::defaultRotation, juce::MouseInputSource::defaultTiltX, juce::MouseInputSource::defaultTiltY, &c, &c, now, down, now, clicks, dragged };
+}
+/** A press at `a`, a drag through to `b` and a release there, as the mouse sends them */
+static void dragOn (juce::Component& c, juce::Point<float> a, juce::Point<float> b, juce::ModifierKeys mods = {})
+{
+    const auto held = mods.withFlags (juce::ModifierKeys::leftButtonModifier);
+    c.mouseDown (mouseAt (c, a, held, 1, false, a));
+    for (int s = 1; s <= 8; ++s) c.mouseDrag (mouseAt (c, a + (b - a) * ((float) s / 8.0f), held, 1, true, a));
+    c.mouseUp (mouseAt (c, b, mods, 1, true, a));
+}
+static void doubleClickOn (juce::Component& c, juce::Point<float> at)
+{
+    const juce::ModifierKeys held (juce::ModifierKeys::leftButtonModifier);
+    c.mouseDown (mouseAt (c, at, held, 1, false, at));
+    c.mouseUp (mouseAt (c, at, {}, 1, false, at));
+    c.mouseDown (mouseAt (c, at, held, 2, false, at));
+    c.mouseDoubleClick (mouseAt (c, at, held, 2, false, at));
+    c.mouseUp (mouseAt (c, at, {}, 2, false, at));
+}
+static juce::Component* findByID (juce::Component& root, const juce::String& id)
+{
+    if (root.getComponentID() == id) return &root;
+    for (auto* c : root.getChildren()) if (auto* found = findByID (*c, id)) return found;
+    return nullptr;
+}
+/** Shown in the editor: it and every parent up to the editor visible (the editor is on no screen here) */
+static bool shownIn (const juce::Component& root, const juce::Component* c)
+{
+    for (; c != nullptr && c != &root; c = c->getParentComponent()) if (! c->isVisible()) return false;
+    return c == &root;
+}
+/** Every shown button with this text, and every shown selector with an item starting with this text */
+static int shownWithText (juce::Component& root, juce::Component& c, const juce::String& text)
+{
+    int n = 0;
+    if (auto* b = dynamic_cast<juce::Button*> (&c); b != nullptr && b->getButtonText() == text && shownIn (root, b)) ++n;
+    if (auto* box = dynamic_cast<juce::ComboBox*> (&c); box != nullptr && shownIn (root, box))
+        for (int i = 0; i < box->getNumItems(); ++i) n += box->getItemText (i).startsWith (text);
+    for (auto* child : c.getChildren()) n += shownWithText (root, *child, text);
+    return n;
+}
+/** The same cables, in any order, depths bit for bit (a graph holds no two cables with the same ends) */
+static bool sameCables (const Graph& a, const Graph& b)
+{
+    if (a.size() != b.size()) return false;
+    for (int i = 0; i < a.size(); ++i)
+    {
+        bool found = false;
+        for (int j = 0; j < b.size() && ! found; ++j)
+            found = a[i].from == b[j].from && a[i].to == b[j].to && std::bit_cast<uint32_t> (a[i].depth) == std::bit_cast<uint32_t> (b[j].depth);
+        if (! found) return false;
+    }
+    return true;
+}
+static bool sameState (const PatchState& a, const PatchState& b) { PatchState x = a; x.graph = b.graph; return sameCables (a.graph, b.graph) && samePatch (x, b); }
+static juce::String describeCables (const Graph& g)
+{
+    juce::String s;
+    for (int i = 0; i < g.size(); ++i) s << (i == 0 ? "" : ", ") << ports[g[i].from].id << ">" << ports[g[i].to].id;
+    return s;
+}
+/** What the engine is handed: the published patch, an older form's four settings from the atomics (as Instrument reads them) */
+static PatchState enginePlays (WildbandProcessor& p)
+{
+    HeldPatch h = p.instrument.cables.read();
+    if (! h.isExplicit)
+    {
+        h.legacy.dissolve = p.instrument.dissolve.load();
+        h.legacy.space = p.instrument.spaceOn.load();
+        h.legacy.koruptVoice = p.instrument.koruptVoice.load() == 0 ? 0 : 1;
+        h.legacy.loopVoice = p.instrument.loopVoice.load() == 0 ? 0 : 1;
+    }
+    return playedOf (h);
+}
+/** A point on the cable from `from` to `to`, as the field draws it, beyond the field's reach (10 px) of every other cable and
+    of every socket's (at most 22 px); or none. (No cable here is a control cable away from its default depth: no badge.) */
+static std::optional<juce::Point<float>> clearPointOn (const ui::PatchBay& field, const Graph& g, int from, int to)
+{
+    const auto path = ui::PatchBay::cable (field.socket (from), field.socket (to));
+    for (int k = 0; k <= 90; ++k)
+    {
+        const float t = 0.5f + (k % 2 == 0 ? 1.0f : -1.0f) * 0.01f * (float) ((k + 1) / 2);      // from the middle outwards, 5 % to 95 %
+        const auto at = path.getPointAlongPath (path.getLength() * t);
+        bool clear = true;
+        for (int i = 0; i < g.size() && clear; ++i)
+        {
+            if (g[i].from == from && g[i].to == to) continue;
+            juce::Point<float> nearest;
+            ui::PatchBay::cable (field.socket (g[i].from), field.socket (g[i].to)).getNearestPoint (at, nearest);
+            clear = nearest.getDistanceFrom (at) > 12.0f;
+        }
+        for (int port = 0; port < kNumPorts && clear; ++port) clear = field.socket (port).getDistanceFrom (at) > 24.0f;
+        if (clear) return at;
+    }
+    return std::nullopt;
+}
+struct Heard { float peak = 0.0f; int64_t nonZero = 0; };
+static Heard listen (WildbandProcessor& p, int blocks)
+{
+    Heard h;
+    juce::AudioBuffer<float> b (2, 256);
+    juce::MidiBuffer m;
+    for (int k = 0; k < blocks; ++k)
+    {
+        b.clear();
+        p.processBlock (b, m);
+        for (int ch = 0; ch < 2; ++ch)
+            for (int i = 0; i < 256; ++i) { const float v = b.getSample (ch, i); h.nonZero += v != 0.0f; h.peak = std::max (h.peak, std::abs (v)); }
+    }
+    return h;
+}
+/** The plug-in, prepared as a host prepares it, with its editor open */
+struct OpenEditor
+{
+    WildbandProcessor p;
+    Listener listener;
+    std::unique_ptr<juce::AudioProcessorEditor> e;
+    WildbandEditor& editor;
+    ui::PatchBay& field;
+    OpenEditor() : e (p.createEditor()), editor (dynamic_cast<WildbandEditor&> (*e)), field (editor.patch)
+    {
+        p.setRateAndBufferSizeDetails (48000.0, 256);
+        p.prepareToPlay (48000.0, 256);
+        p.addListener (&listener);
+    }
+    ~OpenEditor() { p.removeListener (&listener); e.reset(); }
+    /** The editor's timer, as it runs */
+    void settle() { pumpFor (40); editor.timerCallback(); }
+    /** A button pressed, as a click sends it */
+    void press (juce::Button& b) { b.triggerClick(); settle(); }
+    PatchState played() const { return playedOf (p.heldPatch()); }
+    /** The field draws the patch the engine plays, and the engine is handed the patch held */
+    bool showsPlayed() { return sameCables (field.graph, played().graph) && sameState (enginePlays (p), played()); }
 };
 
 int main()
@@ -118,17 +261,18 @@ int main()
         p.addListener (&listener);
         std::unique_ptr<juce::AudioProcessorEditor> e (p.createEditor());
         auto& editor = dynamic_cast<WildbandEditor&> (*e);
-        check (editor.places.getSelectedId() == 5 && editor.feedbackModes.getSelectedId() == 1 && editor.driftModes.getSelectedId() == 1, "the editor shows them");
-        editor.places.setSelectedId (2, juce::sendNotificationSync);
+        // Restated to two selectors by A53 (docs/p2/ROUTING.md, section 16.6): DISSOLVE's place has none in the editor (UI-11 b);
+        // the place a state restores is still checked here, in the instrument
+        check (editor.feedbackModes.getSelectedId() == 1 && editor.driftModes.getSelectedId() == 1, "the editor shows FEEDBACK's and DRIFT's");
         editor.feedbackModes.setSelectedId (2, juce::sendNotificationSync);
         editor.driftModes.setSelectedId (2, juce::sendNotificationSync);
-        check (choices (p) == "1/1/1", "its selectors act (" + choices (p) + ")");
-        check (listener.state == 3, "and tell the host that there is something to save (" + juce::String (listener.state) + " times)");
+        check (choices (p) == "4/1/1", "its two selectors act (" + choices (p) + ")");
+        check (listener.state == 2, "and tell the host that there is something to save (" + juce::String (listener.state) + " times)");
         const auto s = stateOf (3, { { "dissolvePlace", 3 } });
         p.setStateInformation (s.getData(), (int) s.getSize());
         pump (400);
-        check (editor.places.getSelectedId() == 4 && editor.feedbackModes.getSelectedId() == 1 && editor.driftModes.getSelectedId() == 1 && choices (p) == "3/0/0", "a state restored under it is shown, and nothing is written back (" + choices (p) + ")");
-        check (listener.state == 3, "nor is the host told of it");
+        check (editor.feedbackModes.getSelectedId() == 1 && editor.driftModes.getSelectedId() == 1 && choices (p) == "3/0/0", "a state restored under it is shown, and nothing is written back (" + choices (p) + ")");
+        check (listener.state == 2, "nor is the host told of it");
         p.removeListener (&listener);
     }
     // ---- the patch and the MIDI map, saved with the plug-in's state (docs/p1/PLUGIN-UI.md, PU-01..PU-08): optional
@@ -1146,6 +1290,250 @@ int main()
                                        : juce::String ("RT-30a with RECEIVE unauthorized and MIC off: Clear, New, \"WILDBAND\", the 14 demo patches, a saved and a legacy-format state leave both off, and the radio is not asked (its connections and requests unchanged)")
                                          + (moved.isEmpty() ? "" : " (not after:" + moved + ")"));
         }
+    }
+
+    // ---- UI-11 (docs/p2/ROUTING.md, section 16.5; step 2c's design, section 16.6, A53): the patch field in the plug-in's
+    // editor, driven by synthesized mouse events. (a) what it draws; (b) no normal, no IN VOICE, no DISSOLVE place; (c) the
+    // cables drawn are the patch the engine plays, both ways; (d) every cable removable by mouse; (e) CLEAR, NEW and
+    // "WILDBAND"; (f) the graph's refusals; (g) the switches edit the patch played, and an edit holds it explicit
+    std::printf ("UI-11 the patch field, in the plug-in's editor (step 2c, A53)\n");
+    {
+        const PatchState wildbandBase = playedOf (factoryPatch (Factory::Wildband));
+        juce::String unmatched;      // (c): after every load, edit and command below
+        auto note = [&unmatched] (OpenEditor& o, const juce::String& step) { if (! o.showsPlayed()) unmatched << " " << step << ";"; };
+        auto plus = [] (PatchState s, int from, int to, float depth = 1.0f) { s.graph.connect (from, to, depth); return s; };
+        auto minus = [] (PatchState s, int from, int to) { s.graph.disconnect (from, to); return s; };
+        auto isExplicitAs = [] (OpenEditor& o, const PatchState& want) { return o.p.heldPatch().isExplicit && sameState (o.played(), want); };
+        const juce::ModifierKeys shift (juce::ModifierKeys::shiftModifier);
+        {
+            OpenEditor o;
+            o.p.load (Factory::Clear);
+            o.settle();
+            note (o, "Clear loaded");
+            auto& f = o.field;
+            bool reachable = ui::PatchBay::everySocketOnce(), noTrigger = true;
+            for (int port = 0; port < kNumPorts; ++port)
+            {
+                reachable = reachable && f.getLocalBounds().toFloat().contains (f.socket (port)) && f.socketAt (f.socket (port)) == port;
+                noTrigger = noTrigger && ports[port].type != PortType::Trigger;
+            }
+            const auto image = f.createComponentSnapshot (f.getLocalBounds(), true, 1.0f);
+            auto panel = [&image] (juce::Point<float> c) { return image.getPixelAt (juce::roundToInt (c.x + 10.0f), juce::roundToInt (c.y + 10.0f)).getARGB() == ui::kPanel.getARGB(); };
+            const bool shapes = ! panel (f.socket (kResAudioIn)) && ! panel (f.socket (kMixerIn1)) && panel (f.socket (kResPitchIn)) && panel (f.socket (kSpaceCutoffIn));
+            check (reachable && noTrigger && shapes, "UI-11a every port of the registry has its socket on the field, reachable by the mouse (" + juce::String (kNumPorts)
+                                                     + "); audio sockets drawn square, control round; no trigger port");
+            // (b) between the rows, with no cable, the field is bare: no normal (dashed, dotted or crossed), no IN THE VOICE line
+            int marks = 0;
+            const int rows = image.getHeight() - 64 - 68;
+            for (int y = 68; y < image.getHeight() - 64; ++y)
+                for (int x = 2; x < image.getWidth() - 2; ++x) marks += image.getPixelAt (x, y).getARGB() != ui::kPanel.getARGB();
+            const int told = o.listener.state;
+            doubleClickOn (o.field, f.socket (kMasterAudioIn));      // the old normals' gesture
+            doubleClickOn (o.field, f.socket (kMixerIn1));
+            o.settle();
+            note (o, "double-clicks on MASTER IN and MIXER IN 1");
+            const bool untouched = o.p.heldPatch() == factoryPatch (Factory::Clear) && o.listener.state == told;
+            const int inVoice = shownWithText (o.editor, o.editor, "IN VOICE"), place = shownWithText (o.editor, o.editor, "DISSOLVE:");
+            OpenEditor n;
+            n.p.load (Factory::New);
+            n.settle();
+            const auto drawn = n.field.createComponentSnapshot (n.field.getLocalBounds(), true, 1.0f);
+            int cablePixels = 0;
+            for (int y = 68; y < drawn.getHeight() - 64; ++y)
+                for (int x = 2; x < drawn.getWidth() - 2; ++x) cablePixels += drawn.getPixelAt (x, y).getARGB() != ui::kPanel.getARGB();
+            check (rows > 40 && marks == 0 && untouched && inVoice == 0 && place == 0 && cablePixels > 0,
+                   "UI-11b Clear: between the rows, " + juce::String (rows) + " pixels high, nothing drawn (" + juce::String (marks) + " pixels); a double-click on an input that had a normal changes nothing ("
+                   + (untouched ? "unchanged" : "changed") + "); no IN VOICE switch (" + juce::String (inVoice) + ") and no DISSOLVE place (" + juce::String (place) + ") shown"
+                   + " (control: New's cables drawn there, " + juce::String (cablePixels) + " pixels)");
+        }
+        {
+            OpenEditor o;
+            auto* clear = dynamic_cast<juce::Button*> (findByID (o.editor, "clear"));
+            auto* fresh = dynamic_cast<juce::Button*> (findByID (o.editor, "new"));
+            auto* factory = dynamic_cast<juce::Button*> (findByID (o.editor, "wildband"));
+            const bool there = clear != nullptr && fresh != nullptr && factory != nullptr && shownIn (o.editor, clear) && shownIn (o.editor, fresh) && shownIn (o.editor, factory);
+            check (there, "UI-11e CLEAR, NEW and \"WILDBAND\" are buttons shown in the editor (component IDs clear, new, wildband)");
+            auto pressIt = [&o] (juce::Button* b) { if (b != nullptr) o.press (*b); else o.settle(); };      // a missing button: nothing pressed
+            pressIt (fresh);
+            note (o, "NEW");
+            const auto sounds = listen (o.p, 188);
+            check (fresh != nullptr && o.p.heldPatch() == factoryPatch (Factory::New) && sounds.peak > 1.0e-3f && ! o.p.receiving() && ! o.p.instrument.roomEnabled.load(),
+                   "UI-11e NEW, from \"WILDBAND\" (a new instance's): the New patch held; over 1 s it sounds (peak " + juce::String (sounds.peak, 4) + ") with LOCAL, RECEIVE and MIC off");
+            const int told = o.listener.state;
+            pressIt (clear);
+            note (o, "CLEAR");
+            listen (o.p, 10);                       // RD10's fade, 5 ms, and the control rate: 53 ms
+            const auto after = listen (o.p, 188);
+            check (clear != nullptr && o.p.heldPatch() == factoryPatch (Factory::Clear) && o.field.graph.size() == 0 && after.nonZero == 0 && o.listener.state > told,
+                   "UI-11e CLEAR, after NEW: an empty graph, and from 53 ms on, for 1 s, exact zeros at the master (" + juce::String ((juce::int64) after.nonZero) + " samples not); the host told");
+            o.p.load (Factory::New);                // so that the button, and nothing before it, gives "WILDBAND"
+            o.settle();
+            pressIt (factory);
+            note (o, "\"WILDBAND\"");
+            const auto h = o.p.heldPatch();
+            check (factory != nullptr && ! h.isExplicit && h == factoryPatch (Factory::Wildband) && sameState (o.played(), wildbandPatch()), "UI-11e \"WILDBAND\", after New: RT-32's patch, held in its older form");
+            juce::String fixed;
+            for (const auto& [name, command] : { std::pair<const char*, juce::Button*> { "clear", clear }, { "new", fresh }, { "wildband", factory } })
+            {
+                pressIt (command);
+                const PatchState before = o.played();
+                dragOn (o.field, o.field.socket (kLocalAudioOut), o.field.socket (kMixerIn2));
+                o.settle();
+                note (o, juce::String ("LOCAL OUT > MIXER IN 2 after ") + name);
+                if (command == nullptr || ! isExplicitAs (o, plus (before, kLocalAudioOut, kMixerIn2)))
+                    fixed << " " << name << (command == nullptr ? " (no button)" : " (" + describeCables (o.played().graph) + ")") << ";";
+            }
+            check (fixed.isEmpty(), "UI-11e each stays editable: after each command, a cable dragged from LOCAL OUT to MIXER IN 2 is added, and nothing else changes" + (fixed.isEmpty() ? juce::String() : " (not after:" + fixed + ")"));
+        }
+        {
+            OpenEditor o;
+            o.p.load (Factory::Wildband);
+            o.settle();
+            note (o, "\"WILDBAND\" loaded");
+            const int told = o.listener.state;
+            const auto at = clearPointOn (o.field, wildbandBase.graph, kLoopAudioOut, kKoruptAudioIn);
+            if (at) doubleClickOn (o.field, *at);
+            o.settle();
+            note (o, "a double-click on LOOP OUT > KORUPT IN");
+            check (at.has_value() && isExplicitAs (o, minus (wildbandBase, kLoopAudioOut, kKoruptAudioIn)) && o.listener.state > told,
+                   "UI-11d \"WILDBAND\": a double-click on LOOP OUT > KORUPT IN removes that cable and only it, RADIO OUT > KORUPT IN staying on the same input; the patch held explicit; the host told"
+                   + juce::String (at ? "" : " (no point on that cable clear of the others)"));
+            auto xmlOfP = [] (WildbandProcessor& p) { juce::MemoryBlock mb; p.getStateInformation (mb); return juce::AudioProcessor::getXmlFromBinary (mb.getData(), (int) mb.getSize()); };
+            WildbandProcessor silent;
+            silent.load (Factory::Clear);
+            const auto a = xmlOfP (o.p), b = xmlOfP (silent);
+            bool older = a != nullptr && b != nullptr && a->hasAttribute ("explicitPatch");
+            for (const char* name : { "patch", "dissolvePlace", "space", "loop.voice", "korupt.voice" }) older = older && a->getStringAttribute (name) == b->getStringAttribute (name);
+            check (older, "UI-11d, RT-10 C and D: \"WILDBAND\" once edited is saved with the silent older form, as Clear is (`patch` and the four settings), beside `explicitPatch`");
+        }
+        {
+            OpenEditor o;
+            o.p.load (Factory::New);
+            o.settle();
+            note (o, "New loaded");
+            const juce::Point<float> space ((float) o.field.getWidth() * 0.5f, (float) o.field.getHeight() * 0.5f);
+            dragOn (o.field, o.field.socket (kResAudioIn), space);
+            o.settle();
+            note (o, "RESONATOR IN's cable dropped in space");
+            check (o.field.socketAt (space) < 0 && isExplicitAs (o, minus (newPatch(), kLocalAudioOut, kResAudioIn)),
+                   "UI-11d New: RESONATOR IN's cable dragged off its input and dropped in space is removed, and only it (" + describeCables (o.played().graph) + ")");
+        }
+        {
+            OpenEditor o;
+            o.p.load (Factory::New);
+            o.settle();
+            const auto before = listen (o.p, 188);
+            const auto at = clearPointOn (o.field, newPatch().graph, kMixerMixOut, kMasterAudioIn);
+            if (at) doubleClickOn (o.field, *at);
+            o.settle();
+            note (o, "a double-click on MIX OUT > MASTER IN");
+            listen (o.p, 10);
+            const auto after = listen (o.p, 188);
+            check (at.has_value() && isExplicitAs (o, minus (newPatch(), kMixerMixOut, kMasterAudioIn)) && before.peak > 1.0e-3f && after.nonZero == 0,
+                   "UI-11d New: a double-click on MIX OUT > MASTER IN removes it and adds nothing; from 53 ms on, for 1 s, the master hears exact zeros (RT-28; peak before "
+                   + juce::String (before.peak, 4) + ", " + juce::String ((juce::int64) after.nonZero) + " samples not zero after)");
+        }
+        {
+            juce::String refusals;
+            struct Try { const char* name; int from, to; bool shift; };
+            for (const auto& t : { Try { "a loop, MIX OUT > RESONATOR IN", kMixerMixOut, kResAudioIn, false }, Try { "a duplicate with Shift, LOCAL OUT > RESONATOR IN", kLocalAudioOut, kResAudioIn, true } })
+            {
+                OpenEditor o;
+                o.p.load (Factory::New);
+                o.settle();
+                dragOn (o.field, o.field.socket (t.from), o.field.socket (t.to), t.shift ? shift : juce::ModifierKeys());
+                o.settle();
+                note (o, t.name);
+                if (! sameState (o.played(), newPatch())) refusals << " " << t.name << ";";
+            }
+            {
+                OpenEditor o;
+                o.p.load (Factory::New);
+                o.settle();
+                for (const int from : { kLocalAudioOut, kRadioAudioOut, kLoopAudioOut, kKoruptMixedOut }) { dragOn (o.field, o.field.socket (from), o.field.socket (kMixerIn1), shift); o.settle(); }
+                note (o, "four more into MIXER IN 1 with Shift");
+                if (! isExplicitAs (o, plus (plus (plus (newPatch(), kLocalAudioOut, kMixerIn1), kRadioAudioOut, kMixerIn1), kLoopAudioOut, kMixerIn1))) refusals << " a fifth audio cable with Shift;";
+            }
+            {
+                OpenEditor o;
+                o.p.load (Factory::New);
+                o.settle();
+                dragOn (o.field, o.field.socket (kRadioAudioOut), o.field.socket (kMixerIn1));
+                o.settle();
+                note (o, "RADIO OUT onto MIXER IN 1 without Shift");
+                if (! isExplicitAs (o, plus (minus (newPatch(), kResAudioOut, kMixerIn1), kRadioAudioOut, kMixerIn1))) refusals << " the replacement without Shift;";
+            }
+            check (refusals.isEmpty(), "UI-11f on New, the field refuses what the graph refuses, leaving the patch as it was: a loop, a duplicate, a fifth audio cable into one input; without Shift, a taken input's cable is replaced"
+                                    + (refusals.isEmpty() ? juce::String() : " (not:" + refusals + ")"));
+        }
+        {
+            juce::String switches;
+            for (const bool wildband : { true, false })
+            {
+                const PatchState base = wildband ? wildbandBase : newPatch();
+                const juce::String name = wildband ? "\"WILDBAND\"" : "New";
+                const Factory loadIt = wildband ? Factory::Wildband : Factory::New;
+                {
+                    OpenEditor o;
+                    o.p.load (loadIt);
+                    o.settle();
+                    o.press (o.editor.room.on);
+                    note (o, name + " ROOM pressed");
+                    PatchState on = base;
+                    on.spaceOn = { 1, 1, 1 };      // both start with ROOM's three processors bypassed
+                    if (! isExplicitAs (o, on) || ! o.editor.room.on.getToggleState()) switches << " " << name << ", ROOM on;";
+                    o.press (o.editor.room.on);
+                    note (o, name + " ROOM pressed again");
+                    if (! isExplicitAs (o, base) || o.editor.room.on.getToggleState()) switches << " " << name << ", ROOM off;";
+                }
+                for (const bool a : { true, false })
+                {
+                    const juce::String id = a ? "dissolveA" : "dissolveB";
+                    OpenEditor o;
+                    o.p.load (loadIt);
+                    o.settle();
+                    auto* b = dynamic_cast<juce::Button*> (findByID (o.editor, id));
+                    if (b == nullptr || ! shownIn (o.editor, b)) { switches << " " << name << ", " << id << " (no switch);"; continue; }
+                    const int was = a ? base.dissolveA : base.dissolveB;
+                    const bool shown = b->getToggleState() == (was == 1);
+                    o.press (*b);
+                    note (o, name + " " + id + " pressed");
+                    PatchState want = base;
+                    (a ? want.dissolveA : want.dissolveB) = was == 1 ? 0 : 1;
+                    if (! shown || ! isExplicitAs (o, want) || b->getToggleState() != (was != 1)) switches << " " << name << ", " << id << ";";
+                }
+            }
+            check (switches.isEmpty(), "UI-11g on \"WILDBAND\" and on New, each switch edits the patch played, changes only its own setting, holds the patch explicit and shows it: ROOM (its three processors' on/bypass together), DISSOLVE A, DISSOLVE B"
+                                    + (switches.isEmpty() ? juce::String() : " (not:" + switches + ")"));
+        }
+        {
+            OpenEditor o;
+            o.p.load (Factory::New);
+            o.settle();
+            dragOn (o.field, o.field.socket (kRadioLevelOut), o.field.socket (kResShapeIn));
+            o.settle();
+            note (o, "RADIO LEVEL > RESONATOR SHAPE");
+            const bool added = isExplicitAs (o, plus (newPatch(), kRadioLevelOut, kResShapeIn));
+            o.editor.depth.setValue (-40.0, juce::sendNotificationSync);
+            o.settle();
+            note (o, "its DEPTH at -40 %");
+            check (added && isExplicitAs (o, plus (newPatch(), kRadioLevelOut, kResShapeIn, -0.4f)),
+                   "UI-11c on New, a control cable dragged from RADIO LEVEL to RESONATOR SHAPE, then its DEPTH set to -40 %: the patch played has it, at -40 % (" + describeCables (o.played().graph) + ")");
+            juce::MemoryBlock saved;
+            {
+                WildbandProcessor s;
+                s.setPatch (HeldPatch { loadDemoPatch (WILDBAND_FIXTURES "/patches", 8).legacy });
+                pumpFor (20);
+                s.getStateInformation (saved);
+            }
+            const int told = o.listener.state;
+            o.p.setStateInformation (saved.getData(), (int) saved.getSize());
+            o.settle();
+            note (o, "DP-8's state restored under the editor");
+            check (o.showsPlayed() && o.listener.state == told && ! o.p.heldPatch().isExplicit, "UI-11c a state restored under the editor (DP-8's) is drawn as the engine plays it, and nothing is written back");
+        }
+        check (unmatched.isEmpty(), "UI-11c after every load, edit and command above, the field's cables are exactly those of the patch the engine plays, which is the patch held"
+                                    + (unmatched.isEmpty() ? juce::String() : " (not after:" + unmatched + ")"));
     }
     std::printf ("%d checks, %d failed\n", checks, failures);
     return failures;
