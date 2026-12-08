@@ -349,3 +349,7 @@ FNV-1a digests are in section 2.
       names, so that dp-3 and dp-8 (MIXED straight into a mixer input) keep their A51 level. It would not restore
       dp-4 (MIXED into RINGS) or dp-7 exactly (through SPACE);
     - A31's four failing lines, which still assert the trimmed MIXED, and which RT-18 (d)'s restatement would revise.
+
+6.4 Labelled. Section 4's explanation of the residuals on dp-3, dp-7 and dp-8, "the louder signal goes on through the
+    mix and the master's protection", is an inference. No render separated the mixer, SPACE or the master's protection
+    from the rest; what was measured is the residuals themselves.

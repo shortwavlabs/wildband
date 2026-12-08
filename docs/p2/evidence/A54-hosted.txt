@@ -2,7 +2,7 @@ A54: RT-41's historical states and Q11's investigation, in the built VST3s (ROUT
 ===================================================================================================================
 
 This build: src as at 9538d7d (the later commits change tools/PluginCheck.cpp only). WILDBAND_Plugin_VST3 and
-wildband_plugin_check built at 9538d7d; the plug-in check rebuilt at each of 039ab66, bdcf844 and 62d8ae0. Every
+wildband_plugin_check built at 9538d7d; the plug-in check rebuilt at each of 039ab66, bdcf844, 62d8ae0 and 63619a5 (§5). Every
 render: 48 kHz, blocks of 512, the test input in the radio's place (WILDBAND_TEST_INPUT, set before any bundle loads).
 Sealed builds: auditions/<name>/build/WILDBAND_Plugin_artefacts/Release/VST3/WILDBAND.vst3, loaded read only.
 Recorded, not judged: §16.7 adds no pass criterion; the a54= mode's results are notes.
@@ -89,7 +89,8 @@ Recorded, not judged: §16.7 adds no pass criterion; the a54= mode's results are
   - a reconstructed patch with unintended cables: every older build's re-save read back here (above);
   - a patch that rendered silence under the conditions measured: the silent form in the eight builds before A42.
     It is silent from a fresh start under plain, (a), (b) and (c), each stimulus shown live; it is not silent after
-    sound, whose tails decay over seconds. In p2-routing-3 it is silent under all five conditions.
+    sound, whose tails decay over seconds (from "WILDBAND", above, and from KORUPT on with LOOP playing, §5). In
+    p2-routing-3 it is silent under all five conditions.
 
   The deciding question. For (d) in the eight builds before A42: could any datum those builds read silence it,
   without touching a sealed build, using a setting the current format also reads, or misreading a legitimate
@@ -231,3 +232,29 @@ Recorded, not judged: §16.7 adds no pass criterion; the a54= mode's results are
   0 checks, 0 failed
   exit 0
   stopped 05:31:50Z
+
+5. Q11 (d), one more diagnostic (63619a5; added after section 4's run, not registered)
+-------------------------------------------------------------------------------------
+  Why: every (d) tail above starts from "WILDBAND". The owner asked for active LOOP playback and KORUPT's signals as
+  well. Here the older build's own state with KORUPT on and CC 60 mapped to LOOP's CAPTURE, CAPTURE pressed at 0.25 s
+  and 1.25 s where the build has LOOP (so LOOP plays from 1.25 s), the silent form set at 2 s, 10 s rendered with the
+  message thread run between blocks; and the same here, from that build's re-save. Run for the six builds with
+  KORUPT, from a clean tree at 63619a5, 06:02:59Z to 06:03:56Z, all nine builds exit 0; the renders were written to
+  scratch and not kept. Every other line of the output is identical to section 4's.
+
+  Peaks after the set, over 2-3 s, 5-6 s and 9-10 s; there | here:
+  - p1-korupt, p1-korupt-2 (KORUPT on; no LOOP):          0.238, 0.0029,  3.11e-06 | 0.237, 0.00304, 3.28e-06
+  - p1-loop, p2-routing, p2-routing-2 (and LOOP playing): 0.269, 0.00406, 4.8e-06  | 0.275, 0.00408, 4.92e-06
+  - p2-routing-3: a 10.3 ms fade (992 samples not zero, the last at 2.0103 s), then exact zeros; the same here.
+  In the five builds before A42, every sample from the set to the render's end (10.005 s) is not zero, and the output
+  falls by 95 to 98 dB between the first second and the eighth. A LOOP or KORUPT signal that went on playing would
+  hold its level; none did above 4.92e-06 (about -106 dBFS) at 9-10 s. What sounds after the set is a decaying tail,
+  as from "WILDBAND". Not shown: what plays after 10 s, or which processor's tail it is.
+
+  The lines, as printed:
+    p1-korupt and p1-korupt-2:
+    note  Q11 (d) diagnostic, KORUPT on before the set: there peak 0.237531, 768512 samples not zero, the last at 10.0053 s, peaks over 2-3 s 0.238, 5-6 s 0.0029, 9-10 s 3.11e-06; here peak 0.237263, 768512 samples not zero, the last at 10.0053 s, peaks 0.237, 0.00304, 3.28e-06
+    p1-loop (p2-routing and p2-routing-2 print 0.269158 for the first peak, otherwise the same):
+    note  Q11 (d) diagnostic, KORUPT on and LOOP playing before the set: there peak 0.269159, 768512 samples not zero, the last at 10.0053 s, peaks over 2-3 s 0.269, 5-6 s 0.00406, 9-10 s 4.8e-06; here peak 0.275333, 768512 samples not zero, the last at 10.0053 s, peaks 0.275, 0.00408, 4.92e-06
+    p2-routing-3:
+    note  Q11 (d) diagnostic, KORUPT on and LOOP playing before the set: there peak 0.239046, 992 samples not zero, the last at 2.0103 s, peaks over 2-3 s 0.239, 5-6 s 0, 9-10 s 0; here peak 0.239046, 992 samples not zero, the last at 2.0103 s, peaks 0.239, 0, 0
