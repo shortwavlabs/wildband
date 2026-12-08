@@ -451,9 +451,9 @@ int main (int argc, char** argv)
             MainComponent m ({}, true, -1, {});
             m.stopTimer();
             m.instrument.radio.resume ({});
-            const auto want = RoutingPlan::fromGraph (*g), got = m.instrument.plans.read();
-            bool ok = juce::String (savePatch (m.patch.graph, true)) == juce::String (savePatch (*g, true));
-            for (int i = 0; i < kNumInputs; ++i) ok = ok && std::memcmp (got.source[i], want.source[i], sizeof (want.source[i])) == 0 && got.normalOff[i] == want.normalOff[i];
+            // A51: the engine is handed the standalone's older patch, its old normals' gestures included, and plays what it means
+            bool ok = juce::String (savePatch (m.patch.graph, true)) == juce::String (savePatch (g->cables, true));
+            ok = ok && m.instrument.cables.read() == *g;
             same += ok;
             saved += (saved.isEmpty() ? "" : " / ") + juce::String (savePatch (m.patch.graph, true));
         }
@@ -491,8 +491,7 @@ int main (int argc, char** argv)
                 MainComponent m ({}, true, -1, {});
                 m.stopTimer();
                 m.instrument.radio.resume ({});
-                const auto want = RoutingPlan::fromGraph (d.graph), got = m.instrument.plans.read();
-                for (int i = 0; i < kNumInputs; ++i) same = same && std::memcmp (got.source[i], want.source[i], sizeof (want.source[i])) == 0 && juce::exactlyEqual (got.depth[i], want.depth[i]);
+                same = same && m.instrument.cables.read() == Legacy { d.legacy.cables, d.legacy.normalsOff };      // A51: what the engine is handed
                 same = same && juce::String (savePatch (m.patch.graph, true)) == juce::String (savePatch (d.graph, true)) && m.instrument.loopVoice.load() == d.loopVoice && m.loop.inVoice.getToggleState() == (d.loopVoice != 0)
                             && m.instrument.koruptOn.load() == d.korupt && m.instrument.koruptVoice.load() == d.koruptVoice && m.korupt.inVoice.getToggleState() == (d.koruptVoice != 0);
                 for (int i = 0; i < kNumMixerParams; ++i) same = same && juce::exactlyEqual (m.instrument.mixer[(size_t) i].load(), d.mx[(size_t) i]);

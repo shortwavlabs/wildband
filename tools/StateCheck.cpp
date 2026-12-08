@@ -135,7 +135,9 @@ int main()
     std::printf ("the plug-in's patch and MIDI map\n");
     auto patchText = [] (const Graph& g) { return juce::String (savePatch (g, true)); };
     auto mapText = [] (WildbandProcessor& p) { juce::String s; for (int n = 0; n < 128; ++n) { if (p.instrument.ccMap[(size_t) n].load() >= 0) s << "c" << n << "=" << p.instrument.ccMap[(size_t) n].load() << " "; if (p.instrument.noteMap[(size_t) n].load() >= 0) s << "n" << n << "=" << p.instrument.noteMap[(size_t) n].load() << " "; } return s.trim(); };
-    auto samePlan = [] (WildbandProcessor& p, const Graph& g) { const auto want = RoutingPlan::fromGraph (g); const auto got = p.instrument.plans.read(); for (int i = 0; i < kNumInputs; ++i) if (std::memcmp (got.source[i], want.source[i], sizeof (want.source[i])) != 0 || ! juce::exactlyEqual (got.depth[i], want.depth[i])) return false; return true; };
+    // Stage 2 (A51): the engine is handed the shell's older patch and plays what it means (Instrument, Migrate.h); the plan
+    // is the patch's when what it is handed is the patch, its old normals' gestures included
+    auto samePlan = [] (WildbandProcessor& p, const Legacy& g) { return p.instrument.cables.read() == g; };
     auto block = [] (WildbandProcessor& p, juce::MidiBuffer m) { if (p.instrument.sampleRate.load() <= 0) p.prepareToPlay (48000.0, 256); juce::AudioBuffer<float> b (2, 256); p.processBlock (b, m); };   // prepared first, as a host does
     Graph mine = Graph::defaultPatch();
     mine.disconnect (kRoomBrightnessOut, kResShapeIn);
@@ -844,9 +846,7 @@ int main()
             if (x == nullptr) continue;
             restoreXml (q, *x);
             pump (50);
-            const auto want = RoutingPlan::fromGraph (*g), got = q.instrument.plans.read();
-            bool normals = true;
-            for (int i = 0; i < kNumInputs; ++i) normals = normals && got.normalOff[i] == want.normalOff[i];
+            const bool normals = q.instrument.cables.read().normalsOff == g->normalsOff;      // A51: the engine is handed the gestures
             back += juce::String (savePatch (q.patch(), true)) == juce::String (savePatch (*g, true)) && samePlan (q, *g) && normals;
             saved += (saved.isEmpty() ? "" : " / ") + x->getStringAttribute ("patch");
         }
