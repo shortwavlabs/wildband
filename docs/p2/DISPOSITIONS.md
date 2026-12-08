@@ -157,6 +157,11 @@ Each group gives the criterion, the original requirement, the measured failure, 
   - clamped, as built: 102 rounding-level, 3 exact and 20 changes in sound (configurations 35, 40, 45, 50, 57 and 62 at the three rates, and 52 at 44.1 and 48 kHz, all KORUPT on; −36.1 to −81.5 dB).
   
   **RD12's clamp is LI-01's only change in sound.** Class now: numerical difference (MEASURED), and the clamp an intentional architectural change that no decision has accepted. Recommended: re-baseline all but the 7 configurations RD12 decides (R3); those 7 follow RD12.
+- **A57, RD12's limit measured** ([A57-rd12.txt](evidence/A57-rd12.txt)), probe builds only:
+  - the 7 configurations against the historical engine: 20 changes in sound at ±4, 10 at 6, none at 8, 12 or 16 (rounding-level or exact);
+  - no legitimate read of the corpus reaches 12 (the largest, 8.946); every protection holds at every limit.
+  
+  **Proposed: 12** (ROUTING.md §16.10). With it, these 7 configurations re-baseline as the rest.
 
 ### G5. RT-01, rounding-level (lines 32 to 36 and 39; `wildband_routing_tests`)
 
@@ -318,7 +323,7 @@ A47 (§14) wrote H1 to H7 in the instrument's terms of A42: switches, normals, I
 3. **RT-38 (G9):** restate the arrival as the first sample within 20 dB of the peak, at `late`, and the peak before `2 · late`.
 4. **RP-05's transitions (G1):** restate in explicit terms (the aligned sum from VOICE WET's and VOICE BLEND's cabled inputs, through the probe; −60 dB, 18 changes, five rates).
 5. **RQ-01, KI-01 and LI-01's 38 (G2 to G4):** re-baseline the digests, keeping the historical tables (R3); or authorize measuring the difference with the historical engines (`488987a`, the engine before KORUPT, and `f273d37`). That means checking out each in this checkout and rebuilding `build/` twice, since no second checkout is authorized: a few hours, with this branch's work committed first.
-6. **RD12's clamp on the voice's former internal paths (G4):** keep ±4 and accept the change after listening (pack 02 and 03), or raise the limit on cable reads (±16 restores the 8 clamp-only renders exactly) after redoing RT-16's maximum-drive analysis (A24).
+6. **RD12's clamp on the voice's former internal paths (G4):** keep ±4 and accept the change after listening (pack 02 and 03), or raise the limit on cable reads (±16 restores the 8 clamp-only renders exactly) after redoing RT-16's maximum-drive analysis (A24). **A57:** the analysis redone and the limits measured; **proposed: 12** (ROUTING.md §16.10, [A57-rd12.txt](evidence/A57-rd12.txt)). Production stays at ±4 until the owner's R3 decision.
 7. **RT-01 (G5, G6):** re-baseline the six rounding-level rows (R3; the oracle and A51's samples kept); the three changes in sound after listening (pack 01, 12 and 13). Row 10's cause is unresolved: accept it on listening, or authorize a measurement with the engine at A51's revision (as item 5).
 8. **D4:** keep LEVEL's wait, or remove it, on the numbers of section 3.
 9. **A47:** approve section 5's restatements (R3) before the harness is written.

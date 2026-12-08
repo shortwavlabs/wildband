@@ -1220,6 +1220,32 @@ LEVEL's current alignment stays. No DSP change for D4. D2's shared-voice deviati
 - One report mode, `wildband_routing_tests --rd12`, which renders the corpus at each limit and prints them. Every render's master is checked finite and at most the ceiling.
 - LI-01's renders against the historical samples are compared by `tools/d7_measures.py`, from `wildband_loop_integration_probe`'s dumps at each limit.
 
+**Result (A57; [A57-rd12.txt](evidence/A57-rd12.txt), probe builds only):**
+- **The corpus** (98 renders at 48 kHz: RT-01's 12, DISSOLVE's four places, the 14 demo patches and LI-01's 68; "60" above was a miscount). Its largest legitimate read is 8.946, at `voice_wet.reference_in` (LI-01 61). Reads beyond the limit:
+  - at 4: 223 562 reads, in 34 renders, on six inputs;
+  - at 6: 12 043, in 14;
+  - at 8: 612, in 3, all at `voice_wet.reference_in`;
+  - at 12, 16 and none: 0.
+  
+  Nothing non-finite, and every master finite and at most the ceiling, at every limit.
+- **LI-01's seven configurations against the historical engine** (21 renders):
+  - 4: 20 changes in sound;
+  - 6: 10;
+  - 8: none (19 rounding-level, worst −97.5 dB re signal; 2 exact);
+  - 12 and 16: none (worst −132.6 dB).
+  
+  The predictions held.
+- **Feedback,** at every limit:
+  - RT-07's 16 legitimate configurations, H7's development topology included, are within its criteria, with every statistic identical across limits.
+  - Both of A30's controls are flagged by the statistic. Control 2 is also flagged by its wires at the limit at 4, 6 and 8.
+  - PANIC: 0 failed.
+- **H7 (for A47):** at the fixture at 4, `voice_wet.reference_in` reads 4.72. That is the voice's dry reference, outside the loop: 4 872 reads beyond ±4, none from 6 up. Its RT-07 statistic is the same at every limit, so no limit changes H7's development behaviour as RT-07 judges it.
+- **Real time:** the 98 renders, serial, twice: 8.42 to 8.57 s at 4, 12 and none. The limits differ by less than the repetitions.
+- **Proposed (R3): 12,** by the rule above.
+  - 8 restores LI-01's sound, but three legitimate renders still reach it.
+  - 12's cost: a runaway's wires reach L before the limit bounds them (control 2: 13.8 at the master's input). The master's ceiling, finiteness and PANIC hold, and RT-07's statistic flags it.
+  - Production stays at ±4 until the owner decides.
+
 #### A47: H1 to H6 re-registered (R3, approved)
 
 DISPOSITIONS.md §5's table is the re-registration, with these changes:

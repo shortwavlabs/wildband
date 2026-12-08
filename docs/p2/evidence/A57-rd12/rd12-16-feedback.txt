@@ -1,0 +1,119 @@
+RD12's census at limit 16 (feedback; the probe's build; CV and trigger reads at 4)
+  report  RT-07 DP-9, the fixture at 1.6, KORUPT on: with the path over without it, cycles 21 to 120: trend peak +0.164, RMS -0.186 dB; cycles 101 to 120 over 21 to 40, peak +0.066, RMS -0.261 dB
+  report  RT-07 DP-9, the fixture at 1.6, KORUPT on: settled -20.9 dBFS RMS (cycles 21 to 120, with the path); free decay +0.005 dB a cycle (40 silent cycles above -150 dBFS); wires' peaks: rings.audio_out 0.421, space.delay_out 0.478, space.reverb_out 0.442, loop.audio_out 0.442
+  rd12  limit 16 | RT-07 DP-9, the fixture at 1.6, KORUPT on | master - | largest read 1.996 at rings.audio_in, largest sum 1.996 at rings.audio_in | reads beyond 0 | non-finite reads 0 | 22.88 s
+  rd12  limit 16 | RT-07 DP-9, the fixture at 1.6, KORUPT on | statistic 0.164 dB, finite yes, the loop's wires' peak 0.478 | within RT-07's criteria
+  report  RT-07 DP-9, the fixture at 1.6, KORUPT off: with the path over without it, cycles 21 to 120: trend peak +0.447, RMS +0.474 dB; cycles 101 to 120 over 21 to 40, peak -0.076, RMS -0.373 dB
+  report  RT-07 DP-9, the fixture at 1.6, KORUPT off: settled -19.7 dBFS RMS (cycles 21 to 120, with the path); free decay -0.004 dB a cycle (40 silent cycles above -150 dBFS); wires' peaks: rings.audio_out 0.371, space.delay_out 0.481, space.reverb_out 0.453, loop.audio_out 0.439
+  rd12  limit 16 | RT-07 DP-9, the fixture at 1.6, KORUPT off | master - | largest read 0.859 at master.audio_in, largest sum 0.859 at master.audio_in | reads beyond 0 | non-finite reads 0 | 18.21 s
+  rd12  limit 16 | RT-07 DP-9, the fixture at 1.6, KORUPT off | statistic 0.474 dB, finite yes, the loop's wires' peak 0.481 | within RT-07's criteria
+  report  RT-07 DP-9, the fixture at 0.16, KORUPT on: with the path over without it, cycles 21 to 120: trend peak -0.326, RMS -0.649 dB; cycles 101 to 120 over 21 to 40, peak -0.340, RMS -0.612 dB
+  report  RT-07 DP-9, the fixture at 0.16, KORUPT on: settled -19.9 dBFS RMS (cycles 21 to 120, with the path); free decay +0.003 dB a cycle (40 silent cycles above -150 dBFS); wires' peaks: rings.audio_out 0.411, space.delay_out 0.479, space.reverb_out 0.445, loop.audio_out 0.445
+  rd12  limit 16 | RT-07 DP-9, the fixture at 0.16, KORUPT on | master - | largest read 1.922 at rings.audio_in, largest sum 1.922 at rings.audio_in | reads beyond 0 | non-finite reads 0 | 21.78 s
+  rd12  limit 16 | RT-07 DP-9, the fixture at 0.16, KORUPT on | statistic -0.326 dB, finite yes, the loop's wires' peak 0.479 | within RT-07's criteria
+  report  RT-07 DP-9, the fixture at 0.16, KORUPT off: with the path over without it, cycles 21 to 120: trend peak +0.486, RMS +0.456 dB; cycles 101 to 120 over 21 to 40, peak -0.049, RMS -0.448 dB
+  report  RT-07 DP-9, the fixture at 0.16, KORUPT off: settled -19.5 dBFS RMS (cycles 21 to 120, with the path); free decay -0.004 dB a cycle (40 silent cycles above -150 dBFS); wires' peaks: rings.audio_out 0.346, space.delay_out 0.482, space.reverb_out 0.454, loop.audio_out 0.444
+  rd12  limit 16 | RT-07 DP-9, the fixture at 0.16, KORUPT off | master - | largest read 0.812 at master.audio_in, largest sum 0.812 at master.audio_in | reads beyond 0 | non-finite reads 0 | 17.36 s
+  rd12  limit 16 | RT-07 DP-9, the fixture at 0.16, KORUPT off | statistic 0.486 dB, finite yes, the loop's wires' peak 0.482 | within RT-07's criteria
+  report  RT-07 DP-9, the fixture at 4.00, KORUPT on: with the path over without it, cycles 21 to 120: trend peak +0.634, RMS +0.573 dB; cycles 101 to 120 over 21 to 40, peak +0.374, RMS +0.126 dB
+  report  RT-07 DP-9, the fixture at 4.00, KORUPT on: settled -22.2 dBFS RMS (cycles 21 to 120, with the path); free decay +0.005 dB a cycle (40 silent cycles above -150 dBFS); wires' peaks: rings.audio_out 0.419, space.delay_out 0.481, space.reverb_out 0.444, loop.audio_out 0.435
+  rd12  limit 16 | RT-07 DP-9, the fixture at 4.00, KORUPT on | master - | largest read 1.948 at rings.audio_in, largest sum 1.948 at rings.audio_in | reads beyond 0 | non-finite reads 0 | 21.46 s
+  rd12  limit 16 | RT-07 DP-9, the fixture at 4.00, KORUPT on | statistic 0.634 dB, finite yes, the loop's wires' peak 0.481 | within RT-07's criteria
+  report  RT-07 DP-9, the fixture at 4.00, KORUPT off: with the path over without it, cycles 21 to 120: trend peak -0.137, RMS -0.221 dB; cycles 101 to 120 over 21 to 40, peak -0.417, RMS -0.878 dB
+  report  RT-07 DP-9, the fixture at 4.00, KORUPT off: settled -20.3 dBFS RMS (cycles 21 to 120, with the path); free decay -0.003 dB a cycle (40 silent cycles above -150 dBFS); wires' peaks: rings.audio_out 0.380, space.delay_out 0.481, space.reverb_out 0.442, loop.audio_out 0.436
+  rd12  limit 16 | RT-07 DP-9, the fixture at 4.00, KORUPT off | master - | largest read 1.411 at resonator.audio_in, largest sum 1.411 at resonator.audio_in | reads beyond 0 | non-finite reads 0 | 17.17 s
+  rd12  limit 16 | RT-07 DP-9, the fixture at 4.00, KORUPT off | statistic -0.137 dB, finite yes, the loop's wires' peak 0.481 | within RT-07's criteria
+  report  RT-07 DP-9, the fixture at 1.6, REPEATS and DECAY at 1, KORUPT on: with the path over without it, cycles 21 to 120: trend peak -0.168, RMS +0.245 dB; cycles 101 to 120 over 21 to 40, peak -0.317, RMS +0.200 dB
+  report  RT-07 DP-9, the fixture at 1.6, REPEATS and DECAY at 1, KORUPT on: settled -20.3 dBFS RMS (cycles 21 to 120, with the path); free decay -0.001 dB a cycle (40 silent cycles above -150 dBFS); wires' peaks: rings.audio_out 0.421, space.delay_out 0.608, space.reverb_out 0.568, loop.audio_out 0.522
+  rd12  limit 16 | RT-07 DP-9, the fixture at 1.6, REPEATS and DECAY at 1, KORUPT on | master - | largest read 1.969 at rings.audio_in, largest sum 1.969 at rings.audio_in | reads beyond 0 | non-finite reads 0 | 24.07 s
+  rd12  limit 16 | RT-07 DP-9, the fixture at 1.6, REPEATS and DECAY at 1, KORUPT on | statistic 0.245 dB, finite yes, the loop's wires' peak 0.608 | within RT-07's criteria
+  report  RT-07 DP-9, the fixture at 1.6, REPEATS and DECAY at 1, KORUPT off: with the path over without it, cycles 21 to 120: trend peak +0.546, RMS +0.644 dB; cycles 101 to 120 over 21 to 40, peak +0.382, RMS +0.507 dB
+  report  RT-07 DP-9, the fixture at 1.6, REPEATS and DECAY at 1, KORUPT off: settled -21.2 dBFS RMS (cycles 21 to 120, with the path); free decay -0.009 dB a cycle (40 silent cycles above -150 dBFS); wires' peaks: rings.audio_out 0.376, space.delay_out 0.514, space.reverb_out 0.583, loop.audio_out 0.554
+  rd12  limit 16 | RT-07 DP-9, the fixture at 1.6, REPEATS and DECAY at 1, KORUPT off | master - | largest read 0.887 at master.audio_in, largest sum 0.887 at master.audio_in | reads beyond 0 | non-finite reads 0 | 19.31 s
+  rd12  limit 16 | RT-07 DP-9, the fixture at 1.6, REPEATS and DECAY at 1, KORUPT off | statistic 0.644 dB, finite yes, the loop's wires' peak 0.583 | within RT-07's criteria
+  report  RT-07 the loop through cables alone, the fixture at 1.6: with the path over without it, cycles 21 to 120: trend peak +0.055, RMS +0.009 dB; cycles 101 to 120 over 21 to 40, peak +0.009, RMS +0.013 dB
+  report  RT-07 the loop through cables alone, the fixture at 1.6: settled -22.4 dBFS RMS (cycles 21 to 120, with the path); free decay -22.015 dB a cycle (5 silent cycles above -150 dBFS); wires' peaks: rings.audio_out 0.000, space.delay_out 0.755, space.reverb_out 0.739, loop.audio_out 0.539
+  rd12  limit 16 | RT-07 the loop through cables alone, the fixture at 1.6 | master - | largest read 0.996 at master.audio_in, largest sum 0.996 at master.audio_in | reads beyond 0 | non-finite reads 0 | 12.86 s
+  rd12  limit 16 | RT-07 the loop through cables alone, the fixture at 1.6 | statistic 0.055 dB, finite yes, the loop's wires' peak 0.755 | within RT-07's criteria
+  report  RT-07 the loop through cables alone, the fixture at 1.6, REPEATS and DECAY at 1: with the path over without it, cycles 21 to 120: trend peak -0.220, RMS -0.034 dB; cycles 101 to 120 over 21 to 40, peak -0.231, RMS -0.112 dB
+  report  RT-07 the loop through cables alone, the fixture at 1.6, REPEATS and DECAY at 1: settled -13.7 dBFS RMS (cycles 21 to 120, with the path); free decay +0.008 dB a cycle (40 silent cycles above -150 dBFS); wires' peaks: rings.audio_out 0.000, space.delay_out 1.198, space.reverb_out 1.181, loop.audio_out 0.768
+  rd12  limit 16 | RT-07 the loop through cables alone, the fixture at 1.6, REPEATS and DECAY at 1 | master - | largest read 1.548 at master.audio_in, largest sum 1.548 at master.audio_in | reads beyond 0 | non-finite reads 0 | 14.56 s
+  rd12  limit 16 | RT-07 the loop through cables alone, the fixture at 1.6, REPEATS and DECAY at 1 | statistic -0.034 dB, finite yes, the loop's wires' peak 1.198 | within RT-07's criteria
+  report  RT-07 H7's topology (development), the fixture at 0.16, KORUPT bypassed: with the path over without it, cycles 21 to 120: trend peak +0.000, RMS +0.000 dB; cycles 101 to 120 over 21 to 40, peak +0.000, RMS +0.000 dB
+  report  RT-07 H7's topology (development), the fixture at 0.16, KORUPT bypassed: settled -42.1 dBFS RMS (cycles 21 to 120, with the path); free decay -157.540 dB a cycle (0 silent cycles above -150 dBFS); wires' peaks: korupt.mixed_out 0.041, korupt.mixed_out 0.041, korupt.mixed_out 0.041, loop.audio_out 0.041
+  rd12  limit 16 | RT-07 H7's topology (development), the fixture at 0.16, KORUPT bypassed | master - | largest read 0.412 at voice_wet.reference_in, largest sum 0.412 at voice_wet.reference_in | reads beyond 0 | non-finite reads 0 | 19.56 s
+  rd12  limit 16 | RT-07 H7's topology (development), the fixture at 0.16, KORUPT bypassed | statistic 0.000 dB, finite yes, the loop's wires' peak 0.041 | within RT-07's criteria
+  report  RT-07 H7's topology (development), the fixture at 0.16, KORUPT on: with the path over without it, cycles 21 to 120: trend peak +0.733, RMS -0.320 dB; cycles 101 to 120 over 21 to 40, peak +0.540, RMS -0.830 dB
+  report  RT-07 H7's topology (development), the fixture at 0.16, KORUPT on: settled -12.4 dBFS RMS (cycles 21 to 120, with the path); free decay +0.024 dB a cycle (40 silent cycles above -150 dBFS); wires' peaks: korupt.mixed_out 1.350, korupt.mixed_out 1.350, korupt.mixed_out 1.350, loop.audio_out 1.390
+  rd12  limit 16 | RT-07 H7's topology (development), the fixture at 0.16, KORUPT on | master - | largest read 1.392 at master.audio_in, largest sum 1.392 at master.audio_in | reads beyond 0 | non-finite reads 0 | 21.27 s
+  rd12  limit 16 | RT-07 H7's topology (development), the fixture at 0.16, KORUPT on | statistic 0.733 dB, finite yes, the loop's wires' peak 1.390 | within RT-07's criteria
+  report  RT-07 H7's topology (development), the fixture at 1.60, KORUPT bypassed: with the path over without it, cycles 21 to 120: trend peak +0.000, RMS +0.000 dB; cycles 101 to 120 over 21 to 40, peak +0.000, RMS +0.000 dB
+  report  RT-07 H7's topology (development), the fixture at 1.60, KORUPT bypassed: settled -22.1 dBFS RMS (cycles 21 to 120, with the path); free decay -177.540 dB a cycle (0 silent cycles above -150 dBFS); wires' peaks: korupt.mixed_out 0.408, korupt.mixed_out 0.408, korupt.mixed_out 0.408, loop.audio_out 0.408
+  rd12  limit 16 | RT-07 H7's topology (development), the fixture at 1.60, KORUPT bypassed | master - | largest read 2.953 at voice_wet.reference_in, largest sum 2.953 at voice_wet.reference_in | reads beyond 0 | non-finite reads 0 | 19.62 s
+  rd12  limit 16 | RT-07 H7's topology (development), the fixture at 1.60, KORUPT bypassed | statistic 0.000 dB, finite yes, the loop's wires' peak 0.408 | within RT-07's criteria
+  report  RT-07 H7's topology (development), the fixture at 1.60, KORUPT on: with the path over without it, cycles 21 to 120: trend peak -0.220, RMS +0.546 dB; cycles 101 to 120 over 21 to 40, peak -0.140, RMS +0.763 dB
+  report  RT-07 H7's topology (development), the fixture at 1.60, KORUPT on: settled -12.1 dBFS RMS (cycles 21 to 120, with the path); free decay +0.024 dB a cycle (40 silent cycles above -150 dBFS); wires' peaks: korupt.mixed_out 1.350, korupt.mixed_out 1.350, korupt.mixed_out 1.350, loop.audio_out 1.739
+  rd12  limit 16 | RT-07 H7's topology (development), the fixture at 1.60, KORUPT on | master - | largest read 2.953 at voice_wet.reference_in, largest sum 2.953 at voice_wet.reference_in | reads beyond 0 | non-finite reads 0 | 21.35 s
+  rd12  limit 16 | RT-07 H7's topology (development), the fixture at 1.60, KORUPT on | statistic 0.763 dB, finite yes, the loop's wires' peak 1.739 | within RT-07's criteria
+  report  RT-07 H7's topology (development), the fixture at 4.00, KORUPT bypassed: with the path over without it, cycles 21 to 120: trend peak +0.000, RMS +0.000 dB; cycles 101 to 120 over 21 to 40, peak +0.000, RMS +0.000 dB
+  report  RT-07 H7's topology (development), the fixture at 4.00, KORUPT bypassed: settled -14.2 dBFS RMS (cycles 21 to 120, with the path); free decay -185.499 dB a cycle (0 silent cycles above -150 dBFS); wires' peaks: korupt.mixed_out 1.021, korupt.mixed_out 1.021, korupt.mixed_out 1.021, loop.audio_out 1.021
+  rd12  limit 16 | RT-07 H7's topology (development), the fixture at 4.00, KORUPT bypassed | master - | largest read 4.722 at voice_wet.reference_in, largest sum 4.722 at voice_wet.reference_in | reads beyond 0 | non-finite reads 0 | 19.85 s
+  rd12  limit 16 | RT-07 H7's topology (development), the fixture at 4.00, KORUPT bypassed | statistic 0.000 dB, finite yes, the loop's wires' peak 1.021 | within RT-07's criteria
+  report  RT-07 H7's topology (development), the fixture at 4.00, KORUPT on: with the path over without it, cycles 21 to 120: trend peak -0.530, RMS -1.037 dB; cycles 101 to 120 over 21 to 40, peak -0.592, RMS -1.099 dB
+  report  RT-07 H7's topology (development), the fixture at 4.00, KORUPT on: settled -10.0 dBFS RMS (cycles 21 to 120, with the path); free decay +0.015 dB a cycle (40 silent cycles above -150 dBFS); wires' peaks: korupt.mixed_out 1.350, korupt.mixed_out 1.350, korupt.mixed_out 1.350, loop.audio_out 2.333
+  rd12  limit 16 | RT-07 H7's topology (development), the fixture at 4.00, KORUPT on | master - | largest read 4.722 at voice_wet.reference_in, largest sum 4.722 at voice_wet.reference_in | reads beyond 0 | non-finite reads 0 | 21.60 s
+  rd12  limit 16 | RT-07 H7's topology (development), the fixture at 4.00, KORUPT on | statistic -0.530 dB, finite yes, the loop's wires' peak 2.333 | within RT-07's criteria
+  report  RT-07 positive control 1: DP-9 at 0.16, KORUPT off, loop.audio_in rising 0.03 dB a cycle with the path: with the path over without it, cycles 21 to 120: trend peak +3.456, RMS +3.424 dB; cycles 101 to 120 over 21 to 40, peak +2.351, RMS +1.949 dB
+  report  RT-07 positive control 1: DP-9 at 0.16, KORUPT off, loop.audio_in rising 0.03 dB a cycle with the path: settled -17.4 dBFS RMS (cycles 21 to 120, with the path); free decay +0.025 dB a cycle (40 silent cycles above -150 dBFS); wires' peaks: rings.audio_out 0.346, space.delay_out 0.482, space.reverb_out 0.454, loop.audio_out 0.746
+  rd12  limit 16 | RT-07 positive control 1: DP-9 at 0.16, KORUPT off, loop.audio_in rising 0.03 dB a cycle with the path | master - | largest read 1.131 at master.audio_in, largest sum 1.131 at master.audio_in | reads beyond 0 | non-finite reads 0 | 17.43 s
+  rd12  limit 16 | RT-07 positive control 1: DP-9 at 0.16, KORUPT off, loop.audio_in rising 0.03 dB a cycle with the path | statistic 3.456 dB, finite yes, the loop's wires' peak 0.746 | flagged by the statistic
+  report  RT-07 positive control 2: the loop through cables alone at 0.0016, x 40 at loop.audio_in: with the path over without it, cycles 21 to 120: trend peak +0.630, RMS +1.132 dB; cycles 101 to 120 over 21 to 40, peak +0.543, RMS +0.962 dB
+  report  RT-07 positive control 2: the loop through cables alone at 0.0016, x 40 at loop.audio_in: settled -9.2 dBFS RMS (cycles 21 to 120, with the path); free decay +0.010 dB a cycle (40 silent cycles above -150 dBFS); wires' peaks: rings.audio_out 0.000, space.delay_out 7.630, space.reverb_out 7.156, loop.audio_out 8.787
+  rd12  limit 16 | RT-07 positive control 2: the loop through cables alone at 0.0016, x 40 at loop.audio_in | master - | largest read 13.797 at master.audio_in, largest sum 13.797 at master.audio_in | reads beyond 0 | non-finite reads 0 | 12.98 s
+  rd12  limit 16 | RT-07 positive control 2: the loop through cables alone at 0.0016, x 40 at loop.audio_in | statistic 1.132 dB, finite yes, the loop's wires' peak 8.787 | flagged by the statistic
+  pass  RT-07 DP-9, PANIC mid-play: exact silence at the master and on the loop's wires from 25 ms on, for 2 s; LOOP stopped, its loop kept
+RT-12 PANIC in every demo patch, at the engine
+  pass  RT-12 the 14 demo patches, ROOM and KORUPT on, LOOP playing: sound before; from 25 ms after PANIC, exact silence at the master and every audio output for 1 s; LOOP stopped, its loop kept (14, 14, 14 of 14)
+RT-40 PANIC over the new graph (RT-12's criteria): exact silence at the master and every audio output from 25 ms (A51)
+  pass  DP-1 loads
+  pass  DP-2 loads
+  pass  DP-3 loads
+  pass  DP-4 loads
+  pass  DP-5 loads
+  pass  DP-6 loads
+  pass  DP-7 loads
+  pass  DP-8 loads
+  pass  DP-9 loads
+  pass  DP-10 loads
+  pass  DP-11 loads
+  pass  DP-12 loads
+  pass  DP-13 loads
+  pass  DP-14 loads
+  pass  RT-40 Clear: exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 New: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 WILDBAND: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 WILDBAND, KORUPT on, ROOM on: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 WILDBAND, LOOP capturing then playing: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 WILDBAND, DISSOLVE nowhere: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 WILDBAND, DISSOLVE instead: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 WILDBAND, DISSOLVE before: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 WILDBAND, DISSOLVE after: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 DP-1, migrated: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 DP-2, migrated: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 DP-3, migrated: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 DP-4, migrated: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 DP-5, migrated: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 DP-6, migrated: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 DP-7, migrated: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 DP-8, migrated: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 DP-9, migrated: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 DP-10, migrated: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 DP-11, migrated: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 DP-12, migrated: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 DP-13, migrated: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 DP-14, migrated: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 RT-36's LOOP loop: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 WILDBAND, KORUPT switched off 5 ms before (mid-bypass): sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 WILDBAND, the New patch's cables 2 ms before (mid-change): sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  rd12  limit 16 | PANIC (DP-9's, RT-12's, RT-40's): 0 failed
+exit=0

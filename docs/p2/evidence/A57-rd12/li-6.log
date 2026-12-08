@@ -1,0 +1,22 @@
+wrote   li-6/li01-35-44100.f32: configuration 35 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   li-6/li01-40-44100.f32: configuration 40 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   li-6/li01-45-44100.f32: configuration 45 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   li-6/li01-50-44100.f32: configuration 50 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   li-6/li01-52-44100.f32: configuration 52 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   li-6/li01-57-44100.f32: configuration 57 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   li-6/li01-62-44100.f32: configuration 62 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   li-6/li01-35-48000.f32: configuration 35 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   li-6/li01-40-48000.f32: configuration 40 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   li-6/li01-45-48000.f32: configuration 45 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   li-6/li01-50-48000.f32: configuration 50 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   li-6/li01-52-48000.f32: configuration 52 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   li-6/li01-57-48000.f32: configuration 57 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   li-6/li01-62-48000.f32: configuration 62 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   li-6/li01-35-96000.f32: configuration 35 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   li-6/li01-40-96000.f32: configuration 40 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   li-6/li01-45-96000.f32: configuration 45 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   li-6/li01-50-96000.f32: configuration 50 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   li-6/li01-52-96000.f32: configuration 52 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   li-6/li01-57-96000.f32: configuration 57 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   li-6/li01-62-96000.f32: configuration 62 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+exit=0
