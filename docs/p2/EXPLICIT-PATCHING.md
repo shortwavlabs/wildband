@@ -96,7 +96,7 @@ The new ports are DISSOLVE B's IN and OUT, REFERENCE's IN and OUT, VOICE WET's E
   - Each switch edits the patch the engine plays, and holds it explicit.
 - **A processor heard again (D3; A56, A57):** an unheard processor stops, and restarts from rest when it is heard again.
   - Its cabled audio inputs then fade in over RD10's 5 ms, whether a plan change made it heard (RT-24f, A56) or LOOP's start did (A57). LOOP's own inputs are left to its gestures' fades.
-  - Its output is not faded, so there is no DSP change: a resonator rings from rest. RT-24f, restated, holds it to the step of an equivalent cold start ([ROUTING.md](ROUTING.md) §16.10).
+  - Its output is not faded, so there is no DSP change: a resonator rings from rest. After a plan change, RT-24f, restated, holds it to the step of an equivalent cold start ([ROUTING.md](ROUTING.md) §16.10). After LOOP's start, the development check asserts RT-24f's input guard (RINGS IN at most 1.1 × its steady) and reports RINGS' output (at most 2.16 × its steady); it does not compare it with a cold start.
 
 ## 4. The three configurations
 
