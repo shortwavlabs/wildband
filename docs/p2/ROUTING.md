@@ -278,6 +278,7 @@ No paid service and nothing installed. **Stopping points:**
 | A51 | A50, §16; [EXPLICIT-PATCHING.md](EXPLICIT-PATCHING.md) §1, §6 and §10; RT-01, RT-07, RT-10, RT-18 to RT-24, RT-26, DP-10, A2, UI-09, UI-10, A47 (registered before the code) | **Stage 2's requirements and tests: §16.** **Measured first:** the forms grid (rows 1, 3, 4 and 9 exact; rows 2 and 6 one ULP at peak), and RT-01's renders kept as samples with 54 the oracle lacks. **Registered:** RT-28 to RT-41, RT-26's end-to-end proof, RT-08 on the new inputs and UI-11. **The alignment rule** (RT-38): RINGS, VOICE WET and VOICE BLEND align; the waits stay where `voiceWait` puts them today, before ROOM. **The existing criteria's disposition** (§16.2): each stands, is restated by migration or by the owner's approved words, or is withdrawn with the normals, citing them. RT-10's restatement and the re-registration of A47's H1 to H6 are the owner's (R3). **RT-01 and LI-01 are red by design** in the cases §16.2 names, and measured by §16.3's fixed classes before any re-baseline is proposed. |
 | A52 | A43, A51, §16.1, §16.2; RT-10, RT-30, PU-08 ([PLUGIN-UI.md](../p1/PLUGIN-UI.md)), LP-13 ([LOOP.md](../p1/LOOP.md)), UI-11; EXPLICIT-PATCHING.md §9.3 (the owner's decisions after step 2b, 2026-12-08; registered before any assertion changes) | **§16.5.** **RT-30 revised (R3):** restoring a state never authorizes or turns on RECEIVE or MIC, and the stricter rule that a restore turns RECEIVE off stands. **RT-10 revised (R3)** into five obligations, A to E, and **RT-42** added: the precedence between the two representations. **PU-08 and LP-13:** the 2048-byte bound, which no document registers, gives way to direct checks of the property and to a structural bound. This also revises A43's "Unchanged" clause. **Q11:** the limitations are accepted and documented, and a bounded investigation is registered with its cap and stopping condition. **UI-11** is restated from the owner's list for step 2c. The earlier rows and their failing lines stay on record. |
 | A53 | A52, §16.5 (UI-11), §16.2; RP-12's editor lines, PU-03, PU-04, UI-09, UI-10; [EXPLICIT-PATCHING.md](EXPLICIT-PATCHING.md) §3, §9.5 (step 2c's design, 2026-12-08; registered before its tests) | **§16.6.** UI-11 (g) decided: DISSOLVE's place becomes DISSOLVE A's and B's on/bypass, ROOM's switch the on/bypass of its three processors; both IN VOICE switches go. One edit path: every gesture edits the patch the engine plays and holds it explicit. Cables are keyed by both ends. CLEAR, NEW and "WILDBAND" are commands. The shells' checks worded around the removed controls are restated or withdrawn as listed there, before the tests change. |
+| A54 | A52, A53, §16.3, §16.5, §16.6; RT-10, RT-32, RT-41, RT-42 (the RT-41 checkpoint, 2026-12-08; registered before the renders) | **§16.7.** What each old-to-new render is compared against, and how Q11's investigation is run. Found first: sealed standalones keep `explicitPatch` (a `PropertiesFile`, and the same default profile), so RT-42 (b) and the `off|` gap are reachable in the standalone. Notes correct §16.5 and EXPLICIT-PATCHING.md §9.3; the originals stand. |
 
 ## 12. The routing's semantics after the owner's audition of `4c68d34` (2026-12-07; registered before the code, A42)
 
@@ -701,10 +702,10 @@ The owner reviewed step 2b's report and its correction (`b828635`). Their decisi
 
 | ID | Requirement | Test |
 |---|---|---|
-| RT-42 | **The two representations' precedence.** | In the routing tests (`restorePatch`) and the state check (the plug-in):<br>**(a)** The older form unchanged: the explicit patch is restored exactly.<br>**(b)** A meaningful edit to the older form wins, and the older form is restored as edited. An edit is a cable added, removed or moved, a depth, or one of the four switches. No tested sealed build reaches this case, because none keeps `explicitPatch`. It is simulated only.<br>**(c)** Differences of serialization or order alone keep the explicit patch: cables in another order, depths in another notation, `off\|` entries dropped.<br>**(d)** Empty, malformed and unsupported representations give the same result every time and never crash:<br>• `explicitPatch` empty, or not reading (a missing setting, a bad `beside`, a broken entry);<br>• unknown ports;<br>• the `patch` attribute absent or malformed.<br>A state written by this architecture (one with `explicitPatch`) never restores the default instrument unless its older form is "WILDBAND". If `explicitPatch` reads and there is no `patch` attribute, the explicit patch is restored, because no older form exists to have been edited. If `explicitPatch` does not read and there is no `patch` attribute, Clear is restored.<br>**(e)** An explicitly empty patch (Clear) restores Clear: with its older form, without it, and with its `off\|` entries dropped. |
+| RT-42 | **The two representations' precedence.** | In the routing tests (`restorePatch`) and the state check (the plug-in):<br>**(a)** The older form unchanged: the explicit patch is restored exactly.<br>**(b)** A meaningful edit to the older form wins, and the older form is restored as edited. An edit is a cable added, removed or moved, a depth, or one of the four switches. No tested sealed build reaches this case, because none keeps `explicitPatch`. It is simulated only. *(Corrected by A54, §16.7: reachable in the standalone, whose sealed builds keep the attribute.)*<br>**(c)** Differences of serialization or order alone keep the explicit patch: cables in another order, depths in another notation, `off\|` entries dropped.<br>**(d)** Empty, malformed and unsupported representations give the same result every time and never crash:<br>• `explicitPatch` empty, or not reading (a missing setting, a bad `beside`, a broken entry);<br>• unknown ports;<br>• the `patch` attribute absent or malformed.<br>A state written by this architecture (one with `explicitPatch`) never restores the default instrument unless its older form is "WILDBAND". If `explicitPatch` reads and there is no `patch` attribute, the explicit patch is restored, because no older form exists to have been edited. If `explicitPatch` does not read and there is no `patch` attribute, Clear is restored.<br>**(e)** An explicitly empty patch (Clear) restores Clear: with its older form, without it, and with its `off\|` entries dropped. |
 
 **Decided with RT-42:**
-- **`off|` entries stay out of the fingerprint, deliberately:** builds before A42 drop them. The consequence: a build that kept `explicitPatch` and only reconnected a normal would not be detected. No tested build keeps the attribute, so this is hypothetical.
+- **`off|` entries stay out of the fingerprint, deliberately:** builds before A42 drop them. The consequence: a build that kept `explicitPatch` and only reconnected a normal would not be detected. No tested build keeps the attribute, so this is hypothetical. *(A54, §16.7: reachable with p2-routing-3's standalone; reported to the owner.)*
 - **The fingerprint becomes independent of the cables' order.** This changes `beside` for states saved since `495262d`. Those are development states only, and none was released. Such a state restores as its older form once.
 
 #### PU-08 and LP-13: the property, not a byte count
@@ -806,3 +807,52 @@ Not given a control in step 2c, and kept exactly as loaded and saved: DISSOLVE A
 - **The mouse itself,** through a real window, is checked in the window.
 
 **For the RT-41 checkpoint:** the standalone's settings file may keep keys it does not know. If so, an older standalone would keep `explicitPatch` where the plug-ins drop it, and RT-42 (b) and the `off|` gap would be reachable there. Verify this before any document calls them hypothetical beyond the plug-ins.
+
+### 16.7 The RT-41 checkpoint: what each render is compared against (2026-12-08; registered before the renders, A54)
+
+This registers the RT-41 checkpoint's comparisons, and one finding made before any render. No new tolerance becomes a pass criterion. §16.3's classes describe; they decide nothing.
+
+#### Found before the renders: the standalone keeps `explicitPatch`
+
+§16.6 asked for this to be verified. It is, from the sealed sources and binaries, read only:
+- **Sealed standalones keep keys they do not know.** p1-loop (`9c655b7`) and p2-routing-3 (`44c662f`) save through a JUCE `PropertiesFile`. They set the keys they know and leave the others as loaded.
+- **They share this build's settings file.** Each of the nine sealed `WILDBAND.app` builds that keep a patch carries the default profile `integration` (its strings, read), as this build does (`WILDBAND-integration.settings`). `--profile=` changes it.
+
+**What follows, correcting earlier statements** (the originals stand; notes mark them):
+- **RT-42 (b) is reachable in the standalone,** not "simulated only". An older standalone's edit to the older form wins over `explicitPatch` on reopening here, as designed. The plug-ins still drop the attribute (A51-RT41-rollback-2.txt).
+- **The `off|` gap is reachable with p2-routing-3's standalone,** the one sealed build that knows `off|` (p2-routing and p2-routing-2 predate A42). A normal reconnected there, and nothing else, is not detected. This build then restores the explicit patch over that change. **Reported to the owner, not changed:** leaving `off|` out of the fingerprint is A52's decision, and including it would discard the explicit patch whenever a P1 standalone merely re-saves.
+- **E's "re-saves in older builds drop the explicit patch"** holds for the plug-ins. In the standalone, the older build keeps it. This is inferred from the sources and not yet observed: a window check is added below.
+
+#### Old to new (RT-41, obligation B)
+
+- **A51's samples first.** Before any comparison, each file under `renders/a51-rt01` is checked against what A51-oracle-renders.txt records: RT-01's against the oracle's digests, DISSOLVE's and the demo patches' against their recorded digests. A file that does not match is reported, not used.
+- **The 14 demo patches and DISSOLVE's four places, at the three rates:** `--dump-oracle` at this revision, into a new local folder (`renders/a54-old-to-new`, never `a51-rt01`). Each is compared with A51's file of the same name by §16.3's measures. The setups are migrate's, the production code. The same dump's RT-01 configurations are measured too: RT-32's numbers, which step 2d reuses.
+- **The three historical states:**
+  - **p1-loop's own state:** RT-10's hosted check (`oldStatePlays`). p1-loop and this build render it, 3 s at 48 kHz with the test input in the radio's place, and are compared sample by sample. If they differ, §16.3 measures the difference.
+  - **An A42-era state:** the default patch, LOCAL into IN 2, channel 1's and DELAY's normals disconnected, KORUPT on with its IN VOICE off. This is `normalsCompat`'s state. p2-routing-3, which knows `off|`, renders it as it re-saves it; this build renders the same bytes. Hosted, as above.
+    - **Control:** "WILDBAND" rendered in p2-routing-3 and here.
+    - **If the control is not exact or rounding-level,** this comparison is reported as not evaluable.
+  - **An A45 state (REVERB OUT into MASTER IN):** no sealed build has MASTER IN, and A51 has no sample of it. Its meaning is RT-24's restated lines, built through migration. It is rendered here and recorded, not compared.
+
+#### Q11's investigation (§16.5), as run
+
+- **The capability table:** for each of the nine builds that keep a patch (VST3), what it writes back after reading a state that carries every attribute this build writes:
+  - the attributes' names;
+  - whether `off|` entries, `explicitPatch`, and a MIDI mapping to a target no build has, survive.
+- **The deciding question** is answered from that table, and the owner's own question with it: for each condition below that is not silent, could any datum an older build reads silence it, without:
+  - touching a sealed build;
+  - using a setting the current format also reads (the mixer, LEVEL: either would break obligation A);
+  - misreading a legitimate historical state.
+- **Renders, recorded and not judged** (VST3, 48 kHz, the test input in the radio's place). The silent form in each of the nine builds, and the reconstructed chain here (the state an older build re-saved, read back):
+  - **(a)** LOOP's CAPTURE mapped to CC 60, pressed at 0.25 s and 1.25 s, 3 s (builds with LOOP);
+  - **(b)** KORUPT on, 3 s;
+  - **(c)** a MIDI note every 0.5 s, 3 s (where a build answers notes);
+  - **(d)** tails: "WILDBAND" for 2 s, then the silent state set mid-stream, then 2 s more: the peak after the set, and the time of its last non-zero sample.
+- **Stopping:** the two-hour cap of §16.5. Whatever is not done by then is listed as not done.
+
+#### Added to the owner's window
+
+- **An older standalone (p2-routing-3) opening this build's settings,** under a test profile (`--profile=`), never the owner's:
+  - it plays the silent form;
+  - it re-saves;
+  - this build reopens: `explicitPatch` is kept, and the explicit patch is restored.

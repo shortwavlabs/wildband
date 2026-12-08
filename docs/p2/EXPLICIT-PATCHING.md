@@ -252,7 +252,7 @@ The owner's words: "Stage 1 accepted. Proceed with the revised Stage 2 architect
 - A bounded investigation of a more reliable silent fallback runs at the RT-41 checkpoint (§16.5's cap and stopping condition). It may not add a heuristic that could misread a legitimate historical state.
 
 **Known limits:**
-- The fingerprint ignores `off|` entries. A build that kept `explicitPatch` and only reconnected a normal would therefore not be detected, and the explicit patch would be restored over that change. This is hypothetical for the tested builds, none of which keeps the attribute. The engine's test of this case simulates such a build.
+- The fingerprint ignores `off|` entries. A build that kept `explicitPatch` and only reconnected a normal would therefore not be detected, and the explicit patch would be restored over that change. This is hypothetical for the tested builds, none of which keeps the attribute. The engine's test of this case simulates such a build. *(Corrected by A54, [ROUTING.md](ROUTING.md) §16.7: the sealed standalones keep `explicitPatch`, so with p2-routing-3's standalone, the one that knows `off|`, this case is reachable. Reported to the owner.)*
 - ~~Until step 2c, the patch bay shows an explicit patch as its silent form.~~ Resolved by step 2c (A53): the field draws the patch played.
 - The `--snapshot` test aid's depth edits are no longer saved.
 
