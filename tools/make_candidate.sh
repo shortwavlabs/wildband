@@ -38,9 +38,8 @@ cp docs/p1/LOGIC-OWNER-CHECKLIST.md docs/p1/PANIC-HOST-TEST.md docs/p1/PLUGIN-UI
 [ -f docs/p2/ROUTING-AUDITION.md ] && cp docs/p2/ROUTING-AUDITION.md docs/p2/ROUTING.md "$DEST/"      # P2 routing's candidate, and the design it links to
 [ -f docs/p2/evidence/RT-16-GAIN.md ] && mkdir -p "$DEST/evidence" && cp docs/p2/evidence/RT-16-GAIN.md "$DEST/evidence/"      # the gain report both link to
 [ -f docs/p2/evidence/RT-16-TRIM.md ] && cp docs/p2/evidence/RT-16-TRIM.md "$DEST/evidence/"      # KORUPT's trim and the DC blockers, measured (ROUTING.md, A31)
-build/wildband_voice_lab "$DEST/renders" korupt-port > /dev/null      # the port's renders, beside the original's preserved ones (KORUPT-AUDITION.md, K15)
-build/wildband_voice_lab "$DEST/renders/loop" loop-ab > /dev/null      # LOOP as written against what the candidate plays, matched by loudness (LOOP.md, LD5)
-build/wildband_voice_lab "$DEST/renders/gain" routing-gain > /dev/null      # KORUPT's patch outputs untrimmed, trimmed, and with DC blockers, matched by loudness (ROUTING.md, A31)
+# No renders in a candidate (the owner, 2026-12-08: no listening packs or persistent audio renders; the owner auditions by hand).
+# The three render sets it wrote before (KORUPT's port, LOOP's A/B, the routing's gain) stay available from wildband_voice_lab.
 echo "$COMMIT" > "$DEST/COMMIT"
 (cd "$DEST" && find . -type f ! -name SHA256SUMS ! -name .DS_Store | LC_ALL=C sort | tr '\n' '\0' | xargs -0 shasum -a 256 > SHA256SUMS && shasum -a 256 -c --quiet SHA256SUMS)
 echo "candidate $COMMIT in $DEST, $(wc -l < "$DEST/SHA256SUMS" | tr -d ' ') files"

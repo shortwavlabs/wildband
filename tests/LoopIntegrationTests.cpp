@@ -107,6 +107,43 @@ static Render render (double fs, int config, bool panic, bool otherRadio = false
 
 // Captured from f273d37's engine (`wildband_loop_integration_tests --print-digests`), before LOOP's first edit to it.
 #include "LoopIntegrationDigests.inc"
+// A58: the whole renders (kPlain) of the thirty-eight configurations that RD12's limit at 12 moves, re-baselined in a table of
+// their own, kPlain kept (docs/p2/ROUTING.md section 16.10; R3 approved where measured: each render byte-identical to one A57
+// measured rounding-level against f273d37's, docs/p2/evidence/A58-rebaseline.txt). kPanic and kPanicTail are not re-baselined:
+// those renders were never measured against f273d37's. [rate][kRebaselinedA58's order]
+static const int kRebaselinedA58[38] = { 1, 6, 11, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 33, 35, 40, 45, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 67 };
+static const uint64_t kPlainA58[3][38] = {
+    {
+         0xa080bf2332df6549ull, 0xd1b0001c32f0d103ull, 0xe9e392de3b69feb6ull, 0x365d274d36748ea0ull, 0x7aa8b162474be99dull, 0x2b9631d81df69484ull,
+         0xf5132fe2cc1d705cull, 0x660327ef7d54355full, 0x777413a7673cb092ull, 0xf49c7f619ae29195ull, 0xe5a65cce8ae1d7bbull, 0x4c7342962be5f5ffull,
+         0x39aae6190cd08f18ull, 0xef00ec221467f3ecull, 0x9199e17b200904e4ull, 0x3fd8387f1cd1099bull, 0x81af8d8fdaf026feull, 0xf1e4dcc6d3e55ea5ull,
+         0xd5f0b2ffc436ee3aull, 0xb35812fcc61d161dull, 0x3272c7cada606329ull, 0x70d6f5bad34e8a38ull, 0xef4b5b4423838f56ull, 0xce26757312c28684ull,
+         0x89a2bfa0fec3e2dbull, 0x6d706227d06b227bull, 0x2d342cd6455e8952ull, 0x22130b697b996fe6ull, 0xb41aac1ec9675284ull, 0x46225c1f4d3a55dfull,
+         0x472d396177dee8d8ull, 0xb021abe0f198b788ull, 0x9fb6917c485b46feull, 0x36e7a2b785e8fec1ull, 0x241100dd96d8d007ull, 0x6012eb53041151cdull,
+         0x30786b065b233a20ull, 0x281f37eaf39497bbull, },
+    {
+         0xd86ba7e2cfc19106ull, 0x479030eca8e89ad3ull, 0x7d248aa11ea66e8aull, 0x26727a095e15ba4aull, 0x95b862f9ee49856full, 0xf0aad821424a92c4ull,
+         0x672e0b6bb6a548eaull, 0x4e4820c0766db39bull, 0x1fc2d06c2c59ae22ull, 0x14ea61a9bffeb5c6ull, 0x1d4acfeb0aafe9edull, 0xc813e6819fe56baeull,
+         0x44444372de07cd02ull, 0x75392ba66a170bb9ull, 0x54e9d43041b57aa3ull, 0xd59a9eff83b1fc22ull, 0xa1dd620d38b7b9ecull, 0xce41c6d7b0292cbdull,
+         0xdd5c58e7996522d1ull, 0x50c466f692a16b7bull, 0x2f7844d84bb566e2ull, 0x7ac4a97d4b024217ull, 0x6dfa4116ac3a2ddbull, 0xecc93562fc7283f1ull,
+         0xb3130708f867bd13ull, 0x3826456e4f855535ull, 0xdd9894f2de015970ull, 0xe6e31a765d835ce2ull, 0x11270ffb8f1bc2acull, 0x619d06e76c3dd516ull,
+         0x5813d0f11df24521ull, 0x3ce164f9b07f7507ull, 0x5112fc24a31e4593ull, 0x0804013fa39edff0ull, 0x3fd2a4d5c9ccdb06ull, 0x0384d5cae874c95dull,
+         0xc310076ebd8afcf5ull, 0xea811680d478d9b5ull, },
+    {
+         0x65f15ea003e3972dull, 0x1f55da8c29ace27cull, 0xdd9af3982e116ef9ull, 0x90a17af4f57be94cull, 0x601f28b9443b7059ull, 0xad5dd0cd12f59d67ull,
+         0x3ba222d5f2fb356bull, 0x5b376b4ade5af0c9ull, 0x6db09de92e6d120bull, 0x382bb15a98f022e3ull, 0xfd5d186e15047170ull, 0xa42ae1a2122c9560ull,
+         0xc6a665f6e5a503c2ull, 0xde769c0551143b9dull, 0x1a99fabe2bd5e123ull, 0x74fe7228efe1c24bull, 0x04444b3807ea3ddaull, 0x1dc60069e3043141ull,
+         0xaa892e9db42598daull, 0x0c6bffe90ccd564dull, 0x18a5456da92b03f9ull, 0x87d0b087fed02dbcull, 0xf209b0c53aad1726ull, 0xad7f698f186df96bull,
+         0xd088f615b151f1dbull, 0x50187e688fd6ad5bull, 0x12e8739f40c58dbdull, 0x9f0748563a3c6767ull, 0xcd8d8c022675fdcbull, 0xae230a2d814374a3ull,
+         0x35faa4e53d97ec9eull, 0xf2aefdea86d7127aull, 0xadd703abbbb7850dull, 0xe85299b3f3dfc173ull, 0x635b132a1d14f429ull, 0x18ee34a304d6b4edull,
+         0xd6e982235a65c273ull, 0x948e968bca6aa1bfull, },
+};
+/** The whole render's digest a configuration is judged against: its A58 re-baseline for those thirty-eight, kPlain's for the others */
+static uint64_t plainInForce (int ri, int config)
+{
+    for (int k = 0; k < 38; ++k) if (kRebaselinedA58[k] == config) return kPlainA58[ri][k];
+    return kPlain[ri][config];
+}
 
 static std::string voiceName (int voice)      // a report's name for render()'s voice (A56)
 {
@@ -136,7 +173,7 @@ static void emptyIsTheInstrument (bool print)      // LI-01, as far as it needs 
     for (int ri = 0; ri < kRatesN; ++ri)
     {
         const double fs = kRates[ri];
-        int audible = 0, same = 0;
+        int audible = 0, same = 0, plainNow = 0, panicSame = 0, tailSame = 0;
         std::string differ;      // reported: which renders differ, and in which of the three digests (A56's matrix)
         for (int config = 0; config < kConfigs; ++config)
         {
@@ -150,14 +187,19 @@ static void emptyIsTheInstrument (bool print)      // LI-01, as far as it needs 
             panic[ri][config] = digest (b.l, b.r, 0);
             tail[ri][config] = digest (b.l, b.r, t);
             same += plain[ri][config] == kPlain[ri][config] && panic[ri][config] == kPanic[ri][config] && tail[ri][config] == kPanicTail[ri][config];
+            plainNow += plain[ri][config] == plainInForce (ri, config);
+            panicSame += panic[ri][config] == kPanic[ri][config];
+            tailSame += tail[ri][config] == kPanicTail[ri][config];
             if (! (plain[ri][config] == kPlain[ri][config] && panic[ri][config] == kPanic[ri][config] && tail[ri][config] == kPanicTail[ri][config]))
                 differ += (differ.empty() ? "" : "; ") + voiceName (config % kVoices) + ((config % kKiConfigs) >= kVoices ? ", ROOM on" : "") + (config >= kKiConfigs ? ", KORUPT on" : "")
                         + " (" + (plain[ri][config] == kPlain[ri][config] ? "" : "whole ") + (panic[ri][config] == kPanic[ri][config] ? "" : "PANIC ") + (tail[ri][config] == kPanicTail[ri][config] ? "" : "tail") + ")";
         }
-        if (! print) std::printf ("  report  LI-01 at %d Hz: the renders that differ: %s\n", (int) fs, differ.empty() ? "none" : differ.c_str());
+        if (! print) std::printf ("  report  LI-01 at %d Hz: against the tables before LOOP (kept), %d of %d identical in all three; the renders that differ: %s\n", (int) fs, same, kConfigs, differ.empty() ? "none" : differ.c_str());
         const std::string at = " at " + std::to_string ((int) fs) + " Hz";
         check (audible == kConfigs, "LI-01" + at + ": every render is audible (above -40 dB RMS), and after PANIC: " + std::to_string (audible) + " of " + std::to_string (kConfigs));
-        check (same == kConfigs, "LI-01" + at + ": " + std::to_string (same) + " of " + std::to_string (kConfigs) + " renders (ROOM and KORUPT off and on) identical to the engine before LOOP, whole, with PANIC, and from PANIC on");
+        check (plainNow == kConfigs, "LI-01" + at + ": " + std::to_string (plainNow) + " of " + std::to_string (kConfigs) + " renders (ROOM and KORUPT off and on) identical to the engine before LOOP, whole, or to their A58 re-baseline (thirty-eight)");
+        check (panicSame == kConfigs, "LI-01" + at + ": " + std::to_string (panicSame) + " of " + std::to_string (kConfigs) + " renders with PANIC identical to the engine before LOOP's, whole (not re-baselined: unmeasured, A58)");
+        check (tailSame == kConfigs, "LI-01" + at + ": " + std::to_string (tailSame) + " of " + std::to_string (kConfigs) + " renders from PANIC on identical to the engine before LOOP's (not re-baselined: unmeasured, A58)");
     }
     if (print)
         for (int set = 0; set < 3; ++set)
@@ -233,7 +275,7 @@ static void loopLeavesNoTrace()      // LI-01 with LOOP: EMPTY after CLEAR, STOP
                 if (s == blockAt (fs, 2.0)) { ok = ok && e.looper().capturing() && e.looper().capturedFrames() > (size_t) (0.9 * fs); press (c, kLoopClear); }
                 if (s == blockAt (fs, 2.1)) ok = ok && e.looper().state() == loop::State::empty;
             });
-            clearInCapture += digest (a.l, a.r, 0) == kPlain[ri][config];
+            clearInCapture += digest (a.l, a.r, 0) == plainInForce (ri, config);
             // CAPTURE at 1 s, PANIC at T while capturing: the render with PANIC, whole; the capture kept, STOPPED
             const Render b = render (fs, config, true, false, [&] (size_t s, Controls& c, Engine& e)
             {
@@ -260,7 +302,7 @@ static void loopLeavesNoTrace()      // LI-01 with LOOP: EMPTY after CLEAR, STOP
             states += ok;
         }
         const std::string at = " at " + std::to_string ((int) fs) + " Hz, of " + std::to_string (kConfigs) + ": ";
-        check (clearInCapture == kConfigs, "LI-01" + at + std::to_string (clearInCapture) + " CAPTURE, then CLEAR while capturing: the engine before LOOP, whole");
+        check (clearInCapture == kConfigs, "LI-01" + at + std::to_string (clearInCapture) + " CAPTURE, then CLEAR while capturing: the engine before LOOP, whole (or its A58 re-baseline)");
         check (panicInCapture == kConfigs, "LI-01" + at + std::to_string (panicInCapture) + " CAPTURE, then PANIC while capturing: the engine before LOOP with PANIC, whole");
         check (sounded == kConfigs && heard == kConfigs, "LI-01" + at + std::to_string (sounded) + " a loop heard (" + std::to_string (heard) + " changed the output), then PANIC: from PANIC on, the engine before LOOP");
         check (soundedCleared == kConfigs, "LI-01" + at + std::to_string (soundedCleared) + " a loop heard, then CLEAR, then PANIC: from PANIC on, the engine before LOOP");

@@ -632,11 +632,14 @@ private:
     static constexpr double kRefDelaySeconds = 0.33;
     static constexpr double kSwitchSeconds = 0.02;      // every processor's switch crosses in 20 ms (D5, KR-03)
     static float sanitize (float x) noexcept { return std::isfinite (x) ? std::min (4.0f, std::max (-4.0f, x)) : 0.0f; }
-#ifdef WILDBAND_ENGINE_PROBE
 public:
-    /** Tests only, never in the instrument (RD12's investigation, A57): the limit on an audio cable's read, 4 as in the
-        product. CV and trigger cables keep `sanitize`'s 4; a non-finite sample is 0 at any limit */
-    static inline float cableLimit = 4.0f;
+    /** RD12: the limit on an audio cable's read, 12 (the owner's R3 decision, A58; 4 before). CV and trigger cables keep
+        `sanitize`'s 4; a non-finite sample is 0 at any limit */
+    static constexpr float kAudioCableLimit = 12.0f;
+#ifdef WILDBAND_ENGINE_PROBE
+    /** Tests only, never in the instrument (RD12's investigation, A57): the limit on an audio cable's read, the product's
+        unless a test sets it */
+    static inline float cableLimit = kAudioCableLimit;
     /** Tests only (RD12's census, A57): with `census` set, for each audio input (index: input - kFirstInput), the largest
         cable value it read before the limit, its cable reads beyond the limit (a side of a cable, a sample), its
         non-finite reads, the largest summed read, and the most cables it read at once (fan-in). Off, nothing is counted;
@@ -645,15 +648,16 @@ public:
     static inline std::array<float, kNumInputs> censusPeak {}, censusSum {};
     static inline std::array<uint64_t, kNumInputs> censusOver {}, censusBad {};
     static inline std::array<int, kNumInputs> censusFan {};
-private:
+#else
+    static constexpr float cableLimit = kAudioCableLimit;
+#endif
+    /** A cable's read (RD12): an audio cable's limited to `cableLimit`, a CV or trigger cable's to 4, a non-finite sample 0 */
     static float cable (float x, bool audio) noexcept
     {
         const float m = audio ? cableLimit : 4.0f;
         return std::isfinite (x) ? std::min (m, std::max (-m, x)) : 0.0f;
     }
-#else
-    static float cable (float x, bool) noexcept { return sanitize (x); }
-#endif
+private:
     float radioLevel() const noexcept { return clamp01 ((20.0f * std::log10 (rSlow + 1.0e-6f) + 50.0f) / 40.0f); } // -50 .. -10 dBFS
     float radioActivity() const noexcept { return clamp01 ((rFast - rSlow) / (rSlow + 0.01f)); }
 

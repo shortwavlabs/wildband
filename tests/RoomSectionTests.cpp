@@ -99,6 +99,27 @@ static const uint64_t kBaselineDigests[4][kDigestConfigs] = {
     { 0xe16f1896808339aaull, 0x398766de4731fb46ull, 0xa9dd4432354dcb25ull, 0xa81ccf9f59573ddfull, 0xa9ccfe8fde25fc61ull, 0x4c04d8201963d164ull, 0xea4e22e7254d9ab0ull, 0x2e99a7f069543b46ull, 0xd5eab71e29e41ba4ull, 0x73d291a4c09c45bfull, 0xea69d7c30ec76ecfull, 0x58784e6f8c68d33dull, 0x5ac4975f87ac429bull, 0x1c1b41b6df9aa822ull, 0x697c6150377a7a9full, 0x423412532be624d5ull, 0xaac00367da87b205ull, },
 };
 
+// A58: RQ-01's three configurations that RD12's limit at 12 moves (DISSOLVE instead, three models), re-baselined in a table of
+// their own, the baseline above kept (docs/p2/ROUTING.md section 16.10; R3 approved where measured: each render byte-identical
+// to one A57 measured rounding-level against 488987a's, docs/p2/evidence/A58-rebaseline.txt). [rate][kRebaselinedA58's order]
+static const int kRebaselinedA58[3] = { 1, 6, 11 };
+static const uint64_t kBaselineA58[4][3] = {
+    {
+         0xf87b12eff3d07d7cull, 0x65b315bc0dca035dull, 0x5c5b09ee33e976b1ull, },
+    {
+         0x5847e4ae0636be77ull, 0xd44113b3d9e1ef2full, 0x24ee40831e4e09daull, },
+    {
+         0xdcdf4912aa29d302ull, 0x9deb48fe635434f4ull, 0x311f691702c5e090ull, },
+    {
+         0x71586920c9add7d3ull, 0xf68774d59c627b82ull, 0xfe9afb8923a14892ull, },
+};
+/** The digest a render is judged against: its A58 re-baseline for those three, the baseline's for the others */
+static uint64_t inForce (int ri, int config)
+{
+    for (int k = 0; k < 3; ++k) if (kRebaselinedA58[k] == config) return kBaselineA58[ri][k];
+    return kBaselineDigests[ri][config];
+}
+
 static std::string voiceName (int voice)      // a report's name for render()'s voice (A56)
 {
     if (voice == kNumModels * kNumDissolves) return "DRY";
@@ -126,7 +147,7 @@ static void roomOffIsTheBaseline (bool print)      // RQ-01
     for (int ri = 0; ri < 4; ++ri)
     {
         if (print) std::printf ("    {");
-        int same = 0, audible = 0;
+        int same = 0, now = 0, audible = 0;
         std::string differ;      // reported: which renders differ (A56's matrix)
         for (int config = 0; config < kDigestConfigs; ++config)
         {
@@ -137,12 +158,13 @@ static void roomOffIsTheBaseline (bool print)      // RQ-01
             const uint64_t d = fnv (fnv (0xcbf29ce484222325ull, y.first), y.second);
             if (print) std::printf (" 0x%016llxull,", (unsigned long long) d);
             same += d == kBaselineDigests[ri][config];
+            now += d == inForce (ri, config);
             if (d != kBaselineDigests[ri][config]) differ += (differ.empty() ? "" : "; ") + voiceName (config);
         }
-        if (! print) std::printf ("  report  RQ-01 at %d Hz: the renders that differ: %s\n", (int) kDigestRates[ri], differ.empty() ? "none" : differ.c_str());
+        if (! print) std::printf ("  report  RQ-01 at %d Hz: against the baseline (kept), %d of %d identical; the renders that differ: %s\n", (int) kDigestRates[ri], same, kDigestConfigs, differ.empty() ? "none" : differ.c_str());
         if (print) std::printf (" },\n");
         check (audible == kDigestConfigs, "RQ-01 at " + std::to_string ((int) kDigestRates[ri]) + " Hz: every render is audible (above -40 dB RMS): " + std::to_string (audible) + " of " + std::to_string (kDigestConfigs));
-        check (same == kDigestConfigs, "RQ-01 at " + std::to_string ((int) kDigestRates[ri]) + " Hz: " + std::to_string (same) + " of " + std::to_string (kDigestConfigs) + " renders identical to the baseline's");
+        check (now == kDigestConfigs, "RQ-01 at " + std::to_string ((int) kDigestRates[ri]) + " Hz: " + std::to_string (now) + " of " + std::to_string (kDigestConfigs) + " renders identical to the baseline's, or to their A58 re-baseline (three)");
         if (print) continue;
         int still = 0;      // ROOM's controls moving and CLEAR pressed while it is off change nothing
         for (int config = 0; config < kDigestConfigs; ++config)
@@ -154,9 +176,9 @@ static void roomOffIsTheBaseline (bool print)      // RQ-01
                 if (h() % 3 == 0) ++c.spaceClear;
                 (void) (h() % 5);      // ROOM's switch at 2 or 0, both off, as the plan already has it (by migration): the draw kept, so the script is unchanged
             });
-            still += fnv (fnv (0xcbf29ce484222325ull, y.first), y.second) == kBaselineDigests[ri][config];
+            still += fnv (fnv (0xcbf29ce484222325ull, y.first), y.second) == inForce (ri, config);
         }
-        check (still == kDigestConfigs, "RQ-01 at " + std::to_string ((int) kDigestRates[ri]) + " Hz, ROOM off with its controls moving and CLEAR pressed: " + std::to_string (still) + " of " + std::to_string (kDigestConfigs) + " identical");
+        check (still == kDigestConfigs, "RQ-01 at " + std::to_string ((int) kDigestRates[ri]) + " Hz, ROOM off with its controls moving and CLEAR pressed: " + std::to_string (still) + " of " + std::to_string (kDigestConfigs) + " identical (as judged above)");
     }
     if (print) std::printf ("};\n");
 }

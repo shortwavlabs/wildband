@@ -968,7 +968,7 @@ static void controlOuts()
 }
 
 // ---- MIC's audio, the engine's part (ROUTING.md A18): room.audio_out carries the stream the shell hands the engine, only
-// while MIC is on, sanitized as a cable (RD12), fading over 5 ms; off by default; PANIC turns it off until its control is
+// while MIC is on, sanitized as the engine's inputs are (non-finite 0, clamped to 4; A58: not RD12's audio limit), fading over 5 ms; off by default; PANIC turns it off until its control is
 // seen off and on again; nothing is normalled from it; none handed in (the plug-ins), none out.
 // ---- KORUPT's patch outputs trimmed (A31, the owner's decision of 2026-12-07): mixed_out, square_out, oscillator_out and
 // subharmonic_out leave through a cable 18 dB lower than KORUPT makes them; its place in the voice (VINTAGE included) is
@@ -1036,7 +1036,7 @@ static void micAudio()
     const size_t n = 24000;
     Buf micL (n), micR (n), zero (n, 0.0f), l (n), r (n);
     for (size_t i = 0; i < n; ++i) { micL[i] = 0.3f * std::sin (0.05f * (float) i); micR[i] = -0.2f * std::sin (0.031f * (float) i); }
-    micL[8000] = std::numeric_limits<float>::quiet_NaN(); micL[8001] = 9.0f;      // sanitized as a cable: 0, then 4
+    micL[8000] = std::numeric_limits<float>::quiet_NaN(); micL[8001] = 9.0f;      // sanitized as an input: 0, then 4
     Graph g = noControl();
     g.connect (kRoomAudioOut, kMixerIn2);
     auto run = [&] (const float* ml, const float* mr, const std::function<void (size_t, Controls&, Engine&)>& at, Buf& out) {
@@ -1073,7 +1073,7 @@ static void micAudio()
     for (size_t i = 4800 + 16 + 240 + 16; i < n; ++i) exact = exact && out[i] == micR[i];
     for (size_t i = 4801; i < 4800 + 16 + 240 + 16; ++i) ramp = ramp && std::abs (out[i]) <= std::abs (micR[i]) + 1.0e-7f;
     check (exact && ramp && std::fpclassify (sideL[8000]) == FP_ZERO && sideL[8001] == 4.0f,
-           "MIC on: room.audio_out the stream exactly after its 5 ms fade, sanitized as a cable (non-finite 0, clamped to 4)");
+           "MIC on: room.audio_out the stream exactly after its 5 ms fade, sanitized as an input (non-finite 0, clamped to 4)");
     // none handed in (the plug-ins): silent even when on
     run (nullptr, nullptr, [] (size_t, Controls& c, Engine&) { c.mic = 1; }, out);
     check (std::all_of (out.begin(), out.end(), [] (float x) { return std::fpclassify (x) == FP_ZERO; }), "MIC on with no stream handed in (the plug-ins): silent");
@@ -1214,9 +1214,9 @@ static void feedback()
 // fixture, then 40 with the sources silent (the free decay). Per cycle, the playback at loop.audio_out with the path over
 // without it, as peak and as RMS, in dB. Sustained accumulation, over cycles 21 to 120 (the first 20 settle): the
 // least-squares trend projected over those 99 cycles at most +1 dB, and cycles 101 to 120's mean at most +1 dB above cycles
-// 21 to 40's, for the peak and for the RMS. The loop's wires never at RD12's clamp of 4 (boundedness never rests on the
-// emergency clamp); nothing non-finite. Reported, for what bounds the loop: its free decay (dB a cycle with the path: below
-// 0, the loop's gain at its own level is below unity; near 0, it sustains itself, held by a level-limiting element), its
+// 21 to 40's, for the peak and for the RMS. The loop's wires never reach 4 (RD12's CV limit, and its audio limit before
+// A58's 12: boundedness never rests on the emergency clamp); nothing non-finite. Reported, for what bounds the loop: its
+// free decay (dB a cycle with the path: below 0, the loop's gain at its own level is below unity; near 0, it sustains itself, held by a level-limiting element), its
 // settled level against the excitation, and the wires' peaks. Excitation: the fixture at 0.16 (low, -20 dB), 1.6 (DP-9's,
 // nominal) and 4 (high, +8 dB: the excitation at about full scale), KORUPT on and off.
 // room -1: the default. gain and ramp: RT-07's positive controls only, on what loop.audio_in reads (the probe's override), never in
@@ -1321,7 +1321,7 @@ static Rt07Result regeneration (const Rt07Config& k, bool judge = true)
     {
         check (rt07Worst (res) <= 1.0, "RT-07 " + k.name + ": no sustained accumulation (trend peak " + decimals (res.growth[0], 2) + ", RMS " + decimals (res.growth[1], 2) + " dB; blocks peak "
                                        + decimals (res.blocks[0], 2) + ", RMS " + decimals (res.blocks[1], 2) + " dB; at most +1)");
-        check (res.finite && res.wire < 4.0f, "RT-07 " + k.name + ": nothing non-finite, the loop's wires below RD12's clamp (largest " + decimals (res.wire, 3) + ")");
+        check (res.finite && res.wire < 4.0f, "RT-07 " + k.name + ": nothing non-finite, the loop's wires below 4 (largest " + decimals (res.wire, 3) + ")");
     }
     return res;
 }
@@ -3048,7 +3048,7 @@ static void masterIn()
         };
         std::vector<int> audioIns;
         for (int in = kFirstInput; in < kFirstInput + kNumInputs; ++in) if (ports[in].type == PortType::Audio) audioIns.push_back (in);
-        const auto sanitized = [] (float x) { return std::isfinite (x) ? std::min (4.0f, std::max (-4.0f, x)) : 0.0f; };      // RD12, as the engine reads a cable
+        const auto sanitized = [] (float x) { return Engine::cable (x, true); };      // RD12, as the engine reads an audio cable
         const auto phased = [fs, m] (int k, Buf& radio, Buf& loc) {      // the 8 input phases: both sines start 2 pi k / 8 later in their cycle
             radio.assign (m, 0.0f); loc.assign (m, 0.0f);
             const double ph = 2.0 * 3.141592653589793 * (double) k / 8.0;
@@ -3989,6 +3989,21 @@ static void alignment()
     }
 }
 
+/** RD12 at 12 (A58, the owner's R3 decision; section 16.10): an audio cable's read is limited to +-12, a CV or trigger
+    cable's to +-4, and a non-finite sample reads 0 at any limit */
+static void rd12Limit()
+{
+    std::printf ("RD12: a cable's read (A58)\n");
+    const float nan = std::numeric_limits<float>::quiet_NaN(), inf = std::numeric_limits<float>::infinity();
+    check (Engine::kAudioCableLimit == 12.0f && Engine::cableLimit == 12.0f, "RD12 (A58): the limit on an audio cable's read is 12, in the product and by default in the probe");
+    check (Engine::cable (9.0f, true) == 9.0f && Engine::cable (-11.5f, true) == -11.5f && Engine::cable (20.0f, true) == 12.0f && Engine::cable (-20.0f, true) == -12.0f,
+           "RD12 (A58): an audio cable reads 9 and -11.5 as they are, 20 and -20 as 12 and -12");
+    check (Engine::cable (9.0f, false) == 4.0f && Engine::cable (-9.0f, false) == -4.0f && Engine::cable (3.5f, false) == 3.5f,
+           "RD12 (A58): a CV or trigger cable keeps the limit of 4");
+    check (Engine::cable (nan, true) == 0.0f && Engine::cable (inf, true) == 0.0f && Engine::cable (-inf, true) == 0.0f && Engine::cable (nan, false) == 0.0f && Engine::cable (inf, false) == 0.0f,
+           "RD12 (A58): a non-finite sample reads 0, audio or control");
+}
+
 /** A57 (section 16.10), development: a processor that LOOP's start makes heard, without a plan change. RT-24f's input guard
     at RINGS IN from LOOP's adoption, at 8 input phases, with RT-24f's control (n2); reported, RINGS' own output from its
     start against the same patch where RINGS runs throughout (the condition before Stage 2) */
@@ -4008,7 +4023,7 @@ static void loopStart()
         for (size_t i = first + 1; i < first + d; ++i) step = std::max (step, std::abs (x[i] - x[i - 1]));
         return step / std::max (1.0e-9f, maxStep (x, first + (size_t) (0.06 * fs), (size_t) (0.1 * fs)));
     };
-    const auto sanitized = [] (float x) { return std::isfinite (x) ? std::min (4.0f, std::max (-4.0f, x)) : 0.0f; };
+    const auto sanitized = [] (float x) { return Engine::cable (x, true); };      // RD12, as the engine reads an audio cable
     float worst = 0, worstRings = 0, worstThroughout = 0;
     int need = 0, hit = 0;
     bool restarted = true;
@@ -5561,13 +5576,15 @@ int main (int argc, char** argv)
         std::printf ("%d checks, %d failed\n", checks, failures);
         return failures == 0 ? 0 : 1;
     }
-    if (argc > 1 && std::string (argv[1]) == "--a42") { audition3(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // the owner's audition of 4c68d34 alone (development)
+    if (argc > 1 && std::string (argv[1]) == "--a42") { audition3(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
+    if (argc > 1 && std::string (argv[1]) == "--a58") { rd12Limit(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // RD12 at 12      // the owner's audition of 4c68d34 alone (development)
     oracle (print);
     if (print) return 0;
     graphRules();
     planRules();
     adoption();
     portsCarry();
+    rd12Limit();
     running();
     controlOuts();
     micAudio();

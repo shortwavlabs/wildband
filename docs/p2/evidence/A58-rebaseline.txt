@@ -1,0 +1,244 @@
+A58: RQ-01, KI-01 and LI-01 re-baselined where measured (the owner's R3 decisions after A57, 2026-12-08)
+=====================================================================================================
+The owner's words: "Approve RQ-01, KI-01 and LI-01 re-baselines where the measured evidence establishes numerical
+equivalence at the chosen limit. Preserve the historical digest tables. Do not silently accept additional differences."
+The limit chosen: RD12 at 12 for audio cable reads (ROUTING.md section 16.11).
+
+Method. Each suite, built with RD12 at 12 (the product's engine, not the probe's), rendered every configuration whose digest
+differs from its historical table, and configuration 0 as the control, in memory, and printed the sha256 of each render in
+D7's file format (stereo interleaved, 32-bit float, little-endian), writing no audio (tests/D7Dump.h, `--dump sha256
+differ`). Each sha256 is compared with the one A57 recorded for its measured counterpart:
+  - RQ-01: A57-historical/rq01.txt, the "new-rq" lines (91f0638's engine at +-4), D7's verdicts in lines 52 to 70;
+  - KI-01: A57-historical/ki01.txt, the "new-ki" lines (91f0638's engine at +-4), D7's verdicts in lines 138 to 200;
+  - LI-01: A57-historical/li01.txt, the "new-li-inf" lines (91f0638's probe with no limit), D7's verdicts in lines 535 to 667.
+A byte-identical render inherits that file's measured D7 verdict against its historical engine (488987a, e33e4d3, f273d37).
+The binaries, built from the working tree at f5b6ea7 plus this change (src/Engine.h at 12; the tests' tables not yet
+added), and again after the tables (the same renders: the tables change no render):
+    ac0517b65313bc645d04065d3df56c2cc4a7b35e5d11eea2225fb09d1656bf1b  build/wildband_room_section_tests
+    b3af66accca9471b7460541a44ade16cb58f4dff04c5af99e54e3f515aa79f3e  build/wildband_korupt_integration_tests
+    e984a91005b6e2aa1795862864e5edf30ac30c18aaf7c5a1a684f1a420a9fc59  build/wildband_loop_integration_tests
+
+Result
+  RQ-01: 12 differing renders (configurations 1, 6 and 11 at 44.1, 48, 96 and 192 kHz), 12 byte-identical to "new-rq",
+         12 rounding-level in A57; configuration 0 equals its historical digest at the four rates.
+  KI-01: 57 differing renders (19 configurations at 44.1, 48 and 96 kHz), 57 byte-identical to "new-ki", 57 rounding-level
+         in A57; configuration 0 equals its historical digest at the three rates.
+  LI-01: 114 differing whole renders (38 configurations at the three rates), 114 byte-identical to "new-li-inf", 114
+         rounding-level in A57; configuration 0 equals its historical digest at the three rates.
+  Against A57's clamped set ("new-li", +-4), 22 of LI-01's 117 renders differ: the limit at 12 is what moves them.
+  RQ-01's and KI-01's renders at 12 are byte-identical to 91f0638's at +-4: the limit does not move them (A57 had not
+  measured this).
+
+Re-baselined: exactly those renders, in tables of their own (kBaselineA58, kBeforeA58, kPlainA58); every configuration
+whose digest moved is in the list, and no other (checked against the suites' --print-digests). The historical tables are
+kept byte for byte and still reported. The dumps' "equals" stays against the historical tables.
+
+Not re-baselined: LI-01's renders with PANIC (kPanic) and from PANIC on (kPanicTail). A57 dumped whole renders only, so these
+were never measured against f273d37's; a historical build would be needed, which this step does not make. Their six checks,
+and the three LOOP checks judged against them, stay red: 30 of 68 identical at each rate. LI-01's "a loop heard (N changed
+the output)" control compares against kPanic with !=, so for the 38 configurations it passes whatever the loop does; it is
+recorded, not changed.
+
+The suites after the tables (the binaries above): RQ-01 86 checks, 0 failed; KI-01 35 checks, 0 failed; LI-01 59 checks,
+15 failed (the nine above, split from three combined checks into named ones, and the six PANIC and tail lines).
+
+Each render: its file name, its sha256 now, the line of A57's matching sha256, and A57's verdict for that file
+------------------------------------------------------------------------------------------------------------------
+RQ-01: rq01.txt, the "new-rq" sha256 lines and D7's verdicts in lines 52 to 70
+  rq01-0-44100.f32       87651de043c4b59e903d4acf739fea2ef6ae41abd386bc4070b39d50b6c4a57c  = new-rq line 89; A57: equals the historical digest
+  rq01-1-44100.f32       1d1f6747e1dc45a1eefd67f559b6f3d30b27908d2b12cce755b2d303ec679717  = new-rq line 93; A57: rounding-level (line 58)
+  rq01-6-44100.f32       c7bd5a5edbd2acf963546b77be3ec5a7e15b71ed801aae4d95a34e7efb7bb829  = new-rq line 97; A57: rounding-level (line 66)
+  rq01-11-44100.f32      1878bdc805d2415588dd6c1d8ffa826338bb20e984e2603a4cb77d113d1eeda1  = new-rq line 101; A57: rounding-level (line 62)
+  rq01-0-48000.f32       ecbe71cc4782a2c5c9f35c0f311424275dbf3468b3c70b76705ffa0f15f1d477  = new-rq line 90; A57: equals the historical digest
+  rq01-1-48000.f32       ef10910098c430b3e86bec34d8c7a8a635f161fcb08e233caceb61c0074b66ad  = new-rq line 94; A57: rounding-level (line 59)
+  rq01-6-48000.f32       cb22be8cb783920e7d7bb5defc8f0e918a01021b8a837db00749af9234b351fd  = new-rq line 98; A57: rounding-level (line 67)
+  rq01-11-48000.f32      1091fc3cb7ecbb4adc434a9b79530d43cc6f02543eb614f214443809e589e5ea  = new-rq line 102; A57: rounding-level (line 63)
+  rq01-0-96000.f32       2588c725b7decbf8b72117aa2167121b3c96c69ca2984eb361104a1b48e83bf2  = new-rq line 91; A57: equals the historical digest
+  rq01-1-96000.f32       cb660b576e9127f153ce3768b0759da6e6a2396725177d7a739b620078f0ab8e  = new-rq line 95; A57: rounding-level (line 60)
+  rq01-6-96000.f32       b7a079115fd5e0e637b5b0c7d5bfb0cf6c20f50597320d3b93ec9371b25777c8  = new-rq line 99; A57: rounding-level (line 68)
+  rq01-11-96000.f32      6f5150d0e0772329ed842409df7dc4f6af0e10731e96aed57e6511afd63a60a0  = new-rq line 103; A57: rounding-level (line 64)
+  rq01-0-192000.f32      2d07ea7bcca59d173dd5aa022f85e497207145ef59cdd98559f9c7b1acd586fa  = new-rq line 88; A57: equals the historical digest
+  rq01-1-192000.f32      6d22853b105bcab3db7830ac58ee5328055dd436529bb128bbdc508ba5629790  = new-rq line 92; A57: rounding-level (line 57)
+  rq01-6-192000.f32      7aa69f5f20b642826a0c62225dffba3b8e1b1cd2c94e83d6ced1acfe6caaeae7  = new-rq line 96; A57: rounding-level (line 65)
+  rq01-11-192000.f32     39cfd17c34cfbfde5c3831f638ec9ed9e2823a78be3dfd400c1bb2c1251087e0  = new-rq line 100; A57: rounding-level (line 61)
+
+KI-01: ki01.txt, the "new-ki" sha256 lines and D7's verdicts in lines 138 to 200
+  ki01-0-44100.f32       60e3ee7b4718737968e81284f4df4817855af80532c05c4417145259a257954e  = new-ki line 262; A57: equals the historical digest
+  ki01-1-44100.f32       36aad4f0f5b443b792cb2061fc13cc2748573ce0407047b07c316d81bab71b4f  = new-ki line 265; A57: rounding-level (line 142)
+  ki01-6-44100.f32       54c6d535e13bad8b15d88dd4efeba6ed52d7a91bee048dae8e1814ec9a97d7af  = new-ki line 268; A57: rounding-level (line 196)
+  ki01-11-44100.f32      bf982e0675b7de81d87dbfc4b4cdfdf7501288e469763513ea6294b4ad2f9e82  = new-ki line 271; A57: rounding-level (line 145)
+  ki01-17-44100.f32      d89803cc414b4d6d86e5e7c64b9c3904eddbc9aacde957c296adf129aa06257c  = new-ki line 274; A57: rounding-level (line 148)
+  ki01-18-44100.f32      97737c4c97336b2d22e7f59cb4ac2d090acf4fd9234c026a214f3e053904c4e3  = new-ki line 277; A57: rounding-level (line 151)
+  ki01-19-44100.f32      92fe6c5be7d4fb5a2ab39480306ce76e8a31a9615f498932449c7a6606efa087  = new-ki line 280; A57: rounding-level (line 154)
+  ki01-20-44100.f32      a52253cee40d72a443fa634026e2604707bd9f6785441b1f1a1e18e646596535  = new-ki line 283; A57: rounding-level (line 157)
+  ki01-21-44100.f32      5a9aeac7b419fa796289808c6c98dd8809f2affbb2f5a4dc75962f5124f61dc8  = new-ki line 286; A57: rounding-level (line 160)
+  ki01-22-44100.f32      3f801441da306436330441d4a528c86bbbc6bf5dfcbd582560f285401899fe4a  = new-ki line 289; A57: rounding-level (line 163)
+  ki01-23-44100.f32      4f6ac2ca0e538b83ffed5b3447fa8ce0caa05aeb029ab89553597564115c405f  = new-ki line 292; A57: rounding-level (line 166)
+  ki01-24-44100.f32      fdfc4d5060aefbc0d140df2b165536ad2fe224d51a1607d3aebdfba1c3575106  = new-ki line 295; A57: rounding-level (line 169)
+  ki01-25-44100.f32      9dde581d43f8ff60e47919d1638a8308530055ba8211e002e455b6f5b3cf63f7  = new-ki line 298; A57: rounding-level (line 172)
+  ki01-26-44100.f32      eafbb150124e62ecc0b8768fc467ea79fb890a594fde6769b2e3331e79b8194f  = new-ki line 301; A57: rounding-level (line 175)
+  ki01-27-44100.f32      9f7f4c7194d68a3f587de97bb6ab3d01278afad2554d9e25234cc6037ae2b38c  = new-ki line 304; A57: rounding-level (line 178)
+  ki01-28-44100.f32      5e3b70a1aa57dab3f43f71b61b4361a618725c5a5a89307b09f4626d1d83468e  = new-ki line 307; A57: rounding-level (line 181)
+  ki01-29-44100.f32      f2c6877f3082cb1549f2051938f6c8e4abc2b4bd879fcc01f1ced8cff0bea93d  = new-ki line 310; A57: rounding-level (line 184)
+  ki01-30-44100.f32      d8a1880a5d909d650b2fb49c5d6770a0b339f816cbbda026750d953b649c7fca  = new-ki line 313; A57: rounding-level (line 187)
+  ki01-31-44100.f32      ef889c82fd627b78148afdf6f03947fd3ac30a0d28e4b6120ffdc5e06df2c95a  = new-ki line 316; A57: rounding-level (line 190)
+  ki01-33-44100.f32      597b6c93f16b8a9ba2a08f5e817810d859cf2c8bf6a17f563b95b8c5a3ab0a97  = new-ki line 319; A57: rounding-level (line 193)
+  ki01-0-48000.f32       ed11fa241f070e0931023089b8b5571f5f3689ee0099369e8e0aec25b1ea78c9  = new-ki line 263; A57: equals the historical digest
+  ki01-1-48000.f32       059ad5a8c56016378c7e61f9266353a860a452010d82864c8956fb612d78a9a2  = new-ki line 266; A57: rounding-level (line 143)
+  ki01-6-48000.f32       08089b39693721200e40586008e1d9bc9f10ebbfc7ca3ed7403690f05401090b  = new-ki line 269; A57: rounding-level (line 197)
+  ki01-11-48000.f32      039172ec603021c7d7eeb0bc1fe4de5480a8a4af77221d9b9a2d50ade099d7ec  = new-ki line 272; A57: rounding-level (line 146)
+  ki01-17-48000.f32      13d266b0ce342d9ebe22b692dd064b267b56182a8dfa046485404ca91b499150  = new-ki line 275; A57: rounding-level (line 149)
+  ki01-18-48000.f32      71cbb6124bbd376991e49da17a592319b42b6aca1a25490f4da4862c390c20d5  = new-ki line 278; A57: rounding-level (line 152)
+  ki01-19-48000.f32      04d6768715f34b9bd93b9519f0c491ade90d03dbe184d9c55502b06abc747ec0  = new-ki line 281; A57: rounding-level (line 155)
+  ki01-20-48000.f32      15d3d75f1f62d1099607f79e3bc4088a032696ec6ade2844680765c5b7f87a0f  = new-ki line 284; A57: rounding-level (line 158)
+  ki01-21-48000.f32      45d150e30478074cdb357627bb5e6e28fe4052e3e1e19cdb84f20afe25a17950  = new-ki line 287; A57: rounding-level (line 161)
+  ki01-22-48000.f32      2fc02b718a3eafdb19945256f31679afc56b1338afcbdc3d7068cfe7dbe41ec7  = new-ki line 290; A57: rounding-level (line 164)
+  ki01-23-48000.f32      26f663f9cb9ff8eee2463928856879c43070332eca7d9e12549a366b9493a83b  = new-ki line 293; A57: rounding-level (line 167)
+  ki01-24-48000.f32      751743db8eb4d6f59885e1b4162e97aca8714bc4ce287442a6d51d948312928b  = new-ki line 296; A57: rounding-level (line 170)
+  ki01-25-48000.f32      e448e857892e5b7c0ab2637f7fd6bc98e45d9f203aa7dd3857bac384cd39e749  = new-ki line 299; A57: rounding-level (line 173)
+  ki01-26-48000.f32      ed1ddf38eaa97ec5df5a48d019d1d4ebd9a8b53ed4590f6027d2ff6f7cf527eb  = new-ki line 302; A57: rounding-level (line 176)
+  ki01-27-48000.f32      ea21c23b759743ddfb26cdba1ab533f7c8c86fb0ce00380774ad1de189de4ff7  = new-ki line 305; A57: rounding-level (line 179)
+  ki01-28-48000.f32      987420ac127ad88bcde1668dc3f4b4ba10b963fda1b8580741bb9c4111c6ef26  = new-ki line 308; A57: rounding-level (line 182)
+  ki01-29-48000.f32      a0666432c1a3571f979c99bef6383c38977b8b8f7540034afc1aa93a3675cc16  = new-ki line 311; A57: rounding-level (line 185)
+  ki01-30-48000.f32      62e63926aec760662b27fc1581066fc3f81fd05f46ee044e60faf7e082cf31b3  = new-ki line 314; A57: rounding-level (line 188)
+  ki01-31-48000.f32      f8abf8088372085ec5adb51ea29a9d47eb96b72f07a347d9be5d0eb3ea28bc5d  = new-ki line 317; A57: rounding-level (line 191)
+  ki01-33-48000.f32      03103bad9e8eb3cdcbf19ddc9068762f45967ab95cbf4de15874762be44049ba  = new-ki line 320; A57: rounding-level (line 194)
+  ki01-0-96000.f32       b0eb314d8b51a567a30b8b61b6fe819bf07358f6860f9a1459772984d2423806  = new-ki line 264; A57: equals the historical digest
+  ki01-1-96000.f32       24fe56cb7103aedc313f6897aa1e229d71c957cde44b98c9ba86acae469bb5da  = new-ki line 267; A57: rounding-level (line 144)
+  ki01-6-96000.f32       5affa084db4a4adba4752104ea7d2ffa7f382955d5cc666c7204429abbabfc5e  = new-ki line 270; A57: rounding-level (line 198)
+  ki01-11-96000.f32      3982c560e91be4be887413f7d8c13499d4aa612315dd45af34d14611adc680f0  = new-ki line 273; A57: rounding-level (line 147)
+  ki01-17-96000.f32      33f3d21f8b45b11660a3ef195fa46c5b274d32a83b58099fc3b2f260a88228c2  = new-ki line 276; A57: rounding-level (line 150)
+  ki01-18-96000.f32      013c245154944760ee90b0322da97ebdefed32928e850f97585b78ee3d24116d  = new-ki line 279; A57: rounding-level (line 153)
+  ki01-19-96000.f32      09b2b34cb6b7318af7952d7f0061af94beed5f00fb6c2bc03fd73cdd6df45eb1  = new-ki line 282; A57: rounding-level (line 156)
+  ki01-20-96000.f32      2b09ae56ae121aa8b41d58da7045337d2401efb34498e39b91a3a7a5296645d8  = new-ki line 285; A57: rounding-level (line 159)
+  ki01-21-96000.f32      d731c191fe493c196040ff606658ccc2730c3f51b6ae03eacdfc50ae31ab57da  = new-ki line 288; A57: rounding-level (line 162)
+  ki01-22-96000.f32      ea4393fa346689453a02a9c7dcf72ea7616dd8b5966055f93db3feeb4f3e0a4e  = new-ki line 291; A57: rounding-level (line 165)
+  ki01-23-96000.f32      8086d1923d6736f6afa319247e114f5c3b54fab02944970148228114ff435110  = new-ki line 294; A57: rounding-level (line 168)
+  ki01-24-96000.f32      263617c866e8e8611b28e197f222ffc86666dbdf2dd6590556afb145b9fc3b13  = new-ki line 297; A57: rounding-level (line 171)
+  ki01-25-96000.f32      e1f97e67883faa1b16b423ee360c2ff2e3435cafe550b9c59a26cadb02c540da  = new-ki line 300; A57: rounding-level (line 174)
+  ki01-26-96000.f32      51ea70776d0b7832768b248a100ba62fd5fc8fef1a511639993ad93e64f88f75  = new-ki line 303; A57: rounding-level (line 177)
+  ki01-27-96000.f32      cd32fc5b157a43b54a03fcbac1e18390a3593da5e3382be41dcf0106baf5413d  = new-ki line 306; A57: rounding-level (line 180)
+  ki01-28-96000.f32      075277668f767391efe6db8e3581496188d151881f50409e0494a09770f4fd07  = new-ki line 309; A57: rounding-level (line 183)
+  ki01-29-96000.f32      5d0f41fb3239cc79a3dedd5ecd9df8a73fca09d49e222842d228fc850dc4e1c0  = new-ki line 312; A57: rounding-level (line 186)
+  ki01-30-96000.f32      17b2cb63caa94c6bc13ff9f8814af8ab414e6bf7f54c85dc4ba4fe2cd7debf44  = new-ki line 315; A57: rounding-level (line 189)
+  ki01-31-96000.f32      e1d44075be670d2be3ac5038123a448dc25c6dcf92b61fefb80e4298ab125894  = new-ki line 318; A57: rounding-level (line 192)
+  ki01-33-96000.f32      3450f0848c71da8c55f9e0611cfa67cf4ad5131444c392b2cafdade49a741ad4  = new-ki line 321; A57: rounding-level (line 195)
+
+LI-01: li01.txt, the "new-li-inf" sha256 lines and D7's verdicts in lines 535 to 667
+  li01-0-44100.f32       60e3ee7b4718737968e81284f4df4817855af80532c05c4417145259a257954e  = new-li-inf line 923; A57: equals the historical digest
+  li01-1-44100.f32       36aad4f0f5b443b792cb2061fc13cc2748573ce0407047b07c316d81bab71b4f  = new-li-inf line 926; A57: rounding-level (line 540)
+  li01-6-44100.f32       54c6d535e13bad8b15d88dd4efeba6ed52d7a91bee048dae8e1814ec9a97d7af  = new-li-inf line 1028; A57: rounding-level (line 642)
+  li01-11-44100.f32      bf982e0675b7de81d87dbfc4b4cdfdf7501288e469763513ea6294b4ad2f9e82  = new-li-inf line 929; A57: rounding-level (line 543)
+  li01-17-44100.f32      d89803cc414b4d6d86e5e7c64b9c3904eddbc9aacde957c296adf129aa06257c  = new-li-inf line 932; A57: rounding-level (line 546)
+  li01-18-44100.f32      97737c4c97336b2d22e7f59cb4ac2d090acf4fd9234c026a214f3e053904c4e3  = new-li-inf line 935; A57: rounding-level (line 549)
+  li01-19-44100.f32      92fe6c5be7d4fb5a2ab39480306ce76e8a31a9615f498932449c7a6606efa087  = new-li-inf line 938; A57: rounding-level (line 552)
+  li01-20-44100.f32      a52253cee40d72a443fa634026e2604707bd9f6785441b1f1a1e18e646596535  = new-li-inf line 941; A57: rounding-level (line 555)
+  li01-21-44100.f32      5a9aeac7b419fa796289808c6c98dd8809f2affbb2f5a4dc75962f5124f61dc8  = new-li-inf line 944; A57: rounding-level (line 558)
+  li01-22-44100.f32      3f801441da306436330441d4a528c86bbbc6bf5dfcbd582560f285401899fe4a  = new-li-inf line 947; A57: rounding-level (line 561)
+  li01-23-44100.f32      4f6ac2ca0e538b83ffed5b3447fa8ce0caa05aeb029ab89553597564115c405f  = new-li-inf line 950; A57: rounding-level (line 564)
+  li01-24-44100.f32      fdfc4d5060aefbc0d140df2b165536ad2fe224d51a1607d3aebdfba1c3575106  = new-li-inf line 953; A57: rounding-level (line 567)
+  li01-25-44100.f32      9dde581d43f8ff60e47919d1638a8308530055ba8211e002e455b6f5b3cf63f7  = new-li-inf line 956; A57: rounding-level (line 570)
+  li01-26-44100.f32      eafbb150124e62ecc0b8768fc467ea79fb890a594fde6769b2e3331e79b8194f  = new-li-inf line 959; A57: rounding-level (line 573)
+  li01-27-44100.f32      9f7f4c7194d68a3f587de97bb6ab3d01278afad2554d9e25234cc6037ae2b38c  = new-li-inf line 962; A57: rounding-level (line 576)
+  li01-28-44100.f32      5e3b70a1aa57dab3f43f71b61b4361a618725c5a5a89307b09f4626d1d83468e  = new-li-inf line 965; A57: rounding-level (line 579)
+  li01-29-44100.f32      f2c6877f3082cb1549f2051938f6c8e4abc2b4bd879fcc01f1ced8cff0bea93d  = new-li-inf line 968; A57: rounding-level (line 582)
+  li01-30-44100.f32      d8a1880a5d909d650b2fb49c5d6770a0b339f816cbbda026750d953b649c7fca  = new-li-inf line 971; A57: rounding-level (line 585)
+  li01-31-44100.f32      ef889c82fd627b78148afdf6f03947fd3ac30a0d28e4b6120ffdc5e06df2c95a  = new-li-inf line 974; A57: rounding-level (line 588)
+  li01-33-44100.f32      597b6c93f16b8a9ba2a08f5e817810d859cf2c8bf6a17f563b95b8c5a3ab0a97  = new-li-inf line 977; A57: rounding-level (line 591)
+  li01-35-44100.f32      ecf9822c1f95251160ac00e026ec3d411679e0de77821a6e20bbf06af0fadf95  = new-li-inf line 980; A57: rounding-level (line 594)
+  li01-40-44100.f32      6fba194e897babdfb3bc47b616cf02a257172d63902437d3ed11d87f434d8b5d  = new-li-inf line 986; A57: rounding-level (line 600)
+  li01-45-44100.f32      974c176414f852040952a71d38b35ca5bc4bb1cee4f7c194aefa4c6b06134485  = new-li-inf line 992; A57: rounding-level (line 606)
+  li01-51-44100.f32      5228594c620fc414c845aee9ce65e77e719a66f7baf4315d4a3dba511c3c03b9  = new-li-inf line 1001; A57: rounding-level (line 615)
+  li01-52-44100.f32      637c290bd7d96116356125d823b789b936ae528b01c69542f639a2391599f80e  = new-li-inf line 1004; A57: rounding-level (line 618)
+  li01-53-44100.f32      4b6d257d2a399f5f5d8120320b598d2b359d190dfce50d14e5b6efac08303128  = new-li-inf line 1007; A57: rounding-level (line 621)
+  li01-54-44100.f32      a5ea5e3dfe4b746a9535f65cc30d440d196abb62cb75a60b65805ac7ccbc4e51  = new-li-inf line 1010; A57: rounding-level (line 624)
+  li01-55-44100.f32      2066182936c338a34722070b3e28fe3a6ab42b4ba1a5b1bb06faaba29a310558  = new-li-inf line 1013; A57: rounding-level (line 627)
+  li01-56-44100.f32      164c503575f7f8d2e57e169ec47d73fd3ab1a7208ad5b3aab3e1570284ed474d  = new-li-inf line 1016; A57: rounding-level (line 630)
+  li01-57-44100.f32      e897d8e4c0e4ee81029d519c1dc63054521b946579ee81893050621208511d84  = new-li-inf line 1019; A57: rounding-level (line 633)
+  li01-58-44100.f32      f0a815cc77bad3325319b6654ad4733b49011fe745de5d860cdc7ea20e9a526a  = new-li-inf line 1022; A57: rounding-level (line 636)
+  li01-59-44100.f32      2f4c95cd5d246d47b5b8e9dcf33bb4b85e07d4e53ccf67fce0564b71502d3865  = new-li-inf line 1025; A57: rounding-level (line 639)
+  li01-60-44100.f32      85f977e1c64ab0819f0c42f2423ba3af40afd0017bb8b363fe3c7010a016fc28  = new-li-inf line 1031; A57: rounding-level (line 645)
+  li01-61-44100.f32      92a32a1886123bc554c42b1f4f10ed3fd18c59cc492899b930c05f4d0af0bb2a  = new-li-inf line 1034; A57: rounding-level (line 648)
+  li01-62-44100.f32      11f3015fd2a0c286935a76a95b95f4a2b6140eaa4605d589ee5773ccf1728410  = new-li-inf line 1037; A57: rounding-level (line 651)
+  li01-63-44100.f32      5218900550ea885cf9b7571da7fb873b89ec4d3d3a6bdb38ef3a979b7c091b1d  = new-li-inf line 1040; A57: rounding-level (line 654)
+  li01-64-44100.f32      815f72f2f2c87d6d6fb49c078aff427e317919f7749fdeec10a1e7079bff2d50  = new-li-inf line 1043; A57: rounding-level (line 657)
+  li01-65-44100.f32      b1d47d3471469123fbe0ea427efb65cbbf2df12b231dbfeb06bedf1b46ceb967  = new-li-inf line 1046; A57: rounding-level (line 660)
+  li01-67-44100.f32      f0dfa184fcc4aca629d0e09e7ce2a9cc0c5d87b989c2786b9cb25fec719a34bf  = new-li-inf line 1049; A57: rounding-level (line 663)
+  li01-0-48000.f32       ed11fa241f070e0931023089b8b5571f5f3689ee0099369e8e0aec25b1ea78c9  = new-li-inf line 924; A57: equals the historical digest
+  li01-1-48000.f32       059ad5a8c56016378c7e61f9266353a860a452010d82864c8956fb612d78a9a2  = new-li-inf line 927; A57: rounding-level (line 541)
+  li01-6-48000.f32       08089b39693721200e40586008e1d9bc9f10ebbfc7ca3ed7403690f05401090b  = new-li-inf line 1029; A57: rounding-level (line 643)
+  li01-11-48000.f32      039172ec603021c7d7eeb0bc1fe4de5480a8a4af77221d9b9a2d50ade099d7ec  = new-li-inf line 930; A57: rounding-level (line 544)
+  li01-17-48000.f32      13d266b0ce342d9ebe22b692dd064b267b56182a8dfa046485404ca91b499150  = new-li-inf line 933; A57: rounding-level (line 547)
+  li01-18-48000.f32      71cbb6124bbd376991e49da17a592319b42b6aca1a25490f4da4862c390c20d5  = new-li-inf line 936; A57: rounding-level (line 550)
+  li01-19-48000.f32      04d6768715f34b9bd93b9519f0c491ade90d03dbe184d9c55502b06abc747ec0  = new-li-inf line 939; A57: rounding-level (line 553)
+  li01-20-48000.f32      15d3d75f1f62d1099607f79e3bc4088a032696ec6ade2844680765c5b7f87a0f  = new-li-inf line 942; A57: rounding-level (line 556)
+  li01-21-48000.f32      45d150e30478074cdb357627bb5e6e28fe4052e3e1e19cdb84f20afe25a17950  = new-li-inf line 945; A57: rounding-level (line 559)
+  li01-22-48000.f32      2fc02b718a3eafdb19945256f31679afc56b1338afcbdc3d7068cfe7dbe41ec7  = new-li-inf line 948; A57: rounding-level (line 562)
+  li01-23-48000.f32      26f663f9cb9ff8eee2463928856879c43070332eca7d9e12549a366b9493a83b  = new-li-inf line 951; A57: rounding-level (line 565)
+  li01-24-48000.f32      751743db8eb4d6f59885e1b4162e97aca8714bc4ce287442a6d51d948312928b  = new-li-inf line 954; A57: rounding-level (line 568)
+  li01-25-48000.f32      e448e857892e5b7c0ab2637f7fd6bc98e45d9f203aa7dd3857bac384cd39e749  = new-li-inf line 957; A57: rounding-level (line 571)
+  li01-26-48000.f32      ed1ddf38eaa97ec5df5a48d019d1d4ebd9a8b53ed4590f6027d2ff6f7cf527eb  = new-li-inf line 960; A57: rounding-level (line 574)
+  li01-27-48000.f32      ea21c23b759743ddfb26cdba1ab533f7c8c86fb0ce00380774ad1de189de4ff7  = new-li-inf line 963; A57: rounding-level (line 577)
+  li01-28-48000.f32      987420ac127ad88bcde1668dc3f4b4ba10b963fda1b8580741bb9c4111c6ef26  = new-li-inf line 966; A57: rounding-level (line 580)
+  li01-29-48000.f32      a0666432c1a3571f979c99bef6383c38977b8b8f7540034afc1aa93a3675cc16  = new-li-inf line 969; A57: rounding-level (line 583)
+  li01-30-48000.f32      62e63926aec760662b27fc1581066fc3f81fd05f46ee044e60faf7e082cf31b3  = new-li-inf line 972; A57: rounding-level (line 586)
+  li01-31-48000.f32      f8abf8088372085ec5adb51ea29a9d47eb96b72f07a347d9be5d0eb3ea28bc5d  = new-li-inf line 975; A57: rounding-level (line 589)
+  li01-33-48000.f32      03103bad9e8eb3cdcbf19ddc9068762f45967ab95cbf4de15874762be44049ba  = new-li-inf line 978; A57: rounding-level (line 592)
+  li01-35-48000.f32      1468c713846add72791a3307d6432c0562f0540758319f9021363ca9bf9c0581  = new-li-inf line 981; A57: rounding-level (line 595)
+  li01-40-48000.f32      858ab81cc82ae84a0c05235a963860e19978b04f3b74fe27d6945304e8a65c91  = new-li-inf line 987; A57: rounding-level (line 601)
+  li01-45-48000.f32      9529ad293e0108eab1ac77d0cbd27f2a13d32274cd86c29eff0849b3849ca77a  = new-li-inf line 993; A57: rounding-level (line 607)
+  li01-51-48000.f32      8a88f2badf86d016261799d7ffc7a6db2d6066d650f4080c6df1b58a9df9f79f  = new-li-inf line 1002; A57: rounding-level (line 616)
+  li01-52-48000.f32      54a162b9cb81378ff9b27e4dbb921cb6e7c983882817aeb3ebe589846adf5e9b  = new-li-inf line 1005; A57: rounding-level (line 619)
+  li01-53-48000.f32      aa0cb73f412c36f2c3882e4781bb5053a08a9e63266f5289ad4369e4ba936a6e  = new-li-inf line 1008; A57: rounding-level (line 622)
+  li01-54-48000.f32      6ca9e5fec5c6179f084890b9093c1ee38f1c06fc2cecc3b750d984083752ae7a  = new-li-inf line 1011; A57: rounding-level (line 625)
+  li01-55-48000.f32      acf10744263ec1799f11c1b4c4fe0337aa3127858d5e9e375c4334b303fa5f19  = new-li-inf line 1014; A57: rounding-level (line 628)
+  li01-56-48000.f32      815457cd24b333f4fca7311f0aa565b212feb19b8a9759f94053f84e764b1435  = new-li-inf line 1017; A57: rounding-level (line 631)
+  li01-57-48000.f32      32fd41fe34b884299fa4217d475e7c2f123ebe17888753a7b658b5c8640e59c8  = new-li-inf line 1020; A57: rounding-level (line 634)
+  li01-58-48000.f32      830586a6472606a2b2ee3b21abca0da4e82d0784a3f19e2c30f55c3df06087a6  = new-li-inf line 1023; A57: rounding-level (line 637)
+  li01-59-48000.f32      f726e613269d22d95d6dc19d5d76cd35039dc89587fd439031a87b794a42914a  = new-li-inf line 1026; A57: rounding-level (line 640)
+  li01-60-48000.f32      87eaceabe1d69a05f5bd649e1b0b876d8cebc010f28c4a9a1c4cb8d501a81968  = new-li-inf line 1032; A57: rounding-level (line 646)
+  li01-61-48000.f32      5e70e6906115702c523dd13a54e9470f4baadfd451254a6a58cf0d1c8c02a53f  = new-li-inf line 1035; A57: rounding-level (line 649)
+  li01-62-48000.f32      9f8048900b9ca2b5fa2ccccd83f19ca6c116d50a4f7b8e71ef9039d0deb94b8c  = new-li-inf line 1038; A57: rounding-level (line 652)
+  li01-63-48000.f32      7f382b22d47b99ae904b5d8f834352354fcc82a40fa2383561dd1cc3782eb9af  = new-li-inf line 1041; A57: rounding-level (line 655)
+  li01-64-48000.f32      e9a006ffeeec7d67e5ea89a41ef1594a2d0bf6ee82a185c427f47aad394dc921  = new-li-inf line 1044; A57: rounding-level (line 658)
+  li01-65-48000.f32      0afedc2eac5729f1448053727d1f56a0064f653ef164392f33f9dde9ade5e2e1  = new-li-inf line 1047; A57: rounding-level (line 661)
+  li01-67-48000.f32      b316baa32e0bb755dff13be568b97ffaa8e57332fbc0469a33a0b3444262da01  = new-li-inf line 1050; A57: rounding-level (line 664)
+  li01-0-96000.f32       b0eb314d8b51a567a30b8b61b6fe819bf07358f6860f9a1459772984d2423806  = new-li-inf line 925; A57: equals the historical digest
+  li01-1-96000.f32       24fe56cb7103aedc313f6897aa1e229d71c957cde44b98c9ba86acae469bb5da  = new-li-inf line 928; A57: rounding-level (line 542)
+  li01-6-96000.f32       5affa084db4a4adba4752104ea7d2ffa7f382955d5cc666c7204429abbabfc5e  = new-li-inf line 1030; A57: rounding-level (line 644)
+  li01-11-96000.f32      3982c560e91be4be887413f7d8c13499d4aa612315dd45af34d14611adc680f0  = new-li-inf line 931; A57: rounding-level (line 545)
+  li01-17-96000.f32      33f3d21f8b45b11660a3ef195fa46c5b274d32a83b58099fc3b2f260a88228c2  = new-li-inf line 934; A57: rounding-level (line 548)
+  li01-18-96000.f32      013c245154944760ee90b0322da97ebdefed32928e850f97585b78ee3d24116d  = new-li-inf line 937; A57: rounding-level (line 551)
+  li01-19-96000.f32      09b2b34cb6b7318af7952d7f0061af94beed5f00fb6c2bc03fd73cdd6df45eb1  = new-li-inf line 940; A57: rounding-level (line 554)
+  li01-20-96000.f32      2b09ae56ae121aa8b41d58da7045337d2401efb34498e39b91a3a7a5296645d8  = new-li-inf line 943; A57: rounding-level (line 557)
+  li01-21-96000.f32      d731c191fe493c196040ff606658ccc2730c3f51b6ae03eacdfc50ae31ab57da  = new-li-inf line 946; A57: rounding-level (line 560)
+  li01-22-96000.f32      ea4393fa346689453a02a9c7dcf72ea7616dd8b5966055f93db3feeb4f3e0a4e  = new-li-inf line 949; A57: rounding-level (line 563)
+  li01-23-96000.f32      8086d1923d6736f6afa319247e114f5c3b54fab02944970148228114ff435110  = new-li-inf line 952; A57: rounding-level (line 566)
+  li01-24-96000.f32      263617c866e8e8611b28e197f222ffc86666dbdf2dd6590556afb145b9fc3b13  = new-li-inf line 955; A57: rounding-level (line 569)
+  li01-25-96000.f32      e1f97e67883faa1b16b423ee360c2ff2e3435cafe550b9c59a26cadb02c540da  = new-li-inf line 958; A57: rounding-level (line 572)
+  li01-26-96000.f32      51ea70776d0b7832768b248a100ba62fd5fc8fef1a511639993ad93e64f88f75  = new-li-inf line 961; A57: rounding-level (line 575)
+  li01-27-96000.f32      cd32fc5b157a43b54a03fcbac1e18390a3593da5e3382be41dcf0106baf5413d  = new-li-inf line 964; A57: rounding-level (line 578)
+  li01-28-96000.f32      075277668f767391efe6db8e3581496188d151881f50409e0494a09770f4fd07  = new-li-inf line 967; A57: rounding-level (line 581)
+  li01-29-96000.f32      5d0f41fb3239cc79a3dedd5ecd9df8a73fca09d49e222842d228fc850dc4e1c0  = new-li-inf line 970; A57: rounding-level (line 584)
+  li01-30-96000.f32      17b2cb63caa94c6bc13ff9f8814af8ab414e6bf7f54c85dc4ba4fe2cd7debf44  = new-li-inf line 973; A57: rounding-level (line 587)
+  li01-31-96000.f32      e1d44075be670d2be3ac5038123a448dc25c6dcf92b61fefb80e4298ab125894  = new-li-inf line 976; A57: rounding-level (line 590)
+  li01-33-96000.f32      3450f0848c71da8c55f9e0611cfa67cf4ad5131444c392b2cafdade49a741ad4  = new-li-inf line 979; A57: rounding-level (line 593)
+  li01-35-96000.f32      5c605e27f27962f90b48ec93b914b72fb1ba6ea33ed75a0fc9816ecccd12f78e  = new-li-inf line 982; A57: rounding-level (line 596)
+  li01-40-96000.f32      6a4f57a10b40da302b61391255f2f1311c83b1e1f1d77517fb8a2c1c5279591e  = new-li-inf line 988; A57: rounding-level (line 602)
+  li01-45-96000.f32      e6eee5757d03bd5f643f1bb42b7685a12e4a3c4e4525d2d5ce522a9de46f466c  = new-li-inf line 994; A57: rounding-level (line 608)
+  li01-51-96000.f32      166ecd78d7d20ac19a6fc65339314f6b66fe2bbc8d7f06fa2bba0f228d9998e8  = new-li-inf line 1003; A57: rounding-level (line 617)
+  li01-52-96000.f32      6386d4a314988077c01d6839853f0fa50281225dd777c7a19576a4d01bc14bd3  = new-li-inf line 1006; A57: rounding-level (line 620)
+  li01-53-96000.f32      5c4084ed053c1511267df92517697f3d10a670833591598ddc2533e849c7c2c3  = new-li-inf line 1009; A57: rounding-level (line 623)
+  li01-54-96000.f32      25de7b74e530508b342dde1365a23647758047332b264970c8d7ed1e5544bddf  = new-li-inf line 1012; A57: rounding-level (line 626)
+  li01-55-96000.f32      6abd4c0198b4d9ee5745153347f1a1453942f6214148e0e3dcb6979b04addf91  = new-li-inf line 1015; A57: rounding-level (line 629)
+  li01-56-96000.f32      96cb764873ae8c2ab1ba2e2ae4589bcea425f693506d717861b6adb0ee862ba0  = new-li-inf line 1018; A57: rounding-level (line 632)
+  li01-57-96000.f32      c91b7f315229fa94c70cc9d4b13382b39f98ef64f52200afc36652a2423abc8e  = new-li-inf line 1021; A57: rounding-level (line 635)
+  li01-58-96000.f32      15d5d7513fe6987f66625ecf10938384d967927ba54fb40c3b48ab9a1e07488e  = new-li-inf line 1024; A57: rounding-level (line 638)
+  li01-59-96000.f32      12de5aace55d781f552cde75e5920c69713d9b0c32056d5834c59bc753bdd3c9  = new-li-inf line 1027; A57: rounding-level (line 641)
+  li01-60-96000.f32      6e2d7ea242bc195afcfdba2bf81b2845799ac2965af61cd36fe80dbb5fe93de1  = new-li-inf line 1033; A57: rounding-level (line 647)
+  li01-61-96000.f32      9bbfe32c153b4b5e595bdca10218eafc6b3e49c6e03841a3c7634f1b4c8a7db2  = new-li-inf line 1036; A57: rounding-level (line 650)
+  li01-62-96000.f32      fb8e53dff2ac7dcbc830734006f7d691a0ee90e797a17004a8c6727ca80d644d  = new-li-inf line 1039; A57: rounding-level (line 653)
+  li01-63-96000.f32      c71d4af1f996248b56ecaf4bf900e981842c45dc8f4442b370303c3888db6c35  = new-li-inf line 1042; A57: rounding-level (line 656)
+  li01-64-96000.f32      759ed03126384ef7c03ffe645c72bc87082f9d0d4132c5ca464f3e1ddbf66576  = new-li-inf line 1045; A57: rounding-level (line 659)
+  li01-65-96000.f32      e9f174f65cf0392ea95dd14ae222d3b49b1a3e8b96d27e2eae3f111b9e4621da  = new-li-inf line 1048; A57: rounding-level (line 662)
+  li01-67-96000.f32      ed0b92589295d3890be29d67c741c3d961ec451c89e4819d321c553e2afcda31  = new-li-inf line 1051; A57: rounding-level (line 665)
