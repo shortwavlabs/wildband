@@ -67,3 +67,12 @@ commented exception in .gitignore; the rest of docs/p2/evidence/renders/ stays i
    p1/evidence/korupt-reference-renders.txt lists), p1-loop, p1r-r6, p2-routing, p2-routing-2 and p2-routing-3. None was
    inside a plug-in or app bundle. Each folder's SHA256SUMS still passes for every file kept (the builds, their notes and
    reports); its only failures are the deleted audio. The records citing these files keep their findings and sha256.
+
+8. Recovery of A51's reference renders (a51-rt01, deleted in 6; the reference of D7 and A57-rt01.txt), searched at the
+   owner's request on 2026-12-08: no copy found. No backup exists on this machine (no Time Machine destination, no local
+   snapshot of the data volume, Restic not installed); the repository has no releases and no Actions artifacts; Spotlight
+   finds no file of that name on the disk; the Trash could not be read from the agent's session (not checked). The only
+   pack ever made for listening, a56-pack, held 48 kHz WAVs of A56's pairs, not these float32 files. So the originals
+   are lost. What remains: each file's name, digest and size (a57-preserved/named/a51-digests.txt), which still match
+   the oracle and A51's record (d7_measures.py verify: 90 files, 0 mismatches). A set rendered again would be a new
+   artifact, recorded as such against those digests, never put in their place.
