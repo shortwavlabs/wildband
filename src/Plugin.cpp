@@ -396,7 +396,7 @@ public:
         const auto text = xml->getStringAttribute ("patch").toStdString(), explicitText = xml->getStringAttribute ("explicitPatch").toStdString();
         const Legacy older { hasPatch ? loadPatch (text) : legacyDefault(), hasPatch ? legacyNormalsOff (text) : 0, instrument.dissolve.load(),
                              instrument.spaceOn.load(), instrument.koruptVoice.load(), instrument.loopVoice.load() };
-        applyPatch (restorePatch (xml->hasAttribute ("explicitPatch") ? &explicitText : nullptr, older));
+        applyPatch (restorePatch (xml->hasAttribute ("explicitPatch") ? &explicitText : nullptr, older, hasPatch));
         if (xml->hasAttribute ("midiTargets")) restoreMidiMap (xml->getStringAttribute ("midiTargets"), true);
         else restoreMidiMap (xml->getStringAttribute ("midiMap"), false);
     }

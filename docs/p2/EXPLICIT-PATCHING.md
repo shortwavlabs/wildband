@@ -210,6 +210,9 @@ The owner's words: "Stage 1 accepted. Proceed with the revised Stage 2 architect
 **Restoring:**
 - The explicit patch is restored when its attribute reads and the older form beside it is unchanged.
 - Otherwise the older form is restored, as an older build left it, so an edit made there is not lost. Nothing is guessed.
+- **Added by A52 (RT-42, [ROUTING.md](ROUTING.md) §16.5):**
+  - "Unchanged" ignores the cables' order. The fingerprint sorts the cables before hashing, so a build that writes the same cables in another order does not count as an edit. This changed `beside` for development states saved between `495262d` and the fix, which restore once as their older form.
+  - A state with `explicitPatch` and no `patch` attribute has no older form that an older build could have edited. It restores its explicit patch, or Clear if the attribute does not read. It never restores the default instrument that the shells start from. Before the fix it did.
 
 **The silent fallback is possible, in the builds that keep a patch.**
 - Of the 16 builds tested under `auditions/`, nine keep a patch: p1-korupt, p1-korupt-2, p1-loop, p1-room, p1-room-2, p1r-ui, p2-routing, p2-routing-2 and p2-routing-3.

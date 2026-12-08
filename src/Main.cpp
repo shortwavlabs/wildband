@@ -888,7 +888,7 @@ private:
             // bay shows an explicit patch as its silent older form until the patch field (Stage 2, step 2c)
             const Legacy older { patch.graph, patch.normalsOff, instrument.dissolve.load(), instrument.spaceOn.load(), instrument.koruptVoice.load(), instrument.loopVoice.load() };
             const auto explicitText = p.getValue ("explicitPatch").toStdString();
-            held = restorePatch (p.containsKey ("explicitPatch") ? &explicitText : nullptr, older);
+            held = restorePatch (p.containsKey ("explicitPatch") ? &explicitText : nullptr, older, p.containsKey ("cables"));
             if (! held.isExplicit) held.legacy = { held.legacy.cables, held.legacy.normalsOff };      // its four settings are the atomics, read above
             const Legacy shown = olderOf (held);
             patch.graph = shown.cables;

@@ -6,8 +6,10 @@
 // default instrument. Depends on Patch.h only.
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <string>
+#include <vector>
 
 #include "Patch.h"
 
@@ -235,11 +237,20 @@ inline Legacy olderOf (const HeldPatch& h) noexcept { return h.isExplicit ? sile
 namespace migration
 {
 /** The older form as every older build keeps it on re-saving: its cables, depths and four settings, `off|` aside (a build
-    before A42 drops them). FNV-1a, 64 bits */
+    before A42 drops them), its cables in any order (RT-42c, A52). FNV-1a, 64 bits */
 inline uint64_t fingerprint (const Legacy& L)
 {
-    const std::string text = savePatch (L.cables, true) + "#" + std::to_string (L.dissolve) + "," + std::to_string (L.space) + ","
-                           + std::to_string (L.koruptVoice) + "," + std::to_string (L.loopVoice);
+    std::vector<std::string> cables;
+    for (int i = 0; i < L.cables.size(); ++i)
+    {
+        char depth[32];
+        std::snprintf (depth, sizeof (depth), "|%.4f", (double) L.cables[i].depth);      // as savePatch writes it
+        cables.push_back (std::string (ports[L.cables[i].from].id) + "|" + ports[L.cables[i].to].id + depth);
+    }
+    std::sort (cables.begin(), cables.end());
+    std::string text;
+    for (const auto& c : cables) text += (text.empty() ? "" : ";") + c;
+    text += "#" + std::to_string (L.dissolve) + "," + std::to_string (L.space) + "," + std::to_string (L.koruptVoice) + "," + std::to_string (L.loopVoice);
     uint64_t h = 14695981039346656037ull;
     for (const char c : text) { h ^= (uint8_t) c; h *= 1099511628211ull; }
     return h;
@@ -318,14 +329,18 @@ inline bool readExplicit (const std::string& text, PatchState& s, uint64_t& besi
     return true;
 }
 
-/** Which patch a saved state restores (RT-41): the explicit patch, unless an older build changed the older form beside it
-    (a cable, a depth or one of its four settings), whose edit then wins. Held in its older form where that form is the
-    patch exactly; with no new attribute, or one that does not read, the older form */
-inline HeldPatch restorePatch (const std::string* explicitText, const Legacy& older)
+/** Which patch a saved state restores (RT-41, RT-42): the explicit patch, unless an older build changed the older form
+    beside it (a cable, a depth or one of its four settings), whose edit then wins. Held in its older form where that form
+    is the patch exactly; with no new attribute, or one that does not read, the older form. A state with the new attribute
+    and no older form saved (`olderSaved` false) has nothing an older build could have edited: its explicit patch, or
+    Clear if that does not read, never the default `older` the shells start from (RT-42d) */
+inline HeldPatch restorePatch (const std::string* explicitText, const Legacy& older, bool olderSaved = true)
 {
     PatchState s;
     uint64_t beside = 0;
-    if (explicitText != nullptr && readExplicit (*explicitText, s, beside) && beside == migration::fingerprint (older))
+    const bool reads = explicitText != nullptr && readExplicit (*explicitText, s, beside);
+    if (explicitText != nullptr && ! olderSaved) return { {}, reads ? s : PatchState {}, true };
+    if (reads && beside == migration::fingerprint (older))
         return samePatch (migrate (older), s) ? HeldPatch { older } : HeldPatch { {}, s, true };
     return { older };
 }
