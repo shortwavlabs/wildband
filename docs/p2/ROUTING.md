@@ -1107,6 +1107,7 @@ A56 left one case unchanged: a processor heard only through LOOP starts, without
 - **When:** last, after LOOP's start is settled. D7 is run again at that revision; a row re-baselines only if it is still rounding-level there.
 - **Open, for musical acceptance:** rows 5, 6 and 10; row 10 also needs the historical investigation.
 - **Unchanged:** Q5's decision. The compensated DP-3 and DP-8 stay new fixtures; their numerical result is no musical acceptance of other KORUPT configurations.
+- **Result (A57):** D7 at `7cb0b8f` against A51's samples (90 of 90 as recorded): rows 0 to 4 and 8 still rounding-level at all three rates, so they re-baseline; 7, 9 and 11 exact; 5, 6 and 10 a change in sound. The 18 digests are in `tests/RoutingOracleA57.inc`, which names the revision; the oracle is unchanged. The suite reports the oracle for the six rows (0 of 3 rates) and checks the new table (3 of 3). The routing suite went from 9 to 3 failures, rows 5, 6 and 10; every other line is byte-identical ([A57-rt01.txt](evidence/A57-rt01.txt)).
 
 #### D4: kept
 

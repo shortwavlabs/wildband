@@ -236,6 +236,15 @@ static void render (double fs, int config, Buf& outL, Buf& outR, bool events = t
 
 // Rendered from the engine at 7e5afd9 by `wildband_routing_tests --print-digests`, before the routing's first edit to it
 #include "RoutingOracleDigests.inc"
+// A57: six rows re-baselined, in a table of their own (the oracle above kept)
+#include "RoutingOracleA57.inc"
+/** The digest a row is judged against: its A57 re-baseline for the six rows, the oracle's for the others */
+static uint64_t inForce (int ri, int config)
+{
+    for (int k = 0; k < 6; ++k) if (kRebaselinedA57[k] == config) return kOracleA57[ri][k];
+    return kOracle[ri][config];
+}
+static bool rebaselined (int config) { return std::find (std::begin (kRebaselinedA57), std::end (kRebaselinedA57), config) != std::end (kRebaselinedA57); }
 
 /** RT-01: the oracle's renders, sample for sample, as the engine before the routing gave them. */
 static void oracle (bool print)
@@ -263,19 +272,27 @@ static void oracle (bool print)
     }
     for (int config = 0; config < kOracles; ++config)
     {
-        int same = 0;
-        for (int ri = 0; ri < kRatesN; ++ri) same += got[ri][config] == kOracle[ri][config];
-        check (same == kRatesN, std::string ("RT-01 ") + oracleNames[config] + ": every sample as before the routing (" + std::to_string (same) + " of 3 rates)");
+        int same = 0, now = 0;
+        for (int ri = 0; ri < kRatesN; ++ri) { same += got[ri][config] == kOracle[ri][config]; now += got[ri][config] == inForce (ri, config); }
+        if (! rebaselined (config))
+        {
+            check (same == kRatesN, std::string ("RT-01 ") + oracleNames[config] + ": every sample as before the routing (" + std::to_string (same) + " of 3 rates)");
+            continue;
+        }
+        std::printf ("  report  RT-01 %s: against the oracle (kept), every sample as before the routing at %d of 3 rates\n", oracleNames[config], same);
+        check (now == kRatesN, std::string ("RT-01 ") + oracleNames[config] + ": every sample as at its re-baseline (A57, R3: rendered at 7cb0b8f, D7 rounding-level against the oracle's samples) ("
+                                   + std::to_string (now) + " of 3 rates)");
     }
-    // the controls: LOOP's presses and the swap are in the renders (without them, other samples); the renders differ
+    // the controls: LOOP's presses and the swap are in the renders (without them, other samples); the renders differ from
+    // the digest each row is judged against
     int heard = 0;
     for (const int config : { (int) kLoopPlain, (int) kLoopBoth, (int) kLoopDry, (int) kSwap, (int) kSwapBoth, (int) kMoves, (int) kHiss })
     {
         Buf l, r;
         render (48000.0, config, l, r, false);
-        heard += digest (l, r) != kOracle[1][config];
+        heard += digest (l, r) != inForce (1, config);
     }
-    check (heard == 7 && kOracle[1][kLoopPlain] != kOracle[1][kLoopRoom], "RT-01 control: without LOOP's presses, the swap, the switches or the static, those renders differ (" + std::to_string (heard) + " of 7)");
+    check (heard == 7 && inForce (1, kLoopPlain) != inForce (1, kLoopRoom), "RT-01 control: without LOOP's presses, the swap, the switches or the static, those renders differ (" + std::to_string (heard) + " of 7)");
 }
 
 /** A51: RT-01's renders kept sample for sample, before Stage 2 changes the engine, so that D7 can measure what changes
