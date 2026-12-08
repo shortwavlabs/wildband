@@ -118,3 +118,45 @@ D7's 90 renders (--dump-oracle), before the fix (c1fb6f8) and with it: byte-iden
 already hears, so LOOP's start makes nothing newly heard and nothing fades.
 Reading: RINGS IN enters faded at every phase (1.00 x). RINGS' output from its start falls from up to 13.98 x to 2.16 x its
 steady: the resonator's own response from rest to an input faded in over 5 ms (0.95 x where it runs throughout).
+
+6. RP-05's transitions, restated: the first runs, and what they measured (before the assertion was committed)
+--------------------------------------------------------------------------------------------------------------
+wildband_rings_tests --rp05, development builds of the restated check (tests/RingsTests.cpp, alignment()). Each figure is
+the error energy against the oracle's signal, in dB, at VOICE WET, VOICE BLEND and the master.
+- First form: "not modelled" at every rate. In the migrated patch, VOICE BLEND's WET hears VOICE WET through ROOM's FILTER,
+  DELAY and REVERB, bypassed; the oracle had no model for them. Added: each bypassed stage passes its input where heard.
+- Second form, the primary (MIX 0.5), and the registered second control (the weights one sample late):
+      rate      primary                    DRY one sample late (probe)   weights one sample late
+      44.1 kHz  -67.4, -75.3, -75.3        -67.4, -10.2, -10.2           -67.4, -75.3, -75.3
+      48 kHz    -165.4, -169.1, -168.9     -165.4, -10.8, -10.8          -85.3, -93.3, -93.3
+      88.2 kHz  -58.9, -66.9, -66.9        -58.9, -16.0, -16.0           -59.0, -66.9, -66.9
+      96 kHz    -65.0, -72.9, -72.9        -65.0, -16.7, -16.7           -65.2, -73.2, -73.2
+      192 kHz   -61.7, -69.6, -69.6        -61.7, -22.6, -22.6           -61.8, -69.7, -69.7
+  The weights glide (30 ms one-pole; 20 ms linear), so one sample of their timing is below what -60 dB of energy sees.
+  The weights read without their wait (diagnostic run): -44.3, -57.7, -44.8, -44.9, -44.9 dB at VOICE WET.
+- 88.2 kHz, VOICE WET at -58.9 dB: where. "Rings handing its input through" (the model, not used by the oracle's output
+  stage but measured against RINGS' output) is -55.9 dB at 88.2 kHz (-163.1 at 48 kHz). By 60 ms segment, 88.2 kHz:
+      0:-65.4 1:-94.7 2:-86.1 3:-43.7 4:-68.6 5:-90.1 6:-66.4 7:-95.6 8:-87.3 9:(RINGS at rest) 10:-98.6 11:-98.8
+      12:-98.9 13:-88.1 14:-71.1 15:-43.1 16:-94.5 17:-94.5
+  Segments 3 and 15 are the two changes from DISSOLVE nowhere to before the resonator. In 5 ms bins of segment 3, the
+  error is -98 dB before the change, the model's signal is silent from 25 to 45 ms, and the error is -30.9 dB in the
+  45-50 ms bin and -47.3 in the next, then -98 again.
+- The trace (88.2 kHz, segment 3): RINGS IN's cable does not change (in the migrated patch DISSOLVE A sits before the
+  resonator at both places, bypassed at the first). DISSOLVE A starts at the segment's first tick with its buffer empty;
+  its 20 ms switch crosses its input to its grains, which are silent, so its output fades to exact silence by 21 ms; its
+  delayed signal arrives at 45.8 ms. DISSOLVE A's output there, its first 8 samples after the exact zeros:
+      44.1 kHz  46.01 ms, after 1134 zeros: -0.00400 -0.00191 +0.00123 +0.00279 +0.00212 +0.00087 +0.00129 +0.00444
+      48 kHz    45.69 ms, after 1233 zeros: -0.00516 -0.00197 -0.00073 -0.00409 -0.00844 -0.01055 -0.01013 -0.00886
+      88.2 kHz  45.83 ms, after 2267 zeros: -0.00917 -0.00850 -0.00796 -0.00742 -0.00664 -0.00547 -0.00389 -0.00209
+      96 kHz    45.69 ms, after 2466 zeros: -0.00391 -0.00445 -0.00176 -0.00036 -0.00043 -0.00179 -0.00397 -0.00640
+      192 kHz   45.69 ms, after 4932 zeros: -0.00140 -0.00608 -0.00437 -0.00286 -0.00163 -0.00073 -0.00021 -0.00007
+  (the radio's RMS there: 0.0185). A step from exact silence to the delayed signal, up to half the radio's RMS: not a
+  windowed rise. The converters around the resonator at 88.2 kHz band-limit that step, which a pure delay cannot follow.
+- The replica (in the committed check): the oracle's RINGS IN fed to a RingsPath of the test's own, with the engine's
+  parameters and rest: -300 dB against RINGS' output at all five rates (exact). The resonator is fed exactly what the
+  oracle computes, through every change.
+- Reading (inferred from source, not measured): before Stage 2, DISSOLVE's weight decayed on a 30 ms one-pole, so after 60 ms
+  away it had not reached its rest threshold (1e-4) and kept its buffer; the same sequence did not restart it, and the old
+  check read -76.5 dB at 88.2 kHz (A51-BEFORE-ctest.txt). Now its 20 ms linear switch reaches 0, it rests (D3) and starts
+  again empty. Whether the old engine restarted it in this sequence is a question for the historical engine (§16.10,
+  rt01-10's hypothesis (b)).
