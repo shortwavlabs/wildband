@@ -920,8 +920,8 @@ static void koruptTrim()
                 e.eachSample = [&] (const Engine& en) { for (int o = 0; o < kFirstCvOut; ++o) for (int sd = 0; sd < 2; ++sd) y[t][s][(size_t) (2 * o + sd)] = en.output (o, sd); ++s; };
                 for (size_t i = 0; i < n; i += 64) e.process (&radio[i], &radio[i], &zero[i], &l[i], &r[i], 64, c);
             }
-            int wrong = 0, other = 0;
-            float loud = 0;
+            int wrong = 0, mixedWrong = 0, other = 0;
+            float loud = 0, mixedLoud = 0;
             for (size_t i = 0; i < n; ++i)
                 for (int o = 0; o < kFirstCvOut; ++o)
                 {
@@ -930,12 +930,17 @@ static void koruptTrim()
                     for (int sd = 0; sd < 2; ++sd)
                     {
                         const float trimmed = y[0][i][(size_t) (2 * o + sd)], raw = y[1][i][(size_t) (2 * o + sd)];
-                        if (isKorupt) { wrong += trimmed != kKoruptOutTrim * raw; loud = std::max (loud, std::abs (raw)); }
+                        if (o == kKoruptMixedOut) { mixedWrong += trimmed != raw; mixedLoud = std::max (mixedLoud, std::abs (raw)); }      // Q5: no trim (A56)
+                        else if (isKorupt) { wrong += trimmed != kKoruptOutTrim * raw; loud = std::max (loud, std::abs (raw)); }
                         else other += trimmed != raw;
                     }
                 }
             const std::string what = std::string ("KORUPT ") + (korupt ? "in the voice" : "out of it") + (vintage ? ", VINTAGE" : "");
-            check (wrong == 0 && loud > 0.1f, "A31 " + what + ": its four patch outputs exactly the trim times the untrimmed ones (" + std::to_string (wrong) + " samples not; largest untrimmed " + decimals (loud, 3) + ")");
+            // A31's four lines revised narrowly to Q5's output contract (R3, the owner's, A56): SQUARE, OSC and SUB keep the
+            // trim; MIXED takes none. The lines as they were, and their failing output at 9538d7d: A54-failing-lines.txt
+            check (wrong == 0 && loud > 0.1f && mixedWrong == 0 && mixedLoud > 0.1f,
+                   "A31 " + what + ": SQUARE, OSC and SUB exactly the trim times the untrimmed ones (" + std::to_string (wrong) + " samples not; largest untrimmed " + decimals (loud, 3)
+                       + "); MIXED untrimmed, the same samples in both (Q5; " + std::to_string (mixedWrong) + " samples not; largest " + decimals (mixedLoud, 3) + ")");
             check (other == 0, "A31 " + what + ": the voice and every other output the same to the bit (" + std::to_string (other) + " samples not)");
         }
 }
@@ -3926,6 +3931,24 @@ int main (int argc, char** argv)
     if (argc > 1 && std::string (argv[1]) == "--a45") { masterIn(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // MASTER IN (A45) alone (development)
     if (argc > 1 && std::string (argv[1]) == "--a48") { stage1(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // Option 2's Stage 1 (A48) alone (development)
     if (argc > 1 && std::string (argv[1]) == "--a51") { stage2(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // Stage 2 (A51) alone (development)
+    if (argc > 1 && std::string (argv[1]) == "--a56")      // step 2d's restated lines alone (development): A31, RT-02 and RT-03, RT-08's development set
+    {
+        koruptTrim();
+        portsCarry();
+        const Rt08Set dev { "development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks", 48000.0, 64, 0, 0.0, sine (1000.0, 0.5), sine (330.0, 0.4) };
+        switching (dev);
+        mixing (dev);
+        for (const double second : { 0.003, 0.0075 })
+        {
+            Rt08Set d = dev;
+            d.second = second;
+            d.name += second < 0.005 ? ", a second change 3 ms in (the first's fade-out)" : ", a second change 7.5 ms in (the first's fade-in)";
+            switching (d);
+            mixing (d);
+        }
+        std::printf ("%d checks, %d failed\n", checks, failures);
+        return failures == 0 ? 0 : 1;
+    }
     if (argc > 1 && std::string (argv[1]) == "--a42") { audition3(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // the owner's audition of 4c68d34 alone (development)
     oracle (print);
     if (print) return 0;
