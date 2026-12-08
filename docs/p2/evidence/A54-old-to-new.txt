@@ -1,0 +1,240 @@
+A54: RT-41, old to new, against A51's samples (ROUTING.md §16.7, registered in c67d777 before these renders)
+==========================================================================================================
+
+Revision: dd65e3d, clean tree. Binary: build/wildband_routing_tests (--dump-oracle, --digests). Measures: tools/d7_measures.py
+(§16.3's classes; they describe, they decide nothing). The renders and the listening files stay local (ignored); their
+FNV-1a digests are in section 2.
+
+1. A51's samples, checked before use
+------------------------------------
+  python3 -I tools/d7_measures.py verify <digests of a51-rt01> tests/RoutingOracleDigests.inc docs/p2/evidence/A51-oracle-renders.txt
+  90 files, 90 recorded digests, 0 mismatches
+  exit 0. RT-01's 36 files against the oracle, the other 54 against A51-oracle-renders.txt.
+
+2. The renders at this revision (wildband_routing_tests --dump-oracle)
+---------------------------------------------------------------------
+  RT-01, the 12 configurations at the three rates (the default patch, "WILDBAND", by migration):
+  - equal to the oracle: rows 7 (no control cable), 9 (the microphone moving) and 11 (tuner static, retunes and PANIC),
+    at the three rates: exactly where RT-32 predicts it.
+  - differ from the oracle: the other 27, red by design (§16.2: LOOP playing, ROOM on, the swap, kMoves). Exit 1 is
+    this, expected.
+  The 54 others (DISSOLVE's four places, the 14 demo patches as saved, migrated): each rendered twice, the same.
+  The dump, whole:
+  FAIL  docs/p2/evidence/renders/a54-old-to-new/rt01-0-44100.f32, LOOP at 44100 Hz: digest DIFFERS FROM the oracle's, 264600 frames
+  FAIL  docs/p2/evidence/renders/a54-old-to-new/rt01-1-44100.f32, LOOP, ROOM on at 44100 Hz: digest DIFFERS FROM the oracle's, 264600 frames
+  FAIL  docs/p2/evidence/renders/a54-old-to-new/rt01-2-44100.f32, LOOP, KORUPT on at 44100 Hz: digest DIFFERS FROM the oracle's, 264600 frames
+  FAIL  docs/p2/evidence/renders/a54-old-to-new/rt01-3-44100.f32, LOOP, ROOM and KORUPT on at 44100 Hz: digest DIFFERS FROM the oracle's, 264600 frames
+  FAIL  docs/p2/evidence/renders/a54-old-to-new/rt01-4-44100.f32, LOOP, DRY at 44100 Hz: digest DIFFERS FROM the oracle's, 264600 frames
+  FAIL  docs/p2/evidence/renders/a54-old-to-new/rt01-5-44100.f32, a swap to LOCAL and back at 44100 Hz: digest DIFFERS FROM the oracle's, 264600 frames
+  FAIL  docs/p2/evidence/renders/a54-old-to-new/rt01-6-44100.f32, a swap to LOCAL and back, ROOM and KORUPT on at 44100 Hz: digest DIFFERS FROM the oracle's, 264600 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/rt01-7-44100.f32, no control cable at 44100 Hz: digest equals the oracle's, 264600 frames
+  FAIL  docs/p2/evidence/renders/a54-old-to-new/rt01-8-44100.f32, other control cables at 44100 Hz: digest DIFFERS FROM the oracle's, 264600 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/rt01-9-44100.f32, the default patch, the microphone moving at 44100 Hz: digest equals the oracle's, 264600 frames
+  FAIL  docs/p2/evidence/renders/a54-old-to-new/rt01-10-44100.f32, DISSOLVE's places, the mode, KORUPT and ROOM switched at 44100 Hz: digest DIFFERS FROM the oracle's, 264600 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/rt01-11-44100.f32, tuner static, retunes and PANIC at 44100 Hz: digest equals the oracle's, 264600 frames
+  FAIL  docs/p2/evidence/renders/a54-old-to-new/rt01-0-48000.f32, LOOP at 48000 Hz: digest DIFFERS FROM the oracle's, 288000 frames
+  FAIL  docs/p2/evidence/renders/a54-old-to-new/rt01-1-48000.f32, LOOP, ROOM on at 48000 Hz: digest DIFFERS FROM the oracle's, 288000 frames
+  FAIL  docs/p2/evidence/renders/a54-old-to-new/rt01-2-48000.f32, LOOP, KORUPT on at 48000 Hz: digest DIFFERS FROM the oracle's, 288000 frames
+  FAIL  docs/p2/evidence/renders/a54-old-to-new/rt01-3-48000.f32, LOOP, ROOM and KORUPT on at 48000 Hz: digest DIFFERS FROM the oracle's, 288000 frames
+  FAIL  docs/p2/evidence/renders/a54-old-to-new/rt01-4-48000.f32, LOOP, DRY at 48000 Hz: digest DIFFERS FROM the oracle's, 288000 frames
+  FAIL  docs/p2/evidence/renders/a54-old-to-new/rt01-5-48000.f32, a swap to LOCAL and back at 48000 Hz: digest DIFFERS FROM the oracle's, 288000 frames
+  FAIL  docs/p2/evidence/renders/a54-old-to-new/rt01-6-48000.f32, a swap to LOCAL and back, ROOM and KORUPT on at 48000 Hz: digest DIFFERS FROM the oracle's, 288000 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/rt01-7-48000.f32, no control cable at 48000 Hz: digest equals the oracle's, 288000 frames
+  FAIL  docs/p2/evidence/renders/a54-old-to-new/rt01-8-48000.f32, other control cables at 48000 Hz: digest DIFFERS FROM the oracle's, 288000 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/rt01-9-48000.f32, the default patch, the microphone moving at 48000 Hz: digest equals the oracle's, 288000 frames
+  FAIL  docs/p2/evidence/renders/a54-old-to-new/rt01-10-48000.f32, DISSOLVE's places, the mode, KORUPT and ROOM switched at 48000 Hz: digest DIFFERS FROM the oracle's, 288000 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/rt01-11-48000.f32, tuner static, retunes and PANIC at 48000 Hz: digest equals the oracle's, 288000 frames
+  FAIL  docs/p2/evidence/renders/a54-old-to-new/rt01-0-96000.f32, LOOP at 96000 Hz: digest DIFFERS FROM the oracle's, 576000 frames
+  FAIL  docs/p2/evidence/renders/a54-old-to-new/rt01-1-96000.f32, LOOP, ROOM on at 96000 Hz: digest DIFFERS FROM the oracle's, 576000 frames
+  FAIL  docs/p2/evidence/renders/a54-old-to-new/rt01-2-96000.f32, LOOP, KORUPT on at 96000 Hz: digest DIFFERS FROM the oracle's, 576000 frames
+  FAIL  docs/p2/evidence/renders/a54-old-to-new/rt01-3-96000.f32, LOOP, ROOM and KORUPT on at 96000 Hz: digest DIFFERS FROM the oracle's, 576000 frames
+  FAIL  docs/p2/evidence/renders/a54-old-to-new/rt01-4-96000.f32, LOOP, DRY at 96000 Hz: digest DIFFERS FROM the oracle's, 576000 frames
+  FAIL  docs/p2/evidence/renders/a54-old-to-new/rt01-5-96000.f32, a swap to LOCAL and back at 96000 Hz: digest DIFFERS FROM the oracle's, 576000 frames
+  FAIL  docs/p2/evidence/renders/a54-old-to-new/rt01-6-96000.f32, a swap to LOCAL and back, ROOM and KORUPT on at 96000 Hz: digest DIFFERS FROM the oracle's, 576000 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/rt01-7-96000.f32, no control cable at 96000 Hz: digest equals the oracle's, 576000 frames
+  FAIL  docs/p2/evidence/renders/a54-old-to-new/rt01-8-96000.f32, other control cables at 96000 Hz: digest DIFFERS FROM the oracle's, 576000 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/rt01-9-96000.f32, the default patch, the microphone moving at 96000 Hz: digest equals the oracle's, 576000 frames
+  FAIL  docs/p2/evidence/renders/a54-old-to-new/rt01-10-96000.f32, DISSOLVE's places, the mode, KORUPT and ROOM switched at 96000 Hz: digest DIFFERS FROM the oracle's, 576000 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/rt01-11-96000.f32, tuner static, retunes and PANIC at 96000 Hz: digest equals the oracle's, 576000 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dissolve-1-44100.f32: rendered twice, the same, digest be2123481279aa0a, 176400 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dissolve-2-44100.f32: rendered twice, the same, digest 200e5c212609b981, 176400 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dissolve-3-44100.f32: rendered twice, the same, digest 6c0e76fad15ee6bf, 176400 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dissolve-4-44100.f32: rendered twice, the same, digest 5303525f95d1cd33, 176400 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dp-1-44100.f32: rendered twice, the same, digest 4b73d0cedd8bef89, 176400 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dp-2-44100.f32: rendered twice, the same, digest 8bfe7ebc70adc51c, 176400 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dp-3-44100.f32: rendered twice, the same, digest d74f5ceaf6db9575, 176400 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dp-4-44100.f32: rendered twice, the same, digest 9e5376719c4e22ab, 176400 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dp-5-44100.f32: rendered twice, the same, digest 5de997d6426e9f02, 176400 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dp-6-44100.f32: rendered twice, the same, digest 966294fa68cc5185, 176400 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dp-7-44100.f32: rendered twice, the same, digest 4e787f14a991ba9c, 176400 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dp-8-44100.f32: rendered twice, the same, digest 7c2e39c605faa72f, 176400 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dp-9-44100.f32: rendered twice, the same, digest ee07353897f75f5f, 176400 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dp-10-44100.f32: rendered twice, the same, digest dbad37d6ccdc78b0, 176400 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dp-11-44100.f32: rendered twice, the same, digest 76a1bdcbc8d026e5, 176400 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dp-12-44100.f32: rendered twice, the same, digest aa59972b19720061, 176400 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dp-13-44100.f32: rendered twice, the same, digest 8ff2ec847fa8b11d, 176400 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dp-14-44100.f32: rendered twice, the same, digest 5f913c98cffd6f66, 176400 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dissolve-1-48000.f32: rendered twice, the same, digest b538cac5d5e63904, 192000 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dissolve-2-48000.f32: rendered twice, the same, digest 93b4f87ee328008e, 192000 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dissolve-3-48000.f32: rendered twice, the same, digest 163486521ac7d06d, 192000 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dissolve-4-48000.f32: rendered twice, the same, digest 75a67b9d67e4683e, 192000 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dp-1-48000.f32: rendered twice, the same, digest 8f2d66a828a2c121, 192000 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dp-2-48000.f32: rendered twice, the same, digest 3d88142f9abf17d4, 192000 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dp-3-48000.f32: rendered twice, the same, digest fe78212d979e0439, 192000 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dp-4-48000.f32: rendered twice, the same, digest b6616321979a6b1f, 192000 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dp-5-48000.f32: rendered twice, the same, digest ec54f2a665ccfd10, 192000 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dp-6-48000.f32: rendered twice, the same, digest 7ff5acc03ec5d0c1, 192000 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dp-7-48000.f32: rendered twice, the same, digest 7ef00527bd4ea13c, 192000 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dp-8-48000.f32: rendered twice, the same, digest 25fd82934f9beee1, 192000 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dp-9-48000.f32: rendered twice, the same, digest 8179cf911b0eb01a, 192000 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dp-10-48000.f32: rendered twice, the same, digest ccb04fca0d017074, 192000 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dp-11-48000.f32: rendered twice, the same, digest e97b5f4adc4da987, 192000 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dp-12-48000.f32: rendered twice, the same, digest 1b0595ddd6a35dfd, 192000 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dp-13-48000.f32: rendered twice, the same, digest a32b1477a00bcb17, 192000 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dp-14-48000.f32: rendered twice, the same, digest 4f23d0fa0a31cca8, 192000 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dissolve-1-96000.f32: rendered twice, the same, digest f60a52e7a5a5ac48, 384000 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dissolve-2-96000.f32: rendered twice, the same, digest cab93d4d638ffb61, 384000 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dissolve-3-96000.f32: rendered twice, the same, digest 55b68588880691df, 384000 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dissolve-4-96000.f32: rendered twice, the same, digest 00c29fd9ce13fa79, 384000 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dp-1-96000.f32: rendered twice, the same, digest 536531aea60c5ba5, 384000 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dp-2-96000.f32: rendered twice, the same, digest b3e7062d43eb2b0e, 384000 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dp-3-96000.f32: rendered twice, the same, digest bf31b350daa4e8a9, 384000 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dp-4-96000.f32: rendered twice, the same, digest 54abc1cd10ca9153, 384000 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dp-5-96000.f32: rendered twice, the same, digest 49404abac9371a96, 384000 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dp-6-96000.f32: rendered twice, the same, digest ebb77a7973c933e8, 384000 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dp-7-96000.f32: rendered twice, the same, digest c52bad2e1aab7cfe, 384000 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dp-8-96000.f32: rendered twice, the same, digest d2a669022d74d741, 384000 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dp-9-96000.f32: rendered twice, the same, digest f4128c536ef8c9ee, 384000 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dp-10-96000.f32: rendered twice, the same, digest ec598b9a10d23a7a, 384000 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dp-11-96000.f32: rendered twice, the same, digest 3046b19707742840, 384000 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dp-12-96000.f32: rendered twice, the same, digest 1bb2e517cd08cde9, 384000 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dp-13-96000.f32: rendered twice, the same, digest 8b677608ee51eef3, 384000 frames
+  ok    docs/p2/evidence/renders/a54-old-to-new/dp-14-96000.f32: rendered twice, the same, digest b85f28c81336e60c, 384000 frames
+
+3. D7: each against A51's file of the same name
+-----------------------------------------------
+  python3 -I tools/d7_measures.py compare docs/p2/evidence/renders/a51-rt01 docs/p2/evidence/renders/a54-old-to-new --wav <listen>
+  Summary: 90 compared: 45 exact, 24 rounding-level, 21 change in sound. By case, the same class at the three rates:
+  - exact: dissolve-2, -3, -4; dp-1, 2, 5, 9, 10, 11, 12, 13, 14; rt01-7, 9, 11.
+  - rounding-level: dissolve-1; dp-6; rt01-0, 1, 2, 3, 4, 8.
+  - change in sound: dp-3, dp-4, dp-7, dp-8; rt01-5, 6, 10.
+
+4. The changes in sound, what is measured and traced (no judgment; a re-baseline is the owner's, R3)
+---------------------------------------------------------------------------------------------------
+  dp-3, dp-7, dp-8: KORUPT's mixed_out is now about 17 dB LOUDER than in A51's samples. D7's gain is the factor that
+    matches the new render to the old one (old ~ g x new), so -17 dB means the new one is louder. Peaks at 48 kHz:
+    dp-3 0.0847 -> 0.5697 (+16.6 dB); dp-7 0.1324 -> 0.6536 (+13.9 dB); dp-8 0.5423 -> 0.7540 (+2.9 dB, where
+    DISSOLVE, LOOP and SPACE also reach the mix).
+    Traced in the code: src/Engine.h, koruptNode. Since step 2b (3f4571c, A51), kKoruptMixedOut carries no A31 trim:
+    the voice now takes KORUPT through that same output by a cable, and A31 keeps KORUPT's place in the voice
+    untrimmed. The three raw voices (square, oscillator, subharmonic) keep the trim. Each of these patches cables
+    mixed_out to a mixer input or to SPACE: in A51's samples that was 18 dB lower (A31).
+    It is the same cause as the four A31 failures already on the list (RoutingTests.cpp koruptTrim: "its four patch
+    outputs exactly the trim times the untrimmed ones", every sample not). The A31 trim is the owner's provisional
+    decision (A31, A39). How mixed_out should be staged now that it also feeds the voice is the owner's, not changed here.
+    The residuals (-26 dB on dp-3, -15 dB on dp-7 from 1.5 s, -1.2 dB on dp-8) say the difference is not only a
+    level: the louder signal goes on through the mix and the master's protection. Not analyzed further.
+  dp-4: gain -0.04 dB, residual about -24 dB, worst band near 794 Hz. Here mixed_out goes into RINGS (now 18 dB
+    hotter at RINGS' input, by the same cause); subharmonic_out reaches the mixer trimmed in both. Not analyzed further.
+  rt01-5, rt01-6 (the swap to LOCAL and back) and rt01-10 (DISSOLVE's places, the mode, KORUPT and ROOM switched):
+    rows §16.2 keeps red by design (A2's crossfade went with VOICE IN; the selector, kMoves). rt01-5 differs from 2.0 s,
+    gain -0.1 to -0.3 dB, residual -16 to -20 dB; rt01-6 gain -3 to -10.5 dB, residual -0.4 to -3 dB; rt01-10 gain
+    -0.04 dB, residual -20 to -25 dB. Figures per rate in section 5.
+  The KORUPT-on rows that stay in the voice (rt01-2, rt01-3) are rounding-level: KORUPT's place in the voice is unchanged.
+
+  Listening: docs/p2/evidence/renders/a54-old-to-new/listen/ (local, ignored): 42 WAVs, <case>-old.wav and
+  <case>-new-matched.wav (the new render times D7's gain) for each change in sound.
+
+5. D7's output, whole
+---------------------
+  dissolve-1-44100.f32     rounding-level: from 0.3636 s, 29.6 % differ; diff peak -141.0 dBFS, RMS -168.1 dBFS (-148.1 dB re signal -20.1 dBFS); gain +0.000 dB, residual -148.1 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -111.4 dB
+  dissolve-1-48000.f32     rounding-level: from 0.3618 s, 30.8 % differ; diff peak -141.0 dBFS, RMS -169.4 dBFS (-148.4 dB re signal -20.9 dBFS); gain +0.000 dB, residual -148.4 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -112.1 dB
+  dissolve-1-96000.f32     rounding-level: from 0.3634 s, 31.2 % differ; diff peak -138.5 dBFS, RMS -169.3 dBFS (-147.7 dB re signal -21.6 dBFS); gain +0.000 dB, residual -147.7 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -115.0 dB
+  dissolve-2-44100.f32     exact (176400 frames)
+  dissolve-2-48000.f32     exact (192000 frames)
+  dissolve-2-96000.f32     exact (384000 frames)
+  dissolve-3-44100.f32     exact (176400 frames)
+  dissolve-3-48000.f32     exact (192000 frames)
+  dissolve-3-96000.f32     exact (384000 frames)
+  dissolve-4-44100.f32     exact (176400 frames)
+  dissolve-4-48000.f32     exact (192000 frames)
+  dissolve-4-96000.f32     exact (384000 frames)
+  dp-1-44100.f32           exact (176400 frames)
+  dp-1-48000.f32           exact (192000 frames)
+  dp-1-96000.f32           exact (384000 frames)
+  dp-10-44100.f32          exact (176400 frames)
+  dp-10-48000.f32          exact (192000 frames)
+  dp-10-96000.f32          exact (384000 frames)
+  dp-11-44100.f32          exact (176400 frames)
+  dp-11-48000.f32          exact (192000 frames)
+  dp-11-96000.f32          exact (384000 frames)
+  dp-12-44100.f32          exact (176400 frames)
+  dp-12-48000.f32          exact (192000 frames)
+  dp-12-96000.f32          exact (384000 frames)
+  dp-13-44100.f32          exact (176400 frames)
+  dp-13-48000.f32          exact (192000 frames)
+  dp-13-96000.f32          exact (384000 frames)
+  dp-14-44100.f32          exact (176400 frames)
+  dp-14-48000.f32          exact (192000 frames)
+  dp-14-96000.f32          exact (384000 frames)
+  dp-2-44100.f32           exact (176400 frames)
+  dp-2-48000.f32           exact (192000 frames)
+  dp-2-96000.f32           exact (384000 frames)
+  dp-3-44100.f32           change in sound: from 0.0023 s, 99.9 % differ; diff peak -6.3 dBFS, RMS -8.9 dBFS (15.7 dB re signal -24.6 dBFS); gain -17.053 dB, residual -25.9 dB; lag 0; 400 windows over -60 dB (0.00..3.99 s); worst third-octave 16000 Hz at -5.2 dB
+  dp-3-48000.f32           change in sound: from 0.0005 s, 100.0 % differ; diff peak -6.3 dBFS, RMS -9.1 dBFS (15.7 dB re signal -24.9 dBFS); gain -17.063 dB, residual -25.9 dB; lag 0; 400 windows over -60 dB (0.00..3.99 s); worst third-octave 20159 Hz at -4.2 dB
+  dp-3-96000.f32           change in sound: from 0.0022 s, 99.9 % differ; diff peak -6.3 dBFS, RMS -9.1 dBFS (15.7 dB re signal -24.9 dBFS); gain -17.067 dB, residual -26.0 dB; lag 0; 400 windows over -60 dB (0.00..3.99 s); worst third-octave 20159 Hz at -9.1 dB
+  dp-4-44100.f32           change in sound: from 0.0023 s, 99.9 % differ; diff peak -14.7 dBFS, RMS -45.8 dBFS (-23.9 dB re signal -21.9 dBFS); gain -0.043 dB, residual -23.9 dB; lag 0; 400 windows over -60 dB (0.00..3.99 s); worst third-octave 794 Hz at -11.8 dB
+  dp-4-48000.f32           change in sound: from 0.0005 s, 100.0 % differ; diff peak -14.7 dBFS, RMS -46.4 dBFS (-24.3 dB re signal -22.1 dBFS); gain -0.038 dB, residual -24.3 dB; lag 0; 400 windows over -60 dB (0.00..3.99 s); worst third-octave 794 Hz at -12.3 dB
+  dp-4-96000.f32           change in sound: from 0.0022 s, 99.9 % differ; diff peak -14.7 dBFS, RMS -46.5 dBFS (-24.5 dB re signal -21.9 dBFS); gain -0.030 dB, residual -24.5 dB; lag 0; 400 windows over -60 dB (0.00..3.99 s); worst third-octave 794 Hz at -12.8 dB
+  dp-5-44100.f32           exact (176400 frames)
+  dp-5-48000.f32           exact (192000 frames)
+  dp-5-96000.f32           exact (384000 frames)
+  dp-6-44100.f32           rounding-level: from 0.3636 s, 71.7 % differ; diff peak -141.0 dBFS, RMS -164.5 dBFS (-142.3 dB re signal -22.2 dBFS); gain +0.000 dB, residual -142.3 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -105.3 dB
+  dp-6-48000.f32           rounding-level: from 0.3618 s, 73.2 % differ; diff peak -144.5 dBFS, RMS -166.3 dBFS (-142.2 dB re signal -24.0 dBFS); gain +0.000 dB, residual -142.2 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -105.0 dB
+  dp-6-96000.f32           rounding-level: from 0.3634 s, 73.6 % differ; diff peak -141.0 dBFS, RMS -165.4 dBFS (-141.6 dB re signal -23.8 dBFS); gain +0.000 dB, residual -141.6 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -107.2 dB
+  dp-7-44100.f32           change in sound: from 1.5000 s, 62.5 % differ; diff peak -5.6 dBFS, RMS -12.5 dBFS (15.5 dB re signal -28.0 dBFS); gain -16.953 dB, residual -15.3 dB; lag 0; 250 windows over -60 dB (1.50..3.99 s); worst third-octave 16000 Hz at -7.5 dB
+  dp-7-48000.f32           change in sound: from 1.4992 s, 62.5 % differ; diff peak -5.5 dBFS, RMS -12.5 dBFS (15.5 dB re signal -28.0 dBFS); gain -16.959 dB, residual -15.3 dB; lag 0; 251 windows over -60 dB (1.49..3.99 s); worst third-octave 20159 Hz at -6.1 dB
+  dp-7-96000.f32           change in sound: from 1.5008 s, 62.5 % differ; diff peak -5.5 dBFS, RMS -12.5 dBFS (15.5 dB re signal -28.0 dBFS); gain -16.970 dB, residual -15.4 dB; lag 0; 250 windows over -60 dB (1.50..3.99 s); worst third-octave 20159 Hz at -11.0 dB
+  dp-8-44100.f32           change in sound: from 0.0023 s, 99.9 % differ; diff peak -4.9 dBFS, RMS -8.8 dBFS (9.1 dB re signal -17.9 dBFS); gain -16.448 dB, residual -1.2 dB; lag 0; 400 windows over -60 dB (0.00..3.99 s); worst third-octave 250 Hz at -0.4 dB
+  dp-8-48000.f32           change in sound: from 0.0005 s, 100.0 % differ; diff peak -4.9 dBFS, RMS -9.0 dBFS (9.8 dB re signal -18.8 dBFS); gain -16.990 dB, residual -1.2 dB; lag 1; 400 windows over -60 dB (0.00..3.99 s); worst third-octave 500 Hz at -0.5 dB
+  dp-8-96000.f32           change in sound: from 0.0022 s, 99.9 % differ; diff peak -4.9 dBFS, RMS -9.1 dBFS (10.0 dB re signal -19.0 dBFS); gain -16.396 dB, residual -1.5 dB; lag 0; 400 windows over -60 dB (0.00..3.99 s); worst third-octave 315 Hz at -0.6 dB
+  dp-9-44100.f32           exact (176400 frames)
+  dp-9-48000.f32           exact (192000 frames)
+  dp-9-96000.f32           exact (384000 frames)
+  rt01-0-44100.f32         rounding-level: from 4.3502 s, 27.5 % differ; diff peak -114.1 dBFS, RMS -133.6 dBFS (-107.5 dB re signal -26.1 dBFS); gain +0.000 dB, residual -107.5 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 12699 Hz at -100.0 dB
+  rt01-0-48000.f32         rounding-level: from 4.3418 s, 27.6 % differ; diff peak -110.3 dBFS, RMS -131.3 dBFS (-105.1 dB re signal -26.2 dBFS); gain -0.000 dB, residual -105.1 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 125 Hz at -96.0 dB
+  rt01-0-96000.f32         rounding-level: from 4.3297 s, 27.8 % differ; diff peak -107.4 dBFS, RMS -128.3 dBFS (-102.0 dB re signal -26.3 dBFS); gain +0.000 dB, residual -102.0 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 250 Hz at -96.8 dB
+  rt01-1-44100.f32         rounding-level: from 0.0046 s, 68.0 % differ; diff peak -148.2 dBFS, RMS -167.9 dBFS (-130.1 dB re signal -37.8 dBFS); gain +0.000 dB, residual -130.1 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 99 Hz at -113.4 dB
+  rt01-1-48000.f32         rounding-level: from 0.0020 s, 65.6 % differ; diff peak -155.0 dBFS, RMS -174.3 dBFS (-135.9 dB re signal -38.3 dBFS); gain +0.000 dB, residual -135.9 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -114.2 dB
+  rt01-1-96000.f32         rounding-level: from 0.0036 s, 44.1 % differ; diff peak -156.5 dBFS, RMS -185.6 dBFS (-147.2 dB re signal -38.4 dBFS); gain +0.000 dB, residual -147.2 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -114.4 dB
+  rt01-10-44100.f32        change in sound: from 0.0024 s, 83.9 % differ; diff peak -3.5 dBFS, RMS -33.3 dBFS (-24.9 dB re signal -8.4 dBFS); gain -0.033 dB, residual -24.9 dB; lag 0; 368 windows over -60 dB (0.59..5.77 s); worst third-octave 6350 Hz at -20.9 dB
+  rt01-10-48000.f32        change in sound: from 0.0048 s, 86.4 % differ; diff peak 2.5 dBFS, RMS -28.8 dBFS (-20.3 dB re signal -8.6 dBFS); gain -0.045 dB, residual -20.3 dB; lag 0; 405 windows over -60 dB (0.59..5.84 s); worst third-octave 500 Hz at -15.0 dB
+  rt01-10-96000.f32        change in sound: from 0.0022 s, 83.3 % differ; diff peak 1.2 dBFS, RMS -28.7 dBFS (-20.0 dB re signal -8.6 dBFS); gain -0.042 dB, residual -20.1 dB; lag 0; 331 windows over -60 dB (0.60..5.78 s); worst third-octave 630 Hz at -14.9 dB
+  rt01-11-44100.f32        exact (264600 frames)
+  rt01-11-48000.f32        exact (288000 frames)
+  rt01-11-96000.f32        exact (576000 frames)
+  rt01-2-44100.f32         rounding-level: from 3.2242 s, 40.8 % differ; diff peak -120.6 dBFS, RMS -139.0 dBFS (-123.6 dB re signal -15.4 dBFS); gain -0.000 dB, residual -123.6 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -109.5 dB
+  rt01-2-48000.f32         rounding-level: from 3.2349 s, 43.1 % differ; diff peak -120.0 dBFS, RMS -139.2 dBFS (-123.9 dB re signal -15.4 dBFS); gain +0.000 dB, residual -123.9 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -105.4 dB
+  rt01-2-96000.f32         rounding-level: from 3.2217 s, 44.0 % differ; diff peak -114.5 dBFS, RMS -133.7 dBFS (-118.1 dB re signal -15.6 dBFS); gain -0.000 dB, residual -118.1 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -109.7 dB
+  rt01-3-44100.f32         rounding-level: from 0.0023 s, 23.4 % differ; diff peak -136.5 dBFS, RMS -160.3 dBFS (-148.7 dB re signal -11.6 dBFS); gain -0.000 dB, residual -148.7 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -111.7 dB
+  rt01-3-48000.f32         rounding-level: from 0.1479 s, 21.8 % differ; diff peak -137.7 dBFS, RMS -159.1 dBFS (-147.5 dB re signal -11.6 dBFS); gain +0.000 dB, residual -147.5 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -103.4 dB
+  rt01-3-96000.f32         rounding-level: from 0.0022 s, 22.3 % differ; diff peak -138.5 dBFS, RMS -161.5 dBFS (-149.8 dB re signal -11.7 dBFS); gain +0.000 dB, residual -149.8 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -114.3 dB
+  rt01-4-44100.f32         rounding-level: from 2.0922 s, 5.9 % differ; diff peak -156.5 dBFS, RMS -189.5 dBFS (-160.2 dB re signal -29.3 dBFS); gain +0.000 dB, residual -160.2 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -124.2 dB
+  rt01-4-48000.f32         rounding-level: from 2.0861 s, 6.4 % differ; diff peak -156.5 dBFS, RMS -191.7 dBFS (-161.6 dB re signal -30.1 dBFS); gain -0.000 dB, residual -161.6 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -125.0 dB
+  rt01-4-96000.f32         rounding-level: from 2.0768 s, 7.0 % differ; diff peak -156.5 dBFS, RMS -191.6 dBFS (-161.5 dB re signal -30.1 dBFS); gain +0.000 dB, residual -161.5 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -127.7 dB
+  rt01-5-44100.f32         change in sound: from 1.9980 s, 66.7 % differ; diff peak -13.7 dBFS, RMS -43.5 dBFS (-19.5 dB re signal -24.1 dBFS); gain -0.233 dB, residual -19.7 dB; lag 0; 109 windows over -60 dB (1.99..4.61 s); worst third-octave 397 Hz at -13.6 dB
+  rt01-5-48000.f32         change in sound: from 2.0005 s, 66.7 % differ; diff peak -10.4 dBFS, RMS -40.0 dBFS (-15.8 dB re signal -24.2 dBFS); gain -0.093 dB, residual -15.9 dB; lag 0; 143 windows over -60 dB (2.00..4.95 s); worst third-octave 500 Hz at -7.5 dB
+  rt01-5-96000.f32         change in sound: from 2.0011 s, 66.6 % differ; diff peak -14.1 dBFS, RMS -42.6 dBFS (-17.7 dB re signal -24.8 dBFS); gain -0.335 dB, residual -18.2 dB; lag 0; 105 windows over -60 dB (2.00..4.61 s); worst third-octave 315 Hz at -13.1 dB
+  rt01-6-44100.f32         change in sound: from 0.1376 s, 67.7 % differ; diff peak -0.2 dBFS, RMS -12.9 dBFS (-0.2 dB re signal -12.7 dBFS); gain -5.641 dB, residual -1.4 dB; lag 0; 400 windows over -60 dB (2.00..5.99 s); worst third-octave 79 Hz at 2.5 dB
+  rt01-6-48000.f32         change in sound: from 0.0720 s, 67.6 % differ; diff peak -3.1 dBFS, RMS -15.1 dBFS (-2.4 dB re signal -12.7 dBFS); gain -2.936 dB, residual -3.1 dB; lag 0; 400 windows over -60 dB (2.00..5.99 s); worst third-octave 125 Hz at -0.7 dB
+  rt01-6-96000.f32         change in sound: from 0.0022 s, 67.6 % differ; diff peak -0.0 dBFS, RMS -11.2 dBFS (1.5 dB re signal -12.7 dBFS); gain -10.525 dB, residual -0.4 dB; lag 0; 400 windows over -60 dB (2.00..5.99 s); worst third-octave 79 Hz at 1.9 dB
+  rt01-7-44100.f32         exact (264600 frames)
+  rt01-7-48000.f32         exact (288000 frames)
+  rt01-7-96000.f32         exact (576000 frames)
+  rt01-8-44100.f32         rounding-level: from 0.0710 s, 52.1 % differ; diff peak -147.0 dBFS, RMS -174.4 dBFS (-144.5 dB re signal -29.9 dBFS); gain +0.000 dB, residual -144.5 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -118.6 dB
+  rt01-8-48000.f32         rounding-level: from 0.0602 s, 55.6 % differ; diff peak -150.5 dBFS, RMS -177.0 dBFS (-144.4 dB re signal -32.5 dBFS); gain +0.000 dB, residual -144.4 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -119.5 dB
+  rt01-8-96000.f32         rounding-level: from 0.0071 s, 54.3 % differ; diff peak -148.6 dBFS, RMS -173.9 dBFS (-142.0 dB re signal -32.0 dBFS); gain -0.000 dB, residual -142.0 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -117.1 dB
+  rt01-9-44100.f32         exact (264600 frames)
+  rt01-9-48000.f32         exact (288000 frames)
+  rt01-9-96000.f32         exact (576000 frames)
+  summary: 21 change in sound, 45 exact, 24 rounding-level (90 compared)
