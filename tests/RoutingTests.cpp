@@ -96,7 +96,10 @@ static PatchState asPlayed (Legacy L, int dissolve, int space) { L.dissolve = di
 /** A56's sensitivity report (--sensitivity) only: the swap's instants moved, ROOM's and KORUPT's switches forced (-1: the configuration's) */
 static double swapShift = 0.0;
 static int forceRoom = -1, forceKorupt = -1;
-static int keepHeard = -1;      // A56's --kept only: a free mixer channel (0 to 3), muted, that hears the resonator and DISSOLVE throughout
+static int keepHeard = -1;      // A56's --kept only: the first free mixer channel (0 to 3); it and the ones after it, muted, hear kKept throughout
+static bool logRunning = false;      // A56's --kept: each change of Engine::running for kKept's nodes, with its time
+static bool keptRefused = false;
+static const int kKept[] = { kRingsAudioOut, kDissolveAudioOut, kDissolveBAudioOut, kReferenceAudioOut, kVoiceWetAudioOut, kKoruptMixedOut, kFilterAudioOut, kDelayAudioOut, kReverbAudioOut };
 /** 6 s in blocks of 256, every knob moved every 0.1 to 0.5 s by a seeded script, as LI-01's render. */
 static void render (double fs, int config, Buf& outL, Buf& outR, bool events = true)
 {
@@ -123,7 +126,13 @@ static void render (double fs, int config, Buf& outL, Buf& outR, bool events = t
     auto play = [&c] (const Legacy& from)
     {
         PatchState p = migrate (from);
-        if (keepHeard >= 0) { p.graph.connect (kResAudioOut, kMixerIn1 + keepHeard); p.graph.connect (kDissolveAudioOut, kMixerIn1 + keepHeard); c.mx[(size_t) (kMixMute1 + keepHeard)] = 1.0f; }
+        if (keepHeard >= 0)      // kKept's outputs, kMaxFanIn to a channel, from keepHeard on; each cable checked
+            for (int k = 0; k < (int) std::size (kKept); ++k)
+            {
+                const int ch = keepHeard + k / kMaxFanIn;
+                if (ch >= kNumChannels || p.graph.connect (kKept[k], kMixerIn1 + ch) != ConnectError::None) keptRefused = true;
+                else c.mx[(size_t) (kMixMute1 + ch)] = 1.0f;
+            }
         apply (p, c);
     };
     play (L);
@@ -188,6 +197,18 @@ static void render (double fs, int config, Buf& outL, Buf& outR, bool events = t
         const int block = (int) std::min<size_t> (kBlock, n - s);
         e.process (radio.data() + s, radio.data() + s, local.data() + s, outL.data() + s, outR.data() + s, block, c);
         s += (size_t) block;
+        if (logRunning)
+        {
+            static const int nodes[] = { kNodeRings, kNodeDissolve, kNodeDissolveB, kNodeReference, kNodeVoiceWet, kNodeKorupt, kNodeFilter, kNodeDelay, kNodeReverb };
+            static const char* names[] = { "RINGS", "DISSOLVE A", "DISSOLVE B", "REFERENCE", "VOICE WET", "KORUPT", "FILTER", "DELAY", "REVERB" };
+            static bool was[std::size (nodes)];
+            for (size_t k = 0; k < std::size (nodes); ++k)
+                if (const bool now = e.running (nodes[k]); s == (size_t) block || now != was[k])
+                {
+                    if (s > (size_t) block || ! now) std::printf ("    %.3f s  %-10s %s\n", (double) s / fs, names[k], now ? "runs" : "stopped");
+                    was[k] = now;
+                }
+        }
     }
 }
 
@@ -4222,21 +4243,32 @@ int main (int argc, char** argv)
     if (argc > 1 && std::string (argv[1]) == "--resume") { resumeReport(); return 0; }      // A56's matrix: RT-24f's swap back, output by output (report only)
     if (argc > 1 && std::string (argv[1]) == "--d4") { d4Report(); return 0; }      // A56: D4, LEVEL's wait measured, with its control (report only)
     if (argc > 2 && std::string (argv[1]) == "--dump-trimmed") return dumpOracle (argv[2], fixtures(), true);      // A56: cause A, A31's trim put back on the test's side
-    // A56: rt01-10 at 48 kHz, --kept with VOICE BLEND and DISSOLVE heard throughout (a muted channel), --moved with each move 1.5 blocks later
+    // A56: rt01-10 at 48 kHz, --kept with kKept's processors heard throughout (muted channels), after the control (the
+    // same render without them: when each stops and runs); --moved with each move 1.5 blocks later
     if (argc > 2 && (std::string (argv[1]) == "--kept" || std::string (argv[1]) == "--moved"))
     {
         const bool kept = std::string (argv[1]) == "--kept";
-        const RoutingPlan plain = RoutingPlan::fromGraph (wildbandPatch().graph);
-        for (int ch = 0; ch < kNumChannels && kept && keepHeard < 0; ++ch) if (plain.source[kMixerIn1 + ch - kFirstInput][0] < 0) keepHeard = ch;
-        if (kept && keepHeard < 0) { std::printf ("no free mixer channel\n"); return 1; }
-        swapShift = kept ? 0.0 : 1.5 * kBlock / 48000.0;
         Buf l, r;
+        if (kept)
+        {
+            const RoutingPlan plain = RoutingPlan::fromGraph (wildbandPatch().graph);
+            int used = 0;
+            for (int ch = 0; ch < kNumChannels; ++ch) if (plain.source[kMixerIn1 + ch - kFirstInput][0] >= 0) used = ch + 1;
+            if (used + ((int) std::size (kKept) + kMaxFanIn - 1) / kMaxFanIn > kNumChannels) { std::printf ("not enough free mixer channels\n"); return 1; }
+            logRunning = true;
+            std::printf ("rt01-10 at 48 kHz as played (the control): when each processor stops and runs (block ends)\n");
+            render (48000.0, kMoves, l, r);
+            keepHeard = used;
+            std::printf ("the same, kKept's outputs cabled into channels %d to 4, muted:\n", used + 1);
+        }
+        swapShift = kept ? 0.0 : 1.5 * kBlock / 48000.0;
         render (48000.0, kMoves, l, r);
+        if (keptRefused) { std::printf ("a kept cable was refused\n"); return 1; }
         std::vector<float> lr (2 * l.size());
         for (size_t i = 0; i < l.size(); ++i) { lr[2 * i] = l[i]; lr[2 * i + 1] = r[i]; }
         std::ofstream f (std::string (argv[2]) + "/rt01-10-48000.f32", std::ios::binary);
         f.write (reinterpret_cast<const char*> (lr.data()), (std::streamsize) (lr.size() * sizeof (float)));
-        if (kept) std::printf ("rt01-10 at 48 kHz, channel %d muted and hearing VOICE BLEND and DISSOLVE: %zu frames, digest %016llx\n", keepHeard + 1, l.size(), (unsigned long long) digest (l, r));
+        if (kept) std::printf ("rt01-10 at 48 kHz, kKept heard throughout: %zu frames, digest %016llx\n", l.size(), (unsigned long long) digest (l, r));
         else std::printf ("rt01-10 at 48 kHz, each move %.0f samples later: %zu frames, digest %016llx\n", 1.5 * kBlock, l.size(), (unsigned long long) digest (l, r));
         return f ? 0 : 1;
     }
