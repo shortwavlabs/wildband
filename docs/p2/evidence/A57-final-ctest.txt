@@ -120,3 +120,7 @@ Command: nice ctest -E wildband_talora_parity, in build/ (2026-12-08T13:46:22-06
   4 failed. Run on 7cb0b8f's harness build; not rerun here (src/ unchanged since; the tests changed only for RT-01's
   re-baseline).
 - The window checks (EditorCheck, SettingsCheck with UI-12, DepthCheck): built, not run.
+
+2026-12-08: the binaries whose sha256 this file gives are not preserved (the owner: compiled test binaries do not belong in
+the public repository as routine evidence). They stay in build/ until its next rebuild replaces them; then the revision,
+the configuration, the digests and the results above are what remains.

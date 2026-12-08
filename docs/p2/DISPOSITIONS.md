@@ -335,6 +335,8 @@ Fourteen pairs at 48 kHz (`docs/p2/evidence/renders/a56-pack`, local and ignored
 
 **What the pack is for:** the owner's judgment of whether the architecture keeps the instrument's character. **It is not musical acceptance of the louder renders** (Q5): they are given at their own level only so that the level can be judged.
 
+**2026-12-08: the pack is deleted** ([A57-preserved.txt](evidence/A57-preserved.txt) §6 and §9), at the owner's word: "We don't need renders moving forward for the rest of this project's lifecycle. I will do manual testing." The listening that section 6 (items 10 and 13) and section 7 route through pairs 01, 02, 03, 12 and 13 is now the owner's, by hand, in the next audition build. The last build auditioned, `auditions/p2-routing-3`, is the nearest kept "before" (A42's revision, not A51's).
+
 ## 5. A47's held-out set: the re-registration plan (a plan only; nothing consumed)
 
 A47 (§14) wrote H1 to H7 in the instrument's terms of A42: switches, normals, IN VOICE. Stage 2 removed the normals and IN VOICE, so H1 to H6 name things that no longer exist. This section says how each would be restated. *It was a plan for the owner (R3) at A56. **A57 approved it: with ROUTING.md §16.10's changes (multiple cables into one input, the restated RT-24f), this table is the re-registration.** No held-out value is entered, and no signal of §14.2 is run.* §14.2's signals, block sizes and instants, §14.3's controls and §14.4's procedure (once, from the next sealed candidate's own binary) are unchanged.
