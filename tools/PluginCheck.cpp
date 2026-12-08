@@ -115,7 +115,8 @@ void sameSamples (juce::AudioPluginFormatManager& fm, const juce::String& format
             wildband::TestSource source;
             source.prepare (fs);
             wildband::Controls c;
-            c.stereo = wildband::Controls::kPlayedStereo; c.strum = wildband::Controls::kPlayedStrum; c.strikeResponse = wildband::Controls::kPlayedStrikeResponse; c.dissolve = wildband::Controls::kPlayedDissolve;      // what a new instrument opens with
+            c.stereo = wildband::Controls::kPlayedStereo; c.strum = wildband::Controls::kPlayedStrum; c.strikeResponse = wildband::Controls::kPlayedStrikeResponse;
+            wildband::apply (wildband::wildbandPatch(), c);      // what a new instrument opens with: the default patch, DISSOLVE half and half, migrated (A51)
             for (int i = 0; i < wildband::kNumParams; ++i) c.p[i] = knob[i]->getValue();
             std::mt19937 rng (55);
             juce::AudioBuffer<float> buffer (2, block);
@@ -158,7 +159,8 @@ size_t differFrom (juce::AudioPluginInstance& p, int model, int place)
     source.prepare (48000.0);
     wildband::Controls c;
     for (auto* q : p.getParameters()) for (int i = 0; i < wildband::kNumParams; ++i) if (q->getName (16) == wildband::paramNames[i]) c.p[i] = q->getValue();
-    c.model = model; c.dissolve = place; c.stereo = wildband::Controls::kPlayedStereo; c.strum = wildband::Controls::kPlayedStrum; c.strikeResponse = wildband::Controls::kPlayedStrikeResponse;
+    wildband::apply (wildband::legacyInstrument (place), c);      // A51: the default patch, DISSOLVE at `place`, as the plug-in migrates it
+    c.model = model; c.stereo = wildband::Controls::kPlayedStereo; c.strum = wildband::Controls::kPlayedStrum; c.strikeResponse = wildband::Controls::kPlayedStrikeResponse;
     c.detune = wildband::dial (c.p[wildband::kTune], 6).offCentre;
     juce::AudioBuffer<float> buffer (2, 256);
     juce::MidiBuffer midi;
@@ -425,7 +427,7 @@ void exercise (juce::AudioPluginFormatManager& fm, const juce::String& format, c
     auto x = stateOf (format, s0);
     if (x != nullptr)
     {
-        wildband::Graph g = wildband::Graph::defaultPatch();      // LOCAL into the resonator: sound without the station
+        wildband::Graph g = wildband::legacyDefault();      // LOCAL into the resonator: sound without the station
         g.disconnect (wildband::kRadioAudioOut, wildband::kResAudioIn);
         g.connect (wildband::kLocalAudioOut, wildband::kResAudioIn);
         x->setAttribute ("patch", juce::String (savePatch (g, true)));
@@ -1013,9 +1015,10 @@ void roomSamples (juce::AudioPluginFormatManager& fm, const juce::String& format
     wildband::TestSource source;
     source.prepare (fs);
     wildband::Controls c;
-    c.stereo = wildband::Controls::kPlayedStereo; c.strum = wildband::Controls::kPlayedStrum; c.strikeResponse = wildband::Controls::kPlayedStrikeResponse; c.dissolve = wildband::Controls::kPlayedDissolve;
+    c.stereo = wildband::Controls::kPlayedStereo; c.strum = wildband::Controls::kPlayedStrum; c.strikeResponse = wildband::Controls::kPlayedStrikeResponse;
     for (int i = 0; i < wildband::kNumParams; ++i) c.p[i] = knob[i]->getValue();
-    c.space = 1;
+    wildband::apply (wildband::legacyInstrument (wildband::Controls::kPlayedDissolve, 1), c);      // A51: ROOM on, migrated
+    const auto roomOff = wildband::legacyInstrument (wildband::Controls::kPlayedDissolve, 0);
     for (int i = 0; i < wildband::kNumSpaceParams; ++i) c.sp[(size_t) i] = room[i]->getValue();
     std::mt19937 rng (57);
     juce::AudioBuffer<float> buffer (2, block);
@@ -1028,7 +1031,7 @@ void roomSamples (juce::AudioPluginFormatManager& fm, const juce::String& format
         if (b > 4 && b % 12 == 0) { const int k = (int) (rng() % wildband::kNumSpaceParams); const float v = (float) (rng() % 17) / 16.0f; room[k]->setValue (v); c.sp[(size_t) k] = v; }
         c.detune = wildband::dial (c.p[wildband::kTune], 6).offCentre;
         auto o = c;
-        o.space = 0;
+        wildband::apply (roomOff, o);
         for (auto& v : in) v = source.next();
         { const juce::ScopedNoDenormals mode; engine.process (in.data(), in.data(), local.data(), l.data(), r.data(), block, c); off.process (in.data(), in.data(), local.data(), ol.data(), orr.data(), block, o); }
         buffer.clear();
@@ -1076,7 +1079,7 @@ void roomCompat (juce::AudioPluginFormatManager& fm, const juce::String& newer, 
     n->getStateInformation (s0);
     auto x = wildbandOf (s0);
     if (x == nullptr) { check (false, "RM-16 the newer build's hosted state holds a WILDBAND state"); return; }
-    wildband::Graph kept = wildband::Graph::defaultPatch();
+    wildband::Graph kept = wildband::legacyDefault();
     kept.setDepth (kept.cableInto (wildband::kResShapeIn), wildband::kResShapeIn, -0.4f);       // a change the older build knows
     wildband::Graph sent = kept;
     const bool cabled = sent.connect (wildband::kRadioLevelOut, wildband::kSpaceTimeIn, 0.5f) == wildband::ConnectError::None;
@@ -1116,7 +1119,7 @@ void koruptCompat (juce::AudioPluginFormatManager& fm, const juce::String& forma
     o->getStateInformation (o0);
     auto x = stateOf (format, s0);
     if (x == nullptr) { check (false, kr + " the newer build's hosted state holds a WILDBAND state"); return; }
-    Graph kept = Graph::defaultPatch();
+    Graph kept = legacyDefault();
     kept.setDepth (kept.cableInto (kResShapeIn), kResShapeIn, -0.4f);           // a change the older build knows
     kept.disconnect (kRadioAudioOut, kResAudioIn);                              // LOCAL into IN, so that it sounds without RECEIVE (amended, section 9)
     kept.connect (kLocalAudioOut, kResAudioIn);
@@ -1197,7 +1200,7 @@ void loopCompat (juce::AudioPluginFormatManager& fm, const juce::String& format,
     o->getStateInformation (o0);
     auto x = stateOf (format, s0);
     if (x == nullptr) { check (false, li + " the newer build's hosted state holds a WILDBAND state"); return; }
-    Graph kept = Graph::defaultPatch();
+    Graph kept = legacyDefault();
     kept.setDepth (kept.cableInto (kResShapeIn), kResShapeIn, -0.4f);
     kept.disconnect (kRadioAudioOut, kResAudioIn);
     kept.connect (kLocalAudioOut, kResAudioIn);
@@ -1273,12 +1276,10 @@ void normalsCompat (juce::AudioPluginFormatManager& fm, const juce::String& form
     o->getStateInformation (o0);
     auto x = stateOf (format, s0);
     if (x == nullptr) { check (false, rt + " the newer build's hosted state holds a WILDBAND state"); return; }
-    Graph cabled = Graph::defaultPatch();
+    Graph cabled = legacyDefault();
     cabled.connect (kLocalAudioOut, kMixerIn2);
-    Graph g = cabled;
-    g.setNormal (kMixerIn1, false);
-    g.setNormal (kDelayAudioIn, false);
-    const juce::String patch (savePatch (g, true)), kept (savePatch (cabled, true));
+    const Mask off = maskBit (kMixerIn1 - kFirstInput) | maskBit (kDelayAudioIn - kFirstInput);      // A51: the old normals' gestures, as a shell writes them
+    const juce::String patch (saveLegacy (cabled, off, true)), kept (savePatch (cabled, true));
     x->setAttribute ("patch", patch);
     x->setAttribute ("korupt", 1);
     x->setAttribute ("korupt.voice", 0);
@@ -1317,10 +1318,11 @@ void masterCompat (juce::AudioPluginFormatManager& fm, const juce::String& forma
     auto n = load (fm, format, newer, 48000.0, 512), o = load (fm, format, older, 48000.0, 512);
     if (! given) unsetenv ("WILDBAND_TEST_INPUT");
     if (n == nullptr || o == nullptr) { check (false, rt + " both bundles load"); return; }
-    Graph base = Graph::defaultPatch();
+    Graph base = legacyDefault();
     base.connect (kLocalAudioOut, kMixerIn2);
-    Graph cabled = base, off = base;
-    const bool made = cabled.connect (kReverbAudioOut, kMaster) == ConnectError::None && off.setNormal (kMaster, false);
+    Legacy cabled { base }, off { base };      // A51: the shell's older patch, its gestures a mask
+    off.normalsOff = maskBit (kMaster - kFirstInput);
+    const bool made = cabled.cables.connect (kReverbAudioOut, kMaster) == ConnectError::None && hadNormal (kMaster);
     check (made, rt + " this build has MASTER IN: a cable from REVERB OUT into it, and apart its normal disconnected");
     if (! made) return;
     const juce::String kept (savePatch (base, true));
@@ -1332,7 +1334,7 @@ void masterCompat (juce::AudioPluginFormatManager& fm, const juce::String& forma
         o->getStateInformation (o0);
         auto x = stateOf (format, s0);
         if (x == nullptr) { check (false, rt + " the newer build's hosted state holds a WILDBAND state"); return; }
-        const juce::String patch (savePatch (*g, true));
+        const juce::String patch (saveLegacy (g->cables, g->normalsOff, true));
         x->setAttribute ("patch", patch);
         const auto in = withState (format, s0, *x);
         n->setStateInformation (in.getData(), (int) in.getSize());
@@ -1382,12 +1384,12 @@ void routingCompat (juce::AudioPluginFormatManager& fm, const juce::String& form
     o->getStateInformation (o0);
     auto x = stateOf (format, s0);
     if (x == nullptr) { check (false, rt + " the newer build's hosted state holds a WILDBAND state"); return; }
-    Graph dp8 = Graph::defaultPatch();      // tests/fixtures/patches/DP-8.patch
+    Graph dp8 = legacyDefault();      // tests/fixtures/patches/DP-8.patch
     const Graph cables = loadPatch ("radio.audio_out|korupt.audio_in;radio.audio_out|dissolve.audio_in;radio.audio_out|space.filter_in;radio.audio_out|loop.audio_in;"
                                     "korupt.mixed_out|mixer.in_2;dissolve.audio_out|mixer.in_3;loop.audio_out|mixer.in_4;space.reverb_out|mixer.in_4");
     for (int i = 0; i < cables.size(); ++i) dp8.connect (cables[i].from, cables[i].to);
-    dp8.setNormal (kDelayAudioIn, false);      // A42: a disconnected normal, `off|`, which no older build has a port for
-    const juce::String patch (savePatch (dp8, true)), p1 (savePatch (Graph::defaultPatch(), true));
+    // A42: a disconnected normal, `off|`, which no older build has a port for (A51: as a shell writes it)
+    const juce::String patch (saveLegacy (dp8, maskBit (kDelayAudioIn - kFirstInput), true)), p1 (savePatch (legacyDefault(), true));
     float mx[kNumMixerParams];
     for (int i = 0; i < kNumMixerParams; ++i) mx[i] = mixerParamDefaults[i];
     mx[kMixLevel2] = 0.6f; mx[kMixPan3] = 0.3f; mx[kMixMute1] = 1.0f;
@@ -1525,11 +1527,11 @@ void demoPatchesHosted (juce::AudioPluginFormatManager& fm, const juce::String& 
         p->getStateInformation (s0);
         auto x = stateOf (format, s0);
         if (x == nullptr) { check (false, "RT-15 " + format + " the hosted state holds a WILDBAND state"); return; }
-        x->setAttribute ("patch", juce::String (savePatch (d.graph, true)));
+        x->setAttribute ("patch", juce::String (saveLegacy (d.legacy.cables, d.legacy.normalsOff, true)));
         for (int i = 0; i < kNumMixerParams; ++i) x->setAttribute (mixerParamIds[i], (double) d.mx[(size_t) i]);
-        x->setAttribute ("loop.voice", d.loopVoice);
+        x->setAttribute ("loop.voice", d.legacy.loopVoice);
         x->setAttribute ("korupt", d.korupt);      // A42, S1: KORUPT on or bypassed, and its IN VOICE, as the fixture says
-        x->setAttribute ("korupt.voice", d.koruptVoice);
+        x->setAttribute ("korupt.voice", d.legacy.koruptVoice);
         x->setAttribute ("midiTargets", "c60=loop.capture");
         const auto in = withState (format, s0, *x);
         p->setStateInformation (in.getData(), (int) in.getSize());
@@ -1559,7 +1561,7 @@ void panicLocalHosted (juce::AudioPluginFormatManager& fm, const juce::String& f
 {
     const double fs = 48000.0;
     const int block = 64;
-    wildband::Graph g = wildband::Graph::defaultPatch();
+    wildband::Graph g = wildband::legacyDefault();
     g.disconnect (wildband::kRadioAudioOut, wildband::kResAudioIn);
     g.connect (wildband::kLocalAudioOut, wildband::kResAudioIn);
     int sounded = 0;

@@ -45,7 +45,7 @@ int main (int argc, char** argv)
     juce::Process::makeForegroundProcess(); w.setAlwaysOnTop (true); w.toFront (true);
     pump (500);
     Mouse mouse { *m, w.getPeer() };
-    auto reset = [&] { m->patch.graph = Graph::defaultPatch(); m->patch.onChange(); m->patch.select (-1); m->hint.setVisible (true); pump (30); };
+    auto reset = [&] { m->patch.graph = legacyDefault(); m->patch.normalsOff = 0; m->patch.onChange(); m->patch.select (-1); m->hint.setVisible (true); pump (30); };
     auto inMain = [&] (juce::Point<float> p) { return m->getLocalPoint (&m->patch, p); };
     auto depths = [&] { juce::String s; for (int i = kFirstInput; i < kNumPorts; ++i) if (m->patch.graph.cableInto (i) >= 0) s << juce::String (ports[i].label) << "=" << juce::roundToInt (m->patch.graph.depthInto (i) * 100) << " "; return s; };
     auto cablePoint = [&] (int to) -> juce::Point<float> { const auto a = m->patch.socket (m->patch.graph.cableInto (to)), b = m->patch.socket (to); const auto path = PatchBay::cable (a, b); for (float t = 0.2f; t < 0.9f; t += 0.02f) { const auto p = path.getPointAlongPath (path.getLength() * t); if (m->patch.cableAt (p) == to && m->patch.socketAt (p) < 0) return p; } return { -1, -1 }; };

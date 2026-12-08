@@ -39,7 +39,8 @@ static size_t differ (WildbandProcessor& p, int model, int place, int decay, int
     source.prepare (48000.0);
     Controls c;
     for (int i = 0; i < kNumParams; ++i) c.p[i] = i == kTune ? dialCentre (0, kNumStations) : paramDefaults[i];
-    c.model = model; c.dissolve = place; c.decay = decay; c.drift = drift; c.stereo = Controls::kPlayedStereo; c.strum = Controls::kPlayedStrum; c.strikeResponse = Controls::kPlayedStrikeResponse;
+    c.model = model; c.decay = decay; c.drift = drift; c.stereo = Controls::kPlayedStereo; c.strum = Controls::kPlayedStrum; c.strikeResponse = Controls::kPlayedStrikeResponse;
+    apply (legacyInstrument (place), c);      // A51: the default patch with DISSOLVE at `place`, as the plug-in migrates it (Instrument)
     c.detune = dial (c.p[kTune], kNumStations).offCentre;
     juce::AudioBuffer<float> buffer (2, 256);
     juce::MidiBuffer midi;
@@ -139,20 +140,20 @@ int main()
     // is the patch's when what it is handed is the patch, its old normals' gestures included
     auto samePlan = [] (WildbandProcessor& p, const Legacy& g) { return p.instrument.cables.read() == g; };
     auto block = [] (WildbandProcessor& p, juce::MidiBuffer m) { if (p.instrument.sampleRate.load() <= 0) p.prepareToPlay (48000.0, 256); juce::AudioBuffer<float> b (2, 256); p.processBlock (b, m); };   // prepared first, as a host does
-    Graph mine = Graph::defaultPatch();
+    Graph mine = legacyDefault();
     mine.disconnect (kRoomBrightnessOut, kResShapeIn);
     mine.setDepth (kRadioLevelOut, kResDampIn, -0.4f);
     mine.connect (kRadioActivityOut, kResShapeIn, 0.25f);
     {
         WildbandProcessor p;
-        check (patchText (p.patch()) == patchText (Graph::defaultPatch()) && samePlan (p, Graph::defaultPatch()) && mapText (p).isEmpty(), "PU-01 a new instance plays the default patch, with no MIDI map");
+        check (patchText (p.patch()) == patchText (legacyDefault()) && samePlan (p, { legacyDefault() }) && mapText (p).isEmpty(), "PU-01 a new instance plays the default patch, with no MIDI map");
     }
     {
         WildbandProcessor p;
         Listener listener;
         p.addListener (&listener);
         p.setPatch (mine);
-        check (patchText (p.patch()) == patchText (mine) && samePlan (p, mine), "PU-03 a patch set by the editor is what the engine plays");
+        check (patchText (p.patch()) == patchText (mine) && samePlan (p, { mine }), "PU-03 a patch set by the editor is what the engine plays");
         check (listener.state == 1, "PU-04 and the host is told there is something to save (" + juce::String (listener.state) + ")");
         juce::MemoryBlock mb;
         p.getStateInformation (mb);
@@ -160,14 +161,14 @@ int main()
         Listener heard;
         q.addListener (&heard);
         q.setStateInformation (mb.getData(), (int) mb.getSize());
-        check (patchText (q.patch()) == patchText (mine) && samePlan (q, mine), "PU-03 the patch, its depths included, comes back with the state (" + patchText (q.patch()) + ")");
+        check (patchText (q.patch()) == patchText (mine) && samePlan (q, { mine }), "PU-03 the patch, its depths included, comes back with the state (" + patchText (q.patch()) + ")");
         check (heard.state == 0, "PU-04 a restore tells the host nothing (" + juce::String (heard.state) + ")");
         const auto xml = juce::AudioProcessor::getXmlFromBinary (mb.getData(), (int) mb.getSize());
         check (xml != nullptr && xml->getIntAttribute ("version") == 3 && xml->hasAttribute ("patch"), "PU-08 still version 3, the patch an optional attribute");
         const auto old = stateOf (3, { { "model", 1 } });       // as 9a78854 writes it: no patch, no map
         q.instrument.ccMap[5] = (int8_t) kTone;
         q.setStateInformation (old.getData(), (int) old.getSize());
-        check (patchText (q.patch()) == patchText (Graph::defaultPatch()) && samePlan (q, Graph::defaultPatch()) && mapText (q).isEmpty(), "PU-02 a state without them (9a78854's) restores the default patch and no MIDI map, whatever was there");
+        check (patchText (q.patch()) == patchText (legacyDefault()) && samePlan (q, { legacyDefault() }) && mapText (q).isEmpty(), "PU-02 a state without them (9a78854's) restores the default patch and no MIDI map, whatever was there");
         p.removeListener (&listener);
         q.removeListener (&heard);
     }
@@ -796,10 +797,9 @@ int main()
     {
         auto xmlOf = [] (WildbandProcessor& p) { juce::MemoryBlock mb; p.getStateInformation (mb); return juce::AudioProcessor::getXmlFromBinary (mb.getData(), (int) mb.getSize()); };
         auto restoreXml = [] (WildbandProcessor& p, const juce::XmlElement& x) { juce::MemoryBlock mb; juce::AudioProcessor::copyXmlToBinary (x, mb); p.setStateInformation (mb.getData(), (int) mb.getSize()); };
-        Graph g = Graph::defaultPatch();
-        g.connect (kLocalAudioOut, kMixerIn2);
-        g.setNormal (kMixerIn1, false);
-        g.setNormal (kDelayAudioIn, false);
+        Legacy g { legacyDefault() };      // A51: the shell's older patch, its gestures a mask (Migrate.h)
+        g.cables.connect (kLocalAudioOut, kMixerIn2);
+        g.normalsOff = maskBit (kMixerIn1 - kFirstInput) | maskBit (kDelayAudioIn - kFirstInput);
         WildbandProcessor p, q;
         p.setPatch (g);
         p.setKoruptVoice (false);
@@ -808,8 +808,8 @@ int main()
         restoreXml (q, *x);
         pump (50);
         check (x != nullptr && x->getStringAttribute ("patch").contains ("off|mixer.in_1") && x->getStringAttribute ("patch").contains ("off|space.delay_in")
-                   && ! q.patch().normalConnected (kMixerIn1) && ! q.patch().normalConnected (kDelayAudioIn) && q.patch().normalConnected (kReverbAudioIn)
-                   && juce::String (savePatch (q.patch(), true)) == juce::String (savePatch (g, true)) && samePlan (q, g)
+                   && ! q.normalConnected (kMixerIn1) && ! q.normalConnected (kDelayAudioIn) && q.normalConnected (kReverbAudioIn)
+                   && juce::String (savePatch (q.patch(), true)) == juce::String (savePatch (g.cables, true)) && samePlan (q, g)
                    && q.instrument.koruptVoice.load() == 0 && x->getStringAttribute ("korupt.voice") == "0",
                "RT-20e channel 1's and DELAY's normals disconnected and KORUPT's IN VOICE off come back with the state, the plan the engine plays included (patch=\""
                    + (x != nullptr ? x->getStringAttribute ("patch") : juce::String()) + "\")");
@@ -821,7 +821,7 @@ int main()
         WildbandProcessor s;
         restoreXml (s, *y);
         bool every = true;
-        for (int in = kFirstInput; in < kNumPorts; ++in) every = every && r.patch().normalConnected (in);
+        for (int in = kFirstInput; in < kNumPorts; ++in) every = every && r.normalConnected (in);
         check (every && r.instrument.koruptVoice.load() == 1 && s.instrument.koruptVoice.load() == 1,
                "RT-20e a state from before A42: every normal connected, KORUPT in the voice; IN VOICE \"2\" reads on");
     }
@@ -833,8 +833,9 @@ int main()
         auto xmlOf = [] (WildbandProcessor& p) { juce::MemoryBlock mb; p.getStateInformation (mb); return juce::AudioProcessor::getXmlFromBinary (mb.getData(), (int) mb.getSize()); };
         auto restoreXml = [] (WildbandProcessor& p, const juce::XmlElement& x) { juce::MemoryBlock mb; juce::AudioProcessor::copyXmlToBinary (x, mb); p.setStateInformation (mb.getData(), (int) mb.getSize()); };
         const int kMaster = findPort ("master.audio_in");
-        Graph cabled = Graph::defaultPatch(), off = Graph::defaultPatch();
-        const bool made = cabled.connect (kReverbAudioOut, kMaster) == ConnectError::None && off.setNormal (kMaster, false);
+        Legacy cabled { legacyDefault() }, off { legacyDefault() };      // A51: the shell's older patch, its gestures a mask
+        off.normalsOff = maskBit (kMaster - kFirstInput);
+        const bool made = cabled.cables.connect (kReverbAudioOut, kMaster) == ConnectError::None && hadNormal (kMaster);
         int back = 0;
         juce::String saved;
         for (const auto* g : { &cabled, &off })
@@ -847,7 +848,7 @@ int main()
             restoreXml (q, *x);
             pump (50);
             const bool normals = q.instrument.cables.read().normalsOff == g->normalsOff;      // A51: the engine is handed the gestures
-            back += juce::String (savePatch (q.patch(), true)) == juce::String (savePatch (*g, true)) && samePlan (q, *g) && normals;
+            back += juce::String (savePatch (q.patch(), true)) == juce::String (savePatch (g->cables, true)) && samePlan (q, *g) && normals;
             saved += (saved.isEmpty() ? "" : " / ") + x->getStringAttribute ("patch");
         }
         check (made && back == 2 && saved.contains ("space.reverb_out|master.audio_in") && saved.contains ("off|master.audio_in"),
@@ -864,19 +865,19 @@ int main()
         {
             const auto d = loadDemoPatch (WILDBAND_FIXTURES "/patches", n);
             WildbandProcessor p, q;
-            p.setPatch (d.graph);
+            p.setPatch (d.legacy);
             for (int i = 0; i < kNumMixerParams; ++i) p.mixerParameter (i).setValueNotifyingHost (d.mx[(size_t) i]);
-            p.setLoopVoice (d.loopVoice != 0);
+            p.setLoopVoice (d.legacy.loopVoice != 0);
             p.setKorupt (d.korupt != 0);
-            p.setKoruptVoice (d.koruptVoice != 0);
+            p.setKoruptVoice (d.legacy.koruptVoice != 0);
             pump (50);
             juce::MemoryBlock a, b;
             p.getStateInformation (a);
             q.setStateInformation (a.getData(), (int) a.getSize());
             pump (50);
             q.getStateInformation (b);
-            bool same = d.ok && a == b && juce::String (savePatch (q.patch(), true)) == juce::String (savePatch (d.graph, true)) && samePlan (q, d.graph) && q.instrument.loopVoice.load() == d.loopVoice
-                        && q.instrument.koruptOn.load() == d.korupt && q.instrument.koruptVoice.load() == d.koruptVoice;
+            bool same = d.ok && a == b && juce::String (savePatch (q.patch(), true)) == juce::String (savePatch (d.legacy.cables, true)) && samePlan (q, { d.legacy.cables, d.legacy.normalsOff }) && q.instrument.loopVoice.load() == d.legacy.loopVoice
+                        && q.instrument.koruptOn.load() == d.korupt && q.instrument.koruptVoice.load() == d.legacy.koruptVoice;
             for (int i = 0; i < kNumMixerParams; ++i) same = same && juce::exactlyEqual (q.instrument.mixer[(size_t) i].load(), d.mx[(size_t) i]) && juce::exactlyEqual (q.mixerParameter (i).getValue(), d.mx[(size_t) i]);
             exact += same;
             if (! same) which << " " << d.name;

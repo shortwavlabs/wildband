@@ -165,13 +165,15 @@ Stereo engineRender (const Buf& x, const std::vector<EnvFrame>* world, Mode mode
     Controls c;
     for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
     c.p[kMix] = 1.0f; c.p[kLevel] = 0.7071f; c.p[kCouple] = 0.8f; c.p[kFeedback] = 0.62f;      // the voice alone, at unity level
-    c.mode = mode; c.model = model; c.dissolve = dissolve; c.stereo = stereo;
+    c.mode = mode; c.model = model; c.stereo = stereo;
     if (driftFrom >= 0.0f) { c.p[kShape] = 0.8f; c.p[kDrift] = driftFrom; c.p[kCouple] = 0.0f; }      // the modal centre (R6): the silent place is widest with SHAPE high
     Graph g;
     g.connect (kRadioAudioOut, kResAudioIn);
     g.connect (kRoomLevelOut, kResFeedbackIn);
     g.connect (kRoomActivityOut, kResExciteIn);
-    c.plan = RoutingPlan::fromGraph (g);
+    Legacy L { g };      // A51: the old voice's normals and DISSOLVE's place, as cables (Migrate.h)
+    L.dissolve = dissolve;
+    apply (migrate (L), c);
     Stereo out { Buf (N), Buf (N) };
     const Buf local (64, 0.0f);
     for (size_t at = 0; at + 64 <= N; at += 64)
@@ -211,7 +213,7 @@ Stereo modulatedResonator (const Buf& x, int source)
     g.connect (kRadioAudioOut, kResAudioIn);
     g.connect (kRoomLevelOut, kResPitchIn);
     g.connect (kRoomLevelOut, kResDampIn);
-    c.plan = RoutingPlan::fromGraph (g);
+    apply (migrate (Legacy { g }), c);      // A51: the old voice's normals, as cables (Migrate.h)
     shortwav::drift::DriftCoreProcessor drift;
     shortwav::drift::Controls dc;
     Stereo out { Buf (N), Buf (N) };
@@ -379,7 +381,8 @@ Stereo instrument (const Buf& x, Mode mode, bool original)
     Controls c;
     for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
     c.mode = mode;
-    c.strum = Controls::kPlayedStrum; c.stereo = Controls::kPlayedStereo; c.strikeResponse = Controls::kPlayedStrikeResponse; c.dissolve = Controls::kPlayedDissolve;
+    c.strum = Controls::kPlayedStrum; c.stereo = Controls::kPlayedStereo; c.strikeResponse = Controls::kPlayedStrikeResponse;
+    apply (wildbandPatch(), c);      // A51: the default patch, DISSOLVE half and half, migrated
     c.korupt = 1; c.koruptOriginal = original;
     Stereo out { Buf (x.size()), Buf (x.size()) };
     const Buf silent (256, 0.0f);
@@ -624,7 +627,8 @@ Stereo stagePlay (const Buf& x, const korupt::Params& kp, bool vintage, Mode mod
     Controls c;
     for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
     c.p[kMix] = mix; c.p[kLevel] = level;
-    c.mode = mode; c.model = model; c.dissolve = dissolve; c.space = room ? 1 : 0;
+    c.mode = mode; c.model = model;
+    apply (legacyInstrument (dissolve, room ? 1 : 0), c);      // A51: the default patch with DISSOLVE and ROOM as set, migrated
     c.strum = Controls::kPlayedStrum; c.stereo = Controls::kPlayedStereo; c.strikeResponse = Controls::kPlayedStrikeResponse;
     c.korupt = koruptOn ? 1 : 0; c.koruptOriginal = vintage;
     c.kp = { kp.level, kp.squareMix, kp.oscillatorMix, kp.subharmonicMix, kp.rate };
@@ -899,7 +903,7 @@ int koruptSubAb (const std::string& dir, const std::string& scratch, const std::
 // playing from 1.5 s; 12 s, measured from 2 s. Each version as played (LUFS, peak, DC, the share below 40 Hz, the crest
 // factor), and its wires; then the three matched by loudness as korupt-ab.
 constexpr double kDcCorner = 5.0;
-struct GainCase { std::string name, what; Graph g; std::array<float, kNumMixerParams> mx; int loopVoice; bool loopAt1 = false; };      // loopAt1: LOOP's knobs at 1 (RT-16's DC)
+struct GainCase { std::string name, what; Legacy g; std::array<float, kNumMixerParams> mx; int loopVoice; bool loopAt1 = false; };      // loopAt1: LOOP's knobs at 1 (RT-16's DC)
 struct Routed { Stereo out; double wireRms[kFirstCvOut] = {}, wirePeak[kFirstCvOut] = {}, wireDc[kFirstCvOut] = {}; };
 Routed routedRender (const GainCase& k, const Buf& radio, int version)
 {
@@ -925,8 +929,12 @@ Routed routedRender (const GainCase& k, const Buf& radio, int version)
         };
     Controls c;
     for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
-    c.plan = RoutingPlan::fromGraph (k.g); c.mx = k.mx; c.loopVoice = k.loopVoice;
-    c.korupt = 1; c.space = 1;
+    Legacy L = k.g;      // A51: the older patch, ROOM on, migrated (Migrate.h)
+    L.loopVoice = k.loopVoice;
+    L.space = 1;
+    apply (migrate (L), c);
+    c.mx = k.mx;
+    c.korupt = 1;
     if (k.loopAt1) for (auto& v : c.lp) v = 1.0f;
     Routed res { { Buf (N), Buf (N) } };
     const size_t from = (size_t) (2.0 * fs);
@@ -959,19 +967,19 @@ int routingGain (const std::string& dir, const Buf& radio)
     if (! meterCheck (report)) { std::printf ("the meter fails its own check: nothing rendered\n"); return 1; }
     const auto patch = [] (int n) {
         const auto d = loadDemoPatch (WILDBAND_FIXTURES "/patches", n);
-        return GainCase { d.name, d.values.count ("cables") ? d.values.at ("cables") : "", d.graph, d.mx, d.loopVoice };
+        return GainCase { d.name, d.values.count ("cables") ? d.values.at ("cables") : "", d.legacy, d.mx, d.legacy.loopVoice };
     };
     std::vector<GainCase> cases = { patch (3), patch (4), patch (7), patch (8), patch (1) };
     {
-        GainCase sub { "sub-direct", "korupt.subharmonic_out|mixer.in_2 (channel 1 muted)", Graph::defaultPatch(), mixerDefaults(), 1 };
-        sub.g.connect (kKoruptSubharmonicOut, kMixerIn2);
+        GainCase sub { "sub-direct", "korupt.subharmonic_out|mixer.in_2 (channel 1 muted)", Legacy { legacyDefault() }, mixerDefaults(), 1 };
+        sub.g.cables.connect (kKoruptSubharmonicOut, kMixerIn2);
         sub.mx[(size_t) kMixMute1] = 1.0f;
         cases.push_back (sub);
         GainCase loud = patch (1);      // RT-16 found LOOP's output mostly DC at its knobs at 1
         loud.name = "DP-1-loop-at-1"; loud.what += " (LOOP's knobs at 1)"; loud.loopAt1 = true;
         cases.push_back (loud);
     }
-    for (const auto& k : cases) if (k.g.size() <= Graph::defaultPatch().size()) { std::printf ("%s: not loaded\n", k.name.c_str()); return 1; }
+    for (const auto& k : cases) if (k.g.cables.size() <= legacyDefault().size()) { std::printf ("%s: not loaded\n", k.name.c_str()); return 1; }
     const char* names[3] = { "A-untrimmed", "B-trimmed", "C-trimmed-dc5" };
     const int wires[] = { kKoruptMixedOut, kKoruptSquareOut, kKoruptOscillatorOut, kKoruptSubharmonicOut, kLoopAudioOut };
     std::string table = "## At the master, as played\n\n| patch | version | LUFS | peak dBFS | dB below the ceiling | DC L / R | below 40 Hz, dB of the whole | crest dB |\n|---|---|---|---|---|---|---|---|\n";

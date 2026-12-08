@@ -237,7 +237,7 @@ static void standaloneReceive (const juce::File& path, const juce::File& fixture
         listener.clear();
         auto m = open (settings ({}));
         auto& i = m->instrument;
-        i.plans.publish (RoutingPlan::fromGraph ([] { Graph g = Graph::defaultPatch(); g.disconnect (kRadioAudioOut, kResAudioIn); g.connect (kLocalAudioOut, kResAudioIn); return g; }()));
+        i.cables.publish ({ [] { Graph g = legacyDefault(); g.disconnect (kRadioAudioOut, kResAudioIn); g.connect (kLocalAudioOut, kResAudioIn); return g; }() });
         i.params[kLevel] = 0.7f;
         i.spaceOn = 1;
         std::vector<float> l (256), r (256);
@@ -327,111 +327,16 @@ int main (int argc, char** argv)
         }
         path.deleteFile();
     }
-    // UI-09 without a window (docs/p2/ROUTING.md, section 12.3; development evidence before the hands-off run): the standalone's
-    // patch field's own mouse handlers, called as a window would call them - a double-click on IN 1, twice; the dashed normal
-    // dragged from IN 1 to IN 2; another dragged off DELAY's input and dropped back on it - and KORUPT's buttons as a click
-    // leaves them; the standalone's plan following. wildband_editor_check delivers real events through a window (UI-09 proper).
-    {
-        path.replaceWithText ("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\n<PROPERTIES/>\n");
-        MainComponent m ({}, true, -1, {});
-        m.stopTimer();
-        m.instrument.radio.resume ({});
-        auto& bay = m.patch;
-        auto& field = static_cast<juce::Component&> (bay);
-        const auto source = juce::Desktop::getInstance().getMainMouseSource();
-        const auto now = juce::Time::getCurrentTime();
-        const auto event = [&] (juce::Point<float> at, juce::Point<float> down, int clicks, bool dragged)
-        { return juce::MouseEvent (source, at, juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier), 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &bay, &bay, now, down, now, clicks, dragged); };
-        const auto planned = [&]
-        {
-            const auto want = RoutingPlan::fromGraph (bay.graph), got = m.instrument.plans.read();
-            for (int i = 0; i < kNumInputs; ++i) if (std::memcmp (got.source[i], want.source[i], sizeof (want.source[i])) != 0 || ! juce::exactlyEqual (got.depth[i], want.depth[i])) return false;
-            return true;
-        };
-        const auto twice = [&] (juce::Point<float> at)
-        {
-            field.mouseDown (event (at, at, 1, false));
-            field.mouseUp (event (at, at, 1, false));
-            field.mouseDown (event (at, at, 2, false));
-            field.mouseDoubleClick (event (at, at, 2, false));
-            field.mouseUp (event (at, at, 2, false));
-        };
-        const auto stroke = [&] (juce::Point<float> a, juce::Point<float> b)
-        {
-            field.mouseDown (event (a, a, 1, false));
-            for (int i = 1; i <= 12; ++i) field.mouseDrag (event (a + (b - a) * ((float) i / 12.0f), a, 1, true));
-            field.mouseUp (event (b, a, 1, true));
-        };
-        const auto in1 = bay.socket (kMixerIn1), in2 = bay.socket (kMixerIn2), delay = bay.socket (kDelayAudioIn);
-        const bool before = bay.graph.normalConnected (kMixerIn1) && planned();
-        twice (in1);
-        const bool off = ! bay.graph.normalConnected (kMixerIn1) && bay.graph.normalConnected (kDelayAudioIn) && planned();
-        twice (in1);
-        const bool back = bay.graph.normalConnected (kMixerIn1) && planned();
-        check (before && off && back, "UI-09 (development, no window) a double-click on IN 1 disconnects its normal, another connects it again; the standalone's plan follows ("
-                                          + juce::String ((int) before) + juce::String ((int) off) + juce::String ((int) back) + ")");
-        stroke (in1, in2);
-        const bool moved = ! bay.graph.normalConnected (kMixerIn1) && bay.graph.cableInto (kMixerIn2) == kResAudioOut && bay.graph.cableInto (kMixerIn1) < 0 && planned();
-        check (moved, "UI-09 (development, no window) the dashed normal dragged from IN 1 to IN 2: VOICE OUT cabled into IN 2, channel 1's normal disconnected, the plan following ("
-                          + juce::String (savePatch (bay.graph, true)) + ")");
-        stroke (delay, delay + juce::Point<float> (40.0f, 30.0f));
-        const bool lifted = ! bay.graph.normalConnected (kDelayAudioIn) && planned();
-        field.mouseDown (event (delay, delay, 1, false));      // a crossed normal is not picked up: a drag from it starts nothing
-        field.mouseUp (event (delay, delay, 1, false));
-        stroke (bay.socket (kFilterAudioOut), delay);
-        const bool cabled = bay.graph.cableInto (kDelayAudioIn) == kFilterAudioOut && ! bay.graph.normalConnected (kDelayAudioIn) && planned();
-        check (lifted && cabled, "UI-09 (development, no window) DELAY's dashed normal dropped in space: disconnected and crossed; then FILTER cabled into DELAY by hand, the normal still disconnected ("
-                                     + juce::String ((int) lifted) + juce::String ((int) cabled) + ")");
-        const bool wasIn = m.instrument.koruptVoice.load() != 0, wasOn = m.instrument.koruptOn.load() == 1;
-        m.korupt.inVoice.setToggleState (! m.korupt.inVoice.getToggleState(), juce::dontSendNotification);      // what a click on a toggling button does, then its onClick
-        if (m.korupt.inVoice.onClick) m.korupt.inVoice.onClick();
-        m.korupt.on.setToggleState (! m.korupt.on.getToggleState(), juce::dontSendNotification);
-        if (m.korupt.on.onClick) m.korupt.on.onClick();
-        check ((m.instrument.koruptVoice.load() != 0) == ! wasIn && (m.instrument.koruptOn.load() == 1) == ! wasOn,
-               "UI-09 (development, no window) KORUPT's IN VOICE and switch, as a click leaves them, move the standalone's instrument");
-        // UI-10 without a window (docs/p2/ROUTING.md, section 13.3, A45; development evidence before the hands-off run), on
-        // the same field: MASTER's socket on the field and named, its normal dashed from MIX; a double-click on it, twice; a
-        // stroke from REVERB OUT into it; the standalone's plan following. By its ID, so that it compiles before the port exists
-        {
-            const int kMaster = findPort ("master.audio_in");
-            const bool port = kMaster >= 0;
-            const bool named = port && std::string (moduleNames[ports[kMaster].module]) == "MASTER" && std::string (ports[kMaster].label) == "IN"
-                            && bay.socketAt (bay.socket (kMaster)) == kMaster && field.getLocalBounds().toFloat().contains (bay.socket (kMaster));
-            const bool dashed = port && normalled (kMaster) && bay.normalSocket (kMaster) == kMixerMixOut && bay.graph.normalConnected (kMaster) && bay.graph.cableInto (kMaster) < 0;
-            check (named && dashed, "UI-10 (development, no window) MASTER's socket on the field, named MASTER and IN, its normal dashed from MIX ("
-                                        + juce::String ((int) named) + juce::String ((int) dashed) + ")");
-            const auto shot = [&] (const char* name)      // WILDBAND_SHOTS=FOLDER: the field as drawn, for a look (development)
-            {
-                if (const char* d = std::getenv ("WILDBAND_SHOTS"))
-                {
-                    juce::FileOutputStream o { juce::File (juce::String (d)).getChildFile (name) };
-                    o.setPosition (0); o.truncate();
-                    juce::PNGImageFormat().writeImageToStream (field.createComponentSnapshot (field.getLocalBounds(), true, 2.0f), o);
-                }
-            };
-            shot ("ui10-normal.png");
-            bool off = false, back = false, cabled = false;
-            if (port)
-            {
-                twice (bay.socket (kMaster));
-                off = ! bay.graph.normalConnected (kMaster) && planned();
-                twice (bay.socket (kMaster));
-                back = bay.graph.normalConnected (kMaster) && planned();
-                stroke (bay.socket (kReverbAudioOut), bay.socket (kMaster));
-                cabled = bay.graph.cableInto (kMaster) == kReverbAudioOut && planned();
-                shot ("ui10-cabled.png");
-            }
-            check (off && back && cabled, "UI-10 (development, no window) a double-click on MASTER IN disconnects its normal, another connects it again; a stroke from REVERB OUT cables it in; the standalone's plan follows ("
-                                              + juce::String ((int) off) + juce::String ((int) back) + juce::String ((int) cabled) + ")");
-        }
-    }
+    // UI-09 and UI-10 without a window (development aids): withdrawn with the dashed normals (docs/p2/ROUTING.md, section
+    // 16.2, A51). Their last passes by mouse are in docs/p2/evidence/master-in-gui.txt; their gestures for cables pass to UI-11.
 
     // RT-24j (docs/p2/ROUTING.md, section 13.3, A45): a cable into MASTER IN and, apart, its normal disconnected, in the
     // standalone's settings, opened again the same
     {
         const int kMaster = findPort ("master.audio_in");
-        Graph cabled = Graph::defaultPatch(), off = Graph::defaultPatch();
-        const bool made = cabled.connect (kReverbAudioOut, kMaster) == ConnectError::None && off.setNormal (kMaster, false);
+        Legacy cabled { legacyDefault() }, off { legacyDefault() };      // A51: the standalone's older patch, its gestures a mask
+        off.normalsOff = maskBit (kMaster - kFirstInput);
+        const bool made = cabled.cables.connect (kReverbAudioOut, kMaster) == ConnectError::None && hadNormal (kMaster);
         int same = 0;
         juce::String saved;
         for (const auto* g : { &cabled, &off })
@@ -441,7 +346,8 @@ int main (int argc, char** argv)
                 MainComponent m ({}, true, -1, {});
                 m.stopTimer();
                 m.instrument.radio.resume ({});
-                m.patch.graph = *g;
+                m.patch.graph = g->cables;
+                m.patch.normalsOff = g->normalsOff;
                 m.patch.onChange();
                 m.settingsDirty = true;
                 const_cast<bool&> (m.transient) = false;
@@ -474,12 +380,13 @@ int main (int argc, char** argv)
                 MainComponent m ({}, true, -1, {});
                 m.stopTimer();
                 m.instrument.radio.resume ({});
-                m.patch.graph = d.graph;
+                m.patch.graph = d.legacy.cables;
+                m.patch.normalsOff = d.legacy.normalsOff;
                 m.patch.onChange();
                 for (int i = 0; i < kNumMixerParams; ++i) m.instrument.mixer[(size_t) i] = d.mx[(size_t) i];
-                m.instrument.loopVoice = d.loopVoice;
+                m.instrument.loopVoice = d.legacy.loopVoice;
                 m.instrument.koruptOn = d.korupt;
-                m.instrument.koruptVoice = d.koruptVoice;
+                m.instrument.koruptVoice = d.legacy.koruptVoice;
                 m.settingsDirty = true;
                 const_cast<bool&> (m.transient) = false;
                 m.saveSettings();
@@ -492,8 +399,8 @@ int main (int argc, char** argv)
                 m.stopTimer();
                 m.instrument.radio.resume ({});
                 same = same && m.instrument.cables.read() == Legacy { d.legacy.cables, d.legacy.normalsOff };      // A51: what the engine is handed
-                same = same && juce::String (savePatch (m.patch.graph, true)) == juce::String (savePatch (d.graph, true)) && m.instrument.loopVoice.load() == d.loopVoice && m.loop.inVoice.getToggleState() == (d.loopVoice != 0)
-                            && m.instrument.koruptOn.load() == d.korupt && m.instrument.koruptVoice.load() == d.koruptVoice && m.korupt.inVoice.getToggleState() == (d.koruptVoice != 0);
+                same = same && juce::String (savePatch (m.patch.graph, true)) == juce::String (savePatch (d.legacy.cables, true)) && m.instrument.loopVoice.load() == d.legacy.loopVoice && m.loop.inVoice.getToggleState() == (d.legacy.loopVoice != 0)
+                            && m.instrument.koruptOn.load() == d.korupt && m.instrument.koruptVoice.load() == d.legacy.koruptVoice && m.korupt.inVoice.getToggleState() == (d.legacy.koruptVoice != 0);
                 for (int i = 0; i < kNumMixerParams; ++i) same = same && juce::exactlyEqual (m.instrument.mixer[(size_t) i].load(), d.mx[(size_t) i]);
                 for (int ch = 0; ch < kNumChannels; ++ch) same = same && m.mixer.mutes[(size_t) ch].getToggleState() == (d.mx[(size_t) (kMixMute1 + ch)] >= 0.5f);
                 m.settingsDirty = true;
@@ -579,7 +486,7 @@ int main (int argc, char** argv)
             seen << "IN VOICE " << m.instrument.loopVoice.load() << (m.loop.inVoice.getToggleState() ? " (shown on)" : " (shown off)") << ", TONE " << juce::String (m.instrument.params[kTone].load(), 4)
                  << ", LEVEL 2 " << juce::String (m.instrument.mixer[kMixLevel2].load(), 3) << ", MUTE 1 " << juce::String (m.instrument.mixer[kMixMute1].load(), 1)
                  << (juce::String (savePatch (m.patch.graph, true)) == patched ? ", the patch as saved" : ", another patch")
-                 << (patched == juce::String (savePatch (Graph::defaultPatch(), true)) ? " (the default patch)" : " (not the default patch)");
+                 << (patched == juce::String (savePatch (legacyDefault(), true)) ? " (the default patch)" : " (not the default patch)");
             const auto resaved = save (m);
             same = strip (resaved, again) == old && again == 2 + 2 * kNumMixerParams;
             auto rx = juce::XmlDocument::parse (resaved);
@@ -669,7 +576,7 @@ int main (int argc, char** argv)
                 auto& instrument = m.instrument;
                 instrument.prepareForHost (48000.0, 256);
                 instrument.params[kLevel] = 0.5f; instrument.params[kCouple] = 0.8f;
-                instrument.plans.publish (RoutingPlan::fromGraph (Graph::defaultPatch()));
+                instrument.cables.publish ({ legacyDefault() });
                 Engine engine, held;
                 engine.prepare (48000.0); held.prepare (48000.0);
                 TestSource source, local;
@@ -677,7 +584,8 @@ int main (int argc, char** argv)
                 Controls c;
                 for (int q = 0; q < kNumParams; ++q) c.p[q] = instrument.params[(size_t) q].load();
                 c.detune = dial (c.p[kTune], kNumStations).offCentre;
-                c.model = k.model; c.dissolve = k.dissolve; c.decay = k.decay; c.drift = k.drift;
+                c.model = k.model; c.decay = k.decay; c.drift = k.drift;
+                apply (legacyInstrument (k.dissolve), c);      // A51: the default patch with DISSOLVE at its place, as the standalone migrates it
                 c.stereo = Controls::kPlayedStereo; c.strum = Controls::kPlayedStrum; c.strikeResponse = Controls::kPlayedStrikeResponse;
                 auto other = c;
                 other.strikeResponse = 0;

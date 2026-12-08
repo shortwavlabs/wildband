@@ -367,7 +367,7 @@ juce::String held (int h) { return h < 0 ? "no hold to observe on this build" : 
 /** LOCAL into the resonator's IN, the rest of the default patch as it is, or without any radio cable. */
 Graph localIntoIn (bool radioCables = true)
 {
-    Graph g = Graph::defaultPatch();
+    Graph g = legacyDefault();
     g.disconnect (kRadioAudioOut, kResAudioIn);
     g.connect (kLocalAudioOut, kResAudioIn);
     if (! radioCables) { g.disconnect (kRadioActivityOut, kResExciteIn); g.disconnect (kRadioLevelOut, kResDampIn); g.disconnect (kRadioLevelOut, kResDriftIn); }
@@ -651,7 +651,7 @@ void standalone (const juce::String& url, const juce::String& other, bool midi)
     Host h (48000.0, 64, &instrument);
     StandaloneReceiver receiver { instrument };
     instrument.params[kFeedback] = 1.0f;
-    instrument.plans.publish (RoutingPlan::fromGraph (localIntoIn()));
+    instrument.cables.publish ({ localIntoIn() });
     auto run = [&] (double seconds)            // the helper keeps sending ROOM's values, and the window's timer runs
     {
         const double until = nowMs() + seconds * 1000.0;
@@ -675,7 +675,7 @@ void standalone (const juce::String& url, const juce::String& other, bool midi)
     check (s.silent() && idle && off && neutral, what + ": 1 s from the origin, " + s.str() + "; the receiver " + Radio::name (h.radio().state()) + ", RECEIVE " + (off ? "off" : "ON")
                                                  + "; ROOM's signals " + (neutral ? "neutral" : "NOT neutral (" + juce::String (instrument.roomLevel.load(), 3) + ")"));
     const int connects = h.radio().connects.load();
-    instrument.plans.publish (RoutingPlan::fromGraph (Graph::defaultPatch()));       // the radio into IN: a patch edit re-arms nothing
+    instrument.cables.publish ({ legacyDefault() });       // the radio into IN: a patch edit re-arms nothing
     instrument.params[kTune] = dialCentre (3, kNumStations);                         // TUNE moved to another station, and followed
     receiver.select (other);
     receiver.select (url);                                                           // then a station gesture
