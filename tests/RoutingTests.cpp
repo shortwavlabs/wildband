@@ -3901,6 +3901,22 @@ int main (int argc, char** argv)
     const bool print = argc > 1 && std::string (argv[1]) == "--print-digests";
     if (argc > 1 && std::string (argv[1]) == "--cost") { cost(); return 0; }
     if (argc > 2 && std::string (argv[1]) == "--dump-oracle") return dumpOracle (argv[2]);      // A51: RT-01's renders as samples
+    if (argc > 2 && std::string (argv[1]) == "--digests")      // A54: each .f32 file's digest, as --dump-oracle prints it (stereo interleaved, read only)
+    {
+        std::vector<std::filesystem::path> files;
+        for (const auto& f : std::filesystem::directory_iterator (argv[2])) if (f.path().extension() == ".f32") files.push_back (f.path());
+        std::sort (files.begin(), files.end());
+        for (const auto& path : files)
+        {
+            std::ifstream f (path, std::ios::binary);
+            std::vector<float> lr (std::filesystem::file_size (path) / sizeof (float));
+            f.read (reinterpret_cast<char*> (lr.data()), (std::streamsize) (lr.size() * sizeof (float)));
+            Buf l (lr.size() / 2), r (lr.size() / 2);
+            for (size_t i = 0; i < l.size(); ++i) { l[i] = lr[2 * i]; r[i] = lr[2 * i + 1]; }
+            std::printf ("%s %016llx %zu\n", path.filename().string().c_str(), (unsigned long long) digest (l, r), l.size());
+        }
+        return 0;
+    }
     if (argc > 2 && std::string (argv[1]) == "--gain") { gainReport (argv[2]); return 0; }      // RT-16's report (section 8)
     const bool qualify = argc > 1 && std::string (argv[1]) == "--qualify";      // A38: the held-out sets not yet run, once, at the candidate's revision
     const bool spent = argc > 1 && std::string (argv[1]) == "--spent";      // A34: the held-out sets already run (RT-07's, A30; RT-08's second, A29), as development evidence
