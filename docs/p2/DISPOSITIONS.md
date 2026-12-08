@@ -159,8 +159,8 @@ Each group gives the criterion, the original requirement, the measured failure, 
 - **Measured failure:** D7 classes rt01-5, rt01-6 and rt01-10 as changes in sound at the three rates. Over time (A56 evidence §6):
   - **rt01-5** (the swap to LOCAL and back): exact until the swap at 2.0 s; −1 to −3 dB at each switch, then decaying.
   - **rt01-6** (the same, ROOM and KORUPT on): rounding until 2.0 s, then persistent; after the swap back the new render is louder.
-  - **rt01-10** (DISSOLVE's places, the mode, KORUPT and ROOM switched): rounding until the first move at 0.6 s, then following the moves.
-- **Cause:** MEASURED, section 3: rt01-5 and rt01-10, RD10's transition replacing A2's crossfade (cause B); rt01-6, KORUPT's state following that transition (cause C). Not RT-24f's fix: the renders are the same before and after it.
+  - **rt01-10** (DISSOLVE's places, the mode, KORUPT and ROOM switched): rounding until the first move at 0.6 s, then differences that persist between moves (−4 to −20 dB re signal from 1.3 to 3.4 s), not decaying.
+- **Cause:** MEASURED, section 3: rt01-5, RD10's transition replacing A2's crossfade (cause B); rt01-6 and rt01-10, a state that follows that transition (cause C). Not RT-24f's fix: the renders are the same before and after it. *(Corrected after `4fd7a5a`, which put rt01-10 under (B) and called it decaying: see section 3.)*
 - **Class:** intentional architectural change.
 - **Action:** the listening pack, then the owner's judgment; a re-baseline only after it.
 - **Owner:** musical acceptance, then R3.
@@ -184,6 +184,7 @@ Each group gives the criterion, the original requirement, the measured failure, 
 - **The remainder, measured after the fix (`--resume`, [A56-renders.txt](evidence/A56-renders.txt) §2):** the master's step is 1.34 × (1.54 × before). It is the resonator's onset from rest: the resonator 1.34 ×, RINGS' paths 2.83 × (11.51 × before). Every one is below its own cold start in the same patch (1.87 × and 4.06 ×). D3 makes the resonator start from rest whenever it is heard again, and a struck resonator overshoots.
 - **Class of the remainder:** intentional architectural change (D3).
 - **Action, the options:** (a) restate RT-24 (f) for a swap that leaves processors unheard: RT-08's bounds for the outputs heard throughout, and for a processor heard again, a step at most its cold start's; (b) keep unheard processors running during a swap, which reverses D3 and RT-33's silence; (c) fade a restarted processor's output, which changes its onset, a DSP change the owner has excluded. Recommended: (a).
+- **A caveat on (a):** a cold start's step depends on the phase at which its input begins (the test's sine starts at phase zero). The bound is therefore only as strong as that onset. A restatement should name the input and its onset phase, or take the cold start's largest step over several onset phases.
 - **Owner:** R3 for (a). The line stays red until then.
 
 ### G9. RT-38 (lines 43 and 44)
@@ -208,11 +209,13 @@ Each group gives the criterion, the original requirement, the measured failure, 
 
 A54's 90 renders against A51's samples gave 45 exact, 24 rounding-level and 21 changes in sound (A54-old-to-new.txt). **Re-rendered at `4a538da`, after RT-24f's fix: the same 90 renders, bit for bit** (`d7_measures.py compare a54-old-to-new a56-old-to-new`: 90 exact). So the fix changes none of them, and the classes stand. The 21 fall into three causes:
 
+**A correction to `4fd7a5a`.** That commit put rt01-10 under (B), "then decaying", and labelled it MEASURED. Its profile does not decay between moves from 1.3 to 3.4 s, so (B)'s mechanism did not explain it. Two discriminators were run since ([A56-renders.txt](evidence/A56-renders.txt) §13), and rt01-10 now stands under (C), with what is not identified stated. The class and the counts do not change. Cause (A) is now measured for all four patches (§11 there: A31's trim put back on the test's side brings all 12 renders to rounding level).
+
 | Cause | Renders (× 3 rates) | Label | Confirmed by | Class |
 |---|---|---|---|---|
-| **(A) Q5: KORUPT's MIXED leaves untrimmed** | DP-3, DP-7, DP-8 (MIXED to the mixer or to ROOM); DP-4 (MIXED into RINGS): 12 | MEASURED | The compensated fixtures (Q5): DP-3 and DP-8 come to rounding level, −131 and −137 dB | intentional architectural change (Q5, approved) |
-| **(B) RD10's transition replaces A2's crossfade** | rt01-5 (the swap to LOCAL and back), rt01-10 (DISSOLVE's places, the mode, KORUPT and ROOM switched): 6 | MEASURED (profiles: exact or rounding until the first change, differences at each change, then decaying) | §16.2 predicted it: A2's crossfade went with VOICE IN | intentional architectural change |
-| **(C) KORUPT's state after a transition** | rt01-6 (the swap, ROOM and KORUPT on): 3 | MEASURED | `--sensitivity`: in this engine alone, the swap one block later leaves the render after the swap back anti-correlated (−0.58 to −0.91) at the same RMS (within 0.2 dB), with KORUPT on; with KORUPT off, ROOM on or off, the two converge exactly (1.000) | intentional architectural change: (B)'s different transition, and KORUPT's state follows it |
+| **(A) Q5: KORUPT's MIXED leaves untrimmed** | DP-3, DP-7, DP-8 (MIXED to the mixer or to ROOM); DP-4 (MIXED into RINGS): 12 | MEASURED | `--dump-trimmed`, A31's trim put back on the test's side: all 12 rounding-level (−109 to −152 dB re signal). The compensated fixtures (Q5): DP-3 and DP-8 come to rounding level, −131 and −137 dB | intentional architectural change (Q5, approved) |
+| **(B) RD10's transition replaces A2's crossfade** | rt01-5 (the swap to LOCAL and back): 3 | MEASURED (profile: exact until the swap, differences at each switch, then decaying) | §16.2 predicted it: A2's crossfade went with VOICE IN | intentional architectural change |
+| **(C) A state that follows the transition** | rt01-6 (the swap, ROOM and KORUPT on), rt01-10 (DISSOLVE's places, the mode, KORUPT and ROOM switched): 6 | MEASURED | rt01-6, `--sensitivity`: in this engine alone, the swap one block later leaves the render after the swap back anti-correlated (−0.58 to −0.91) at the same RMS (within 0.2 dB), with KORUPT on; with KORUPT off, ROOM on or off, the two converge exactly (1.000). rt01-10 ([A56-renders.txt](evidence/A56-renders.txt) §13): each DISSOLVE place alone is exact or rounding-level (D7's dissolve-1 to -4); `--moved`, each move 8 ms later in this engine alone, gives differences of the same size and persistence between moves; `--kept`, VOICE BLEND's chain and DISSOLVE A heard throughout, is bit-identical, so D3's restart is not it | intentional architectural change: (B)'s different transition, and a processor's state follows it. Identified for rt01-6 (KORUPT); **not identified for rt01-10 while KORUPT is off** (2.0 to 3.4 s) |
 
 **A correction.** The summary of A56's measurements described rt01-6 as "the new render louder" after the swap back, from D7's least-squares gain. That was wrong. Per 0.5 s, the two renders' RMS agree within 0.2 dB, and their third-octave spectra agree within about 1 dB where the energy is. They are anti-correlated (−0.54 over 4 to 6 s). The least-squares gain misleads on uncorrelated signals. The listening pack matches by RMS for this reason.
 
@@ -236,7 +239,7 @@ As registered, no other compensation is attempted for DP-4 and DP-7. They differ
 | DP-7 | −28.0 / −17.6 | −11.2 / −3.7 | −28.4 / −19.6 |
 | DP-8 | −18.8 / −5.3 | −8.1 / −2.5 | −18.8 / −5.3 |
 
-**The normalled voice staging** (KORUPT in "WILDBAND"'s voice, RT-01's "LOOP, KORUPT on"): −15.4 / −7.6, A51 and now alike (rounding-level). KORUPT's place in the voice was untrimmed then and is now.
+**The normalled voice staging** (KORUPT in "WILDBAND"'s voice, RT-01's "LOOP, KORUPT on"): −15.4 / −7.6, A51 and now alike (rounding-level). KORUPT's place in the voice was untrimmed then and is now. **A deviation from D2's plan:** the plan listed this staging for each of the four patches; it is one render (rt01-2), shared, since a DP patch is a set of cables and has no normalled-voice form of its own.
 
 **D4, LEVEL's wait** (`--d4`; no engine change). "WILDBAND" with LEVEL stepped at 1 and 2 s and ramped from 2.5 to 3.5 s. Without the wait, the master would differ by:
 
@@ -246,7 +249,7 @@ As registered, no other compensation is attempted for DP-4 and DP-7. They differ
 | 48 kHz | 24 | −40.3 dBFS | −51.0 dB |
 | 96 kHz | 208 | −32.8 dBFS | −44.6 dB |
 
-This is the evidence D4 asks for. The contract is unchanged (EXPLICIT-PATCHING.md, row 12); the decision is the owner's.
+A control, the reconstruction without the shift against the master itself, is −139 to −144 dB at every rate ([A56-renders.txt](evidence/A56-renders.txt) §12), so these differences are the wait alone. This is the evidence D4 asks for. The contract is unchanged (EXPLICIT-PATCHING.md, row 12); the decision is the owner's.
 
 **RD12's clamp (G4), what it does to the sound:** the same renders clamped (as built) and unclamped (as the voice's internal paths were) are in the listening pack, group 2.
 
