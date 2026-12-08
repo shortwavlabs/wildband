@@ -37,7 +37,7 @@ juce::String statusLogPath; // --log=FILE (test aid): one status line every 5 s
  #define WILDBAND_PROFILE "integration"
 #endif
 juce::String settingsProfile = WILDBAND_PROFILE;
-constexpr int kDefaultHeight = 1098, kMinHeight = 1058;     // of the window's content (LOOP's editor: LE-D1; the mixer, 84 more)
+constexpr int kDefaultHeight = 1126, kMinHeight = 1086;     // of the window's content (LOOP's editor: LE-D1; the mixer, 84 more; UI-12's row, 28)
 bool navTest = false;       // --nav-test (test aid): NEXT at 12 s, five quick NEXTs at 22 s, PREVIOUS at 32 s
 bool switchTest = false;    // --switch-test (test aid): move the output to the built-in speakers and back while playing
 
@@ -102,11 +102,18 @@ public:
             modes[(size_t) m].setColour (juce::TextButton::buttonOnColourId, kOrange);
             modes[(size_t) m].setColour (juce::TextButton::textColourOnId, kBack);
             modes[(size_t) m].onClick = [this, m] { if (modes[(size_t) m].getToggleState()) instrument.mode = m; };
+            modes[(size_t) m].setComponentID (kVoiceModeIDs[m]);
+            modes[(size_t) m].setTooltip (kVoiceModeTips[m]);
             addAndMakeVisible (modes[(size_t) m]);
         }
         modes[0].setToggleState (true, juce::dontSendNotification);
-        modes[1].setTooltip ("The source alone, for comparison");
-        modes[2].setTooltip ("An ordinary resonant filter and feedback delay on the same knobs, for comparison");
+        voiceMode.setComponentID ("voiceMode");
+        voiceMode.setText ("VOICE MODE", juce::dontSendNotification);
+        voiceMode.setFont (juce::FontOptions (11.0f, juce::Font::bold));
+        voiceMode.setJustificationType (juce::Justification::centredRight);
+        addAndMakeVisible (voiceMode);
+        voice.edit = [this] (std::function<void (PatchState&)> change) { edit (std::move (change)); };      // UI-12 (A56)
+        addAndMakeVisible (voice);
 
         roomButton.setButtonText ("MIC (microphone)");
         // ROOM (docs/p1/ROOM.md, RM-17): the filter, delay and reverb after the voice; not the microphone above
@@ -121,6 +128,8 @@ public:
         }
         room.on.onClick = [this] { const int on = room.on.getToggleState() ? 1 : 0; edit ([on] (PatchState& s) { s.spaceOn = { on, on, on }; }); room.repaint(); };   // the patch's (step 2c, A53)
         room.clear.onClick = [this] { instrument.spaceClear.fetch_add (1); };
+        for (size_t k = 0; k < 3; ++k)      // FILTER, DELAY, REVERB, each on its own (UI-12 e)
+            room.parts[k].onClick = [this, k] { const int on = room.parts[k].getToggleState() ? 1 : 0; edit ([k, on] (PatchState& s) { s.spaceOn[k] = on; }); };
         // KORUPT (docs/p1/KORUPT.md, KR-12): the same panel as the plug-ins', bound to the instrument. ORIGINAL is never saved
         for (int i = 0; i < kNumKoruptParams; ++i)
         {
@@ -389,10 +398,14 @@ public:
 
         area.removeFromTop (8);
         auto buttons = area.removeFromTop (28);
+        voiceMode.setBounds (buttons.removeFromLeft (90));
+        buttons.removeFromLeft (6);
         for (auto& m : modes) { m.setBounds (buttons.removeFromLeft (110)); buttons.removeFromLeft (4); }
         buttons.removeFromLeft (20);
         roomButton.setBounds (buttons.removeFromLeft (165));
         learn.setBounds (buttons.removeFromLeft (115));
+        area.removeFromTop (4);
+        voice.setBounds (area.removeFromTop (24));      // UI-12's row (A56)
 
         area.removeFromTop (8);
         loop.setBounds (area.removeFromTop (LoopPanel::kHeight));      // LOOP before KORUPT, as in the signal (LD3)
@@ -689,7 +702,8 @@ private:
     void showSwitches()
     {
         const PatchState played = playedOf (heldNow());
-        if (const bool on = played.spaceOn == std::array<int, 3> { 1, 1, 1 }; room.on.getToggleState() != on) { room.on.setToggleState (on, juce::dontSendNotification); room.repaint(); }
+        room.show (played.spaceOn);
+        voice.show (played);
         dissolveA.setToggleState (played.dissolveA == 1, juce::dontSendNotification);
         dissolveB.setToggleState (played.dissolveB == 1, juce::dontSendNotification);
     }
@@ -1180,6 +1194,8 @@ private:
     LoopPanel loop;
     KoruptPanel korupt;
     RoomPanel room;
+    VoiceRow voice;      // UI-12 (A56)
+    juce::Label voiceMode;
     MixerPanel mixer;
     PatchBay patch;
     HeldPatch held { Legacy { legacyDefault() } };      // the message thread's (Migrate.h): an older form's four settings are the instrument's atomics

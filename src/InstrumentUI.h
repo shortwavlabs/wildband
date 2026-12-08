@@ -117,6 +117,7 @@ struct StationDial final : juce::Component
 struct RoomPanel final : juce::Component
 {
     juce::TextButton on, clear;
+    std::array<juce::TextButton, 3> parts;      // FILTER's, DELAY's and REVERB's own switches (UI-12, A56)
     std::array<juce::Slider, kNumSpaceParams> knobs;
     std::array<juce::Label, kNumSpaceParams> names;
 
@@ -131,6 +132,18 @@ struct RoomPanel final : juce::Component
         clear.setTooltip ("Empties ROOM's delay and reverb at once (ROOM only: PANIC silences the whole instrument)");
         addAndMakeVisible (on);
         addAndMakeVisible (clear);
+        static const char* partIDs[] = { "filterOn", "delayOn", "reverbOn" };
+        static const char* partNames[] = { "FILTER", "DELAY", "REVERB" };
+        for (size_t k = 0; k < 3; ++k)
+        {
+            parts[k].setComponentID (partIDs[k]);
+            parts[k].setButtonText (partNames[k]);
+            parts[k].setClickingTogglesState (true);
+            parts[k].setColour (juce::TextButton::buttonOnColourId, kSpace);
+            parts[k].setColour (juce::TextButton::textColourOnId, kBack);
+            parts[k].setTooltip (juce::String (partNames[k]) + " on, or bypassed, wherever it is cabled, on its own. A setting of the patch: saved with it, not automated");
+            addAndMakeVisible (parts[k]);
+        }
         for (int i = 0; i < kNumSpaceParams; ++i)
         {
             auto& k = knobs[(size_t) i];
@@ -143,6 +156,18 @@ struct RoomPanel final : juce::Component
             names[(size_t) i].setText (spaceParamNames[i], juce::dontSendNotification);
             addAndMakeVisible (names[(size_t) i]);
         }
+    }
+    /** The patch played's three switches; ROOM on when all three are, off when none is, MIXED otherwise (UI-12) */
+    void show (const std::array<int, 3>& s)
+    {
+        const bool all = s == std::array<int, 3> { 1, 1, 1 }, none = s == std::array<int, 3> { 0, 0, 0 };
+        const juce::String text = all || none ? "ROOM" : "ROOM: MIXED";
+        if (on.getToggleState() == all && on.getButtonText() == text && parts[0].getToggleState() == (s[0] == 1)
+            && parts[1].getToggleState() == (s[1] == 1) && parts[2].getToggleState() == (s[2] == 1)) return;
+        on.setToggleState (all, juce::dontSendNotification);
+        on.setButtonText (text);
+        for (size_t k = 0; k < 3; ++k) parts[k].setToggleState (s[k] == 1, juce::dontSendNotification);
+        repaint();
     }
     /** A knob's name, with its controller or the LEARN prompt under it, as the ten have. */
     void label (int i, int cc, bool waiting)
@@ -163,6 +188,10 @@ struct RoomPanel final : juce::Component
         auto side = area.removeFromLeft (84);
         on.setBounds (side.removeFromTop (side.getHeight() / 2).reduced (0, 4));
         clear.setBounds (side.reduced (0, 4));
+        area.removeFromLeft (6);
+        auto switches = area.removeFromLeft (70);
+        const int h = switches.getHeight() / 3;
+        for (auto& b : parts) b.setBounds (switches.removeFromTop (h).reduced (0, 2));
         area.removeFromLeft (8);
         const int w = area.getWidth() / kNumSpaceParams;
         for (int i = 0; i < kNumSpaceParams; ++i)
@@ -173,6 +202,81 @@ struct RoomPanel final : juce::Component
         }
     }
 };
+
+/** VOICE's settings of the patch (UI-12, A56): DISSOLVE A's and B's wet, VOICE WET's LEVEL and REFERENCE on or bypassed.
+    Development controls: each the patch's own setting, saved with it, not a host parameter. Its owner hands `edit` the change */
+struct VoiceRow final : juce::Component
+{
+    std::array<juce::Slider, 3> values;      // DISSOLVE A's wet, DISSOLVE B's wet, VOICE WET's LEVEL
+    std::array<juce::Label, 3> names;
+    juce::TextButton reference;
+    std::function<void (std::function<void (PatchState&)>)> edit;
+
+    VoiceRow()
+    {
+        static const char* ids[] = { "dissolveAWet", "dissolveBWet", "voiceLevel" };
+        static const char* texts[] = { "DISSOLVE A WET", "DISSOLVE B WET", "VOICE WET LEVEL" };
+        static const char* tips[] = { "How much of DISSOLVE A's grains its output carries, 0 to 1",
+                                      "How much of DISSOLVE B's grains its output carries, 0 to 1",
+                                      "VOICE WET's LEVEL: the gain on its ENGINE input, 0 to 4 (1 is unity)" };
+        for (size_t i = 0; i < 3; ++i)
+        {
+            auto& v = values[i];
+            v.setComponentID (ids[i]);
+            v.setSliderStyle (juce::Slider::LinearHorizontal);
+            v.setTextBoxStyle (juce::Slider::TextBoxRight, false, 40, 20);
+            v.setRange (0.0, i == 2 ? 4.0 : 1.0, 0.0);
+            v.setNumDecimalPlacesToDisplay (2);
+            v.setTooltip (juce::String (tips[i]) + ". A setting of the patch: saved with it, not automated");
+            v.onValueChange = [this, i] {
+                const float x = (float) values[i].getValue();
+                if (edit) edit ([i, x] (PatchState& s) { (i == 0 ? s.wetA : i == 1 ? s.wetB : s.voiceLevel) = x; });
+            };
+            addAndMakeVisible (v);
+            names[i].setText (texts[i], juce::dontSendNotification);
+            names[i].setFont (juce::FontOptions (11.0f, juce::Font::bold));
+            names[i].setJustificationType (juce::Justification::centredRight);
+            addAndMakeVisible (names[i]);
+        }
+        reference.setComponentID ("reference");
+        reference.setButtonText ("REFERENCE ON");
+        reference.setClickingTogglesState (true);
+        reference.setColour (juce::TextButton::buttonOnColourId, kOrange);
+        reference.setColour (juce::TextButton::textColourOnId, kBack);
+        reference.setTooltip ("The REFERENCE module on, or bypassed (its input passes), wherever it is cabled. A setting of the patch: saved with it, not automated");
+        reference.onClick = [this] { const int on = reference.getToggleState() ? 1 : 0; if (edit) edit ([on] (PatchState& s) { s.reference = on; }); };
+        addAndMakeVisible (reference);
+    }
+    /** The patch played's values, exactly; a value being dragged is left to the hand */
+    void show (const PatchState& s)
+    {
+        const float x[] = { s.wetA, s.wetB, s.voiceLevel };
+        for (size_t i = 0; i < 3; ++i)
+            if (! values[i].isMouseButtonDown() && ! juce::exactlyEqual (values[i].getValue(), (double) x[i])) values[i].setValue ((double) x[i], juce::dontSendNotification);
+        reference.setToggleState (s.reference == 1, juce::dontSendNotification);
+    }
+    void resized() override
+    {
+        auto area = getLocalBounds();
+        reference.setBounds (area.removeFromRight (120));
+        area.removeFromRight (12);
+        const int w = area.getWidth() / 3;
+        for (size_t i = 0; i < 3; ++i)
+        {
+            auto cell = area.removeFromLeft (w);
+            names[i].setBounds (cell.removeFromLeft (110));
+            values[i].setBounds (cell.reduced (4, 0));
+        }
+    }
+};
+
+/** MODE's three (UI-12 f): what each does, on VOICE WET and VOICE BLEND only */
+inline const char* const kVoiceModeTips[3] = {
+    "VOICE WET plays its ENGINE input, times its LEVEL. MODE acts on VOICE WET and VOICE BLEND only, not on the whole instrument",
+    "VOICE BLEND passes its DRY input alone and VOICE WET is silent, for comparison. MODE acts on VOICE WET and VOICE BLEND only, not on the whole instrument",
+    "VOICE WET plays its REFERENCE input (an ordinary resonant filter and feedback delay on the same knobs, wherever REFERENCE is cabled), for comparison. "
+    "MODE acts on VOICE WET and VOICE BLEND only, not on the whole instrument" };
+inline const char* const kVoiceModeIDs[3] = { "modeEngine", "modeDry", "modeReference" };
 
 /** KORUPT (docs/p1/KORUPT.md, KR-12): on/off, VINTAGE (the original as written: KV-1), its five knobs and five choices, the
     same in every shell. Each shell binds them: the plug-ins' knobs to their host parameters, the standalone's to the

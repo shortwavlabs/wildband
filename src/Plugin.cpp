@@ -685,7 +685,7 @@ private:
 class WildbandEditor final : public juce::AudioProcessorEditor, private juce::Timer
 {
 public:
-    static constexpr int kWidth = 980, kHeight = 1098;      // the standalone's default window (LOOP's editor: LE-D1; the mixer, 84 more)
+    static constexpr int kWidth = 980, kHeight = 1126;      // the standalone's default window (LOOP's editor: LE-D1; the mixer, 84 more; UI-12's row, 28)
 
     explicit WildbandEditor (WildbandProcessor& p) : AudioProcessorEditor (p), owner (p)
     {
@@ -717,10 +717,17 @@ public:
             modes[(size_t) m].setColour (juce::TextButton::buttonOnColourId, ui::kOrange);
             modes[(size_t) m].setColour (juce::TextButton::textColourOnId, ui::kBack);
             modes[(size_t) m].onClick = [this, m] { if (modes[(size_t) m].getToggleState()) owner.instrument.mode = m; };
+            modes[(size_t) m].setComponentID (ui::kVoiceModeIDs[m]);
+            modes[(size_t) m].setTooltip (juce::String (ui::kVoiceModeTips[m]) + " (not saved, not automatable)");
             addAndMakeVisible (modes[(size_t) m]);
         }
-        modes[1].setTooltip ("The source alone, for comparison (not saved, not automatable)");
-        modes[2].setTooltip ("An ordinary resonant filter and feedback delay on the same knobs, for comparison (not saved, not automatable)");
+        voiceMode.setComponentID ("voiceMode");
+        voiceMode.setText ("VOICE MODE", juce::dontSendNotification);
+        voiceMode.setFont (juce::FontOptions (11.0f, juce::Font::bold));
+        voiceMode.setJustificationType (juce::Justification::centredRight);
+        addAndMakeVisible (voiceMode);
+        voice.edit = [this] (std::function<void (PatchState&)> change) { editSettings (std::move (change)); };      // UI-12 (A56)
+        addAndMakeVisible (voice);
 
         learn.setButtonText ("MIDI LEARN");
         learn.setTooltip ("Then touch a knob, < >, a station or a LOOP action, and move a control on your MIDI controller (the host sends this track's MIDI to WILDBAND)");
@@ -776,6 +783,8 @@ public:
         }
         room.on.onClick = [this] { const int on = room.on.getToggleState() ? 1 : 0; editSettings ([on] (PatchState& s) { s.spaceOn = { on, on, on }; }); };
         room.clear.onClick = [this] { owner.clearSpace(); };
+        for (size_t k = 0; k < 3; ++k)      // FILTER, DELAY, REVERB, each on its own (UI-12 e)
+            room.parts[k].onClick = [this, k] { const int on = room.parts[k].getToggleState() ? 1 : 0; editSettings ([k, on] (PatchState& s) { s.spaceOn[k] = on; }); };
         // KORUPT (KR-12): the same; ORIGINAL straight to the instrument, as it is never saved
         for (int i = 0; i < kNumKoruptParams; ++i)
         {
@@ -958,9 +967,13 @@ private:
 
         area.removeFromTop (8);
         auto buttons = area.removeFromTop (28);
+        voiceMode.setBounds (buttons.removeFromLeft (90));
+        buttons.removeFromLeft (6);
         for (auto& m : modes) { m.setBounds (buttons.removeFromLeft (110)); buttons.removeFromLeft (4); }
         buttons.removeFromLeft (20);
         learn.setBounds (buttons.removeFromLeft (115));
+        area.removeFromTop (4);
+        voice.setBounds (area.removeFromTop (24));      // UI-12's row (A56)
 
         area.removeFromTop (8);
         loop.setBounds (area.removeFromTop (ui::LoopPanel::kHeight));      // LOOP before KORUPT, as in the signal (LD3)
@@ -1048,7 +1061,8 @@ private:
             room.label (i, cc, in.learnTarget.load() == Instrument::kSpaceTarget + i);
         }
         const PatchState played = playedOf (owner.heldPatch());      // the switches show the patch played: an edit, a load or a restore changes it
-        if (const bool on = played.spaceOn == std::array<int, 3> { 1, 1, 1 }; room.on.getToggleState() != on) { room.on.setToggleState (on, juce::dontSendNotification); room.repaint(); }
+        room.show (played.spaceOn);
+        voice.show (played);
         dissolveA.setToggleState (played.dissolveA == 1, juce::dontSendNotification);
         dissolveB.setToggleState (played.dissolveB == 1, juce::dontSendNotification);
         for (int i = 0; i < kNumKoruptParams; ++i)
@@ -1135,6 +1149,8 @@ private:
     ui::KoruptPanel korupt;
     std::array<std::unique_ptr<juce::SliderParameterAttachment>, kNumKoruptParams> koruptAttachments;    // after the panel: destroyed first
     ui::RoomPanel room;
+    ui::VoiceRow voice;      // UI-12 (A56)
+    juce::Label voiceMode;
     std::array<std::unique_ptr<juce::SliderParameterAttachment>, kNumSpaceParams> spaceAttachments;      // after the panel: destroyed first
     ui::MixerPanel mixer;
     std::array<std::unique_ptr<juce::SliderParameterAttachment>, 2 * kNumChannels> mixerAttachments;      // after the panel: destroyed first
