@@ -1049,6 +1049,9 @@ The owner reviewed the disposition matrix, A56's evidence and the draft PR at `f
   - **(n1)** The swap back made instantly by the probe at MASTER IN (A56's existing control): the master's step must exceed 1.1 × the cold start's at every phase where the instant switch's own jump (MIX OUT's value against LOCAL's at that sample) is more than 1.1 × the cold start's step (printed), and at one phase at least.
   - **(n2)** One input under the guard, read ungated by the probe (its source's value, past RD10's gate) for the 40 ms after the change: the guard must flag it at every phase where an ungated start is by itself a step of more than 1.1 × the steady (the source's value at the adoption over its steady step, printed), and at one phase at least.
 - **Unchanged:** D3 (a processor runs only where a cable hears it, and starts from rest); the engine; the insert's swap (RT-08's bounds at both changes).
+- **Corrected before its first green run** (both forms in [A57-evidence.txt](evidence/A57-evidence.txt) §3):
+  - **The sets are read from D3's hearing of the plans in force** (backward from MASTER, and LOOP while it runs, through every cable), not from `Engine::running` alone. `Engine::running` reports a bypassed processor's DSP, which does not run while its output carries its input (RT-35). Read that way, KORUPT and DISSOLVE, bypassed, were in no set, and the guard had no input: the first run failed on that, not on a measure. `Engine::running` is printed beside the sets.
+  - **The guard's window starts at the plan's adoption** (the first sample at which a processor's `Engine::running` changes), for the same reason: a bypassed processor never reports running. An input whose node does not run keeps its last read, which nothing hears; it counts as zero before the adoption.
 
 #### LOOP's start: evaluated (development, A57)
 

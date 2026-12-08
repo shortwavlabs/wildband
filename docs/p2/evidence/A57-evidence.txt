@@ -60,3 +60,36 @@ wildband_routing_tests, the committed form (RT-38's lines, verbatim):
     pass  RT-38 an impulse from LOCAL straight into channel 2: first heard 208 samples later, exactly the latency (208) at 96.0 kHz
 The suite: 461 checks, 10 failed. The ten failures: RT-01's nine rows and RT-24f, as before; RT-24b's and RT-38's
 lines pass.
+
+3. RT-24f, restated (the equivalent cold start at 8 phases, the input guard, two negative controls)
+-------------------------------------------------------------------------------------------------
+First form, not committed (the sets from Engine::running alone): bypassed KORUPT and DISSOLVE in no set, no input
+under the guard; it failed on that, not on a measure:
+    FAIL  RT-24f (A57) MASTER IN's normal swapped live for LOCAL, the swap back (running throughout: none; active again: RINGS, REFERENCE, VOICE WET, VOICE BLEND, the mixer; first start: none): at 8 phases, the master's step at most 1.00 x the equivalent cold start's (phase 0; at most 1.1 x), its envelope at most -3.34 dB (at most +0.5), finite and within the ceiling; the input guard (no input) at most 0.00 x its steady (at most 1.1 x); controls: (n1) 8 of 8 phases detected where required, (n2) 0 of 0
+
+Committed form (the sets from D3's hearing of the plans in force; the guard from the plan's adoption), wildband_routing_tests:
+    report  RT-24f the insert (REVERB OUT): RD10's dip, the smallest 10 ms RMS after the swap against the steady: -6.7 dB
+    report  RT-24f (A57) the insert (REVERB OUT), the swap: adopted 0.00 ms after it; Engine::running 40 ms after it: RINGS, REFERENCE, VOICE WET, VOICE BLEND, FILTER, DELAY, REVERB, the mixer; LOOP never ran
+    pass  RT-24f (A57) MASTER IN's normal swapped live for the insert (REVERB OUT), the swap (running throughout: KORUPT, DISSOLVE A, DISSOLVE B, RINGS, REFERENCE, VOICE WET, VOICE BLEND, FILTER, DELAY, REVERB, the mixer; active again: none; first start: none): no processor active again, RT-08's bounds (step 0.0101 against 0.0105 (0.96 x), envelope -1.26 dB)
+    report  RT-24f (A57) the insert (REVERB OUT), the swap back: adopted 20.33 ms after it; Engine::running 40 ms after it: RINGS, REFERENCE, VOICE WET, VOICE BLEND, the mixer; LOOP never ran
+    pass  RT-24f (A57) MASTER IN's normal swapped live for the insert (REVERB OUT), the swap back (running throughout: KORUPT, DISSOLVE A, DISSOLVE B, RINGS, REFERENCE, VOICE WET, VOICE BLEND, FILTER, DELAY, REVERB, the mixer; active again: none; first start: none): no processor active again, RT-08's bounds (step 0.0105 against 0.0122 (0.86 x), envelope -1.11 dB)
+    report  RT-24f MIX OUT's own largest step after the swap back from the insert (REVERB OUT): 19.48 ms after it, 1.00 x its steady; from a cold start (a fresh engine, the normal patch): 1.96 ms after its first sample, 1.99 x the same steady
+    report  RT-24f swap back from the insert (REVERB OUT): the master's largest step 19.48 ms after it (the fade is 5 ms); MIX OUT's own step there 1.00 x its steady; MIX OUT's level in the 100 ms before -0.1 dB against after
+    pass  RT-24f (development, A56) MASTER IN's normal swapped live for the insert (REVERB OUT) and back: KORUPT's MIXED and DISSOLVE's output (bypassed), heard again, step 1.00 x and 1.00 x their steady in the 40 ms after the swap back (at most 1.1 x: their inputs fade in)
+    report  RT-24f control, the same swaps made instantly by the probe: steps 1.22 x and 5.37 x the steady
+    report  RT-24f LOCAL: RD10's dip, the smallest 10 ms RMS after the swap against the steady: -2.7 dB
+    report  RT-24f (A57) LOCAL, the swap: adopted 5.33 ms after it; Engine::running 40 ms after it: none; LOOP never ran
+    pass  RT-24f (A57) MASTER IN's normal swapped live for LOCAL, the swap (running throughout: none; active again: none; first start: none): no processor active again, RT-08's bounds (step 0.0102 against 0.0105 (0.97 x), envelope +0.00 dB)
+    report  RT-24f (A57) LOCAL, the swap back: adopted 5.33 ms after it; Engine::running 40 ms after it: RINGS, REFERENCE, VOICE WET, VOICE BLEND, the mixer; LOOP never ran
+    report  RT-24f (A57) LOCAL, the swap back, by phase (step against the cold start's, envelope, the guard; the controls' effect sizes): 0: 1.00 x, -3.35 dB, guard 1.00 x, n1 jump 3.46 x hit, n2 6.63 x hit; 1: 1.00 x, -3.39 dB, guard 1.00 x, n1 jump 6.92 x hit, n2 1.98 x hit; 2: 1.00 x, -3.37 dB, guard 1.00 x, n1 jump 10.94 x hit, n2 3.83 x hit; 3: 1.00 x, -3.34 dB, guard 1.00 x, n1 jump 14.03 x hit, n2 7.40 x hit; 4: 1.00 x, -3.35 dB, guard 1.00 x, n1 jump 3.46 x hit, n2 6.63 x hit; 5: 1.00 x, -3.39 dB, guard 1.00 x, n1 jump 6.92 x hit, n2 1.98 x hit; 6: 1.00 x, -3.37 dB, guard 1.00 x, n1 jump 10.94 x hit, n2 3.83 x hit; 7: 1.00 x, -3.34 dB, guard 1.00 x, n1 jump 14.03 x hit, n2 7.40 x hit
+    report  RT-24f (A57) LOCAL, the swap back: from the adoption on, 0 of the master's samples differ from the equivalent cold start's, over the 8 phases
+    pass  RT-24f (A57) MASTER IN's normal swapped live for LOCAL, the swap back (running throughout: none; active again: KORUPT, DISSOLVE A, DISSOLVE B, RINGS, REFERENCE, VOICE WET, VOICE BLEND, FILTER, DELAY, REVERB, the mixer; first start: none): at 8 phases, the master's step at most 1.00 x the equivalent cold start's (phase 0; at most 1.1 x), its envelope at most -3.34 dB (at most +0.5), finite and within the ceiling; the input guard (korupt.audio_in) at most 1.00 x its steady (at most 1.1 x); controls: (n1) 8 of 8 phases detected where required, (n2) 8 of 8
+    report  RT-24f MIX OUT's own largest step after the swap back from LOCAL: 10.96 ms after it, 1.34 x its steady; from a cold start (a fresh engine, the normal patch): 1.96 ms after its first sample, 1.93 x the same steady
+    report  RT-24f swap back from LOCAL: the master's largest step 10.96 ms after it (the fade is 5 ms); MIX OUT's own step there 1.34 x its steady; MIX OUT's level in the 100 ms before -221.0 dB against after
+    pass  RT-24f (development, A56) MASTER IN's normal swapped live for LOCAL and back: KORUPT's MIXED and DISSOLVE's output (bypassed), heard again, step 1.00 x and 1.00 x their steady in the 40 ms after the swap back (at most 1.1 x: their inputs fade in)
+    report  RT-24f control, the same swaps made instantly by the probe: steps 16.83 x and 4.63 x the steady
+The suite: 463 checks, 9 failed: RT-01's nine rows. RT-24f's lines all pass. RT-24f's former line (RT-08's bounds at
+the swap back from LOCAL, 1.34 x) is replaced by the restated rule; its 1.34 x stays in the reports above (MIX OUT's own step).
+Reading: from the adoption on, the swap back is the same samples as the equivalent cold start, at every phase: D3's restart
+discards the processors' history and leaves nothing stale. Only the processors' own response from rest remains, and the
+input guard shows their inputs entering faded.

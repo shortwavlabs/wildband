@@ -2959,6 +2959,54 @@ static void masterIn()
         const Graph normal = noControl(), local = withCables (noControl(), { { kLocalAudioOut, kMaster } });
         const struct { const char* name; Graph g; int source; } swaps[] = { { "the insert (REVERB OUT)", insert, kReverbAudioOut }, { "LOCAL", local, kLocalAudioOut } };
         const size_t d = (size_t) (0.04 * fs);
+        // A57 (section 16.10): the processors, and every audio input, recorded in the phase-0 render
+        // The processors (LOOP apart: it runs by its own state, capturing or sounding), recorded with LOOP last by Engine::running
+        const std::vector<int> procs24f { kNodeKorupt, kNodeDissolve, kNodeDissolveB, kNodeRings, kNodeReference, kNodeVoiceWet, kNodeVoice, kNodeFilter, kNodeDelay, kNodeReverb, kNodeMixer, kNodeLoop };
+        static const char* const procNames[] = { "KORUPT", "DISSOLVE A", "DISSOLVE B", "RINGS", "REFERENCE", "VOICE WET", "VOICE BLEND", "FILTER", "DELAY", "REVERB", "the mixer" };
+        const size_t kLoopAt = procs24f.size() - 1;
+        /** Which processors a plan hears (D3): MASTER, and LOOP while it runs, and back from them through every cable; a control
+            input of VOICE's where the resonator, either DISSOLVE, REFERENCE or VOICE is heard (as the engine's `hearing`). Not
+            Engine::running, which reports a bypassed processor's DSP: it does not run, while its output carries its input (RT-35) */
+        const auto planHears = [] (const Graph& g, bool loopRuns) {
+            std::array<bool, kNumNodes> h {};
+            h[kNodeMaster] = true; h[kNodeLoop] = loopRuns;
+            for (bool more = true; more;)
+            {
+                more = false;
+                for (int c = 0; c < g.size(); ++c)
+                {
+                    const int to = ports[g[c].to].node, from = ports[g[c].from].node;
+                    const bool there = to == kNodeVoice && ports[g[c].to].type == PortType::CV
+                        ? h[kNodeVoice] || h[kNodeRings] || h[kNodeDissolve] || h[kNodeDissolveB] || h[kNodeReference] : h[to];
+                    if (there && ! h[from]) { h[from] = true; more = true; }
+                }
+            }
+            return h;
+        };
+        std::vector<int> audioIns;
+        for (int in = kFirstInput; in < kFirstInput + kNumInputs; ++in) if (ports[in].type == PortType::Audio) audioIns.push_back (in);
+        const auto sanitized = [] (float x) { return std::isfinite (x) ? std::min (4.0f, std::max (-4.0f, x)) : 0.0f; };      // RD12, as the engine reads a cable
+        const auto phased = [fs, m] (int k, Buf& radio, Buf& loc) {      // the 8 input phases: both sines start 2 pi k / 8 later in their cycle
+            radio.assign (m, 0.0f); loc.assign (m, 0.0f);
+            const double ph = 2.0 * 3.141592653589793 * (double) k / 8.0;
+            for (size_t i = 0; i < m; ++i)
+            {
+                radio[i] = 0.5f * (float) std::sin (2.0 * 3.141592653589793 * 1000.0 * (double) i / fs + ph);
+                loc[i] = 0.25f * (float) std::sin (2.0 * 3.141592653589793 * 440.0 * (double) i / fs + ph);
+            }
+        };
+        /** The input guard's measure: the largest step in the 40 ms from `first` (the input counted as zero before it, since a
+            node that does not run reads nothing), over its steady (100 ms from 60 ms after) */
+        const auto guardStep = [d, fs] (const Buf& x, size_t first) {
+            float step = std::abs (x[first]);
+            for (size_t i = first + 1; i < first + d; ++i) step = std::max (step, std::abs (x[i] - x[i - 1]));
+            return step / std::max (1.0e-9f, maxStep (x, first + (size_t) (0.06 * fs), (size_t) (0.1 * fs)));
+        };
+        const auto envelopeOver = [fs] (const Buf& y, size_t at) {      // RT-08's envelope: the 40 ms after against the larger steady, in dB
+            const size_t w = (size_t) (0.1 * fs), dd = (size_t) (0.04 * fs);
+            const float env = maxEnvelope (y, at, dd, fs), steady = std::max (maxEnvelope (y, at - w, w, fs), maxEnvelope (y, at + (size_t) (0.06 * fs), w, fs));
+            return 20.0 * std::log10 ((env + 1e-12) / (steady + 1e-12));
+        };
         for (const auto& w : swaps)
         {
             Took took[2];
@@ -2968,6 +3016,7 @@ static void masterIn()
             {
                 Rig s; s.legacy = true;
                 s.radioL = sine1k; s.radioR = sine1k; s.local = sineLocal; s.g = normal; s.outs = { kMixerMixOut, kKoruptMixedOut, kDissolveAudioOut };
+                if (instant == 0) { s.nodes = procs24f; s.ins = audioIns; }      // A57: which processors run, and what their inputs hear
                 size_t now = 0;
                 s.at = [&, instant] (size_t i, Controls& c, Engine& e)
                 {
@@ -2987,14 +3036,163 @@ static void masterIn()
                     }
             }
             const auto& t = took[0];
-            std::string a, b;
-            const bool ok = switchClean (t.l, to, fs, a) && switchClean (t.l, from, fs, b);
             float dip = 1.0e9f;
             const float steady = maxEnvelope (t.l, to - (size_t) (0.1 * fs), (size_t) (0.1 * fs), fs);
             const size_t win = (size_t) (0.010 * fs);
             for (size_t i = to; i + win < to + (size_t) (0.04 * fs); i += 48) { double q = 0; for (size_t k = i; k < i + win; ++k) q += (double) t.l[k] * t.l[k]; dip = std::min (dip, (float) std::sqrt (q / (double) win)); }
-            check (port && ok, std::string ("RT-24f MASTER IN's normal swapped live for ") + w.name + " and back: RT-08's bounds (" + a + "; " + b + "); RD10's dip, the smallest 10 ms RMS against the steady: "
-                   + decimals (20.0 * std::log10 ((dip + 1e-12) / (steady + 1e-12)), 1) + " dB (reported)");
+            std::printf ("  report  RT-24f %s: RD10's dip, the smallest 10 ms RMS after the swap against the steady: %.1f dB\n", w.name, 20.0 * std::log10 ((dip + 1e-12) / (steady + 1e-12)));
+            // RT-24f restated (A57, section 16.10): which processors run throughout, start again, or start for the first time
+            for (const size_t change : { to, from })
+            {
+                const bool back = change == from;
+                // The plans in force: "WILDBAND" until the swap, the swap's patch until the swap back, then "WILDBAND" again. LOOP
+                // does not run here (checked: Engine::running)
+                const Graph afterG = migrate ({ .cables = back ? normal : w.g }).graph, leftG = back ? w.g : normal;
+                bool loopRan = false;
+                for (size_t i = 0; i < m; ++i) loopRan = loopRan || t.ran[kLoopAt][i];
+                const auto hBefore = planHears (migrate ({ .cables = leftG }).graph, false), hAfter = planHears (afterG, false), hFirst = planHears (migrate ({ .cables = normal }).graph, false);
+                size_t adopt = change;      // the plan's adoption: the first sample at which a processor's Engine::running changes
+                for (bool moved = false; adopt < change + d && ! moved; ++adopt)
+                    for (size_t k = 0; k < procs24f.size(); ++k) moved = moved || t.ran[k][adopt] != t.ran[k][change - 1];
+                --adopt;
+                std::vector<int> again;
+                std::string sets[3], dsp;      // throughout, active again, first start; and Engine::running after the change
+                for (size_t k = 0; k + 1 < procs24f.size(); ++k)
+                {
+                    const int node = procs24f[k];
+                    const bool before = hBefore[node], after = hAfter[node], ever = before || (back && hFirst[node]);
+                    const int which = before && after ? 0 : ! before && after && ever ? 1 : ! before && after ? 2 : -1;
+                    if (which >= 0) sets[which] += std::string (sets[which].empty() ? "" : ", ") + procNames[k];
+                    if (which == 1) again.push_back (node);
+                    if (t.ran[k][change + d - 1]) dsp += std::string (dsp.empty() ? "" : ", ") + procNames[k];
+                }
+                const std::string what = std::string ("RT-24f (A57) MASTER IN's normal swapped live for ") + w.name + (back ? ", the swap back" : ", the swap")
+                    + " (running throughout: " + (sets[0].empty() ? "none" : sets[0]) + "; active again: " + (sets[1].empty() ? "none" : sets[1]) + "; first start: "
+                    + (sets[2].empty() ? "none" : sets[2]) + ")";
+                std::printf ("  report  RT-24f (A57) %s, %s: adopted %.2f ms after it; Engine::running 40 ms after it: %s; LOOP %s\n", w.name, back ? "the swap back" : "the swap",
+                             1000.0 * (double) (adopt - change) / fs, dsp.empty() ? "none" : dsp.c_str(), loopRan ? "RAN" : "never ran");
+                if (again.empty() && ! loopRan)
+                {   // RT-08's bounds, unchanged, at phase 0
+                    std::string why;
+                    const bool ok = switchClean (t.l, change, fs, why);
+                    check (port && ok, what + ": no processor active again, RT-08's bounds (" + why + ")");
+                    continue;
+                }
+                // Downstream of a processor active again: with LOOP not running, every processor that runs is heard by MASTER (D3),
+                // so the master is. The equivalent cold start, the input guard and the two negative controls, at 8 phases
+                std::vector<int> guarded;      // inputs of a processor active again whose cables all come from processors running throughout, or silent ones
+                for (const int in : audioIns)
+                {
+                    const int node = ports[in].node;
+                    if (std::find (again.begin(), again.end(), node) == again.end()) continue;
+                    int cables = 0, fromThroughout = 0;
+                    bool fit = true;
+                    for (int c = 0; c < afterG.size(); ++c)
+                    {
+                        if (afterG[c].to != in) continue;
+                        ++cables;
+                        const int src = ports[afterG[c].from].node;
+                        const bool processor = std::find (procs24f.begin(), procs24f.end(), src) != procs24f.end();
+                        // a source (RADIO, LOCAL, MIC) runs throughout; LOOP, not running, is silent; a processor, heard before and after
+                        const bool throughout = src == kNodeLoop ? false : ! processor || (hBefore[src] && hAfter[src]);
+                        const bool silent = src == kNodeLoop && ! loopRan;
+                        fromThroughout += throughout;
+                        fit = fit && (throughout || silent);
+                    }
+                    if (cables > 0 && fit && fromThroughout > 0) guarded.push_back (in);
+                }
+                float worstStep = 0, worstGuard = 0;
+                double worstEnv = -1.0e9;
+                bool finite = true, ceilingKept = true, stepsOk = true;
+                int n1Need = 0, n1Hit = 0, n2Need = 0, n2Hit = 0, worstPhase = 0;
+                size_t sameFromAdoption = 0;      // reported: the master's samples that differ from the cold start's, from the adoption on
+                std::string guardNames, phases;
+                for (const int in : guarded) guardNames += std::string (guardNames.empty() ? "" : ", ") + ports[in].id;
+                for (int k = 0; k < 8; ++k)
+                {
+                    Buf radio, loc;
+                    phased (k, radio, loc);
+                    // mode 0: the swap; 1: (n1) MASTER IN switched instantly by the probe; 2: the equivalent cold start; 3: (n2) the first guarded input read ungated
+                    size_t kTo = to, kFrom = from;
+                    auto run = [&] (int mode) {
+                        Rig r; r.legacy = true;
+                        r.radioL = radio; r.radioR = radio; r.local = loc; r.g = mode == 2 ? leftG : normal; r.outs = { kMixerMixOut, kLocalAudioOut };
+                        r.nodes = procs24f; if (mode == 0 || mode == 3) r.ins = audioIns;
+                        size_t now = 0;
+                        r.at = [&, mode] (size_t i, Controls& c, Engine& e) {
+                            now = i;
+                            if (i == 0 && mode == 1)
+                                e.replace = [&e, &now, &kTo, &kFrom, &w, kMaster] (int in, float& l, float& r) {
+                                    if (in != kMaster) return; const int p = now >= kTo && now < kFrom ? w.source : kMixerMixOut; l = e.output (p, 0); r = e.output (p, 1); };
+                            if (i == 0 && mode == 3 && ! guarded.empty())
+                                e.replace = [&e, &now, &afterG, change, d, g = guarded[0], &sanitized] (int in, float& l, float& r) {
+                                    if (in != g || now < change || now >= change + d) return;
+                                    l = r = 0.0f;
+                                    for (int c = 0; c < afterG.size(); ++c) if (afterG[c].to == g) { l += sanitized (e.output (afterG[c].from, 0)); r += sanitized (e.output (afterG[c].from, 1)); }
+                                };
+                            if (mode != 2 && i == to) apply (migrate ({ .cables = w.g }), c);
+                            if (i == change && (mode == 2 || back)) apply (migrate ({ .cables = back ? normal : w.g }), c);
+                        };
+                        return take (r, fs);
+                    };
+                    const auto u = run (0), cold = run (2);
+                    for (size_t i = 0; i < d; ++i)
+                    {   // the control's instants, as A56's: MIX OUT's largest sample in the 40 ms after each change
+                        if (std::abs (u.o[0][to + i]) > std::abs (u.o[0][kTo])) kTo = to + i;
+                        if (std::abs (u.o[0][from + i]) > std::abs (u.o[0][kFrom])) kFrom = from + i;
+                    }
+                    const auto n1 = run (1), n2 = run (3);
+                    const float coldStep = maxStep (cold.l, change, d), step = maxStep (u.l, change, d) / std::max (1.0e-9f, coldStep);
+                    sameFromAdoption += differ (tail (u.l, adopt), tail (cold.l, adopt)) + differ (tail (u.r, adopt), tail (cold.r, adopt));
+                    const double env = envelopeOver (u.l, change);
+                    for (size_t i = 0; i < m; ++i)
+                    {
+                        finite = finite && std::isfinite (u.l[i]) && std::isfinite (u.r[i]);
+                        ceilingKept = ceilingKept && std::abs (u.l[i]) <= Engine::kCeiling && std::abs (u.r[i]) <= Engine::kCeiling;
+                    }
+                    float guard = 0;      // from the adoption: an input whose node does not run keeps its last read, which is not heard
+                    for (const int in : guarded)
+                    {
+                        const auto idx = (size_t) (std::find (audioIns.begin(), audioIns.end(), in) - audioIns.begin());
+                        guard = std::max ({ guard, guardStep (u.in[2 * idx], adopt), guardStep (u.in[2 * idx + 1], adopt) });
+                    }
+                    if (step > worstStep) { worstStep = step; worstPhase = k; }
+                    worstGuard = std::max (worstGuard, guard);
+                    worstEnv = std::max (worstEnv, env);
+                    stepsOk = stepsOk && step <= 1.1f && env <= 0.5 && guard <= 1.1f;
+                    // (n1): the instant switch's own jump at the master, against the cold start's step
+                    const size_t kc = back ? kFrom : kTo;
+                    const float jump = std::abs (n1.l[kc] - n1.l[kc - 1]), n1Step = maxStep (n1.l, change, d);
+                    const bool need1 = jump > 1.1f * coldStep, hit1 = n1Step > 1.1f * coldStep;
+                    n1Need += need1; n1Hit += need1 && hit1;
+                    // (n2): the first guarded input, ungated: its source's value at the node's first running sample over its steady step
+                    float effect = 0, flagged = 0;
+                    if (! guarded.empty())
+                    {
+                        const auto idx = (size_t) (std::find (audioIns.begin(), audioIns.end(), guarded[0]) - audioIns.begin());
+                        const size_t first = adopt;
+                        const float st = std::max (1.0e-9f, maxStep (u.in[2 * idx], first + (size_t) (0.06 * fs), (size_t) (0.1 * fs)));
+                        effect = std::abs (n2.in[2 * idx][first]) / st;
+                        flagged = std::max (guardStep (n2.in[2 * idx], first), guardStep (n2.in[2 * idx + 1], first));
+                    }
+                    const bool need2 = effect > 1.1f, hit2 = flagged > 1.1f;
+                    n2Need += need2; n2Hit += need2 && hit2;
+                    char b[200];
+                    std::snprintf (b, sizeof b, "%s%d: %.2f x, %+.2f dB, guard %.2f x, n1 jump %.2f x %s, n2 %.2f x %s", k == 0 ? "" : "; ", k, step, env, guard,
+                                   jump / std::max (1.0e-9f, coldStep), need1 ? (hit1 ? "hit" : "MISSED") : "-", effect, need2 ? (hit2 ? "hit" : "MISSED") : "-");
+                    phases += b;
+                }
+                std::printf ("  report  RT-24f (A57) %s, %s, by phase (step against the cold start's, envelope, the guard; the controls' effect sizes): %s\n",
+                             w.name, back ? "the swap back" : "the swap", phases.c_str());
+                std::printf ("  report  RT-24f (A57) %s, %s: from the adoption on, %zu of the master's samples differ from the equivalent cold start's, over the 8 phases\n",
+                             w.name, back ? "the swap back" : "the swap", sameFromAdoption);
+                const bool controls = n1Need > 0 && n1Hit == n1Need && n2Need > 0 && n2Hit == n2Need;
+                check (port && stepsOk && finite && ceilingKept && ! guarded.empty() && controls,
+                       what + ": at 8 phases, the master's step at most " + decimals (worstStep, 2) + " x the equivalent cold start's (phase " + std::to_string (worstPhase)
+                       + "; at most 1.1 x), its envelope at most " + decimals (worstEnv, 2) + " dB (at most +0.5), " + (finite && ceilingKept ? "finite and within the ceiling" : "NOT finite or above the ceiling")
+                       + "; the input guard (" + (guardNames.empty() ? "no input" : guardNames) + ") at most " + decimals (worstGuard, 2) + " x its steady (at most 1.1 x); controls: (n1) "
+                       + std::to_string (n1Hit) + " of " + std::to_string (n1Need) + " phases detected where required, (n2) " + std::to_string (n2Hit) + " of " + std::to_string (n2Need));
+            }
             const size_t span = (size_t) (0.1 * fs);
             {   // reported (A56's matrix): where the swap back's largest step falls, and whether MIX OUT itself starts again there
                 size_t at = from;
