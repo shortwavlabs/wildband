@@ -91,8 +91,33 @@ c068f1505a3b14da49f4fab5c8a8f0c9e59dc7425ca56af020640420dd80ec6f  li01-62-48000-
    reaches the limit, every protection holding): 12. The corpus's largest legitimate read is 8.946, 2.6 dB under it.
    - 8 is the alternative: it restores LI-01's sound (rounding-level against the historical engine), but three
      legitimate renders still reach it at voice_wet.reference_in (inaudibly, in LI-01's two).
-   - The cost of a larger limit: a runaway's wires grow to L before the limit bounds them (control 2: 8.8 on its
-     wires, 13.8 at the master's input at 12); the master's ceiling, its finiteness and PANIC hold at every limit,
-     and RT-07's statistic flags both controls at every limit. Downstream processors receive up to 4L (fan-in); RP-21's
-     qualified ranges are not extended by this corpus.
+   - [CORRECTED in section 7. This bullet said: "The cost of a larger limit: a runaway's wires grow to L before the
+     limit bounds them (control 2: 8.8 on its wires, 13.8 at the master's input at 12)". That was the analysis's
+     expectation, not a measurement: the limit never bounded control 2's loop.] The master's ceiling, its finiteness
+     and PANIC hold at every limit, and RT-07's statistic flags both controls at every limit. Downstream processors
+     receive up to 4L (fan-in); RP-21's qualified ranges are not extended by this corpus.
    - Production stays at +-4 until the owner's R3 decision.
+
+7. Corrections and additions (after db9737e; the Advisor's review of the record, A57). Outputs in A57-rd12/fan-in/.
+   Binary: wildband_routing_tests with the census counting fan-in and --dump-oracle taking a limit,
+   sha256 15afe70738a085d748bdaa7a0104159eaa84c7680299eb4fc7b2bff0bb4074c8. Its census of every render and feedback
+   configuration, at every limit, is the same as section 1's and 3's in every field but time (checked line by line).
+   - CORRECTION: the limit never bounded control 2's loop. Its wires' peak (8.787) and its statistic (+1.132 dB) are the
+     same at every limit, none included: a processor holds it. Section 6's "a runaway's wires grow to L before the limit
+     bounds them" was the analysis's expectation (ROUTING.md section 16.10, point 4), not a measurement. A30's "held at
+     RD12's clamp" is wrong for the same reason.
+   - From 12 up no control reaches the limit, so RT-07's "wires at the limit" criterion is not exercised there; control 2
+     is caught by the statistic alone, 0.13 dB over its +1 dB threshold. At 4, 6 and 8 its wires also flag it.
+   - Fan-in, measured (the most cables an input read at once, and its summed read's peak). The renders: at most two
+     cables, summed at most 0.742; KORUPT IN reads two in 90 of the 98 renders (the excitation and LOOP OUT, as
+     migration::build places them), and five other inputs in at most five renders each. The feedback configurations: at
+     most two, summed at most 2.361 (H7's LOOP IN, the fixture at 4, KORUPT on); control 2's ROOM DELAY IN 8.787. So 4L is
+     a bound from the routing, not a level the corpus reaches.
+   - What a decision of 12 would move (byte comparisons, rt01-4-vs-12.txt and li01-4-vs-12.txt):
+     RT-01 (--dump-oracle at 4 and at 12, 3 rates, with the extras): 3 of 90 files differ, row 10's three. The six
+     rounding-level rows are byte-identical at 4 and 12. Rows 3 and 6 read beyond +-4 at voice_wet.reference_in and are
+     still identical: that clamp changes no sample there.
+     LI-01 (wildband_loop_integration_probe --dump, all 68 configurations, 3 rates): 30 of 204 renders differ, in 13
+     configurations: the 7 of section 2 and 36, 41, 46, 53, 58, 63 (rounding-level against the historical engine at +-4).
+     So LI-01's re-baseline should follow RD12's decision. RQ-01's and KI-01's renders were not in the census.
+   - 12 is the smallest point of the registered grid that meets the rule; any limit above 8.946 would.

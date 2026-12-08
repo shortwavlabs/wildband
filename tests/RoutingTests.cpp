@@ -4526,7 +4526,7 @@ static void clampReport (const std::string& dir)
 static std::string rd12Limit (float m) { return std::isfinite (m) ? decimals (m, 0) : std::string ("none"); }
 static void rd12Census (const std::string& what, float m, const std::function<void (Buf&, Buf&)>& run, bool masterChecked = true)
 {
-    Engine::censusPeak.fill (0.0f); Engine::censusSum.fill (0.0f); Engine::censusOver.fill (0); Engine::censusBad.fill (0);
+    Engine::censusPeak.fill (0.0f); Engine::censusSum.fill (0.0f); Engine::censusOver.fill (0); Engine::censusBad.fill (0); Engine::censusFan.fill (0);
     Engine::census = true;
     Buf l, r;
     const auto t0 = std::chrono::steady_clock::now();
@@ -4548,10 +4548,15 @@ static void rd12Census (const std::string& what, float m, const std::function<vo
             beyond += std::string (beyond.empty() ? "" : ", ") + ports[kFirstInput + i].id + " " + std::to_string (Engine::censusOver[(size_t) i])
                       + " (peak " + decimals (Engine::censusPeak[(size_t) i], 2) + ")";
     }
-    std::printf ("  rd12  limit %s | %s | master %s%s | largest read %.3f at %s, largest sum %.3f at %s | reads beyond %llu%s%s | non-finite reads %llu | %.2f s\n",
+    std::string fan;      // A57: the inputs that read more than one cable at once, and their summed read's peak
+    for (int i = 0; i < kNumInputs; ++i)
+        if (Engine::censusFan[(size_t) i] > 1)
+            fan += std::string (fan.empty() ? "" : ", ") + ports[kFirstInput + i].id + " " + std::to_string (Engine::censusFan[(size_t) i]) + " cables (sum "
+                   + decimals (Engine::censusSum[(size_t) i], 3) + ")";
+    std::printf ("  rd12  limit %s | %s | master %s%s | largest read %.3f at %s, largest sum %.3f at %s | reads beyond %llu%s%s | non-finite reads %llu | %.2f s | fan-in: %s\n",
                  rd12Limit (m).c_str(), what.c_str(), masterChecked ? decimals (master, 4).c_str() : "-", masterChecked ? (finite && master <= 0.89f ? ", finite, at most the ceiling" : ", NOT FINITE OR ABOVE THE CEILING") : "",
                  (double) Engine::censusPeak[(size_t) top], ports[kFirstInput + top].id, (double) Engine::censusSum[(size_t) topSum], ports[kFirstInput + topSum].id,
-                 (unsigned long long) over, beyond.empty() ? "" : ": ", beyond.c_str(), (unsigned long long) bad, took);
+                 (unsigned long long) over, beyond.empty() ? "" : ": ", beyond.c_str(), (unsigned long long) bad, took, fan.empty() ? "none" : fan.c_str());
 }
 static int rd12Report (float m, const std::string& part)
 {
@@ -4842,6 +4847,8 @@ int main (int argc, char** argv)
         return f ? 0 : 1;
     }
     if (argc > 1 && std::string (argv[1]) == "--sensitivity") { sensitivityReport(); return 0; }      // A56's D7 grouping: the swap's state, transition-sensitive? (report only)
+    if (argc > 3 && std::string (argv[1]) == "--dump-oracle")      // A57: at RD12's limit on audio cables (a number, or "none"; the probe's build)
+        Engine::cableLimit = std::string (argv[3]) == "none" ? std::numeric_limits<float>::infinity() : std::stof (argv[3]);
     if (argc > 2 && std::string (argv[1]) == "--dump-oracle") return dumpOracle (argv[2]);      // A51: RT-01's renders as samples
     if (argc > 2 && std::string (argv[1]) == "--dump-q5") return dumpOracle (argv[2], WILDBAND_FIXTURES "/patches-q5");      // A56: Q5's compensated demo patches
     if (argc > 2 && std::string (argv[1]) == "--digests")      // A54: each .f32 file's digest, as --dump-oracle prints it (stereo interleaved, read only)

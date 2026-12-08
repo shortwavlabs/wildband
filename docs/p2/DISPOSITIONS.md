@@ -162,6 +162,7 @@ Each group gives the criterion, the original requirement, the measured failure, 
   - no legitimate read of the corpus reaches 12 (the largest, 8.946); every protection holds at every limit.
   
   **Proposed: 12** (ROUTING.md §16.10). With it, these 7 configurations re-baseline as the rest.
+  - **Order (A57):** 30 of LI-01's 204 renders differ between ±4 and 12 (these 7 configurations, and 6 more below hearing). So LI-01's digests should be re-baselined after RD12's decision, at the limit decided. RQ-01's and KI-01's renders were not in the census.
 
 ### G5. RT-01, rounding-level (lines 32 to 36 and 39; `wildband_routing_tests`)
 
