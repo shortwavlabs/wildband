@@ -1,0 +1,1051 @@
+LI-01 against its historical engine (A57, ROUTING §16.10)
+Engine f273d37; digests' commit f3f379b (git diff f273d37 f3f379b -- src/ ':!src/Loop.h': empty; src/Loop.h is new there and included only by tests/LoopReference.cpp and tests/LoopTests.cpp).
+Built at f3f379b in the one historical worktree, with f3f379b-li01-dump.patch; JUCE d60b7a78, eurorack f4cfa769, stmlib e3bd7c9c, the same compiler and build type as <checkout>/build.
+Binary sha256 0815761cb23d17b5bf8519ec5c4997f9d3df0b3b7ab9993e63fabd3fb64a1938. Today's: 91f0638's wildband_loop_integration_tests (clamped, as the product) and wildband_loop_integration_probe at RD12's limit 'inf' (unclamped; non-finite to 0).
+
+1. The historical binary's own digest check:
+LI-01 the references: the engine before LOOP, whole, with PANIC at T, and from T on
+  pass  LI-01 at 44100 Hz: every render is audible (above -40 dB RMS), and after PANIC: 68 of 68
+  pass  LI-01 at 44100 Hz: 68 of 68 renders (ROOM and KORUPT off and on) identical to the engine before LOOP, whole, with PANIC, and from PANIC on
+  pass  LI-01 at 48000 Hz: every render is audible (above -40 dB RMS), and after PANIC: 68 of 68
+  pass  LI-01 at 48000 Hz: 68 of 68 renders (ROOM and KORUPT off and on) identical to the engine before LOOP, whole, with PANIC, and from PANIC on
+  pass  LI-01 at 96000 Hz: every render is audible (above -40 dB RMS), and after PANIC: 68 of 68
+  pass  LI-01 at 96000 Hz: 68 of 68 renders (ROOM and KORUPT off and on) identical to the engine before LOOP, whole, with PANIC, and from PANIC on
+  pass  LI-01 PANIC forgets: with another radio before it, 14 of 14 renders (every 5th, 48 kHz) identical from PANIC on
+7 checks, 0 failed
+
+2. Its dumps (the 42 configurations whose digest differs today at some rate, and 0 as the control), each against its registered digest:
+wrote   old-li/li01-0-44100.f32: configuration 0 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-li/li01-1-44100.f32: configuration 1 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-li/li01-6-44100.f32: configuration 6 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-li/li01-11-44100.f32: configuration 11 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-li/li01-17-44100.f32: configuration 17 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-li/li01-18-44100.f32: configuration 18 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-li/li01-19-44100.f32: configuration 19 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-li/li01-20-44100.f32: configuration 20 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-li/li01-21-44100.f32: configuration 21 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-li/li01-22-44100.f32: configuration 22 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-li/li01-23-44100.f32: configuration 23 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-li/li01-24-44100.f32: configuration 24 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-li/li01-25-44100.f32: configuration 25 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-li/li01-26-44100.f32: configuration 26 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-li/li01-27-44100.f32: configuration 27 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-li/li01-28-44100.f32: configuration 28 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-li/li01-29-44100.f32: configuration 29 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-li/li01-30-44100.f32: configuration 30 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-li/li01-31-44100.f32: configuration 31 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-li/li01-33-44100.f32: configuration 33 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-li/li01-35-44100.f32: configuration 35 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-li/li01-36-44100.f32: configuration 36 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-li/li01-40-44100.f32: configuration 40 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-li/li01-41-44100.f32: configuration 41 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-li/li01-45-44100.f32: configuration 45 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-li/li01-46-44100.f32: configuration 46 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-li/li01-50-44100.f32: configuration 50 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-li/li01-51-44100.f32: configuration 51 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-li/li01-52-44100.f32: configuration 52 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-li/li01-53-44100.f32: configuration 53 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-li/li01-54-44100.f32: configuration 54 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-li/li01-55-44100.f32: configuration 55 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-li/li01-56-44100.f32: configuration 56 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-li/li01-57-44100.f32: configuration 57 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-li/li01-58-44100.f32: configuration 58 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-li/li01-59-44100.f32: configuration 59 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-li/li01-60-44100.f32: configuration 60 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-li/li01-61-44100.f32: configuration 61 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-li/li01-62-44100.f32: configuration 62 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-li/li01-63-44100.f32: configuration 63 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-li/li01-64-44100.f32: configuration 64 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-li/li01-65-44100.f32: configuration 65 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-li/li01-67-44100.f32: configuration 67 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-li/li01-0-48000.f32: configuration 0 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-li/li01-1-48000.f32: configuration 1 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-li/li01-6-48000.f32: configuration 6 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-li/li01-11-48000.f32: configuration 11 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-li/li01-17-48000.f32: configuration 17 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-li/li01-18-48000.f32: configuration 18 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-li/li01-19-48000.f32: configuration 19 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-li/li01-20-48000.f32: configuration 20 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-li/li01-21-48000.f32: configuration 21 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-li/li01-22-48000.f32: configuration 22 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-li/li01-23-48000.f32: configuration 23 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-li/li01-24-48000.f32: configuration 24 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-li/li01-25-48000.f32: configuration 25 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-li/li01-26-48000.f32: configuration 26 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-li/li01-27-48000.f32: configuration 27 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-li/li01-28-48000.f32: configuration 28 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-li/li01-29-48000.f32: configuration 29 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-li/li01-30-48000.f32: configuration 30 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-li/li01-31-48000.f32: configuration 31 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-li/li01-33-48000.f32: configuration 33 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-li/li01-35-48000.f32: configuration 35 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-li/li01-36-48000.f32: configuration 36 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-li/li01-40-48000.f32: configuration 40 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-li/li01-41-48000.f32: configuration 41 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-li/li01-45-48000.f32: configuration 45 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-li/li01-46-48000.f32: configuration 46 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-li/li01-50-48000.f32: configuration 50 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-li/li01-51-48000.f32: configuration 51 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-li/li01-52-48000.f32: configuration 52 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-li/li01-53-48000.f32: configuration 53 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-li/li01-54-48000.f32: configuration 54 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-li/li01-55-48000.f32: configuration 55 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-li/li01-56-48000.f32: configuration 56 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-li/li01-57-48000.f32: configuration 57 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-li/li01-58-48000.f32: configuration 58 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-li/li01-59-48000.f32: configuration 59 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-li/li01-60-48000.f32: configuration 60 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-li/li01-61-48000.f32: configuration 61 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-li/li01-62-48000.f32: configuration 62 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-li/li01-63-48000.f32: configuration 63 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-li/li01-64-48000.f32: configuration 64 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-li/li01-65-48000.f32: configuration 65 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-li/li01-67-48000.f32: configuration 67 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-li/li01-0-96000.f32: configuration 0 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-li/li01-1-96000.f32: configuration 1 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-li/li01-6-96000.f32: configuration 6 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-li/li01-11-96000.f32: configuration 11 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-li/li01-17-96000.f32: configuration 17 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-li/li01-18-96000.f32: configuration 18 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-li/li01-19-96000.f32: configuration 19 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-li/li01-20-96000.f32: configuration 20 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-li/li01-21-96000.f32: configuration 21 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-li/li01-22-96000.f32: configuration 22 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-li/li01-23-96000.f32: configuration 23 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-li/li01-24-96000.f32: configuration 24 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-li/li01-25-96000.f32: configuration 25 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-li/li01-26-96000.f32: configuration 26 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-li/li01-27-96000.f32: configuration 27 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-li/li01-28-96000.f32: configuration 28 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-li/li01-29-96000.f32: configuration 29 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-li/li01-30-96000.f32: configuration 30 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-li/li01-31-96000.f32: configuration 31 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-li/li01-33-96000.f32: configuration 33 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-li/li01-35-96000.f32: configuration 35 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-li/li01-36-96000.f32: configuration 36 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-li/li01-40-96000.f32: configuration 40 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-li/li01-41-96000.f32: configuration 41 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-li/li01-45-96000.f32: configuration 45 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-li/li01-46-96000.f32: configuration 46 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-li/li01-50-96000.f32: configuration 50 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-li/li01-51-96000.f32: configuration 51 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-li/li01-52-96000.f32: configuration 52 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-li/li01-53-96000.f32: configuration 53 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-li/li01-54-96000.f32: configuration 54 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-li/li01-55-96000.f32: configuration 55 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-li/li01-56-96000.f32: configuration 56 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-li/li01-57-96000.f32: configuration 57 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-li/li01-58-96000.f32: configuration 58 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-li/li01-59-96000.f32: configuration 59 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-li/li01-60-96000.f32: configuration 60 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-li/li01-61-96000.f32: configuration 61 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-li/li01-62-96000.f32: configuration 62 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-li/li01-63-96000.f32: configuration 63 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-li/li01-64-96000.f32: configuration 64 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-li/li01-65-96000.f32: configuration 65 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-li/li01-67-96000.f32: configuration 67 at 96000 Hz, digest equals the registered one, 576000 frames
+
+3. Today's renders, clamped (91f0638):
+wrote   new-li/li01-0-44100.f32: configuration 0 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   new-li/li01-1-44100.f32: configuration 1 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li/li01-6-44100.f32: configuration 6 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li/li01-11-44100.f32: configuration 11 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li/li01-17-44100.f32: configuration 17 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li/li01-18-44100.f32: configuration 18 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li/li01-19-44100.f32: configuration 19 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li/li01-20-44100.f32: configuration 20 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li/li01-21-44100.f32: configuration 21 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li/li01-22-44100.f32: configuration 22 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li/li01-23-44100.f32: configuration 23 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li/li01-24-44100.f32: configuration 24 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li/li01-25-44100.f32: configuration 25 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li/li01-26-44100.f32: configuration 26 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li/li01-27-44100.f32: configuration 27 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li/li01-28-44100.f32: configuration 28 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li/li01-29-44100.f32: configuration 29 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li/li01-30-44100.f32: configuration 30 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li/li01-31-44100.f32: configuration 31 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li/li01-33-44100.f32: configuration 33 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li/li01-35-44100.f32: configuration 35 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li/li01-36-44100.f32: configuration 36 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li/li01-40-44100.f32: configuration 40 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li/li01-41-44100.f32: configuration 41 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li/li01-45-44100.f32: configuration 45 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li/li01-50-44100.f32: configuration 50 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li/li01-51-44100.f32: configuration 51 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li/li01-52-44100.f32: configuration 52 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li/li01-53-44100.f32: configuration 53 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li/li01-54-44100.f32: configuration 54 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li/li01-55-44100.f32: configuration 55 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li/li01-56-44100.f32: configuration 56 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li/li01-57-44100.f32: configuration 57 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li/li01-58-44100.f32: configuration 58 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li/li01-59-44100.f32: configuration 59 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li/li01-60-44100.f32: configuration 60 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li/li01-61-44100.f32: configuration 61 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li/li01-62-44100.f32: configuration 62 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li/li01-63-44100.f32: configuration 63 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li/li01-64-44100.f32: configuration 64 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li/li01-65-44100.f32: configuration 65 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li/li01-67-44100.f32: configuration 67 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li/li01-0-48000.f32: configuration 0 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   new-li/li01-1-48000.f32: configuration 1 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li/li01-6-48000.f32: configuration 6 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li/li01-11-48000.f32: configuration 11 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li/li01-17-48000.f32: configuration 17 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li/li01-18-48000.f32: configuration 18 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li/li01-19-48000.f32: configuration 19 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li/li01-20-48000.f32: configuration 20 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li/li01-21-48000.f32: configuration 21 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li/li01-22-48000.f32: configuration 22 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li/li01-23-48000.f32: configuration 23 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li/li01-24-48000.f32: configuration 24 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li/li01-25-48000.f32: configuration 25 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li/li01-26-48000.f32: configuration 26 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li/li01-27-48000.f32: configuration 27 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li/li01-28-48000.f32: configuration 28 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li/li01-29-48000.f32: configuration 29 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li/li01-30-48000.f32: configuration 30 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li/li01-31-48000.f32: configuration 31 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li/li01-33-48000.f32: configuration 33 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li/li01-35-48000.f32: configuration 35 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li/li01-40-48000.f32: configuration 40 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li/li01-45-48000.f32: configuration 45 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li/li01-46-48000.f32: configuration 46 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li/li01-50-48000.f32: configuration 50 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li/li01-51-48000.f32: configuration 51 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li/li01-52-48000.f32: configuration 52 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li/li01-53-48000.f32: configuration 53 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li/li01-54-48000.f32: configuration 54 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li/li01-55-48000.f32: configuration 55 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li/li01-56-48000.f32: configuration 56 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li/li01-57-48000.f32: configuration 57 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li/li01-58-48000.f32: configuration 58 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li/li01-59-48000.f32: configuration 59 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li/li01-60-48000.f32: configuration 60 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li/li01-61-48000.f32: configuration 61 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li/li01-62-48000.f32: configuration 62 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li/li01-63-48000.f32: configuration 63 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li/li01-64-48000.f32: configuration 64 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li/li01-65-48000.f32: configuration 65 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li/li01-67-48000.f32: configuration 67 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li/li01-0-96000.f32: configuration 0 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   new-li/li01-1-96000.f32: configuration 1 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li/li01-6-96000.f32: configuration 6 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li/li01-11-96000.f32: configuration 11 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li/li01-17-96000.f32: configuration 17 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li/li01-18-96000.f32: configuration 18 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li/li01-19-96000.f32: configuration 19 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li/li01-20-96000.f32: configuration 20 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li/li01-21-96000.f32: configuration 21 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li/li01-22-96000.f32: configuration 22 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li/li01-23-96000.f32: configuration 23 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li/li01-24-96000.f32: configuration 24 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li/li01-25-96000.f32: configuration 25 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li/li01-26-96000.f32: configuration 26 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li/li01-27-96000.f32: configuration 27 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li/li01-28-96000.f32: configuration 28 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li/li01-29-96000.f32: configuration 29 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li/li01-30-96000.f32: configuration 30 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li/li01-31-96000.f32: configuration 31 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li/li01-33-96000.f32: configuration 33 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li/li01-35-96000.f32: configuration 35 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li/li01-36-96000.f32: configuration 36 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li/li01-40-96000.f32: configuration 40 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li/li01-41-96000.f32: configuration 41 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li/li01-45-96000.f32: configuration 45 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li/li01-50-96000.f32: configuration 50 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li/li01-51-96000.f32: configuration 51 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li/li01-52-96000.f32: configuration 52 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li/li01-53-96000.f32: configuration 53 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li/li01-54-96000.f32: configuration 54 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li/li01-55-96000.f32: configuration 55 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li/li01-56-96000.f32: configuration 56 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li/li01-57-96000.f32: configuration 57 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li/li01-58-96000.f32: configuration 58 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li/li01-59-96000.f32: configuration 59 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li/li01-60-96000.f32: configuration 60 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li/li01-61-96000.f32: configuration 61 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li/li01-62-96000.f32: configuration 62 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li/li01-63-96000.f32: configuration 63 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li/li01-64-96000.f32: configuration 64 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li/li01-65-96000.f32: configuration 65 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li/li01-67-96000.f32: configuration 67 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+
+4. Today's renders, unclamped (91f0638's probe at limit inf):
+wrote   new-li-inf/li01-0-44100.f32: configuration 0 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   new-li-inf/li01-1-44100.f32: configuration 1 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li-inf/li01-6-44100.f32: configuration 6 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li-inf/li01-11-44100.f32: configuration 11 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li-inf/li01-17-44100.f32: configuration 17 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li-inf/li01-18-44100.f32: configuration 18 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li-inf/li01-19-44100.f32: configuration 19 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li-inf/li01-20-44100.f32: configuration 20 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li-inf/li01-21-44100.f32: configuration 21 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li-inf/li01-22-44100.f32: configuration 22 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li-inf/li01-23-44100.f32: configuration 23 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li-inf/li01-24-44100.f32: configuration 24 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li-inf/li01-25-44100.f32: configuration 25 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li-inf/li01-26-44100.f32: configuration 26 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li-inf/li01-27-44100.f32: configuration 27 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li-inf/li01-28-44100.f32: configuration 28 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li-inf/li01-29-44100.f32: configuration 29 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li-inf/li01-30-44100.f32: configuration 30 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li-inf/li01-31-44100.f32: configuration 31 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li-inf/li01-33-44100.f32: configuration 33 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li-inf/li01-35-44100.f32: configuration 35 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li-inf/li01-36-44100.f32: configuration 36 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   new-li-inf/li01-40-44100.f32: configuration 40 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li-inf/li01-41-44100.f32: configuration 41 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   new-li-inf/li01-45-44100.f32: configuration 45 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li-inf/li01-46-44100.f32: configuration 46 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   new-li-inf/li01-50-44100.f32: configuration 50 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   new-li-inf/li01-51-44100.f32: configuration 51 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li-inf/li01-52-44100.f32: configuration 52 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li-inf/li01-53-44100.f32: configuration 53 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li-inf/li01-54-44100.f32: configuration 54 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li-inf/li01-55-44100.f32: configuration 55 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li-inf/li01-56-44100.f32: configuration 56 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li-inf/li01-57-44100.f32: configuration 57 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li-inf/li01-58-44100.f32: configuration 58 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li-inf/li01-59-44100.f32: configuration 59 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li-inf/li01-60-44100.f32: configuration 60 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li-inf/li01-61-44100.f32: configuration 61 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li-inf/li01-62-44100.f32: configuration 62 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li-inf/li01-63-44100.f32: configuration 63 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li-inf/li01-64-44100.f32: configuration 64 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li-inf/li01-65-44100.f32: configuration 65 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li-inf/li01-67-44100.f32: configuration 67 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-li-inf/li01-0-48000.f32: configuration 0 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   new-li-inf/li01-1-48000.f32: configuration 1 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li-inf/li01-6-48000.f32: configuration 6 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li-inf/li01-11-48000.f32: configuration 11 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li-inf/li01-17-48000.f32: configuration 17 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li-inf/li01-18-48000.f32: configuration 18 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li-inf/li01-19-48000.f32: configuration 19 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li-inf/li01-20-48000.f32: configuration 20 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li-inf/li01-21-48000.f32: configuration 21 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li-inf/li01-22-48000.f32: configuration 22 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li-inf/li01-23-48000.f32: configuration 23 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li-inf/li01-24-48000.f32: configuration 24 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li-inf/li01-25-48000.f32: configuration 25 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li-inf/li01-26-48000.f32: configuration 26 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li-inf/li01-27-48000.f32: configuration 27 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li-inf/li01-28-48000.f32: configuration 28 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li-inf/li01-29-48000.f32: configuration 29 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li-inf/li01-30-48000.f32: configuration 30 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li-inf/li01-31-48000.f32: configuration 31 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li-inf/li01-33-48000.f32: configuration 33 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li-inf/li01-35-48000.f32: configuration 35 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li-inf/li01-36-48000.f32: configuration 36 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   new-li-inf/li01-40-48000.f32: configuration 40 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li-inf/li01-41-48000.f32: configuration 41 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   new-li-inf/li01-45-48000.f32: configuration 45 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li-inf/li01-46-48000.f32: configuration 46 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   new-li-inf/li01-50-48000.f32: configuration 50 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   new-li-inf/li01-51-48000.f32: configuration 51 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li-inf/li01-52-48000.f32: configuration 52 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li-inf/li01-53-48000.f32: configuration 53 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li-inf/li01-54-48000.f32: configuration 54 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li-inf/li01-55-48000.f32: configuration 55 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li-inf/li01-56-48000.f32: configuration 56 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li-inf/li01-57-48000.f32: configuration 57 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li-inf/li01-58-48000.f32: configuration 58 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li-inf/li01-59-48000.f32: configuration 59 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li-inf/li01-60-48000.f32: configuration 60 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li-inf/li01-61-48000.f32: configuration 61 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li-inf/li01-62-48000.f32: configuration 62 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li-inf/li01-63-48000.f32: configuration 63 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li-inf/li01-64-48000.f32: configuration 64 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li-inf/li01-65-48000.f32: configuration 65 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li-inf/li01-67-48000.f32: configuration 67 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-li-inf/li01-0-96000.f32: configuration 0 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   new-li-inf/li01-1-96000.f32: configuration 1 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li-inf/li01-6-96000.f32: configuration 6 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li-inf/li01-11-96000.f32: configuration 11 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li-inf/li01-17-96000.f32: configuration 17 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li-inf/li01-18-96000.f32: configuration 18 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li-inf/li01-19-96000.f32: configuration 19 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li-inf/li01-20-96000.f32: configuration 20 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li-inf/li01-21-96000.f32: configuration 21 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li-inf/li01-22-96000.f32: configuration 22 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li-inf/li01-23-96000.f32: configuration 23 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li-inf/li01-24-96000.f32: configuration 24 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li-inf/li01-25-96000.f32: configuration 25 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li-inf/li01-26-96000.f32: configuration 26 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li-inf/li01-27-96000.f32: configuration 27 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li-inf/li01-28-96000.f32: configuration 28 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li-inf/li01-29-96000.f32: configuration 29 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li-inf/li01-30-96000.f32: configuration 30 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li-inf/li01-31-96000.f32: configuration 31 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li-inf/li01-33-96000.f32: configuration 33 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li-inf/li01-35-96000.f32: configuration 35 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li-inf/li01-36-96000.f32: configuration 36 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   new-li-inf/li01-40-96000.f32: configuration 40 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li-inf/li01-41-96000.f32: configuration 41 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   new-li-inf/li01-45-96000.f32: configuration 45 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li-inf/li01-46-96000.f32: configuration 46 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   new-li-inf/li01-50-96000.f32: configuration 50 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   new-li-inf/li01-51-96000.f32: configuration 51 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li-inf/li01-52-96000.f32: configuration 52 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li-inf/li01-53-96000.f32: configuration 53 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li-inf/li01-54-96000.f32: configuration 54 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li-inf/li01-55-96000.f32: configuration 55 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li-inf/li01-56-96000.f32: configuration 56 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li-inf/li01-57-96000.f32: configuration 57 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li-inf/li01-58-96000.f32: configuration 58 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li-inf/li01-59-96000.f32: configuration 59 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li-inf/li01-60-96000.f32: configuration 60 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li-inf/li01-61-96000.f32: configuration 61 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li-inf/li01-62-96000.f32: configuration 62 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li-inf/li01-63-96000.f32: configuration 63 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li-inf/li01-64-96000.f32: configuration 64 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li-inf/li01-65-96000.f32: configuration 65 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-li-inf/li01-67-96000.f32: configuration 67 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+
+5. D7's measures, historical against today's clamped renders (tools/d7_measures.py compare old-li new-li):
+   102 rounding-level (residual -101.5 to -175.0 dB, lag 0); 20 changes in sound (configurations 35, 40, 45, 50, 57, 62 at the three rates, 52 at 44.1 and 48 kHz; residual -36.1 to -81.5 dB); 3 exact.
+li01-0-44100.f32         exact (264600 frames)
+li01-0-48000.f32         exact (288000 frames)
+li01-0-96000.f32         exact (576000 frames)
+li01-1-44100.f32         rounding-level: from 0.3636 s, 28.9 % differ; diff peak -144.5 dBFS, RMS -173.3 dBFS (-149.0 dB re signal -24.3 dBFS); gain +0.000 dB, residual -149.0 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -114.2 dB
+li01-1-48000.f32         rounding-level: from 0.3618 s, 27.9 % differ; diff peak -144.5 dBFS, RMS -174.6 dBFS (-148.5 dB re signal -26.1 dBFS); gain +0.000 dB, residual -148.5 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -113.6 dB
+li01-1-96000.f32         rounding-level: from 0.3634 s, 27.7 % differ; diff peak -141.0 dBFS, RMS -174.4 dBFS (-148.7 dB re signal -25.7 dBFS); gain +0.000 dB, residual -148.7 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -117.0 dB
+li01-11-44100.f32        rounding-level: from 0.2868 s, 26.6 % differ; diff peak -138.5 dBFS, RMS -168.7 dBFS (-149.6 dB re signal -19.0 dBFS); gain +0.000 dB, residual -149.6 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -112.0 dB
+li01-11-48000.f32        rounding-level: from 0.2848 s, 27.1 % differ; diff peak -138.5 dBFS, RMS -169.7 dBFS (-148.9 dB re signal -20.8 dBFS); gain +0.000 dB, residual -148.9 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -111.7 dB
+li01-11-96000.f32        rounding-level: from 0.2864 s, 27.3 % differ; diff peak -141.0 dBFS, RMS -170.9 dBFS (-149.6 dB re signal -21.3 dBFS); gain +0.000 dB, residual -149.6 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -117.2 dB
+li01-17-44100.f32        rounding-level: from 0.0819 s, 63.0 % differ; diff peak -156.5 dBFS, RMS -180.8 dBFS (-143.1 dB re signal -37.7 dBFS); gain +0.000 dB, residual -143.1 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -109.6 dB
+li01-17-48000.f32        rounding-level: from 0.0851 s, 65.1 % differ; diff peak -156.5 dBFS, RMS -181.9 dBFS (-143.6 dB re signal -38.3 dBFS); gain +0.000 dB, residual -143.6 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -110.0 dB
+li01-17-96000.f32        rounding-level: from 0.0063 s, 66.8 % differ; diff peak -156.5 dBFS, RMS -180.9 dBFS (-142.0 dB re signal -38.9 dBFS); gain +0.000 dB, residual -142.0 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -110.4 dB
+li01-18-44100.f32        rounding-level: from 0.3673 s, 87.1 % differ; diff peak -151.7 dBFS, RMS -169.4 dBFS (-133.6 dB re signal -35.7 dBFS); gain +0.000 dB, residual -133.6 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -101.1 dB
+li01-18-48000.f32        rounding-level: from 0.3654 s, 87.4 % differ; diff peak -154.6 dBFS, RMS -170.8 dBFS (-133.8 dB re signal -37.0 dBFS); gain +0.000 dB, residual -133.8 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -101.9 dB
+li01-18-96000.f32        rounding-level: from 0.3669 s, 87.1 % differ; diff peak -151.7 dBFS, RMS -170.3 dBFS (-133.1 dB re signal -37.2 dBFS); gain +0.000 dB, residual -133.1 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -103.0 dB
+li01-19-44100.f32        rounding-level: from 0.1185 s, 35.2 % differ; diff peak -150.5 dBFS, RMS -184.5 dBFS (-153.0 dB re signal -31.4 dBFS); gain +0.000 dB, residual -153.0 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -119.8 dB
+li01-19-48000.f32        rounding-level: from 0.0585 s, 39.1 % differ; diff peak -150.5 dBFS, RMS -184.0 dBFS (-152.6 dB re signal -31.4 dBFS); gain +0.000 dB, residual -152.6 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -119.5 dB
+li01-19-96000.f32        rounding-level: from 0.0486 s, 41.2 % differ; diff peak -150.5 dBFS, RMS -184.3 dBFS (-152.9 dB re signal -31.4 dBFS); gain +0.000 dB, residual -152.9 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -121.1 dB
+li01-20-44100.f32        rounding-level: from 0.3639 s, 44.7 % differ; diff peak -156.5 dBFS, RMS -183.1 dBFS (-147.0 dB re signal -36.1 dBFS); gain -0.000 dB, residual -147.0 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -111.6 dB
+li01-20-48000.f32        rounding-level: from 0.3618 s, 46.2 % differ; diff peak -159.0 dBFS, RMS -184.4 dBFS (-147.3 dB re signal -37.1 dBFS); gain +0.000 dB, residual -147.3 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -111.3 dB
+li01-20-96000.f32        rounding-level: from 0.3635 s, 48.6 % differ; diff peak -159.0 dBFS, RMS -183.9 dBFS (-146.6 dB re signal -37.3 dBFS); gain +0.000 dB, residual -146.6 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -113.6 dB
+li01-21-44100.f32        rounding-level: from 0.0262 s, 45.1 % differ; diff peak -144.5 dBFS, RMS -173.0 dBFS (-145.6 dB re signal -27.4 dBFS); gain +0.000 dB, residual -145.6 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -122.3 dB
+li01-21-48000.f32        rounding-level: from 0.0075 s, 45.5 % differ; diff peak -147.0 dBFS, RMS -173.1 dBFS (-145.2 dB re signal -27.9 dBFS); gain +0.000 dB, residual -145.2 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -112.1 dB
+li01-21-96000.f32        rounding-level: from 0.0068 s, 46.3 % differ; diff peak -147.0 dBFS, RMS -173.4 dBFS (-146.0 dB re signal -27.4 dBFS); gain +0.000 dB, residual -146.0 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -115.7 dB
+li01-22-44100.f32        rounding-level: from 0.1385 s, 32.4 % differ; diff peak -156.5 dBFS, RMS -179.3 dBFS (-150.0 dB re signal -29.3 dBFS); gain +0.000 dB, residual -150.0 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -113.4 dB
+li01-22-48000.f32        rounding-level: from 0.0883 s, 33.9 % differ; diff peak -150.5 dBFS, RMS -179.3 dBFS (-150.2 dB re signal -29.1 dBFS); gain -0.000 dB, residual -150.2 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -112.8 dB
+li01-22-96000.f32        rounding-level: from 0.0072 s, 35.0 % differ; diff peak -156.5 dBFS, RMS -178.9 dBFS (-149.8 dB re signal -29.1 dBFS); gain +0.000 dB, residual -149.8 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -114.2 dB
+li01-23-44100.f32        rounding-level: from 0.3636 s, 62.7 % differ; diff peak -135.0 dBFS, RMS -162.3 dBFS (-138.1 dB re signal -24.3 dBFS); gain -0.000 dB, residual -138.1 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -103.7 dB
+li01-23-48000.f32        rounding-level: from 0.3618 s, 63.2 % differ; diff peak -135.0 dBFS, RMS -162.1 dBFS (-137.9 dB re signal -24.2 dBFS); gain -0.000 dB, residual -137.9 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -102.8 dB
+li01-23-96000.f32        rounding-level: from 0.3634 s, 65.7 % differ; diff peak -135.0 dBFS, RMS -162.2 dBFS (-137.5 dB re signal -24.7 dBFS); gain -0.000 dB, residual -137.5 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -105.4 dB
+li01-24-44100.f32        rounding-level: from 0.0069 s, 7.1 % differ; diff peak -141.0 dBFS, RMS -188.1 dBFS (-169.7 dB re signal -18.5 dBFS); gain +0.000 dB, residual -169.7 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -137.0 dB
+li01-24-48000.f32        rounding-level: from 0.0046 s, 8.4 % differ; diff peak -144.5 dBFS, RMS -188.6 dBFS (-169.7 dB re signal -18.9 dBFS); gain +0.000 dB, residual -169.7 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -136.7 dB
+li01-24-96000.f32        rounding-level: from 0.0063 s, 8.8 % differ; diff peak -144.5 dBFS, RMS -189.6 dBFS (-170.1 dB re signal -19.5 dBFS); gain +0.000 dB, residual -170.1 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -139.2 dB
+li01-25-44100.f32        rounding-level: from 0.5077 s, 31.9 % differ; diff peak -147.0 dBFS, RMS -175.5 dBFS (-147.6 dB re signal -27.9 dBFS); gain +0.000 dB, residual -147.6 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -114.4 dB
+li01-25-48000.f32        rounding-level: from 0.5096 s, 35.7 % differ; diff peak -150.5 dBFS, RMS -175.1 dBFS (-148.0 dB re signal -27.1 dBFS); gain -0.000 dB, residual -148.0 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -113.8 dB
+li01-25-96000.f32        rounding-level: from 0.5128 s, 34.8 % differ; diff peak -147.0 dBFS, RMS -176.8 dBFS (-148.2 dB re signal -28.6 dBFS); gain +0.000 dB, residual -148.2 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -117.4 dB
+li01-26-44100.f32        rounding-level: from 0.1185 s, 20.1 % differ; diff peak -141.0 dBFS, RMS -176.4 dBFS (-154.4 dB re signal -22.0 dBFS); gain -0.000 dB, residual -154.4 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -120.7 dB
+li01-26-48000.f32        rounding-level: from 0.0121 s, 25.7 % differ; diff peak -141.0 dBFS, RMS -174.9 dBFS (-153.0 dB re signal -21.8 dBFS); gain +0.000 dB, residual -153.0 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -119.2 dB
+li01-26-96000.f32        rounding-level: from 0.0071 s, 26.9 % differ; diff peak -141.0 dBFS, RMS -177.0 dBFS (-153.5 dB re signal -23.5 dBFS); gain +0.000 dB, residual -153.5 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -122.7 dB
+li01-27-44100.f32        rounding-level: from 0.0820 s, 20.7 % differ; diff peak -150.5 dBFS, RMS -185.7 dBFS (-157.5 dB re signal -28.2 dBFS); gain -0.000 dB, residual -157.5 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -123.8 dB
+li01-27-48000.f32        rounding-level: from 0.0568 s, 19.9 % differ; diff peak -150.5 dBFS, RMS -185.2 dBFS (-156.4 dB re signal -28.8 dBFS); gain +0.000 dB, residual -156.4 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -124.2 dB
+li01-27-96000.f32        rounding-level: from 0.0071 s, 19.1 % differ; diff peak -150.5 dBFS, RMS -187.0 dBFS (-158.0 dB re signal -29.0 dBFS); gain -0.000 dB, residual -158.0 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -127.6 dB
+li01-28-44100.f32        rounding-level: from 0.3781 s, 67.3 % differ; diff peak -141.0 dBFS, RMS -165.7 dBFS (-141.1 dB re signal -24.6 dBFS); gain +0.000 dB, residual -141.1 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -106.1 dB
+li01-28-48000.f32        rounding-level: from 0.3764 s, 66.6 % differ; diff peak -144.5 dBFS, RMS -166.1 dBFS (-141.5 dB re signal -24.5 dBFS); gain -0.000 dB, residual -141.5 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -107.0 dB
+li01-28-96000.f32        rounding-level: from 0.3780 s, 69.1 % differ; diff peak -138.5 dBFS, RMS -166.1 dBFS (-140.7 dB re signal -25.5 dBFS); gain +0.000 dB, residual -140.7 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -110.1 dB
+li01-29-44100.f32        rounding-level: from 0.0077 s, 32.0 % differ; diff peak -144.5 dBFS, RMS -175.9 dBFS (-151.2 dB re signal -24.7 dBFS); gain -0.000 dB, residual -151.2 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -118.7 dB
+li01-29-48000.f32        rounding-level: from 0.0053 s, 37.1 % differ; diff peak -144.5 dBFS, RMS -175.1 dBFS (-150.4 dB re signal -24.7 dBFS); gain +0.000 dB, residual -150.4 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -117.6 dB
+li01-29-96000.f32        rounding-level: from 0.0064 s, 40.9 % differ; diff peak -144.5 dBFS, RMS -175.7 dBFS (-149.9 dB re signal -25.7 dBFS); gain -0.000 dB, residual -149.9 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -120.1 dB
+li01-30-44100.f32        rounding-level: from 0.4626 s, 28.9 % differ; diff peak -156.5 dBFS, RMS -183.8 dBFS (-152.0 dB re signal -31.8 dBFS); gain +0.000 dB, residual -152.0 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -118.2 dB
+li01-30-48000.f32        rounding-level: from 0.4590 s, 32.8 % differ; diff peak -153.0 dBFS, RMS -182.6 dBFS (-151.2 dB re signal -31.3 dBFS); gain -0.000 dB, residual -151.2 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -116.3 dB
+li01-30-96000.f32        rounding-level: from 0.3748 s, 31.2 % differ; diff peak -150.5 dBFS, RMS -182.8 dBFS (-151.0 dB re signal -31.8 dBFS); gain +0.000 dB, residual -151.0 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -118.0 dB
+li01-31-44100.f32        rounding-level: from 0.1732 s, 5.2 % differ; diff peak -150.5 dBFS, RMS -192.8 dBFS (-166.7 dB re signal -26.1 dBFS); gain +0.000 dB, residual -166.7 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -133.3 dB
+li01-31-48000.f32        rounding-level: from 0.2301 s, 4.6 % differ; diff peak -150.5 dBFS, RMS -192.8 dBFS (-166.7 dB re signal -26.0 dBFS); gain +0.000 dB, residual -166.7 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -132.8 dB
+li01-31-96000.f32        rounding-level: from 0.1514 s, 3.9 % differ; diff peak -150.5 dBFS, RMS -195.0 dBFS (-168.3 dB re signal -26.7 dBFS); gain +0.000 dB, residual -168.3 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -136.8 dB
+li01-33-44100.f32        rounding-level: from 0.0849 s, 63.0 % differ; diff peak -135.0 dBFS, RMS -161.5 dBFS (-139.4 dB re signal -22.0 dBFS); gain -0.000 dB, residual -139.4 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -92.1 dB
+li01-33-48000.f32        rounding-level: from 0.1270 s, 61.7 % differ; diff peak -135.0 dBFS, RMS -162.8 dBFS (-138.7 dB re signal -24.1 dBFS); gain +0.000 dB, residual -138.7 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -93.2 dB
+li01-33-96000.f32        rounding-level: from 0.0119 s, 63.7 % differ; diff peak -135.0 dBFS, RMS -165.4 dBFS (-138.5 dB re signal -26.9 dBFS); gain +0.000 dB, residual -138.5 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -97.5 dB
+li01-35-44100.f32        change in sound: from 0.3636 s, 37.3 % differ; diff peak -14.6 dBFS, RMS -44.3 dBFS (-35.9 dB re signal -8.4 dBFS); gain +0.029 dB, residual -36.1 dB; lag 0; 168 windows over -60 dB (0.52..4.37 s); worst third-octave 16000 Hz at -23.5 dB
+li01-35-48000.f32        change in sound: from 0.3618 s, 38.0 % differ; diff peak -14.0 dBFS, RMS -46.7 dBFS (-37.9 dB re signal -8.7 dBFS); gain +0.019 dB, residual -38.1 dB; lag 0; 135 windows over -60 dB (0.47..4.40 s); worst third-octave 20159 Hz at -26.0 dB
+li01-35-96000.f32        change in sound: from 0.3635 s, 36.9 % differ; diff peak -17.0 dBFS, RMS -46.7 dBFS (-37.8 dB re signal -8.8 dBFS); gain +0.019 dB, residual -38.0 dB; lag 0; 126 windows over -60 dB (0.48..4.05 s); worst third-octave 20159 Hz at -25.9 dB
+li01-36-44100.f32        rounding-level: from 0.6504 s, 81.0 % differ; diff peak -84.3 dBFS, RMS -117.8 dBFS (-104.9 dB re signal -12.9 dBFS); gain -0.000 dB, residual -104.9 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 12699 Hz at -83.9 dB
+li01-36-96000.f32        rounding-level: from 0.4869 s, 66.1 % differ; diff peak -95.0 dBFS, RMS -136.4 dBFS (-123.4 dB re signal -13.0 dBFS); gain -0.000 dB, residual -123.4 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 12699 Hz at -95.2 dB
+li01-40-44100.f32        change in sound: from 0.3636 s, 33.1 % differ; diff peak -23.3 dBFS, RMS -47.6 dBFS (-41.4 dB re signal -6.2 dBFS); gain +0.018 dB, residual -41.7 dB; lag 0; 218 windows over -60 dB (0.47..5.83 s); worst third-octave 10079 Hz at -35.2 dB
+li01-40-48000.f32        change in sound: from 0.3618 s, 32.8 % differ; diff peak -21.8 dBFS, RMS -48.5 dBFS (-42.1 dB re signal -6.4 dBFS); gain +0.014 dB, residual -42.3 dB; lag 0; 184 windows over -60 dB (0.47..5.98 s); worst third-octave 20159 Hz at -35.4 dB
+li01-40-96000.f32        change in sound: from 0.3634 s, 33.2 % differ; diff peak -21.2 dBFS, RMS -48.6 dBFS (-42.1 dB re signal -6.5 dBFS); gain +0.016 dB, residual -42.4 dB; lag 0; 177 windows over -60 dB (0.48..5.91 s); worst third-octave 12699 Hz at -35.8 dB
+li01-41-44100.f32        rounding-level: from 0.1959 s, 64.4 % differ; diff peak -96.3 dBFS, RMS -132.8 dBFS (-116.2 dB re signal -16.7 dBFS); gain +0.000 dB, residual -116.2 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -96.2 dB
+li01-41-96000.f32        rounding-level: from 0.1683 s, 80.4 % differ; diff peak -112.5 dBFS, RMS -120.7 dBFS (-104.1 dB re signal -16.6 dBFS); gain +0.000 dB, residual -104.2 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -104.1 dB
+li01-45-44100.f32        change in sound: from 0.2868 s, 31.7 % differ; diff peak -22.7 dBFS, RMS -51.2 dBFS (-44.1 dB re signal -7.0 dBFS); gain +0.011 dB, residual -44.3 dB; lag 0; 142 windows over -60 dB (0.47..5.67 s); worst third-octave 6350 Hz at -38.8 dB
+li01-45-48000.f32        change in sound: from 0.2848 s, 31.4 % differ; diff peak -22.6 dBFS, RMS -48.8 dBFS (-41.9 dB re signal -6.9 dBFS); gain +0.016 dB, residual -42.1 dB; lag 0; 152 windows over -60 dB (0.47..5.58 s); worst third-octave 10079 Hz at -38.4 dB
+li01-45-96000.f32        change in sound: from 0.2864 s, 32.4 % differ; diff peak -22.3 dBFS, RMS -49.0 dBFS (-41.8 dB re signal -7.2 dBFS); gain +0.017 dB, residual -42.1 dB; lag 0; 148 windows over -60 dB (0.48..5.52 s); worst third-octave 62 Hz at -37.1 dB
+li01-46-48000.f32        rounding-level: from 1.4115 s, 74.3 % differ; diff peak -98.5 dBFS, RMS -136.3 dBFS (-111.4 dB re signal -24.9 dBFS); gain +0.000 dB, residual -111.4 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -94.1 dB
+li01-50-44100.f32        change in sound: from 2.8581 s, 4.4 % differ; diff peak -25.5 dBFS, RMS -48.1 dBFS (-41.1 dB re signal -7.0 dBFS); gain +0.026 dB, residual -41.6 dB; lag 0; 119 windows over -60 dB (2.85..5.10 s); worst third-octave 16000 Hz at -31.6 dB
+li01-50-48000.f32        change in sound: from 2.9400 s, 1.7 % differ; diff peak -26.8 dBFS, RMS -52.1 dBFS (-44.3 dB re signal -7.8 dBFS); gain +0.012 dB, residual -44.5 dB; lag 0; 57 windows over -60 dB (2.94..5.03 s); worst third-octave 20159 Hz at -33.6 dB
+li01-50-96000.f32        change in sound: from 3.0126 s, 0.4 % differ; diff peak -26.1 dBFS, RMS -59.7 dBFS (-51.6 dB re signal -8.1 dBFS); gain +0.002 dB, residual -51.7 dB; lag 0; 19 windows over -60 dB (3.01..4.09 s); worst third-octave 31 Hz at -42.6 dB
+li01-51-44100.f32        rounding-level: from 0.1269 s, 21.7 % differ; diff peak -150.5 dBFS, RMS -174.7 dBFS (-152.5 dB re signal -22.2 dBFS); gain +0.000 dB, residual -152.5 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -112.5 dB
+li01-51-48000.f32        rounding-level: from 0.0464 s, 20.9 % differ; diff peak -150.5 dBFS, RMS -175.0 dBFS (-152.6 dB re signal -22.4 dBFS); gain -0.000 dB, residual -152.6 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -105.4 dB
+li01-51-96000.f32        rounding-level: from 0.0022 s, 22.3 % differ; diff peak -150.5 dBFS, RMS -174.8 dBFS (-152.4 dB re signal -22.4 dBFS); gain -0.000 dB, residual -152.4 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -115.4 dB
+li01-52-44100.f32        change in sound: from 0.3678 s, 88.8 % differ; diff peak -54.5 dBFS, RMS -105.6 dBFS (-81.5 dB re signal -24.1 dBFS); gain +0.000 dB, residual -81.5 dB; lag 0; 2 windows over -60 dB (2.05..3.92 s); worst third-octave 16000 Hz at -48.3 dB
+li01-52-48000.f32        change in sound: from 0.3658 s, 88.8 % differ; diff peak -52.7 dBFS, RMS -103.8 dBFS (-79.6 dB re signal -24.1 dBFS); gain +0.000 dB, residual -79.6 dB; lag 0; 2 windows over -60 dB (1.42..3.92 s); worst third-octave 20159 Hz at -37.0 dB
+li01-52-96000.f32        rounding-level: from 0.3674 s, 89.0 % differ; diff peak -137.5 dBFS, RMS -157.0 dBFS (-132.6 dB re signal -24.4 dBFS); gain +0.000 dB, residual -132.6 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -99.4 dB
+li01-53-44100.f32        rounding-level: from 0.1645 s, 6.7 % differ; diff peak -144.5 dBFS, RMS -175.9 dBFS (-160.0 dB re signal -15.8 dBFS); gain +0.000 dB, residual -160.0 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -119.9 dB
+li01-53-48000.f32        rounding-level: from 0.1607 s, 7.4 % differ; diff peak -144.5 dBFS, RMS -176.2 dBFS (-160.2 dB re signal -16.1 dBFS); gain -0.000 dB, residual -160.2 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -109.2 dB
+li01-53-96000.f32        rounding-level: from 0.1491 s, 45.3 % differ; diff peak -89.2 dBFS, RMS -118.0 dBFS (-101.5 dB re signal -16.4 dBFS); gain -0.000 dB, residual -101.5 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 6350 Hz at -82.7 dB
+li01-54-44100.f32        rounding-level: from 0.3640 s, 20.0 % differ; diff peak -147.0 dBFS, RMS -178.1 dBFS (-156.5 dB re signal -21.6 dBFS); gain -0.000 dB, residual -156.5 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -115.7 dB
+li01-54-48000.f32        rounding-level: from 0.3621 s, 18.9 % differ; diff peak -147.0 dBFS, RMS -178.4 dBFS (-156.8 dB re signal -21.6 dBFS); gain +0.000 dB, residual -156.8 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -107.3 dB
+li01-54-96000.f32        rounding-level: from 0.3642 s, 19.6 % differ; diff peak -147.0 dBFS, RMS -178.1 dBFS (-156.4 dB re signal -21.7 dBFS); gain +0.000 dB, residual -156.4 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -119.2 dB
+li01-55-44100.f32        rounding-level: from 0.0023 s, 14.9 % differ; diff peak -138.5 dBFS, RMS -167.9 dBFS (-154.4 dB re signal -13.5 dBFS); gain +0.000 dB, residual -154.4 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -116.0 dB
+li01-55-48000.f32        rounding-level: from 0.0059 s, 14.4 % differ; diff peak -138.5 dBFS, RMS -168.6 dBFS (-155.1 dB re signal -13.5 dBFS); gain +0.000 dB, residual -155.1 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -111.0 dB
+li01-55-96000.f32        rounding-level: from 0.0036 s, 16.3 % differ; diff peak -138.5 dBFS, RMS -168.0 dBFS (-154.2 dB re signal -13.8 dBFS); gain -0.000 dB, residual -154.2 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -117.3 dB
+li01-56-44100.f32        rounding-level: from 0.1452 s, 12.2 % differ; diff peak -144.5 dBFS, RMS -173.5 dBFS (-156.1 dB re signal -17.4 dBFS); gain +0.000 dB, residual -156.1 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -115.9 dB
+li01-56-48000.f32        rounding-level: from 0.0250 s, 11.8 % differ; diff peak -144.5 dBFS, RMS -173.4 dBFS (-155.9 dB re signal -17.5 dBFS); gain +0.000 dB, residual -155.9 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -108.0 dB
+li01-56-96000.f32        rounding-level: from 0.0848 s, 11.3 % differ; diff peak -144.5 dBFS, RMS -174.2 dBFS (-156.7 dB re signal -17.5 dBFS); gain -0.000 dB, residual -156.7 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -119.5 dB
+li01-57-44100.f32        change in sound: from 0.3636 s, 55.0 % differ; diff peak -20.2 dBFS, RMS -55.8 dBFS (-46.2 dB re signal -9.6 dBFS); gain +0.003 dB, residual -46.3 dB; lag 0; 90 windows over -60 dB (3.73..4.87 s); worst third-octave 16000 Hz at -28.3 dB
+li01-57-48000.f32        change in sound: from 0.3618 s, 56.9 % differ; diff peak -16.5 dBFS, RMS -54.3 dBFS (-44.9 dB re signal -9.4 dBFS); gain +0.005 dB, residual -44.9 dB; lag 0; 105 windows over -60 dB (3.68..4.93 s); worst third-octave 20159 Hz at -22.2 dB
+li01-57-96000.f32        change in sound: from 0.3635 s, 57.5 % differ; diff peak -17.5 dBFS, RMS -57.0 dBFS (-47.6 dB re signal -9.4 dBFS); gain +0.003 dB, residual -47.6 dB; lag 0; 84 windows over -60 dB (3.67..4.90 s); worst third-octave 20159 Hz at -26.3 dB
+li01-58-44100.f32        rounding-level: from 0.0070 s, 53.0 % differ; diff peak -112.1 dBFS, RMS -145.1 dBFS (-136.9 dB re signal -8.2 dBFS); gain +0.000 dB, residual -136.9 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -110.3 dB
+li01-58-48000.f32        rounding-level: from 0.0050 s, 47.9 % differ; diff peak -135.0 dBFS, RMS -153.1 dBFS (-145.0 dB re signal -8.1 dBFS); gain +0.000 dB, residual -145.0 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -103.4 dB
+li01-58-96000.f32        rounding-level: from 0.0063 s, 4.8 % differ; diff peak -138.5 dBFS, RMS -170.8 dBFS (-162.5 dB re signal -8.3 dBFS); gain -0.000 dB, residual -162.5 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -126.2 dB
+li01-59-44100.f32        rounding-level: from 0.5095 s, 12.8 % differ; diff peak -138.5 dBFS, RMS -169.9 dBFS (-158.9 dB re signal -11.0 dBFS); gain +0.000 dB, residual -158.9 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -128.1 dB
+li01-59-48000.f32        rounding-level: from 0.5213 s, 10.8 % differ; diff peak -138.5 dBFS, RMS -171.0 dBFS (-160.1 dB re signal -11.0 dBFS); gain +0.000 dB, residual -160.1 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -124.2 dB
+li01-59-96000.f32        rounding-level: from 0.5129 s, 11.8 % differ; diff peak -138.5 dBFS, RMS -170.7 dBFS (-159.3 dB re signal -11.4 dBFS); gain +0.000 dB, residual -159.3 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -127.4 dB
+li01-6-44100.f32         rounding-level: from 0.3636 s, 27.9 % differ; diff peak -141.0 dBFS, RMS -171.6 dBFS (-149.7 dB re signal -21.9 dBFS); gain +0.000 dB, residual -149.7 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -114.1 dB
+li01-6-48000.f32         rounding-level: from 0.3618 s, 27.4 % differ; diff peak -141.0 dBFS, RMS -172.3 dBFS (-149.5 dB re signal -22.8 dBFS); gain +0.000 dB, residual -149.5 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -113.2 dB
+li01-6-96000.f32         rounding-level: from 0.3634 s, 29.2 % differ; diff peak -141.0 dBFS, RMS -173.6 dBFS (-149.5 dB re signal -24.1 dBFS); gain +0.000 dB, residual -149.5 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -117.5 dB
+li01-60-44100.f32        rounding-level: from 0.1216 s, 7.2 % differ; diff peak -138.5 dBFS, RMS -170.9 dBFS (-160.1 dB re signal -10.8 dBFS); gain -0.000 dB, residual -160.1 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -125.1 dB
+li01-60-48000.f32        rounding-level: from 0.1567 s, 7.8 % differ; diff peak -138.5 dBFS, RMS -171.1 dBFS (-159.8 dB re signal -11.2 dBFS); gain +0.000 dB, residual -159.8 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -115.3 dB
+li01-60-96000.f32        rounding-level: from 0.0022 s, 8.1 % differ; diff peak -138.5 dBFS, RMS -171.0 dBFS (-160.1 dB re signal -10.9 dBFS); gain -0.000 dB, residual -160.1 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -125.1 dB
+li01-61-44100.f32        rounding-level: from 0.1451 s, 8.3 % differ; diff peak -144.5 dBFS, RMS -180.0 dBFS (-166.7 dB re signal -13.3 dBFS); gain -0.000 dB, residual -166.7 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -130.2 dB
+li01-61-48000.f32        rounding-level: from 0.1284 s, 7.9 % differ; diff peak -141.0 dBFS, RMS -179.5 dBFS (-166.1 dB re signal -13.5 dBFS); gain -0.000 dB, residual -166.1 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -120.2 dB
+li01-61-96000.f32        rounding-level: from 0.0063 s, 10.1 % differ; diff peak -138.5 dBFS, RMS -179.8 dBFS (-166.3 dB re signal -13.5 dBFS); gain +0.000 dB, residual -166.3 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -130.3 dB
+li01-62-44100.f32        change in sound: from 0.3781 s, 71.1 % differ; diff peak -39.8 dBFS, RMS -80.4 dBFS (-69.2 dB re signal -11.3 dBFS); gain +0.000 dB, residual -69.2 dB; lag 0; 22 windows over -60 dB (0.56..5.99 s); worst third-octave 16000 Hz at -32.1 dB
+li01-62-48000.f32        change in sound: from 0.3763 s, 70.4 % differ; diff peak -39.4 dBFS, RMS -79.6 dBFS (-68.4 dB re signal -11.2 dBFS); gain +0.000 dB, residual -68.4 dB; lag 0; 30 windows over -60 dB (0.51..5.96 s); worst third-octave 20159 Hz at -22.6 dB
+li01-62-96000.f32        change in sound: from 0.3780 s, 69.8 % differ; diff peak -35.0 dBFS, RMS -82.6 dBFS (-71.0 dB re signal -11.6 dBFS); gain +0.000 dB, residual -71.0 dB; lag 0; 10 windows over -60 dB (3.69..4.00 s); worst third-octave 20159 Hz at -36.9 dB
+li01-63-44100.f32        rounding-level: from 0.0079 s, 68.7 % differ; diff peak -113.9 dBFS, RMS -131.9 dBFS (-120.7 dB re signal -11.2 dBFS); gain -0.000 dB, residual -120.7 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 31 Hz at -107.3 dB
+li01-63-48000.f32        rounding-level: from 0.0053 s, 15.1 % differ; diff peak -138.5 dBFS, RMS -167.9 dBFS (-156.7 dB re signal -11.2 dBFS); gain -0.000 dB, residual -156.7 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -109.5 dB
+li01-63-96000.f32        rounding-level: from 0.0064 s, 15.7 % differ; diff peak -138.5 dBFS, RMS -168.2 dBFS (-156.6 dB re signal -11.6 dBFS); gain -0.000 dB, residual -156.6 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -119.3 dB
+li01-64-44100.f32        rounding-level: from 0.5245 s, 13.8 % differ; diff peak -144.5 dBFS, RMS -177.3 dBFS (-156.1 dB re signal -21.2 dBFS); gain -0.000 dB, residual -156.1 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -113.9 dB
+li01-64-48000.f32        rounding-level: from 0.4502 s, 17.2 % differ; diff peak -144.5 dBFS, RMS -177.0 dBFS (-155.6 dB re signal -21.4 dBFS); gain +0.000 dB, residual -155.6 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -103.1 dB
+li01-64-96000.f32        rounding-level: from 0.4394 s, 18.8 % differ; diff peak -144.5 dBFS, RMS -176.8 dBFS (-155.2 dB re signal -21.5 dBFS); gain +0.000 dB, residual -155.2 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -117.6 dB
+li01-65-44100.f32        rounding-level: from 0.2627 s, 3.3 % differ; diff peak -144.5 dBFS, RMS -185.4 dBFS (-170.5 dB re signal -14.8 dBFS); gain -0.000 dB, residual -170.5 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -130.5 dB
+li01-65-48000.f32        rounding-level: from 0.2312 s, 1.8 % differ; diff peak -144.5 dBFS, RMS -190.0 dBFS (-175.0 dB re signal -15.0 dBFS); gain -0.000 dB, residual -175.0 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -124.5 dB
+li01-65-96000.f32        rounding-level: from 0.3852 s, 3.5 % differ; diff peak -144.5 dBFS, RMS -186.7 dBFS (-171.7 dB re signal -15.0 dBFS); gain -0.000 dB, residual -171.7 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -134.1 dB
+li01-67-44100.f32        rounding-level: from 0.1324 s, 65.2 % differ; diff peak -135.0 dBFS, RMS -159.2 dBFS (-142.5 dB re signal -16.7 dBFS); gain -0.000 dB, residual -142.5 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -91.4 dB
+li01-67-48000.f32        rounding-level: from 0.1891 s, 64.0 % differ; diff peak -135.0 dBFS, RMS -159.5 dBFS (-142.4 dB re signal -17.1 dBFS); gain +0.000 dB, residual -142.4 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -80.7 dB
+li01-67-96000.f32        rounding-level: from 0.1035 s, 63.3 % differ; diff peak -132.5 dBFS, RMS -159.2 dBFS (-141.8 dB re signal -17.4 dBFS); gain -0.000 dB, residual -141.8 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -94.6 dB
+summary: 20 change in sound, 3 exact, 102 rounding-level (125 compared)
+
+6. D7's measures, historical against today's unclamped renders (compare old-li new-li-inf):
+   114 rounding-level (residual -132.6 to -175.0 dB, lag 0), 15 exact, no change in sound.
+li01-0-44100.f32         exact (264600 frames)
+li01-0-48000.f32         exact (288000 frames)
+li01-0-96000.f32         exact (576000 frames)
+li01-1-44100.f32         rounding-level: from 0.3636 s, 28.9 % differ; diff peak -144.5 dBFS, RMS -173.3 dBFS (-149.0 dB re signal -24.3 dBFS); gain +0.000 dB, residual -149.0 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -114.2 dB
+li01-1-48000.f32         rounding-level: from 0.3618 s, 27.9 % differ; diff peak -144.5 dBFS, RMS -174.6 dBFS (-148.5 dB re signal -26.1 dBFS); gain +0.000 dB, residual -148.5 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -113.6 dB
+li01-1-96000.f32         rounding-level: from 0.3634 s, 27.7 % differ; diff peak -141.0 dBFS, RMS -174.4 dBFS (-148.7 dB re signal -25.7 dBFS); gain +0.000 dB, residual -148.7 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -117.0 dB
+li01-11-44100.f32        rounding-level: from 0.2868 s, 26.6 % differ; diff peak -138.5 dBFS, RMS -168.7 dBFS (-149.6 dB re signal -19.0 dBFS); gain +0.000 dB, residual -149.6 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -112.0 dB
+li01-11-48000.f32        rounding-level: from 0.2848 s, 27.1 % differ; diff peak -138.5 dBFS, RMS -169.7 dBFS (-148.9 dB re signal -20.8 dBFS); gain +0.000 dB, residual -148.9 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -111.7 dB
+li01-11-96000.f32        rounding-level: from 0.2864 s, 27.3 % differ; diff peak -141.0 dBFS, RMS -170.9 dBFS (-149.6 dB re signal -21.3 dBFS); gain +0.000 dB, residual -149.6 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -117.2 dB
+li01-17-44100.f32        rounding-level: from 0.0819 s, 63.0 % differ; diff peak -156.5 dBFS, RMS -180.8 dBFS (-143.1 dB re signal -37.7 dBFS); gain +0.000 dB, residual -143.1 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -109.6 dB
+li01-17-48000.f32        rounding-level: from 0.0851 s, 65.1 % differ; diff peak -156.5 dBFS, RMS -181.9 dBFS (-143.6 dB re signal -38.3 dBFS); gain +0.000 dB, residual -143.6 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -110.0 dB
+li01-17-96000.f32        rounding-level: from 0.0063 s, 66.8 % differ; diff peak -156.5 dBFS, RMS -180.9 dBFS (-142.0 dB re signal -38.9 dBFS); gain +0.000 dB, residual -142.0 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -110.4 dB
+li01-18-44100.f32        rounding-level: from 0.3673 s, 87.1 % differ; diff peak -151.7 dBFS, RMS -169.4 dBFS (-133.6 dB re signal -35.7 dBFS); gain +0.000 dB, residual -133.6 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -101.1 dB
+li01-18-48000.f32        rounding-level: from 0.3654 s, 87.4 % differ; diff peak -154.6 dBFS, RMS -170.8 dBFS (-133.8 dB re signal -37.0 dBFS); gain +0.000 dB, residual -133.8 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -101.9 dB
+li01-18-96000.f32        rounding-level: from 0.3669 s, 87.1 % differ; diff peak -151.7 dBFS, RMS -170.3 dBFS (-133.1 dB re signal -37.2 dBFS); gain +0.000 dB, residual -133.1 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -103.0 dB
+li01-19-44100.f32        rounding-level: from 0.1185 s, 35.2 % differ; diff peak -150.5 dBFS, RMS -184.5 dBFS (-153.0 dB re signal -31.4 dBFS); gain +0.000 dB, residual -153.0 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -119.8 dB
+li01-19-48000.f32        rounding-level: from 0.0585 s, 39.1 % differ; diff peak -150.5 dBFS, RMS -184.0 dBFS (-152.6 dB re signal -31.4 dBFS); gain +0.000 dB, residual -152.6 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -119.5 dB
+li01-19-96000.f32        rounding-level: from 0.0486 s, 41.2 % differ; diff peak -150.5 dBFS, RMS -184.3 dBFS (-152.9 dB re signal -31.4 dBFS); gain +0.000 dB, residual -152.9 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -121.1 dB
+li01-20-44100.f32        rounding-level: from 0.3639 s, 44.7 % differ; diff peak -156.5 dBFS, RMS -183.1 dBFS (-147.0 dB re signal -36.1 dBFS); gain -0.000 dB, residual -147.0 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -111.6 dB
+li01-20-48000.f32        rounding-level: from 0.3618 s, 46.2 % differ; diff peak -159.0 dBFS, RMS -184.4 dBFS (-147.3 dB re signal -37.1 dBFS); gain +0.000 dB, residual -147.3 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -111.3 dB
+li01-20-96000.f32        rounding-level: from 0.3635 s, 48.6 % differ; diff peak -159.0 dBFS, RMS -183.9 dBFS (-146.6 dB re signal -37.3 dBFS); gain +0.000 dB, residual -146.6 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -113.6 dB
+li01-21-44100.f32        rounding-level: from 0.0262 s, 45.1 % differ; diff peak -144.5 dBFS, RMS -173.0 dBFS (-145.6 dB re signal -27.4 dBFS); gain +0.000 dB, residual -145.6 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -122.3 dB
+li01-21-48000.f32        rounding-level: from 0.0075 s, 45.5 % differ; diff peak -147.0 dBFS, RMS -173.1 dBFS (-145.2 dB re signal -27.9 dBFS); gain +0.000 dB, residual -145.2 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -112.1 dB
+li01-21-96000.f32        rounding-level: from 0.0068 s, 46.3 % differ; diff peak -147.0 dBFS, RMS -173.4 dBFS (-146.0 dB re signal -27.4 dBFS); gain +0.000 dB, residual -146.0 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -115.7 dB
+li01-22-44100.f32        rounding-level: from 0.1385 s, 32.4 % differ; diff peak -156.5 dBFS, RMS -179.3 dBFS (-150.0 dB re signal -29.3 dBFS); gain +0.000 dB, residual -150.0 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -113.4 dB
+li01-22-48000.f32        rounding-level: from 0.0883 s, 33.9 % differ; diff peak -150.5 dBFS, RMS -179.3 dBFS (-150.2 dB re signal -29.1 dBFS); gain -0.000 dB, residual -150.2 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -112.8 dB
+li01-22-96000.f32        rounding-level: from 0.0072 s, 35.0 % differ; diff peak -156.5 dBFS, RMS -178.9 dBFS (-149.8 dB re signal -29.1 dBFS); gain +0.000 dB, residual -149.8 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -114.2 dB
+li01-23-44100.f32        rounding-level: from 0.3636 s, 62.7 % differ; diff peak -135.0 dBFS, RMS -162.3 dBFS (-138.1 dB re signal -24.3 dBFS); gain -0.000 dB, residual -138.1 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -103.7 dB
+li01-23-48000.f32        rounding-level: from 0.3618 s, 63.2 % differ; diff peak -135.0 dBFS, RMS -162.1 dBFS (-137.9 dB re signal -24.2 dBFS); gain -0.000 dB, residual -137.9 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -102.8 dB
+li01-23-96000.f32        rounding-level: from 0.3634 s, 65.7 % differ; diff peak -135.0 dBFS, RMS -162.2 dBFS (-137.5 dB re signal -24.7 dBFS); gain -0.000 dB, residual -137.5 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -105.4 dB
+li01-24-44100.f32        rounding-level: from 0.0069 s, 7.1 % differ; diff peak -141.0 dBFS, RMS -188.1 dBFS (-169.7 dB re signal -18.5 dBFS); gain +0.000 dB, residual -169.7 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -137.0 dB
+li01-24-48000.f32        rounding-level: from 0.0046 s, 8.4 % differ; diff peak -144.5 dBFS, RMS -188.6 dBFS (-169.7 dB re signal -18.9 dBFS); gain +0.000 dB, residual -169.7 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -136.7 dB
+li01-24-96000.f32        rounding-level: from 0.0063 s, 8.8 % differ; diff peak -144.5 dBFS, RMS -189.6 dBFS (-170.1 dB re signal -19.5 dBFS); gain +0.000 dB, residual -170.1 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -139.2 dB
+li01-25-44100.f32        rounding-level: from 0.5077 s, 31.9 % differ; diff peak -147.0 dBFS, RMS -175.5 dBFS (-147.6 dB re signal -27.9 dBFS); gain +0.000 dB, residual -147.6 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -114.4 dB
+li01-25-48000.f32        rounding-level: from 0.5096 s, 35.7 % differ; diff peak -150.5 dBFS, RMS -175.1 dBFS (-148.0 dB re signal -27.1 dBFS); gain -0.000 dB, residual -148.0 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -113.8 dB
+li01-25-96000.f32        rounding-level: from 0.5128 s, 34.8 % differ; diff peak -147.0 dBFS, RMS -176.8 dBFS (-148.2 dB re signal -28.6 dBFS); gain +0.000 dB, residual -148.2 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -117.4 dB
+li01-26-44100.f32        rounding-level: from 0.1185 s, 20.1 % differ; diff peak -141.0 dBFS, RMS -176.4 dBFS (-154.4 dB re signal -22.0 dBFS); gain -0.000 dB, residual -154.4 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -120.7 dB
+li01-26-48000.f32        rounding-level: from 0.0121 s, 25.7 % differ; diff peak -141.0 dBFS, RMS -174.9 dBFS (-153.0 dB re signal -21.8 dBFS); gain +0.000 dB, residual -153.0 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -119.2 dB
+li01-26-96000.f32        rounding-level: from 0.0071 s, 26.9 % differ; diff peak -141.0 dBFS, RMS -177.0 dBFS (-153.5 dB re signal -23.5 dBFS); gain +0.000 dB, residual -153.5 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -122.7 dB
+li01-27-44100.f32        rounding-level: from 0.0820 s, 20.7 % differ; diff peak -150.5 dBFS, RMS -185.7 dBFS (-157.5 dB re signal -28.2 dBFS); gain -0.000 dB, residual -157.5 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -123.8 dB
+li01-27-48000.f32        rounding-level: from 0.0568 s, 19.9 % differ; diff peak -150.5 dBFS, RMS -185.2 dBFS (-156.4 dB re signal -28.8 dBFS); gain +0.000 dB, residual -156.4 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -124.2 dB
+li01-27-96000.f32        rounding-level: from 0.0071 s, 19.1 % differ; diff peak -150.5 dBFS, RMS -187.0 dBFS (-158.0 dB re signal -29.0 dBFS); gain -0.000 dB, residual -158.0 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -127.6 dB
+li01-28-44100.f32        rounding-level: from 0.3781 s, 67.3 % differ; diff peak -141.0 dBFS, RMS -165.7 dBFS (-141.1 dB re signal -24.6 dBFS); gain +0.000 dB, residual -141.1 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -106.1 dB
+li01-28-48000.f32        rounding-level: from 0.3764 s, 66.6 % differ; diff peak -144.5 dBFS, RMS -166.1 dBFS (-141.5 dB re signal -24.5 dBFS); gain -0.000 dB, residual -141.5 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -107.0 dB
+li01-28-96000.f32        rounding-level: from 0.3780 s, 69.1 % differ; diff peak -138.5 dBFS, RMS -166.1 dBFS (-140.7 dB re signal -25.5 dBFS); gain +0.000 dB, residual -140.7 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -110.1 dB
+li01-29-44100.f32        rounding-level: from 0.0077 s, 32.0 % differ; diff peak -144.5 dBFS, RMS -175.9 dBFS (-151.2 dB re signal -24.7 dBFS); gain -0.000 dB, residual -151.2 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -118.7 dB
+li01-29-48000.f32        rounding-level: from 0.0053 s, 37.1 % differ; diff peak -144.5 dBFS, RMS -175.1 dBFS (-150.4 dB re signal -24.7 dBFS); gain +0.000 dB, residual -150.4 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -117.6 dB
+li01-29-96000.f32        rounding-level: from 0.0064 s, 40.9 % differ; diff peak -144.5 dBFS, RMS -175.7 dBFS (-149.9 dB re signal -25.7 dBFS); gain -0.000 dB, residual -149.9 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -120.1 dB
+li01-30-44100.f32        rounding-level: from 0.4626 s, 28.9 % differ; diff peak -156.5 dBFS, RMS -183.8 dBFS (-152.0 dB re signal -31.8 dBFS); gain +0.000 dB, residual -152.0 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -118.2 dB
+li01-30-48000.f32        rounding-level: from 0.4590 s, 32.8 % differ; diff peak -153.0 dBFS, RMS -182.6 dBFS (-151.2 dB re signal -31.3 dBFS); gain -0.000 dB, residual -151.2 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -116.3 dB
+li01-30-96000.f32        rounding-level: from 0.3748 s, 31.2 % differ; diff peak -150.5 dBFS, RMS -182.8 dBFS (-151.0 dB re signal -31.8 dBFS); gain +0.000 dB, residual -151.0 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -118.0 dB
+li01-31-44100.f32        rounding-level: from 0.1732 s, 5.2 % differ; diff peak -150.5 dBFS, RMS -192.8 dBFS (-166.7 dB re signal -26.1 dBFS); gain +0.000 dB, residual -166.7 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -133.3 dB
+li01-31-48000.f32        rounding-level: from 0.2301 s, 4.6 % differ; diff peak -150.5 dBFS, RMS -192.8 dBFS (-166.7 dB re signal -26.0 dBFS); gain +0.000 dB, residual -166.7 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -132.8 dB
+li01-31-96000.f32        rounding-level: from 0.1514 s, 3.9 % differ; diff peak -150.5 dBFS, RMS -195.0 dBFS (-168.3 dB re signal -26.7 dBFS); gain +0.000 dB, residual -168.3 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -136.8 dB
+li01-33-44100.f32        rounding-level: from 0.0849 s, 63.0 % differ; diff peak -135.0 dBFS, RMS -161.5 dBFS (-139.4 dB re signal -22.0 dBFS); gain -0.000 dB, residual -139.4 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -92.1 dB
+li01-33-48000.f32        rounding-level: from 0.1270 s, 61.7 % differ; diff peak -135.0 dBFS, RMS -162.8 dBFS (-138.7 dB re signal -24.1 dBFS); gain +0.000 dB, residual -138.7 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -93.2 dB
+li01-33-96000.f32        rounding-level: from 0.0119 s, 63.7 % differ; diff peak -135.0 dBFS, RMS -165.4 dBFS (-138.5 dB re signal -26.9 dBFS); gain +0.000 dB, residual -138.5 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -97.5 dB
+li01-35-44100.f32        rounding-level: from 0.3636 s, 34.8 % differ; diff peak -135.0 dBFS, RMS -156.3 dBFS (-147.8 dB re signal -8.4 dBFS); gain -0.000 dB, residual -147.8 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -112.3 dB
+li01-35-48000.f32        rounding-level: from 0.3618 s, 36.3 % differ; diff peak -135.0 dBFS, RMS -156.4 dBFS (-147.6 dB re signal -8.7 dBFS); gain -0.000 dB, residual -147.6 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -110.6 dB
+li01-35-96000.f32        rounding-level: from 0.3635 s, 35.2 % differ; diff peak -135.0 dBFS, RMS -156.4 dBFS (-147.6 dB re signal -8.8 dBFS); gain -0.000 dB, residual -147.6 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -112.8 dB
+li01-36-44100.f32        exact (264600 frames)
+li01-36-48000.f32        exact (288000 frames)
+li01-36-96000.f32        exact (576000 frames)
+li01-40-44100.f32        rounding-level: from 0.3636 s, 29.2 % differ; diff peak -135.0 dBFS, RMS -155.1 dBFS (-148.9 dB re signal -6.2 dBFS); gain -0.000 dB, residual -148.9 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -124.1 dB
+li01-40-48000.f32        rounding-level: from 0.3618 s, 30.0 % differ; diff peak -135.0 dBFS, RMS -155.0 dBFS (-148.5 dB re signal -6.4 dBFS); gain -0.000 dB, residual -148.5 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -121.2 dB
+li01-40-96000.f32        rounding-level: from 0.3634 s, 29.9 % differ; diff peak -135.0 dBFS, RMS -155.3 dBFS (-148.8 dB re signal -6.5 dBFS); gain -0.000 dB, residual -148.8 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -123.6 dB
+li01-41-44100.f32        exact (264600 frames)
+li01-41-48000.f32        exact (288000 frames)
+li01-41-96000.f32        exact (576000 frames)
+li01-45-44100.f32        rounding-level: from 0.2868 s, 29.3 % differ; diff peak -135.0 dBFS, RMS -156.3 dBFS (-149.3 dB re signal -7.0 dBFS); gain -0.000 dB, residual -149.3 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -124.8 dB
+li01-45-48000.f32        rounding-level: from 0.2848 s, 28.3 % differ; diff peak -135.0 dBFS, RMS -156.2 dBFS (-149.3 dB re signal -6.9 dBFS); gain -0.000 dB, residual -149.3 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -122.2 dB
+li01-45-96000.f32        rounding-level: from 0.2864 s, 29.5 % differ; diff peak -135.0 dBFS, RMS -156.6 dBFS (-149.4 dB re signal -7.2 dBFS); gain -0.000 dB, residual -149.4 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -124.9 dB
+li01-46-44100.f32        exact (264600 frames)
+li01-46-48000.f32        exact (288000 frames)
+li01-46-96000.f32        exact (576000 frames)
+li01-50-44100.f32        exact (264600 frames)
+li01-50-48000.f32        exact (288000 frames)
+li01-50-96000.f32        exact (576000 frames)
+li01-51-44100.f32        rounding-level: from 0.1269 s, 21.7 % differ; diff peak -150.5 dBFS, RMS -174.7 dBFS (-152.5 dB re signal -22.2 dBFS); gain +0.000 dB, residual -152.5 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -112.5 dB
+li01-51-48000.f32        rounding-level: from 0.0464 s, 20.9 % differ; diff peak -150.5 dBFS, RMS -175.0 dBFS (-152.6 dB re signal -22.4 dBFS); gain -0.000 dB, residual -152.6 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -105.4 dB
+li01-51-96000.f32        rounding-level: from 0.0022 s, 22.3 % differ; diff peak -150.5 dBFS, RMS -174.8 dBFS (-152.4 dB re signal -22.4 dBFS); gain -0.000 dB, residual -152.4 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -115.4 dB
+li01-52-44100.f32        rounding-level: from 0.3678 s, 87.2 % differ; diff peak -141.0 dBFS, RMS -159.3 dBFS (-135.2 dB re signal -24.1 dBFS); gain +0.000 dB, residual -135.2 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -97.4 dB
+li01-52-48000.f32        rounding-level: from 0.3658 s, 87.9 % differ; diff peak -141.0 dBFS, RMS -158.7 dBFS (-134.6 dB re signal -24.1 dBFS); gain +0.000 dB, residual -134.6 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -89.0 dB
+li01-52-96000.f32        rounding-level: from 0.3674 s, 89.0 % differ; diff peak -137.5 dBFS, RMS -157.0 dBFS (-132.6 dB re signal -24.4 dBFS); gain +0.000 dB, residual -132.6 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -99.4 dB
+li01-53-44100.f32        rounding-level: from 0.1645 s, 6.7 % differ; diff peak -144.5 dBFS, RMS -175.9 dBFS (-160.0 dB re signal -15.8 dBFS); gain +0.000 dB, residual -160.0 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -119.9 dB
+li01-53-48000.f32        rounding-level: from 0.1607 s, 7.4 % differ; diff peak -144.5 dBFS, RMS -176.2 dBFS (-160.2 dB re signal -16.1 dBFS); gain -0.000 dB, residual -160.2 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -109.2 dB
+li01-53-96000.f32        rounding-level: from 0.1491 s, 9.0 % differ; diff peak -144.5 dBFS, RMS -176.5 dBFS (-160.1 dB re signal -16.4 dBFS); gain -0.000 dB, residual -160.1 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -124.0 dB
+li01-54-44100.f32        rounding-level: from 0.3640 s, 20.0 % differ; diff peak -147.0 dBFS, RMS -178.1 dBFS (-156.5 dB re signal -21.6 dBFS); gain -0.000 dB, residual -156.5 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -115.7 dB
+li01-54-48000.f32        rounding-level: from 0.3621 s, 18.9 % differ; diff peak -147.0 dBFS, RMS -178.4 dBFS (-156.8 dB re signal -21.6 dBFS); gain +0.000 dB, residual -156.8 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -107.3 dB
+li01-54-96000.f32        rounding-level: from 0.3642 s, 19.6 % differ; diff peak -147.0 dBFS, RMS -178.1 dBFS (-156.4 dB re signal -21.7 dBFS); gain +0.000 dB, residual -156.4 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -119.2 dB
+li01-55-44100.f32        rounding-level: from 0.0023 s, 14.9 % differ; diff peak -138.5 dBFS, RMS -167.9 dBFS (-154.4 dB re signal -13.5 dBFS); gain +0.000 dB, residual -154.4 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -116.0 dB
+li01-55-48000.f32        rounding-level: from 0.0059 s, 14.4 % differ; diff peak -138.5 dBFS, RMS -168.6 dBFS (-155.1 dB re signal -13.5 dBFS); gain +0.000 dB, residual -155.1 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -111.0 dB
+li01-55-96000.f32        rounding-level: from 0.0036 s, 16.3 % differ; diff peak -138.5 dBFS, RMS -168.0 dBFS (-154.2 dB re signal -13.8 dBFS); gain -0.000 dB, residual -154.2 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -117.3 dB
+li01-56-44100.f32        rounding-level: from 0.1452 s, 12.2 % differ; diff peak -144.5 dBFS, RMS -173.5 dBFS (-156.1 dB re signal -17.4 dBFS); gain +0.000 dB, residual -156.1 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -115.9 dB
+li01-56-48000.f32        rounding-level: from 0.0250 s, 11.8 % differ; diff peak -144.5 dBFS, RMS -173.4 dBFS (-155.9 dB re signal -17.5 dBFS); gain +0.000 dB, residual -155.9 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -108.0 dB
+li01-56-96000.f32        rounding-level: from 0.0848 s, 11.3 % differ; diff peak -144.5 dBFS, RMS -174.2 dBFS (-156.7 dB re signal -17.5 dBFS); gain -0.000 dB, residual -156.7 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -119.5 dB
+li01-57-44100.f32        rounding-level: from 0.3636 s, 43.7 % differ; diff peak -125.9 dBFS, RMS -151.5 dBFS (-141.9 dB re signal -9.6 dBFS); gain -0.000 dB, residual -141.9 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -111.3 dB
+li01-57-48000.f32        rounding-level: from 0.3618 s, 44.8 % differ; diff peak -124.3 dBFS, RMS -151.0 dBFS (-141.6 dB re signal -9.4 dBFS); gain +0.000 dB, residual -141.6 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -105.2 dB
+li01-57-96000.f32        rounding-level: from 0.3635 s, 45.7 % differ; diff peak -122.0 dBFS, RMS -150.5 dBFS (-141.1 dB re signal -9.4 dBFS); gain +0.000 dB, residual -141.1 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -108.5 dB
+li01-58-44100.f32        rounding-level: from 0.0070 s, 0.7 % differ; diff peak -138.5 dBFS, RMS -181.1 dBFS (-173.0 dB re signal -8.2 dBFS); gain -0.000 dB, residual -173.0 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -136.4 dB
+li01-58-48000.f32        rounding-level: from 0.0050 s, 0.7 % differ; diff peak -138.5 dBFS, RMS -181.5 dBFS (-173.4 dB re signal -8.1 dBFS); gain +0.000 dB, residual -173.4 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -128.4 dB
+li01-58-96000.f32        rounding-level: from 0.0063 s, 1.1 % differ; diff peak -138.5 dBFS, RMS -181.3 dBFS (-172.9 dB re signal -8.3 dBFS); gain -0.000 dB, residual -172.9 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -136.5 dB
+li01-59-44100.f32        rounding-level: from 0.5095 s, 12.8 % differ; diff peak -138.5 dBFS, RMS -169.9 dBFS (-158.9 dB re signal -11.0 dBFS); gain +0.000 dB, residual -158.9 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -128.1 dB
+li01-59-48000.f32        rounding-level: from 0.5213 s, 10.8 % differ; diff peak -138.5 dBFS, RMS -171.0 dBFS (-160.1 dB re signal -11.0 dBFS); gain +0.000 dB, residual -160.1 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -124.2 dB
+li01-59-96000.f32        rounding-level: from 0.5129 s, 11.8 % differ; diff peak -138.5 dBFS, RMS -170.7 dBFS (-159.3 dB re signal -11.4 dBFS); gain +0.000 dB, residual -159.3 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -127.4 dB
+li01-6-44100.f32         rounding-level: from 0.3636 s, 27.9 % differ; diff peak -141.0 dBFS, RMS -171.6 dBFS (-149.7 dB re signal -21.9 dBFS); gain +0.000 dB, residual -149.7 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -114.1 dB
+li01-6-48000.f32         rounding-level: from 0.3618 s, 27.4 % differ; diff peak -141.0 dBFS, RMS -172.3 dBFS (-149.5 dB re signal -22.8 dBFS); gain +0.000 dB, residual -149.5 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -113.2 dB
+li01-6-96000.f32         rounding-level: from 0.3634 s, 29.2 % differ; diff peak -141.0 dBFS, RMS -173.6 dBFS (-149.5 dB re signal -24.1 dBFS); gain +0.000 dB, residual -149.5 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -117.5 dB
+li01-60-44100.f32        rounding-level: from 0.1216 s, 7.2 % differ; diff peak -138.5 dBFS, RMS -170.9 dBFS (-160.1 dB re signal -10.8 dBFS); gain -0.000 dB, residual -160.1 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -125.1 dB
+li01-60-48000.f32        rounding-level: from 0.1567 s, 7.8 % differ; diff peak -138.5 dBFS, RMS -171.1 dBFS (-159.8 dB re signal -11.2 dBFS); gain +0.000 dB, residual -159.8 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -115.3 dB
+li01-60-96000.f32        rounding-level: from 0.0022 s, 8.1 % differ; diff peak -138.5 dBFS, RMS -171.0 dBFS (-160.1 dB re signal -10.9 dBFS); gain -0.000 dB, residual -160.1 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -125.1 dB
+li01-61-44100.f32        rounding-level: from 0.1451 s, 8.3 % differ; diff peak -144.5 dBFS, RMS -180.0 dBFS (-166.7 dB re signal -13.3 dBFS); gain -0.000 dB, residual -166.7 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -130.2 dB
+li01-61-48000.f32        rounding-level: from 0.1284 s, 7.9 % differ; diff peak -141.0 dBFS, RMS -179.5 dBFS (-166.1 dB re signal -13.5 dBFS); gain -0.000 dB, residual -166.1 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -120.2 dB
+li01-61-96000.f32        rounding-level: from 0.0063 s, 10.1 % differ; diff peak -138.5 dBFS, RMS -179.8 dBFS (-166.3 dB re signal -13.5 dBFS); gain +0.000 dB, residual -166.3 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -130.3 dB
+li01-62-44100.f32        rounding-level: from 0.3781 s, 60.0 % differ; diff peak -132.5 dBFS, RMS -154.8 dBFS (-143.6 dB re signal -11.3 dBFS); gain -0.000 dB, residual -143.6 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -106.3 dB
+li01-62-48000.f32        rounding-level: from 0.3763 s, 61.1 % differ; diff peak -132.5 dBFS, RMS -154.4 dBFS (-143.2 dB re signal -11.2 dBFS); gain -0.000 dB, residual -143.2 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -99.1 dB
+li01-62-96000.f32        rounding-level: from 0.3780 s, 62.8 % differ; diff peak -132.5 dBFS, RMS -154.0 dBFS (-142.4 dB re signal -11.6 dBFS); gain -0.000 dB, residual -142.4 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -105.6 dB
+li01-63-44100.f32        rounding-level: from 0.0079 s, 15.1 % differ; diff peak -138.5 dBFS, RMS -167.3 dBFS (-156.1 dB re signal -11.2 dBFS); gain -0.000 dB, residual -156.1 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -117.6 dB
+li01-63-48000.f32        rounding-level: from 0.0053 s, 15.1 % differ; diff peak -138.5 dBFS, RMS -167.9 dBFS (-156.7 dB re signal -11.2 dBFS); gain -0.000 dB, residual -156.7 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -109.5 dB
+li01-63-96000.f32        rounding-level: from 0.0064 s, 15.7 % differ; diff peak -138.5 dBFS, RMS -168.2 dBFS (-156.6 dB re signal -11.6 dBFS); gain -0.000 dB, residual -156.6 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -119.3 dB
+li01-64-44100.f32        rounding-level: from 0.5245 s, 13.8 % differ; diff peak -144.5 dBFS, RMS -177.3 dBFS (-156.1 dB re signal -21.2 dBFS); gain -0.000 dB, residual -156.1 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -113.9 dB
+li01-64-48000.f32        rounding-level: from 0.4502 s, 17.2 % differ; diff peak -144.5 dBFS, RMS -177.0 dBFS (-155.6 dB re signal -21.4 dBFS); gain +0.000 dB, residual -155.6 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -103.1 dB
+li01-64-96000.f32        rounding-level: from 0.4394 s, 18.8 % differ; diff peak -144.5 dBFS, RMS -176.8 dBFS (-155.2 dB re signal -21.5 dBFS); gain +0.000 dB, residual -155.2 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -117.6 dB
+li01-65-44100.f32        rounding-level: from 0.2627 s, 3.3 % differ; diff peak -144.5 dBFS, RMS -185.4 dBFS (-170.5 dB re signal -14.8 dBFS); gain -0.000 dB, residual -170.5 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -130.5 dB
+li01-65-48000.f32        rounding-level: from 0.2312 s, 1.8 % differ; diff peak -144.5 dBFS, RMS -190.0 dBFS (-175.0 dB re signal -15.0 dBFS); gain -0.000 dB, residual -175.0 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -124.5 dB
+li01-65-96000.f32        rounding-level: from 0.3852 s, 3.5 % differ; diff peak -144.5 dBFS, RMS -186.7 dBFS (-171.7 dB re signal -15.0 dBFS); gain -0.000 dB, residual -171.7 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -134.1 dB
+li01-67-44100.f32        rounding-level: from 0.1324 s, 65.2 % differ; diff peak -135.0 dBFS, RMS -159.2 dBFS (-142.5 dB re signal -16.7 dBFS); gain -0.000 dB, residual -142.5 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -91.4 dB
+li01-67-48000.f32        rounding-level: from 0.1891 s, 64.0 % differ; diff peak -135.0 dBFS, RMS -159.5 dBFS (-142.4 dB re signal -17.1 dBFS); gain +0.000 dB, residual -142.4 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -80.7 dB
+li01-67-96000.f32        rounding-level: from 0.1035 s, 63.3 % differ; diff peak -132.5 dBFS, RMS -159.2 dBFS (-141.8 dB re signal -17.4 dBFS); gain -0.000 dB, residual -141.8 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -94.6 dB
+summary: 15 exact, 114 rounding-level (129 compared)
+
+7. sha256 of the compared files (kept outside the repository, in the session's scratch: regenerable from the commits, patch and binaries above, each digest-checked where a digest exists):
+old-li      60e3ee7b4718737968e81284f4df4817855af80532c05c4417145259a257954e  li01-0-44100.f32
+old-li      ed11fa241f070e0931023089b8b5571f5f3689ee0099369e8e0aec25b1ea78c9  li01-0-48000.f32
+old-li      b0eb314d8b51a567a30b8b61b6fe819bf07358f6860f9a1459772984d2423806  li01-0-96000.f32
+old-li      ff45d5c1cb983e3e6a22ec95c5979f716a711fb43ca2f0ce14f80f385d80beb9  li01-1-44100.f32
+old-li      087fb0280464ed75f21c64a97c367e5f256e5d76dfdb6fc56f6769fcb570a37d  li01-1-48000.f32
+old-li      a33c12d50a8c540030db3c82e33789fb75f8ac2be31ae2931ff30aecb1ef86ce  li01-1-96000.f32
+old-li      b502eb6d14da45745f4f485da1a124158a7c6d1de725e6d54b6ee7eee88f87ff  li01-11-44100.f32
+old-li      5343d029dfd32bfb30dd867ba661881597fe84eab360519a8fe273966d721494  li01-11-48000.f32
+old-li      010777794a8a8dcb20fcd4dd17d80fbe5e20ffcf4193c11205c8e91a147f4d5b  li01-11-96000.f32
+old-li      0ce46cb9c1f34b6f0480dec356ed8fe54d7acf903d0944e5b6364d06e8f7dfb8  li01-17-44100.f32
+old-li      5d9a5b7d281776173d3abf65e29812718c29f7e1748c9acfc4213240442d9ed3  li01-17-48000.f32
+old-li      56b14d931f8075189c80eaf0e563ec56d4e35997b347a5cc59d114771934545c  li01-17-96000.f32
+old-li      aa65c4145b7e247875669fbdb426f15c3457e3bb5cdfcfa293372a0dfa537293  li01-18-44100.f32
+old-li      1c75f28d7f539f3b84a33aa2c0231ace2927b9756c6610ae3a51fa20bc5c9824  li01-18-48000.f32
+old-li      dc4b9736796014ec7971ed14bf40d41c24214bab149f9d96b1c7231b1365ea4d  li01-18-96000.f32
+old-li      e53a478cb34f6f738bf881f251c5a6873a6f214dafa19b769d8c52cf5967df5f  li01-19-44100.f32
+old-li      84d461d9ebc56b61e9a47d10533766159ab297981fffc901ead34084aed33408  li01-19-48000.f32
+old-li      fcb44bed521c2cf98244727231506d485e1fd2dd84c3009a4b8379234aad85a7  li01-19-96000.f32
+old-li      b49c63bb7cefce81b7d0225efd3e8b12253124143355eafc284e3159e7f28d5d  li01-20-44100.f32
+old-li      f326203d64737770436df125070b764e468ac69268ec6e4264d9e319ee8d87cd  li01-20-48000.f32
+old-li      395bd7bd1929543eb0a833d14652353f1bd47df1eafd7c0c329b054b4227f0ca  li01-20-96000.f32
+old-li      64be1dba6403019beb50f1b2752644e333550683553a874653f6ea8d92c0c3a1  li01-21-44100.f32
+old-li      2f9d7f62d6ac14a8d6ba629504732de6432dbba7ec2f3e9e6cfebd766ae1401d  li01-21-48000.f32
+old-li      714f3864b0bc98bc2fb101d80446d40db8bcca42c0287e1c57d5e2890d7a1db5  li01-21-96000.f32
+old-li      5fd54ad8b7dabe9fcf33d84641a5d0b01c3b6dd76b94478d38aa76339a395c41  li01-22-44100.f32
+old-li      75b2039eb1ba8038c8115bd468412fd00f9d3bdc4c5f79ffad73e76bbf1776c0  li01-22-48000.f32
+old-li      2e860dac0184d762017439e77b0f5573049e3028826662ef511f519d93cb48b1  li01-22-96000.f32
+old-li      25e32a1a06108a4939553fffb09beb4752282cb60f4d86049930d45c35e833a7  li01-23-44100.f32
+old-li      c89ed16b53b0d8f5513b4ffcef7e8f98c052a09ea84cc2efdb70e58be7c4a32a  li01-23-48000.f32
+old-li      b69c90c5e60518a0aad6e8060577dc14d7874a4cd4de2485b02f0f5499600055  li01-23-96000.f32
+old-li      2ca3817a77f77f9a0bdd49cecc17961b0db074533479ca46186109c78c6fe620  li01-24-44100.f32
+old-li      a3d73220284fb48f1e5dabef78a42442c68c9fdca58c4c6568740bc448a06eb2  li01-24-48000.f32
+old-li      15305d13a719463e2c3143b19bf1d3c6d2e47c43df9473898804b074dc45c428  li01-24-96000.f32
+old-li      9a7a23f4d0673a00d2fe66796810ee64b15357733f00d91362df47b4fd815ada  li01-25-44100.f32
+old-li      c24afc4b4c337a00a0d92ecb75e0d848f195cd925bca9c4db661ad19296d4940  li01-25-48000.f32
+old-li      a98c13d03fa924cc1f7214514cbec6c519552bb0a7fc94b339f60190d326f495  li01-25-96000.f32
+old-li      8b831596dfaac1872ab320c5f2eec31927c4877540488c9f0559d01141310955  li01-26-44100.f32
+old-li      fcfaf767331e66c8b55013b2d3638db80a080f1094a07564070f4ff60740b3a9  li01-26-48000.f32
+old-li      9c1400857b5f92c6cc786b087f67a63b36485c8637d64f7362af272b8a4ba121  li01-26-96000.f32
+old-li      805f16af6c375df2a7feabd1350e2b05fdfcd6e0c41e22b0f0e02acc4f3b0062  li01-27-44100.f32
+old-li      83323c0bc456848bc2c0f87f9827d0cc0058d896b317576fc5ed7589e3e441b1  li01-27-48000.f32
+old-li      d180cced6bb1ba645ff95b93ecd19dc09d6dc302056191c08e66c4b713be3fc4  li01-27-96000.f32
+old-li      60a058a8cf37c839f66dac9a190262c250bba6221b6f78ca812c7e724f4b5658  li01-28-44100.f32
+old-li      768e6813f3d84e4064789cff6ed88d3f9f0ceeed32a7d86cdc2b3cb506857243  li01-28-48000.f32
+old-li      a8c06b86391b5ad66d1a23eb0fa107995a6145fb44258088363c9509086d53a1  li01-28-96000.f32
+old-li      3907289d8f672f7fd77e8fd4f282b36f32ef136d92be10de4b1d194db79fc739  li01-29-44100.f32
+old-li      e5f16e9e8c38292fc5c6bcdb3b2f49f5d22ddce8bc2d1fa52ee2206fc61dcefc  li01-29-48000.f32
+old-li      fffadd93abf4cc7c76b520eacf80fbbaa64bdc03156f494d1b90d8061131e46d  li01-29-96000.f32
+old-li      a54deda4c95d2fa81d5fb918b086c2172fe1bbe026e93db39a87a8ff703da840  li01-30-44100.f32
+old-li      53028cee5ed91a857939ab760c1eec2c5880c0980f177f83b0ac77e862b42ec3  li01-30-48000.f32
+old-li      6ebc750dfecc854cd083fd77b179e5b321a813ec98d2c46b1f8554c5763095d2  li01-30-96000.f32
+old-li      92ee30d1126a0989ab61084ddd57195eeb28b25ebdabdbe314e0ad8ef901f606  li01-31-44100.f32
+old-li      46b5241d7e5311360f56cc4a416b47c9979e5d81381cafc51c7feef75856ed07  li01-31-48000.f32
+old-li      231ee9e455b72c4db568243aa954a241fc0ae0bf9fb045c6a4d74a460a0be0a5  li01-31-96000.f32
+old-li      f3ef0cf525b9b4d90a6babd49bf49537f7fa348fdf358398cda8167dce2c6d40  li01-33-44100.f32
+old-li      4a4a973154f0f026121531892d0db87f623d50dcb6b90e64a6b8ee20bb913b94  li01-33-48000.f32
+old-li      a81323f4de8844215fe119435ef62728d65f512d9d9656856135df65d28e5ae2  li01-33-96000.f32
+old-li      daee204dbe3227af70f53dfbe72eb4cc54970625d28b119ab3dcc68b20ed054e  li01-35-44100.f32
+old-li      6471f15b7f69890ac279110aba3c65979e76728bf86fdafd09d9b4168c7bf928  li01-35-48000.f32
+old-li      fcb0ad91487d895e6c4a43e733fa3a23e3edc282b5649123441565dcca11ea9e  li01-35-96000.f32
+old-li      1ad3e441d562cda923f007a2e7ed38068245f119ba1f3de57897efe7158f7600  li01-36-44100.f32
+old-li      2854c6d1f4aac5330d5052577439a2c7a79e406b19f459cfb4a205f6d387264f  li01-36-48000.f32
+old-li      28f814d07af58dcf0f20093789363420e721af32f8378d301d839cb882a1d34f  li01-36-96000.f32
+old-li      db1296351882b28dd8edb2edc8edc20c372ef53c5e21c0bef652b019e1968b8e  li01-40-44100.f32
+old-li      7883dfedbc1a19fd508a842ae9daa218bc006c46198e3504a135f7f86e8f6372  li01-40-48000.f32
+old-li      595483c346527e8ebf6254692a79f158e74276dc6ab86ee97b913b22bf137c87  li01-40-96000.f32
+old-li      088ff307d8c84f11f4a7e22cf9207d74c8c11ec7e4e68b593e8025ac9363bb5d  li01-41-44100.f32
+old-li      8cf1d548641417d41034c168a57c39e73d01921eaf2e32378bba36886d6871f5  li01-41-48000.f32
+old-li      f997a1689cf0558be9a6b84aff89526119151f1892ff9e7510d5fb94fafe945a  li01-41-96000.f32
+old-li      4db9c81f0c772bf80be7b38d93d563950fca0e5fc6b1c74d9170e59b8ccb8ff4  li01-45-44100.f32
+old-li      448228d2c8345dbaa35f8c9e29b68aae0a9ba2ec72107429fd1c0a84c915b278  li01-45-48000.f32
+old-li      7e5f46a727636c1f07923811dcf8a20d62d647084417f0267348bf1aa1ef9f90  li01-45-96000.f32
+old-li      42b17648d06d1313ccc74e49f93a53158b8b3035f1a0e3973b36add345dcda70  li01-46-44100.f32
+old-li      6a13dbcc2186b84282188061ca10774ed9eace6df14ffc66c992338853504040  li01-46-48000.f32
+old-li      e415ac71024030da5d33f5480feae3d3bef4642f3c3c87c3c8ccfe9364ab7eb2  li01-46-96000.f32
+old-li      a7ada043d8101f3a877a5eb76a530ac3337e09393d00355ef2d653c19b1f6985  li01-50-44100.f32
+old-li      05ca5809531675656db240b73775757f3d8c3e42411ca86ba1449f4fe2468029  li01-50-48000.f32
+old-li      542767cf6a417b104e6a5a131a86a2fb757deb2e50b821367ecbf9233660cbc0  li01-50-96000.f32
+old-li      c2cee5cbb8972886a6c2f70b83d3f662290d26f63a8a4b3867a8323a5a273541  li01-51-44100.f32
+old-li      875b3b9de92280834973072d2363f789391e7e3e24770167b68eb43680674a35  li01-51-48000.f32
+old-li      58ce4b2ed88bc8d528ebdf5e04b6197ff7fccbb029a78e6264137d0e49718daf  li01-51-96000.f32
+old-li      42eaf057b5cb3d36e5223faba04e80c44a708bc35fe90dd5384ac131604b5498  li01-52-44100.f32
+old-li      11bcbccef790c7343983259f7166146c945f5433940610f7b03ffab7e94cd8a6  li01-52-48000.f32
+old-li      aa2dab5c63f369064d5cd8b06dba61a87b9e4b4e260da0a22a4714d1c2bfab21  li01-52-96000.f32
+old-li      50599fc4c86e61fc3ea6567a618ea9c6c1555581c668f978facc49f1fad45360  li01-53-44100.f32
+old-li      1cc1148ec0d1be8822016c08fe177db5300e0a3e92185b034e138dc895b57f1b  li01-53-48000.f32
+old-li      58f0ec0b44681b3fad6cb33da323bb5a2c0850ebc7d64b5a1a0135272f254c0f  li01-53-96000.f32
+old-li      cd88f39d19764f30f6044341683e82ab4b935781d290782e29d530ba4462d6cd  li01-54-44100.f32
+old-li      b06de0a49ec8d62cf960a670d7f798286adc4f8c107554702c17fed245439f15  li01-54-48000.f32
+old-li      eaca0f11536e2d7d671b04b3574663e9d23c2608610fefb942a70df3c6dd687c  li01-54-96000.f32
+old-li      035ca04481094ca181f835c473505319cb0af746120fc2600861141da679f892  li01-55-44100.f32
+old-li      64e632cf2077c53fd32e890bbdd884ac0808b55e18a96cd57ad0bd806021abb9  li01-55-48000.f32
+old-li      c6423286c46cfc9fc643ea05adbb0cacae3515d0db90600f413d676031a76e9e  li01-55-96000.f32
+old-li      bc2b3db244ea4f0c9f4c5c3ba55ac800c2c2838c9fa85e61058f0874d711fec1  li01-56-44100.f32
+old-li      aa03b815fa693307768256eeba443a589f401b4743baec0d2d4acb447c7fa312  li01-56-48000.f32
+old-li      00b0ce3debd915d9015522457696edd1d5365544d5ca5f905de1e7a5dcca65ed  li01-56-96000.f32
+old-li      d35266151a8f5df13ece7e93ea41c8c0429f6257fe3c9c0b592005f0c3ffba84  li01-57-44100.f32
+old-li      4443ab561222c29fa7d5eb269a79e3f170d10572b1677e9c0b6d27eb0119157e  li01-57-48000.f32
+old-li      733b8802fafd21bf527ebdb346ec85f42136316ff5e1d06f4e021ff163f4bbed  li01-57-96000.f32
+old-li      d2d8589a2b9d2571f0b8f2d44821dfb7c496f8a998dbf7f59bb89b9f04b77dc1  li01-58-44100.f32
+old-li      4dbf7f24a3eafcbb36c572ad99d5b276480c2a67d3709237385a0577cb68e4c9  li01-58-48000.f32
+old-li      0aa2f38a157e718c91ee6e08d9dac465d04d12093e05c5bf6dab7d042365e817  li01-58-96000.f32
+old-li      20c88c637ef32305eaac512f47f4a21c7a70dd2556b98e53e4d61e23fbe160aa  li01-59-44100.f32
+old-li      cf7be925eddb51889f9476c3bee61addf8ddefdfecf0ae6bb320cb0dbebd864b  li01-59-48000.f32
+old-li      cbc3c629b52dcb5f609439aafdcc8a7d6e6180dd7fc048d0c68f009933d5bdda  li01-59-96000.f32
+old-li      86b5fe7a9e17a2dce45553133846021f524acce5bce8f5be9a17ff008e69233a  li01-6-44100.f32
+old-li      856d9a97a4c4f7d9d2a6a9dcb7577ecb206aee2d9ca49ce0565f0068dfa86ebd  li01-6-48000.f32
+old-li      fb93821943789c17cdb602247be676b91ec5b276fb976afe34949fc1e9ec15d5  li01-6-96000.f32
+old-li      7ff23640af46583cf64553071c685ac36b9df2d3065ee674750d12c6cc278775  li01-60-44100.f32
+old-li      fc2c176aad452646fe2cb1e3cf5cbf996bb82f5c7002ccee8324082882b0fb35  li01-60-48000.f32
+old-li      1ac0184ff3181a7a65e55f38eaa95acb779574d12ce96d540e21822501768f2f  li01-60-96000.f32
+old-li      009faeff0d86e8c7443c41c14c0c2baca4224b8ee582914599ea4b8388211560  li01-61-44100.f32
+old-li      fafdc46da2019ab5d64be5e5a0170f08ca468777e2a3ff160bf3903d920c834e  li01-61-48000.f32
+old-li      b01a27edd84a3a8c0c5195dc1136057098576edaacbc92103b14682396317927  li01-61-96000.f32
+old-li      2636c8b67ebe1ee48a4bda0bc307fb41fa296402e8d314c4f29cb158deebaf34  li01-62-44100.f32
+old-li      54d0e99a1991a028c2c67e964184db5f8657967de8dd45776f207de9a0fa5b06  li01-62-48000.f32
+old-li      c19e214430c6275a12dc44b128f3ab094e68e9715687384fa3793f7acc991eb2  li01-62-96000.f32
+old-li      eb1e6acc9d083e5fdde6a07639d2e8b8feb211ae76a7c6e9a37cf278175a3d62  li01-63-44100.f32
+old-li      22071631be38b7f385f35455659795cecfcf3d390bcb3c9328a2b059a6e88825  li01-63-48000.f32
+old-li      42cab02cbb6b92b738cad039e3edbb60d3236baf58ebcc4b4e3aafbd410eeb42  li01-63-96000.f32
+old-li      065597b67eec40342612f919c794feff09db1c12ac72e891464e0315b02c31fa  li01-64-44100.f32
+old-li      1ddc72360c9cb02922b82fa149611990e1ada4c135fba2cbd5026c0feb7c5b9e  li01-64-48000.f32
+old-li      2954889b1fa72d00a9e9e47db61ccae061012720b1db88605fe8cc092ac9ace8  li01-64-96000.f32
+old-li      f6ccf877191b5e008c739ce095ecf001feae784b60ba0d5b046da8c797fa08bb  li01-65-44100.f32
+old-li      c0d0fdf19c9b49aa6d3175f0cd68bed4133e726056e707dece341df5863c7818  li01-65-48000.f32
+old-li      0133ace463b0789b369b8fe5df38f407325be7c4feb8ff589c790b5c9f3ac62b  li01-65-96000.f32
+old-li      5a14f9aa71325c21dcba47c5bbc2dc9e25ce490772a5db9a9d496f6525332127  li01-67-44100.f32
+old-li      452fdc92c1a1c0f6437dc8f1ba6556ddee3a7e1f3d4615d9bc74525a324dcd96  li01-67-48000.f32
+old-li      f2c54d040505bfbbed7960997592766621a93c525878829d1ad8aece9451993b  li01-67-96000.f32
+new-li      60e3ee7b4718737968e81284f4df4817855af80532c05c4417145259a257954e  li01-0-44100.f32
+new-li      ed11fa241f070e0931023089b8b5571f5f3689ee0099369e8e0aec25b1ea78c9  li01-0-48000.f32
+new-li      b0eb314d8b51a567a30b8b61b6fe819bf07358f6860f9a1459772984d2423806  li01-0-96000.f32
+new-li      36aad4f0f5b443b792cb2061fc13cc2748573ce0407047b07c316d81bab71b4f  li01-1-44100.f32
+new-li      059ad5a8c56016378c7e61f9266353a860a452010d82864c8956fb612d78a9a2  li01-1-48000.f32
+new-li      24fe56cb7103aedc313f6897aa1e229d71c957cde44b98c9ba86acae469bb5da  li01-1-96000.f32
+new-li      bf982e0675b7de81d87dbfc4b4cdfdf7501288e469763513ea6294b4ad2f9e82  li01-11-44100.f32
+new-li      039172ec603021c7d7eeb0bc1fe4de5480a8a4af77221d9b9a2d50ade099d7ec  li01-11-48000.f32
+new-li      3982c560e91be4be887413f7d8c13499d4aa612315dd45af34d14611adc680f0  li01-11-96000.f32
+new-li      d89803cc414b4d6d86e5e7c64b9c3904eddbc9aacde957c296adf129aa06257c  li01-17-44100.f32
+new-li      13d266b0ce342d9ebe22b692dd064b267b56182a8dfa046485404ca91b499150  li01-17-48000.f32
+new-li      33f3d21f8b45b11660a3ef195fa46c5b274d32a83b58099fc3b2f260a88228c2  li01-17-96000.f32
+new-li      97737c4c97336b2d22e7f59cb4ac2d090acf4fd9234c026a214f3e053904c4e3  li01-18-44100.f32
+new-li      71cbb6124bbd376991e49da17a592319b42b6aca1a25490f4da4862c390c20d5  li01-18-48000.f32
+new-li      013c245154944760ee90b0322da97ebdefed32928e850f97585b78ee3d24116d  li01-18-96000.f32
+new-li      92fe6c5be7d4fb5a2ab39480306ce76e8a31a9615f498932449c7a6606efa087  li01-19-44100.f32
+new-li      04d6768715f34b9bd93b9519f0c491ade90d03dbe184d9c55502b06abc747ec0  li01-19-48000.f32
+new-li      09b2b34cb6b7318af7952d7f0061af94beed5f00fb6c2bc03fd73cdd6df45eb1  li01-19-96000.f32
+new-li      a52253cee40d72a443fa634026e2604707bd9f6785441b1f1a1e18e646596535  li01-20-44100.f32
+new-li      15d3d75f1f62d1099607f79e3bc4088a032696ec6ade2844680765c5b7f87a0f  li01-20-48000.f32
+new-li      2b09ae56ae121aa8b41d58da7045337d2401efb34498e39b91a3a7a5296645d8  li01-20-96000.f32
+new-li      5a9aeac7b419fa796289808c6c98dd8809f2affbb2f5a4dc75962f5124f61dc8  li01-21-44100.f32
+new-li      45d150e30478074cdb357627bb5e6e28fe4052e3e1e19cdb84f20afe25a17950  li01-21-48000.f32
+new-li      d731c191fe493c196040ff606658ccc2730c3f51b6ae03eacdfc50ae31ab57da  li01-21-96000.f32
+new-li      3f801441da306436330441d4a528c86bbbc6bf5dfcbd582560f285401899fe4a  li01-22-44100.f32
+new-li      2fc02b718a3eafdb19945256f31679afc56b1338afcbdc3d7068cfe7dbe41ec7  li01-22-48000.f32
+new-li      ea4393fa346689453a02a9c7dcf72ea7616dd8b5966055f93db3feeb4f3e0a4e  li01-22-96000.f32
+new-li      4f6ac2ca0e538b83ffed5b3447fa8ce0caa05aeb029ab89553597564115c405f  li01-23-44100.f32
+new-li      26f663f9cb9ff8eee2463928856879c43070332eca7d9e12549a366b9493a83b  li01-23-48000.f32
+new-li      8086d1923d6736f6afa319247e114f5c3b54fab02944970148228114ff435110  li01-23-96000.f32
+new-li      fdfc4d5060aefbc0d140df2b165536ad2fe224d51a1607d3aebdfba1c3575106  li01-24-44100.f32
+new-li      751743db8eb4d6f59885e1b4162e97aca8714bc4ce287442a6d51d948312928b  li01-24-48000.f32
+new-li      263617c866e8e8611b28e197f222ffc86666dbdf2dd6590556afb145b9fc3b13  li01-24-96000.f32
+new-li      9dde581d43f8ff60e47919d1638a8308530055ba8211e002e455b6f5b3cf63f7  li01-25-44100.f32
+new-li      e448e857892e5b7c0ab2637f7fd6bc98e45d9f203aa7dd3857bac384cd39e749  li01-25-48000.f32
+new-li      e1f97e67883faa1b16b423ee360c2ff2e3435cafe550b9c59a26cadb02c540da  li01-25-96000.f32
+new-li      eafbb150124e62ecc0b8768fc467ea79fb890a594fde6769b2e3331e79b8194f  li01-26-44100.f32
+new-li      ed1ddf38eaa97ec5df5a48d019d1d4ebd9a8b53ed4590f6027d2ff6f7cf527eb  li01-26-48000.f32
+new-li      51ea70776d0b7832768b248a100ba62fd5fc8fef1a511639993ad93e64f88f75  li01-26-96000.f32
+new-li      9f7f4c7194d68a3f587de97bb6ab3d01278afad2554d9e25234cc6037ae2b38c  li01-27-44100.f32
+new-li      ea21c23b759743ddfb26cdba1ab533f7c8c86fb0ce00380774ad1de189de4ff7  li01-27-48000.f32
+new-li      cd32fc5b157a43b54a03fcbac1e18390a3593da5e3382be41dcf0106baf5413d  li01-27-96000.f32
+new-li      5e3b70a1aa57dab3f43f71b61b4361a618725c5a5a89307b09f4626d1d83468e  li01-28-44100.f32
+new-li      987420ac127ad88bcde1668dc3f4b4ba10b963fda1b8580741bb9c4111c6ef26  li01-28-48000.f32
+new-li      075277668f767391efe6db8e3581496188d151881f50409e0494a09770f4fd07  li01-28-96000.f32
+new-li      f2c6877f3082cb1549f2051938f6c8e4abc2b4bd879fcc01f1ced8cff0bea93d  li01-29-44100.f32
+new-li      a0666432c1a3571f979c99bef6383c38977b8b8f7540034afc1aa93a3675cc16  li01-29-48000.f32
+new-li      5d0f41fb3239cc79a3dedd5ecd9df8a73fca09d49e222842d228fc850dc4e1c0  li01-29-96000.f32
+new-li      d8a1880a5d909d650b2fb49c5d6770a0b339f816cbbda026750d953b649c7fca  li01-30-44100.f32
+new-li      62e63926aec760662b27fc1581066fc3f81fd05f46ee044e60faf7e082cf31b3  li01-30-48000.f32
+new-li      17b2cb63caa94c6bc13ff9f8814af8ab414e6bf7f54c85dc4ba4fe2cd7debf44  li01-30-96000.f32
+new-li      ef889c82fd627b78148afdf6f03947fd3ac30a0d28e4b6120ffdc5e06df2c95a  li01-31-44100.f32
+new-li      f8abf8088372085ec5adb51ea29a9d47eb96b72f07a347d9be5d0eb3ea28bc5d  li01-31-48000.f32
+new-li      e1d44075be670d2be3ac5038123a448dc25c6dcf92b61fefb80e4298ab125894  li01-31-96000.f32
+new-li      597b6c93f16b8a9ba2a08f5e817810d859cf2c8bf6a17f563b95b8c5a3ab0a97  li01-33-44100.f32
+new-li      03103bad9e8eb3cdcbf19ddc9068762f45967ab95cbf4de15874762be44049ba  li01-33-48000.f32
+new-li      3450f0848c71da8c55f9e0611cfa67cf4ad5131444c392b2cafdade49a741ad4  li01-33-96000.f32
+new-li      0029fc36d862ace7c2d3715a379119cd563763d288ec25c194a7879ea462fd3b  li01-35-44100.f32
+new-li      ab5214ff3d7ce78d065bd7905f24e8de30e4f7a2719b47ad750ad67fd7bba8ac  li01-35-48000.f32
+new-li      dcd5e16d0bfd1b4e731c1213e12db0886d6d45e2bcf0f2f12460c015fd15427c  li01-35-96000.f32
+new-li      2ca94c836107acbcde558ba3128c31cc18e872d3ce2e9c94231e6999b5ea045e  li01-36-44100.f32
+new-li      9cb0f39c3caec277234bb804d745241a7b65f2cfa0a21b9eec7d5d63feb76a93  li01-36-96000.f32
+new-li      6cc19f3a5ccd12f6185e24927a354884ed48f8707b6e178bbfbd20e745e8370a  li01-40-44100.f32
+new-li      091812dc720c8766567b7a7a082261c2f24e054e2fb30084dc60ed6a1b9c0318  li01-40-48000.f32
+new-li      568e27c1b0503330187aaad468e1f0e8b9547d93830fa566b04f8e8c50f1c8df  li01-40-96000.f32
+new-li      a18d02e6320e14d7a0b472ac9722115d4ef0b5e3f8ac73fbcd469a8824f24cc7  li01-41-44100.f32
+new-li      b9831f97f4e112072a6a263c3b4ba4351f97d972e0e8772f7da4c852bcb0af5d  li01-41-96000.f32
+new-li      441ba9a9fad51d19bf1288cb271800b6fe881239efb268039516b29af282a89f  li01-45-44100.f32
+new-li      94bf9a7f57c61d2aaa39bb1072c7b03cc9eaf3290e77dc4797f5625fb8aa9bca  li01-45-48000.f32
+new-li      0debf0f8597ae6b55bf881f0cd323379b206770c55cb68654d92106c4818ba91  li01-45-96000.f32
+new-li      82276ad3fd64ac60799507ed09d3b9b464ea5a96fbf4d30544dc67eff40b231b  li01-46-48000.f32
+new-li      63cae728d870c878ce7ff723269749dce7bc5934d995796275954b87da6b85c9  li01-50-44100.f32
+new-li      5ba5eb04d6301803e9b2f7989eb4e63cb9bd0bd87c13bb1e0f0414d87725e2a5  li01-50-48000.f32
+new-li      a9b98c6f0d99804f0d606aeb1410722162e94576ce2a1f414994f44cf154b2dc  li01-50-96000.f32
+new-li      5228594c620fc414c845aee9ce65e77e719a66f7baf4315d4a3dba511c3c03b9  li01-51-44100.f32
+new-li      8a88f2badf86d016261799d7ffc7a6db2d6066d650f4080c6df1b58a9df9f79f  li01-51-48000.f32
+new-li      166ecd78d7d20ac19a6fc65339314f6b66fe2bbc8d7f06fa2bba0f228d9998e8  li01-51-96000.f32
+new-li      0bbf6f0440630f6619335fc9415a5792302f5891568976eb7105726703865810  li01-52-44100.f32
+new-li      a4c1096558ef5019e3f9acfe010ae7ee81eddf2d27651bf2f3e441f384c95ec7  li01-52-48000.f32
+new-li      6386d4a314988077c01d6839853f0fa50281225dd777c7a19576a4d01bc14bd3  li01-52-96000.f32
+new-li      4b6d257d2a399f5f5d8120320b598d2b359d190dfce50d14e5b6efac08303128  li01-53-44100.f32
+new-li      aa0cb73f412c36f2c3882e4781bb5053a08a9e63266f5289ad4369e4ba936a6e  li01-53-48000.f32
+new-li      db883f2da82e110a49ba5a372b51852c652cbcf172d3401d156034f2bb67865a  li01-53-96000.f32
+new-li      a5ea5e3dfe4b746a9535f65cc30d440d196abb62cb75a60b65805ac7ccbc4e51  li01-54-44100.f32
+new-li      6ca9e5fec5c6179f084890b9093c1ee38f1c06fc2cecc3b750d984083752ae7a  li01-54-48000.f32
+new-li      25de7b74e530508b342dde1365a23647758047332b264970c8d7ed1e5544bddf  li01-54-96000.f32
+new-li      2066182936c338a34722070b3e28fe3a6ab42b4ba1a5b1bb06faaba29a310558  li01-55-44100.f32
+new-li      acf10744263ec1799f11c1b4c4fe0337aa3127858d5e9e375c4334b303fa5f19  li01-55-48000.f32
+new-li      6abd4c0198b4d9ee5745153347f1a1453942f6214148e0e3dcb6979b04addf91  li01-55-96000.f32
+new-li      164c503575f7f8d2e57e169ec47d73fd3ab1a7208ad5b3aab3e1570284ed474d  li01-56-44100.f32
+new-li      815457cd24b333f4fca7311f0aa565b212feb19b8a9759f94053f84e764b1435  li01-56-48000.f32
+new-li      96cb764873ae8c2ab1ba2e2ae4589bcea425f693506d717861b6adb0ee862ba0  li01-56-96000.f32
+new-li      ef3510bdb230cf8dccaed8e87f35082a6b1a158a0e7ef18919e9eb7121ec231d  li01-57-44100.f32
+new-li      cacd10bc09ac2f6b3bf35ac105ff50a4587db7f9e1c5065de35aac99c9c119de  li01-57-48000.f32
+new-li      41269f825e8d0441d0dec0e9af79e00867e16ec3633ad48ad7d14a1ff9aa912c  li01-57-96000.f32
+new-li      5deaa1c0569a99442d0d27637fd55170257ea8e5a5c9b6961ae7219900810a22  li01-58-44100.f32
+new-li      2501bd7b7f2b58540d349bc16d29634e60434f1a2766b4153e96c95299511617  li01-58-48000.f32
+new-li      acba7a3a64ee6e335e0265b11a614f175cf58447449ba9d7707a411233df3f37  li01-58-96000.f32
+new-li      2f4c95cd5d246d47b5b8e9dcf33bb4b85e07d4e53ccf67fce0564b71502d3865  li01-59-44100.f32
+new-li      f726e613269d22d95d6dc19d5d76cd35039dc89587fd439031a87b794a42914a  li01-59-48000.f32
+new-li      12de5aace55d781f552cde75e5920c69713d9b0c32056d5834c59bc753bdd3c9  li01-59-96000.f32
+new-li      54c6d535e13bad8b15d88dd4efeba6ed52d7a91bee048dae8e1814ec9a97d7af  li01-6-44100.f32
+new-li      08089b39693721200e40586008e1d9bc9f10ebbfc7ca3ed7403690f05401090b  li01-6-48000.f32
+new-li      5affa084db4a4adba4752104ea7d2ffa7f382955d5cc666c7204429abbabfc5e  li01-6-96000.f32
+new-li      85f977e1c64ab0819f0c42f2423ba3af40afd0017bb8b363fe3c7010a016fc28  li01-60-44100.f32
+new-li      87eaceabe1d69a05f5bd649e1b0b876d8cebc010f28c4a9a1c4cb8d501a81968  li01-60-48000.f32
+new-li      6e2d7ea242bc195afcfdba2bf81b2845799ac2965af61cd36fe80dbb5fe93de1  li01-60-96000.f32
+new-li      92a32a1886123bc554c42b1f4f10ed3fd18c59cc492899b930c05f4d0af0bb2a  li01-61-44100.f32
+new-li      5e70e6906115702c523dd13a54e9470f4baadfd451254a6a58cf0d1c8c02a53f  li01-61-48000.f32
+new-li      9bbfe32c153b4b5e595bdca10218eafc6b3e49c6e03841a3c7634f1b4c8a7db2  li01-61-96000.f32
+new-li      479d34ac811537e6e7904aaac1454a662d780fd3d5973be2f17503e1fc37f0ee  li01-62-44100.f32
+new-li      ff001c18f89535c7c6f8ad6e98afb44113e89bc0f62e0292d1242cc8f60ca56c  li01-62-48000.f32
+new-li      7aa93162f72c9e2d7273084bc45a0cd79b4f8f791c5526caf3660904a8b20f50  li01-62-96000.f32
+new-li      b8d439d880dd53d59a534227ce47f7b2e6aa698e4894790f56eaa35e6c09a069  li01-63-44100.f32
+new-li      7f382b22d47b99ae904b5d8f834352354fcc82a40fa2383561dd1cc3782eb9af  li01-63-48000.f32
+new-li      c71d4af1f996248b56ecaf4bf900e981842c45dc8f4442b370303c3888db6c35  li01-63-96000.f32
+new-li      815f72f2f2c87d6d6fb49c078aff427e317919f7749fdeec10a1e7079bff2d50  li01-64-44100.f32
+new-li      e9a006ffeeec7d67e5ea89a41ef1594a2d0bf6ee82a185c427f47aad394dc921  li01-64-48000.f32
+new-li      759ed03126384ef7c03ffe645c72bc87082f9d0d4132c5ca464f3e1ddbf66576  li01-64-96000.f32
+new-li      b1d47d3471469123fbe0ea427efb65cbbf2df12b231dbfeb06bedf1b46ceb967  li01-65-44100.f32
+new-li      0afedc2eac5729f1448053727d1f56a0064f653ef164392f33f9dde9ade5e2e1  li01-65-48000.f32
+new-li      e9f174f65cf0392ea95dd14ae222d3b49b1a3e8b96d27e2eae3f111b9e4621da  li01-65-96000.f32
+new-li      f0dfa184fcc4aca629d0e09e7ce2a9cc0c5d87b989c2786b9cb25fec719a34bf  li01-67-44100.f32
+new-li      b316baa32e0bb755dff13be568b97ffaa8e57332fbc0469a33a0b3444262da01  li01-67-48000.f32
+new-li      ed0b92589295d3890be29d67c741c3d961ec451c89e4819d321c553e2afcda31  li01-67-96000.f32
+new-li-inf  60e3ee7b4718737968e81284f4df4817855af80532c05c4417145259a257954e  li01-0-44100.f32
+new-li-inf  ed11fa241f070e0931023089b8b5571f5f3689ee0099369e8e0aec25b1ea78c9  li01-0-48000.f32
+new-li-inf  b0eb314d8b51a567a30b8b61b6fe819bf07358f6860f9a1459772984d2423806  li01-0-96000.f32
+new-li-inf  36aad4f0f5b443b792cb2061fc13cc2748573ce0407047b07c316d81bab71b4f  li01-1-44100.f32
+new-li-inf  059ad5a8c56016378c7e61f9266353a860a452010d82864c8956fb612d78a9a2  li01-1-48000.f32
+new-li-inf  24fe56cb7103aedc313f6897aa1e229d71c957cde44b98c9ba86acae469bb5da  li01-1-96000.f32
+new-li-inf  bf982e0675b7de81d87dbfc4b4cdfdf7501288e469763513ea6294b4ad2f9e82  li01-11-44100.f32
+new-li-inf  039172ec603021c7d7eeb0bc1fe4de5480a8a4af77221d9b9a2d50ade099d7ec  li01-11-48000.f32
+new-li-inf  3982c560e91be4be887413f7d8c13499d4aa612315dd45af34d14611adc680f0  li01-11-96000.f32
+new-li-inf  d89803cc414b4d6d86e5e7c64b9c3904eddbc9aacde957c296adf129aa06257c  li01-17-44100.f32
+new-li-inf  13d266b0ce342d9ebe22b692dd064b267b56182a8dfa046485404ca91b499150  li01-17-48000.f32
+new-li-inf  33f3d21f8b45b11660a3ef195fa46c5b274d32a83b58099fc3b2f260a88228c2  li01-17-96000.f32
+new-li-inf  97737c4c97336b2d22e7f59cb4ac2d090acf4fd9234c026a214f3e053904c4e3  li01-18-44100.f32
+new-li-inf  71cbb6124bbd376991e49da17a592319b42b6aca1a25490f4da4862c390c20d5  li01-18-48000.f32
+new-li-inf  013c245154944760ee90b0322da97ebdefed32928e850f97585b78ee3d24116d  li01-18-96000.f32
+new-li-inf  92fe6c5be7d4fb5a2ab39480306ce76e8a31a9615f498932449c7a6606efa087  li01-19-44100.f32
+new-li-inf  04d6768715f34b9bd93b9519f0c491ade90d03dbe184d9c55502b06abc747ec0  li01-19-48000.f32
+new-li-inf  09b2b34cb6b7318af7952d7f0061af94beed5f00fb6c2bc03fd73cdd6df45eb1  li01-19-96000.f32
+new-li-inf  a52253cee40d72a443fa634026e2604707bd9f6785441b1f1a1e18e646596535  li01-20-44100.f32
+new-li-inf  15d3d75f1f62d1099607f79e3bc4088a032696ec6ade2844680765c5b7f87a0f  li01-20-48000.f32
+new-li-inf  2b09ae56ae121aa8b41d58da7045337d2401efb34498e39b91a3a7a5296645d8  li01-20-96000.f32
+new-li-inf  5a9aeac7b419fa796289808c6c98dd8809f2affbb2f5a4dc75962f5124f61dc8  li01-21-44100.f32
+new-li-inf  45d150e30478074cdb357627bb5e6e28fe4052e3e1e19cdb84f20afe25a17950  li01-21-48000.f32
+new-li-inf  d731c191fe493c196040ff606658ccc2730c3f51b6ae03eacdfc50ae31ab57da  li01-21-96000.f32
+new-li-inf  3f801441da306436330441d4a528c86bbbc6bf5dfcbd582560f285401899fe4a  li01-22-44100.f32
+new-li-inf  2fc02b718a3eafdb19945256f31679afc56b1338afcbdc3d7068cfe7dbe41ec7  li01-22-48000.f32
+new-li-inf  ea4393fa346689453a02a9c7dcf72ea7616dd8b5966055f93db3feeb4f3e0a4e  li01-22-96000.f32
+new-li-inf  4f6ac2ca0e538b83ffed5b3447fa8ce0caa05aeb029ab89553597564115c405f  li01-23-44100.f32
+new-li-inf  26f663f9cb9ff8eee2463928856879c43070332eca7d9e12549a366b9493a83b  li01-23-48000.f32
+new-li-inf  8086d1923d6736f6afa319247e114f5c3b54fab02944970148228114ff435110  li01-23-96000.f32
+new-li-inf  fdfc4d5060aefbc0d140df2b165536ad2fe224d51a1607d3aebdfba1c3575106  li01-24-44100.f32
+new-li-inf  751743db8eb4d6f59885e1b4162e97aca8714bc4ce287442a6d51d948312928b  li01-24-48000.f32
+new-li-inf  263617c866e8e8611b28e197f222ffc86666dbdf2dd6590556afb145b9fc3b13  li01-24-96000.f32
+new-li-inf  9dde581d43f8ff60e47919d1638a8308530055ba8211e002e455b6f5b3cf63f7  li01-25-44100.f32
+new-li-inf  e448e857892e5b7c0ab2637f7fd6bc98e45d9f203aa7dd3857bac384cd39e749  li01-25-48000.f32
+new-li-inf  e1f97e67883faa1b16b423ee360c2ff2e3435cafe550b9c59a26cadb02c540da  li01-25-96000.f32
+new-li-inf  eafbb150124e62ecc0b8768fc467ea79fb890a594fde6769b2e3331e79b8194f  li01-26-44100.f32
+new-li-inf  ed1ddf38eaa97ec5df5a48d019d1d4ebd9a8b53ed4590f6027d2ff6f7cf527eb  li01-26-48000.f32
+new-li-inf  51ea70776d0b7832768b248a100ba62fd5fc8fef1a511639993ad93e64f88f75  li01-26-96000.f32
+new-li-inf  9f7f4c7194d68a3f587de97bb6ab3d01278afad2554d9e25234cc6037ae2b38c  li01-27-44100.f32
+new-li-inf  ea21c23b759743ddfb26cdba1ab533f7c8c86fb0ce00380774ad1de189de4ff7  li01-27-48000.f32
+new-li-inf  cd32fc5b157a43b54a03fcbac1e18390a3593da5e3382be41dcf0106baf5413d  li01-27-96000.f32
+new-li-inf  5e3b70a1aa57dab3f43f71b61b4361a618725c5a5a89307b09f4626d1d83468e  li01-28-44100.f32
+new-li-inf  987420ac127ad88bcde1668dc3f4b4ba10b963fda1b8580741bb9c4111c6ef26  li01-28-48000.f32
+new-li-inf  075277668f767391efe6db8e3581496188d151881f50409e0494a09770f4fd07  li01-28-96000.f32
+new-li-inf  f2c6877f3082cb1549f2051938f6c8e4abc2b4bd879fcc01f1ced8cff0bea93d  li01-29-44100.f32
+new-li-inf  a0666432c1a3571f979c99bef6383c38977b8b8f7540034afc1aa93a3675cc16  li01-29-48000.f32
+new-li-inf  5d0f41fb3239cc79a3dedd5ecd9df8a73fca09d49e222842d228fc850dc4e1c0  li01-29-96000.f32
+new-li-inf  d8a1880a5d909d650b2fb49c5d6770a0b339f816cbbda026750d953b649c7fca  li01-30-44100.f32
+new-li-inf  62e63926aec760662b27fc1581066fc3f81fd05f46ee044e60faf7e082cf31b3  li01-30-48000.f32
+new-li-inf  17b2cb63caa94c6bc13ff9f8814af8ab414e6bf7f54c85dc4ba4fe2cd7debf44  li01-30-96000.f32
+new-li-inf  ef889c82fd627b78148afdf6f03947fd3ac30a0d28e4b6120ffdc5e06df2c95a  li01-31-44100.f32
+new-li-inf  f8abf8088372085ec5adb51ea29a9d47eb96b72f07a347d9be5d0eb3ea28bc5d  li01-31-48000.f32
+new-li-inf  e1d44075be670d2be3ac5038123a448dc25c6dcf92b61fefb80e4298ab125894  li01-31-96000.f32
+new-li-inf  597b6c93f16b8a9ba2a08f5e817810d859cf2c8bf6a17f563b95b8c5a3ab0a97  li01-33-44100.f32
+new-li-inf  03103bad9e8eb3cdcbf19ddc9068762f45967ab95cbf4de15874762be44049ba  li01-33-48000.f32
+new-li-inf  3450f0848c71da8c55f9e0611cfa67cf4ad5131444c392b2cafdade49a741ad4  li01-33-96000.f32
+new-li-inf  ecf9822c1f95251160ac00e026ec3d411679e0de77821a6e20bbf06af0fadf95  li01-35-44100.f32
+new-li-inf  1468c713846add72791a3307d6432c0562f0540758319f9021363ca9bf9c0581  li01-35-48000.f32
+new-li-inf  5c605e27f27962f90b48ec93b914b72fb1ba6ea33ed75a0fc9816ecccd12f78e  li01-35-96000.f32
+new-li-inf  1ad3e441d562cda923f007a2e7ed38068245f119ba1f3de57897efe7158f7600  li01-36-44100.f32
+new-li-inf  2854c6d1f4aac5330d5052577439a2c7a79e406b19f459cfb4a205f6d387264f  li01-36-48000.f32
+new-li-inf  28f814d07af58dcf0f20093789363420e721af32f8378d301d839cb882a1d34f  li01-36-96000.f32
+new-li-inf  6fba194e897babdfb3bc47b616cf02a257172d63902437d3ed11d87f434d8b5d  li01-40-44100.f32
+new-li-inf  858ab81cc82ae84a0c05235a963860e19978b04f3b74fe27d6945304e8a65c91  li01-40-48000.f32
+new-li-inf  6a4f57a10b40da302b61391255f2f1311c83b1e1f1d77517fb8a2c1c5279591e  li01-40-96000.f32
+new-li-inf  088ff307d8c84f11f4a7e22cf9207d74c8c11ec7e4e68b593e8025ac9363bb5d  li01-41-44100.f32
+new-li-inf  8cf1d548641417d41034c168a57c39e73d01921eaf2e32378bba36886d6871f5  li01-41-48000.f32
+new-li-inf  f997a1689cf0558be9a6b84aff89526119151f1892ff9e7510d5fb94fafe945a  li01-41-96000.f32
+new-li-inf  974c176414f852040952a71d38b35ca5bc4bb1cee4f7c194aefa4c6b06134485  li01-45-44100.f32
+new-li-inf  9529ad293e0108eab1ac77d0cbd27f2a13d32274cd86c29eff0849b3849ca77a  li01-45-48000.f32
+new-li-inf  e6eee5757d03bd5f643f1bb42b7685a12e4a3c4e4525d2d5ce522a9de46f466c  li01-45-96000.f32
+new-li-inf  42b17648d06d1313ccc74e49f93a53158b8b3035f1a0e3973b36add345dcda70  li01-46-44100.f32
+new-li-inf  6a13dbcc2186b84282188061ca10774ed9eace6df14ffc66c992338853504040  li01-46-48000.f32
+new-li-inf  e415ac71024030da5d33f5480feae3d3bef4642f3c3c87c3c8ccfe9364ab7eb2  li01-46-96000.f32
+new-li-inf  a7ada043d8101f3a877a5eb76a530ac3337e09393d00355ef2d653c19b1f6985  li01-50-44100.f32
+new-li-inf  05ca5809531675656db240b73775757f3d8c3e42411ca86ba1449f4fe2468029  li01-50-48000.f32
+new-li-inf  542767cf6a417b104e6a5a131a86a2fb757deb2e50b821367ecbf9233660cbc0  li01-50-96000.f32
+new-li-inf  5228594c620fc414c845aee9ce65e77e719a66f7baf4315d4a3dba511c3c03b9  li01-51-44100.f32
+new-li-inf  8a88f2badf86d016261799d7ffc7a6db2d6066d650f4080c6df1b58a9df9f79f  li01-51-48000.f32
+new-li-inf  166ecd78d7d20ac19a6fc65339314f6b66fe2bbc8d7f06fa2bba0f228d9998e8  li01-51-96000.f32
+new-li-inf  637c290bd7d96116356125d823b789b936ae528b01c69542f639a2391599f80e  li01-52-44100.f32
+new-li-inf  54a162b9cb81378ff9b27e4dbb921cb6e7c983882817aeb3ebe589846adf5e9b  li01-52-48000.f32
+new-li-inf  6386d4a314988077c01d6839853f0fa50281225dd777c7a19576a4d01bc14bd3  li01-52-96000.f32
+new-li-inf  4b6d257d2a399f5f5d8120320b598d2b359d190dfce50d14e5b6efac08303128  li01-53-44100.f32
+new-li-inf  aa0cb73f412c36f2c3882e4781bb5053a08a9e63266f5289ad4369e4ba936a6e  li01-53-48000.f32
+new-li-inf  5c4084ed053c1511267df92517697f3d10a670833591598ddc2533e849c7c2c3  li01-53-96000.f32
+new-li-inf  a5ea5e3dfe4b746a9535f65cc30d440d196abb62cb75a60b65805ac7ccbc4e51  li01-54-44100.f32
+new-li-inf  6ca9e5fec5c6179f084890b9093c1ee38f1c06fc2cecc3b750d984083752ae7a  li01-54-48000.f32
+new-li-inf  25de7b74e530508b342dde1365a23647758047332b264970c8d7ed1e5544bddf  li01-54-96000.f32
+new-li-inf  2066182936c338a34722070b3e28fe3a6ab42b4ba1a5b1bb06faaba29a310558  li01-55-44100.f32
+new-li-inf  acf10744263ec1799f11c1b4c4fe0337aa3127858d5e9e375c4334b303fa5f19  li01-55-48000.f32
+new-li-inf  6abd4c0198b4d9ee5745153347f1a1453942f6214148e0e3dcb6979b04addf91  li01-55-96000.f32
+new-li-inf  164c503575f7f8d2e57e169ec47d73fd3ab1a7208ad5b3aab3e1570284ed474d  li01-56-44100.f32
+new-li-inf  815457cd24b333f4fca7311f0aa565b212feb19b8a9759f94053f84e764b1435  li01-56-48000.f32
+new-li-inf  96cb764873ae8c2ab1ba2e2ae4589bcea425f693506d717861b6adb0ee862ba0  li01-56-96000.f32
+new-li-inf  e897d8e4c0e4ee81029d519c1dc63054521b946579ee81893050621208511d84  li01-57-44100.f32
+new-li-inf  32fd41fe34b884299fa4217d475e7c2f123ebe17888753a7b658b5c8640e59c8  li01-57-48000.f32
+new-li-inf  c91b7f315229fa94c70cc9d4b13382b39f98ef64f52200afc36652a2423abc8e  li01-57-96000.f32
+new-li-inf  f0a815cc77bad3325319b6654ad4733b49011fe745de5d860cdc7ea20e9a526a  li01-58-44100.f32
+new-li-inf  830586a6472606a2b2ee3b21abca0da4e82d0784a3f19e2c30f55c3df06087a6  li01-58-48000.f32
+new-li-inf  15d5d7513fe6987f66625ecf10938384d967927ba54fb40c3b48ab9a1e07488e  li01-58-96000.f32
+new-li-inf  2f4c95cd5d246d47b5b8e9dcf33bb4b85e07d4e53ccf67fce0564b71502d3865  li01-59-44100.f32
+new-li-inf  f726e613269d22d95d6dc19d5d76cd35039dc89587fd439031a87b794a42914a  li01-59-48000.f32
+new-li-inf  12de5aace55d781f552cde75e5920c69713d9b0c32056d5834c59bc753bdd3c9  li01-59-96000.f32
+new-li-inf  54c6d535e13bad8b15d88dd4efeba6ed52d7a91bee048dae8e1814ec9a97d7af  li01-6-44100.f32
+new-li-inf  08089b39693721200e40586008e1d9bc9f10ebbfc7ca3ed7403690f05401090b  li01-6-48000.f32
+new-li-inf  5affa084db4a4adba4752104ea7d2ffa7f382955d5cc666c7204429abbabfc5e  li01-6-96000.f32
+new-li-inf  85f977e1c64ab0819f0c42f2423ba3af40afd0017bb8b363fe3c7010a016fc28  li01-60-44100.f32
+new-li-inf  87eaceabe1d69a05f5bd649e1b0b876d8cebc010f28c4a9a1c4cb8d501a81968  li01-60-48000.f32
+new-li-inf  6e2d7ea242bc195afcfdba2bf81b2845799ac2965af61cd36fe80dbb5fe93de1  li01-60-96000.f32
+new-li-inf  92a32a1886123bc554c42b1f4f10ed3fd18c59cc492899b930c05f4d0af0bb2a  li01-61-44100.f32
+new-li-inf  5e70e6906115702c523dd13a54e9470f4baadfd451254a6a58cf0d1c8c02a53f  li01-61-48000.f32
+new-li-inf  9bbfe32c153b4b5e595bdca10218eafc6b3e49c6e03841a3c7634f1b4c8a7db2  li01-61-96000.f32
+new-li-inf  11f3015fd2a0c286935a76a95b95f4a2b6140eaa4605d589ee5773ccf1728410  li01-62-44100.f32
+new-li-inf  9f8048900b9ca2b5fa2ccccd83f19ca6c116d50a4f7b8e71ef9039d0deb94b8c  li01-62-48000.f32
+new-li-inf  fb8e53dff2ac7dcbc830734006f7d691a0ee90e797a17004a8c6727ca80d644d  li01-62-96000.f32
+new-li-inf  5218900550ea885cf9b7571da7fb873b89ec4d3d3a6bdb38ef3a979b7c091b1d  li01-63-44100.f32
+new-li-inf  7f382b22d47b99ae904b5d8f834352354fcc82a40fa2383561dd1cc3782eb9af  li01-63-48000.f32
+new-li-inf  c71d4af1f996248b56ecaf4bf900e981842c45dc8f4442b370303c3888db6c35  li01-63-96000.f32
+new-li-inf  815f72f2f2c87d6d6fb49c078aff427e317919f7749fdeec10a1e7079bff2d50  li01-64-44100.f32
+new-li-inf  e9a006ffeeec7d67e5ea89a41ef1594a2d0bf6ee82a185c427f47aad394dc921  li01-64-48000.f32
+new-li-inf  759ed03126384ef7c03ffe645c72bc87082f9d0d4132c5ca464f3e1ddbf66576  li01-64-96000.f32
+new-li-inf  b1d47d3471469123fbe0ea427efb65cbbf2df12b231dbfeb06bedf1b46ceb967  li01-65-44100.f32
+new-li-inf  0afedc2eac5729f1448053727d1f56a0064f653ef164392f33f9dde9ade5e2e1  li01-65-48000.f32
+new-li-inf  e9f174f65cf0392ea95dd14ae222d3b49b1a3e8b96d27e2eae3f111b9e4621da  li01-65-96000.f32
+new-li-inf  f0dfa184fcc4aca629d0e09e7ce2a9cc0c5d87b989c2786b9cb25fec719a34bf  li01-67-44100.f32
+new-li-inf  b316baa32e0bb755dff13be568b97ffaa8e57332fbc0469a33a0b3444262da01  li01-67-48000.f32
+new-li-inf  ed0b92589295d3890be29d67c741c3d961ec451c89e4819d321c553e2afcda31  li01-67-96000.f32

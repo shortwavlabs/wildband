@@ -1,0 +1,57 @@
+diff --git a/tests/RoutingTests.cpp b/tests/RoutingTests.cpp
+index d464f82..a52769c 100644
+--- a/tests/RoutingTests.cpp
++++ b/tests/RoutingTests.cpp
+@@ -89,6 +89,7 @@ static Graph otherControl()
+ }
+ 
+ /** 6 s in blocks of 256, every knob moved every 0.1 to 0.5 s by a seeded script, as LI-01's render. */
++static std::function<void (const Engine&)> rowProbe;      // A57: rt01-10's probe points, sample by sample (--rt0110-probe)
+ static void render (double fs, int config, Buf& outL, Buf& outR, bool events = true)
+ {
+     const bool loop = events && config <= kLoopDry, swap = events && (config == kSwap || config == kSwapBoth);
+@@ -104,6 +105,7 @@ static void render (double fs, int config, Buf& outL, Buf& outR, bool events = t
+     for (size_t i = 0; i < n; ++i) { radio[i] = 1.6f * broadcast.next(); local[i] = test.next(); }
+     Engine e;
+     e.prepare (fs);
++    if (rowProbe) e.eachSample = rowProbe;
+     Controls c;
+     for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+     c.dissolve = Controls::kPlayedDissolve;
+@@ -3237,8 +3239,36 @@ static void stage1()      // A48 (section 15.2)
+     triggerType();
+ }
+ 
++/** A57 (ROUTING.md section 16.10): rt01-10 at 48 kHz, eleven points per sample, written as rows of 32-bit floats: VOICE IN,
++    DISSOLVE A's input and output, RINGS IN and OUT, VOICE OUT, KORUPT's MIXED (left each), RINGS and DISSOLVE A running,
++    the master (left), RINGS IN (right), ROOM's FILTER IN, FILTER, DELAY and REVERB OUT (left), FILTER IN (right), and KORUPT IN (left, right). rt01-6 (CONFIG 6) likewise. The probe reads; the render's digest is printed to show that no sample changed */
++static int rt0110Probe (const std::string& file, int config = kMoves)
++{
++    constexpr int K = 18;
++    std::vector<float> rows;
++    rowProbe = [&rows] (const Engine& en) {
++        const float x[K] = { en.heard (kResAudioIn, 0), en.heard (kDissolveAudioIn, 0), en.output (kDissolveAudioOut, 0), en.heard (kRingsAudioIn, 0),
++                             en.output (kRingsAudioOut, 0), en.output (kResAudioOut, 0), en.output (kKoruptMixedOut, 0),
++                             en.resonatorRunning() ? 1.0f : 0.0f, en.dissolveRunningNow() ? 1.0f : 0.0f, 0.0f, en.heard (kRingsAudioIn, 1),
++                             en.heard (kFilterAudioIn, 0), en.output (kFilterAudioOut, 0), en.output (kDelayAudioOut, 0), en.output (kReverbAudioOut, 0), en.heard (kFilterAudioIn, 1),
++                             en.heard (kKoruptAudioIn, 0), en.heard (kKoruptAudioIn, 1) };
++        rows.insert (rows.end(), x, x + K);
++    };
++    Buf l, r;
++    render (48000.0, config, l, r);
++    rowProbe = nullptr;
++    const size_t n = rows.size() / K;
++    for (size_t i = 0; i < n && i < l.size(); ++i) rows[i * K + 9] = l[i];
++    std::ofstream f (file, std::ios::binary);
++    f.write (reinterpret_cast<const char*> (rows.data()), (std::streamsize) (rows.size() * sizeof (float)));
++    std::printf ("rt01-%d at 48 kHz, probed: %zu samples of %d points; the render's digest %016llx (the oracle's %016llx)\n", config, n, K,
++                 (unsigned long long) digest (l, r), (unsigned long long) kOracle[1][config]);
++    return f ? 0 : 1;
++}
++
+ int main (int argc, char** argv)
+ {
++    if (argc > 2 && std::string (argv[1]) == "--rt0110-probe") return rt0110Probe (argv[2], argc > 3 ? std::atoi (argv[3]) : (int) kMoves);      // A57: rt01-10's probes (section 16.10)
+     const bool print = argc > 1 && std::string (argv[1]) == "--print-digests";
+     if (argc > 1 && std::string (argv[1]) == "--cost") { cost(); return 0; }
+     if (argc > 2 && std::string (argv[1]) == "--dump-oracle") return dumpOracle (argv[2]);      // A51: RT-01's renders as samples

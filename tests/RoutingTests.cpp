@@ -101,6 +101,12 @@ static bool logRunning = false;      // A56's --kept: each change of Engine::run
 static bool keptRefused = false;
 static const int kKept[] = { kRingsAudioOut, kDissolveAudioOut, kDissolveBAudioOut, kReferenceAudioOut, kVoiceWetAudioOut, kKoruptMixedOut, kFilterAudioOut, kDelayAudioOut, kReverbAudioOut };
 /** 6 s in blocks of 256, every knob moved every 0.1 to 0.5 s by a seeded script, as LI-01's render. */
+static std::function<void (const Engine&)> rowProbe;      // A57: rt01-10's probe points, sample by sample (--rt0110-probe)
+static std::vector<float> replayRings;      // A57's experiment (a): RINGS IN as A51's engine read it (left, right per sample), after RD10's gate
+static bool ringsAtTheMove = false;         // A57's experiment (b): RINGS OUT also into muted channel 4 wherever DISSOLVE is not INSTEAD
+static std::vector<float> replayRoom;       // A57's experiment (r): FILTER IN as A51's engine read it, likewise
+static std::vector<float> replayKorupt;     // A57's experiment (k): KORUPT IN as A51's engine read it, likewise (rt01-6)
+static bool earlyRestarts = false;          // A57's experiment (c): the two moves that start RINGS again (1.3 and 4.8 s) one block earlier
 static void render (double fs, int config, Buf& outL, Buf& outR, bool events = true)
 {
     const bool loop = events && config <= kLoopDry, swap = events && (config == kSwap || config == kSwapBoth);
@@ -116,6 +122,17 @@ static void render (double fs, int config, Buf& outL, Buf& outR, bool events = t
     for (size_t i = 0; i < n; ++i) { radio[i] = 1.6f * broadcast.next(); local[i] = test.next(); }
     Engine e;
     e.prepare (fs);
+    if (rowProbe) e.eachSample = rowProbe;
+    size_t at = 0;      // samples done: the replay's position
+    if (! replayRings.empty() || ! replayRoom.empty() || ! replayKorupt.empty())
+    {
+        e.eachSample = [&at] (const Engine& en) { ++at; if (rowProbe) rowProbe (en); };
+        e.replace = [&at] (int input, float& l, float& r) {
+            if (input == kRingsAudioIn && 2 * at + 1 < replayRings.size()) { l = replayRings[2 * at]; r = replayRings[2 * at + 1]; }
+            if (input == kFilterAudioIn && 2 * at + 1 < replayRoom.size()) { l = replayRoom[2 * at]; r = replayRoom[2 * at + 1]; }
+            if (input == kKoruptAudioIn && 2 * at + 1 < replayKorupt.size()) { l = replayKorupt[2 * at]; r = replayKorupt[2 * at + 1]; }
+        };
+    }
     Controls c;
     for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
     c.mode = config == kLoopDry ? Mode::Dry : Mode::Engine;
@@ -133,6 +150,11 @@ static void render (double fs, int config, Buf& outL, Buf& outR, bool events = t
                 if (ch >= kNumChannels || p.graph.connect (kKept[k], kMixerIn1 + ch) != ConnectError::None) keptRefused = true;
                 else c.mx[(size_t) (kMixMute1 + ch)] = 1.0f;
             }
+        if (ringsAtTheMove && from.dissolve != 1)
+        {
+            if (p.graph.connect (kRingsAudioOut, kMixerIn4) != ConnectError::None) keptRefused = true;
+            else c.mx[(size_t) kMixMute4] = 1.0f;
+        }
         apply (p, c);
     };
     play (L);
@@ -171,7 +193,7 @@ static void render (double fs, int config, Buf& outL, Buf& outR, bool events = t
             static const double at[] = { 0.6, 1.3, 2.0, 2.7, 3.4, 4.1, 4.8, 5.4 };
             static const int place[] = { 1, 2, 3, 4, 0, 1, 4, 2 };
             for (int k = 0; k < 8; ++k)
-                if (crosses (at[k] + swapShift))      // A56's --moved: each move 1.5 blocks later
+                if (crosses (at[k] + swapShift - (earlyRestarts && (k == 1 || k == 6) ? (double) kBlock / fs : 0.0)))      // A56's --moved: each move 1.5 blocks later
                 {
                     L.dissolve = place[k];
                     if (k == 2) c.korupt = 0;
@@ -4563,8 +4585,91 @@ static void d4Report()
     }
 }
 
+/** A57 (ROUTING.md section 16.10): rt01-10 at 48 kHz, eleven points per sample, written as rows of 32-bit floats: VOICE IN,
+    DISSOLVE A's input and output, RINGS IN and OUT, VOICE OUT, KORUPT's MIXED (left each), RINGS and DISSOLVE A running,
+    the master (left), RINGS IN (right), ROOM's FILTER IN, FILTER, DELAY and REVERB OUT (left), FILTER IN (right), and KORUPT IN (left, right). rt01-6 (CONFIG 6) likewise. The probe reads; the render's digest is printed to show that no sample changed */
+static int rt0110Probe (const std::string& file, int config = kMoves)
+{
+    constexpr int K = 18;
+    std::vector<float> rows;
+    rowProbe = [&rows] (const Engine& en) {
+        const float x[K] = { en.heard (kResAudioIn, 0), en.heard (kDissolveAudioIn, 0), en.output (kDissolveAudioOut, 0), en.heard (kRingsAudioIn, 0),
+                             en.output (kRingsAudioOut, 0), en.output (kResAudioOut, 0), en.output (kKoruptMixedOut, 0),
+                             en.running (kNodeRings) ? 1.0f : 0.0f, en.running (kNodeDissolve) ? 1.0f : 0.0f, 0.0f, en.heard (kRingsAudioIn, 1),
+                             en.heard (kFilterAudioIn, 0), en.output (kFilterAudioOut, 0), en.output (kDelayAudioOut, 0), en.output (kReverbAudioOut, 0), en.heard (kFilterAudioIn, 1),
+                             en.heard (kKoruptAudioIn, 0), en.heard (kKoruptAudioIn, 1) };
+        rows.insert (rows.end(), x, x + K);
+    };
+    Buf l, r;
+    render (48000.0, config, l, r);
+    rowProbe = nullptr;
+    const size_t n = rows.size() / K;
+    for (size_t i = 0; i < n && i < l.size(); ++i) rows[i * K + 9] = l[i];
+    std::ofstream f (file, std::ios::binary);
+    f.write (reinterpret_cast<const char*> (rows.data()), (std::streamsize) (rows.size() * sizeof (float)));
+    std::printf ("rt01-%d at 48 kHz, probed: %zu samples of %d points; the render's digest %016llx (the oracle's %016llx)\n", config, n, K,
+                 (unsigned long long) digest (l, r), (unsigned long long) kOracle[1][config]);
+    return f ? 0 : 1;
+}
+
+/** A57 (ROUTING.md section 16.10): rt01-10's controlled experiments, 48 kHz, this engine. (a) RINGS IN replaced by A51's
+    engine's (its probe file, OLD); (b) RINGS kept heard by a muted cable wherever DISSOLVE is not INSTEAD, so that it starts
+    again at the move's block as A51's engine did (it does not: RD10 adopts the plan after its 5 ms fade, whatever hears it);
+    (c) the two moves that start RINGS again one block earlier, so that the plan is adopted where A51's engine started it;
+    (ac) the control: RINGS' output should then be A51's; (r) FILTER IN replaced by A51's engine's too; (k) KORUPT IN (rt01-6,
+    CONFIG 6). Each writes
+    the probe's points (probe-WHICH.f32) and the render (rt01-10-48000.f32) into DIR */
+static int rt0110Experiment (const std::string& oldProbe, const std::string& dir, const std::string& which, int config = kMoves)
+{
+    constexpr int K = 18;
+    if (which.find_first_of ("ark") != std::string::npos)
+    {
+        std::vector<float> all;
+        std::ifstream g (oldProbe, std::ios::binary | std::ios::ate);
+        const size_t bytes = (size_t) g.tellg(); g.seekg (0);
+        all.resize (bytes / sizeof (float));
+        g.read (reinterpret_cast<char*> (all.data()), (std::streamsize) bytes);
+        replayRings.clear();
+        const bool a = which.find ('a') != std::string::npos, room = which.find ('r') != std::string::npos, k = which.find ('k') != std::string::npos;
+        for (size_t i = 0; i + K <= all.size(); i += K)
+        {
+            if (a) { replayRings.push_back (all[i + 3]); replayRings.push_back (all[i + 10]); }
+            if (room) { replayRoom.push_back (all[i + 11]); replayRoom.push_back (all[i + 15]); }
+            if (k) { replayKorupt.push_back (all[i + 16]); replayKorupt.push_back (all[i + 17]); }
+        }
+        std::printf ("replayed from %s: RINGS IN %zu samples, FILTER IN %zu samples, KORUPT IN %zu samples\n", oldProbe.c_str(), replayRings.size() / 2, replayRoom.size() / 2, replayKorupt.size() / 2);
+    }
+    ringsAtTheMove = which.find ('b') != std::string::npos;
+    earlyRestarts = which.find ('c') != std::string::npos;
+    std::vector<float> rows;
+    rowProbe = [&rows] (const Engine& en) {
+        const float x[K] = { en.heard (kResAudioIn, 0), en.heard (kDissolveAudioIn, 0), en.output (kDissolveAudioOut, 0), en.heard (kRingsAudioIn, 0),
+                             en.output (kRingsAudioOut, 0), en.output (kResAudioOut, 0), en.output (kKoruptMixedOut, 0),
+                             en.running (kNodeRings) ? 1.0f : 0.0f, en.running (kNodeDissolve) ? 1.0f : 0.0f, 0.0f, en.heard (kRingsAudioIn, 1),
+                             en.heard (kFilterAudioIn, 0), en.output (kFilterAudioOut, 0), en.output (kDelayAudioOut, 0), en.output (kReverbAudioOut, 0), en.heard (kFilterAudioIn, 1),
+                             en.heard (kKoruptAudioIn, 0), en.heard (kKoruptAudioIn, 1) };
+        rows.insert (rows.end(), x, x + K);
+    };
+    keptRefused = false;
+    Buf l, r;
+    render (48000.0, config, l, r);
+    rowProbe = nullptr; replayRings.clear(); replayRoom.clear(); replayKorupt.clear(); ringsAtTheMove = earlyRestarts = false;
+    const size_t n = rows.size() / K;
+    for (size_t i = 0; i < n && i < l.size(); ++i) rows[i * K + 9] = l[i];
+    std::ofstream p (dir + "/probe-" + which + ".f32", std::ios::binary);
+    p.write (reinterpret_cast<const char*> (rows.data()), (std::streamsize) (rows.size() * sizeof (float)));
+    std::vector<float> lr (2 * l.size());
+    for (size_t i = 0; i < l.size(); ++i) { lr[2 * i] = l[i]; lr[2 * i + 1] = r[i]; }
+    std::ofstream o (dir + "/rt01-10-48000.f32", std::ios::binary);
+    o.write (reinterpret_cast<const char*> (lr.data()), (std::streamsize) (lr.size() * sizeof (float)));
+    std::printf ("rt01-%d at 48 kHz, experiment (%s): %zu samples; every cable accepted: %s; digest %016llx\n", config, which.c_str(), n, keptRefused ? "NO" : "yes", (unsigned long long) digest (l, r));
+    return p && o && ! keptRefused ? 0 : 1;
+}
+
 int main (int argc, char** argv)
 {
+    if (argc > 4 && std::string (argv[1]) == "--rt0110-exp") return rt0110Experiment (argv[2], argv[3], argv[4], argc > 5 ? std::atoi (argv[5]) : (int) kMoves);      // A57: rt01-10's experiments (section 16.10)
+    if (argc > 2 && std::string (argv[1]) == "--rt0110-probe") return rt0110Probe (argv[2], argc > 3 ? std::atoi (argv[3]) : (int) kMoves);      // A57: rt01-10's probes (section 16.10)
     const bool print = argc > 1 && std::string (argv[1]) == "--print-digests";
     if (argc > 1 && std::string (argv[1]) == "--cost") { cost(); return 0; }
     if (argc > 1 && std::string (argv[1]) == "--clamps") { clampReport (argc > 2 ? argv[2] : ""); return 0; }      // A56's matrix: RD12's clamp in LI-01's renders (report only; with a folder, 48 kHz's pairs that differ)

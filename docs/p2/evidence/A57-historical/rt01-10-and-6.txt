@@ -1,0 +1,367 @@
+RT-01 row 10 (rt01-10) and row 6 (rt01-6) against A51's engine (A57, ROUTING §16.10)
+==============================================================================
+The historical engine: 7acef6b (A51's commit), built in the one historical worktree (JUCE d60b7a78, eurorack f4cfa769, stmlib
+e3bd7c9c; the same compiler and build type as <checkout>/build).
+
+1. Verification, before any probe
+- 7acef6b's wildband_routing_tests --dump-oracle: 36 of 36 renders "ok" (each digest equals RT-01's oracle). Binary sha256
+  c0a420a4e6d1f8495059e1fe289dc7db5b0fe563ef219cebd78f4c63cca05947.
+- rt01-10's samples against A51's record (A51-oracle-renders.txt):
+    40cc88f78f95c459ee04b774c9da98852d77c38734fb3de7daa81f6fd3296bc8  rt01-10-44100.f32
+    3635edf30957791abae19a0c908446f5ecdc911b481aadd89c11212a6ba3efd4  rt01-10-48000.f32
+    b1dbdf9465b39ed0d305729e40324d5e8bc80bd14ac29b4ba84c61044ba6b2db  rt01-10-96000.f32
+  equal to A51's at 44.1, 48 and 96 kHz.
+- The probe (7acef6b-rt0110-probe.patch, applied to 7acef6b's tests only; the same code in this commit's RoutingTests.cpp):
+  each point read after each sample through the engine's own probe hooks. The probed renders' digests:
+    A51's engine, rt01-10 at 48 kHz: 0ccee94166715617, the oracle's (no sample changed); rt01-6: dc497fba1acc2035, the oracle's.
+    Today's engine (this commit), rt01-10: 8f50fcd9eda7678b (A56's render); rt01-6: 7382f6c94a04d525.
+
+2. The mapping (A51's engine -> today's), checked before 0.59 s, where the renders are identical to rounding
+- Mapped and equal to rounding before the first move: RINGS IN, RINGS OUT, ROOM's FILTER IN and FILTER, DELAY and REVERB OUT,
+  VOICE OUT (resonator.audio_out: VOICE BLEND's output today), KORUPT IN, the master.
+- KORUPT's MIXED: A51's port carried A31's trim; A51's = 0.125893 x today's (residual -151.1 dB). Equal once the trim is applied.
+- Not mapped (different quantities in the two engines; residual -1.8 and -0.7 dB, not a gain): "DISSOLVE A OUT" (A51's port)
+  and "VOICE IN" as heard (A51: the crossfaded excitation; today: VOICE BLEND's DRY). They are not used below.
+
+3. rt01-10 at 48 kHz: the first divergence, point by point (sample, time)
+  point             first bit-difference     first |d| > 1e-5         first |d| > 1e-3
+  VOICE IN (heard)        0 (0.0000 s)         0 (0.0000 s)         0 (0.0000 s)
+  DISSOLVE A IN      109264 (2.2763 s)    109264 (2.2763 s)    109264 (2.2763 s)
+  DISSOLVE A OUT          0 (0.0000 s)         2 (0.0000 s)         5 (0.0001 s)
+  RINGS IN            28672 (0.5973 s)     28672 (0.5973 s)     28672 (0.5973 s)
+  RINGS OUT           28696 (0.5978 s)     28696 (0.5978 s)     28768 (0.5993 s)
+  VOICE OUT            5773 (0.1203 s)     28672 (0.5973 s)     28675 (0.5974 s)
+  KORUPT MIXED            0 (0.0000 s)         2 (0.0000 s)         5 (0.0001 s)
+  RINGS runs          28944 (0.6030 s)     28944 (0.6030 s)     28944 (0.6030 s)
+  DISSOLVE A runs     96976 (2.0203 s)     96976 (2.0203 s)     96976 (2.0203 s)
+  master               5773 (0.1203 s)     28673 (0.5974 s)     28675 (0.5974 s)
+  RINGS IN (R)        28672 (0.5973 s)     28672 (0.5973 s)     28672 (0.5973 s)
+  FILTER IN           28672 (0.5973 s)     28672 (0.5973 s)     28675 (0.5974 s)
+  FILTER OUT          28672 (0.5973 s)     28672 (0.5973 s)     28675 (0.5974 s)
+  DELAY OUT           28672 (0.5973 s)     28672 (0.5973 s)     28675 (0.5974 s)
+  REVERB OUT          28672 (0.5973 s)     28672 (0.5973 s)     28675 (0.5974 s)
+  FILTER IN (R)       28672 (0.5973 s)     28672 (0.5973 s)     28674 (0.5974 s)
+  KORUPT IN               never                 never                 never        
+  KORUPT IN (R)           never                 never                 never        
+  RINGS runs (A51): 0.8760 s stops, 1.2960 s runs, 4.3747 s stops, 4.8000 s runs
+  RINGS runs (new): 0.6030 s stops, 1.3013 s runs, 4.1017 s stops, 4.8053 s runs
+  DISSOLVE A runs (A51): 2.2763 s stops, 2.6987 s runs, 3.6737 s stops, 4.0960 s runs
+  DISSOLVE A runs (new): 2.0203 s stops, 2.6987 s runs, 3.4177 s stops, 4.0960 s runs
+  Reading: every mapped point is bit-identical or rounding-level until 0.5973 s, the start of the block in which the first
+  move (DISSOLVE INSTEAD, at 0.6 s) is applied. There RINGS IN, ROOM's input and VOICE OUT diverge at the same sample; RINGS
+  OUT 24 samples later. KORUPT IN never differs. So the first divergent transition is the first move, at the resonator's
+  excitation and the wet path together: not a processor starting again (hypothesis (b) predicts a first divergence at a
+  restart), not DISSOLVE B (hypothesis (d): 2.005 s).
+- What each engine does at that move: A51's keeps RINGS running until 0.876 s, fed the radio while A2's crossfade (30 ms
+  one-pole) takes its excitation over; today's stops it at 0.603 s, after RD10's 5 ms transition (D3). RINGS starts again at
+  1.2960 s in A51's engine and 1.3013 s in today's: RD10 adopts the plan only after its 5 ms fade-out, one block later.
+
+4. Where the differences persist between moves (residual against A51's engine per 100 ms, dB re the point's RMS; '.' below
+   -60 dB, '=' bit-identical); the controlled experiments (today's engine, --rt0110-exp):
+   (a) RINGS IN replaced by A51's (both channels, after RD10's gate);
+   (b) RINGS kept heard by a muted cable wherever DISSOLVE is not INSTEAD, to start it at the move's block. DID NOT LAND: RINGS
+       still starts at 1.3013 s and the render is bit-identical to the baseline (8f50fcd9eda7678b), because RD10 adopts the
+       plan after its fade whatever hears RINGS. A null result without effect on the mechanism; it excludes nothing (L40);
+   (c) the two moves that start RINGS again (1.3 and 4.8 s) one block earlier. LANDED at 1.3 s: RINGS starts at 1.2960 s, as
+       in A51's engine. At 4.8 s it lands one block early (4.7947 against 4.8000), so 4.8 s on is not controlled;
+   (ac) (a) and (c): the control. RINGS IN and RINGS OUT bit-identical to A51's engine from 1.2960 to 4.10 s (residual
+       -596 and -577 dB over 1.30 to 4.10 s): with A51's excitation and start, today's RINGS is A51's, sample for sample;
+   (r) ROOM's FILTER IN replaced by A51's. Valid while ROOM runs in both engines (to 2.7 s): after ROOM is switched off at
+       2.7 s, the replay forces A51's FILTER IN into today's bypassed chain, an artifact;
+   (acr) all three.
+   Over 1.30 to 4.10 s, residual against A51's engine:
+                 new     (a)     (c)    (ac)    (r)    (acr)
+     RINGS OUT  -10.2   -14.1   -11.3  -576.9  -10.2  -576.9  dB
+     master     -17.4   -17.4   -17.2   -17.2  -31.6   -31.6  dB (the (r) figures include its artifact after 2.7 s)
+  RINGS IN: residual against A51's engine, dB re its RMS (-3.8 dBFS), per 100 ms; '.' below -60 dB, '=' bit-identical
+    new (as built)
+          =   =   =   =   = -22   1   3   2   =   =   = -12  -2 -30   .   =   =   =   =
+         -6 -32   .   =   =   =   . -52   .   .   .   .   .   . -40   .   .   =   =   =
+        -39   3   3   2   =   =   =   =  -5 -34   .   .   .   .   .   .   .   . -40   .
+    (a) A51's RINGS IN
+          =   =   =   =   =   =   1   3   2   =   =   = -12 -17   =   =   =   =   =   =
+          =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =
+          =   3   3   2   =   =   =   = -10   =   =   =   =   =   =   =   =   =   =   =
+    (c) restarts aligned
+          =   =   =   =   = -22   1   3   2   =   =   = -10  -2 -30   .   =   =   =   =
+         -6 -32   .   =   =   =   . -52   .   .   .   .   .   . -40   .   .   =   =   =
+        -39   3   3   2   =   =   = -31  -6 -35   .   .   .   .   .   .   .   . -40   .
+    (ac) both, the control
+          =   =   =   =   =   =   1   3   2   =   =   =   =   =   =   =   =   =   =   =
+          =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =
+          =   3   3   2   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =
+    (r) A51's FILTER IN
+          =   =   =   =   = -22   1   3   2   =   =   = -12  -2 -30   .   =   =   =   =
+         -6 -32   .   =   =   =   . -52   .   .   .   .   .   . -40   .   .   =   =   =
+        -39   3   3   2   =   =   =   =  -5 -34   .   .   .   .   .   .   .   . -40   .
+    (acr) all three
+          =   =   =   =   =   =   1   3   2   =   =   =   =   =   =   =   =   =   =   =
+          =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =
+          =   3   3   2   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =
+    over 1.30 to 4.10 s: new -15.4 dB; (a) -31.2 dB; (c) -14.9 dB; (ac) -596.2 dB; (r) -15.4 dB; (acr) -596.2 dB
+  RINGS OUT: residual against A51's engine, dB re its RMS (-23.1 dBFS), per 100 ms; '.' below -60 dB, '=' bit-identical
+    new (as built)
+          =   =   =   =   = -54   1   3   1   =   =   =  -6   3  -9 -23 -26 -42 -52 -32
+         -8 -22 -28 -33 -58 -27 -45 -50 -16 -32 -55 -14 -15 -16 -32 -11 -20  -8 -21  -9
+        -28   6   3   0   =   =   =   =   3  -4 -13  -8  -7 -10 -33 -29 -23 -29 -31 -32
+    (a) A51's RINGS IN
+          =   =   =   =   =   =   1   3   1   =   =   =  -6  -3 -19 -33 -28 -46 -59 -32
+          .   . -29 -33   . -27 -45   . -16 -32 -55 -14 -15 -16 -45 -11 -20  -8 -21  -9
+        -28   6   3   0   =   =   =   =   2 -15 -28 -23 -22 -21 -33 -29 -23 -29 -31 -32
+    (c) restarts aligned
+          =   =   =   =   = -54   1   3   1   =   =   =  -3   3  -9 -25 -33 -45 -54   .
+         -8 -22 -34 -46 -57   .   . -50   .   .   .   .   .   . -33 -51   .   .   . -55
+        -36   6   3   0   =   =   = -14  -2  -6 -14  -9  -7 -10 -32 -31 -26 -31 -32 -34
+    (ac) both, the control
+          =   =   =   =   =   =   1   3   1   =   =   =   =   =   =   =   =   =   =   =
+          =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =
+          =   6   3   0   =   =   =   = -30   .   . -27 -35 -26 -32 -31 -26 -31 -32 -34
+    (r) A51's FILTER IN
+          =   =   =   =   = -54   1   3   1   =   =   =  -6   3  -9 -23 -26 -42 -52 -32
+         -8 -22 -28 -33 -58 -27 -45 -50 -16 -32 -55 -14 -15 -16 -32 -11 -20  -8 -21  -9
+        -28   6   3   0   =   =   =   =   3  -4 -13  -8  -7 -10 -33 -29 -23 -29 -31 -32
+    (acr) all three
+          =   =   =   =   =   =   1   3   1   =   =   =   =   =   =   =   =   =   =   =
+          =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =
+          =   6   3   0   =   =   =   = -30   .   . -27 -35 -26 -32 -31 -26 -31 -32 -34
+    over 1.30 to 4.10 s: new -10.2 dB; (a) -14.1 dB; (c) -11.3 dB; (ac) -576.9 dB; (r) -10.2 dB; (acr) -576.9 dB
+  FILTER IN: residual against A51's engine, dB re its RMS (-6.0 dBFS), per 100 ms; '.' below -60 dB, '=' bit-identical
+    new (as built)
+          =   =   =   =   = -32  -3 -30   .   .   .   . -14   1 -23 -39 -42 -57   . -47
+        -28   . -45 -33 -27 -36 -31 -43 -37 -43 -40 -37 -36 -35 -25 -24 -25 -20 -29 -29
+        -27 -24 -53   .   .   .   .   . -21 -24 -32 -27 -26 -29 -35   .   .   .   .   .
+    (a) A51's RINGS IN
+          =   =   =   =   = -32  -3 -30   .   .   .   . -14   1 -27 -48 -44   .   . -48
+        -28   .   .   .   .   .   . -43 -36 -45 -41 -36 -36 -35 -25 -24 -25 -20 -29 -29
+        -27 -24 -53   .   .   .   .   . -22 -35 -48 -42 -41 -40 -35   .   .   .   .   .
+    (c) restarts aligned
+          =   =   =   =   = -32  -3 -30   .   .   .   .  -4   1 -23 -40 -49   .   .   .
+        -28   . -45 -33 -27 -36 -31 -43 -37 -43 -40 -37 -37 -36 -25 -24 -25 -20 -29 -29
+        -27 -24 -53   .   .   .   . -34 -22 -25 -33 -28 -26 -29 -35   .   .   .   .   .
+    (ac) both, the control
+          =   =   =   =   = -32  -3 -30   .   .   .   .  -4   1 -28   .   .   .   .   .
+        -28   .   .   .   .   .   . -44 -37 -45 -41 -37 -37 -36 -25 -24 -25 -20 -29 -29
+        -27 -24 -53   .   .   .   . -41 -24   .   . -46 -54 -45 -35   .   .   .   .   .
+    (r) A51's FILTER IN
+          =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =
+          =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =
+          =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =
+    (acr) all three
+          =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =
+          =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =
+          =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =
+    over 1.30 to 4.10 s: new -13.5 dB; (a) -13.5 dB; (c) -13.4 dB; (ac) -13.3 dB; (r) -594.0 dB; (acr) -594.0 dB
+  REVERB OUT: residual against A51's engine, dB re its RMS (-7.5 dBFS), per 100 ms; '.' below -60 dB, '=' bit-identical
+    new (as built)
+          =   =   =   =   = -32  -3 -23 -26 -25 -33 -43 -14   1 -17 -17 -13 -18 -27 -30
+        -27 -34 -36 -33 -27 -35 -30 -39 -35 -41 -39 -35 -35 -34 -23 -22 -23 -18 -28 -28
+        -25 -23 -52   .   .   .   .   . -21 -23 -30 -26 -25 -28 -33 -34 -36 -41 -49 -52
+    (a) A51's RINGS IN
+          =   =   =   =   = -32  -3 -23 -26 -25 -33 -43 -14   1 -18 -17 -13 -19 -27 -30
+        -27 -34 -37 -37 -42 -47 -48 -40 -35 -43 -39 -35 -35 -34 -24 -22 -23 -18 -28 -28
+        -25 -23 -52   .   .   .   .   . -22 -34 -37 -34 -35 -39 -35 -47 -46 -45 -54   .
+    (c) restarts aligned
+          =   =   =   =   = -32  -3 -23 -26 -25 -33 -43  -4   1 -16 -16 -12 -18 -26 -29
+        -27 -33 -36 -32 -27 -35 -30 -39 -35 -42 -39 -35 -36 -34 -23 -22 -23 -18 -28 -28
+        -25 -23 -52   .   .   .   . -33 -22 -25 -30 -24 -23 -27 -29 -25 -22 -26 -40 -44
+    (ac) both, the control
+          =   =   =   =   = -32  -3 -23 -26 -25 -33 -43  -4   1 -17 -16 -12 -18 -27 -29
+        -27 -33 -37 -36 -41 -46 -47 -40 -35 -44 -39 -35 -36 -34 -24 -22 -23 -18 -28 -28
+        -25 -23 -52   .   .   .   . -39 -23 -41 -34 -26 -28 -33 -31 -27 -24 -27 -40 -45
+    (r) A51's FILTER IN
+          =   =   =   =   =   =   =   =   =   .   .   .   .   .   .   .   .   .   .   .
+          .   .   .   .   .   .   . -44   =   =   =   =   =   =   =   =   =   =   =   =
+          =   =   =   =   =   =   =   = -48   .   .   .   .   .   .   .   .   .   .   .
+    (acr) all three
+          =   =   =   =   =   =   =   =   =   .   .   .   .   .   .   .   .   .   .   .
+          .   .   .   .   .   .   . -44   =   =   =   =   =   =   =   =   =   =   =   =
+          =   =   =   =   =   =   =   =   . -48 -35 -26 -28 -34 -33 -28 -24 -27 -41 -46
+    over 1.30 to 4.10 s: new -13.3 dB; (a) -13.3 dB; (c) -13.1 dB; (ac) -13.1 dB; (r) -58.4 dB; (acr) -58.4 dB
+  VOICE OUT: residual against A51's engine, dB re its RMS (-6.3 dBFS), per 100 ms; '.' below -60 dB, '=' bit-identical
+    new (as built)
+          =   .   .   .   . -36  -8 -27 -30 -29 -38 -48 -19  -4 -21 -22 -18 -23 -32 -34
+        -31 -38 -41 -37 -31 -40 -34 -50 -38 -50 -52 -37 -37 -39 -55   .   .   .   .   .
+          . -28 -52   .   .   .   .   . -27 -34 -41 -37 -36 -38 -44 -45 -47 -52 -59   .
+    (a) A51's RINGS IN
+          =   .   .   .   . -36  -8 -27 -30 -29 -38 -48 -19  -4 -22 -22 -18 -23 -32 -34
+        -31 -39 -41 -41 -46 -51 -52 -52 -39 -53 -57 -37 -37 -39   .   .   .   .   .   .
+          . -28 -52   .   .   .   .   . -28 -44 -48 -44 -46 -50 -46 -57 -57 -56   .   .
+    (c) restarts aligned
+          =   .   .   .   . -36  -8 -27 -30 -29 -38 -48  -9  -4 -21 -21 -17 -22 -31 -33
+        -31 -38 -40 -37 -31 -40 -34 -55 -53 -52 -54   .   .   . -55   .   .   .   .   .
+          . -28 -52   .   .   .   . -39 -29 -36 -41 -34 -34 -37 -40 -36 -33 -37 -50 -55
+    (ac) both, the control
+          =   .   .   .   . -36  -8 -27 -30 -29 -38 -48  -8  -3 -21 -21 -17 -22 -31 -33
+        -31 -38 -41 -41 -45 -50 -52   .   .   .   .   .   .   .   .   .   .   .   .   =
+          . -28 -52   .   .   .   . -45 -29 -52 -45 -37 -38 -44 -42 -38 -34 -38 -51 -56
+    (r) A51's FILTER IN
+          =   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .
+          .   .   .   .   .   .   . -46 -40 -49 -45 -41 -41 -40 -29 -28 -29 -24 -33 -34
+        -31 -28 -51   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .
+    (acr) all three
+          =   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .
+          .   .   .   .   .   .   . -46 -40 -49 -45 -41 -41 -40 -29 -28 -29 -24 -33 -34
+        -31 -28 -51   .   .   .   .   . -55 -59 -46 -37 -38 -44 -44 -38 -34 -38 -51 -56
+    over 1.30 to 4.10 s: new -17.8 dB; (a) -17.8 dB; (c) -17.5 dB; (ac) -17.5 dB; (r) -34.3 dB; (acr) -34.3 dB
+  master: residual against A51's engine, dB re its RMS (-8.6 dBFS), per 100 ms; '.' below -60 dB, '=' bit-identical
+    new (as built)
+          =   .   .   .   . -34 -12 -31 -32 -30 -37 -49 -20  -4 -19 -20 -16 -21 -29 -32
+        -28 -36 -38 -34 -28 -37 -32 -47 -36 -47 -49 -35 -34 -36 -52   .   .   .   .   .
+          . -27 -51   .   .   .   .   . -26 -35 -41 -37 -37 -39 -46 -49 -50 -56 -59   .
+    (a) A51's RINGS IN
+          =   .   .   .   . -34 -12 -31 -32 -30 -37 -49 -20  -3 -20 -20 -16 -21 -30 -32
+        -29 -36 -39 -38 -43 -48 -50 -49 -36 -50 -54 -35 -34 -36 -58   .   .   .   .   .
+          . -27 -51   .   .   .   .   . -27 -45 -48 -45 -47 -51 -48   .   . -59   .   .
+    (c) restarts aligned
+          =   .   .   .   . -34 -12 -31 -32 -30 -37 -49  -9  -3 -19 -19 -15 -20 -29 -31
+        -28 -35 -38 -34 -28 -37 -32 -52 -50 -49 -51 -58   .   . -52   .   .   .   .   .
+          . -27 -51   .   .   .   . -38 -28 -37 -41 -35 -35 -38 -43 -40 -37 -41 -49 -59
+    (ac) both, the control
+          =   .   .   .   . -34 -12 -31 -32 -30 -37 -49  -9  -3 -19 -19 -15 -20 -29 -31
+        -28 -35 -38 -38 -42 -47 -49   .   .   .   .   .   .   . -59   .   .   .   .   =
+          . -27 -51   .   .   .   . -45 -29 -52 -45 -37 -39 -45 -45 -42 -38 -42 -50   .
+    (r) A51's FILTER IN
+          =   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .
+          .   .   .   .   .   .   . -44 -37 -46 -42 -38 -39 -37 -27 -25 -26 -21 -31 -31
+        -28 -26 -50   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .
+    (acr) all three
+          =   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .
+          .   .   .   .   .   .   . -44 -37 -46 -42 -38 -39 -37 -27 -25 -26 -21 -31 -31
+        -28 -26 -50   .   .   .   .   . -54 -59 -45 -38 -39 -46 -48 -42 -38 -42 -50   .
+    over 1.30 to 4.10 s: new -17.4 dB; (a) -17.4 dB; (c) -17.2 dB; (ac) -17.2 dB; (r) -31.6 dB; (acr) -31.6 dB
+   ROOM, under the control (ac): FILTER IN differs only at the moves (0.5-0.8, 1.2-1.5, 2.0-2.1 s) and is below -60 dB
+   between them; DELAY and REVERB OUT keep differing between them (-12 to -57 dB) until ROOM is switched off at 2.7 s, and the
+   master with them. Under (r), the master is below -60 dB in every 100 ms window from 0 to 2.7 s, the moves at 0.6, 1.3 and
+   2.0 s included: every difference reaches the master through ROOM's input there.
+
+5. rt01-6 at 48 kHz (the swap to LOCAL at 2 s and back at 4 s, ROOM and KORUPT on): cause (C) checked against A51's engine
+  point             first bit-difference     first |d| > 1e-5         first |d| > 1e-3
+  VOICE IN (heard)        0 (0.0000 s)         0 (0.0000 s)         0 (0.0000 s)
+  DISSOLVE A IN       96013 (2.0003 s)     96118 (2.0025 s)     96118 (2.0025 s)
+  DISSOLVE A OUT          0 (0.0000 s)         1 (0.0000 s)         5 (0.0001 s)
+  RINGS IN            96013 (2.0003 s)     96118 (2.0025 s)     96118 (2.0025 s)
+  RINGS OUT           96053 (2.0011 s)     96142 (2.0030 s)     96144 (2.0030 s)
+  VOICE OUT            5885 (0.1226 s)     96142 (2.0030 s)     96142 (2.0030 s)
+  KORUPT MIXED            0 (0.0000 s)         1 (0.0000 s)         4 (0.0001 s)
+  RINGS runs              never                 never                 never        
+  DISSOLVE A runs         never                 never                 never        
+  master               5885 (0.1226 s)     96142 (2.0030 s)     96142 (2.0030 s)
+  RINGS IN (R)        96013 (2.0003 s)     96118 (2.0025 s)     96118 (2.0025 s)
+  FILTER IN           96053 (2.0011 s)     96142 (2.0030 s)     96145 (2.0030 s)
+  FILTER OUT          96113 (2.0024 s)     96186 (2.0039 s)     99052 (2.0636 s)
+  DELAY OUT           96113 (2.0024 s)     96208 (2.0043 s)     99063 (2.0638 s)
+  REVERB OUT          96113 (2.0024 s)     96241 (2.0050 s)     99243 (2.0676 s)
+  FILTER IN (R)       96052 (2.0011 s)     96142 (2.0030 s)     96145 (2.0030 s)
+  KORUPT IN           96000 (2.0000 s)     96001 (2.0000 s)     96008 (2.0002 s)
+  KORUPT IN (R)       96000 (2.0000 s)     96001 (2.0000 s)     96008 (2.0002 s)
+  RINGS runs (A51): 
+  RINGS runs (new): 
+  DISSOLVE A runs (A51): 
+  DISSOLVE A runs (new): 
+   Experiments: (k) KORUPT IN replaced by A51's; (r) FILTER IN replaced by A51's; (kr) both (its render is (k)'s, bit for bit:
+   under (k), FILTER IN is already A51's).
+  KORUPT IN: residual against A51's engine, dB re its RMS (-20.7 dBFS), per 100 ms; '.' below -60 dB, '=' bit-identical
+    new (as built)
+          =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =
+         -1 -29   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .
+         -5 -33   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .
+    (k) A51's KORUPT IN
+          =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =
+          =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =
+          =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =
+    (r) A51's FILTER IN
+          =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =
+         -1 -29   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .
+         -5 -33   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .
+    (kr) both
+          =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =
+          =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =
+          =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =
+  KORUPT MIXED (new x A31's trim): residual against A51's engine, dB re its RMS (-21.8 dBFS), per 100 ms; '.' below -60 dB, '=' bit-identical
+    new (as built)
+          .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .
+         -2  -3  -3  -3  -3  -4  -6  -9 -14  -6  -4  -4  -4  -4  -3  -6  -8  -9  -9  -9
+          1   0  -3   1   1   1   1   1   1   0  -9  -0   0   0   0  -0  -0  -0  -2  -0
+    (k) A51's KORUPT IN
+          .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .
+          .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .
+          .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .
+    (r) A51's FILTER IN
+          .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .
+         -2  -3  -3  -3  -3  -4  -6  -9 -14  -6  -4  -4  -4  -4  -3  -6  -8  -9  -9  -9
+          1   0  -3   1   1   1   1   1   1   0  -9  -0   0   0   0  -0  -0  -0  -2  -0
+    (kr) both
+          .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .
+          .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .
+          .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .
+  FILTER IN: residual against A51's engine, dB re its RMS (-14.1 dBFS), per 100 ms; '.' below -60 dB, '=' bit-identical
+    new (as built)
+          =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =
+        -21 -18 -20 -20 -17 -15 -16 -18 -18 -19 -19 -18 -17 -15 -20 -16 -15 -13 -17 -17
+        -15 -15 -15 -18 -14 -14 -13 -14 -12 -11  -9 -11  -9  -9 -13 -13 -14 -14 -14 -15
+    (k) A51's KORUPT IN
+          =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =
+          =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =
+          =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =
+    (r) A51's FILTER IN
+          =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =
+          =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =
+          =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =
+    (kr) both
+          =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =
+          =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =
+          =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =   =
+  master: residual against A51's engine, dB re its RMS (-12.7 dBFS), per 100 ms; '.' below -60 dB, '=' bit-identical
+    new (as built)
+          =   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .
+         -1  -2  -3  -2  -2  -3  -5  -8 -12  -4  -2  -2  -2  -2  -1  -4  -6  -7  -7  -7
+          2   2  -1   2   3   2   3   2   2   2  -7   1   2   2   2   1   0  -5  -7  -6
+    (k) A51's KORUPT IN
+          =   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .
+          .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .
+          .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .
+    (r) A51's FILTER IN
+          =   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .
+         -1  -2  -3  -2  -2  -3  -5  -8 -12  -4  -2  -2  -2  -2  -1  -4  -6  -7  -7  -7
+          2   2  -1   2   3   2   3   2   2   2  -7   1   2   2   2   1   0  -5  -7  -6
+    (kr) both
+          =   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .
+          .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .
+          .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .
+   Reading (MEASURED): KORUPT IN differs from A51's only in the swap's two transitions (2.0-2.2 and 4.0-4.2 s); KORUPT's output
+   (with A31's trim applied) differs from 2.0 s to the end while its input is identical; with A51's KORUPT IN, KORUPT's output,
+   ROOM's input and the master are A51's (below -60 dB, ROOM's input bit-identical) throughout. A56's cause (C) holds against
+   the historical engine: the swap's transition enters at KORUPT's input, and KORUPT's state carries it.
+
+6. rt01-10: the reading
+- MEASURED (48 kHz, 0 to 4.1 s): rt01-10's differences enter at the moves' transitions, where RD10's transition (fade out
+  5 ms, adopt, fade in) and D3's rest replace A2's crossfade (A51's engine kept RINGS running 273 ms longer on the fading
+  excitation, and started it again one block earlier). Between moves they are carried by memory: RINGS' resonance after it
+  starts again (the control (ac) makes it bit-identical), and ROOM's DELAY and REVERB (input identical between moves, output
+  different until ROOM is switched off; (r) brings the master below -60 dB from 0 to 2.7 s).
+- Hypotheses: (a) RD10's transition against A2's crossfade: the first divergence is at the first move's transition, as it
+  predicts; but its differences do not decay, because RINGS and ROOM carry them. (b) D3's rest: part of the mechanism (RINGS
+  stopped 273 ms earlier and started one block later), not the first divergence. (c) a control or trim the migration sets:
+  excluded where controlled: with the inputs replaced, RINGS is bit-identical and the master below -60 dB, so no gain or
+  control differs. (d) DISSOLVE's state split between A and B: excluded: the first divergence is at 0.597 s, not 2.005 s.
+- Not covered: 4.8 s on (the restart there was not aligned); 44.1 and 96 kHz (48 kHz only). Same mechanism there by
+  inference, not measured.
+- Class: intentional architectural change, as rt01-5's cause (B) and rt01-6's (C): RD10's transition and D3's rest, with the
+  state of the processors that follow them. No module's DSP differs: given A51's inputs and start, RINGS, ROOM and KORUPT give
+  A51's samples. Musical acceptance stays the owner's (A57: rows 5, 6 and 10 open).
+
+7. Files (in the session's scratch, outside the repository; regenerable from the commits, the patch and this commit's tests):
+  47a512b5ca1212e5  probe-old.f32
+  d5d43fe41ba5ff57  probe-new.f32
+  12b9b1090164bb36  exp-a/probe-a.f32
+  4869eef2ac447d9c  exp-ab/probe-ab.f32
+  4505b9de00e18c45  exp-ac/probe-ac.f32
+  4015c5276a7d5b1e  exp-acr/probe-acr.f32
+  d5d43fe41ba5ff57  exp-b/probe-b.f32
+  539381f1e5aaab09  exp-c/probe-c.f32
+  d836baaa3b8abddf  exp-r/probe-r.f32
+  f80d85334ea78712  probe6-old.f32
+  91db89fe441256dd  probe6-new.f32
+  706e73131c31fbee  exp6-k/probe-k.f32
+  706e73131c31fbee  exp6-kr/probe-kr.f32
+  e09af863f6f504fe  exp6-r/probe-r.f32

@@ -1,0 +1,321 @@
+KI-01 against its historical engine (A57, ROUTING §16.10)
+Engine e33e4d3; digests' commit ddc9961 (git diff e33e4d3 ddc9961 -- src/: empty). Built at ddc9961 in the one historical worktree, with ddc9961-ki01-dump.patch,
+JUCE d60b7a78, eurorack f4cfa769, stmlib e3bd7c9c, the same compiler and build type as <checkout>/build. Binary sha256 46df5470d038614e9b3cf59b7173cde9f1c7b834b7457d8726b9cca974e6bc6f.
+
+1. The historical binary's own digest check:
+  pass  KI-01 at 44100 Hz: every render is audible (above -40 dB RMS): 34 of 34
+  pass  KI-01 at 44100 Hz: 34 of 34 renders (ROOM off and on) identical to the engine before KORUPT
+  pass  KI-01 at 48000 Hz: every render is audible (above -40 dB RMS): 34 of 34
+  pass  KI-01 at 48000 Hz: 34 of 34 renders (ROOM off and on) identical to the engine before KORUPT
+  pass  KI-01 at 96000 Hz: every render is audible (above -40 dB RMS): 34 of 34
+  pass  KI-01 at 96000 Hz: 34 of 34 renders (ROOM off and on) identical to the engine before KORUPT
+6 checks, 0 failed
+
+2. Its dumps (the 19 configurations whose digest differs today, and 0 as the control, at the three rates), each against its registered digest:
+wrote   old-ki/ki01-0-44100.f32: configuration 0 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-ki/ki01-1-44100.f32: configuration 1 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-ki/ki01-6-44100.f32: configuration 6 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-ki/ki01-11-44100.f32: configuration 11 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-ki/ki01-17-44100.f32: configuration 17 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-ki/ki01-18-44100.f32: configuration 18 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-ki/ki01-19-44100.f32: configuration 19 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-ki/ki01-20-44100.f32: configuration 20 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-ki/ki01-21-44100.f32: configuration 21 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-ki/ki01-22-44100.f32: configuration 22 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-ki/ki01-23-44100.f32: configuration 23 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-ki/ki01-24-44100.f32: configuration 24 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-ki/ki01-25-44100.f32: configuration 25 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-ki/ki01-26-44100.f32: configuration 26 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-ki/ki01-27-44100.f32: configuration 27 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-ki/ki01-28-44100.f32: configuration 28 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-ki/ki01-29-44100.f32: configuration 29 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-ki/ki01-30-44100.f32: configuration 30 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-ki/ki01-31-44100.f32: configuration 31 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-ki/ki01-33-44100.f32: configuration 33 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   old-ki/ki01-0-48000.f32: configuration 0 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-ki/ki01-1-48000.f32: configuration 1 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-ki/ki01-6-48000.f32: configuration 6 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-ki/ki01-11-48000.f32: configuration 11 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-ki/ki01-17-48000.f32: configuration 17 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-ki/ki01-18-48000.f32: configuration 18 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-ki/ki01-19-48000.f32: configuration 19 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-ki/ki01-20-48000.f32: configuration 20 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-ki/ki01-21-48000.f32: configuration 21 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-ki/ki01-22-48000.f32: configuration 22 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-ki/ki01-23-48000.f32: configuration 23 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-ki/ki01-24-48000.f32: configuration 24 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-ki/ki01-25-48000.f32: configuration 25 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-ki/ki01-26-48000.f32: configuration 26 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-ki/ki01-27-48000.f32: configuration 27 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-ki/ki01-28-48000.f32: configuration 28 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-ki/ki01-29-48000.f32: configuration 29 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-ki/ki01-30-48000.f32: configuration 30 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-ki/ki01-31-48000.f32: configuration 31 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-ki/ki01-33-48000.f32: configuration 33 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   old-ki/ki01-0-96000.f32: configuration 0 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-ki/ki01-1-96000.f32: configuration 1 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-ki/ki01-6-96000.f32: configuration 6 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-ki/ki01-11-96000.f32: configuration 11 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-ki/ki01-17-96000.f32: configuration 17 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-ki/ki01-18-96000.f32: configuration 18 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-ki/ki01-19-96000.f32: configuration 19 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-ki/ki01-20-96000.f32: configuration 20 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-ki/ki01-21-96000.f32: configuration 21 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-ki/ki01-22-96000.f32: configuration 22 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-ki/ki01-23-96000.f32: configuration 23 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-ki/ki01-24-96000.f32: configuration 24 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-ki/ki01-25-96000.f32: configuration 25 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-ki/ki01-26-96000.f32: configuration 26 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-ki/ki01-27-96000.f32: configuration 27 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-ki/ki01-28-96000.f32: configuration 28 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-ki/ki01-29-96000.f32: configuration 29 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-ki/ki01-30-96000.f32: configuration 30 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-ki/ki01-31-96000.f32: configuration 31 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   old-ki/ki01-33-96000.f32: configuration 33 at 96000 Hz, digest equals the registered one, 576000 frames
+
+3. Today's renders (91f0638's engine):
+wrote   new-ki/ki01-0-44100.f32: configuration 0 at 44100 Hz, digest equals the registered one, 264600 frames
+wrote   new-ki/ki01-0-48000.f32: configuration 0 at 48000 Hz, digest equals the registered one, 288000 frames
+wrote   new-ki/ki01-0-96000.f32: configuration 0 at 96000 Hz, digest equals the registered one, 576000 frames
+wrote   new-ki/ki01-1-44100.f32: configuration 1 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-ki/ki01-1-48000.f32: configuration 1 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-ki/ki01-1-96000.f32: configuration 1 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-ki/ki01-6-44100.f32: configuration 6 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-ki/ki01-6-48000.f32: configuration 6 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-ki/ki01-6-96000.f32: configuration 6 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-ki/ki01-11-44100.f32: configuration 11 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-ki/ki01-11-48000.f32: configuration 11 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-ki/ki01-11-96000.f32: configuration 11 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-ki/ki01-17-44100.f32: configuration 17 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-ki/ki01-17-48000.f32: configuration 17 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-ki/ki01-17-96000.f32: configuration 17 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-ki/ki01-18-44100.f32: configuration 18 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-ki/ki01-18-48000.f32: configuration 18 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-ki/ki01-18-96000.f32: configuration 18 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-ki/ki01-19-44100.f32: configuration 19 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-ki/ki01-19-48000.f32: configuration 19 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-ki/ki01-19-96000.f32: configuration 19 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-ki/ki01-20-44100.f32: configuration 20 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-ki/ki01-20-48000.f32: configuration 20 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-ki/ki01-20-96000.f32: configuration 20 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-ki/ki01-21-44100.f32: configuration 21 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-ki/ki01-21-48000.f32: configuration 21 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-ki/ki01-21-96000.f32: configuration 21 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-ki/ki01-22-44100.f32: configuration 22 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-ki/ki01-22-48000.f32: configuration 22 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-ki/ki01-22-96000.f32: configuration 22 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-ki/ki01-23-44100.f32: configuration 23 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-ki/ki01-23-48000.f32: configuration 23 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-ki/ki01-23-96000.f32: configuration 23 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-ki/ki01-24-44100.f32: configuration 24 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-ki/ki01-24-48000.f32: configuration 24 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-ki/ki01-24-96000.f32: configuration 24 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-ki/ki01-25-44100.f32: configuration 25 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-ki/ki01-25-48000.f32: configuration 25 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-ki/ki01-25-96000.f32: configuration 25 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-ki/ki01-26-44100.f32: configuration 26 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-ki/ki01-26-48000.f32: configuration 26 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-ki/ki01-26-96000.f32: configuration 26 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-ki/ki01-27-44100.f32: configuration 27 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-ki/ki01-27-48000.f32: configuration 27 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-ki/ki01-27-96000.f32: configuration 27 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-ki/ki01-28-44100.f32: configuration 28 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-ki/ki01-28-48000.f32: configuration 28 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-ki/ki01-28-96000.f32: configuration 28 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-ki/ki01-29-44100.f32: configuration 29 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-ki/ki01-29-48000.f32: configuration 29 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-ki/ki01-29-96000.f32: configuration 29 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-ki/ki01-30-44100.f32: configuration 30 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-ki/ki01-30-48000.f32: configuration 30 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-ki/ki01-30-96000.f32: configuration 30 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-ki/ki01-31-44100.f32: configuration 31 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-ki/ki01-31-48000.f32: configuration 31 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-ki/ki01-31-96000.f32: configuration 31 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+wrote   new-ki/ki01-33-44100.f32: configuration 33 at 44100 Hz, digest DIFFERS FROM the registered one, 264600 frames
+wrote   new-ki/ki01-33-48000.f32: configuration 33 at 48000 Hz, digest DIFFERS FROM the registered one, 288000 frames
+wrote   new-ki/ki01-33-96000.f32: configuration 33 at 96000 Hz, digest DIFFERS FROM the registered one, 576000 frames
+
+4. D7's measures (tools/d7_measures.py compare old-ki new-ki): residual -133.1 to -170.1 dB, lag 0, gain 0.000 dB throughout:
+ki01-0-44100.f32         exact (264600 frames)
+ki01-0-48000.f32         exact (288000 frames)
+ki01-0-96000.f32         exact (576000 frames)
+ki01-1-44100.f32         rounding-level: from 0.3636 s, 28.9 % differ; diff peak -144.5 dBFS, RMS -173.3 dBFS (-149.0 dB re signal -24.3 dBFS); gain +0.000 dB, residual -149.0 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -114.2 dB
+ki01-1-48000.f32         rounding-level: from 0.3618 s, 27.9 % differ; diff peak -144.5 dBFS, RMS -174.6 dBFS (-148.5 dB re signal -26.1 dBFS); gain +0.000 dB, residual -148.5 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -113.6 dB
+ki01-1-96000.f32         rounding-level: from 0.3634 s, 27.7 % differ; diff peak -141.0 dBFS, RMS -174.4 dBFS (-148.7 dB re signal -25.7 dBFS); gain +0.000 dB, residual -148.7 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -117.0 dB
+ki01-11-44100.f32        rounding-level: from 0.2868 s, 26.6 % differ; diff peak -138.5 dBFS, RMS -168.7 dBFS (-149.6 dB re signal -19.0 dBFS); gain +0.000 dB, residual -149.6 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -112.0 dB
+ki01-11-48000.f32        rounding-level: from 0.2848 s, 27.1 % differ; diff peak -138.5 dBFS, RMS -169.7 dBFS (-148.9 dB re signal -20.8 dBFS); gain +0.000 dB, residual -148.9 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -111.7 dB
+ki01-11-96000.f32        rounding-level: from 0.2864 s, 27.3 % differ; diff peak -141.0 dBFS, RMS -170.9 dBFS (-149.6 dB re signal -21.3 dBFS); gain +0.000 dB, residual -149.6 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -117.2 dB
+ki01-17-44100.f32        rounding-level: from 0.0819 s, 63.0 % differ; diff peak -156.5 dBFS, RMS -180.8 dBFS (-143.1 dB re signal -37.7 dBFS); gain +0.000 dB, residual -143.1 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -109.6 dB
+ki01-17-48000.f32        rounding-level: from 0.0851 s, 65.1 % differ; diff peak -156.5 dBFS, RMS -181.9 dBFS (-143.6 dB re signal -38.3 dBFS); gain +0.000 dB, residual -143.6 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -110.0 dB
+ki01-17-96000.f32        rounding-level: from 0.0063 s, 66.8 % differ; diff peak -156.5 dBFS, RMS -180.9 dBFS (-142.0 dB re signal -38.9 dBFS); gain +0.000 dB, residual -142.0 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -110.4 dB
+ki01-18-44100.f32        rounding-level: from 0.3673 s, 87.1 % differ; diff peak -151.7 dBFS, RMS -169.4 dBFS (-133.6 dB re signal -35.7 dBFS); gain +0.000 dB, residual -133.6 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -101.1 dB
+ki01-18-48000.f32        rounding-level: from 0.3654 s, 87.4 % differ; diff peak -154.6 dBFS, RMS -170.8 dBFS (-133.8 dB re signal -37.0 dBFS); gain +0.000 dB, residual -133.8 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -101.9 dB
+ki01-18-96000.f32        rounding-level: from 0.3669 s, 87.1 % differ; diff peak -151.7 dBFS, RMS -170.3 dBFS (-133.1 dB re signal -37.2 dBFS); gain +0.000 dB, residual -133.1 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -103.0 dB
+ki01-19-44100.f32        rounding-level: from 0.1185 s, 35.2 % differ; diff peak -150.5 dBFS, RMS -184.5 dBFS (-153.0 dB re signal -31.4 dBFS); gain +0.000 dB, residual -153.0 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -119.8 dB
+ki01-19-48000.f32        rounding-level: from 0.0585 s, 39.1 % differ; diff peak -150.5 dBFS, RMS -184.0 dBFS (-152.6 dB re signal -31.4 dBFS); gain +0.000 dB, residual -152.6 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -119.5 dB
+ki01-19-96000.f32        rounding-level: from 0.0486 s, 41.2 % differ; diff peak -150.5 dBFS, RMS -184.3 dBFS (-152.9 dB re signal -31.4 dBFS); gain +0.000 dB, residual -152.9 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -121.1 dB
+ki01-20-44100.f32        rounding-level: from 0.3639 s, 44.7 % differ; diff peak -156.5 dBFS, RMS -183.1 dBFS (-147.0 dB re signal -36.1 dBFS); gain -0.000 dB, residual -147.0 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -111.6 dB
+ki01-20-48000.f32        rounding-level: from 0.3618 s, 46.2 % differ; diff peak -159.0 dBFS, RMS -184.4 dBFS (-147.3 dB re signal -37.1 dBFS); gain +0.000 dB, residual -147.3 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -111.3 dB
+ki01-20-96000.f32        rounding-level: from 0.3635 s, 48.6 % differ; diff peak -159.0 dBFS, RMS -183.9 dBFS (-146.6 dB re signal -37.3 dBFS); gain +0.000 dB, residual -146.6 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -113.6 dB
+ki01-21-44100.f32        rounding-level: from 0.0262 s, 45.1 % differ; diff peak -144.5 dBFS, RMS -173.0 dBFS (-145.6 dB re signal -27.4 dBFS); gain +0.000 dB, residual -145.6 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -122.3 dB
+ki01-21-48000.f32        rounding-level: from 0.0075 s, 45.5 % differ; diff peak -147.0 dBFS, RMS -173.1 dBFS (-145.2 dB re signal -27.9 dBFS); gain +0.000 dB, residual -145.2 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -112.1 dB
+ki01-21-96000.f32        rounding-level: from 0.0068 s, 46.3 % differ; diff peak -147.0 dBFS, RMS -173.4 dBFS (-146.0 dB re signal -27.4 dBFS); gain +0.000 dB, residual -146.0 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -115.7 dB
+ki01-22-44100.f32        rounding-level: from 0.1385 s, 32.4 % differ; diff peak -156.5 dBFS, RMS -179.3 dBFS (-150.0 dB re signal -29.3 dBFS); gain +0.000 dB, residual -150.0 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -113.4 dB
+ki01-22-48000.f32        rounding-level: from 0.0883 s, 33.9 % differ; diff peak -150.5 dBFS, RMS -179.3 dBFS (-150.2 dB re signal -29.1 dBFS); gain -0.000 dB, residual -150.2 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -112.8 dB
+ki01-22-96000.f32        rounding-level: from 0.0072 s, 35.0 % differ; diff peak -156.5 dBFS, RMS -178.9 dBFS (-149.8 dB re signal -29.1 dBFS); gain +0.000 dB, residual -149.8 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -114.2 dB
+ki01-23-44100.f32        rounding-level: from 0.3636 s, 62.7 % differ; diff peak -135.0 dBFS, RMS -162.3 dBFS (-138.1 dB re signal -24.3 dBFS); gain -0.000 dB, residual -138.1 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -103.7 dB
+ki01-23-48000.f32        rounding-level: from 0.3618 s, 63.2 % differ; diff peak -135.0 dBFS, RMS -162.1 dBFS (-137.9 dB re signal -24.2 dBFS); gain -0.000 dB, residual -137.9 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -102.8 dB
+ki01-23-96000.f32        rounding-level: from 0.3634 s, 65.7 % differ; diff peak -135.0 dBFS, RMS -162.2 dBFS (-137.5 dB re signal -24.7 dBFS); gain -0.000 dB, residual -137.5 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -105.4 dB
+ki01-24-44100.f32        rounding-level: from 0.0069 s, 7.1 % differ; diff peak -141.0 dBFS, RMS -188.1 dBFS (-169.7 dB re signal -18.5 dBFS); gain +0.000 dB, residual -169.7 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -137.0 dB
+ki01-24-48000.f32        rounding-level: from 0.0046 s, 8.4 % differ; diff peak -144.5 dBFS, RMS -188.6 dBFS (-169.7 dB re signal -18.9 dBFS); gain +0.000 dB, residual -169.7 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -136.7 dB
+ki01-24-96000.f32        rounding-level: from 0.0063 s, 8.8 % differ; diff peak -144.5 dBFS, RMS -189.6 dBFS (-170.1 dB re signal -19.5 dBFS); gain +0.000 dB, residual -170.1 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -139.2 dB
+ki01-25-44100.f32        rounding-level: from 0.5077 s, 31.9 % differ; diff peak -147.0 dBFS, RMS -175.5 dBFS (-147.6 dB re signal -27.9 dBFS); gain +0.000 dB, residual -147.6 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -114.4 dB
+ki01-25-48000.f32        rounding-level: from 0.5096 s, 35.7 % differ; diff peak -150.5 dBFS, RMS -175.1 dBFS (-148.0 dB re signal -27.1 dBFS); gain -0.000 dB, residual -148.0 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -113.8 dB
+ki01-25-96000.f32        rounding-level: from 0.5128 s, 34.8 % differ; diff peak -147.0 dBFS, RMS -176.8 dBFS (-148.2 dB re signal -28.6 dBFS); gain +0.000 dB, residual -148.2 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -117.4 dB
+ki01-26-44100.f32        rounding-level: from 0.1185 s, 20.1 % differ; diff peak -141.0 dBFS, RMS -176.4 dBFS (-154.4 dB re signal -22.0 dBFS); gain -0.000 dB, residual -154.4 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -120.7 dB
+ki01-26-48000.f32        rounding-level: from 0.0121 s, 25.7 % differ; diff peak -141.0 dBFS, RMS -174.9 dBFS (-153.0 dB re signal -21.8 dBFS); gain +0.000 dB, residual -153.0 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -119.2 dB
+ki01-26-96000.f32        rounding-level: from 0.0071 s, 26.9 % differ; diff peak -141.0 dBFS, RMS -177.0 dBFS (-153.5 dB re signal -23.5 dBFS); gain +0.000 dB, residual -153.5 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -122.7 dB
+ki01-27-44100.f32        rounding-level: from 0.0820 s, 20.7 % differ; diff peak -150.5 dBFS, RMS -185.7 dBFS (-157.5 dB re signal -28.2 dBFS); gain -0.000 dB, residual -157.5 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -123.8 dB
+ki01-27-48000.f32        rounding-level: from 0.0568 s, 19.9 % differ; diff peak -150.5 dBFS, RMS -185.2 dBFS (-156.4 dB re signal -28.8 dBFS); gain +0.000 dB, residual -156.4 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -124.2 dB
+ki01-27-96000.f32        rounding-level: from 0.0071 s, 19.1 % differ; diff peak -150.5 dBFS, RMS -187.0 dBFS (-158.0 dB re signal -29.0 dBFS); gain -0.000 dB, residual -158.0 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -127.6 dB
+ki01-28-44100.f32        rounding-level: from 0.3781 s, 67.3 % differ; diff peak -141.0 dBFS, RMS -165.7 dBFS (-141.1 dB re signal -24.6 dBFS); gain +0.000 dB, residual -141.1 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -106.1 dB
+ki01-28-48000.f32        rounding-level: from 0.3764 s, 66.6 % differ; diff peak -144.5 dBFS, RMS -166.1 dBFS (-141.5 dB re signal -24.5 dBFS); gain -0.000 dB, residual -141.5 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -107.0 dB
+ki01-28-96000.f32        rounding-level: from 0.3780 s, 69.1 % differ; diff peak -138.5 dBFS, RMS -166.1 dBFS (-140.7 dB re signal -25.5 dBFS); gain +0.000 dB, residual -140.7 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -110.1 dB
+ki01-29-44100.f32        rounding-level: from 0.0077 s, 32.0 % differ; diff peak -144.5 dBFS, RMS -175.9 dBFS (-151.2 dB re signal -24.7 dBFS); gain -0.000 dB, residual -151.2 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -118.7 dB
+ki01-29-48000.f32        rounding-level: from 0.0053 s, 37.1 % differ; diff peak -144.5 dBFS, RMS -175.1 dBFS (-150.4 dB re signal -24.7 dBFS); gain +0.000 dB, residual -150.4 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -117.6 dB
+ki01-29-96000.f32        rounding-level: from 0.0064 s, 40.9 % differ; diff peak -144.5 dBFS, RMS -175.7 dBFS (-149.9 dB re signal -25.7 dBFS); gain -0.000 dB, residual -149.9 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -120.1 dB
+ki01-30-44100.f32        rounding-level: from 0.4626 s, 28.9 % differ; diff peak -156.5 dBFS, RMS -183.8 dBFS (-152.0 dB re signal -31.8 dBFS); gain +0.000 dB, residual -152.0 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -118.2 dB
+ki01-30-48000.f32        rounding-level: from 0.4590 s, 32.8 % differ; diff peak -153.0 dBFS, RMS -182.6 dBFS (-151.2 dB re signal -31.3 dBFS); gain -0.000 dB, residual -151.2 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -116.3 dB
+ki01-30-96000.f32        rounding-level: from 0.3748 s, 31.2 % differ; diff peak -150.5 dBFS, RMS -182.8 dBFS (-151.0 dB re signal -31.8 dBFS); gain +0.000 dB, residual -151.0 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -118.0 dB
+ki01-31-44100.f32        rounding-level: from 0.1732 s, 5.2 % differ; diff peak -150.5 dBFS, RMS -192.8 dBFS (-166.7 dB re signal -26.1 dBFS); gain +0.000 dB, residual -166.7 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -133.3 dB
+ki01-31-48000.f32        rounding-level: from 0.2301 s, 4.6 % differ; diff peak -150.5 dBFS, RMS -192.8 dBFS (-166.7 dB re signal -26.0 dBFS); gain +0.000 dB, residual -166.7 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -132.8 dB
+ki01-31-96000.f32        rounding-level: from 0.1514 s, 3.9 % differ; diff peak -150.5 dBFS, RMS -195.0 dBFS (-168.3 dB re signal -26.7 dBFS); gain +0.000 dB, residual -168.3 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -136.8 dB
+ki01-33-44100.f32        rounding-level: from 0.0849 s, 63.0 % differ; diff peak -135.0 dBFS, RMS -161.5 dBFS (-139.4 dB re signal -22.0 dBFS); gain -0.000 dB, residual -139.4 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -92.1 dB
+ki01-33-48000.f32        rounding-level: from 0.1270 s, 61.7 % differ; diff peak -135.0 dBFS, RMS -162.8 dBFS (-138.7 dB re signal -24.1 dBFS); gain +0.000 dB, residual -138.7 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -93.2 dB
+ki01-33-96000.f32        rounding-level: from 0.0119 s, 63.7 % differ; diff peak -135.0 dBFS, RMS -165.4 dBFS (-138.5 dB re signal -26.9 dBFS); gain +0.000 dB, residual -138.5 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -97.5 dB
+ki01-6-44100.f32         rounding-level: from 0.3636 s, 27.9 % differ; diff peak -141.0 dBFS, RMS -171.6 dBFS (-149.7 dB re signal -21.9 dBFS); gain +0.000 dB, residual -149.7 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -114.1 dB
+ki01-6-48000.f32         rounding-level: from 0.3618 s, 27.4 % differ; diff peak -141.0 dBFS, RMS -172.3 dBFS (-149.5 dB re signal -22.8 dBFS); gain +0.000 dB, residual -149.5 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -113.2 dB
+ki01-6-96000.f32         rounding-level: from 0.3634 s, 29.2 % differ; diff peak -141.0 dBFS, RMS -173.6 dBFS (-149.5 dB re signal -24.1 dBFS); gain +0.000 dB, residual -149.5 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -117.5 dB
+summary: 3 exact, 57 rounding-level (60 compared)
+
+5. sha256 of the compared files (kept outside the repository, in the session's scratch: regenerable from the commits and patch above, each digest-checked):
+old-ki  60e3ee7b4718737968e81284f4df4817855af80532c05c4417145259a257954e  ki01-0-44100.f32
+old-ki  ed11fa241f070e0931023089b8b5571f5f3689ee0099369e8e0aec25b1ea78c9  ki01-0-48000.f32
+old-ki  b0eb314d8b51a567a30b8b61b6fe819bf07358f6860f9a1459772984d2423806  ki01-0-96000.f32
+old-ki  ff45d5c1cb983e3e6a22ec95c5979f716a711fb43ca2f0ce14f80f385d80beb9  ki01-1-44100.f32
+old-ki  087fb0280464ed75f21c64a97c367e5f256e5d76dfdb6fc56f6769fcb570a37d  ki01-1-48000.f32
+old-ki  a33c12d50a8c540030db3c82e33789fb75f8ac2be31ae2931ff30aecb1ef86ce  ki01-1-96000.f32
+old-ki  b502eb6d14da45745f4f485da1a124158a7c6d1de725e6d54b6ee7eee88f87ff  ki01-11-44100.f32
+old-ki  5343d029dfd32bfb30dd867ba661881597fe84eab360519a8fe273966d721494  ki01-11-48000.f32
+old-ki  010777794a8a8dcb20fcd4dd17d80fbe5e20ffcf4193c11205c8e91a147f4d5b  ki01-11-96000.f32
+old-ki  0ce46cb9c1f34b6f0480dec356ed8fe54d7acf903d0944e5b6364d06e8f7dfb8  ki01-17-44100.f32
+old-ki  5d9a5b7d281776173d3abf65e29812718c29f7e1748c9acfc4213240442d9ed3  ki01-17-48000.f32
+old-ki  56b14d931f8075189c80eaf0e563ec56d4e35997b347a5cc59d114771934545c  ki01-17-96000.f32
+old-ki  aa65c4145b7e247875669fbdb426f15c3457e3bb5cdfcfa293372a0dfa537293  ki01-18-44100.f32
+old-ki  1c75f28d7f539f3b84a33aa2c0231ace2927b9756c6610ae3a51fa20bc5c9824  ki01-18-48000.f32
+old-ki  dc4b9736796014ec7971ed14bf40d41c24214bab149f9d96b1c7231b1365ea4d  ki01-18-96000.f32
+old-ki  e53a478cb34f6f738bf881f251c5a6873a6f214dafa19b769d8c52cf5967df5f  ki01-19-44100.f32
+old-ki  84d461d9ebc56b61e9a47d10533766159ab297981fffc901ead34084aed33408  ki01-19-48000.f32
+old-ki  fcb44bed521c2cf98244727231506d485e1fd2dd84c3009a4b8379234aad85a7  ki01-19-96000.f32
+old-ki  b49c63bb7cefce81b7d0225efd3e8b12253124143355eafc284e3159e7f28d5d  ki01-20-44100.f32
+old-ki  f326203d64737770436df125070b764e468ac69268ec6e4264d9e319ee8d87cd  ki01-20-48000.f32
+old-ki  395bd7bd1929543eb0a833d14652353f1bd47df1eafd7c0c329b054b4227f0ca  ki01-20-96000.f32
+old-ki  64be1dba6403019beb50f1b2752644e333550683553a874653f6ea8d92c0c3a1  ki01-21-44100.f32
+old-ki  2f9d7f62d6ac14a8d6ba629504732de6432dbba7ec2f3e9e6cfebd766ae1401d  ki01-21-48000.f32
+old-ki  714f3864b0bc98bc2fb101d80446d40db8bcca42c0287e1c57d5e2890d7a1db5  ki01-21-96000.f32
+old-ki  5fd54ad8b7dabe9fcf33d84641a5d0b01c3b6dd76b94478d38aa76339a395c41  ki01-22-44100.f32
+old-ki  75b2039eb1ba8038c8115bd468412fd00f9d3bdc4c5f79ffad73e76bbf1776c0  ki01-22-48000.f32
+old-ki  2e860dac0184d762017439e77b0f5573049e3028826662ef511f519d93cb48b1  ki01-22-96000.f32
+old-ki  25e32a1a06108a4939553fffb09beb4752282cb60f4d86049930d45c35e833a7  ki01-23-44100.f32
+old-ki  c89ed16b53b0d8f5513b4ffcef7e8f98c052a09ea84cc2efdb70e58be7c4a32a  ki01-23-48000.f32
+old-ki  b69c90c5e60518a0aad6e8060577dc14d7874a4cd4de2485b02f0f5499600055  ki01-23-96000.f32
+old-ki  2ca3817a77f77f9a0bdd49cecc17961b0db074533479ca46186109c78c6fe620  ki01-24-44100.f32
+old-ki  a3d73220284fb48f1e5dabef78a42442c68c9fdca58c4c6568740bc448a06eb2  ki01-24-48000.f32
+old-ki  15305d13a719463e2c3143b19bf1d3c6d2e47c43df9473898804b074dc45c428  ki01-24-96000.f32
+old-ki  9a7a23f4d0673a00d2fe66796810ee64b15357733f00d91362df47b4fd815ada  ki01-25-44100.f32
+old-ki  c24afc4b4c337a00a0d92ecb75e0d848f195cd925bca9c4db661ad19296d4940  ki01-25-48000.f32
+old-ki  a98c13d03fa924cc1f7214514cbec6c519552bb0a7fc94b339f60190d326f495  ki01-25-96000.f32
+old-ki  8b831596dfaac1872ab320c5f2eec31927c4877540488c9f0559d01141310955  ki01-26-44100.f32
+old-ki  fcfaf767331e66c8b55013b2d3638db80a080f1094a07564070f4ff60740b3a9  ki01-26-48000.f32
+old-ki  9c1400857b5f92c6cc786b087f67a63b36485c8637d64f7362af272b8a4ba121  ki01-26-96000.f32
+old-ki  805f16af6c375df2a7feabd1350e2b05fdfcd6e0c41e22b0f0e02acc4f3b0062  ki01-27-44100.f32
+old-ki  83323c0bc456848bc2c0f87f9827d0cc0058d896b317576fc5ed7589e3e441b1  ki01-27-48000.f32
+old-ki  d180cced6bb1ba645ff95b93ecd19dc09d6dc302056191c08e66c4b713be3fc4  ki01-27-96000.f32
+old-ki  60a058a8cf37c839f66dac9a190262c250bba6221b6f78ca812c7e724f4b5658  ki01-28-44100.f32
+old-ki  768e6813f3d84e4064789cff6ed88d3f9f0ceeed32a7d86cdc2b3cb506857243  ki01-28-48000.f32
+old-ki  a8c06b86391b5ad66d1a23eb0fa107995a6145fb44258088363c9509086d53a1  ki01-28-96000.f32
+old-ki  3907289d8f672f7fd77e8fd4f282b36f32ef136d92be10de4b1d194db79fc739  ki01-29-44100.f32
+old-ki  e5f16e9e8c38292fc5c6bcdb3b2f49f5d22ddce8bc2d1fa52ee2206fc61dcefc  ki01-29-48000.f32
+old-ki  fffadd93abf4cc7c76b520eacf80fbbaa64bdc03156f494d1b90d8061131e46d  ki01-29-96000.f32
+old-ki  a54deda4c95d2fa81d5fb918b086c2172fe1bbe026e93db39a87a8ff703da840  ki01-30-44100.f32
+old-ki  53028cee5ed91a857939ab760c1eec2c5880c0980f177f83b0ac77e862b42ec3  ki01-30-48000.f32
+old-ki  6ebc750dfecc854cd083fd77b179e5b321a813ec98d2c46b1f8554c5763095d2  ki01-30-96000.f32
+old-ki  92ee30d1126a0989ab61084ddd57195eeb28b25ebdabdbe314e0ad8ef901f606  ki01-31-44100.f32
+old-ki  46b5241d7e5311360f56cc4a416b47c9979e5d81381cafc51c7feef75856ed07  ki01-31-48000.f32
+old-ki  231ee9e455b72c4db568243aa954a241fc0ae0bf9fb045c6a4d74a460a0be0a5  ki01-31-96000.f32
+old-ki  f3ef0cf525b9b4d90a6babd49bf49537f7fa348fdf358398cda8167dce2c6d40  ki01-33-44100.f32
+old-ki  4a4a973154f0f026121531892d0db87f623d50dcb6b90e64a6b8ee20bb913b94  ki01-33-48000.f32
+old-ki  a81323f4de8844215fe119435ef62728d65f512d9d9656856135df65d28e5ae2  ki01-33-96000.f32
+old-ki  86b5fe7a9e17a2dce45553133846021f524acce5bce8f5be9a17ff008e69233a  ki01-6-44100.f32
+old-ki  856d9a97a4c4f7d9d2a6a9dcb7577ecb206aee2d9ca49ce0565f0068dfa86ebd  ki01-6-48000.f32
+old-ki  fb93821943789c17cdb602247be676b91ec5b276fb976afe34949fc1e9ec15d5  ki01-6-96000.f32
+new-ki  60e3ee7b4718737968e81284f4df4817855af80532c05c4417145259a257954e  ki01-0-44100.f32
+new-ki  ed11fa241f070e0931023089b8b5571f5f3689ee0099369e8e0aec25b1ea78c9  ki01-0-48000.f32
+new-ki  b0eb314d8b51a567a30b8b61b6fe819bf07358f6860f9a1459772984d2423806  ki01-0-96000.f32
+new-ki  36aad4f0f5b443b792cb2061fc13cc2748573ce0407047b07c316d81bab71b4f  ki01-1-44100.f32
+new-ki  059ad5a8c56016378c7e61f9266353a860a452010d82864c8956fb612d78a9a2  ki01-1-48000.f32
+new-ki  24fe56cb7103aedc313f6897aa1e229d71c957cde44b98c9ba86acae469bb5da  ki01-1-96000.f32
+new-ki  54c6d535e13bad8b15d88dd4efeba6ed52d7a91bee048dae8e1814ec9a97d7af  ki01-6-44100.f32
+new-ki  08089b39693721200e40586008e1d9bc9f10ebbfc7ca3ed7403690f05401090b  ki01-6-48000.f32
+new-ki  5affa084db4a4adba4752104ea7d2ffa7f382955d5cc666c7204429abbabfc5e  ki01-6-96000.f32
+new-ki  bf982e0675b7de81d87dbfc4b4cdfdf7501288e469763513ea6294b4ad2f9e82  ki01-11-44100.f32
+new-ki  039172ec603021c7d7eeb0bc1fe4de5480a8a4af77221d9b9a2d50ade099d7ec  ki01-11-48000.f32
+new-ki  3982c560e91be4be887413f7d8c13499d4aa612315dd45af34d14611adc680f0  ki01-11-96000.f32
+new-ki  d89803cc414b4d6d86e5e7c64b9c3904eddbc9aacde957c296adf129aa06257c  ki01-17-44100.f32
+new-ki  13d266b0ce342d9ebe22b692dd064b267b56182a8dfa046485404ca91b499150  ki01-17-48000.f32
+new-ki  33f3d21f8b45b11660a3ef195fa46c5b274d32a83b58099fc3b2f260a88228c2  ki01-17-96000.f32
+new-ki  97737c4c97336b2d22e7f59cb4ac2d090acf4fd9234c026a214f3e053904c4e3  ki01-18-44100.f32
+new-ki  71cbb6124bbd376991e49da17a592319b42b6aca1a25490f4da4862c390c20d5  ki01-18-48000.f32
+new-ki  013c245154944760ee90b0322da97ebdefed32928e850f97585b78ee3d24116d  ki01-18-96000.f32
+new-ki  92fe6c5be7d4fb5a2ab39480306ce76e8a31a9615f498932449c7a6606efa087  ki01-19-44100.f32
+new-ki  04d6768715f34b9bd93b9519f0c491ade90d03dbe184d9c55502b06abc747ec0  ki01-19-48000.f32
+new-ki  09b2b34cb6b7318af7952d7f0061af94beed5f00fb6c2bc03fd73cdd6df45eb1  ki01-19-96000.f32
+new-ki  a52253cee40d72a443fa634026e2604707bd9f6785441b1f1a1e18e646596535  ki01-20-44100.f32
+new-ki  15d3d75f1f62d1099607f79e3bc4088a032696ec6ade2844680765c5b7f87a0f  ki01-20-48000.f32
+new-ki  2b09ae56ae121aa8b41d58da7045337d2401efb34498e39b91a3a7a5296645d8  ki01-20-96000.f32
+new-ki  5a9aeac7b419fa796289808c6c98dd8809f2affbb2f5a4dc75962f5124f61dc8  ki01-21-44100.f32
+new-ki  45d150e30478074cdb357627bb5e6e28fe4052e3e1e19cdb84f20afe25a17950  ki01-21-48000.f32
+new-ki  d731c191fe493c196040ff606658ccc2730c3f51b6ae03eacdfc50ae31ab57da  ki01-21-96000.f32
+new-ki  3f801441da306436330441d4a528c86bbbc6bf5dfcbd582560f285401899fe4a  ki01-22-44100.f32
+new-ki  2fc02b718a3eafdb19945256f31679afc56b1338afcbdc3d7068cfe7dbe41ec7  ki01-22-48000.f32
+new-ki  ea4393fa346689453a02a9c7dcf72ea7616dd8b5966055f93db3feeb4f3e0a4e  ki01-22-96000.f32
+new-ki  4f6ac2ca0e538b83ffed5b3447fa8ce0caa05aeb029ab89553597564115c405f  ki01-23-44100.f32
+new-ki  26f663f9cb9ff8eee2463928856879c43070332eca7d9e12549a366b9493a83b  ki01-23-48000.f32
+new-ki  8086d1923d6736f6afa319247e114f5c3b54fab02944970148228114ff435110  ki01-23-96000.f32
+new-ki  fdfc4d5060aefbc0d140df2b165536ad2fe224d51a1607d3aebdfba1c3575106  ki01-24-44100.f32
+new-ki  751743db8eb4d6f59885e1b4162e97aca8714bc4ce287442a6d51d948312928b  ki01-24-48000.f32
+new-ki  263617c866e8e8611b28e197f222ffc86666dbdf2dd6590556afb145b9fc3b13  ki01-24-96000.f32
+new-ki  9dde581d43f8ff60e47919d1638a8308530055ba8211e002e455b6f5b3cf63f7  ki01-25-44100.f32
+new-ki  e448e857892e5b7c0ab2637f7fd6bc98e45d9f203aa7dd3857bac384cd39e749  ki01-25-48000.f32
+new-ki  e1f97e67883faa1b16b423ee360c2ff2e3435cafe550b9c59a26cadb02c540da  ki01-25-96000.f32
+new-ki  eafbb150124e62ecc0b8768fc467ea79fb890a594fde6769b2e3331e79b8194f  ki01-26-44100.f32
+new-ki  ed1ddf38eaa97ec5df5a48d019d1d4ebd9a8b53ed4590f6027d2ff6f7cf527eb  ki01-26-48000.f32
+new-ki  51ea70776d0b7832768b248a100ba62fd5fc8fef1a511639993ad93e64f88f75  ki01-26-96000.f32
+new-ki  9f7f4c7194d68a3f587de97bb6ab3d01278afad2554d9e25234cc6037ae2b38c  ki01-27-44100.f32
+new-ki  ea21c23b759743ddfb26cdba1ab533f7c8c86fb0ce00380774ad1de189de4ff7  ki01-27-48000.f32
+new-ki  cd32fc5b157a43b54a03fcbac1e18390a3593da5e3382be41dcf0106baf5413d  ki01-27-96000.f32
+new-ki  5e3b70a1aa57dab3f43f71b61b4361a618725c5a5a89307b09f4626d1d83468e  ki01-28-44100.f32
+new-ki  987420ac127ad88bcde1668dc3f4b4ba10b963fda1b8580741bb9c4111c6ef26  ki01-28-48000.f32
+new-ki  075277668f767391efe6db8e3581496188d151881f50409e0494a09770f4fd07  ki01-28-96000.f32
+new-ki  f2c6877f3082cb1549f2051938f6c8e4abc2b4bd879fcc01f1ced8cff0bea93d  ki01-29-44100.f32
+new-ki  a0666432c1a3571f979c99bef6383c38977b8b8f7540034afc1aa93a3675cc16  ki01-29-48000.f32
+new-ki  5d0f41fb3239cc79a3dedd5ecd9df8a73fca09d49e222842d228fc850dc4e1c0  ki01-29-96000.f32
+new-ki  d8a1880a5d909d650b2fb49c5d6770a0b339f816cbbda026750d953b649c7fca  ki01-30-44100.f32
+new-ki  62e63926aec760662b27fc1581066fc3f81fd05f46ee044e60faf7e082cf31b3  ki01-30-48000.f32
+new-ki  17b2cb63caa94c6bc13ff9f8814af8ab414e6bf7f54c85dc4ba4fe2cd7debf44  ki01-30-96000.f32
+new-ki  ef889c82fd627b78148afdf6f03947fd3ac30a0d28e4b6120ffdc5e06df2c95a  ki01-31-44100.f32
+new-ki  f8abf8088372085ec5adb51ea29a9d47eb96b72f07a347d9be5d0eb3ea28bc5d  ki01-31-48000.f32
+new-ki  e1d44075be670d2be3ac5038123a448dc25c6dcf92b61fefb80e4298ab125894  ki01-31-96000.f32
+new-ki  597b6c93f16b8a9ba2a08f5e817810d859cf2c8bf6a17f563b95b8c5a3ab0a97  ki01-33-44100.f32
+new-ki  03103bad9e8eb3cdcbf19ddc9068762f45967ab95cbf4de15874762be44049ba  ki01-33-48000.f32
+new-ki  3450f0848c71da8c55f9e0611cfa67cf4ad5131444c392b2cafdade49a741ad4  ki01-33-96000.f32

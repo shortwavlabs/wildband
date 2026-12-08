@@ -1,0 +1,103 @@
+RQ-01 against its historical engine (A57, ROUTING §16.10)
+Engine 488987a; digests' commit e15f3dc (git diff 488987a e15f3dc -- src/: empty). Built at e15f3dc in the one historical worktree, with e15f3dc-rq01-dump.patch,
+JUCE d60b7a78, eurorack f4cfa769, stmlib e3bd7c9c, the same compiler and build type as <checkout>/build. Binary sha256 8ef3785d5a47dd01eb15b43a7a2be2eb9edea0c4bfd139defe71c7ca79b2ce73.
+
+1. The historical binary's own digest check:
+  pass  RQ-01 at 44100 Hz: every render is audible (above -40 dB RMS): 17 of 17
+  pass  RQ-01 at 44100 Hz: 17 of 17 renders identical to the baseline's
+  pass  RQ-01 at 48000 Hz: every render is audible (above -40 dB RMS): 17 of 17
+  pass  RQ-01 at 48000 Hz: 17 of 17 renders identical to the baseline's
+  pass  RQ-01 at 96000 Hz: every render is audible (above -40 dB RMS): 17 of 17
+  pass  RQ-01 at 96000 Hz: 17 of 17 renders identical to the baseline's
+  pass  RQ-01 at 192000 Hz: every render is audible (above -40 dB RMS): 17 of 17
+  pass  RQ-01 at 192000 Hz: 17 of 17 renders identical to the baseline's
+8 checks, 0 failed
+
+2. Its dumps (configurations 0, 1, 6 and 11 at the four rates), each against its registered digest as written:
+wrote   old-rq/rq01-0-44100.f32: configuration 0 at 44100 Hz, digest equals the registered one, 441000 frames
+wrote   old-rq/rq01-1-44100.f32: configuration 1 at 44100 Hz, digest equals the registered one, 441000 frames
+wrote   old-rq/rq01-6-44100.f32: configuration 6 at 44100 Hz, digest equals the registered one, 441000 frames
+wrote   old-rq/rq01-11-44100.f32: configuration 11 at 44100 Hz, digest equals the registered one, 441000 frames
+wrote   old-rq/rq01-0-48000.f32: configuration 0 at 48000 Hz, digest equals the registered one, 480000 frames
+wrote   old-rq/rq01-1-48000.f32: configuration 1 at 48000 Hz, digest equals the registered one, 480000 frames
+wrote   old-rq/rq01-6-48000.f32: configuration 6 at 48000 Hz, digest equals the registered one, 480000 frames
+wrote   old-rq/rq01-11-48000.f32: configuration 11 at 48000 Hz, digest equals the registered one, 480000 frames
+wrote   old-rq/rq01-0-96000.f32: configuration 0 at 96000 Hz, digest equals the registered one, 960000 frames
+wrote   old-rq/rq01-1-96000.f32: configuration 1 at 96000 Hz, digest equals the registered one, 960000 frames
+wrote   old-rq/rq01-6-96000.f32: configuration 6 at 96000 Hz, digest equals the registered one, 960000 frames
+wrote   old-rq/rq01-11-96000.f32: configuration 11 at 96000 Hz, digest equals the registered one, 960000 frames
+wrote   old-rq/rq01-0-192000.f32: configuration 0 at 192000 Hz, digest equals the registered one, 1920000 frames
+wrote   old-rq/rq01-1-192000.f32: configuration 1 at 192000 Hz, digest equals the registered one, 1920000 frames
+wrote   old-rq/rq01-6-192000.f32: configuration 6 at 192000 Hz, digest equals the registered one, 1920000 frames
+wrote   old-rq/rq01-11-192000.f32: configuration 11 at 192000 Hz, digest equals the registered one, 1920000 frames
+
+3. Today's renders (91f0638's engine; the same configurations; 0 is the control):
+wrote   new-rq/rq01-0-44100.f32: configuration 0 at 44100 Hz, digest equals the registered one, 441000 frames
+wrote   new-rq/rq01-1-44100.f32: configuration 1 at 44100 Hz, digest DIFFERS FROM the registered one, 441000 frames
+wrote   new-rq/rq01-6-44100.f32: configuration 6 at 44100 Hz, digest DIFFERS FROM the registered one, 441000 frames
+wrote   new-rq/rq01-11-44100.f32: configuration 11 at 44100 Hz, digest DIFFERS FROM the registered one, 441000 frames
+wrote   new-rq/rq01-0-48000.f32: configuration 0 at 48000 Hz, digest equals the registered one, 480000 frames
+wrote   new-rq/rq01-1-48000.f32: configuration 1 at 48000 Hz, digest DIFFERS FROM the registered one, 480000 frames
+wrote   new-rq/rq01-6-48000.f32: configuration 6 at 48000 Hz, digest DIFFERS FROM the registered one, 480000 frames
+wrote   new-rq/rq01-11-48000.f32: configuration 11 at 48000 Hz, digest DIFFERS FROM the registered one, 480000 frames
+wrote   new-rq/rq01-0-96000.f32: configuration 0 at 96000 Hz, digest equals the registered one, 960000 frames
+wrote   new-rq/rq01-1-96000.f32: configuration 1 at 96000 Hz, digest DIFFERS FROM the registered one, 960000 frames
+wrote   new-rq/rq01-6-96000.f32: configuration 6 at 96000 Hz, digest DIFFERS FROM the registered one, 960000 frames
+wrote   new-rq/rq01-11-96000.f32: configuration 11 at 96000 Hz, digest DIFFERS FROM the registered one, 960000 frames
+wrote   new-rq/rq01-0-192000.f32: configuration 0 at 192000 Hz, digest equals the registered one, 1920000 frames
+wrote   new-rq/rq01-1-192000.f32: configuration 1 at 192000 Hz, digest DIFFERS FROM the registered one, 1920000 frames
+wrote   new-rq/rq01-6-192000.f32: configuration 6 at 192000 Hz, digest DIFFERS FROM the registered one, 1920000 frames
+wrote   new-rq/rq01-11-192000.f32: configuration 11 at 192000 Hz, digest DIFFERS FROM the registered one, 1920000 frames
+
+4. D7's measures (tools/d7_measures.py compare old-rq new-rq):
+rq01-0-192000.f32        exact (1920000 frames)
+rq01-0-44100.f32         exact (441000 frames)
+rq01-0-48000.f32         exact (480000 frames)
+rq01-0-96000.f32         exact (960000 frames)
+rq01-1-192000.f32        rounding-level: from 0.3635 s, 29.3 % differ; diff peak -135.0 dBFS, RMS -170.5 dBFS (-151.3 dB re signal -19.2 dBFS); gain +0.000 dB, residual -151.3 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -122.1 dB
+rq01-1-44100.f32         rounding-level: from 0.3637 s, 30.9 % differ; diff peak -138.5 dBFS, RMS -169.7 dBFS (-150.8 dB re signal -19.0 dBFS); gain +0.000 dB, residual -150.8 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -111.4 dB
+rq01-1-48000.f32         rounding-level: from 0.3618 s, 30.2 % differ; diff peak -138.5 dBFS, RMS -170.2 dBFS (-151.9 dB re signal -18.3 dBFS); gain +0.000 dB, residual -151.9 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -109.1 dB
+rq01-1-96000.f32         rounding-level: from 0.3634 s, 30.4 % differ; diff peak -136.5 dBFS, RMS -170.2 dBFS (-150.4 dB re signal -19.8 dBFS); gain +0.000 dB, residual -150.4 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -114.7 dB
+rq01-11-192000.f32       rounding-level: from 0.3733 s, 17.2 % differ; diff peak -135.0 dBFS, RMS -167.4 dBFS (-149.4 dB re signal -18.0 dBFS); gain +0.000 dB, residual -149.4 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -121.3 dB
+rq01-11-44100.f32        rounding-level: from 0.3734 s, 17.8 % differ; diff peak -136.5 dBFS, RMS -168.2 dBFS (-149.1 dB re signal -19.1 dBFS); gain +0.000 dB, residual -149.1 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -114.6 dB
+rq01-11-48000.f32        rounding-level: from 0.3722 s, 18.6 % differ; diff peak -138.5 dBFS, RMS -168.3 dBFS (-150.0 dB re signal -18.4 dBFS); gain +0.000 dB, residual -150.0 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -114.3 dB
+rq01-11-96000.f32        rounding-level: from 0.3733 s, 18.0 % differ; diff peak -138.5 dBFS, RMS -168.1 dBFS (-148.4 dB re signal -19.6 dBFS); gain +0.000 dB, residual -148.4 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -116.9 dB
+rq01-6-192000.f32        rounding-level: from 0.3638 s, 29.9 % differ; diff peak -135.0 dBFS, RMS -167.8 dBFS (-148.4 dB re signal -19.4 dBFS); gain +0.000 dB, residual -148.4 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -119.3 dB
+rq01-6-44100.f32         rounding-level: from 0.3641 s, 29.9 % differ; diff peak -135.0 dBFS, RMS -168.0 dBFS (-148.2 dB re signal -19.8 dBFS); gain +0.000 dB, residual -148.2 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -111.8 dB
+rq01-6-48000.f32         rounding-level: from 0.3621 s, 28.4 % differ; diff peak -138.5 dBFS, RMS -168.1 dBFS (-148.7 dB re signal -19.4 dBFS); gain +0.000 dB, residual -148.7 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -111.7 dB
+rq01-6-96000.f32         rounding-level: from 0.3638 s, 30.9 % differ; diff peak -138.5 dBFS, RMS -168.6 dBFS (-147.8 dB re signal -20.7 dBFS); gain +0.000 dB, residual -147.8 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -114.9 dB
+summary: 4 exact, 12 rounding-level (16 compared)
+
+5. sha256 of the compared files (kept outside the repository, in the session's scratch: regenerable from the commits and patch above, each digest-checked):
+old-rq  2d07ea7bcca59d173dd5aa022f85e497207145ef59cdd98559f9c7b1acd586fa  rq01-0-192000.f32
+old-rq  87651de043c4b59e903d4acf739fea2ef6ae41abd386bc4070b39d50b6c4a57c  rq01-0-44100.f32
+old-rq  ecbe71cc4782a2c5c9f35c0f311424275dbf3468b3c70b76705ffa0f15f1d477  rq01-0-48000.f32
+old-rq  2588c725b7decbf8b72117aa2167121b3c96c69ca2984eb361104a1b48e83bf2  rq01-0-96000.f32
+old-rq  bda06fa61192b6bef06f4c9f60126a8bb97f61fccb4bf584f9e4dbe23b87d097  rq01-1-192000.f32
+old-rq  6520f91e3795e7ea537d97d4d83dff05fef115cec3899893b9db507de622131e  rq01-1-44100.f32
+old-rq  1356f6fd38c6ee59da4bace6ac2a7c2afb545df6c3bc525c1828dfd2bf378511  rq01-1-48000.f32
+old-rq  cd20563a2dae16f07c1fb362ea2a2a7596feae55f2b565df618ac523c84a9545  rq01-1-96000.f32
+old-rq  fedb46413994a1c35ae2ee829acb51a02e030c4c9bcfe6bf283fbfc6ee224ba4  rq01-11-192000.f32
+old-rq  8d86b1a2fc6973e2e7c78bea7a176570fc3572dacab59f0b3873525e6478c73e  rq01-11-44100.f32
+old-rq  b7b986f677d071fcf2d46d8be8f9c76c0313c3ce28ba6231974c1ae222bb5ee6  rq01-11-48000.f32
+old-rq  79b9f483e00e521210dfbf7e66c8e7adda5eba0e0721a2f9786f4b588857d5cc  rq01-11-96000.f32
+old-rq  4be2993ab390c796dc4199962c805bb1d96d60d1b5e3fbdd10c60c994fe8645a  rq01-6-192000.f32
+old-rq  1a71428ea29d439361522f49683834ac82002222ea9dce20c9186375fc5c23e6  rq01-6-44100.f32
+old-rq  65ccf5a888f3a27e6add8cbcfc22dc8dcf9b1e06210dfc35941a88493f963eb7  rq01-6-48000.f32
+old-rq  10e9b4bd759d16915dbb298a86b1183a2a52cdf0c3a400568853b0df50a6bddc  rq01-6-96000.f32
+new-rq  2d07ea7bcca59d173dd5aa022f85e497207145ef59cdd98559f9c7b1acd586fa  rq01-0-192000.f32
+new-rq  87651de043c4b59e903d4acf739fea2ef6ae41abd386bc4070b39d50b6c4a57c  rq01-0-44100.f32
+new-rq  ecbe71cc4782a2c5c9f35c0f311424275dbf3468b3c70b76705ffa0f15f1d477  rq01-0-48000.f32
+new-rq  2588c725b7decbf8b72117aa2167121b3c96c69ca2984eb361104a1b48e83bf2  rq01-0-96000.f32
+new-rq  6d22853b105bcab3db7830ac58ee5328055dd436529bb128bbdc508ba5629790  rq01-1-192000.f32
+new-rq  1d1f6747e1dc45a1eefd67f559b6f3d30b27908d2b12cce755b2d303ec679717  rq01-1-44100.f32
+new-rq  ef10910098c430b3e86bec34d8c7a8a635f161fcb08e233caceb61c0074b66ad  rq01-1-48000.f32
+new-rq  cb660b576e9127f153ce3768b0759da6e6a2396725177d7a739b620078f0ab8e  rq01-1-96000.f32
+new-rq  7aa69f5f20b642826a0c62225dffba3b8e1b1cd2c94e83d6ced1acfe6caaeae7  rq01-6-192000.f32
+new-rq  c7bd5a5edbd2acf963546b77be3ec5a7e15b71ed801aae4d95a34e7efb7bb829  rq01-6-44100.f32
+new-rq  cb22be8cb783920e7d7bb5defc8f0e918a01021b8a837db00749af9234b351fd  rq01-6-48000.f32
+new-rq  b7a079115fd5e0e637b5b0c7d5bfb0cf6c20f50597320d3b93ec9371b25777c8  rq01-6-96000.f32
+new-rq  39cfd17c34cfbfde5c3831f638ec9ed9e2823a78be3dfd400c1bb2c1251087e0  rq01-11-192000.f32
+new-rq  1878bdc805d2415588dd6c1d8ffa826338bb20e984e2603a4cb77d113d1eeda1  rq01-11-44100.f32
+new-rq  1091fc3cb7ecbb4adc434a9b79530d43cc6f02543eb614f214443809e589e5ea  rq01-11-48000.f32
+new-rq  6f5150d0e0772329ed842409df7dc4f6af0e10731e96aed57e6511afd63a60a0  rq01-11-96000.f32
