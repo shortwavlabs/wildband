@@ -277,6 +277,7 @@ No paid service and nothing installed. **Stopping points:**
 | A50 | A49, [EXPLICIT-PATCHING.md](EXPLICIT-PATCHING.md) §8 and §9; RT-01, RT-10, A47 (the owner's decisions, 2026-12-07) | **Stage 1 accepted; Stage 2 approved: EXPLICIT-PATCHING.md §9.** The owner's words: "Stage 1 accepted. Proceed with the revised Stage 2 architecture and approve the proposed 5–6.5 working-day estimate." "Every inter-module signal path must be represented by an explicit patch cable. No normals, hidden voice paths or fallback routing." **Recorded:**<br>• Q1 to Q10 as recommended.<br>• DISSOLVE A and B keep independent DSP state; their shared panel controls are documented as intentional macro mappings.<br>• The New patch's provisional source is LOCAL, since RADIO needs RECEIVE.<br>• Clear all cables gives exact silence at the master.<br>• Loading a patch never authorizes the network or the microphone.<br>• **Q11 is revised:** no silent replacement by the default instrument; a disconnected, silent legacy fallback is investigated; the original patch is preserved; the limitations are documented; and normals are not brought back.<br>• The qualification list is extended. Evidence comes before any R3 re-baseline, and A47's affected cases are re-registered before they are consumed. |
 | A51 | A50, §16; [EXPLICIT-PATCHING.md](EXPLICIT-PATCHING.md) §1, §6 and §10; RT-01, RT-07, RT-10, RT-18 to RT-24, RT-26, DP-10, A2, UI-09, UI-10, A47 (registered before the code) | **Stage 2's requirements and tests: §16.** **Measured first:** the forms grid (rows 1, 3, 4 and 9 exact; rows 2 and 6 one ULP at peak), and RT-01's renders kept as samples with 54 the oracle lacks. **Registered:** RT-28 to RT-41, RT-26's end-to-end proof, RT-08 on the new inputs and UI-11. **The alignment rule** (RT-38): RINGS, VOICE WET and VOICE BLEND align; the waits stay where `voiceWait` puts them today, before ROOM. **The existing criteria's disposition** (§16.2): each stands, is restated by migration or by the owner's approved words, or is withdrawn with the normals, citing them. RT-10's restatement and the re-registration of A47's H1 to H6 are the owner's (R3). **RT-01 and LI-01 are red by design** in the cases §16.2 names, and measured by §16.3's fixed classes before any re-baseline is proposed. |
 | A52 | A43, A51, §16.1, §16.2; RT-10, RT-30, PU-08 ([PLUGIN-UI.md](../p1/PLUGIN-UI.md)), LP-13 ([LOOP.md](../p1/LOOP.md)), UI-11; EXPLICIT-PATCHING.md §9.3 (the owner's decisions after step 2b, 2026-12-08; registered before any assertion changes) | **§16.5.** **RT-30 revised (R3):** restoring a state never authorizes or turns on RECEIVE or MIC, and the stricter rule that a restore turns RECEIVE off stands. **RT-10 revised (R3)** into five obligations, A to E, and **RT-42** added: the precedence between the two representations. **PU-08 and LP-13:** the 2048-byte bound, which no document registers, gives way to direct checks of the property and to a structural bound. This also revises A43's "Unchanged" clause. **Q11:** the limitations are accepted and documented, and a bounded investigation is registered with its cap and stopping condition. **UI-11** is restated from the owner's list for step 2c. The earlier rows and their failing lines stay on record. |
+| A53 | A52, §16.5 (UI-11), §16.2; RP-12's editor lines, PU-03, PU-04, UI-09, UI-10; [EXPLICIT-PATCHING.md](EXPLICIT-PATCHING.md) §3, §9.5 (step 2c's design, 2026-12-08; registered before its tests) | **§16.6.** UI-11 (g) decided: DISSOLVE's place becomes DISSOLVE A's and B's on/bypass, ROOM's switch the on/bypass of its three processors; both IN VOICE switches go. One edit path: every gesture edits the patch the engine plays and holds it explicit. Cables are keyed by both ends. CLEAR, NEW and "WILDBAND" are commands. The shells' checks worded around the removed controls are restated or withdrawn as listed there, before the tests change. |
 
 ## 12. The routing's semantics after the owner's audition of `4c68d34` (2026-12-07; registered before the code, A42)
 
@@ -615,7 +616,7 @@ Registered before the code. Each fails at `c223746`: what it checks does not exi
 | RT-41 | **Migration and rollback** (EXPLICIT-PATCHING.md §5, §9.3). | **Old to new:** a `p1-loop` state, an A42-era state with `off\|` normals, an A45 state with MASTER IN, and the 14 demo patches each become the explicit patch they meant. Rendered, each against A51's samples, as RT-32 judges.<br>**New to new:** saved and restored in both shells, exactly.<br>**Rollback:** each sealed build (`auditions/`, read only) opening new-format states. Pass: none plays the default instrument for a patch the old format cannot express; the new-format patch survives where the build keeps unknown attributes; what each build does, and what re-saving there loses, is documented. A build that cannot be kept from the default instrument is reported to the owner, not passed. |
 | RT-26 | **(Its end-to-end proof, deferred by A48, is due:** the new inputs take the count to 33, so index 32 exists.) | A cable into the input at index 32: accepted, in the plan, heard (the probe); RT-25's orders over it. |
 | RT-08 | (Development, its criteria unchanged.) | The new inputs (DISSOLVE B, REFERENCE, VOICE WET's two, VOICE BLEND's WET): plugged, pulled and moved live, with the 1 kHz sine and the radio fixture. |
-| UI-11 | **The patch field** (UI-08's harness, by mouse in the owner's hands-off window; headless in `wildband_settings_check`). *(Restated by A52: §16.5.)* | The new modules and sockets drawn and named; no dashed normal anywhere; Clear, New and "WILDBAND" as commands; each followed by the engine's plan. |
+| UI-11 | **The patch field** (UI-08's harness, by mouse in the owner's hands-off window; headless in `wildband_settings_check`). *(Restated by A52: §16.5. Its (g) decided by A53: §16.6.)* | The new modules and sockets drawn and named; no dashed normal anywhere; Clear, New and "WILDBAND" as commands; each followed by the engine's plan. |
 
 ### 16.2 What happens to the existing criteria
 
@@ -762,3 +763,45 @@ This supersedes §16.1's UI-11 text. Out of scope: production visual design and 
 3. The fixes to `restorePatch` and the fingerprint.
 4. Step 2c, test-first.
 5. At the RT-41 checkpoint, in one hands-off window where practical: the old-to-new renders, Q11's investigation, and the standalone's and GUI checks.
+
+### 16.6 Step 2c's design (2026-12-08; registered before its tests, A53)
+
+The owner authorized step 2c on 2026-12-08: "Prioritize functionality rather than production visual design." "The current development UI is sufficient." UI-11 (§16.5) is its requirement. This records what UI-11 (g) left to the design, and what becomes of the shells' checks written around the removed controls.
+
+#### UI-11 (g): what each of the older switches becomes
+
+| Control before | In the editors after step 2c | Why |
+|---|---|---|
+| DISSOLVE's place (a selector of five) | **Removed.** Two switches, **DISSOLVE A** and **DISSOLVE B**, turn each instance on or bypass it (D3). | Where DISSOLVE sits is now its cables. A module cabled in from New (both off) must be able to be turned on. |
+| ROOM's switch | **The on/bypass of ROOM's three processors together** (FILTER, DELAY and REVERB). Shown on when all three are on. | ROOM's place is now its cables. "WILDBAND" cables ROOM with its three bypassed, as the older form's ROOM off meant. |
+| KORUPT's IN VOICE, LOOP's IN VOICE | **Removed.** | What they did is a cable: in "WILDBAND", LOOP OUT → KORUPT IN and KORUPT's MIXED into the voice. Removing that cable by mouse is the new gesture. |
+| KORUPT's ON | **Unchanged.** | It is a module setting outside the patch, saved as before. |
+
+Not given a control in step 2c, and kept exactly as loaded and saved: DISSOLVE A's and B's wets, VOICE WET's LEVEL, and REFERENCE's switch. This is a limit, for the owner's later design.
+
+#### One edit path
+
+- **The field draws the patch the engine plays** (`playedOf`), and every gesture edits it: a cable, a depth, a module switch.
+- **An edit holds the patch explicit.** A patch loaded in its older form ("WILDBAND", a demo patch, a legacy state) becomes explicit at its first edit, even where the older format could express it. No explicit-to-legacy inverse is built. This is RT-10's obligation C: such a patch is no longer representable, so an older build reads the silent form (obligation D).
+- **The older form's four settings** (DISSOLVE's place, ROOM's switch, both IN VOICE) stay in the state for older builds and for migration. Nothing in the editors shows or writes them.
+- **A cable is keyed by both its ends.** Selection and removal act on one cable, including where several share an input. In migrated "WILDBAND", RADIO and LOOP both feed KORUPT IN.
+- **Removing a cable:** double-click it, or drag it off its input and drop it in space. The normals' double-click is gone.
+- **CLEAR, NEW and "WILDBAND"** are buttons beside the field, in both shells. "WILDBAND" loads in its older form, which stays representable until it is edited.
+- **The field's refusals** are the graph's. Dropping on a full input without Shift replaces its cable, as before; with Shift, a fifth audio cable is refused.
+
+#### The shells' checks written around the removed controls
+
+| Check | Disposition |
+|---|---|
+| The state check's editor lines for the three P1 choices ("the editor shows them", "its selectors act", "a state restored under it is shown") | **Restated to two selectors.** FEEDBACK's and DRIFT's selectors stand. DISSOLVE's place selector is withdrawn by UI-11 (b). The place a state restores is still checked in the instrument (`choices`). |
+| PU-03 and PU-04 | **Stand, as the processor's load path:** `setPatch` with a graph, which the tools' setups use. The editor's own path is UI-11 (c) and (d). A field edit telling the host there is something to save is checked with UI-11. |
+| The state check's setups through `setSpace`, `setLoopVoice` and `setKoruptVoice` (ROOM's state, RT-20e, the mixer's block, RT-10) | **Stand.** They set an older form's switches through the processor, as a load does. The editors no longer call them. |
+| EditorCheck, SettingsCheck and DepthCheck (the owner's window) | Their lines on the normals' gestures, IN VOICE and the place selector are **withdrawn**, with UI-09 and UI-10 (§16.2) and UI-11 (b). Their other lines stand. They are edited only to build and to drive the new gestures, and they run in the window. |
+
+#### Where UI-11 is tested
+
+- **In process, in the state check:** the plug-in's editor, with the field driven by synthesized mouse events. It covers what the field draws, its gestures, its commands and its switches.
+- **The standalone** shares the field (`PatchBay`) and the edit helper. Its own wiring is checked in the window (SettingsCheck, EditorCheck).
+- **The mouse itself,** through a real window, is checked in the window.
+
+**For the RT-41 checkpoint:** the standalone's settings file may keep keys it does not know. If so, an older standalone would keep `explicitPatch` where the plug-ins drop it, and RT-42 (b) and the `off|` gap would be reachable there. Verify this before any document calls them hypothetical beyond the plug-ins.

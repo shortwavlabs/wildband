@@ -89,6 +89,11 @@ The new ports are DISSOLVE B's IN and OUT, REFERENCE's IN and OUT, VOICE WET's E
 - **Effects** (KORUPT, the DISSOLVEs, ROOM's three, REFERENCE): bypassed, the main output carries the input, faded over 20 ms (D5). Generated-only outputs, such as KORUPT's SQUARE, OSC, SUB and its control outputs, carry nothing when bypassed. That is their stated contract, as A42's S1 already says.
 - **Sources** (RADIO, LOCAL, MIC, LOOP) have no effects-style bypass. LOOP's transport is unchanged.
 - **IN VOICE's 20 ms fades lose their switch.** Participation is now a cable, faded by RD10 in 5 ms. D5 asks for both to be kept, and the clarification removes IN VOICE, so this is Q7.
+- **The editors' switches after step 2c** ([ROUTING.md](ROUTING.md) §16.6, A53):
+  - DISSOLVE's place selector is gone. **DISSOLVE A** and **DISSOLVE B** each have an on/bypass switch.
+  - **ROOM's switch** turns its three processors on or bypasses them, together.
+  - Both **IN VOICE** switches are gone; what they did is a cable.
+  - Each switch edits the patch the engine plays, and holds it explicit.
 
 ## 4. The three configurations
 
@@ -270,6 +275,8 @@ These are controls, not signals. A panel knob sets parameters of several modules
 | PITCH (the root), SHAPE, DRIFT, FEEDBACK, TONE (its loop's damping) | REFERENCE | |
 | MODE | VOICE WET (ENGINE or REFERENCE) and VOICE BLEND (DRY) | |
 | MIX | VOICE BLEND | |
+| DISSOLVE A, DISSOLVE B (switches, step 2c) | Each instance's on/bypass (D3) | Not a macro: one module each. Registered with §16.6 (A53) |
+| ROOM (switch, step 2c) | FILTER, DELAY and REVERB's on/bypass, together | Their place is their cables. §16.6 (A53) |
 
 ### 9.6 Schedule
 
