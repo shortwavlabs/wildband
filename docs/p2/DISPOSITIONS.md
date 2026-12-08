@@ -13,11 +13,11 @@ Nothing here re-baselines a criterion, and nothing changes a sealed candidate. E
 | Group | Lines | Class | Status | Needs |
 |---|---|---|---|---|
 | G1 RP-05's transitions | 5 | stale harness | red | R3 (restatement); **RP-05's transition property unverified since Stage 2** |
-| G2 RQ-01 | 8 | unresolved (numerical, inferred) | red | R3 re-baseline, or authorization to measure with the historical engine |
-| G3 KI-01 | 3 | unresolved (numerical, inferred) | red | as G2 |
-| G4 LI-01 | 15 | unresolved (38 renders); intentional architectural change (RD12's clamp, 30 renders) | red | R3 on RD12, and musical acceptance; as G2 for the rest |
+| G2 RQ-01 | 8 | numerical difference (MEASURED against the historical engine, A57) | red | R3 re-baseline (recommended), historical digests kept |
+| G3 KI-01 | 3 | numerical difference (MEASURED, A57) | red | as G2 |
+| G4 LI-01 | 15 | numerical difference (MEASURED, A57); intentional architectural change (RD12's clamp: the only change in sound, 20 renders) | red | R3 on RD12, and musical acceptance; as G2 for the rest |
 | G5 RT-01, rounding-level | 6 | numerical difference | red | R3 (re-baseline; the oracle kept) |
-| G6 RT-01, changes in sound | 3 | intentional architectural change (rows 5 and 6); **unresolved** (row 10) | red | musical acceptance, then R3; row 10's cause also open |
+| G6 RT-01, changes in sound | 3 | intentional architectural change (rows 5 and 6; row 10 MEASURED against A51's engine, A57) | red | musical acceptance, then R3 |
 | G7 RT-24b | 1 | obsolete requirement | red | R3 |
 | G8 RT-24f | 1 | **actual regression, fixed**; the remainder an intentional architectural change | red (1.34 ×, was 1.54 ×) | R3 for the remainder |
 | G9 RT-38 | 2 | numerical difference (an ill-posed measure) | red | R3 |
@@ -26,6 +26,13 @@ Nothing here re-baselines a criterion, and nothing changes a sealed candidate. E
 **The actual product regression found: RT-24f.** A processor heard again after a plan change started at full level in one sample. It is fixed test-first (G8). No other row is a product regression: each other cause is measured as a harness, a requirement or a numerical difference, or is left unresolved where it cannot be measured here.
 
 **The owner's six classes, counted by line:** stale harness 19 (G1, and 14 of G10); obsolete requirement 5 (G7, and A31's 4); numerical difference 8 (G5, G9); intentional architectural change 2 (G6's rows 5 and 6), plus RT-24f's remainder; actual regression 1 (RT-24f, fixed); unresolved 27 (G2, G3, G4, and G6's row 10; G4 also carries RD12's clamp). *(Corrected after `b5757bb`, which counted row 10 as intentional: section 3.)*
+
+**A57, after the historical measurements** (ROUTING.md §16.10): none of G2, G3, G4 or G6's row 10 is unresolved any longer.
+- G2 and G3 (11 lines) are numerical differences, MEASURED.
+- G4's 15 lines carry numerical differences, MEASURED, and RD12's clamp (an intentional architectural change, not yet accepted).
+- Row 10 is an intentional architectural change, MEASURED at 48 kHz to 4.1 s.
+
+The counts above are A56's. They are recounted at A57's final full run.
 
 ## Table 1. The 62 lines
 
@@ -117,6 +124,7 @@ Each group gives the criterion, the original requirement, the measured failure, 
 - **Class:** unresolved (a numerical difference inferred).
 - **Action:** either (a) measure it: render RQ-01's three configurations with the engine at `488987a` and at this revision and compare by §16.3's measures. That needs the historical engine built, which this checkout cannot do without switching branch (no clone or worktree is authorized); or (b) re-baseline the three digests at the four rates, keeping the historical table beside the new one.
 - **Owner:** (a) needs authorization for the historical build; (b) is R3. No musical acceptance unless (a) shows a change in sound. **A57: (a) authorized** (one temporary worktree, timeboxed); no re-baseline on inferred differences (ROUTING.md §16.10).
+- **A57, measured:** the three configurations at the four rates against `488987a`'s own samples: 12 of 12 rounding-level (−147.8 to −151.9 dB re signal; [A57-historical/rq01.txt](evidence/A57-historical/rq01.txt)). **Class now: numerical difference (MEASURED).** Recommended: (b), the historical table kept. R3, the owner's; still red until then.
 
 ### G3. KI-01 (lines 14 to 16; `wildband_korupt_integration_tests`)
 
@@ -125,6 +133,7 @@ Each group gives the criterion, the original requirement, the measured failure, 
 - **Cause:** not measured. MEASURED that it is not the clamp (±16, the same 19). INFERRED rounding-level: D7's `rt01-1` and `rt01-3` (ROOM on, by migration) are −130 to −149 dB re signal against A51's samples.
 - **Class:** unresolved (a numerical difference inferred).
 - **Action and owner:** as G2: a historical measurement (authorization), or a re-baseline keeping the historical digests (R3).
+- **A57, measured:** the 19 configurations at the three rates against `e33e4d3`'s samples: 57 of 57 rounding-level (−133.1 to −170.1 dB; [A57-historical/ki01.txt](evidence/A57-historical/ki01.txt)). **Class now: numerical difference (MEASURED).** Recommended: the re-baseline, the historical digests kept (R3).
 
 ### G4. LI-01 (lines 17 to 31; `wildband_loop_integration_tests`)
 
@@ -143,6 +152,11 @@ Each group gives the criterion, the original requirement, the measured failure, 
   - (b) raise RD12's limit on cable reads (±16 tried: it restores the 8 renders exactly). That changes RT-16's maximum-drive analysis (A24), which must be redone first.
   - For the 38: as G2.
 - **Owner:** R3 on RD12, and musical acceptance whichever option. R3 or an authorized measurement for the 38. **A57:** the 38 measured against the historical engine; RD12's limit investigated, production unchanged until an R3 decision (ROUTING.md §16.10).
+- **A57, measured** against `f273d37`'s samples ([A57-historical/li01.txt](evidence/A57-historical/li01.txt)), the 42 differing configurations and configuration 0 as the control:
+  - unclamped: 114 rounding-level and 15 exact;
+  - clamped, as built: 102 rounding-level, 3 exact and 20 changes in sound (configurations 35, 40, 45, 50, 57 and 62 at the three rates, and 52 at 44.1 and 48 kHz, all KORUPT on; −36.1 to −81.5 dB).
+  
+  **RD12's clamp is LI-01's only change in sound.** Class now: numerical difference (MEASURED), and the clamp an intentional architectural change that no decision has accepted. Recommended: re-baseline all but the 7 configurations RD12 decides (R3); those 7 follow RD12.
 
 ### G5. RT-01, rounding-level (lines 32 to 36 and 39; `wildband_routing_tests`)
 
@@ -164,6 +178,12 @@ Each group gives the criterion, the original requirement, the measured failure, 
 - **Class:** intentional architectural change for rows 5 and 6; **unresolved** for row 10 (section 16.9's rule: its cause is not measured).
 - **Action:** the listening pack, then the owner's judgment; a re-baseline only after it.
 - **Owner:** musical acceptance, then R3. **A57:** rows 5, 6 and 10 stay open for musical acceptance; row 10 also needs the historical engine (ROUTING.md §16.10).
+- **A57, measured against A51's engine** ([A57-historical/rt01-10-and-6.txt](evidence/A57-historical/rt01-10-and-6.txt); ROUTING.md §16.10's result):
+  - **rt01-10's cause:** the moves' transitions, where RD10's transition and D3's rest replace A2's crossfade. The differences that persist between moves are carried by RINGS' resonance and ROOM's DELAY and REVERB. With A51's inputs at RINGS IN and the restart moved one block earlier, RINGS is bit-identical from 1.296 to 4.10 s; with A51's ROOM input, the master is below −60 dB to 2.7 s.
+  - **Coverage:** MEASURED at 48 kHz from 0 to 4.1 s. INFERRED after 4.8 s and at 44.1 and 96 kHz.
+  - **Class now: intentional architectural change**, as rows 5 and 6.
+  - **rt01-6's cause (C)** is confirmed against the historical engine.
+  - All three rows stay open for musical acceptance.
 
 ### G7. RT-24b (line 41)
 
@@ -217,6 +237,7 @@ A54's 90 renders against A51's samples gave 45 exact, 24 rounding-level and 21 c
 | **(B) RD10's transition replaces A2's crossfade** | rt01-5 (the swap to LOCAL and back): 3 | MEASURED (profile: exact until the swap, differences at each switch, then decaying) | §16.2 predicted it: A2's crossfade went with VOICE IN | intentional architectural change |
 | **(C) KORUPT's state after a transition** | rt01-6 (the swap, ROOM and KORUPT on): 3 | MEASURED | `--sensitivity`: in this engine alone, the swap one block later leaves the render after the swap back anti-correlated (−0.58 to −0.91) at the same RMS (within 0.2 dB), with KORUPT on; with KORUPT off, ROOM on or off, the two converge exactly (1.000) | intentional architectural change: (B)'s different transition, and KORUPT's state follows it |
 | **(D) Not identified** | rt01-10 (DISSOLVE's places, the mode, KORUPT and ROOM switched): 3 | measured: each place alone matches A51 (D7's dissolve-1 to -4); exact until the first move at 0.6 s; not RINGS's restart from rest (`--kept`, with its control); sensitive to the moves' timing (`--moved`). Not measured: what A51's engine did at each move | [A56-renders.txt](evidence/A56-renders.txt) §13 | **unresolved**: the listening pack (01), or a measurement with the engine at A51's revision |
+| **(D), A57: measured against A51's engine** | rt01-10: 3 | MEASURED at 48 kHz, 0 to 4.1 s; INFERRED after 4.8 s and at 44.1 and 96 kHz | [A57-historical/rt01-10-and-6.txt](evidence/A57-historical/rt01-10-and-6.txt): the first divergence at the first move's block (0.5973 s), at RINGS IN and ROOM's input together; A51's engine kept RINGS running 273 ms longer on A2's fading crossfade and restarted it one block earlier; with A51's RINGS IN and that restart, RINGS bit-identical (1.296 to 4.10 s); with A51's ROOM input, the master below −60 dB (0 to 2.7 s) | **intentional architectural change**: (B)'s transition and D3's rest, carried by RINGS' and ROOM's memory. The (D) row above is kept as A56 left it |
 
 **A correction.** The summary of A56's measurements described rt01-6 as "the new render louder" after the swap back, from D7's least-squares gain. That was wrong. Per 0.5 s, the two renders' RMS agree within 0.2 dB, and their third-octave spectra agree within about 1 dB where the energy is. They are anti-correlated (−0.54 over 4 to 6 s). The least-squares gain misleads on uncorrelated signals. The listening pack matches by RMS for this reason.
 

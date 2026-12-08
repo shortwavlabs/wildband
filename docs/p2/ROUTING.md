@@ -1141,6 +1141,38 @@ LEVEL's current alignment stays. No DSP change for D4. D2's shared-voice deviati
   - **The method:** the mapped points must agree to rounding before 0.6 s. They are walked in signal-flow order to the first that diverges, and when. A probed historical build must still reproduce row 10's digest. Then one controlled experiment for each explanation still standing, each printing proof that its intervention landed (L40).
 - **rt01-6, where useful:** the same probes, to check A56's cause (C) against the historical engine. Sensitivity in the new engine alone is no proof of the historical cause.
 - **The timebox:** about four working hours from the first historical build, logged. What is still unexplained then is reported with its evidence and a recommendation.
+- **Result (A57)** ([A57-historical/](evidence/A57-historical/README.txt); every historical binary passed its own digest check, and every historical dump matched its registered digest as it was written):
+  - **RQ-01:** its 3 configurations at the four rates against `488987a`'s own samples: 12 of 12 rounding-level (−147.8 to −151.9 dB re signal, lag 0, no window over −60 dB).
+  - **KI-01:** its 19 configurations at the three rates against `e33e4d3`'s: 57 of 57 rounding-level (−133.1 to −170.1 dB).
+  - **LI-01:** its 42 differing configurations, and configuration 0 as the control, against `f273d37`'s:
+    - unclamped (RD12's limit off, the probe's build): 114 rounding-level (−132.6 to −175.0 dB) and 15 exact, of 129;
+    - clamped (the product's ±4): 102 rounding-level, 3 exact (the control) and **20 changes in sound**, of 125: configurations 35, 40, 45, 50, 57 and 62 at the three rates, and 52 at 44.1 and 48 kHz, all KORUPT on; residual −36.1 to −81.5 dB.
+    
+    So **RD12's clamp is LI-01's only change in sound**; its other differences are rounding-level.
+  - **rt01-10** (48 kHz; the probed historical build reproduced row 10's digest and A51's sha256 first):
+    - The mapped points are bit-identical or rounding-level until 0.5973 s, the block of the first move (DISSOLVE INSTEAD). There RINGS IN, ROOM's input and VOICE OUT diverge at the same sample, RINGS OUT 24 samples later. KORUPT IN never differs.
+    - At that move, A51's engine kept RINGS running on the fading excitation until 0.876 s (A2's 30 ms crossfade); today's rests it at 0.603 s, after RD10's 5 ms fade-out (D3). At the next move RINGS starts again at 1.2960 s in A51's engine and 1.3013 s in today's: RD10 adopts the plan one block later.
+    - **The controls, each printing that it landed (L40):**
+      - (a) RINGS IN replaced by A51's: RINGS OUT −14.1 dB re its RMS;
+      - (c) the moves that restart RINGS one block earlier: −11.3 dB;
+      - (a) and (c) together: RINGS IN and OUT bit-identical over 1.296 to 4.10 s;
+      - (r) ROOM's FILTER IN replaced by A51's: the master below −60 dB from 0 to 2.7 s.
+    - Experiment (b) (RINGS kept heard by a muted cable) did not land: RD10 adopts the plan after its fade whatever hears RINGS, so its restart stayed at 1.3013 s and the render was unchanged. It is recorded as a null that excludes nothing, and was replaced by (c).
+    - **Cause, MEASURED** at 48 kHz from 0 to 4.1 s: the moves' transitions, where RD10's transition and D3's rest replace A2's crossfade. The differences that persist between moves are carried by memory: RINGS' resonance after it starts again, and ROOM's DELAY and REVERB.
+    - **The explanations:**
+      - (a) holds for the first divergence;
+      - (b) is part of the mechanism: RINGS rests 273 ms earlier and starts one block later;
+      - (c) is excluded where controlled: with A51's inputs, RINGS and the master are A51's, so no gain or control differs;
+      - (d) is excluded: the first divergence is at 0.597 s, not 2.005 s.
+    - **Not measured:** 4.8 s on (the restart there was not aligned) and 44.1 and 96 kHz. The same mechanism there is INFERRED.
+    - **Class: intentional architectural change**, as rows 5 and 6. Given A51's inputs and start, RINGS, ROOM and KORUPT give A51's samples, so no module's DSP differs. **Row 10 stays open for musical acceptance.**
+  - **rt01-6, cause (C), against the historical engine:**
+    - KORUPT IN differs from A51's only in the swap's two transitions (2.0 to 2.2 s and 4.0 to 4.2 s).
+    - KORUPT's output (with A31's trim) differs from 2.0 s to the end while its input is identical.
+    - With A51's KORUPT IN, KORUPT's output, ROOM's input and the master are A51's throughout (below −60 dB; ROOM's input bit-identical).
+    - **(C) confirmed.**
+  - **Recommendation, for the owner (R3; nothing re-baselined here):** re-baseline RQ-01's 3 and KI-01's 19 configurations, and LI-01's except the 7 RD12 decides, keeping the historical digests and tables beside the new ones. LI-01's 7 follow RD12's decision.
+  - **The worktree:** removed at 12:17 CST by the system clock (the first historical configure was at 11:58), with a plain `git worktree remove`. Before that, its local patch was reverted (the patch is committed), it was clean, and the in-use check was CLEAR. Its build went with it. The evidence is in the checkout (`78dac34`); the dumps and binaries stay in the session's scratch, regenerable from the commits and patches. The timebox was not reached.
 
 #### RD12: internal audio headroom (investigation; production unchanged)
 
