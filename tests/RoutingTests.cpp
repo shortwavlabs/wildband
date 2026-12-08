@@ -3818,7 +3818,9 @@ static void panicStage2()
 {
     std::printf ("RT-40 PANIC over the new graph (RT-12's criteria): exact silence at the master and every audio output from 25 ms (A51)\n");
     const double fs = 48000.0;
-    const size_t at = (size_t) (0.5 * fs), n = at + (size_t) (0.5 * fs), quiet = at + (size_t) std::lround (0.025 * fs);
+    // PANIC at 1 s; LOOP captures from 0.5 s, plays from 0.8 s: after DISSOLVE B's first grain at its defaults (0.40 s), which
+    // RT-36's loop records (at 0.1 and 0.3 s, as first written, LOOP held silence: corrected in the setup, A51)
+    const size_t at = (size_t) (1.0 * fs), n = at + (size_t) (0.5 * fs), quiet = at + (size_t) std::lround (0.025 * fs);
     auto cases = stage2Cases();
     { Stage2Case f { "RT-36's LOOP loop" }; f.s.graph = rt36Loop (true); f.s.dissolveB = 1; f.loop = true; cases.push_back (f); }
     const size_t plain = cases.size();
@@ -3835,7 +3837,7 @@ static void panicStage2()
         s.set = [&k] (Controls& c) { apply (k.s, c); c.korupt = k.korupt; c.mx = k.mx; };
         const int mid = q < plain ? 0 : (int) (q - plain) + 1;
         s.at = [&k, mid, at, fs] (size_t i, Controls& c, Engine& e) {
-            if (k.loop && (i == (size_t) (0.1 * fs) || i == (size_t) (0.3 * fs))) ++c.la[kLoopCapture];
+            if (k.loop && (i == (size_t) (0.5 * fs) || i == (size_t) (0.8 * fs))) ++c.la[kLoopCapture];
             if (mid == 1 && i == at - (size_t) (0.005 * fs)) c.korupt = 0;
             if (mid == 2 && i == at - (size_t) (0.002 * fs)) c.plan = RoutingPlan::fromGraph (newPatch().graph);
             if (i == at) e.panic();
