@@ -314,6 +314,24 @@ static bool acyclic (const std::vector<Cable>& cables)
     for (const bool g : gone) if (! g) return false;
     return true;
 }
+/** A patch of these cables alone (Stage 2, A51). A cable refused fails a check, so that no test runs on less than it says */
+static Graph wired (std::initializer_list<Cable> list)
+{
+    Graph g;
+    for (const auto& k : list)
+        if (const auto e = g.connect (k.from, k.to); e != ConnectError::None)
+            check (false, std::string ("a test's cable refused: ") + ports[k.from].id + " -> " + ports[k.to].id + " (" + describe (e) + ")");
+    return g;
+}
+/** RT-36 (A51): the radio through the resonator, DISSOLVE B, VOICE WET and VOICE BLEND's WET into LOOP; LOOP into channel 2.
+    `closed`: LOOP's output back into the resonator, the loop closed through LOOP IN */
+static Graph rt36Loop (bool closed)
+{
+    Graph g = wired ({ { kRadioAudioOut, kRingsAudioIn }, { kRingsAudioOut, kDissolveBAudioIn }, { kDissolveBAudioOut, kVoiceWetEngineIn },
+                       { kVoiceWetAudioOut, kVoiceBlendWetIn }, { kResAudioOut, kLoopAudioIn }, { kLoopAudioOut, kMixerIn2 }, { kMixerMixOut, kMasterAudioIn } });
+    if (closed && g.connect (kLoopAudioOut, kRingsAudioIn) != ConnectError::None) check (false, "RT-36's loop refused");
+    return g;
+}
 static std::vector<Cable> cablesOf (const Graph& g)
 {
     std::vector<Cable> v;
@@ -1162,7 +1180,8 @@ static void feedback()
 // nominal) and 4 (high, +8 dB: the excitation at about full scale), KORUPT on and off.
 // room -1: the default. gain and ramp: RT-07's positive controls only, on what loop.audio_in reads (the probe's override), never in
 // the instrument: a fixed gain in both renders, and a rise in dB a cycle in the render with the path. topology 0: DP-9's loop,
-// through the voice; 1: through cables alone, LOOP into ROOM's delay and the delay into LOOP, LOOP out of the voice
+// through the voice; 1: through cables alone, LOOP into ROOM's delay and the delay into LOOP, LOOP out of the voice; 2 (RT-36,
+// A51): through the resonator, DISSOLVE B and VOICE BLEND into LOOP, and LOOP back into the resonator (rt36Loop)
 struct Rt07Config { std::string name; double rate = 0.73; float level = 1.6f; bool korupt = true; float room = -1.0f, gain = 1.0f, ramp = 0.0f; int topology = 0; };
 struct Rt07Result { double growth[2] = {}, blocks[2] = {}, decay = 0, settled = 0; float wire = 0; bool finite = true; };      // [0] the peak, [1] the RMS
 static const float kRt07Levels[] = { 0.16f, 1.6f, 4.0f };
@@ -1187,10 +1206,12 @@ static Rt07Result regeneration (const Rt07Config& k, bool judge = true)
     for (size_t i = 0; i < quiet; ++i) { radio[i] = k.level * a.next(); local[i] = b.next(); }
     Graph g = noControl();
     if (k.topology == 0) { g.connect (kRingsAudioOut, kDelayAudioIn); g.connect (kReverbAudioOut, kLoopAudioIn); g.connect (kLoopAudioOut, kMixerIn2); }
-    else { g.connect (kRadioAudioOut, kDelayAudioIn); g.connect (kDelayAudioOut, kLoopAudioIn); g.connect (kLoopAudioOut, kMixerIn2); }
+    else if (k.topology == 1) { g.connect (kRadioAudioOut, kDelayAudioIn); g.connect (kDelayAudioOut, kLoopAudioIn); g.connect (kLoopAudioOut, kMixerIn2); }
+    else g = rt36Loop (false);
     Graph gWith = g;
     if (k.topology == 1) gWith.connect (kLoopAudioOut, kDelayAudioIn);
-    const int wires[] = { kRingsAudioOut, kDelayAudioOut, kReverbAudioOut, kLoopAudioOut };
+    if (k.topology == 2) gWith = rt36Loop (true);
+    const int wires[] = { kRingsAudioOut, k.topology == 2 ? kDissolveBAudioOut : kDelayAudioOut, k.topology == 2 ? kResAudioOut : kReverbAudioOut, kLoopAudioOut };
     std::vector<float> peak[2];
     std::vector<double> energy[2];
     float wires4[4] = {};
@@ -1202,8 +1223,9 @@ static Rt07Result regeneration (const Rt07Config& k, bool judge = true)
         Controls c;
         for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
         c.korupt = k.korupt ? 1 : 0; c.dissolve = 2; c.space = 1; c.loopVoice = k.topology == 0 ? voice : 0;
+        if (k.topology == 2) c.dissolveB = 1;      // RT-36 (A51): DISSOLVE B on, in the loop
         if (k.room >= 0) { c.sp[kRepeats] = k.room; c.sp[kDecay] = k.room; }
-        c.plan = RoutingPlan::fromGraph (k.topology == 1 && voice == 1 ? gWith : g);
+        c.plan = RoutingPlan::fromGraph (k.topology >= 1 && voice == 1 ? gWith : g);
         peak[voice].assign (cycles, 0.0f);
         energy[voice].assign (cycles, 0.0);
         size_t s = 0;
@@ -1247,8 +1269,9 @@ static Rt07Result regeneration (const Rt07Config& k, bool judge = true)
     res.wire = std::max ({ wires4[0], wires4[1], wires4[2], wires4[3] });
     std::printf ("  report  RT-07 %s: with the path over without it, cycles 21 to 120: trend peak %+.3f, RMS %+.3f dB; cycles 101 to 120 over 21 to 40, peak %+.3f, RMS %+.3f dB\n",
                  k.name.c_str(), res.growth[0], res.growth[1], res.blocks[0], res.blocks[1]);
-    std::printf ("  report  RT-07 %s: settled %.1f dBFS RMS (cycles 21 to 120, with the path); free decay %+.3f dB a cycle (%zu silent cycles above -150 dBFS); wires' peaks: rings.audio_out %.3f, "
-                 "space.delay_out %.3f, space.reverb_out %.3f, loop.audio_out %.3f\n", k.name.c_str(), res.settled, res.decay, last - driven, (double) wires4[0], (double) wires4[1], (double) wires4[2], (double) wires4[3]);
+    std::printf ("  report  RT-07 %s: settled %.1f dBFS RMS (cycles 21 to 120, with the path); free decay %+.3f dB a cycle (%zu silent cycles above -150 dBFS); wires' peaks: %s %.3f, "
+                 "%s %.3f, %s %.3f, %s %.3f\n", k.name.c_str(), res.settled, res.decay, last - driven, ports[wires[0]].id, (double) wires4[0], ports[wires[1]].id, (double) wires4[1],
+                 ports[wires[2]].id, (double) wires4[2], ports[wires[3]].id, (double) wires4[3]);
     if (judge)
     {
         check (rt07Worst (res) <= 1.0, "RT-07 " + k.name + ": no sustained accumulation (trend peak " + decimals (res.growth[0], 2) + ", RMS " + decimals (res.growth[1], 2) + " dB; blocks peak "
@@ -2430,12 +2453,13 @@ struct Rig
 {
     Graph g = noControl();
     Buf radioL, radioR, local;
+    Buf micL, micR;                                              // MIC's stream (A18), handed in when not empty (its control is the test's)
     std::function<void (Controls&)> set;                         // once, before the first sample
     std::function<void (size_t, Controls&, Engine&)> at;         // before each sample
     bool presses = false;                                        // LOOP: CAPTURE at 1/12 of the render, again at 1/2 (then it plays)
-    std::vector<int> outs, ins;
+    std::vector<int> outs, ins, nodes;                           // nodes: whether each ran, every sample (Stage 2, A51)
 };
-struct Took { Buf l, r; std::vector<Buf> o, in; bool koruptRan = false; int late = 0; };
+struct Took { Buf l, r; std::vector<Buf> o, in; std::vector<std::vector<char>> ran; bool koruptRan = false; int late = 0; };
 static Took take (const Rig& s, double fs = 48000.0)
 {
     const size_t n = s.radioL.size();
@@ -2447,25 +2471,28 @@ static Took take (const Rig& s, double fs = 48000.0)
     if (s.set) s.set (c);
     Took t;
     t.l.resize (n); t.r.resize (n); t.o.assign (2 * s.outs.size(), Buf (n)); t.in.assign (2 * s.ins.size(), Buf (n));
+    t.ran.assign (s.nodes.size(), std::vector<char> (n, 0));
+    const bool mic = ! s.micL.empty();
     for (size_t i = 0; i < n; ++i)
     {
         if (s.presses && (i == n / 12 || i == n / 2)) ++c.la[kLoopCapture];
         if (s.at) s.at (i, c, e);
-        e.process (&s.radioL[i], &s.radioR[i], &s.local[i], &t.l[i], &t.r[i], 1, c);
+        e.process (&s.radioL[i], &s.radioR[i], &s.local[i], mic ? &s.micL[i] : nullptr, mic ? &s.micR[i] : nullptr, &t.l[i], &t.r[i], 1, c);
         t.koruptRan = t.koruptRan || e.koruptRunning();
         for (size_t k = 0; k < s.outs.size(); ++k) { t.o[2 * k][i] = e.output (s.outs[k], 0); t.o[2 * k + 1][i] = e.output (s.outs[k], 1); }
         for (size_t k = 0; k < s.ins.size(); ++k) { t.in[2 * k][i] = e.heard (s.ins[k], 0); t.in[2 * k + 1][i] = e.heard (s.ins[k], 1); }
+        for (size_t k = 0; k < s.nodes.size(); ++k) t.ran[k][i] = e.running (s.nodes[k]) ? 1 : 0;
     }
     t.late = e.latency();
     return t;
 }
 static Graph withCables (Graph g, std::initializer_list<Cable> list) { for (const auto& k : list) g.connect (k.from, k.to); return g; }
 static Graph normalOff (Graph g, int input) { g.setNormal (input, false); return g; }
-struct Signals { size_t n = 0; Buf rl, rr, loc, zero, rlCut, rrCut; };
+struct Signals { size_t n = 0; Buf rl, rr, loc, zero, rlCut, rrCut, ml, mr; };
 static Signals signals3 (size_t n)
 {
     Signals s;
-    s.n = n; s.rl.resize (n); s.rr.resize (n); s.loc.resize (n); s.zero.assign (n, 0.0f); s.rlCut.resize (n); s.rrCut.resize (n);
+    s.n = n; s.rl.resize (n); s.rr.resize (n); s.loc.resize (n); s.zero.assign (n, 0.0f); s.rlCut.resize (n); s.rrCut.resize (n); s.ml.resize (n); s.mr.resize (n);
     TestSource a, b;
     a.prepare (48000.0); b.prepare (48000.0 * 0.73);
     for (size_t i = 0; i < n; ++i)
@@ -2473,6 +2500,7 @@ static Signals signals3 (size_t n)
         const float x = a.next();
         s.rl[i] = x; s.rr[i] = 0.7f * x + 0.3f * std::sin (0.01f * (float) i); s.loc[i] = 0.4f * b.next();
         s.rlCut[i] = i < n / 2 ? s.rl[i] : 0.0f; s.rrCut[i] = i < n / 2 ? s.rr[i] : 0.0f;
+        s.ml[i] = 0.3f * std::sin (0.05f * (float) i); s.mr[i] = -0.2f * std::sin (0.031f * (float) i);      // MIC's stream, as RT-20's
     }
     return s;
 }
@@ -3150,14 +3178,16 @@ static std::vector<int8_t> randomPlanOrder (const RoutingPlan& p, std::mt19937& 
     return order;
 }
 
-static std::vector<float> orderRender (const OrderCase& k, const int8_t* order, double fs, int n)
+/** One render of a patch (`set` sets its controls, after the graph's plan), every audio output and the master, sample
+    by sample: in the plan's own order, or in `order` */
+static std::vector<float> orderRender (const Graph& g, const std::function<void (Controls&)>& set, bool loop, const int8_t* order, double fs, int n)
 {
     auto e = std::make_unique<Engine>(); e->prepare (fs);
     Controls c;
     for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
-    c.space = k.space; c.korupt = k.korupt; c.koruptVoice = k.koruptVoice; c.loopVoice = k.loopVoice; c.dissolve = k.dissolve; c.mx = k.mx;
     c.room = { 0.4f, 0.3f, 0.5f };
-    c.plan = RoutingPlan::fromGraph (k.g);
+    c.plan = RoutingPlan::fromGraph (g);
+    if (set) set (c);
     if (order != nullptr) std::copy (order, order + kNumSteps, c.plan.order);
     std::vector<float> out;
     std::vector<float> rl (64), rr (64), loc (64), ol (64), orr (64);
@@ -3165,8 +3195,8 @@ static std::vector<float> orderRender (const OrderCase& k, const int8_t* order, 
     e->eachSample = [&out] (const Engine& en) { for (int o = 0; o < kFirstCvOut; ++o) { out.push_back (en.output (o, 0)); out.push_back (en.output (o, 1)); } };
     for (int at = 0; at < n; at += 64)
     {
-        if (k.loop && at >= (int) (0.2 * fs) && c.la[kLoopCapture] == 0) c.la[kLoopCapture] = 1;
-        if (k.loop && at >= (int) (0.9 * fs) && c.la[kLoopPlay] == 0) c.la[kLoopPlay] = 1;
+        if (loop && at >= (int) (0.2 * fs) && c.la[kLoopCapture] == 0) c.la[kLoopCapture] = 1;
+        if (loop && at >= (int) (0.9 * fs) && c.la[kLoopPlay] == 0) c.la[kLoopPlay] = 1;
         for (int i = 0; i < 64; ++i, ++t)
         {
             const double x = (double) t / fs;
@@ -3178,6 +3208,32 @@ static std::vector<float> orderRender (const OrderCase& k, const int8_t* order, 
         for (int i = 0; i < 64; ++i) { out.push_back (ol[(size_t) i]); out.push_back (orr[(size_t) i]); }
     }
     return out;
+}
+
+/** RT-25's judgement of one patch: 12 random orders, each consistent with every declared edge (seed 12345), give every audio
+    output and the master the same, sample for sample, as the plan's own order */
+static void ordersHold (const std::string& name, const Graph& g, const std::function<void (Controls&)>& set, bool loop)
+{
+    const double fs = 48000.0;
+    const int n = (int) (1.6 * fs);
+    const auto base = orderRender (g, set, loop, nullptr, fs, n);
+    std::mt19937 rng (12345u);
+    const auto plan = RoutingPlan::fromGraph (g);
+    int tried = 0, differ = 0; std::string first;
+    for (int trial = 0; trial < 12; ++trial)
+    {
+        const auto order = randomPlanOrder (plan, rng);
+        if (order.empty()) { first = " (no order)"; break; }
+        ++tried;
+        const auto r = orderRender (g, set, loop, order.data(), fs, n);
+        if (r != base && differ++ == 0)
+        {
+            size_t at = 0; while (at < r.size() && at < base.size() && r[at] == base[at]) ++at;
+            first = ": first difference at value " + std::to_string (at) + ", order";
+            for (auto s : order) first += " " + std::to_string ((int) s);
+        }
+    }
+    check (tried == 12 && differ == 0, name + ": " + std::to_string (differ) + " of " + std::to_string (tried) + " orders differ" + first);
 }
 
 static void orderIndependence()
@@ -3210,29 +3266,8 @@ static void orderIndependence()
         check (d.ok, "DP-" + std::to_string (n) + " loads");
         add (d.name, d.graph, [&d] (OrderCase& k) { k.mx = d.mx; k.loopVoice = d.loopVoice; k.korupt = d.korupt; k.koruptVoice = d.koruptVoice; k.loop = true; });
     }
-    const double fs = 48000.0;
-    const int n = (int) (1.6 * fs);
     for (const auto& k : cases)
-    {
-        const auto base = orderRender (k, nullptr, fs, n);
-        std::mt19937 rng (12345u);
-        const auto plan = RoutingPlan::fromGraph (k.g);
-        int tried = 0, differ = 0; std::string first;
-        for (int trial = 0; trial < 12; ++trial)
-        {
-            const auto order = randomPlanOrder (plan, rng);
-            if (order.empty()) { first = " (no order)"; break; }
-            ++tried;
-            const auto r = orderRender (k, order.data(), fs, n);
-            if (r != base && differ++ == 0)
-            {
-                size_t at = 0; while (at < r.size() && at < base.size() && r[at] == base[at]) ++at;
-                first = ": first difference at value " + std::to_string (at) + ", order";
-                for (auto s : order) first += " " + std::to_string ((int) s);
-            }
-        }
-        check (tried == 12 && differ == 0, k.name + ": " + std::to_string (differ) + " of " + std::to_string (tried) + " orders differ" + first);
-    }
+        ordersHold (k.name, k.g, [&k] (Controls& c) { c.space = k.space; c.korupt = k.korupt; c.koruptVoice = k.koruptVoice; c.loopVoice = k.loopVoice; c.dissolve = k.dissolve; c.mx = k.mx; }, k.loop);
 }
 
 // RT-26 (A48, section 15.2): the routing's sets of inputs, steps and nodes are 64-bit. No input is at index 32 or more
@@ -3287,6 +3322,551 @@ static void stage1()      // A48 (section 15.2)
     triggerType();
 }
 
+// ---- Stage 2 (section 16, A51): every connection a cable. Written before the engine (the RED tests, section 16.4), in
+// what the engine is to offer: the explicit patch (PatchState, migrate, legacyInstrument, newPatch, wildbandPatch, apply),
+// DISSOLVE B, REFERENCE, VOICE WET and VOICE BLEND's WET, each processor's own switch, and Engine::running
+struct Proc { const char* name; int node, in, out; };
+static const Proc kProcs[] = {
+    { "LOOP", kNodeLoop, kLoopAudioIn, kLoopAudioOut }, { "KORUPT", kNodeKorupt, kKoruptAudioIn, kKoruptMixedOut },
+    { "DISSOLVE A", kNodeDissolve, kDissolveAudioIn, kDissolveAudioOut }, { "DISSOLVE B", kNodeDissolveB, kDissolveBAudioIn, kDissolveBAudioOut },
+    { "RESONATOR", kNodeRings, kRingsAudioIn, kRingsAudioOut }, { "REFERENCE", kNodeReference, kReferenceAudioIn, kReferenceAudioOut },
+    { "FILTER", kNodeFilter, kFilterAudioIn, kFilterAudioOut }, { "DELAY", kNodeDelay, kDelayAudioIn, kDelayAudioOut },
+    { "REVERB", kNodeReverb, kReverbAudioIn, kReverbAudioOut }, { "VOICE WET", kNodeVoiceWet, kVoiceWetEngineIn, kVoiceWetAudioOut },
+    { "VOICE BLEND", kNodeVoice, kResAudioIn, kResAudioOut } };
+/** Every switch on: nothing bypassed. (A switch never makes a module run where no cable hears it) */
+static void allOn (Controls& c) { c.korupt = 1; c.dissolveA = 1; c.dissolveB = 1; c.reference = 1; c.spaceOn = { 1, 1, 1 }; }
+static std::string atRate (double fs) { return " at " + decimals (fs / 1000.0, 1) + " kHz"; }
+static bool ranAny (const std::vector<char>& r, size_t from = 0) { for (size_t i = from; i < r.size(); ++i) if (r[i] != 0) return true; return false; }
+static std::vector<int> audioOutputs() { std::vector<int> v; for (int p = 0; p < kFirstCvOut; ++p) v.push_back (p); return v; }
+static bool isSource (int output) { return output == kRadioAudioOut || output == kLocalAudioOut || output == kRoomAudioOut || output == kLoopAudioOut; }
+/** RT-33's second patch: P's own (LOCAL into it, its output into channel 2), and every other processor in one chain from
+    the radio into channel 3 */
+static Graph withOthers (const Proc& p)
+{
+    Graph g = wired ({ { kLocalAudioOut, p.in }, { p.out, kMixerIn2 }, { kMixerMixOut, kMasterAudioIn } });
+    int from = kRadioAudioOut;
+    for (const auto& q : kProcs)
+        if (&q != &p)
+        {
+            if (g.connect (from, q.in) != ConnectError::None) check (false, std::string ("RT-33's chain refused at ") + q.name);
+            from = q.out;
+        }
+    if (g.connect (from, kMixerIn3) != ConnectError::None) check (false, "RT-33's chain refused at channel 3");
+    return g;
+}
+
+static void noHiddenPaths()
+{
+    std::printf ("RT-28 no hidden paths: an input with no cable hears exact zeros, every source sounding; a cable pulled leaves its others, then zeros (A51)\n");
+    for (const double fs : kRates)
+    {
+        const size_t n = (size_t) fs;
+        const auto sg = signals3 (n);
+        {      // every processor heard through its output alone; every source sounding: the radio, LOCAL, MIC, LOOP capturing LOCAL and playing
+            Rig s;
+            s.radioL = sg.rl; s.radioR = sg.rr; s.local = sg.loc; s.micL = sg.ml; s.micR = sg.mr; s.presses = true;
+            s.g = wired ({ { kLocalAudioOut, kLoopAudioIn },
+                           { kLoopAudioOut, kMixerIn1 }, { kKoruptMixedOut, kMixerIn1 }, { kDissolveAudioOut, kMixerIn1 }, { kRingsAudioOut, kMixerIn1 },
+                           { kFilterAudioOut, kMixerIn2 }, { kDelayAudioOut, kMixerIn2 }, { kReverbAudioOut, kMixerIn2 }, { kDissolveBAudioOut, kMixerIn2 },
+                           { kReferenceAudioOut, kMixerIn3 }, { kVoiceWetAudioOut, kMixerIn3 }, { kResAudioOut, kMixerIn3 }, { kMixerMixOut, kMasterAudioIn } });
+            s.set = [] (Controls& c) { allOn (c); c.mic = 1; };
+            for (int in = kFirstInput; in < kNumPorts; ++in)
+                if (ports[in].type == PortType::Audio && in != kLoopAudioIn && (in < kMixerIn1 || in > kMasterAudioIn)) s.ins.push_back (in);
+            for (const auto& p : kProcs) s.nodes.push_back (p.node);
+            s.outs = { kRadioAudioOut, kLocalAudioOut, kRoomAudioOut, kLoopAudioOut };
+            const auto t = take (s, fs);
+            std::string loud, idle;
+            for (size_t k = 0; k < s.ins.size(); ++k) if (! zeros (t.in[2 * k]) || ! zeros (t.in[2 * k + 1])) loud += std::string (" ") + ports[s.ins[k]].id;
+            for (size_t k = 0; k < s.nodes.size(); ++k) if (t.ran[k][n - 1] == 0) idle += std::string (" ") + kProcs[k].name;
+            bool sources = true;
+            for (size_t k = 0; k < s.outs.size(); ++k) sources = sources && sounds (tail (t.o[2 * k], n / 2));
+            check (loud.empty() && idle.empty() && sources, "RT-28 every source sounding (the radio, LOCAL, MIC, LOOP playing), every processor heard by its output alone: each of its "
+                   + std::to_string (s.ins.size()) + " uncabled audio inputs hears exact zeros, every processor running" + atRate (fs)
+                   + (loud.empty() ? "" : "; heard:" + loud) + (idle.empty() ? "" : "; not running:" + idle) + (sources ? "" : "; a source silent"));
+        }
+        {      // KORUPT IN hears the radio and LOCAL; the radio pulled at 0.3 s, LOCAL at 0.6 s
+            const size_t a = (size_t) (0.3 * fs), b = (size_t) (0.6 * fs), settle = (size_t) (0.012 * fs);      // RD10: 5 ms out, 5 ms in, on control ticks
+            const Graph both = wired ({ { kRadioAudioOut, kKoruptAudioIn }, { kLocalAudioOut, kKoruptAudioIn }, { kKoruptMixedOut, kMixerIn1 }, { kMixerMixOut, kMasterAudioIn } });
+            Graph one = both; one.disconnect (kRadioAudioOut, kKoruptAudioIn);
+            Graph none = one; none.disconnect (kLocalAudioOut, kKoruptAudioIn);
+            Rig s;
+            s.radioL = sg.rl; s.radioR = sg.rr; s.local = sg.loc; s.g = both;
+            s.set = [] (Controls& c) { c.korupt = 1; };
+            s.at = [&] (size_t i, Controls& c, Engine&) { if (i == a) c.plan = RoutingPlan::fromGraph (one); if (i == b) c.plan = RoutingPlan::fromGraph (none); };
+            s.outs = { kLocalAudioOut }; s.ins = { kKoruptAudioIn };
+            const auto t = take (s, fs);
+            bool only = true;
+            for (size_t i = a + settle; i < b; ++i) only = only && t.in[0][i] == t.o[0][i] && t.in[1][i] == t.o[1][i];
+            check (only && sounds (Buf (t.o[0].begin() + (std::ptrdiff_t) a, t.o[0].begin() + (std::ptrdiff_t) b)) && differ (Buf (t.in[0].begin(), t.in[0].begin() + (std::ptrdiff_t) a), Buf (t.o[0].begin(), t.o[0].begin() + (std::ptrdiff_t) a)) > 0
+                   && zeros (t.in[0], b + settle) && zeros (t.in[1], b + settle),
+                   "RT-28 KORUPT IN hearing the radio and LOCAL: the radio pulled, from 12 ms it hears LOCAL's output exactly; LOCAL pulled, exact zeros" + atRate (fs));
+        }
+    }
+}
+
+static void clearAll()
+{
+    std::printf ("RT-29 Clear all cables: exact silence at the master and every processor's output; the sources' outputs carry their signals (A51)\n");
+    for (const double fs : kRates)
+    {
+        const size_t n = (size_t) (2.6 * fs), cap = (size_t) (0.05 * fs), play = (size_t) (0.3 * fs), clear = (size_t) (0.5 * fs), from = (size_t) (0.55 * fs);
+        const auto sg = signals3 (n);
+        Rig s;
+        s.radioL = sg.rl; s.radioR = sg.rr; s.local = sg.loc; s.micL = sg.ml; s.micR = sg.mr;
+        s.g = wired ({ { kLocalAudioOut, kLoopAudioIn }, { kLoopAudioOut, kMixerIn1 }, { kMixerMixOut, kMasterAudioIn } });
+        s.set = [] (Controls& c) { allOn (c); c.mic = 1; };
+        s.at = [=] (size_t i, Controls& c, Engine&) { if (i == cap || i == play) ++c.la[kLoopCapture]; if (i == clear) c.plan = RoutingPlan::fromGraph (Graph {}); };
+        s.outs = audioOutputs();
+        for (const auto& p : kProcs) if (p.node != kNodeLoop) s.nodes.push_back (p.node);
+        const auto t = take (s, fs);
+        std::string loud, quiet, busy;
+        for (size_t k = 0; k < s.outs.size(); ++k)
+        {
+            const bool silent = zeros (t.o[2 * k], from) && zeros (t.o[2 * k + 1], from);
+            if (isSource (s.outs[k]) ? ! sounds (tail (t.o[2 * k], from)) : ! silent) (isSource (s.outs[k]) ? quiet : loud) += std::string (" ") + ports[s.outs[k]].id;
+        }
+        for (size_t k = 0; k < s.nodes.size(); ++k) if (ranAny (t.ran[k], from)) busy += std::string (" ") + std::to_string (s.nodes[k]);
+        const bool before = sounds (Buf (t.l.begin() + (std::ptrdiff_t) play, t.l.begin() + (std::ptrdiff_t) clear));
+        check (before && zeros (t.l, from) && zeros (t.r, from) && loud.empty() && quiet.empty() && busy.empty(),
+               "RT-29 LOOP playing into the master, then Clear: from 50 ms on, for 2 s, the master and every non-source output exact zeros, no processor running; "
+               "the radio, LOCAL, MIC and LOOP still carrying their signals" + atRate (fs) + (before ? "" : "; no sound before")
+               + (loud.empty() ? "" : "; not silent:" + loud) + (quiet.empty() ? "" : "; a source silent:" + quiet) + (busy.empty() ? "" : "; running (nodes):" + busy));
+    }
+}
+
+static void newPatchSounds()
+{
+    std::printf ("RT-31 the New patch (provisional, LOCAL-based, EXPLICIT-PATCHING.md section 9.2) sounds (A51)\n");
+    const auto s = newPatch();
+    const Cable six[] = { { kLocalAudioOut, kRingsAudioIn }, { kRingsAudioOut, kVoiceWetEngineIn }, { kVoiceWetAudioOut, kVoiceBlendWetIn },
+                          { kLocalAudioOut, kResAudioIn }, { kResAudioOut, kMixerIn1 }, { kMixerMixOut, kMasterAudioIn } };
+    bool exact = s.graph.size() == 6;
+    for (const auto& k : six) exact = exact && s.graph.contains (k.from, k.to);
+    check (exact, "RT-31 its cables are section 9.2's six, exactly (" + std::to_string (s.graph.size()) + ")");
+    const double fs = 48000.0;
+    const size_t n = (size_t) (2.0 * fs), w = (size_t) (0.1 * fs);
+    Rig r;
+    r.radioL.assign (n, 0.0f); r.radioR.assign (n, 0.0f); r.local.resize (n);      // RECEIVE unauthorized: the radio silent; MIC off
+    TestSource test;
+    test.prepare (fs);
+    for (auto& x : r.local) x = test.next();
+    r.g = s.graph;
+    r.set = [s] (Controls& c) { apply (s, c); };
+    const auto t = take (r, fs);
+    bool loud = true, finite = true;
+    float peak = 0.0f;
+    double quietest = 1.0e9;
+    for (size_t at = w; at + w <= n; at += w)
+    {
+        double e = 0.0;
+        for (size_t i = at; i < at + w; ++i) e += (double) t.l[i] * t.l[i] + (double) t.r[i] * t.r[i];
+        const double rms = std::sqrt (e / (2.0 * (double) w));
+        quietest = std::min (quietest, rms);
+        loud = loud && rms > 1.0e-3;
+    }
+    for (size_t i = 0; i < n; ++i) { finite = finite && std::isfinite (t.l[i]) && std::isfinite (t.r[i]); peak = std::max ({ peak, std::abs (t.l[i]), std::abs (t.r[i]) }); }
+    check (loud && finite && peak <= Engine::kCeiling, "RT-31 LOCAL playing, the radio silent, MIC off: every 100 ms from 100 ms to 2 s above -60 dBFS RMS (quietest "
+           + decimals (20.0 * std::log10 (quietest + 1.0e-30), 1) + " dBFS), finite, never above the ceiling (peak " + decimals (peak, 3) + ")");
+}
+
+static void independentModules()
+{
+    std::printf ("RT-33 independent module routing: a module's output depends only on its own inputs, controls and state; it runs only where a cable hears it (A51)\n");
+    const double fs = 48000.0;
+    const size_t n = (size_t) (1.5 * fs);
+    const auto sg = signals3 (n);
+    for (const auto& p : kProcs)
+    {
+        auto render = [&] (const Graph& g, bool presses) {
+            Rig s;
+            s.radioL = sg.rl; s.radioR = sg.rr; s.local = sg.loc; s.g = g; s.presses = presses;
+            s.set = [] (Controls& c) { allOn (c); c.mx[kMixMute3] = 1.0f; c.mx[kMixMute4] = 1.0f; };
+            s.outs = { p.out };
+            for (const auto& q : kProcs) s.nodes.push_back (q.node);
+            return take (s, fs);
+        };
+        const auto alone = render (wired ({ { kLocalAudioOut, p.in }, { p.out, kMixerIn2 }, { kMixerMixOut, kMasterAudioIn } }), p.node == kNodeLoop);
+        const auto others = render (withOthers (p), true);
+        std::string idle;
+        bool ran = false;
+        for (size_t k = 0; k < std::size (kProcs); ++k)
+        {
+            if (kProcs[k].node == p.node) ran = ranAny (alone.ran[k]);
+            else if (ranAny (alone.ran[k])) idle += std::string (" ") + kProcs[k].name;
+        }
+        check (ran && idle.empty(), std::string ("RT-33 ") + p.name + " cabled alone: it runs; every uncabled module never does" + (idle.empty() ? "" : " (ran:" + idle + ")"));
+        check (sounds (alone.o[0]) && same (alone.o[0], others.o[0]) && same (alone.o[1], others.o[1]) && same (alone.l, others.l) && same (alone.r, others.r),
+               std::string ("RT-33 ") + p.name + " on LOCAL: its output and the master the same, sample for sample, with every other module chained from the radio into a muted channel ("
+               + std::to_string (differ (alone.o[0], others.o[0]) + differ (alone.l, others.l)) + " samples differ)");
+    }
+}
+
+static void fanInOut()
+{
+    std::printf ("RT-34 multiple inputs and fan-out (RD7): up to four cables summed, a fifth refused; one output into four inputs (A51)\n");
+    const double fs = 48000.0;
+    const size_t n = (size_t) fs, from = (size_t) (0.6 * fs);
+    const auto sg = signals3 (n);
+    const int src[4] = { kRadioAudioOut, kLocalAudioOut, kRoomAudioOut, kLoopAudioOut };
+    for (int k = 2; k <= 4; ++k)
+    {
+        Graph g = wired ({ { kRadioAudioOut, kLoopAudioIn }, { kKoruptMixedOut, kMixerIn1 }, { kMixerMixOut, kMasterAudioIn } });
+        bool taken = true;
+        for (int j = 0; j < k; ++j) taken = taken && g.connect (src[j], kKoruptAudioIn) == ConnectError::None;
+        Rig s;
+        s.radioL = sg.rl; s.radioR = sg.rr; s.local = sg.loc; s.micL = sg.ml; s.micR = sg.mr; s.presses = true; s.g = g;
+        s.set = [] (Controls& c) { allOn (c); c.mic = 1; };
+        s.outs.assign (src, src + 4); s.ins = { kKoruptAudioIn };
+        const auto t = take (s, fs);
+        bool sum = true, each = true;
+        for (size_t i = 0; i < n; ++i)
+            for (int sd = 0; sd < 2; ++sd)
+            {
+                float x = t.o[(size_t) sd][i];
+                for (int j = 1; j < k; ++j) x += t.o[(size_t) (2 * j + sd)][i];
+                sum = sum && t.in[(size_t) sd][i] == x;
+            }
+        for (int j = 0; j < k; ++j) each = each && sounds (tail (t.o[(size_t) (2 * j)], from));
+        check (taken && sum && each, "RT-34 " + std::to_string (k) + " cables into KORUPT IN (the radio, LOCAL, MIC, LOOP's playback): it hears their sum, exactly, every sample");
+        if (k == 4) check (g.connect (kDissolveAudioOut, kKoruptAudioIn) == ConnectError::FanIn, "RT-34 a fifth refused (FanIn)");
+    }
+    Rig s;
+    s.radioL = sg.rl; s.radioR = sg.rr; s.local = sg.loc;
+    s.g = wired ({ { kRadioAudioOut, kKoruptAudioIn }, { kRadioAudioOut, kDissolveAudioIn }, { kRadioAudioOut, kReferenceAudioIn }, { kRadioAudioOut, kFilterAudioIn },
+                   { kKoruptMixedOut, kMixerIn1 }, { kDissolveAudioOut, kMixerIn1 }, { kReferenceAudioOut, kMixerIn2 }, { kFilterAudioOut, kMixerIn2 }, { kMixerMixOut, kMasterAudioIn } });
+    s.set = allOn;
+    s.outs = { kRadioAudioOut }; s.ins = { kKoruptAudioIn, kDissolveAudioIn, kReferenceAudioIn, kFilterAudioIn };
+    const auto t = take (s, fs);
+    bool same4 = sounds (t.o[0]);
+    for (size_t k = 0; k < 4; ++k) same4 = same4 && same (t.in[2 * k], t.o[0]) && same (t.in[2 * k + 1], t.o[1]);
+    check (same4, "RT-34 the radio into KORUPT, DISSOLVE A, REFERENCE and FILTER: each hears the radio's output, sample for sample");
+}
+
+struct Switched { const char* name; int node, in, out; void (*set) (Controls&, int); };
+static const Switched kSwitched[] = {
+    { "KORUPT", kNodeKorupt, kKoruptAudioIn, kKoruptMixedOut, [] (Controls& c, int on) { c.korupt = on; } },
+    { "DISSOLVE A", kNodeDissolve, kDissolveAudioIn, kDissolveAudioOut, [] (Controls& c, int on) { c.dissolveA = on; } },
+    { "DISSOLVE B", kNodeDissolveB, kDissolveBAudioIn, kDissolveBAudioOut, [] (Controls& c, int on) { c.dissolveB = on; } },
+    { "FILTER", kNodeFilter, kFilterAudioIn, kFilterAudioOut, [] (Controls& c, int on) { c.spaceOn[0] = on; } },
+    { "DELAY", kNodeDelay, kDelayAudioIn, kDelayAudioOut, [] (Controls& c, int on) { c.spaceOn[1] = on; } },
+    { "REVERB", kNodeReverb, kReverbAudioIn, kReverbAudioOut, [] (Controls& c, int on) { c.spaceOn[2] = on; } },
+    { "REFERENCE", kNodeReference, kReferenceAudioIn, kReferenceAudioOut, [] (Controls& c, int on) { c.reference = on; } } };
+
+static void bypasses()
+{
+    std::printf ("RT-35 bypass and switching (D3, D5): bypassed, the main output is the input in stereo, the generated outputs nothing, the DSP not running (A51)\n");
+    for (const double fs : kRates)
+    {
+        const size_t n = (size_t) (0.5 * fs);
+        const auto sg = signals3 (n);
+        for (const auto& m : kSwitched)
+        {
+            Rig s;
+            s.radioL = sg.rl; s.radioR = sg.rr; s.local = sg.loc;
+            s.g = wired ({ { kRadioAudioOut, m.in }, { m.out, kMixerIn1 }, { kMixerMixOut, kMasterAudioIn } });
+            s.set = [&m] (Controls& c) { allOn (c); m.set (c, 0); };
+            s.outs = { m.out }; s.ins = { m.in }; s.nodes = { m.node };
+            if (m.node == kNodeKorupt) for (const int o : { kKoruptSquareOut, kKoruptOscillatorOut, kKoruptSubharmonicOut, kKoruptLockOut, kKoruptTrackingOut, kKoruptGlitchOut }) s.outs.push_back (o);
+            const auto t = take (s, fs);
+            bool generated = true;
+            for (size_t k = 2; k < t.o.size(); ++k) generated = generated && zeros (t.o[k]);
+            check (same (t.o[0], t.in[0]) && same (t.o[1], t.in[1]) && ! same (t.in[0], t.in[1]) && sounds (t.o[0]) && generated && ! ranAny (t.ran[0]),
+                   std::string ("RT-35 ") + m.name + " bypassed, the radio (left != right) into it: its output is its input on both sides, sample for sample, its DSP never running"
+                   + (m.node == kNodeKorupt ? "; SQUARE, OSC, SUB, LOCK, TRACKING and GLITCH exact zeros" : "") + atRate (fs)
+                   + " (" + std::to_string (differ (t.o[0], t.in[0]) + differ (t.o[1], t.in[1])) + " samples differ)");
+        }
+    }
+    const double fs = 48000.0;
+    const size_t n = (size_t) (2.0 * fs), on = (size_t) (0.5 * fs), off = (size_t) (1.5 * fs);
+    Buf sine1k (n);
+    for (size_t i = 0; i < n; ++i) sine1k[i] = 0.5f * (float) std::sin (2.0 * 3.141592653589793 * 1000.0 * (double) i / fs);
+    for (const auto& m : kSwitched)
+    {
+        Rig s;
+        s.radioL = sine1k; s.radioR = sine1k; s.local = Buf (n, 0.0f);
+        s.g = wired ({ { kRadioAudioOut, m.in }, { m.out, kMixerIn1 }, { kMixerMixOut, kMasterAudioIn } });
+        s.set = [&m] (Controls& c) { allOn (c); m.set (c, 0); };
+        s.at = [&m, on, off] (size_t i, Controls& c, Engine&) { if (i == on) m.set (c, 1); if (i == off) m.set (c, 0); };
+        const auto t = take (s, fs);
+        std::string a, b;
+        const bool ok = switchClean (t.l, on, fs, a) && switchClean (t.l, off, fs, b);
+        check (ok, std::string ("RT-35 ") + m.name + " switched on and off, 1 kHz at 0.5: RT-08's bounds (on: " + a + "; off: " + b + ")");
+    }
+}
+
+static void loopsRefused()
+{
+    std::printf ("RT-36 feedback over the new graph: every two- and three-module loop refused, but through LOOP IN (A51)\n");
+    struct M { int node, in, out; };
+    std::vector<M> mods;
+    for (int node = 0; node < kNumNodes; ++node)
+    {
+        int in = -1, out = -1;
+        for (int p = 0; p < kNumPorts; ++p)
+            if (ports[p].node == node && ports[p].type == PortType::Audio)
+            {
+                if (ports[p].direction == PortDirection::Input) { if (in < 0) in = p; }
+                else if (out < 0) out = p;
+            }
+        if (in >= 0 && out >= 0) mods.push_back ({ node, in, out });
+    }
+    bool covers = true;
+    for (const int need : { (int) kNodeDissolveB, (int) kNodeReference, (int) kNodeVoiceWet, (int) kNodeVoice })
+        covers = covers && std::any_of (mods.begin(), mods.end(), [need] (const M& m) { return m.node == need; });
+    int pairs = 0, triples = 0, wrong = 0;
+    std::string first;
+    auto judge = [&] (bool ok, ConnectError e, bool viaLoop, const std::string& what) {
+        if (ok && e == (viaLoop ? ConnectError::None : ConnectError::Cycle)) return;
+        if (wrong++ == 0) first = "; first: " + what;
+    };
+    for (const auto& a : mods)
+        for (const auto& b : mods)
+        {
+            if (b.node == a.node) continue;
+            Graph g;
+            const bool ok = g.connect (a.out, b.in) == ConnectError::None;
+            const bool via = a.in == kLoopAudioIn || b.in == kLoopAudioIn;
+            ++pairs;
+            judge (ok, g.check (b.out, a.in), via, std::string (ports[a.out].id) + " -> " + ports[b.in].id + " -> back");
+            for (const auto& c : mods)
+            {
+                if (c.node == a.node || c.node == b.node) continue;
+                Graph h = g;
+                const bool ok3 = ok && h.connect (b.out, c.in) == ConnectError::None;
+                ++triples;
+                judge (ok3, h.check (c.out, a.in), via || c.in == kLoopAudioIn, std::string (ports[a.out].id) + " -> " + ports[b.in].id + " -> " + ports[c.in].id + " -> back");
+            }
+        }
+    check (covers && pairs > 0 && wrong == 0, "RT-36 over " + std::to_string (mods.size()) + " modules, DISSOLVE B, REFERENCE, VOICE WET and VOICE BLEND among them: "
+           + std::to_string (pairs) + " two-module and " + std::to_string (triples) + " three-module loops, each refused unless through LOOP IN (" + std::to_string (wrong) + " not" + first + ")");
+}
+
+static void loopThroughDissolveB()
+{
+    std::printf ("RT-36 a LOOP loop through DISSOLVE B and VOICE BLEND: block independence from 32 to 4096 samples, then RT-07's development criteria (A51)\n");
+    const double fs = 48000.0;
+    const size_t every = 73728, n = 8 * every;      // presses every 1.536 s, at multiples of 4096 samples
+    Buf radio (n, 0.0f), local (n, 0.0f);
+    TestSource a;
+    a.prepare (fs * 0.73);
+    for (size_t i = 0; i < n / 2; ++i) radio[i] = 1.6f * a.next();
+    auto render = [&] (size_t block) {
+        Engine e;
+        e.prepare (fs);
+        Controls c;
+        for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+        c.plan = RoutingPlan::fromGraph (rt36Loop (true));
+        c.dissolveB = 1;
+        Buf out (4 * n);
+        size_t s = 0;
+        e.eachSample = [&] (const Engine& en) { out[4 * s] = en.output (kLoopAudioOut, 0); out[4 * s + 1] = en.output (kLoopAudioOut, 1); ++s; };
+        Buf l (block), r (block);
+        for (size_t i = 0; i < n; i += block)
+        {
+            if (i % every == 0 && i > 0) ++c.la[kLoopCapture];
+            const size_t m = std::min (block, n - i);
+            const size_t at = s;
+            e.process (&radio[i], &radio[i], &local[i], l.data(), r.data(), (int) m, c);
+            for (size_t j = 0; j < m; ++j) { out[4 * (at + j) + 2] = l[j]; out[4 * (at + j) + 3] = r[j]; }
+        }
+        return out;
+    };
+    const auto small = render (32), large = render (4096);
+    check (small == large && sounds (small), "RT-36 the loop's playback and the master the same, sample for sample, in blocks of 32 and of 4096 ("
+           + std::to_string (differ (small, large)) + " values differ)");
+    regeneration ({ "RT-36: a LOOP loop through DISSOLVE B and VOICE BLEND, the fixture at 1.6", 0.73, 1.6f, false, -1.0f, 1.0f, 0.0f, 2 });
+}
+
+static void twoDissolves()
+{
+    std::printf ("RT-37 DISSOLVE A and B: independent state, and the panel's macro mappings (A51)\n");
+    const double fs = 48000.0;
+    const size_t n = (size_t) (2.0 * fs), at = (size_t) (0.5 * fs);
+    const auto sg = signals3 (n);
+    auto render = [&] (bool withA, bool withB, std::function<void (size_t, Controls&, Engine&)> when, std::function<void (Controls&)> set, bool strike = false) {
+        Rig s;
+        s.radioL = sg.rl; s.radioR = sg.rr; s.local = sg.loc;
+        s.g = wired ({ { kMixerMixOut, kMasterAudioIn } });
+        if (withA) { s.g.connect (kRadioAudioOut, kDissolveAudioIn); s.g.connect (kDissolveAudioOut, kMixerIn1); }
+        if (withB) { s.g.connect (kLocalAudioOut, kDissolveBAudioIn); s.g.connect (kDissolveBAudioOut, kMixerIn2); }
+        if (strike) s.g.connect (kRadioActivityOut, kResExciteIn);
+        s.set = [set] (Controls& c) { c.dissolveA = 1; c.dissolveB = 1; if (set) set (c); };
+        s.at = std::move (when);
+        s.outs = { kDissolveAudioOut, kDissolveBAudioOut };
+        return take (s, fs);
+    };
+    const auto both = render (true, true, nullptr, nullptr), aAlone = render (true, false, nullptr, nullptr), bAlone = render (false, true, nullptr, nullptr);
+    check (sounds (aAlone.o[0]) && same (both.o[0], aAlone.o[0]) && same (both.o[1], aAlone.o[1]), "RT-37 A on the radio: its output the same, sample for sample, with B on LOCAL or uncabled");
+    check (sounds (bAlone.o[2]) && same (both.o[2], bAlone.o[2]) && same (both.o[3], bAlone.o[3]), "RT-37 B on LOCAL: its output the same, sample for sample, with A on the radio or uncabled");
+    const auto bOff = render (true, true, [at] (size_t i, Controls& c, Engine&) { if (i == at) c.dissolveB = 0; }, nullptr);
+    const auto aOff = render (true, true, [at] (size_t i, Controls& c, Engine&) { if (i == at) c.dissolveA = 0; }, nullptr);
+    check (same (bOff.o[0], aAlone.o[0]) && same (bOff.o[1], aAlone.o[1]), "RT-37 B bypassed at 0.5 s, its state cleared: A's samples unchanged");
+    check (same (aOff.o[2], bAlone.o[2]) && same (aOff.o[3], bAlone.o[3]), "RT-37 A bypassed at 0.5 s, its state cleared: B's samples unchanged");
+    const auto bStrike = render (false, true, nullptr, nullptr, true), aStrike = render (true, false, nullptr, nullptr, true);
+    check (same (bStrike.o[2], bAlone.o[2]) && same (bStrike.o[3], bAlone.o[3]) && ! same (aStrike.o[0], aAlone.o[0]),
+           "RT-37 B's drive is 1: a STRIKE cable (the radio's HITS) changes A's samples, whose drive follows the excitation, and not B's");
+    const auto bFlat = render (false, true, nullptr, [] (Controls& c) { c.staging = 0; }), aFlat = render (true, false, nullptr, [] (Controls& c) { c.staging = 0; });
+    check (! same (bFlat.o[2], bAlone.o[2]) && same (aFlat.o[0], aAlone.o[0]) && same (aFlat.o[1], aAlone.o[1]), "RT-37 B's knee follows the staging setting, A's does not");
+}
+
+static void alignment()
+{
+    std::printf ("RT-38 alignment (RD9, extended): RINGS, VOICE WET and VOICE BLEND align; their inputs and the mixer's wait the resonator's latency once (A51)\n");
+    for (const double fs : kRates)
+    {
+        const size_t n = (size_t) (0.25 * fs), i0 = 1000;
+        Buf impulse (n, 0.0f), zero (n, 0.0f);
+        impulse[i0] = 1.0f;
+        int late = 0;
+        auto first = [&] (const Graph& g, const std::function<void (Controls&)>& set) {
+            Rig s;
+            s.radioL = zero; s.radioR = zero; s.local = impulse; s.g = g; s.set = set;
+            const auto t = take (s, fs);
+            late = t.late;
+            for (size_t i = 0; i < n; ++i) if (t.l[i] != 0.0f || t.r[i] != 0.0f) return (long) i - (long) i0;
+            return -1L;
+        };
+        const Cable master { kMixerMixOut, kMasterAudioIn };
+        const long rings = first (wired ({ { kLocalAudioOut, kRingsAudioIn }, { kRingsAudioOut, kMixerIn2 }, master }), nullptr);
+        check (late > 0 && rings >= late && rings < 2 * late, "RT-38 an impulse from LOCAL through the resonator into channel 2: first heard " + std::to_string (rings)
+               + " samples later, from the latency (" + std::to_string (late) + ") and before twice it" + atRate (fs));
+        struct Case { const char* name; Graph g; std::function<void (Controls&)> set; };
+        const Case cases[] = {
+            { "through DISSOLVE A at half (m 0.5) into VOICE WET's ENGINE (DISSOLVE instead)",
+              wired ({ { kLocalAudioOut, kDissolveAudioIn }, { kDissolveAudioOut, kVoiceWetEngineIn }, { kVoiceWetAudioOut, kMixerIn2 }, master }), [] (Controls& c) { c.dissolveA = 1; c.wetA = 0.5f; } },
+            { "through REFERENCE alone into VOICE WET's REFERENCE, MODE at REFERENCE",
+              wired ({ { kLocalAudioOut, kReferenceAudioIn }, { kReferenceAudioOut, kVoiceWetReferenceIn }, { kVoiceWetAudioOut, kMixerIn2 }, master }), [] (Controls& c) { c.mode = Mode::Reference; } },
+            { "into VOICE WET's ENGINE, no resonator", wired ({ { kLocalAudioOut, kVoiceWetEngineIn }, { kVoiceWetAudioOut, kMixerIn2 }, master }), nullptr },
+            { "into VOICE WET, then VOICE BLEND's WET", wired ({ { kLocalAudioOut, kVoiceWetEngineIn }, { kVoiceWetAudioOut, kVoiceBlendWetIn }, { kResAudioOut, kMixerIn2 }, master }), nullptr },
+            { "into VOICE BLEND's DRY", wired ({ { kLocalAudioOut, kResAudioIn }, { kResAudioOut, kMixerIn2 }, master }), nullptr },
+            { "straight into channel 2", wired ({ { kLocalAudioOut, kMixerIn2 }, master }), nullptr } };
+        for (const auto& k : cases)
+        {
+            const long d = first (k.g, k.set);
+            check (d == late, std::string ("RT-38 an impulse from LOCAL ") + k.name + ": first heard " + std::to_string (d) + " samples later, exactly the latency ("
+                   + std::to_string (late) + ")" + atRate (fs));
+        }
+    }
+}
+
+static void index32()
+{
+    std::printf ("RT-26 its end-to-end proof, due with Stage 2 (A48): an input at index 32 (A51)\n");
+    check (kVoiceBlendWetIn - kFirstInput == 32 && kNumInputs == 33, "VOICE BLEND's WET is the input at index 32, the last of 33");
+    Graph g;
+    const bool accepted = g.connect (kLocalAudioOut, kVoiceBlendWetIn) == ConnectError::None;
+    g.connect (kResAudioOut, kMixerIn1);
+    g.connect (kMixerMixOut, kMasterAudioIn);
+    const auto plan = RoutingPlan::fromGraph (g);
+    const auto sg = signals3 (48000);
+    Rig s;
+    s.radioL = sg.rl; s.radioR = sg.rr; s.local = sg.loc; s.g = g;
+    s.outs = { kLocalAudioOut }; s.ins = { kVoiceBlendWetIn };
+    const auto t = take (s);
+    check (accepted && plan.valid() && plan.source[32][0] == kLocalAudioOut && plan.source[32][1] == -1 && sounds (t.in[0]) && same (t.in[0], t.o[0]) && same (t.in[1], t.o[1]) && sounds (t.l),
+           "RT-26 LOCAL into it: accepted, in the plan, heard exactly as LOCAL's output, and at the master");
+}
+
+/** The patches RT-39 and RT-40 run over: Clear, New, "WILDBAND" and its switches, the demo patches migrated */
+struct Stage2Case { std::string name; PatchState s; int korupt = 0; std::array<float, kNumMixerParams> mx = mixerDefaults(); bool loop = false; };
+static std::vector<Stage2Case> stage2Cases()
+{
+    std::vector<Stage2Case> v;
+    v.push_back ({ "Clear", PatchState {} });
+    v.push_back ({ "New", newPatch() });
+    v.push_back ({ "WILDBAND", wildbandPatch() });
+    v.push_back ({ "WILDBAND, KORUPT on, ROOM on", legacyInstrument (Controls::kPlayedDissolve, 1), 1 });
+    v.push_back ({ "WILDBAND, LOOP capturing then playing", wildbandPatch(), 0, mixerDefaults(), true });
+    const char* const places[] = { "DISSOLVE nowhere", "DISSOLVE instead", "DISSOLVE before", "DISSOLVE after" };
+    for (int p = 0; p < 4; ++p) v.push_back ({ std::string ("WILDBAND, ") + places[p], legacyInstrument (p, 0) });
+    for (int n = 1; n <= kNumDemoPatches; ++n)
+    {
+        const auto d = loadDemoPatch (fixtures(), n);
+        check (d.ok, d.name + " loads");
+        v.push_back ({ d.name + ", migrated", migrate (d.legacy), d.korupt, d.mx, true });
+    }
+    return v;
+}
+
+static void ordersStage2()
+{
+    std::printf ("RT-39 order independence over the new graph (RT-25): 12 orders each, consistent with every declared edge (A51)\n");
+    auto cases = stage2Cases();
+    for (const auto& p : kProcs) { Stage2Case k { std::string ("RT-33's ") + p.name + " with every other module" }; k.s.graph = withOthers (p); cases.push_back (k); }
+    {
+        Stage2Case k { "RT-34's four cables into KORUPT IN" };
+        k.s.graph = wired ({ { kRadioAudioOut, kLoopAudioIn }, { kRadioAudioOut, kKoruptAudioIn }, { kLocalAudioOut, kKoruptAudioIn }, { kRoomAudioOut, kKoruptAudioIn },
+                             { kLoopAudioOut, kKoruptAudioIn }, { kKoruptMixedOut, kMixerIn1 }, { kMixerMixOut, kMasterAudioIn } });
+        k.korupt = 1; k.loop = true;
+        cases.push_back (k);
+        Stage2Case a { "RT-37's two DISSOLVEs" };
+        a.s.graph = wired ({ { kRadioAudioOut, kDissolveAudioIn }, { kDissolveAudioOut, kMixerIn1 }, { kLocalAudioOut, kDissolveBAudioIn }, { kDissolveBAudioOut, kMixerIn2 }, { kMixerMixOut, kMasterAudioIn } });
+        a.s.dissolveA = 1; a.s.dissolveB = 1;
+        cases.push_back (a);
+        Stage2Case w { "RT-26's input at index 32" };
+        w.s.graph = wired ({ { kLocalAudioOut, kVoiceBlendWetIn }, { kResAudioOut, kMixerIn1 }, { kMixerMixOut, kMasterAudioIn } });
+        cases.push_back (w);
+        Stage2Case f { "RT-36's LOOP loop through DISSOLVE B and VOICE BLEND" };
+        f.s.graph = rt36Loop (true); f.s.dissolveB = 1; f.loop = true;
+        cases.push_back (f);
+    }
+    for (const auto& k : cases)
+        ordersHold ("RT-39 " + k.name, k.s.graph, [&k] (Controls& c) { apply (k.s, c); c.korupt = k.korupt; c.mx = k.mx; }, k.loop);
+}
+
+static void panicStage2()
+{
+    std::printf ("RT-40 PANIC over the new graph (RT-12's criteria): exact silence at the master and every audio output from 25 ms (A51)\n");
+    const double fs = 48000.0;
+    const size_t at = (size_t) (0.5 * fs), n = at + (size_t) (0.5 * fs), quiet = at + (size_t) std::lround (0.025 * fs);
+    auto cases = stage2Cases();
+    { Stage2Case f { "RT-36's LOOP loop" }; f.s.graph = rt36Loop (true); f.s.dissolveB = 1; f.loop = true; cases.push_back (f); }
+    const size_t plain = cases.size();
+    cases.push_back ({ "WILDBAND, KORUPT switched off 5 ms before (mid-bypass)", wildbandPatch(), 1 });
+    cases.push_back ({ "WILDBAND, the New patch's cables 2 ms before (mid-change)", wildbandPatch() });
+    const auto sg = signals3 (n);
+    for (size_t q = 0; q < cases.size(); ++q)
+    {
+        const auto& k = cases[q];
+        Rig s;
+        s.radioL = sg.rl; s.radioR = sg.rr; s.local = sg.loc;
+        for (size_t i = at; i < n; ++i) s.radioL[i] = s.radioR[i] = s.local[i] = 0.0f;
+        s.g = k.s.graph;
+        s.set = [&k] (Controls& c) { apply (k.s, c); c.korupt = k.korupt; c.mx = k.mx; };
+        const int mid = q < plain ? 0 : (int) (q - plain) + 1;
+        s.at = [&k, mid, at, fs] (size_t i, Controls& c, Engine& e) {
+            if (k.loop && (i == (size_t) (0.1 * fs) || i == (size_t) (0.3 * fs))) ++c.la[kLoopCapture];
+            if (mid == 1 && i == at - (size_t) (0.005 * fs)) c.korupt = 0;
+            if (mid == 2 && i == at - (size_t) (0.002 * fs)) c.plan = RoutingPlan::fromGraph (newPatch().graph);
+            if (i == at) e.panic();
+        };
+        s.outs = audioOutputs();
+        const auto t = take (s, fs);
+        std::string loud;
+        for (size_t o = 0; o < s.outs.size(); ++o) if (! zeros (t.o[2 * o], quiet) || ! zeros (t.o[2 * o + 1], quiet)) loud += std::string (" ") + ports[s.outs[o]].id;
+        const bool before = k.name == "Clear" || sounds (Buf (t.l.begin(), t.l.begin() + (std::ptrdiff_t) at));
+        check (before && zeros (t.l, quiet) && zeros (t.r, quiet) && loud.empty(), "RT-40 " + k.name + ": " + (k.name == "Clear" ? "" : "sound before; ")
+               + "exact silence at the master and every audio output from 25 ms after PANIC" + (loud.empty() ? "" : " (not:" + loud + ")"));
+    }
+}
+
+static void stage2()      // A51 (section 16)
+{
+    index32();
+    noHiddenPaths();
+    clearAll();
+    newPatchSounds();
+    independentModules();
+    fanInOut();
+    bypasses();
+    loopsRefused();
+    loopThroughDissolveB();
+    twoDissolves();
+    alignment();
+    ordersStage2();
+    panicStage2();
+}
+
 int main (int argc, char** argv)
 {
     const bool print = argc > 1 && std::string (argv[1]) == "--print-digests";
@@ -3300,6 +3880,7 @@ int main (int argc, char** argv)
     std::printf ("P2's routing, docs/p2/ROUTING.md\n");
     if (argc > 1 && std::string (argv[1]) == "--a45") { masterIn(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // MASTER IN (A45) alone (development)
     if (argc > 1 && std::string (argv[1]) == "--a48") { stage1(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // Option 2's Stage 1 (A48) alone (development)
+    if (argc > 1 && std::string (argv[1]) == "--a51") { stage2(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // Stage 2 (A51) alone (development)
     if (argc > 1 && std::string (argv[1]) == "--a42") { audition3(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // the owner's audition of 4c68d34 alone (development)
     oracle (print);
     if (print) return 0;
@@ -3315,6 +3896,7 @@ int main (int argc, char** argv)
     audition3();      // A42 (section 12)
     masterIn();       // A45 (section 13)
     stage1();         // A48 (section 15)
+    stage2();         // A51 (section 16)
     latency();
     draining();
     panicPatches();
