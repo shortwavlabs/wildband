@@ -888,3 +888,5 @@ The first run's failures stay recorded. The corrected checks run again in the sa
 
 **Added after the second run (A55, registered before the change).** On afab9ee, 27 of the 28 failures are gone; UI-05 still fails ([A55-window.txt](evidence/A55-window.txt) §2 and §3). Every part of its line holds except one. Read as played, the first instance's cable into the resonator's IN is KORUPT's MIXED: its voice chain migrated (RADIO > LOOP > KORUPT > the resonator), where the older form had RADIO AUDIO into IN with the IN VOICE normals hidden. The line's property, the first instance untouched by the second, stands. **Disposition:** the first instance's patch played after the second instance acted equals the patch it played before, the whole patch rather than its one cable into IN.
 
+**Result (A55):** on 7935820 every window check passes, from a clean tree, in one run: EditorCheck 31/0, DepthCheck 33/0, SettingsCheck 118/0 and RT-41 with p2-routing-3's standalone 3/0 ([A55-window.txt](evidence/A55-window.txt) §4). The first run's 28 failures and the second's one stay recorded (§1 to §3).
+
