@@ -344,7 +344,8 @@ int main (int argc, char** argv)
                     if (i != kLevel) check (std::abs (m.instrument.params[(size_t) i].load() - (float) (i + 1) / 11.0f) < 1.0e-4f, who + paramNames[i] + " " + juce::String (m.instrument.params[(size_t) i].load(), 4));
                 check (m.instrument.ccMap[21].load() == kFeedback && m.instrument.ccMap[22].load() == kDrift && m.instrument.ccMap[23].load() == kShape, who + "CC 21, 22, 23 on FEEDBACK, DRIFT, SHAPE");
                 check (m.instrument.ccMap[30].load() == Instrument::kActionNext && m.instrument.noteMap[40].load() == Instrument::kActionPreset + 2, who + "CC 30 is NEXT, note 40 is preset 3");
-                check (m.patch.graph.size() == 7, who + juce::String (m.patch.graph.size()) + " cables");
+                {   const auto h = m.heldNow();      // restated under A52's RT-10 (B), A55: the older form held keeps its 7 cables; the field shows their migration
+                    check (! h.isExplicit && h.legacy.cables.size() == 7 && m.patch.graph == playedOf (h).graph, who + "the older form's " + juce::String (h.legacy.cables.size()) + " cables, the field showing their migration (" + juce::String (m.patch.graph.size()) + " cables)"); }
                 juce::String depths;
                 for (int in = kFirstInput; in < kResInputsEnd; ++in) if (ports[in].type == PortType::CV) depths << juce::roundToInt (100.0f * m.patch.graph.depthInto (in)) << " ";
                 check (depths.trim() == "75 50 25 -50 0 -100", who + "depths (PITCH, SHAPE, TONE, STRIKE, DRIFT, FEEDBACK) " + depths.trim());
@@ -497,7 +498,7 @@ int main (int argc, char** argv)
             auto x = juce::XmlDocument::parse (text);
             removed = 0;
             if (x == nullptr) return juce::String();
-            juce::StringArray added { "loop.voice", "korupt.voice" };      // korupt.voice: A42, S1
+            juce::StringArray added { "loop.voice", "korupt.voice", "explicitPatch" };      // korupt.voice: A42, S1; explicitPatch: A51, never written by p1-loop (A55)
             for (int i = 0; i < kNumMixerParams; ++i) { added.add (juce::String ("param") + mixerParamIds[i]); added.add (juce::String ("cc") + mixerParamIds[i]); }
             for (auto* v = x->getFirstChildElement(); v != nullptr;)
             {
@@ -525,7 +526,7 @@ int main (int argc, char** argv)
         int removed = 0, again = 0;
         const auto old = strip (full, removed);
         path.replaceWithText (old);
-        bool opens = removed == 2 + 2 * kNumMixerParams, same = false;
+        bool opens = removed == 3 + 2 * kNumMixerParams, same = false;
         juce::String seen;
         float peak = 0;
         bool finite = true;
@@ -541,7 +542,7 @@ int main (int argc, char** argv)
                  << (juce::String (savePatch (m.patch.graph, true)) == patched ? ", the patch as saved" : ", another patch")
                  << (patched == juce::String (savePatch (legacyDefault(), true)) ? " (the default patch)" : " (not the default patch)");
             const auto resaved = save (m);
-            same = strip (resaved, again) == old && again == 2 + 2 * kNumMixerParams;
+            same = strip (resaved, again) == old && again == 3 + 2 * kNumMixerParams;
             auto rx = juce::XmlDocument::parse (resaved);
             for (auto* v = rx != nullptr ? rx->getFirstChildElement() : nullptr; v != nullptr; v = v->getNextElement())
             {
@@ -565,8 +566,8 @@ int main (int argc, char** argv)
             }
         }
         path.deleteFile();
-        check (opens, "RT-10 a settings file in p1-loop's form (" + juce::String (removed) + " keys fewer: LOOP's and KORUPT's IN VOICE and the mixer's): the mixer at its defaults, LOOP and KORUPT in the voice, TONE 0.8 and the patch as saved (" + seen + ")");
-        check (same, "RT-10 saved again: the same file, plus both IN VOICE on and the mixer's twelve at their defaults, unmapped");
+        check (opens, "RT-10 a settings file in p1-loop's form (" + juce::String (removed) + " keys fewer: LOOP's and KORUPT's IN VOICE, the mixer's and explicitPatch): the mixer at its defaults, LOOP and KORUPT in the voice, TONE 0.8 and the patch as saved (" + seen + ")");
+        check (same, "RT-10 saved again: the same file, plus both IN VOICE on, the mixer's twelve at their defaults, unmapped, and explicitPatch (written always, A52)");
         check (finite && peak > 1.0e-3f, "RT-10 and it plays 3 s, the test input in the radio's place: every sample finite, peak " + juce::String (peak, 4));
     }
     // R8: the choices every shell offers. What opens with nothing saved, with R7's file, with choices saved, with nonsense (docs/p1/RINGS-R8.md)
@@ -682,7 +683,7 @@ int main (int argc, char** argv)
                 m.room.on.onClick();
                 m.room.knobs[kTime].setValue (0.9, juce::sendNotificationSync);
                 m.instrument.ccMap[44] = (int8_t) (Instrument::kSpaceTarget + kSize);
-                check (m.settingsDirty && m.instrument.spaceOn.load() == 1 && juce::exactlyEqual (m.instrument.space[kTime].load(), 0.9f), "RM-16 ROOM's switch and knobs act on the instrument and mark the settings for saving");
+                check (m.settingsDirty && playedOf (m.heldNow()).spaceOn == std::array<int, 3> { 1, 1, 1 } && juce::exactlyEqual (m.instrument.space[kTime].load(), 0.9f), "RM-16 ROOM's switch and knobs act on the instrument and mark the settings for saving");
                 check (m.korupt.original.getButtonText() == "VINTAGE", "KV-1 (docs/p1/KORUPT.md, section 10) KORUPT's version switch reads VINTAGE (\"" + m.korupt.original.getButtonText() + "\")");
                 m.settingsDirty = false;      // KORUPT (KR-07 to KR-09): on, RATE, two choices, a controller on SQUARE, and VINTAGE (the original), which is never saved
                 m.korupt.on.setToggleState (true, juce::dontSendNotification);
@@ -755,7 +756,7 @@ int main (int argc, char** argv)
             }
             check (m.instrument.decay.load() == 1 && m.instrument.drift.load() == 1, round == 0 ? "the two selectors act on the instrument (DISSOLVE's place withdrawn, A53)" : "and are there again when it opens");
             if (round == 1)
-                check (m.instrument.spaceOn.load() == 1 && m.room.on.getToggleState() && juce::exactlyEqual (m.instrument.space[kTime].load(), 0.9f) && std::abs (m.room.knobs[kTime].getValue() - 0.9) < 1.0e-6
+                check (playedOf (m.heldNow()).spaceOn == std::array<int, 3> { 1, 1, 1 } && m.room.on.getToggleState() && juce::exactlyEqual (m.instrument.space[kTime].load(), 0.9f) && std::abs (m.room.knobs[kTime].getValue() - 0.9) < 1.0e-6
                        && m.instrument.ccMap[44].load() == Instrument::kSpaceTarget + kSize, "RM-16 and ROOM on, TIME at 0.9 and CC 44 on SIZE are there again, as its panel shows");
             if (round == 1)
                 check (m.instrument.koruptOn.load() == 1 && m.korupt.on.getToggleState() && juce::exactlyEqual (m.instrument.korupt[kKoruptRate].load(), 0.9f) && std::abs (m.korupt.knobs[kKoruptRate].getValue() - 0.9) < 1.0e-6
