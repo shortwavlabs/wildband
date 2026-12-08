@@ -76,3 +76,12 @@ commented exception in .gitignore; the rest of docs/p2/evidence/renders/ stays i
    are lost. What remains: each file's name, digest and size (a57-preserved/named/a51-digests.txt), which still match
    the oracle and A51's record (d7_measures.py verify: 90 files, 0 mismatches). A set rendered again would be a new
    artifact, recorded as such against those digests, never put in their place.
+
+9. Correction to 8 (same day). "The only pack ever made" is wrong, and "the originals are lost" says more than the
+   search showed. Two listening packs were made: a56-pack (A56-renders.txt §9) and a57-rd12-pack (A57-rd12.txt §5,
+   LI-01's renders, none of A51's). a56-pack's A sides 01 and 04 to 14 are 16-bit 48 kHz WAVs made from 8 of A51's 90
+   renders (rt01-2, rt01-5, rt01-6, rt01-10, dp-3, dp-4, dp-7, dp-8 at 48 kHz), with each WAV's sha256 in A56-renders.txt
+   §9; and a56-pack.zip was sent to the owner on 2026-12-08, so a copy may exist off this machine. Such a copy is derived
+   (16-bit) and covers 8 of 90: it is not the originals and cannot stand in for them. The Spotlight search has a control
+   (it finds a51-digests.txt and this file), so no indexed copy is on this disk; the Trash and any backup the owner holds
+   elsewhere are unknown from here. Status: the originals were not found.
