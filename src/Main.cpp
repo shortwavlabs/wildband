@@ -253,7 +253,7 @@ public:
                 default:                 return 0.0f;
             }
         };
-        patch.onChange = [this] { instrument.cables.publish (patch.legacy()); settingsDirty = true; };
+        patch.onChange = [this] { held = { patch.legacy() }; instrument.cables.publish (held); settingsDirty = true; };
         patch.onSelect = [this] { showDepthFor (patch.selected); };
 
         depth.setSliderStyle (juce::Slider::LinearHorizontal);
@@ -278,7 +278,7 @@ public:
         depthRoute.setJustificationType (juce::Justification::centredRight);
         patch.onMessage = [this] (const juce::String& m) { flash (m); };
         patch.instrument = &instrument;
-        patch.onChange();
+        instrument.cables.publish (held);      // as loaded: an explicit patch (RT-41) is not the patch bay's
 
         openMidiInputs();
         midiList = juce::MidiDeviceListConnection::make ([this] { openMidiInputs(); });
@@ -884,6 +884,16 @@ private:
             patch.graph = loadPatch (p.getValue ("cables").toStdString(), p.getValue ("cableDepths").toStdString());
             patch.normalsOff = legacyNormalsOff (p.getValue ("cables").toStdString());
         }
+        {   // RT-41 (docs/p2/ROUTING.md): the explicit patch, unless an older build changed the older form beside it. The patch
+            // bay shows an explicit patch as its silent older form until the patch field (Stage 2, step 2c)
+            const Legacy older { patch.graph, patch.normalsOff, instrument.dissolve.load(), instrument.spaceOn.load(), instrument.koruptVoice.load(), instrument.loopVoice.load() };
+            const auto explicitText = p.getValue ("explicitPatch").toStdString();
+            held = restorePatch (p.containsKey ("explicitPatch") ? &explicitText : nullptr, older);
+            if (! held.isExplicit) held.legacy = { held.legacy.cables, held.legacy.normalsOff };      // its four settings are the atomics, read above
+            const Legacy shown = olderOf (held);
+            patch.graph = shown.cables;
+            patch.normalsOff = shown.normalsOff;
+        }
         wanted = tuned = dial (instrument.params[kTune].load(), kNumStations).station;
         receiver.select (stations[(size_t) tuned].url);          // selected, not connected: RECEIVE is off at start-up whatever is saved (SR-02)
         urlEditor.setText (stations[(size_t) tuned].url, false);
@@ -895,6 +905,10 @@ private:
     {
         if (transient) return;                                        // a muted or measurement run leaves the owner's settings alone
         auto& p = *settings.getUserSettings();
+        HeldPatch now = held;      // RT-41: for an explicit patch, its older form and four settings are the silent ones
+        if (! now.isExplicit) now.legacy = { now.legacy.cables, now.legacy.normalsOff, instrument.dissolve.load(), instrument.spaceOn.load() == 1 ? 1 : 0,
+                                             instrument.koruptVoice.load() == 0 ? 0 : 1, instrument.loopVoice.load() == 0 ? 0 : 1 };
+        const Legacy older = olderOf (now);
         for (int i = 0; i < kNumStations; ++i) { p.setValue ("station" + juce::String (i) + "name", stations[(size_t) i].name); p.setValue ("station" + juce::String (i) + "url", stations[(size_t) i].url); }
         for (int i = 0; i < kNumParams; ++i)
         {
@@ -903,7 +917,7 @@ private:
             for (int n = 0; n < 128; ++n) if (instrument.ccMap[(size_t) n].load() == i) cc = n;
             p.setValue (juce::String ("cc") + paramNames[i], cc);
         }
-        p.setValue ("space", instrument.spaceOn.load() == 1 ? 1 : 0);
+        p.setValue ("space", older.space);
         for (int i = 0; i < kNumSpaceParams; ++i)
         {
             p.setValue (juce::String ("param") + spaceParamNames[i], (double) instrument.space[(size_t) i].load());
@@ -934,8 +948,8 @@ private:
             p.setValue (juce::String ("cc") + loopActionIds[a], cc);
             p.setValue (juce::String ("note") + loopActionIds[a], note);
         }
-        p.setValue ("loop.voice", instrument.loopVoice.load() == 0 ? 0 : 1);
-        p.setValue ("korupt.voice", instrument.koruptVoice.load() == 0 ? 0 : 1);
+        p.setValue ("loop.voice", older.loopVoice);
+        p.setValue ("korupt.voice", older.koruptVoice);
         for (int i = 0; i < kNumMixerParams; ++i)
         {
             p.setValue (juce::String ("param") + mixerParamIds[i], (double) instrument.mixer[(size_t) i].load());
@@ -954,11 +968,12 @@ private:
         p.setValue ("receiveCc", mapped.cc);
         p.setValue ("receiveNote", mapped.note);
         p.setValue ("model", instrument.model.load());
-        p.setValue ("dissolve", instrument.dissolve.load());
+        p.setValue ("dissolve", older.dissolve);
         p.setValue ("feedbackMode", instrument.decay.load());
         p.setValue ("driftMode", instrument.drift.load());
-        p.setValue ("cables", juce::String (saveLegacy (patch.graph, patch.normalsOff)));
-        p.setValue ("cableDepths", juce::String (saveLegacy (patch.graph, patch.normalsOff, true)));
+        p.setValue ("cables", juce::String (saveLegacy (older.cables, older.normalsOff)));
+        p.setValue ("cableDepths", juce::String (saveLegacy (older.cables, older.normalsOff, true)));
+        p.setValue ("explicitPatch", juce::String (saveExplicit (playedOf (now), older)));      // RT-41: exactly, which older builds never read
         if (auto xml = devices.createStateXml()) p.setValue ("audio", xml.get());
         p.saveIfNeeded();
         settingsDirty = false;
@@ -1060,13 +1075,13 @@ private:
             measureLoopPresses = 0;
             // RT-13: DP-8 (tests/fixtures/patches/DP-8.patch: the radio into KORUPT, DISSOLVE, ROOM and LOOP, each into the
             // mixer, channel 1 on), or the patch as set
-            Legacy g = patch.legacy();
+            HeldPatch g = held;
             if (step.dp8)
             {
-                g = { legacyDefault() };
+                g = { Legacy { legacyDefault() } };
                 const Graph cables = loadPatch ("radio.audio_out|korupt.audio_in;radio.audio_out|dissolve.audio_in;radio.audio_out|space.filter_in;radio.audio_out|loop.audio_in;"
                                                 "korupt.mixed_out|mixer.in_2;dissolve.audio_out|mixer.in_3;loop.audio_out|mixer.in_4;space.reverb_out|mixer.in_4");
-                for (int i = 0; i < cables.size(); ++i) g.cables.connect (cables[i].from, cables[i].to);
+                for (int i = 0; i < cables.size(); ++i) g.legacy.cables.connect (cables[i].from, cables[i].to);
             }
             instrument.cables.publish (g);
             for (int i = 0; i < kNumMixerParams; ++i) instrument.mixer[(size_t) i] = mixerParamDefaults[i];
@@ -1102,6 +1117,7 @@ private:
     RoomPanel room;
     MixerPanel mixer;
     PatchBay patch;
+    HeldPatch held { Legacy { legacyDefault() } };      // the message thread's (Migrate.h): an older form's four settings are the instrument's atomics
 
     std::array<Station, kNumStations> stations;
     int wanted = 0, tuned = 0, midiInputs = 0;

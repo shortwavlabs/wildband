@@ -127,19 +127,47 @@ public:
     /** The station the receiver holds a connection to, or -1 (RECEIVE off, or the host not playing). */
     int tunedStation() const { const juce::ScopedLock sl (receiverLock); return connected ? tuned : -1; }
     juce::AudioParameterFloat& parameter (int i) { return *hostParams[(size_t) i]; }
-    /** The patch the engine plays: a copy of its cables. Until the patch field (Stage 2, step 2c) the patch also holds its old
-        normals' gestures (Migrate.h, Legacy), which the engine reads with the settings as the explicit patch they mean. */
-    Graph patch() const { const juce::ScopedLock sl (patchLock); return held.cables; }
-    Legacy legacyPatch() const { const juce::ScopedLock sl (patchLock); return held; }
-    bool normalConnected (int input) const { return legacyPatch().normalConnected (input); }
-    /** The editor's patch bay: the engine plays `p` from its next block, and the host is told there is something to save. */
-    void setPatch (const Legacy& p)
+    /** What the shell holds (Migrate.h, HeldPatch): a patch in its older form, with DISSOLVE's place, ROOM's switch and the
+        two IN VOICE switches as they are now, or an explicit patch (Clear, New) */
+    HeldPatch heldPatch() const
     {
-        applyPatch (p);
-        updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true));
+        const juce::ScopedLock sl (patchLock);
+        HeldPatch h = held;
+        if (! h.isExplicit)
+        {
+            h.legacy.dissolve = instrument.dissolve.load();
+            h.legacy.space = instrument.spaceOn.load() == 1 ? 1 : 0;
+            h.legacy.koruptVoice = instrument.koruptVoice.load() == 0 ? 0 : 1;
+            h.legacy.loopVoice = instrument.loopVoice.load() == 0 ? 0 : 1;
+        }
+        return h;
     }
+    /** The patch bay's view until the patch field (Stage 2, step 2c): the older form's cables and its old normals' gestures.
+        An explicit patch shows as its silent older form, which the patch bay can show */
+    Graph patch() const { return legacyPatch().cables; }
+    Legacy legacyPatch() const { return olderOf (heldPatch()); }
+    bool normalConnected (int input) const { return legacyPatch().normalConnected (input); }
+    /** The editor's patch bay: its cables and gestures, the four settings left as they are. The engine plays it from its next
+        block, and the host is told there is something to save. */
+    void setPatch (const Legacy& p) { setPatch (HeldPatch { { p.cables, p.normalsOff } }, false); }
     /** A graph alone: every old normal connected, as a graph meant before Stage 2 (the tools' setups) */
     void setPatch (const Graph& g) { setPatch (Legacy { g }); }
+    /** A patch loaded whole (a configuration, a demo patch), an older form's four settings with it. Loading authorizes
+        nothing: RECEIVE and MIC keep their own gestures (EXPLICIT-PATCHING.md, section 9.2; RT-30) */
+    void setPatch (const HeldPatch& h, bool withSettings = true)
+    {
+        if (withSettings && ! h.isExplicit)
+        {
+            instrument.dissolve = h.legacy.dissolve;
+            instrument.spaceOn = h.legacy.space == 1 ? 1 : 0;
+            instrument.koruptVoice = h.legacy.koruptVoice == 0 ? 0 : 1;
+            instrument.loopVoice = h.legacy.loopVoice == 0 ? 0 : 1;
+        }
+        applyPatch (h);
+        updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true));
+    }
+    /** Clear, New or "WILDBAND" (EXPLICIT-PATCHING.md, section 4). The patch field's commands (step 2c) */
+    void load (Factory f) { setPatch (factoryPatch (f)); }
     /** These change whenever the patch, or the MIDI map, is replaced by an edit or a restore: the editor follows them. */
     int patchVersion() const noexcept { return patchEdits.load(); }
     int midiMapVersion() const noexcept { return mapEdits.load(); }
@@ -255,14 +283,16 @@ public:
     void getStateInformation (juce::MemoryBlock& destination) override
     {
         juce::XmlElement xml ("WILDBAND");
+        const HeldPatch now = heldPatch();       // RT-41: for an explicit patch, its older form and four settings are the silent ones
+        const Legacy older = olderOf (now);
         xml.setAttribute ("version", 3);       // 2: with the model. 3: with the three choices below. An older build ignores what it does not know
         xml.setAttribute ("model", hostModel->getIndex());
-        xml.setAttribute ("dissolvePlace", instrument.dissolve.load());
+        xml.setAttribute ("dissolvePlace", older.dissolve);
         xml.setAttribute ("feedbackMode", instrument.decay.load());
         xml.setAttribute ("driftMode", instrument.drift.load());
         for (int i = 0; i < kNumParams; ++i) xml.setAttribute (juce::String (paramNames[i]).toLowerCase(), (double) hostParams[(size_t) i]->get());
         // ROOM (RM-16): optional attributes of version 3, which an older build ignores
-        xml.setAttribute ("space", instrument.spaceOn.load() == 1 ? 1 : 0);
+        xml.setAttribute ("space", older.space);
         for (int i = 0; i < kNumSpaceParams; ++i) xml.setAttribute (spaceParamIds[i], (double) hostSpace[(size_t) i]->get());
         // KORUPT (KR-07): optional attributes of version 3, which an older build ignores. Its original version is never saved (KR-08)
         xml.setAttribute ("korupt", instrument.koruptOn.load() == 1 ? 1 : 0);
@@ -271,14 +301,16 @@ public:
         // LOOP (LI-06): its five, optional attributes of version 3. What it captured, its splices and its state are never saved (LP-13)
         for (int i = 0; i < kNumLoopParams; ++i) xml.setAttribute (loopParamIds[i], (double) hostLoop[(size_t) i]->get());
         // P2 (docs/p2/ROUTING.md, section 3): LOOP's IN VOICE and the mixer's twelve, optional attributes, which an older build ignores
-        xml.setAttribute ("loop.voice", instrument.loopVoice.load() == 0 ? 0 : 1);
-        xml.setAttribute ("korupt.voice", instrument.koruptVoice.load() == 0 ? 0 : 1);      // A42, S1: likewise
+        xml.setAttribute ("loop.voice", older.loopVoice);
+        xml.setAttribute ("korupt.voice", older.koruptVoice);      // A42, S1: likewise
         for (int i = 0; i < kNumMixerParams; ++i) xml.setAttribute (mixerParamIds[i], (double) hostMixer[(size_t) i]->getValue());
         const auto m = mapping.current();
         xml.setAttribute ("receiveCc", m.cc);
         xml.setAttribute ("receiveNote", m.note);
         // optional attributes of version 3 (docs/p1/PLUGIN-UI.md): an older build ignores them
-        xml.setAttribute ("patch", juce::String ([this] { const auto p = legacyPatch(); return saveLegacy (p.cables, p.normalsOff, true); }()));
+        xml.setAttribute ("patch", juce::String (saveLegacy (older.cables, older.normalsOff, true)));
+        // Stage 2 (docs/p2/ROUTING.md, RT-41): the explicit patch, exactly, which older builds never read
+        xml.setAttribute ("explicitPatch", juce::String (saveExplicit (playedOf (now), older)));
         // the MIDI map by name (docs/p1/MIDI-TARGETS.md): midiTargets for this build and later ones; midiMap in format 1
         // for older builds, with only the targets format 1 can name, so that none of them is ever read as another
         if (const auto map = midiTargetsText(); map.isNotEmpty()) xml.setAttribute ("midiTargets", map);
@@ -359,8 +391,12 @@ public:
             hostMixer[(size_t) i]->setValueNotifyingHost (v);
         }
         // a state without them (saved before they existed) is the instrument as it was: the default patch, no MIDI map
-        if (const auto text = xml->getStringAttribute ("patch").toStdString(); xml->hasAttribute ("patch")) applyPatch ({ loadPatch (text), legacyNormalsOff (text) });
-        else applyPatch ({ legacyDefault() });
+        // and RT-41: the explicit patch, unless an older build changed the older form beside it
+        const bool hasPatch = xml->hasAttribute ("patch");
+        const auto text = xml->getStringAttribute ("patch").toStdString(), explicitText = xml->getStringAttribute ("explicitPatch").toStdString();
+        const Legacy older { hasPatch ? loadPatch (text) : legacyDefault(), hasPatch ? legacyNormalsOff (text) : 0, instrument.dissolve.load(),
+                             instrument.spaceOn.load(), instrument.koruptVoice.load(), instrument.loopVoice.load() };
+        applyPatch (restorePatch (xml->hasAttribute ("explicitPatch") ? &explicitText : nullptr, older));
         if (xml->hasAttribute ("midiTargets")) restoreMidiMap (xml->getStringAttribute ("midiTargets"), true);
         else restoreMidiMap (xml->getStringAttribute ("midiMap"), false);
     }
@@ -397,10 +433,11 @@ public:
     Instrument instrument;      // public for the headless check
 
 private:
-    void applyPatch (const Legacy& p)
+    void applyPatch (const HeldPatch& h)
     {
         const juce::ScopedLock sl (patchLock);       // one writer at a time for the patch's mailbox (the editor, a host's restore)
-        held = { p.cables, p.normalsOff };           // the four settings are the instrument's atomics
+        held = h;
+        if (! held.isExplicit) held.legacy = { h.legacy.cables, h.legacy.normalsOff };      // an older form's four settings are the instrument's atomics
         instrument.cables.publish (held);
         ++patchEdits;
     }
@@ -619,7 +656,7 @@ private:
 
     // the patch: edited by the editor (message thread), replaced by a restore (any host thread), played by the engine
     juce::CriticalSection patchLock;                    // never taken by the audio thread
-    Legacy held { legacyDefault() };                    // under patchLock; the instrument starts with the same patch
+    HeldPatch held { Legacy { legacyDefault() } };      // under patchLock; the instrument starts with the same patch
     std::atomic<int> patchEdits { 0 }, mapEdits { 0 };
 
     std::array<juce::AudioParameterFloat*, kNumParams> hostParams {};

@@ -331,6 +331,15 @@ inline void apply (const PatchState& s, Controls& c) noexcept
 /** "WILDBAND", the factory patch: the accepted instrument as cables (RT-32), DISSOLVE half before and half after */
 inline PatchState wildbandPatch() { return legacyInstrument (Controls::kPlayedDissolve); }
 
+/** The three configurations (EXPLICIT-PATCHING.md, section 4), as the shells hold them: Clear and New explicit, "WILDBAND"
+    in the older form it migrates from, which the patch bay edits until the patch field (step 2c) */
+enum class Factory { Clear, New, Wildband };
+inline HeldPatch factoryPatch (Factory f)
+{
+    if (f == Factory::Wildband) return { Legacy { legacyDefault(), 0, Controls::kPlayedDissolve } };
+    return { {}, f == Factory::New ? newPatch() : PatchState {}, true };
+}
+
 /** What the standalone's `labVoice` setting (before P1-R: 0 = original resonator, 1 = Dissolve, 2 = Dissolve into it, 3..5 = Rings) means now.
     The original resonator is gone by decision; what replaces it is the default model. */
 struct SavedVoice { int model, dissolve; };

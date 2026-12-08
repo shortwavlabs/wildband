@@ -196,6 +196,140 @@ inline PatchState migrate (const Legacy& L)
     return s;
 }
 
+/** Two patches the same: their cables in the same order, depths and settings bit for bit (`dropped`, a report, aside) */
+inline bool samePatch (const PatchState& a, const PatchState& b) noexcept
+{
+    auto bits = [] (float x) { return std::bit_cast<uint32_t> (x); };
+    return a.graph == b.graph && a.dissolveA == b.dissolveA && a.dissolveB == b.dissolveB && a.reference == b.reference && a.spaceOn == b.spaceOn
+        && bits (a.wetA) == bits (b.wetA) && bits (a.wetB) == bits (b.wetB) && bits (a.voiceLevel) == bits (b.voiceLevel);
+}
+
+/** What the shells hold (Stage 2, step 2b; docs/p2/ROUTING.md, RT-41): a patch in its older form, which the patch bay edits
+    until the patch field (step 2c) and the engine plays migrated; or an explicit patch no older form expresses (Clear, New) */
+struct HeldPatch
+{
+    Legacy legacy {};           // the older form, with its four settings
+    PatchState state {};        // the explicit patch, when isExplicit
+    bool isExplicit = false;
+    bool operator== (const HeldPatch& o) const noexcept { return isExplicit == o.isExplicit && (isExplicit ? samePatch (state, o.state) : legacy == o.legacy); }
+};
+
+/** What the engine plays */
+inline PatchState playedOf (const HeldPatch& h) { return h.isExplicit ? h.state : migrate (h.legacy); }
+
+/** The older form of a patch no older form expresses (EXPLICIT-PATCHING.md, section 9.3): no cable, every old normal
+    disconnected (`off|`, which a build before A42 drops), DISSOLVE nowhere, ROOM and both IN VOICE off. Every sealed build
+    with a patch reads an empty patch as no cable, never as its default; what each then plays, RT-41 measures */
+inline Legacy silentLegacy() noexcept
+{
+    Legacy L;
+    for (int in = kFirstInput; in < kNumPorts; ++in)
+        if (hadNormal (in)) L.normalsOff |= maskBit (in - kFirstInput);
+    L.koruptVoice = L.loopVoice = 0;
+    return L;
+}
+
+/** What an older build reads of a held patch: its older form, or the silent one */
+inline Legacy olderOf (const HeldPatch& h) noexcept { return h.isExplicit ? silentLegacy() : h.legacy; }
+
+namespace migration
+{
+/** The older form as every older build keeps it on re-saving: its cables, depths and four settings, `off|` aside (a build
+    before A42 drops them). FNV-1a, 64 bits */
+inline uint64_t fingerprint (const Legacy& L)
+{
+    const std::string text = savePatch (L.cables, true) + "#" + std::to_string (L.dissolve) + "," + std::to_string (L.space) + ","
+                           + std::to_string (L.koruptVoice) + "," + std::to_string (L.loopVoice);
+    uint64_t h = 14695981039346656037ull;
+    for (const char c : text) { h ^= (uint8_t) c; h *= 1099511628211ull; }
+    return h;
+}
+inline constexpr const char* kSettings[] = { "dissolveA", "dissolveB", "reference", "wetA", "wetB", "voiceLevel", "filter", "delay", "reverb" };
+inline bool number (const std::string& text, double& value)
+{
+    if (text.empty()) return false;
+    char* end = nullptr;
+    value = std::strtod (text.c_str(), &end);
+    return end == text.c_str() + text.size() && std::isfinite (value);
+}
+} // namespace migration
+
+/** The new attribute (RT-41), which older builds never read: the explicit patch's cables as `from|to|depth`, every depth
+    exact, then its settings as `key=value`, and `beside=`, the fingerprint of the older form written beside it */
+inline std::string saveExplicit (const PatchState& s, const Legacy& beside)
+{
+    std::string text;
+    char v[40];
+    for (int i = 0; i < s.graph.size(); ++i)
+    {
+        std::snprintf (v, sizeof (v), "|%.9g;", (double) s.graph[i].depth);
+        text += std::string (ports[s.graph[i].from].id) + "|" + ports[s.graph[i].to].id + v;
+    }
+    const double values[] = { (double) s.dissolveA, (double) s.dissolveB, (double) s.reference, s.wetA, s.wetB, s.voiceLevel,
+                              (double) s.spaceOn[0], (double) s.spaceOn[1], (double) s.spaceOn[2] };
+    for (size_t k = 0; k < std::size (values); ++k)
+    {
+        std::snprintf (v, sizeof (v), "=%.9g;", values[k]);
+        text += std::string (migration::kSettings[k]) + v;
+    }
+    std::snprintf (v, sizeof (v), "beside=%016llx", (unsigned long long) migration::fingerprint (beside));
+    return text + v;
+}
+
+/** The new attribute read back. False, and nothing guessed, unless every entry reads and every setting and `beside` are
+    there. A cable this build cannot make (a port it does not know) is counted in `dropped` */
+inline bool readExplicit (const std::string& text, PatchState& s, uint64_t& beside)
+{
+    s = {};
+    int seen = 0;
+    bool besideSeen = false;
+    double settings[std::size (migration::kSettings)] {};
+    for (size_t at = 0; at < text.size();)
+    {
+        const size_t end = std::min (text.find (';', at), text.size());
+        const std::string e = text.substr (at, end - at);
+        at = end + 1;
+        if (const size_t eq = e.find ('='); eq != std::string::npos)
+        {
+            const std::string key = e.substr (0, eq), value = e.substr (eq + 1);
+            if (key == "beside")
+            {
+                char* stop = nullptr;
+                beside = std::strtoull (value.c_str(), &stop, 16);
+                if (value.size() != 16 || stop != value.c_str() + value.size()) return false;
+                besideSeen = true;
+                continue;
+            }
+            double x = 0;
+            if (key.empty() || ! migration::number (value, x)) return false;
+            for (size_t k = 0; k < std::size (migration::kSettings); ++k)
+                if (key == migration::kSettings[k]) { settings[k] = x; seen |= 1 << k; }
+            continue;      // an unknown key: a later build's setting
+        }
+        const size_t bar1 = e.find ('|'), bar2 = bar1 == std::string::npos ? bar1 : e.find ('|', bar1 + 1);
+        double depth = 0;
+        if (bar2 == std::string::npos || ! migration::number (e.substr (bar2 + 1), depth)) return false;
+        if (s.graph.connect (findPort (e.substr (0, bar1).c_str()), findPort (e.substr (bar1 + 1, bar2 - bar1 - 1).c_str()), (float) depth) != ConnectError::None) ++s.dropped;
+    }
+    if (! besideSeen || seen != (1 << std::size (migration::kSettings)) - 1) return false;
+    s.dissolveA = (int) settings[0]; s.dissolveB = (int) settings[1]; s.reference = (int) settings[2];
+    s.wetA = (float) settings[3]; s.wetB = (float) settings[4]; s.voiceLevel = (float) settings[5];
+    s.spaceOn = { (int) settings[6], (int) settings[7], (int) settings[8] };
+    return true;
+}
+
+/** Which patch a saved state restores (RT-41): the explicit patch, unless an older build changed the older form beside it
+    (a cable, a depth or one of its four settings), whose edit then wins. Held in its older form where that form is the
+    patch exactly; with no new attribute, or one that does not read, the older form */
+inline HeldPatch restorePatch (const std::string* explicitText, const Legacy& older)
+{
+    PatchState s;
+    uint64_t beside = 0;
+    if (explicitText != nullptr && readExplicit (*explicitText, s, beside) && beside == migration::fingerprint (older))
+        return samePatch (migrate (older), s) ? HeldPatch { older } : HeldPatch { {}, s, true };
+    return { older };
+}
+
 /** The P1 instrument, as an older build started it: the default patch, DISSOLVE at `dissolve`, ROOM's switch `space` */
 inline PatchState legacyInstrument (int dissolve = 0, int space = 0)
 {

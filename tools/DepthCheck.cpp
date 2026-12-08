@@ -110,7 +110,7 @@ int main (int argc, char** argv)
     for (auto p : { track.getCentre(), track.getRelativePoint (1.0f, 0.5f) - juce::Point<float> (3, 0), track.getRelativePoint (0.0f, 0.5f) + juce::Point<float> (3, 0) }) note ("hit test at " + p.toInt().toString() + ": " + what (m->getComponentAt (p.toInt()), *m));
     auto xFor = [&] (double v) { return m->depth.getX() + m->depth.getPositionOfValue (v); };
     const float y = track.getCentreY();
-    auto expect = [&] (double v, const juce::String& how) { const float g = m->patch.graph.depthInto (to), d = m->instrument.cables.read().cables.depthInto (to);      /* A51: the patch handed to the audio thread */ check (std::abs (g * 100 - v) < 6.0 && std::abs (g - d) < 1.0e-6f, how + ": graph " + juce::String (g * 100, 0) + " %, published to the audio thread " + juce::String (d * 100, 0) + " % (aimed at " + juce::String (v, 0) + ")"); };
+    auto expect = [&] (double v, const juce::String& how) { const float g = m->patch.graph.depthInto (to), d = m->instrument.cables.read().legacy.cables.depthInto (to);      /* A51: the patch handed to the audio thread */ check (std::abs (g * 100 - v) < 6.0 && std::abs (g - d) < 1.0e-6f, how + ": graph " + juce::String (g * 100, 0) + " %, published to the audio thread " + juce::String (d * 100, 0) + " % (aimed at " + juce::String (v, 0) + ")"); };
     mouse.stroke ({ xFor (100), y }, { xFor (50), y }); expect (50, "drag the thumb from +100 to +50");
     mouse.stroke ({ xFor (50), y }, { xFor (0), y }); expect (0, "drag on to 0"); snap ("3-depth-zero.png");
     mouse.stroke ({ xFor (0), y }, { xFor (-75), y }); expect (-75, "drag on to -75"); snap ("4-depth-negative.png");

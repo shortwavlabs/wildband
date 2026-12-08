@@ -1,0 +1,140 @@
+A51, Stage 2 step 2b: the explicit patch in the shells' state (HeldPatch, the explicitPatch attribute, restorePatch).
+Release, build/, src/ and tools/ as committed with this file (parent 60e64eb; the panic check's header says
+60e64eb...-dirty, which is this commit's working tree). Run 2026-12-08. Not run here: EditorCheck, SettingsCheck and
+DepthCheck (they need the owner's hands-off window), so the standalone's side of RT-41 and RT-30 is not yet run.
+
+== wildband_routing_tests --a51: 214 checks, 2 failed (RT-38 only, the criterion problem already reported; RT-41's 9 engine checks pass)
+RT-41 migration both ways: new to new exactly; the older form beside it the patch's own or silent; an older build's edit wins (A51)
+  pass  RT-41 new to new: 24 patches (Clear, New, "WILDBAND" and its switches, the demo patches migrated, one off every grid) written and read back: the same cables in the same order, depths and settings bit for bit
+  pass  RT-41 an explicit patch's older form: no cable, every input that had a normal disconnected (`off|`), DISSOLVE nowhere, ROOM, KORUPT's and LOOP's IN VOICE off
+  pass  RT-41 the silent form migrated: no cable into MASTER IN, and the master exact zeros for 2 s, the radio, LOCAL and MIC sounding, KORUPT on, LOOP pressed at 44.1 kHz
+  pass  RT-41 the silent form migrated: no cable into MASTER IN, and the master exact zeros for 2 s, the radio, LOCAL and MIC sounding, KORUPT on, LOOP pressed at 48.0 kHz
+  pass  RT-41 the silent form migrated: no cable into MASTER IN, and the master exact zeros for 2 s, the radio, LOCAL and MIC sounding, KORUPT on, LOOP pressed at 96.0 kHz
+  pass  RT-41 "WILDBAND" and the 14 demo patches, held in their older form: written as themselves, and restored in it, the patch bay's to edit (15, 15 of 15)
+  pass  RT-41 an older build that only re-saved (its `off|` entries dropped): the explicit patch restores
+  pass  RT-41 an older build's edit (a cable; DISSOLVE's place): the older form restores, as that build left it, its edit not lost
+  pass  RT-41 no new attribute, or one that does not read: the older form restores, nothing guessed
+  FAIL  RT-38 an impulse from LOCAL through the resonator into channel 2: first heard 22 samples later, from the latency (102) and before twice it at 44.1 kHz
+  FAIL  RT-38 an impulse from LOCAL through the resonator into channel 2: first heard 51 samples later, from the latency (208) and before twice it at 96.0 kHz
+214 checks, 2 failed
+
+== wildband_state_check: exit 3
+the plugin's choices: DISSOLVE's place / FEEDBACK's mode / DRIFT's mode
+  pass  a new instance: half and half, as upstream, a position (4/0/0)
+  pass  they are not host parameters: 42 of those (the ten, MODEL, ROOM's nine, KORUPT's five, LOOP's five, the mixer's twelve)
+  pass  version 1, before Rings opens as 0/0/0, model 0 (0/0/0, 0)
+  pass  version 2, with the model opens as 0/0/0, model 2 (0/0/0, 2)
+  pass  version 3 opens as 3/1/1, model 1 (3/1/1, 1)
+  pass  nonsense opens as 0/0/0, model 0 (0/0/0, 0)
+  pass  state version 3 carries every combination (0 wrong)
+  pass  RP-15 each of the 60 combinations, with the model, is what is heard: the engine's own samples (0 differ at most)
+  pass  (control: another choice of any of the three is heard)
+  pass  the editor shows them
+  pass  its selectors act (1/1/1)
+  pass  and tell the host that there is something to save (3 times)
+  pass  a state restored under it is shown, and nothing is written back (3/0/0)
+  pass  nor is the host told of it
+the plug-in's patch and MIDI map
+  pass  PU-01 a new instance plays the default patch, with no MIDI map
+  pass  PU-03 a patch set by the editor is what the engine plays
+  pass  PU-04 and the host is told there is something to save (1)
+  pass  PU-03 the patch, its depths included, comes back with the state (radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|-0.4000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;radio.activity_out|resonator.shape_cv_in|0.2500)
+  pass  PU-04 a restore tells the host nothing (0)
+  pass  PU-08 still version 3, the patch an optional attribute
+  pass  PU-02 a state without them (9a78854's) restores the default patch and no MIDI map, whatever was there
+  pass  PU-05 MIDI learn in the plug-in: TONE on CC 21, NEXT on CC 22, the fourth station on note 60 (c21=3 c22=11 n60=15)
+  pass  PU-06 a learnt mapping tells the host there is something to save (1)
+  pass  PU-05 the MIDI map comes back with the state (c21=3 c22=11 n60=15)
+  pass  PU-07 a mapped NEXT moves TUNE to the next station, a mapped station to that one (0.2500, 0.5833)
+  pass  PU-07 and the radio is not asked: with RECEIVE off, nothing connects
+  FAIL  PU-08 with a patch and a map, the state is 2726 bytes (settings only)
+saved MIDI targets by name
+  pass  MC-01 every target (ten knobs, PREVIOUS, NEXT, six stations; the actions by note too) comes back with the state (0 wrong)
+  pass  MC-03 the state names them: midiTargets="c20=tune c21=pitch c22=shape c23=tone c24=couple c25=drift c..."
+  pass  MC-03 and midiMap is format 1, word for word as 46a5101 writes it: "c20=0 c21=1 c22=2 c23=3 c24=4 c25=5 c26=6 c27=7 c28=8 c29=9 ..."
+  pass  MC-02 a format-1 state as 46a5101 writes it: each of the 18 numbers restores to the target of the same name (0 wrong)
+  pass  MC-05 midiTargets wins over midiMap; an unknown name (glue), a number and malformed words are skipped: CC 32 is NEXT and nothing else is mapped (CC 32: 11, 0 others)
+  pass  MC-06 restoring a state without a map leaves none (0 left)
+  pass  MC-07 malformed words in midiTargets are skipped, the valid ones read: c25=9 n62=10 (expected c25=9 n62=10)
+  pass  MC-07 and in midiMap (format 1): c31=7 (expected c31=7)
+  pass  MC-08 CC 120 (PANIC) is never restored as a mapping; CC 121 and note 120 are: n120=11 c121=1 (expected n120=11 c121=1)
+  pass  MC-08 and in midiMap: c121=1 (expected c121=1)
+  pass  MC-09 RECEIVE's saved controller and note "x", "y" restore no mapping: -1/-1
+  pass  MC-09 RECEIVE's saved controller and note "", "" restore no mapping: -1/-1
+  pass  MC-09 RECEIVE's saved controller and note "07", "060" restore no mapping: -1/-1
+  pass  MC-09 RECEIVE on CC 120 restores no mapping: -1/-1
+  pass  MC-09 and a valid pair restores: 64/60
+ROOM's parameters, state and MIDI targets
+  pass  RM-14 the nine after MODEL, in order: IDs space.*, version hint 3, their names and defaults (0 wrong)
+  pass  RM-16 a new instance: ROOM off, the nine at their defaults (0 1.000 0.200 0.686 0.350 0.400 0.300 0.450 0.450 0.250)
+  pass  RM-16 ROOM on and its nine come back with the state, in the host's parameters too (1 0.050 0.150 0.250 0.350 0.450 0.550 0.650 0.750 0.850)
+  pass  RM-16 still version 3: space and the nine by ID are attributes
+  pass  RM-16 a state without ROOM (46a5101's), restored into an instance with ROOM on and its knobs moved: off, the nine at their defaults (0 1.000 0.200 0.686 0.350 0.400 0.300 0.450 0.450 0.250)
+  pass  RM-16 nonsense (space 7, cutoff -3, decay 5, age nan, size inf) restores ROOM off and every control inside 0..1 (0 0.000 0.200 0.686 0.350 0.000 0.300 1.000 1.000 0.250)
+  pass  RM-15 MIDI learn on AGE: CC 40, saved by its ID, and not in format 1 (midiTargets="c40=space.age", midiMap="")
+  pass  RM-15 it comes back with the state; CC 40 at 127 moves AGE to 1, and its host parameter follows (1.000)
+  pass  RM-15 a ROOM knob by note, an unknown space.* name and another spelling are skipped: CC 41 is REVERB and nothing else (0 others)
+KORUPT's parameters, state and MIDI targets
+  pass  KR-06 the five after ROOM's nine, in order: IDs korupt.*, version hint 4, their names and upstream's defaults (0 wrong)
+  pass  KR-07 a new instance: KORUPT off, the five at their defaults, every choice the first, the original off (0 0.800 0.700 0.700 0.700 0.350 | 0 0 0 0 0)
+  pass  KR-07 KORUPT on, its five and its choices come back with the state, in the host's parameters too (1 0.150 0.300 0.450 0.600 0.750 | 7 2 5 1 1)
+  pass  KR-07 still version 3: korupt, the five and the five choices by ID are attributes
+  pass  KR-08 the original version is not saved, and a restore turns it off (it was on in the instance restored into)
+  pass  KR-07 a state without KORUPT, restored into an instance with KORUPT on and everything moved: off, at the defaults, the original off (0 0.800 0.700 0.700 0.700 0.350 | 0 0 0 0 0)
+  pass  KR-07 nonsense (korupt "1.0", level -3, square 5, nan, inf; choices 8, -1, 02, 1x, empty) restores KORUPT off, every knob inside 0..1 and every choice the first (0 0.000 1.000 0.000 1.000 0.350 | 0 0 0 0 0)
+  pass  KR-09 MIDI learn on KORUPT's RATE: CC 50, saved by its ID, and not in format 1 (midiTargets="c50=korupt.rate")
+  pass  KR-09 it comes back with the state; CC 50 at 127 moves RATE to 1, and its host parameter follows (1.000)
+  pass  KR-09 the 27 targets of before keep their names and numbers; KORUPT's five follow them as korupt.* (0 changed)
+LOOP's parameters, state and MIDI targets
+  pass  LI-05 the five after KORUPT's five, in order: IDs loop.*, version hint 5, named LOOP *, at their defaults (0 wrong)
+  pass  LI-06 a new instance: the five at their defaults ( 1.000 0.750 0.000 0.300 0.000)
+  pass  LI-06 the five come back with the state, in the host's parameters too ( 0.100 0.300 0.500 0.700 0.900)
+  pass  LI-06 still version 3: the five by ID are attributes
+  pass  LI-06 a state without LOOP, restored into an instance with the five moved: at their defaults ( 1.000 0.750 0.000 0.300 0.000)
+  pass  LI-06 nonsense (level -3, speed 5, nan, inf) restores every knob inside 0..1 ( 0.000 1.000 0.000 1.000 0.000)
+  pass  LI-06 a restore (its own state, or one that is not WILDBAND's) then a prepare at the same rate: capturing, playing and STOPPED all give EMPTY (6 of 6)
+  note  LP-13 apart: the captured frames not found in the state; the state 2680 bytes, against the check's 2048 (A51: the explicit patch's attribute)
+  FAIL  LP-13 with 25856 frames captured, the state (2680 bytes) holds none of them
+  pass  LP-13 control: the loop plays, kept, after the state was taken
+  pass  LE-08 after an add and a move by the editor, the state is the one before them (2680 bytes), and a restore gives EMPTY
+  pass  LI-08 MIDI learn on the five actions (PLAY by a note) and on SIZE: saved by their IDs, not in format 1 (midiTargets="c60=loop.capture c62=loop.mark c63=loop.next c64=loop.clear c70=loop.size n72=loop.play")
+  pass  LI-08 they come back with the state
+  pass  LI-08 a mapped CAPTURE captures; CC 70 at 127 moves SIZE to 1, its host parameter follows, and KORUPT's five are untouched ( 0.800 0.700 0.700 0.700 0.350)
+  pass  LI-08 a mapped CAPTURE ends the capture, which plays; the note mapped to PLAY stops it
+  pass  LI-08 a note on a LOOP knob, an unknown loop.* name and another spelling are skipped; a note on CAPTURE is restored (0 others)
+  pass  LI-08 the 32 targets of before keep their numbers; LOOP's five knobs (32 to 36) and five actions (37 to 41, actions) follow as loop.* (0 changed)
+The mixer's parameters, state and MIDI targets; LOOP's IN VOICE
+  pass  RT-11 the twelve after LOOP's five, in order: IDs mixer.*, version hint 6, named MIXER *, MUTE a switch, at their defaults (0 wrong)
+  pass  RT-11 a new instance: the twelve at their defaults, IN VOICE on ( 0.750 0.750 0.750 0.750 0.500 0.500 0.500 0.500 0.000 0.000 0.000 0.000)
+  pass  RT-11 the twelve and IN VOICE off come back with the state, in the host's parameters too ( 0.050 0.150 0.250 0.350 0.450 0.550 0.650 0.750 1.000 0.000 1.000 0.000)
+  pass  RT-11 a state without them: their defaults, IN VOICE on ( 0.750 0.750 0.750 0.750 0.500 0.500 0.500 0.500 0.000 0.000 0.000 0.000)
+  pass  RT-11 nonsense (level -3, pan 5, nan, MUTE 0.4 and 0.6, IN VOICE 2) restores inside 0..1, MUTE snapped, IN VOICE on ( 0.000 0.750 0.000 0.750 0.500 1.000 0.500 0.500 0.000 1.000 0.000 0.000)
+  pass  RT-11 MIDI learn on a LEVEL and a MUTE: saved by their IDs (midiTargets="c80=mixer.level_2 c81=mixer.mute_3")
+  pass  RT-11 restored, CC 80 at 127 moves LEVEL 2 to 1 and its host parameter follows; CC 81 mutes from 64, unmutes below
+  pass  RT-11 the mixer's twelve are MIDI targets 42 to 53, named mixer.*, not actions (0 changed)
+RT-20e normals and KORUPT's IN VOICE in the plug-in's state (A42)
+  pass  RT-20e channel 1's and DELAY's normals disconnected and KORUPT's IN VOICE off come back with the state, the plan the engine plays included (patch="radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|1.0000;local.audio_out|mixer.in_2|1.0000;off|space.delay_in;off|mixer.in_1")
+  pass  RT-20e a state from before A42: every normal connected, KORUPT in the voice; IN VOICE "2" reads on
+RT-24j MASTER IN in the plug-in's state (A45)
+  pass  RT-24j a cable from REVERB OUT into MASTER IN and, apart, its normal disconnected come back with the plug-in's state, the plan the engine plays included (2 of 2; patch="radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|1.0000;space.reverb_out|master.audio_in|1.0000 / radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|1.0000;off|master.audio_in")
+RT-10 the demo patches in the plug-in's state
+  pass  RT-10 the 14 demo patches (cables, mixer, IN VOICE) saved and restored: the patch the engine plays, the mixer, its host parameters and the state's bytes exactly as saved (14 of 14)
+  pass  RT-15 the 14 demo patches, restored from their states, play in the plug-in (the test input in the radio's place, LOOP captured and playing): sound, and the mixer's meters read where the patch sends sound to an unmuted channel and nothing elsewhere (14 of 14; DP-1: peak 0.123180, meters 0.000000 0.247951 0.000000 0.000000 DP-2: peak 0.135042, meters 0.000000 0.272187 0.000000 0.000000 DP-3: peak 0.569733, meters 0.000000 1.350000 0.000000 0.000000 DP-4: peak 0.288130, meters 0.000000 0.340613 0.136753 0.000000 DP-5: peak 0.182597, meters 0.000000 0.279531 0.000000 0.000000 DP-6: peak 0.121688, meters 0.000000 0.184042 0.000000 0.000000 DP-7: peak 0.652902, meters 0.000000 1.666922 0.000000 0.000000 DP-8: peak 0.716514, meters 0.276688 1.350000 0.201851 0.436959 DP-9: peak 0.184736, meters 0.000000 0.374920 0.000000 0.000000 DP-10: peak 0.201082, meters 0.403083 0.000000 0.000000 0.000000 DP-11: peak 0.273331, meters 0.000000 0.251368 0.279531 0.000000 DP-12: peak 0.068242, meters 0.000000 0.136753 0.000000 0.000000 DP-13: peak 0.245073, meters 0.271375 0.247951 0.000000 0.000000 DP-14: peak 0.127178, meters 0.000000 0.256110 0.000000 0.000000)
+RT-41 the explicit patch in the plug-in's state (A51)
+  pass  RT-41 Clear saved and restored in the plug-in: the patch the engine plays exactly, the state re-saved the same; its older form the silent one (patch="off|loop.audio_in;off|korupt.audio_in;off|dissolve.audio_in;off|rings.audio_in;off|space.filter_in;off|space.delay_in;off|space.reverb_in;off|mixer.in_1;off|master.audio_in")
+  pass  RT-41 New saved and restored in the plug-in: the patch the engine plays exactly, the state re-saved the same; its older form the silent one (patch="off|loop.audio_in;off|korupt.audio_in;off|dissolve.audio_in;off|rings.audio_in;off|space.filter_in;off|space.delay_in;off|space.reverb_in;off|mixer.in_1;off|master.audio_in")
+  pass  RT-41 one off every grid saved and restored in the plug-in: the patch the engine plays exactly, the state re-saved the same; its older form the silent one (patch="off|loop.audio_in;off|korupt.audio_in;off|dissolve.audio_in;off|rings.audio_in;off|space.filter_in;off|space.delay_in;off|space.reverb_in;off|mixer.in_1;off|master.audio_in")
+  pass  RT-41 "WILDBAND" saved and restored in the plug-in: the patch the engine plays exactly, the state re-saved the same; its older form its own (patch="radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|1.0000")
+RT-30 loading authorizes nothing: RECEIVE and MIC as they were (A51)
+  pass  RT-30 Clear, New, "WILDBAND", the 14 demo patches and a saved state, each loaded with RECEIVE and MIC off: both stay off
+  FAIL  RT-30 Clear, New, "WILDBAND", the 14 demo patches and a saved state, each loaded with RECEIVE and MIC on: both stay on (not after: a saved state (DP-8's))
+96 checks, 3 failed
+
+== sh tools/run_panic_check.sh: 217 checks, 0 failed
+== wildband_receive_check: 41 checks, 0 failed
+== wildband_plugin_check vst3=<this build> au=<this build>: 84 checks, 0 failed
+== wildband_plugin_check, RT-15: 2 checks, 0 failed
+
+State sizes (the plug-in's getState, bytes): before A51 1739; now, "WILDBAND" in its older form with the explicitPatch
+attribute 2726; an explicit "WILDBAND" (22 cables) about 2.5 KB (the attribute 957); 64 cables about 3.9 KB (the attribute
+2293); New 324 and Clear 112 (the attribute alone).

@@ -237,7 +237,7 @@ static void standaloneReceive (const juce::File& path, const juce::File& fixture
         listener.clear();
         auto m = open (settings ({}));
         auto& i = m->instrument;
-        i.cables.publish ({ [] { Graph g = legacyDefault(); g.disconnect (kRadioAudioOut, kResAudioIn); g.connect (kLocalAudioOut, kResAudioIn); return g; }() });
+        i.cables.publish ({ Legacy { [] { Graph g = legacyDefault(); g.disconnect (kRadioAudioOut, kResAudioIn); g.connect (kLocalAudioOut, kResAudioIn); return g; }() } });
         i.params[kLevel] = 0.7f;
         i.spaceOn = 1;
         std::vector<float> l (256), r (256);
@@ -359,7 +359,7 @@ int main (int argc, char** argv)
             m.instrument.radio.resume ({});
             // A51: the engine is handed the standalone's older patch, its old normals' gestures included, and plays what it means
             bool ok = juce::String (savePatch (m.patch.graph, true)) == juce::String (savePatch (g->cables, true));
-            ok = ok && m.instrument.cables.read() == *g;
+            ok = ok && m.instrument.cables.read() == HeldPatch { *g };
             same += ok;
             saved += (saved.isEmpty() ? "" : " / ") + juce::String (savePatch (m.patch.graph, true));
         }
@@ -398,7 +398,7 @@ int main (int argc, char** argv)
                 MainComponent m ({}, true, -1, {});
                 m.stopTimer();
                 m.instrument.radio.resume ({});
-                same = same && m.instrument.cables.read() == Legacy { d.legacy.cables, d.legacy.normalsOff };      // A51: what the engine is handed
+                same = same && m.instrument.cables.read() == HeldPatch { { d.legacy.cables, d.legacy.normalsOff } };      // A51: what the engine is handed
                 same = same && juce::String (savePatch (m.patch.graph, true)) == juce::String (savePatch (d.legacy.cables, true)) && m.instrument.loopVoice.load() == d.legacy.loopVoice && m.loop.inVoice.getToggleState() == (d.legacy.loopVoice != 0)
                             && m.instrument.koruptOn.load() == d.korupt && m.instrument.koruptVoice.load() == d.legacy.koruptVoice && m.korupt.inVoice.getToggleState() == (d.legacy.koruptVoice != 0);
                 for (int i = 0; i < kNumMixerParams; ++i) same = same && juce::exactlyEqual (m.instrument.mixer[(size_t) i].load(), d.mx[(size_t) i]);
@@ -576,7 +576,7 @@ int main (int argc, char** argv)
                 auto& instrument = m.instrument;
                 instrument.prepareForHost (48000.0, 256);
                 instrument.params[kLevel] = 0.5f; instrument.params[kCouple] = 0.8f;
-                instrument.cables.publish ({ legacyDefault() });
+                instrument.cables.publish ({ Legacy { legacyDefault() } });
                 Engine engine, held;
                 engine.prepare (48000.0); held.prepare (48000.0);
                 TestSource source, local;

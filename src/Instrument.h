@@ -52,16 +52,17 @@ public:
         for (int i = 0; i < kNumMixerParams; ++i) mixer[(size_t) i] = mixerParamDefaults[i];
         for (auto& c : ccMap) c = -1;      // no controller is mapped until MIDI LEARN maps one: no guessed defaults
         for (auto& n : noteMap) n = -1;
-        cables.publish ({ legacyDefault() });
+        cables.publish ({ Legacy { legacyDefault() } });
     }
 
     // ---- shared state
     std::array<std::atomic<float>, kNumParams> params;
     std::atomic<int> mode { 0 };
-    // The patch bay's cables and its old normals' gestures, written by the message thread and read by the callback. Until the
-    // patch field (Stage 2, step 2c) the shells hold an older patch: these, DISSOLVE's place, ROOM's switch and the two IN
-    // VOICE switches below. The engine plays the explicit patch they mean (Migrate.h), derived in the callback on a change
-    Mailbox<Legacy> cables;
+    // The shell's patch (Migrate.h, HeldPatch), written by the message thread and read by the callback: an explicit patch
+    // (Clear, New), or until the patch field (Stage 2, step 2c) an older one, the patch bay's cables and its old normals'
+    // gestures with DISSOLVE's place, ROOM's switch and the two IN VOICE switches below. The engine plays the explicit
+    // patch either means, derived in the callback on a change
+    Mailbox<HeldPatch> cables;
     std::atomic<int> dropped { 0 };                         // cables that derivation could not keep (Migrate.h): reported, never silent
     std::atomic<int> model { 0 };                           // the resonator's model, Controls::model
     std::atomic<int> dissolve { Controls::kPlayedDissolve }, decay { 0 }, drift { 0 };      // selectable in every shell: see Controls
@@ -196,16 +197,19 @@ public:
         c.koruptOriginal = koruptOriginal.load();      // after the PANIC flag above (requestPanic)
         for (int i = 0; i < kNumLoopParams; ++i) c.lp[(size_t) i] = loopKnobs[(size_t) i].load (std::memory_order_relaxed);
         for (int a = 0; a < kNumLoopActions; ++a) c.la[(size_t) a] = loopActions[(size_t) a].load();      // after the PANIC and restore flags above
-        Legacy now = cables.read();                         // whole or the previous whole, never a mixture
-        now.dissolve = dissolve.load (std::memory_order_relaxed);
-        now.space = spaceOn.load (std::memory_order_relaxed);
-        now.koruptVoice = koruptVoice.load (std::memory_order_relaxed) == 0 ? 0 : 1;
-        now.loopVoice = loopVoice.load (std::memory_order_relaxed) == 0 ? 0 : 1;
+        HeldPatch now = cables.read();                      // whole or the previous whole, never a mixture
+        if (! now.isExplicit)                               // an older form's four settings are the atomics (an explicit patch has its own)
+        {
+            now.legacy.dissolve = dissolve.load (std::memory_order_relaxed);
+            now.legacy.space = spaceOn.load (std::memory_order_relaxed);
+            now.legacy.koruptVoice = koruptVoice.load (std::memory_order_relaxed) == 0 ? 0 : 1;
+            now.legacy.loopVoice = loopVoice.load (std::memory_order_relaxed) == 0 ? 0 : 1;
+        }
         if (! derived || ! (now == heard))                  // migrate and fromGraph allocate nothing
         {
             heard = now;
             derived = true;
-            patch = migrate (now);
+            patch = playedOf (now);
             plan = RoutingPlan::fromGraph (patch.graph);
             dropped = patch.dropped;
         }
@@ -335,7 +339,7 @@ private:
     float radioL[kScratch], radioR[kScratch], localBuf[kScratch], spare[kScratch];
     uint64_t lastHostNs = 0;
     int lastN = 0;
-    Legacy heard;                                           // the callback's: the older patch last migrated, and what it means
+    HeldPatch heard;                                        // the callback's: the patch last derived, and what it means
     bool derived = false;
     PatchState patch;
     RoutingPlan plan;

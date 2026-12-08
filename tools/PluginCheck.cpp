@@ -1730,9 +1730,9 @@ int main (int argc, char** argv)
         std::printf ("%d checks, %d failed\n", checks, failures);
         return failures;
     }
-    if (rollback.isNotEmpty() && older.isNotEmpty())      // RT-41 (docs/p2/ROUTING.md, section 16.1): this build's states in a sealed build
+    if (rollback.isNotEmpty() && (older.isNotEmpty() || olderAu.isNotEmpty()))      // RT-41 (docs/p2/ROUTING.md, section 16.1): this build's states in a sealed build
     {
-        rollbackHosted (fm, "VST3", vst3, older, rollback);
+        if (older.isNotEmpty()) rollbackHosted (fm, "VST3", vst3, older, rollback);
         if (olderAu.isNotEmpty()) rollbackHosted (fm, "AudioUnit", au, olderAu, rollback);
         std::printf ("%d checks, %d failed\n", checks, failures);
         return failures;

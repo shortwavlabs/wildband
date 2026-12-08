@@ -195,6 +195,44 @@ The owner's words: "Stage 1 accepted. Proceed with the revised Stage 2 architect
 - **The original new-format patch is preserved,** and the limitations of opening or re-saving it in an older build are documented.
 - **Normals are not reintroduced** for reverse compatibility.
 
+#### What step 2b found (A51; evidence: [A51-RT41-rollback.txt](evidence/A51-RT41-rollback.txt), [A51-2b-GREEN.txt](evidence/A51-2b-GREEN.txt))
+
+**The state keeps both forms.**
+- The `patch` attribute keeps the older form, which older builds read.
+- A new `explicitPatch` attribute keeps the explicit patch exactly: its cables with their depths, the nine settings, and a fingerprint of the older form written beside it.
+- A patch that the older form can express exactly ("WILDBAND", the demo patches and their switches) is written as itself and restored as itself.
+- Any other patch is written in its older form as the silent fallback:
+  - no cable;
+  - every input that had a normal is disconnected;
+  - DISSOLVE nowhere;
+  - ROOM off, and KORUPT's and LOOP's IN VOICE off.
+
+**Restoring:**
+- The explicit patch is restored when its attribute reads and the older form beside it is unchanged.
+- Otherwise the older form is restored, as an older build left it, so an edit made there is not lost. Nothing is guessed.
+
+**The silent fallback is possible, in the builds that keep a patch.**
+- Of the 16 builds tested under `auditions/`, nine keep a patch: p1-korupt, p1-korupt-2, p1-loop, p1-room, p1-room-2, p1r-ui, p2-routing, p2-routing-2 and p2-routing-3.
+- In these nine:
+  - Clear, New and a patch off every grid play exact zeros;
+  - "WILDBAND" and DP-8 play themselves.
+
+**Seven builds keep no patch:** p1-lab, p1r-candidate, p1r-panic, p1r-r8, w3-final, w3-integrated and rollback-2026-11-30-pre-w3.
+- They play their own instrument whatever the state says.
+- A newer state cannot change that without changing those builds, which stay sealed.
+- This is reported to the owner as a limit of the rule above.
+
+**Re-saving in an older build:**
+- No tested build keeps an attribute it does not know, so re-saving drops `explicitPatch`.
+- Back in a newer build, "WILDBAND" returns exactly.
+- DP-8 returns exactly from p2-routing-3 only. The others drop the P2 cables they do not know.
+- An explicit patch (Clear, New, anything off the grid) returns as its silent form. The custom patch is lost.
+
+**Known limits:**
+- The fingerprint ignores `off|` entries. An A42-era build that only reconnected a normal is therefore not detected, and the explicit patch is restored over that change.
+- Until step 2c, the patch bay shows an explicit patch as its silent form.
+- The `--snapshot` test aid's depth edits are no longer saved.
+
 ### 9.4 Qualification
 
 - **The RT-01 oracle and the historical evidence are preserved.**

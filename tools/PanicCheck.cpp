@@ -651,7 +651,7 @@ void standalone (const juce::String& url, const juce::String& other, bool midi)
     Host h (48000.0, 64, &instrument);
     StandaloneReceiver receiver { instrument };
     instrument.params[kFeedback] = 1.0f;
-    instrument.cables.publish ({ localIntoIn() });
+    instrument.cables.publish ({ Legacy { localIntoIn() } });
     auto run = [&] (double seconds)            // the helper keeps sending ROOM's values, and the window's timer runs
     {
         const double until = nowMs() + seconds * 1000.0;
@@ -675,7 +675,7 @@ void standalone (const juce::String& url, const juce::String& other, bool midi)
     check (s.silent() && idle && off && neutral, what + ": 1 s from the origin, " + s.str() + "; the receiver " + Radio::name (h.radio().state()) + ", RECEIVE " + (off ? "off" : "ON")
                                                  + "; ROOM's signals " + (neutral ? "neutral" : "NOT neutral (" + juce::String (instrument.roomLevel.load(), 3) + ")"));
     const int connects = h.radio().connects.load();
-    instrument.cables.publish ({ legacyDefault() });       // the radio into IN: a patch edit re-arms nothing
+    instrument.cables.publish ({ Legacy { legacyDefault() } });       // the radio into IN: a patch edit re-arms nothing
     instrument.params[kTune] = dialCentre (3, kNumStations);                         // TUNE moved to another station, and followed
     receiver.select (other);
     receiver.select (url);                                                           // then a station gesture

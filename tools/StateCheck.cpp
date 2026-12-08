@@ -138,7 +138,7 @@ int main()
     auto mapText = [] (WildbandProcessor& p) { juce::String s; for (int n = 0; n < 128; ++n) { if (p.instrument.ccMap[(size_t) n].load() >= 0) s << "c" << n << "=" << p.instrument.ccMap[(size_t) n].load() << " "; if (p.instrument.noteMap[(size_t) n].load() >= 0) s << "n" << n << "=" << p.instrument.noteMap[(size_t) n].load() << " "; } return s.trim(); };
     // Stage 2 (A51): the engine is handed the shell's older patch and plays what it means (Instrument, Migrate.h); the plan
     // is the patch's when what it is handed is the patch, its old normals' gestures included
-    auto samePlan = [] (WildbandProcessor& p, const Legacy& g) { return p.instrument.cables.read() == g; };
+    auto samePlan = [] (WildbandProcessor& p, const Legacy& g) { return p.instrument.cables.read() == HeldPatch { g }; };
     auto block = [] (WildbandProcessor& p, juce::MidiBuffer m) { if (p.instrument.sampleRate.load() <= 0) p.prepareToPlay (48000.0, 256); juce::AudioBuffer<float> b (2, 256); p.processBlock (b, m); };   // prepared first, as a host does
     Graph mine = legacyDefault();
     mine.disconnect (kRoomBrightnessOut, kResShapeIn);
@@ -616,6 +616,8 @@ int main()
             const auto* bytes = static_cast<const char*> (mb.getData());
             const auto* want = reinterpret_cast<const char*> (run.data());
             const bool found = std::search (bytes, bytes + mb.getSize(), want, want + run.size() * sizeof (float)) != bytes + mb.getSize();
+            std::printf ("  note  LP-13 apart: the captured frames %s in the state; the state %d bytes, against the check's 2048 (A51: the explicit patch's attribute)\n",
+                         found ? "FOUND" : "not found", (int) mb.getSize());
             check (loud && frames > 20000 && ! found && mb.getSize() < 2048, "LP-13 with " + juce::String ((int) frames) + " frames captured, the state (" + juce::String ((int) mb.getSize()) + " bytes) holds none of them");
             check (state (p) == loop::State::playing, "LP-13 control: the loop plays, kept, after the state was taken");
         }
@@ -847,7 +849,7 @@ int main()
             if (x == nullptr) continue;
             restoreXml (q, *x);
             pump (50);
-            const bool normals = q.instrument.cables.read().normalsOff == g->normalsOff;      // A51: the engine is handed the gestures
+            const bool normals = q.instrument.cables.read().legacy.normalsOff == g->normalsOff;      // A51: the engine is handed the gestures
             back += juce::String (savePatch (q.patch(), true)) == juce::String (savePatch (g->cables, true)) && samePlan (q, *g) && normals;
             saved += (saved.isEmpty() ? "" : " / ") + x->getStringAttribute ("patch");
         }
