@@ -1612,7 +1612,7 @@ struct Heard { std::vector<float> lr; float peak = 0; double last = -1; size_t n
 /** `seconds` at 48 kHz in blocks of 512, interleaved L R. `capture`: CC 60 pressed at 0.25 s and 1.25 s (LOOP's CAPTURE, if
     the state maps it); `notes`: note 60 every 0.5 s, released after 0.25 s; `midway`: a state set at `at` s, mid-stream. The
     peak, the samples not zero and the last of them count from `from` s. */
-Heard hear (juce::AudioPluginInstance& p, double seconds, bool capture = false, bool notes = false, const juce::MemoryBlock* midway = nullptr, double at = 0, double from = 0)
+Heard hear (juce::AudioPluginInstance& p, double seconds, bool capture = false, bool notes = false, const juce::MemoryBlock* midway = nullptr, double at = 0, double from = 0, bool pump = false)
 {
     Heard h;
     p.prepareToPlay (48000.0, 512);
@@ -1632,6 +1632,7 @@ Heard hear (juce::AudioPluginInstance& p, double seconds, bool capture = false, 
         }
         if (midway != nullptr && b == (int) std::round (at * 48000.0 / 512)) p.setStateInformation (midway->getData(), (int) midway->getSize());
         p.processBlock (buffer, midi);
+        if (pump) juce::MessageManager::getInstance()->runDispatchLoopUntil (1);      // the message thread a host would run
         for (int i = 0; i < 512; ++i)
             for (int c = 0; c < 2; ++c)
             {
@@ -1805,6 +1806,17 @@ void q11Hosted (juce::AudioPluginFormatManager& fm, const juce::String& newer, c
         setTo (*b, o0);
         const auto hb = hear (*b, 4.0, false, false, &resaved, 2.0, 2.0);
         std::printf ("  note  Q11 (d) tails, \"WILDBAND\" for 2 s then the silent form set at 2 s, counted from the set: there %s; here, the older build's re-save set: %s\n", said (ha).toRawUTF8(), said (hb).toRawUTF8());
+        // added after the first run (not registered; a diagnostic of (d)): the message thread run between blocks, as a
+        // host runs it, 8 s after the set, the last second apart; and what this build reads from the older build's re-save
+        auto c = load (fm, "VST3", older, 48000.0, 512), e = load (fm, "VST3", newer, 48000.0, 512);
+        if (c == nullptr || e == nullptr) { check (false, "Q11 the bundles load"); return; }
+        setTo (*c, o0);
+        setTo (*e, o0);
+        const auto hc = hear (*c, 10.0, false, false, &sf, 2.0, 2.0, true), he = hear (*e, 10.0, false, false, &resaved, 2.0, 2.0, true);
+        auto lastSecond = [] (const Heard& h) { float m = 0; for (size_t i = h.lr.size() - 2 * 48000; i < h.lr.size(); ++i) m = std::max (m, std::abs (h.lr[i])); return m; };
+        const auto ex = stateOf ("VST3", saved (*e));
+        std::printf ("  note  Q11 (d) diagnostic, the message thread run, 8 s after the set: there %s, the last second's peak %.6f; here %s, the last second's peak %.6f; here it then plays explicitPatch=\"%s\"\n",
+                     said (hc).toRawUTF8(), (double) lastSecond (hc), said (he).toRawUTF8(), (double) lastSecond (he), ex != nullptr ? ex->getStringAttribute ("explicitPatch").toRawUTF8() : "(no state)");
     }
 }
 
