@@ -1534,6 +1534,23 @@ int main()
         }
         check (unmatched.isEmpty(), "UI-11c after every load, edit and command above, the field's cables are exactly those of the patch the engine plays, which is the patch held"
                                     + (unmatched.isEmpty() ? juce::String() : " (not after:" + unmatched + ")"));
+        {   // the hint under the field (a defect found at step 2c's desk-check, A53): it describes the patch played. NEW sounds
+            // from LOCAL into RINGS, so it must not say that nothing is patched; Clear reaches nothing, so it must say so
+            OpenEditor o;
+            juce::String said;
+            int wrong = 0;
+            for (auto [b, name] : { std::pair<juce::Button*, const char*> { &o.editor.newButton, "NEW" }, { &o.editor.clearButton, "CLEAR" }, { &o.editor.wildbandButton, "WILDBAND" } })
+            {
+                o.press (*b);
+                const auto h = o.editor.hint.getText();
+                const juce::String n (name);
+                wrong += n == "NEW" ? ! (h.contains ("LOCAL") && ! h.contains ("Nothing"))
+                       : n == "CLEAR" ? ! h.contains ("MASTER IN")
+                       : h.contains ("Nothing");
+                said << " " << n << ": \"" << h << "\";";
+            }
+            check (wrong == 0, "UI-11e the hint under the field says what the patch plays: after NEW, LOCAL (not \"nothing patched\"); after CLEAR, that nothing reaches MASTER IN; after \"WILDBAND\", not \"nothing\" (" + juce::String (wrong) + " wrong:" + said + ")");
+        }
     }
     std::printf ("%d checks, %d failed\n", checks, failures);
     return failures;

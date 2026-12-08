@@ -1,0 +1,18 @@
+A53, step 2c's desk-check: the hint under the patch field. A defect fix with its test, not a new criterion.
+
+Found reading the editors' user-visible text after the GREEN (353ac46). The hint is chosen from the cable into
+`resonator.audio_in` (VOICE BLEND's input, shown as RESONATOR IN). On Clear it says "Nothing is patched into RESONATOR
+IN: drag a cable from an AUDIO output." In this architecture that advice does not make a sound: with no cable into
+MASTER IN, a cable into RESONATOR IN is still silent. A patch with RESONATOR IN cabled and nothing into MASTER IN shows
+the general prototype line instead, also silent without saying so.
+
+Corrected before this record: at the desk-check I said NEW also showed "nothing is patched". It does not. New cables
+LOCAL into RESONATOR IN as well as into RINGS IN, and its hint is "LOCAL is playing". The RED below shows this.
+
+The test (tools/StateCheck.cpp, at the end of UI-11): in the plug-in's editor, NEW, CLEAR and "WILDBAND" pressed in
+turn. After NEW the hint names LOCAL and does not say "Nothing"; after CLEAR it says that nothing reaches MASTER IN; after
+"WILDBAND" it does not say "Nothing".
+
+RED, at 44d59d4 with this test only (no change under src/), wildband_state_check, run 2026-12-08:
+  FAIL  UI-11e the hint under the field says what the patch plays: after NEW, LOCAL (not "nothing patched"); after CLEAR, that nothing reaches MASTER IN; after "WILDBAND", not "nothing" (1 wrong: NEW: "LOCAL is playing. It is not live radio."; CLEAR: "Nothing is patched into RESONATOR IN: drag a cable from an AUDIO output."; WILDBAND: "Prototype interface. The ten knobs, MODEL, LOOP's, KORUPT's and ROOM's knobs are host parameters; MIC's sockets are neutral in the plug-in.";)
+122 checks, 1 failed
