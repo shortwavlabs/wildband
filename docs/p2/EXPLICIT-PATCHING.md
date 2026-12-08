@@ -253,7 +253,7 @@ The owner's words: "Stage 1 accepted. Proceed with the revised Stage 2 architect
 
 **Known limits:**
 - The fingerprint ignores `off|` entries. A build that kept `explicitPatch` and only reconnected a normal would therefore not be detected, and the explicit patch would be restored over that change. This is hypothetical for the tested builds, none of which keeps the attribute. The engine's test of this case simulates such a build.
-- Until step 2c, the patch bay shows an explicit patch as its silent form.
+- ~~Until step 2c, the patch bay shows an explicit patch as its silent form.~~ Resolved by step 2c (A53): the field draws the patch played.
 - The `--snapshot` test aid's depth edits are no longer saved.
 
 ### 9.4 Qualification
@@ -285,6 +285,16 @@ These are controls, not signals. A panel knob sets parameters of several modules
   - D2's and D4's comparisons, about half a day;
   - qualification time: A47's re-registration and run (30 to 90 minutes, §14.4 of ROUTING.md), sealing the candidate, and RT-13 on the audio interface with the owner.
 - **The UI requirements milestone, December 24, stays in view.** Any further regression is reported when it is found.
+
+### 9.7 Step 2c: the patch field (A53; design [ROUTING.md](ROUTING.md) §16.6; evidence [A53-RED.txt](evidence/A53-RED.txt), [A53-GREEN.txt](evidence/A53-GREEN.txt))
+
+- **The field draws the patch the engine plays,** in both editors. Every displayed cable is a connection of that patch; there are no normals, marks or IN VOICE line.
+- **Every gesture edits that patch and holds it explicit:** a cable made, moved or removed (double-click, or dropped in space), a depth, ROOM's switch, DISSOLVE A's and B's. Cables are keyed by both ends, so one of several into an input can be removed alone. Removing a cable restores nothing.
+- **CLEAR, NEW and "WILDBAND"** are three buttons beside the field. CLEAR is an empty graph, exactly silent after RD10's 5 ms fade. NEW sounds from LOCAL with RECEIVE and MIC off. "WILDBAND" loads in its older form. Each stays editable.
+- **Removed:** DISSOLVE's place selector, both IN VOICE switches, the normals' double-click and drag. The older form's four settings stay in the state for older builds and migration; nothing in the editors writes them.
+- **Kept:** the graph's refusals (loops, duplicates, fan-in), RD10's fades, PANIC and the master's protection; no host parameter or MIDI target changed.
+- **Not given a control (a limit, for the owner's later design):** DISSOLVE A's and B's wets, VOICE WET's LEVEL, REFERENCE's switch. They are loaded and saved as they are.
+- **Checked in process** (the state check's UI-11, the plug-in's editor driven by synthesized mouse events). The standalone's wiring and the real mouse are checked in the owner's window (EditorCheck, SettingsCheck, DepthCheck), not yet run.
 
 ## 10. The forms grid (A51, D7's first step)
 

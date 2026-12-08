@@ -339,6 +339,7 @@ The scratch diagnostic was run on `e4ae849`, whose engine is `4c68d34`'s plus A3
   - Double-click an input to disconnect or reconnect its normal.
   - Drag the dashed line's input end to move it. The normal is disconnected; dropped on another input, a cable from its source is made there; dropped in space, the normal is only disconnected.
   - Each module's place in the voice is named on the patch field: LOOP's and KORUPT's IN VOICE, ROOM's ON, DISSOLVE's place.
+  - *Superseded in both editors by step 2c (§16.6, A53, 2026-12-08): the normals, their marks and gestures, the IN VOICE switches and DISSOLVE's place selector are gone; every connection is a cable drawn as the engine plays it. Kept as the record of the P2 candidates.*
 
 **S4. LOOP (F16).**
 - IN VOICE stays the explicit control of LOOP's participation in the voice, unchanged.
