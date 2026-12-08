@@ -4,9 +4,9 @@ The owner's word, 2026-12-08: "delete the 5gb of session scratch after preservin
 file in the scratch (4009) was hashed and matched against every sha256 (64 hex) and 16-hex digest in the tracked files,
 and against the files already kept under docs/p2/evidence/renders/ and auditions/.
 
-Where: docs/p2/evidence/renders/a57-preserved/ (ignored by /docs/p2/evidence/renders/, kept on the development machine;
-no independent backup yet). Its MANIFEST.sha256 lists the 72 files. Each copy was checked against its original by
-sha256 and permission bits before anything was deleted.
+Where: docs/p2/evidence/renders/a57-preserved/, committed to the repository at the owner's request (2026-12-08), by a
+commented exception in .gitignore; the rest of docs/p2/evidence/renders/ stays ignored. Its MANIFEST.sha256 lists the
+72 files. Each copy was checked against its original by sha256 and permission bits before anything was deleted.
 
 1. The binaries and output cited by sha256 (a rebuild would not reproduce their bytes), copied as they were:
    3e467f7e5efa3c4537258bf525b0e377fa4350e12fcb7cc2117ad1f8c88d7aeb  binaries/a47/bin-a47-5
