@@ -129,7 +129,7 @@ int main (int argc, char** argv)
 
     // ---- UI-01: size, every control there, nothing on top of anything, and rendered
     std::printf ("UI-01 the interface\n");
-    check (e->getWidth() == 980 && e->getHeight() == 1098, "the editor is " + juce::String (e->getWidth()) + " x " + juce::String (e->getHeight()) + " (980 x 1098, the standalone's, with LOOP's editor and the mixer: LE-D1, P2)");
+    check (e->getWidth() == 980 && e->getHeight() == 1126, "the editor is " + juce::String (e->getWidth()) + " x " + juce::String (e->getHeight()) + " (980 x 1126, the standalone's, with LOOP's editor, the mixer and UI-12's row: LE-D1, P2, A56)");
     std::vector<std::pair<juce::String, juce::Component*>> controls = {
         { "title", &e->title }, { "status", &e->status }, { "MODEL", &e->models }, { "PANIC", &e->panicButton }, { "LOCAL", &e->localButton }, { "DISSOLVE A", &e->dissolveA }, { "DISSOLVE B", &e->dissolveB }, { "CLEAR", &e->clearButton }, { "NEW", &e->newButton }, { "WILDBAND", &e->wildbandButton }, { "FEEDBACK mode", &e->feedbackModes },
         { "DRIFT mode", &e->driftModes }, { "<", &e->nav[0] }, { "dial", &e->dialView }, { ">", &e->nav[1] }, { "RECEIVE", &e->receive }, { "RECEIVE LEARN", &e->receiveLearn },
