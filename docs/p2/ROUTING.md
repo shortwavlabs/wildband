@@ -1368,3 +1368,5 @@ DISPOSITIONS.md §5's table is the re-registration, with these changes:
 - `auditions/p2-routing-4`, sealed by `tools/make_candidate.sh` from the commit that records this section. Its guide is [ROUTING-AUDITION.md](ROUTING-AUDITION.md).
 - `make_candidate.sh` no longer writes audio renders into a candidate.
 - A musical audition build, not qualification. Nothing is installed, merged or released.
+- **Sealed** from `12a10f6`: 139 files, SHA256SUMS verified; the app, the AU and the VST3 each carry that commit and pass `codesign --verify --deep`; no audio file in it.
+- **The window checks, run against the candidate's own build** ([A58-window.txt](evidence/A58-window.txt)): EditorCheck 31, DepthCheck 33 and SettingsCheck 123 checks (UI-12 (a) to (e) among them), and RT-41 with `p2-routing-3`'s standalone (3 checks), each with 0 failed. This closes A57's "built, not run".

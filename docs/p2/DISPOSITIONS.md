@@ -429,6 +429,7 @@ A47 (§14) wrote H1 to H7 in the instrument's terms of A42: switches, normals, I
   - RT-01's rows 5, 6 and 10 (G6, 3): waiting on the owner's audition;
   - LI-01's PANIC and tail lines (G4, 15): not measured, so not re-baselined.
 - **Green since A57:** RQ-01 (8 lines) and KI-01 (3), re-baselined, and LI-01's 3 "CAPTURE, then CLEAR" lines, judged against its whole renders' re-baseline.
+- **The window checks** (EditorCheck, DepthCheck, SettingsCheck with UI-12, RT-41) pass on the sealed candidate's own build ([A58-window.txt](evidence/A58-window.txt)).
 - **Not done:**
   - no install, no merge, no release, and no held-out run;
   - A47's item 15 is deferred;
