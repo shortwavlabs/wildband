@@ -330,14 +330,24 @@ int main (int argc, char** argv)
         snap (*e, "2-learnt.png");
     }
     {
-        const auto from = e->patch.socket (kRadioActivityOut), to = e->patch.socket (kResShapeIn);
-        mouse.stroke (mouse.at (e->patch, from), mouse.at (e->patch, to), 16);
-        const bool patched = played (p).cableInto (kResShapeIn) == kRadioActivityOut && patchText (played (p)) == patchText (e->patch.graph);
+        // RADIO HITS has a cable (to STRIKE). By the owner's rule of 2026-12-09 (PG-11, A59) a plain drag from it carries that
+        // cable, and an input refuses its output end; the new cable is made with Shift. Before A59 this was one plain drag.
+        const auto a = mouse.at (e->patch, e->patch.socket (kRadioActivityOut)), b = mouse.at (e->patch, e->patch.socket (kResShapeIn));
+        const auto was = patchText (played (p));
+        mouse.stroke (a, b, 16);
+        const bool carried = patchText (played (p)) == was && patchText (e->patch.graph) == was;
+        const int shifted = juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::shiftModifier;
+        mouse.move (a);
+        for (int i = 0; i <= 16; ++i) mouse.send (a + (b - a) * ((float) i / 16.0f), shifted);
+        mouse.send (b, juce::ModifierKeys::shiftModifier);
+        juce::ModifierKeys::currentModifiers = juce::ModifierKeys();
+        pump (120);
+        const bool patched = carried && played (p).cableInto (kResShapeIn) == kRadioActivityOut && patchText (played (p)) == patchText (e->patch.graph);
         const bool strip = e->depth.isVisible() && e->patch.selected == kResShapeIn;
         const auto track = e->depth.getBounds().toFloat();
         mouse.stroke (mouse.at (*e, track.getCentre()), mouse.at (*e, { track.getX() + track.getWidth() * 0.25f, track.getCentreY() }), 10);
         const float d = played (p).depthInto (kResShapeIn);
-        check (patched && strip && d < -0.2f && juce::exactlyEqual (d, e->patch.graph.depthInto (kResShapeIn)), "a cable dragged from RADIO HITS to SHAPE is the processor's patch; its DEPTH, dragged, is too (" + juce::String (juce::roundToInt (d * 100.0f)) + " %)");
+        check (patched && strip && d < -0.2f && juce::exactlyEqual (d, e->patch.graph.depthInto (kResShapeIn)), "a plain drag from RADIO HITS, which has a cable, to SHAPE changes nothing; with Shift the cable is made and is the processor's patch (the gesture revised, A59: it was one plain drag); its DEPTH, dragged, is too (" + juce::String (juce::roundToInt (d * 100.0f)) + " %)");
         snap (*e, "3-cable-and-depth.png");
     }
     {
@@ -444,14 +454,18 @@ int main (int argc, char** argv)
         const auto before = patchText (played (p));
         std::array<float, kNumMixerParams> mx {};
         for (int i = 0; i < kNumMixerParams; ++i) mx[(size_t) i] = p.mixerParameter (i).getValue();
-        const int hushes = p.instrument.radio.hushCount(), lifted = played (p).cableInto (kMixerIn3);
+        const int hushes = p.instrument.radio.hushCount();
+        const Graph held = played (p);
+        int lifted = -1;                                                // the cable the drag carries: the selected one if it ends at channel 3, else the one on top there (PG-07)
+        for (int i = 0; i < held.size(); ++i)
+            if (held[i].to == kMixerIn3) { lifted = held[i].from; if (e->patch.selected == kMixerIn3 && e->patch.selectedFrom == lifted) break; }
         const auto from = socket (kMixerIn3), to = socket (kMixerIn2);
         mouse.down (from);
-        for (int i = 1; i <= 8; ++i) mouse.drag (from + (to - from) * ((float) i / 16.0f));      // lifted: the engine's plan changes now
-        const bool inFlight = played (p).cableInto (kMixerIn3) >= 0 && into (played (p), kMixerIn3) == 1;
+        for (int i = 1; i <= 8; ++i) mouse.drag (from + (to - from) * ((float) i / 16.0f));      // carried: nothing is unplugged until the release (PG-10, A59; before, the lift changed the plan)
+        const bool inFlight = lifted >= 0 && into (played (p), kMixerIn3) == 2 && patchText (played (p)) == before;
         juce::MidiBuffer cc;
         cc.addEvent (juce::MidiMessage::allSoundOff (1), 0);
-        p.processBlock (buf, cc);                                       // the next block: the plan's fade and PANIC together
+        p.processBlock (buf, cc);                                       // PANIC, the drag in flight (PANIC in a plan's fade is the engine's RT-08c)
         for (int k = 0; k < 3; ++k) p.processBlock (buf, none);       // 32 ms after PANIC
         pump (100);
         for (int i = 9; i <= 16; ++i) mouse.drag (from + (to - from) * ((float) i / 16.0f));
@@ -465,7 +479,7 @@ int main (int argc, char** argv)
         bool kept = patchText (played (p)) == patchText (expected) && plays();
         for (int i = 0; i < kNumMixerParams; ++i) kept = kept && juce::exactlyEqual (p.mixerParameter (i).getValue(), mx[(size_t) i]);
         check (sound > 0.001f && inFlight && kept && p.instrument.radio.hushCount() > hushes && juce::exactlyEqual (loudest, 0.0f),
-               "PANIC (CC 120) while a cable lifted from channel 3 is dragged to channel 2: sound before (" + juce::String (sound, 4) + "); the drag completes as patched, "
+               "PANIC (CC 120) while a cable carried from channel 3 is dragged to channel 2: sound before (" + juce::String (sound, 4) + "); nothing is unplugged during the drag (revised, A59: the lift used to unplug it); the drag completes as patched, "
                "the patch and the mixer otherwise unchanged; exact silence after it (loudest " + juce::String (loudest) + ")");
         p.setPatch (found, false);
         for (int i = 0; i < kNumMixerParams; ++i) p.mixerParameter (i).setValueNotifyingHost (mixerFound[(size_t) i]);
