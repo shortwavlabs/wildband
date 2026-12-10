@@ -738,12 +738,12 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
     /** The sockets along each row, module by module in the voice's order (not the registry's, which puts every control
         output after every audio output) */
     static constexpr int kRow[kNumPorts] = {
-        kRadioAudioOut, kRadioLevelOut, kRadioActivityOut, kLocalAudioOut, kRoomAudioOut, kRoomLevelOut, kRoomActivityOut, kRoomBrightnessOut,
+        kRadioAudioOut, kRadioLevelOut, kRadioActivityOut, kRadioHitsTrigOut, kLocalAudioOut, kRoomAudioOut, kRoomLevelOut, kRoomActivityOut, kRoomBrightnessOut, kRoomHitsTrigOut,
         kLoopAudioOut, kKoruptMixedOut, kKoruptSquareOut, kKoruptOscillatorOut, kKoruptSubharmonicOut, kKoruptLockOut, kKoruptTrackingOut,
-        kKoruptGlitchOut, kDissolveAudioOut, kRingsOddOut, kRingsEvenOut, kRingsAudioOut, kDissolveBAudioOut, kReferenceAudioOut, kVoiceWetAudioOut, kFilterAudioOut, kDelayAudioOut, kReverbAudioOut, kResAudioOut, kMixerMixOut,
+        kKoruptGlitchOut, kDissolveAudioOut, kRingsOddOut, kRingsEvenOut, kRingsAudioOut, kDissolveBAudioOut, kReferenceAudioOut, kVoiceWetAudioOut, kFilterAudioOut, kDelayAudioOut, kReverbAudioOut, kResAudioOut, kMixerMixOut, kShHoldOut, kShTrigOut,      // the sample-and-hold last (A67)
         kResAudioIn, kResPitchIn, kResShapeIn, kResDampIn, kResExciteIn, kResDriftIn, kResFeedbackIn, kLoopAudioIn, kKoruptAudioIn, kDissolveAudioIn,
         kRingsAudioIn, kDissolveBAudioIn, kReferenceAudioIn, kVoiceWetEngineIn, kVoiceWetReferenceIn, kFilterAudioIn, kSpaceCutoffIn, kSpaceResonanceIn, kDelayAudioIn, kSpaceTimeIn, kSpaceRepeatsIn, kSpaceAgeIn, kSpaceDelayIn,
-        kReverbAudioIn, kSpaceSizeIn, kSpaceDecayIn, kSpaceReverbIn, kVoiceBlendWetIn, kMixerIn1, kMixerIn2, kMixerIn3, kMixerIn4, kMasterAudioIn };
+        kReverbAudioIn, kSpaceSizeIn, kSpaceDecayIn, kSpaceReverbIn, kVoiceBlendWetIn, kMixerIn1, kMixerIn2, kMixerIn3, kMixerIn4, kMasterAudioIn, kShSignalIn, kShTriggerIn };
     static constexpr bool everySocketOnce() noexcept
     {
         for (int port = 0; port < kNumPorts; ++port)
@@ -771,7 +771,7 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
         Each cable its own: an input may take several (D2, A66) */
     juce::Rectangle<float> badge (int from, int input) const
     {
-        if (from < 0 || input < 0 || ! graph.contains (from, input) || ports[from].type == PortType::Audio
+        if (from < 0 || input < 0 || ! graph.contains (from, input) || ports[from].type != PortType::CV
             || (! (input == selected && from == selectedFrom) && std::abs (graph.depthOf (from, input) - 1.0f) <= 0.005f)) return {};
         const auto path = cable (socket (from), socket (input));
         return juce::Rectangle<float> (46.0f, 16.0f).withCentre (path.getPointAlongPath (path.getLength() * 0.55f));
@@ -868,7 +868,7 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
             const bool offered = asked && gestures.offer (graph, i, juce::ModifierKeys::currentModifiers.isShiftDown()) == ConnectError::None;
             const float dim = (asked && ! offered) || (roomNeutral && spec.module == kModRoom) ? 0.25f : 1.0f;
             const auto ring = juce::Rectangle<float> (kRing, kRing).withCentre (p);
-            if (out) { g.setColour (colour.withAlpha (0.15f + 0.6f * valueOf (i))); spec.type == PortType::Audio ? g.fillRect (ring.expanded (4.0f)) : g.fillEllipse (ring.expanded (4.0f)); }
+            if (out) { g.setColour (colour.withAlpha (0.15f + 0.6f * std::min (1.0f, std::abs (valueOf (i))))); spec.type == PortType::Audio ? g.fillRect (ring.expanded (4.0f)) : g.fillEllipse (ring.expanded (4.0f)); }
             g.setColour (kBack);
             spec.type == PortType::Audio ? g.fillRect (ring) : g.fillEllipse (ring);                   // audio sockets are square, control round
             g.setColour ((offered ? juce::Colours::white : colour).withAlpha (dim));
@@ -897,7 +897,7 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
             const auto c = graph[i];
             const bool audio = ports[c.from].type == PortType::Audio;
             const float faint = gestures.lifted (c) ? 0.3f : 1.0f;                           // the cable carried: still in the patch until the release
-            const float amount = std::abs (c.depth), v = valueOf (c.from) * amount;          // a cable at depth 0 carries nothing and looks it
+            const float amount = std::abs (c.depth), v = std::min (1.0f, std::abs (valueOf (c.from))) * amount;          // a cable at depth 0 carries nothing and looks it
             const auto path = cable (socket (c.from), socket (c.to));
             const juce::PathStrokeType stroke ((audio ? 5.0f : 2.0f + 1.5f * amount) + 3.0f * v, juce::PathStrokeType::curved, juce::PathStrokeType::rounded);
             juce::Path drawn;

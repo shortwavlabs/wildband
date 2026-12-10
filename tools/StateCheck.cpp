@@ -1344,17 +1344,18 @@ int main()
             o.settle();
             note (o, "Clear loaded");
             auto& f = o.field;
-            bool reachable = ui::PatchBay::everySocketOnce(), noTrigger = true;
+            bool reachable = ui::PatchBay::everySocketOnce();
+            int triggers = 0;
             for (int port = 0; port < kNumPorts; ++port)
             {
                 reachable = reachable && f.getLocalBounds().toFloat().contains (f.socket (port)) && f.socketAt (f.socket (port)) == port;
-                noTrigger = noTrigger && ports[port].type != PortType::Trigger;
+                triggers += ports[port].type == PortType::Trigger;
             }
             const auto image = f.createComponentSnapshot (f.getLocalBounds(), true, 1.0f);
             auto panel = [&image] (juce::Point<float> c) { return image.getPixelAt (juce::roundToInt (c.x + 10.0f), juce::roundToInt (c.y + 10.0f)).getARGB() == ui::kPanel.getARGB(); };
             const bool shapes = ! panel (f.socket (kResAudioIn)) && ! panel (f.socket (kMixerIn1)) && panel (f.socket (kResPitchIn)) && panel (f.socket (kSpaceCutoffIn));
-            check (reachable && noTrigger && shapes, "UI-11a every port of the registry has its socket on the field, reachable by the mouse (" + juce::String (kNumPorts)
-                                                     + "); audio sockets drawn square, control round; no trigger port");
+            check (reachable && triggers == 4 && shapes, "UI-11a every port of the registry has its socket on the field, reachable by the mouse (" + juce::String (kNumPorts)
+                                                     + "); audio sockets drawn square, control round; the four trigger ports among them (A67)");
             // (b) between the rows, with no cable, the field is bare: no normal (dashed, dotted or crossed), no IN THE VOICE line
             int marks = 0;
             const int rows = image.getHeight() - 64 - 68;
@@ -1444,7 +1445,9 @@ int main()
                 const bool movedIn = o.played().graph.contains (kLocalAudioOut, kMixerIn4) && ! o.played().graph.contains (kLocalAudioOut, kMixerIn2);
                 const PatchState pulled = o.played();
                 check (fresh != nullptr && second && third && kept && stillKept && pulledOut && movedIn && ! pulled.graph.contains (kLocalAudioOut, kMixerIn3) && pulled.graph.contains (kLocalAudioOut, kMixerIn4) && pulled.graph.size() == before.graph.size() + 1,
-                       "PG-11 the plug-in's editor, after NEW: two drags from LOCAL OUT's socket, which has cables, add two cables; the same drag into space removes nothing, a click on a cable first or not; a drag from the plug at LOCAL OUT of MIXER IN 3's cable (selected, and on top) into space pulls it out, and one from MIXER IN 2's cable's plug at its input moves it to MIXER IN 4 (A61)");
+                       "PG-11 the plug-in's editor, after NEW: two drags from LOCAL OUT's socket, which has cables, add two cables; the same drag into space removes nothing, a click on a cable first or not; a drag from the plug at LOCAL OUT of MIXER IN 3's cable (selected, and on top) into space pulls it out, and one from MIXER IN 2's cable's plug at its input moves it to MIXER IN 4 (A61)"
+                       + juce::String (" (made, fanned, kept, still kept, pulled out, moved in: ") + juce::String ((int) second) + juce::String ((int) third) + juce::String ((int) kept)
+                       + juce::String ((int) stillKept) + juce::String ((int) pulledOut) + juce::String ((int) movedIn) + ")");
             }
         }
         {

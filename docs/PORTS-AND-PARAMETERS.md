@@ -8,7 +8,7 @@ Existing and future modules alike. An entry is complete when it states: a **stab
 
 ## Ports (`src/Patch.h`)
 
-IDs are what saved patches store: never renamed. Types: audio, CV. Each CV output declares its range; every one so far is unipolar, 0 to 1, bounded and smoothed by its source (D1, A66). An audio or CV input takes up to four cables, a CV input hearing the sum of depth times source clamped to −1 to +1 (D2, D4, A66; one cable until A66); outputs fan out. **A trigger type exists in the code (`PortType::Trigger`, A48), and no port uses it yet** (corrected 2026-12-09; this line said there was none). Since #43 the plug-ins have the patch bay too (MIC's sockets neutral there; [PLUGIN-UI.md](p1/PLUGIN-UI.md)).
+IDs are what saved patches store: never renamed. Types: audio, CV, trigger. Each CV output declares its range; every one is unipolar, 0 to 1, bounded and smoothed by its source (D1, A66), but the sample-and-hold's HOLD OUT, bipolar (C4.1, A67). An audio or CV input takes up to four cables, a CV input hearing the sum of depth times source clamped to −1 to +1 (D2, D4, A66; one cable until A66); outputs fan out. **The trigger type (`PortType::Trigger`, A48) has its first ports since A67:** HITS's two trigger outputs (below) and the sample-and-hold's. A trigger is one control interval at 1 (C5.1); a trigger input takes one cable, with no depth (D12), acts once per rising edge and drops, never queues, an edge sooner than its minimum interval (C5.3, C5.4); a cable never crosses types (D9). Since #43 the plug-ins have the patch bay too (MIC's sockets neutral there; [PLUGIN-UI.md](p1/PLUGIN-UI.md)).
 
 | ID | Label | Direction, type | Meaning | Default cable |
 |---|---|---|---|---|
@@ -17,6 +17,7 @@ IDs are what saved patches store: never renamed. Types: audio, CV. Each CV outpu
 | `radio.level_out` | RADIO LEVEL | out, CV | Slow level, −50 to −10 dBFS | to TONE and DRIFT, depth 1 |
 | `radio.activity_out` | RADIO HITS | out, CV | Transient activity | to STRIKE, depth 1 |
 | `room.level_out`, `room.activity_out`, `room.brightness_out` | MIC (to be EARSHOT) LEVEL, HITS, BRIGHT | out, CV | Microphone features; 0 when off, denied or stale (1.5 s). Shown as MIC since ROOM (below) took the name; the IDs keep `room.` | to FEEDBACK, PITCH, SHAPE, depth 1 |
+| `radio.hits_trig_out`, `room.hits_trig_out` | HIT> (RADIO, MIC) | out, trigger | An event when that HITS rises, through STRIKE's detector: through 0.35 after falling below 0.2, at least 80 ms apart (C5.2, A67). From the same value as the HITS CV output, so held when it is (MIC by PANIC) | — |
 | `resonator.audio_in` | IN | in, audio | Excites the resonator, DISSOLVE and REFERENCE | from RADIO AUDIO |
 | `resonator.pitch_cv_in` | PITCH | in, CV | table below | |
 | `resonator.shape_cv_in` | SHAPE | in, CV | | |
@@ -100,7 +101,7 @@ Fixed, not choices: STRIKE plucks beside the broadcast, response Organic; the mo
 
 ## Not for modulation
 
-RECEIVE, LEARN, PANIC, MIC's enable and permission, KORUPT on/off, its choices and VINTAGE (formerly ORIGINAL), ROOM on/off and CLEAR (a panel button; `space.clear_in` waits for the trigger type, P2), the station addresses, the audio device, ENGINE / DRY / REFERENCE (a listening comparison).
+RECEIVE, LEARN, PANIC, MIC's enable and permission, KORUPT on/off, its choices and VINTAGE (formerly ORIGINAL), ROOM on/off and CLEAR (a panel button; `space.clear_in` waits for its port, P2), the station addresses, the audio device, ENGINE / DRY / REFERENCE (a listening comparison).
 
 ## Planned: DRIFT A and DRIFT B (essential; not implemented; *proposed names and contract*, for the control-contract review)
 
@@ -120,15 +121,16 @@ Two instances of one implementation, derived from Tapestry's Drift; nothing shar
 
 Open: bipolar outputs need the CV type to carry sign (today's is unipolar, 0 to 1); which rate it is evaluated at; one generator modulating the other, and itself only through a delayed, bounded path; how a seed is saved so that a session comes back as it was; what reset, PANIC and an offline bounce do to the trajectory. Parameters (SPEED, RANGE, OFFSET, MIX, per instance): ranges and laws after the Vult audit. Excluded: nothing of it reaches RECEIVE, permissions or the output protections.
 
-## Planned: the sample-and-hold (S&H; the owner's, 2026-12-07; not implemented, names proposed)
+## The sample-and-hold (S&H; the owner's, 2026-12-07; built in A67, contracts C4 and C5 of [MODULATION-DESIGN-REVIEW.md](p2/MODULATION-DESIGN-REVIEW.md), D8, D9, D12)
 
-| Port | Direction, type | Meaning |
-|---|---|---|
-| SIGNAL IN | in, CV *(type open)* | What is sampled: any CV output, DRIFT's A, B and C among them |
-| TRIGGER IN | in, trigger (the trigger type, 2026-12-09) | When it samples. It must accept HITS (`radio.activity_out`, `room.activity_out`), which are CV outputs today |
-| HOLD OUT | out, CV | The value held since the last trigger |
+| ID | Label | Direction, type | Meaning |
+|---|---|---|---|
+| `sh.signal_in` | SIGNAL | in, CV, up to four cables | What is sampled: the sum of depth × source, clamped to −1 to +1, as any CV input hears it. Unplugged, a trigger samples 0 (C4.5) |
+| `sh.trigger_in` | TRIG | in, trigger, one cable | When it samples: once per rising edge, at least 10 ms apart (C5.4). HITS reaches it through `radio.hits_trig_out` or `room.hits_trig_out` |
+| `sh.hold_out` | HOLD | out, CV, bipolar −1 to +1 | The value sampled at the last trigger, unsmoothed, held until the next (C4.2). 0 before the first trigger and after a restore (C4.3); kept through PANIC and a host's reset (C4.4); not saved (C4.6) |
+| `sh.trig_out` | TRIG | out, trigger | An event each time it samples (D9) |
 
-Open: the patch field has no trigger type (`space.clear_in` and `drift_X.reseed_in` wait for it too), so a HITS cable into TRIGGER IN needs either that type or a detection on the input, as STRIKE's (a rise through 0.35 after falling below 0.2, at least 80 ms apart); which, and the S&H's IDs, are registered with its tests ([ARCHITECTURE-AUDIT.md](p2/ARCHITECTURE-AUDIT.md)). Whether SIGNAL IN also takes audio is open.
+The S&H has no knob, no parameter and no saved choice. Its trigger input moves a value and starts no sound, so PANIC does not hold it (PR-6).
 
 ## Planned: NEXT and PREV trigger inputs on RADIO A and RADIO B (owner, 2026-12-09; not implemented, IDs *proposed*)
 
@@ -137,7 +139,7 @@ Open: the patch field has no trigger type (`space.clear_in` and `drift_X.reseed_
 | `radio.next_in`, `radio.prev_in` | in, trigger | RADIO A: the next or previous station of its loaded list, wrapping, by the manual control's mechanism |
 | `radio_b.next_in`, `radio_b.prev_in` | in, trigger | RADIO B: the same, for its own list and state |
 
-Never RECEIVE, and no authority to connect. Requirements, open questions and tests TG-01 to TG-12: [MODULATION-AND-PATCH-FIELD.md](MODULATION-AND-PATCH-FIELD.md). The sample-and-hold's TRIGGER IN is a trigger input ("trigger-driven sample-and-hold modulation", owner, 2026-12-09); how HITS, a CV output, reaches it is open there.
+Never RECEIVE, and no authority to connect. Requirements, open questions and tests TG-01 to TG-12: [MODULATION-AND-PATCH-FIELD.md](MODULATION-AND-PATCH-FIELD.md). The sample-and-hold's TRIGGER IN is a trigger input ("trigger-driven sample-and-hold modulation", owner, 2026-12-09); HITS reaches it through HITS's trigger outputs (D9, A67).
 
 ## Planned: GLUE (owner-approved, 2026-12-03; built with the mixer; *proposed IDs*, final when built)
 
@@ -223,9 +225,9 @@ Brought forward by the owner after LOOP's audition. The new ports, their normals
 |---|---|---|
 | A destination for every musically meaningful continuous control | PITCH, SHAPE, TONE, STRIKE, DRIFT, FEEDBACK; ROOM's nine | TUNE, MIX, LEVEL, STATIC; DISSOLVE's own controls (it borrows six knobs); the place's blend |
 | Two DRIFT generators | None | Both instances, their ports above, the signed CV type |
-| Gate/trigger ports | STRIKE takes a CV and finds hits in it | The type; triggers for the model, station hop and what is to come |
+| Gate/trigger ports | The trigger type, with HITS's two trigger outputs and the sample-and-hold's ports (A67); STRIKE still takes a CV and finds hits in it | DRIFT's (step 3), LOOP's slice (step 4), RADIO's NEXT and PREV (step 5); triggers for the model and what is to come |
 | Several sources per destination | Four cables per audio or CV input (A66): audio summed; CV the sum of depth × source, clamped to −1 to +1 (D2, D4) | — (trigger inputs take one, D12) |
 | Bipolar depth per connection | Yes | MIDI control of a cable's depth |
 | Fan-out | Yes | — |
 | Normalled configuration | Yes (the default patch) | What replaces each normal when it is broken |
-| Protection | Typed connections, whole plans, clamps, 80 ms between hits | Rate limits for new triggers; feedback points |
+| Protection | Typed connections, whole plans, clamps, 80 ms between hits; a minimum interval per trigger input, events dropped, never queued (the S&H's 10 ms, C5.4) | The later trigger inputs' intervals; feedback points |

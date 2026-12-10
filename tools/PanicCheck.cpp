@@ -690,6 +690,61 @@ void standalone (const juce::String& url, const juce::String& other, bool midi)
     receiver.step (true);
     check (h.heard (8.0), what + ": then RECEIVE: the station heard again within 8 s");
 }
+
+/** PT-05, the sample-and-hold's half (MODULATION-DESIGN-REVIEW.md, section 7.4; A67. DRIFT's half comes with DRIFT, step 3):
+    the standalone's instrument, LOCAL into IN, MIC's HITS trigger into the S&H's TRIGGER IN, MIC's LEVEL into SIGNAL IN and
+    HOLD OUT into ROOM's CUTOFF. Through PANIC the held value stays (C4.4) and MIC, held, triggers nothing (a trigger would
+    sample its LEVEL, 0 while held), the output exactly silent, while the helper keeps sending a LEVEL and a HITS that rises
+    every 0.2 s. Then a restore, as the plug-in flags it for LOOP (LI-06), clears the value to 0 (C4.3) */
+void sampleAndHold()
+{
+    auto& t = tally["PT-05"];
+    ++t.cases;
+    Instrument instrument;
+    Host h (48000.0, 64, &instrument);
+    Graph g = localIntoIn();
+    g.connect (kRoomHitsTrigOut, kShTriggerIn);
+    g.connect (kRoomLevelOut, kShSignalIn);
+    g.connect (kShHoldOut, kSpaceCutoffIn, -0.5f);
+    instrument.cables.publish ({ Legacy { g } });
+    auto run = [&] (double seconds, EnvFrame f, bool toggle = false)      // the helper's values; with toggle, HITS up and down every 0.1 s
+    {
+        const double start = nowMs(), until = start + seconds * 1000.0;
+        do
+        {
+            EnvFrame x = f;
+            if (toggle && ((int64_t) ((nowMs() - start) / 100.0) & 1) != 0) x.activity = 0.0f;
+            instrument.publishRoom (x);
+            pump (0.01);
+        } while (nowMs() < until);
+    };
+    auto held = [&]      // between two blocks
+    {
+        h.hold = true;
+        while (! h.holding.load()) std::this_thread::sleep_for (std::chrono::milliseconds (1));
+        const float v = instrument.engine.output (kShHoldOut, 0);
+        h.hold = false;
+        return v;
+    };
+    if (! h.sounding (3.0)) { ++t.inconclusive; check (false, "PT-05: INCONCLUSIVE, LOCAL not heard within 3 s"); return; }
+    run (0.3, { 0.6f, 0.0f, 0.5f });
+    run (0.3, { 0.6f, 0.6f, 0.5f });
+    const float before = held();
+    instrument.requestPanic();
+    const int64_t origin = h.begun.load() * h.n;
+    run (1.0, { 0.9f, 0.6f, 0.5f }, true);
+    h.until (origin + h.samples (1.0));
+    const float through = held();
+    const auto s = h.span (origin, origin + h.samples (1.0));
+    t.sounded += ! s.silent();
+    check (before > 0.55f && before < 0.65f && juce::exactlyEqual (through, before) && s.silent(),
+           "PT-05 the sample-and-hold through PANIC: " + juce::String (before, 4) + " held before (MIC's LEVEL, 0.6, at its HITS), " + juce::String (through, 4)
+           + " after 1 s of MIC's HITS rising every 0.2 s and its LEVEL at 0.9, MIC held; 1 s from the origin, " + s.str());
+    instrument.loopEmpty = true;      // a restore: the flag the plug-in's setStateInformation sets (LI-06)
+    run (0.1, { 0.9f, 0.0f, 0.5f });
+    const float restored = held();
+    check (before > 0.55f && juce::exactlyEqual (restored, 0.0f), "PT-05 then a restore, from a value held: HOLD OUT " + juce::String (restored, 4) + " (0: C4.3, not saved, C4.6)");
+}
 } // namespace
 
 int main (int argc, char** argv)
@@ -705,6 +760,7 @@ int main (int argc, char** argv)
     malloc_logger = countAllocs;
 
     if (wanted ("PI-07")) for (const bool midi : { false, true }) standalone (stations[0], stations[3], midi);
+    if (wanted ("PT-05")) sampleAndHold();
     if (wanted ("PI-01")) for (const bool midi : { false, true }) localOnly (midi);
     if (wanted ("PI-02")) for (const bool midi : { false, true }) localAndRadio (midi);
     if (wanted ("PI-03")) nothingRearms();

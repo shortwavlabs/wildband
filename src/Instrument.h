@@ -168,7 +168,7 @@ public:
         juce::ScopedNoDenormals noDenormals;
         if (clear.exchange (false)) engine.reset();      // a host's reset: every sound this instance holds, nothing else
         if (panic.exchange (false)) engine.panic();      // also silences tuner static for the rest of the current retune
-        if (loopEmpty.exchange (false)) engine.clearLoop();      // a restore: LOOP empties (LI-06); before the counts below are read (LP-04)
+        if (loopEmpty.exchange (false)) { engine.clearLoop(); engine.clearHold(); }      // a restore: LOOP empties (LI-06), before the counts below are read (LP-04); the S&H's value is 0 (C4.3)
         if (localState.load() == kLocalRestart)          // LOCAL's gesture: from its initial state, as a new instance plays it
         {
             local.prepare (sampleRate.load());

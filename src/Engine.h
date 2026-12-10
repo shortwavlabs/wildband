@@ -436,6 +436,8 @@ public:
         loopRuns = loopRanBefore = false;
     }
 
+    /** A restore: the sample-and-hold's value is not saved, so it is 0 again (C4.3, C4.6). Audio thread */
+    void clearHold() noexcept { shHeld = 0.0f; cvNow[kShHoldOut - kFirstCvOut] = 0.0f; }
     /** Clears all audio state; controls keep their values. Safe on the audio thread. */
     void reset() noexcept
     {
@@ -574,7 +576,7 @@ public:
     float output (int port, int side) const noexcept
     {
         if (port >= 0 && port < kFirstCvOut) return side == 0 ? wire.l[port] : wire.r[port];
-        return port >= kFirstCvOut && port < kFirstInput ? cvNow[port - kFirstCvOut] : 0.0f;
+        return port >= kFirstCvOut && port < kFirstTrigOut ? cvNow[port - kFirstCvOut] : 0.0f;
     }
     const loop::Loop& looper() const noexcept { return loop; }      // tests
 #ifdef WILDBAND_ENGINE_PROBE
@@ -651,6 +653,10 @@ public:
     static inline std::array<int, kNumInputs> censusFan {};
     /** Tests only (A66): what a control input hears, smoothed, before COUPLE and its knob */
     float modOf (int input) const noexcept { return mod[(size_t) (input - kFirstInput)]; }
+    /** Tests only (A67): the sample-and-hold's value, and the events each trigger output has sent */
+    float holdOf() const noexcept { return shHeld; }
+    int trigCount (int port) const noexcept { return fired[port - kFirstTrigOut]; }
+    int fired[kNumTrigOuts] {};
 #else
     static constexpr float cableLimit = kAudioCableLimit;
 #endif
@@ -669,6 +675,10 @@ private:
     struct Wire { float l[kFirstCvOut] {}, r[kFirstCvOut] {}; };
     Wire wire;
     float cvNow[kNumCvOuts] {};      // the control outputs: the radio's and the room's at the control rate, KORUPT's every sample
+    float trigNow[kNumTrigOuts] {};  // the trigger outputs, this control interval: 1 for an event (C5.1)
+    TriggerDetector radioHitsTrig, roomHitsTrig;      // HITS's trigger outputs (C5.2)
+    TriggerInput shTrigger { 0.010f };                // the sample-and-hold's TRIGGER IN: 10 ms (C5.4)
+    float shHeld = 0.0f;                              // its value (C4.2): not saved (C4.6), kept through PANIC (C4.4)
     void put (int output, float l, float r) noexcept
     {
 #ifdef WILDBAND_ENGINE_PROBE
@@ -1138,11 +1148,31 @@ private:
         cvNow[kRadioLevelOut - kFirstCvOut] = radioLevel(); cvNow[kRadioActivityOut - kFirstCvOut] = radioActivity();
         cvNow[kRoomLevelOut - kFirstCvOut] = clamp01 (c.room.level); cvNow[kRoomActivityOut - kFirstCvOut] = clamp01 (c.room.activity);
         cvNow[kRoomBrightnessOut - kFirstCvOut] = clamp01 (c.room.brightness);
+        // ---- the trigger outputs and the sample-and-hold (C4, C5; A67). HITS's events through STRIKE's detector; on an
+        // event at TRIGGER IN, HOLD OUT takes SIGNAL IN's sum, clamped to -1 .. +1, and keeps it. Neither reset() nor
+        // panic() touches them: PANIC keeps the value (C4.4), and a level held high is no new edge (C5.3)
+        const float step = (float) kControlInterval / (float) fs;
+        trigNow[kRadioHitsTrigOut - kFirstTrigOut] = radioHitsTrig.process (cvNow[kRadioActivityOut - kFirstCvOut], step) ? 1.0f : 0.0f;
+        trigNow[kRoomHitsTrigOut - kFirstTrigOut] = roomHitsTrig.process (cvNow[kRoomActivityOut - kFirstCvOut], step) ? 1.0f : 0.0f;
+        const int t = live.source[kShTriggerIn - kFirstInput][0];
+        const bool shot = shTrigger.process (t >= kFirstTrigOut && t < kFirstInput ? trigNow[t - kFirstTrigOut] : 0.0f, step);
+        if (shot)
+        {
+            const int8_t* const from = live.source[kShSignalIn - kFirstInput];
+            float sum = 0.0f;
+            for (int k = 0; k < kMaxFanIn && from[k] >= kFirstCvOut && from[k] < kFirstTrigOut; ++k) sum += validDepth (live.depthOf (kShSignalIn, k)) * cvNow[from[k] - kFirstCvOut];
+            shHeld = std::clamp (sum, -1.0f, 1.0f);
+        }
+        trigNow[kShTrigOut - kFirstTrigOut] = shot ? 1.0f : 0.0f;
+        cvNow[kShHoldOut - kFirstCvOut] = shHeld;
+#ifdef WILDBAND_ENGINE_PROBE
+        for (int o = 0; o < kNumTrigOuts; ++o) fired[o] += trigNow[o] > 0.0f;
+#endif
         const float* const cv = cvNow;
         for (int in = kResPitchIn; in < kCvInputsEnd; ++in)
         {
             const int8_t* const from = live.source[in - kFirstInput];
-            auto cabled = [] (int s) { return s >= kFirstCvOut && s < kFirstInput; };
+            auto cabled = [] (int s) { return s >= kFirstCvOut && s < kFirstTrigOut; };
             const bool plugged = cabled (from[0]), several = plugged && cabled (from[1]);
             auto& m = mod[(size_t) (in - kFirstInput)];
             // One cable: depth and source as they always were, so every value is today's to the bit (I1). Several (D2,

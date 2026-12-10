@@ -26,8 +26,8 @@ namespace wildband
 {
 
 /** Audio, control (CV) and trigger ports (RT-27, A48). An output connects only to an input of its own type. A trigger, like
-    a control, is read at the control rate; unlike one, it has no depth, its input takes one cable (D12), and it closes no loop. No module
-    has a trigger port yet: the first (the sample-and-hold's) brings its section of the registry (registryLaidOut). */
+    a control, is read at the control rate; unlike one, it has no depth, its input takes one cable (D12), and it closes no loop. The
+    first trigger ports (A67): HITS's trigger outputs, RADIO's and MIC's, and the sample-and-hold's (registryLaidOut). */
 enum class PortType : uint8_t { Audio, CV, Trigger };
 
 /** What a trigger input hears: a rise of its signal through 0.35 after it has been below 0.2, at least 80 ms after the
@@ -44,6 +44,25 @@ struct TriggerDetector
         if (signal < 0.2f) armed = true;
         if (! armed || signal < 0.35f || since < 0.08f || ! allowed) return false;
         armed = false;
+        since = 0.0f;
+        return true;
+    }
+};
+/** What a trigger input does with what arrives (C5.3, C5.4, D11; A67): it acts once per rising edge through 0.5 (a level
+    held high, or a fall, does nothing), and drops, never queues, an edge sooner than `interval` seconds after the last one
+    it acted on. Called once a control interval, `step` seconds apart */
+struct TriggerInput
+{
+    float interval;
+    bool high = false;
+    float since = 1.0f;      // seconds since the last one acted on: none yet
+    void reset() noexcept { high = false; since = 1.0f; }
+    bool process (float signal, float step) noexcept
+    {
+        since += step;
+        const bool rise = signal >= 0.5f && ! high;
+        high = signal >= 0.5f;
+        if (! rise || since < interval) return false;
         since = 0.0f;
         return true;
     }
@@ -68,25 +87,28 @@ struct PortSpec
 // (section 12, S2: names only, every ID kept); kModMaster, the master's input (section 13, S7). Appended, so the P1 modules keep their numbers
 // Stage 2 (section 16, A51): DISSOLVE B, REFERENCE and VOICE WET, appended; kModResonator keeps VOICE BLEND's DRY and OUT and the panel's six control inputs
 enum Module : int { kModRadio, kModLocal, kModRoom, kModResonator, kModSpace, kModLoop, kModKorupt, kModDissolve, kModRings, kModMixer, kModMaster,
-                    kModDissolveB, kModReference, kModVoiceWet, kNumModules };
+                    kModDissolveB, kModReference, kModVoiceWet, kModSh, kNumModules };      // the sample-and-hold, appended (A67)
 inline constexpr const char* moduleNames[kNumModules] = { "RADIO", "LOCAL", "MIC", "VOICE", "ROOM", "LOOP", "KORUPT", "DISSOLVE", "RESONATOR", "MIXER", "MASTER",
-                                                          "DISSOLVE B", "REFERENCE", "VOICE WET" };
+                                                          "DISSOLVE B", "REFERENCE", "VOICE WET", "S&H" };
 
 /** The processors: each module once, ROOM's three apart (RD15). A module's audio inputs reach its audio outputs, so a
     cycle is counted over these, through cables (A1). The voice is one: its input reaches its output. MASTER has no output,
     so no cable into it closes a loop (S7) */
 enum Node : int { kNodeRadio, kNodeLocal, kNodeMic, kNodeVoice, kNodeLoop, kNodeKorupt, kNodeDissolve, kNodeRings, kNodeFilter, kNodeDelay, kNodeReverb, kNodeMixer, kNodeMaster,
-                  kNodeDissolveB, kNodeReference, kNodeVoiceWet, kNumNodes };
+                  kNodeDissolveB, kNodeReference, kNodeVoiceWet, kNodeSh, kNumNodes };      // the sample-and-hold: control only, no audio step
 
 enum Port : int
 {
-    // outputs, audio first. CV here is unipolar 0..1, already bounded and smoothed by its source.
+    // outputs, audio first. CV here is unipolar 0..1, already bounded and smoothed by its source, unless its spec says bipolar.
     kRadioAudioOut, kLocalAudioOut,
     kRoomAudioOut, kResAudioOut, kLoopAudioOut, kKoruptMixedOut, kKoruptSquareOut, kKoruptOscillatorOut, kKoruptSubharmonicOut,
     kDissolveAudioOut, kRingsOddOut, kRingsEvenOut, kRingsAudioOut, kFilterAudioOut, kDelayAudioOut, kReverbAudioOut, kMixerMixOut,
     kDissolveBAudioOut, kReferenceAudioOut, kVoiceWetAudioOut,      // Stage 2 (A51)
     kRadioLevelOut, kRadioActivityOut, kRoomLevelOut, kRoomActivityOut, kRoomBrightnessOut,
     kKoruptLockOut, kKoruptTrackingOut, kKoruptGlitchOut,
+    kShHoldOut,      // the sample-and-hold's HOLD OUT, bipolar (C4.1, A67)
+    // trigger outputs (D9, A67): an event is one control interval at 1 (C5.1)
+    kRadioHitsTrigOut, kRoomHitsTrigOut, kShTrigOut,
     // inputs, control first
     kResAudioIn, kResPitchIn, kResShapeIn, kResDampIn, kResExciteIn, kResDriftIn, kResFeedbackIn,
     // ROOM's nine, in SpaceParam's order (Room.h): a cable adds its depth times its source to the control
@@ -96,11 +118,12 @@ enum Port : int
     kMixerIn1, kMixerIn2, kMixerIn3, kMixerIn4,
     kMasterAudioIn,      // MASTER IN (section 13, S7), appended: the master hears only its cables (A51)
     kDissolveBAudioIn, kReferenceAudioIn, kVoiceWetEngineIn, kVoiceWetReferenceIn, kVoiceBlendWetIn,      // Stage 2 (A51), appended
+    kShSignalIn, kShTriggerIn,      // the sample-and-hold's SIGNAL IN (CV) and TRIGGER IN (A67), appended
     kNumPorts
 };
 constexpr int kFirstInput = kResAudioIn, kNumInputs = kNumPorts - kFirstInput;
 constexpr int kResInputsEnd = kResFeedbackIn + 1, kFirstSpaceIn = kSpaceCutoffIn;      // the resonator's inputs end where ROOM's begin
-constexpr int kFirstCvOut = kRadioLevelOut, kNumCvOuts = kFirstInput - kFirstCvOut;
+constexpr int kFirstCvOut = kRadioLevelOut, kFirstTrigOut = kRadioHitsTrigOut, kNumCvOuts = kFirstTrigOut - kFirstCvOut, kNumTrigOuts = kFirstInput - kFirstTrigOut;
 constexpr int kCvInputsEnd = kSpaceReverbIn + 1;                                        // the control inputs: kResPitchIn up to here
 constexpr int kMaxFanIn = 4;                                                            // cables summed into one audio input (RD7)
 
@@ -133,6 +156,10 @@ inline constexpr PortSpec ports[kNumPorts] = {
     { "korupt.lock_out", "LOCK", kModKorupt, PortDirection::Output, PortType::CV, PortSpec::kUnlimited, kNodeKorupt },
     { "korupt.tracking_out", "TRACK", kModKorupt, PortDirection::Output, PortType::CV, PortSpec::kUnlimited, kNodeKorupt },
     { "korupt.glitch_out", "GLITCH", kModKorupt, PortDirection::Output, PortType::CV, PortSpec::kUnlimited, kNodeKorupt },
+    { "sh.hold_out", "HOLD", kModSh, PortDirection::Output, PortType::CV, PortSpec::kUnlimited, kNodeSh, true },
+    { "radio.hits_trig_out", "HIT>", kModRadio, PortDirection::Output, PortType::Trigger, PortSpec::kUnlimited, kNodeRadio },
+    { "room.hits_trig_out", "HIT>", kModRoom, PortDirection::Output, PortType::Trigger, PortSpec::kUnlimited, kNodeMic },
+    { "sh.trig_out", "TRIG", kModSh, PortDirection::Output, PortType::Trigger, PortSpec::kUnlimited, kNodeSh },
     { "resonator.audio_in", "IN", kModResonator, PortDirection::Input, PortType::Audio, kMaxFanIn, kNodeVoice },
     { "resonator.pitch_cv_in", "PITCH", kModResonator, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeVoice },
     { "resonator.shape_cv_in", "SHAPE", kModResonator, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeVoice },
@@ -165,19 +192,30 @@ inline constexpr PortSpec ports[kNumPorts] = {
     { "reference.audio_in", "IN", kModReference, PortDirection::Input, PortType::Audio, kMaxFanIn, kNodeReference },
     { "voice_wet.engine_in", "ENGINE", kModVoiceWet, PortDirection::Input, PortType::Audio, kMaxFanIn, kNodeVoiceWet },
     { "voice_wet.reference_in", "REF", kModVoiceWet, PortDirection::Input, PortType::Audio, kMaxFanIn, kNodeVoiceWet },
-    { "resonator.wet_in", "WET", kModResonator, PortDirection::Input, PortType::Audio, kMaxFanIn, kNodeVoice } };
+    { "resonator.wet_in", "WET", kModResonator, PortDirection::Input, PortType::Audio, kMaxFanIn, kNodeVoice },
+    { "sh.signal_in", "SIGNAL", kModSh, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeSh },
+    { "sh.trigger_in", "TRIG", kModSh, PortDirection::Input, PortType::Trigger, 1, kNodeSh } };
 
-/** The layout every index above relies on: outputs before inputs, audio outputs before control outputs, and the control
-    inputs together from the resonator's PITCH to ROOM's REVERB. Every port is of its section's type: a trigger port has no
-    section yet, so none is accepted (RT-27). */
+/** The layout every index above relies on: outputs before inputs; audio outputs, then control outputs, then trigger
+    outputs; the resonator's and ROOM's control inputs together from PITCH to REVERB, the sample-and-hold's two inputs last.
+    Every port is of its section's type; an input takes four cables, a trigger input one (D12) */
+constexpr PortType laidOutType (int i) noexcept
+{
+    if (i < kFirstCvOut) return PortType::Audio;
+    if (i < kFirstTrigOut) return PortType::CV;
+    if (i < kFirstInput) return PortType::Trigger;
+    if (i == kShTriggerIn) return PortType::Trigger;
+    return (i >= kResPitchIn && i < kCvInputsEnd) || i == kShSignalIn ? PortType::CV : PortType::Audio;
+}
 constexpr bool registryLaidOut() noexcept
 {
     for (int i = 0; i < kNumPorts; ++i)
     {
         const auto& p = ports[i];
-        const bool out = i < kFirstInput, cv = out ? i >= kFirstCvOut : i >= kResPitchIn && i < kCvInputsEnd;
-        if ((p.direction == PortDirection::Output) != out || p.type != (cv ? PortType::CV : PortType::Audio)) return false;
-        if (p.maxConnections != (out ? PortSpec::kUnlimited : kMaxFanIn)) return false;
+        const bool out = i < kFirstInput;
+        if ((p.direction == PortDirection::Output) != out || p.type != laidOutType (i)) return false;
+        if (p.maxConnections != (out ? PortSpec::kUnlimited : p.type == PortType::Trigger ? 1 : kMaxFanIn)) return false;
+        if (p.bipolar && (! out || p.type != PortType::CV)) return false;
     }
     return true;
 }
@@ -345,7 +383,7 @@ static_assert (kNumSteps <= 64 && kNumNodes <= 64);      // each fits a Mask (RT
 inline int stepOf (int port) noexcept
 {
     static constexpr int8_t byNode[kNumNodes] = { kStepRadio, kStepLocal, kStepMic, kStepVoiceBlend, kStepLoop, kStepKorupt, kStepDissolve, kStepRings,
-                                                  kStepFilter, kStepDelay, kStepReverb, kStepMixer, -1, kStepDissolveB, kStepReference, kStepVoiceWet };
+                                                  kStepFilter, kStepDelay, kStepReverb, kStepMixer, -1, kStepDissolveB, kStepReference, kStepVoiceWet, -1 };      // MASTER and the S&H: no step
     if (port < 0 || port >= kNumPorts || ports[port].type != PortType::Audio) return -1;
     return byNode[ports[port].node];
 }

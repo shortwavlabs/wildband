@@ -291,6 +291,7 @@ No paid service and nothing installed. **Stopping points:**
 | A64 | A63, §16.16; ROUTING-AUDITION.md (the owner's approval, 2026-12-10: "seal p2-routing-7 for the next patching audition") | **§16.17.** The seventh candidate, from the sources of A63: Shift for the whole gesture, Escape from the press to the release. The checklist says where DEPTH is (G7) and that Escape acts only while the button is held (G13), splits the refusals (G12) from Escape, and adds Shift with a plug (G14) and DEPTH on two cables, kept across a reopening (G15); G1 to G12 kept. DEPTH's discoverability registered for the production UI review (ROADMAP). Sealed from `b399584`; its window and script checks passed except the hosted VST3 editor's, which failed 3 then 2 checks at different places (unresolved; the AudioUnit passed); the suite's 17 failures are A63's. No DSP or UI change; nothing installed or merged Investigated at A65 (§16.18) |
 | A65 | A64, §16.17; the owner's verdict on `p2-routing-7` and the observation on DEPTH (2026-12-10); A64's hosted-editor failures | **§16.18.** **The standalone patching acceptance gate passed:** "Owner audition verdict: ACCEPTED — p2-routing-7." Owner usability acceptance in the standalone, not cross-format qualification. DEPTH acting on CV cables only accepted as designed; a production UX requirement registered (ROADMAP). The hosted editor check's intermittent failures associated with real mouse input during the runs; the one failure reproduced was the AU's; the mechanism read from JUCE's code; no product defect indicated ([A65-vst3.txt](evidence/A65-vst3.txt)). Harness only: an event trace, off unless asked. No DSP, routing or UI change; nothing sealed, installed or merged |
 | A66 | A65, §16.18; MODULATION-DESIGN-REVIEW.md D1 to D20 (the owner's decisions and implementation authorization, 2026-12-10); RT-06, PG-04, DepthCheck 4e, EditorCheck, PluginCheck | **§16.19.** The decisions recorded (review §11); PANIC's re-arming policy and tests registered before trigger code (§7.4; D21 for the owner); the hosted check requires explicit bundles and reports interrupted runs inconclusive ([A66-harness.txt](evidence/A66-harness.txt)); step 1, CV polarity and four cables per control input, test-first ([A66-step1.txt](evidence/A66-step1.txt)): the 17 FAIL lines of A63, unchanged |
+| A67 | A66, §16.19; MODULATION-DESIGN-REVIEW.md C4, C5, PR-1, PR-6 (D8, D9, D11, D12); TG-01 to TG-03, PT-05, CV-01, UI-11a, RT-26, PG-11 | **§16.20.** The trigger type's first ports (HITS's trigger outputs) and the sample-and-hold, test-first in two cycles ([A67-step2.txt](evidence/A67-step2.txt)): A63's 17 FAIL lines unchanged, and PG-11 new and left red (the denser field; the owner's call) |
 
 ## 12. The routing's semantics after the owner's audition of `4c68d34` (2026-12-07; registered before the code, A42)
 
@@ -2005,3 +2006,26 @@ The owner: "prepare the next P2 design review", contracts and outstanding decisi
   - One cable is today's, bit for bit; DEPTH acts on the selected cable.
   - The full suite has the same 17 FAIL lines as A63, none re-baselined.
   - EditorCheck on its final binary: interrupted by the screen lock, inconclusive (D19); rerun with the screen unlocked, 32 checks, 0 failed.
+
+### 16.20 Step 2: the trigger type's first ports, and the sample-and-hold (2026-12-10, A67)
+
+The owner's step 2, "Typed trigger infrastructure and sample-and-hold", test-first, in two cycles ([A67-step2.txt](evidence/A67-step2.txt)):
+
+- **The ports:**
+  - RADIO's and MIC's HITS each have a trigger output, firing through STRIKE's detector on the HITS value (C5.2).
+  - The sample-and-hold has SIGNAL IN (CV, four cables), TRIGGER IN (trigger, one cable, 10 ms), HOLD OUT (bipolar CV) and its own trigger output (D9, D12).
+  - 67 ports, 35 inputs; saved IDs unchanged.
+- **Behaviour:**
+  - HOLD OUT takes SIGNAL IN's clamped sum at each event and keeps it.
+  - It is 0 before the first event and after a restore.
+  - PANIC and a host's reset keep it, and a HITS held high across them is no new edge.
+  - PANIC does not hold the S&H's trigger (PR-6).
+- **Tests:**
+  - TG-01, TG-02, TG-03, and PT-05's S&H half in the PANIC check, all seen red, then green.
+  - TG-01's depth expectation, UI-11a and RT-26 were corrected or updated after red; each is recorded.
+- **The suite:** A63's 17 FAIL lines unchanged, none re-baselined, and one new failure, PG-11, left red.
+  - In the plug-in's editor, the plug point PG-11 grabs is now 0.02 px inside the neighbouring socket's reach. It was 0.50 px outside with 33 inputs.
+  - The plug's free part measures 7.25 px now, against 7.50 px before.
+  - For the owner: move PG-11's grab into that part, or change the field.
+- **Outside ctest:** SettingsCheck 126, DepthCheck 79, EditorCheck 32, PANIC 219, lifecycle 41 and 52, tuner 28; each 0 failed.
+

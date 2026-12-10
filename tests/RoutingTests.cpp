@@ -3496,9 +3496,9 @@ static void wideMasks()
 static void multiSource()
 {
     std::printf ("CV-01 to CV-05 several cables into a control input (A66)\n");
-    bool unipolar = true;
-    for (int i = kFirstCvOut; i < kFirstInput; ++i) unipolar = unipolar && ! ports[i].bipolar;
-    check (unipolar, "CV-01 every CV output declares its polarity, and every one so far is unipolar (0 .. 1), its values as before (D1)");
+    bool unipolar = true;      // by type, not by place: the trigger outputs follow the CV outputs (A67)
+    for (int i = 0; i < kFirstInput; ++i) if (ports[i].type == PortType::CV) unipolar = unipolar && ports[i].bipolar == (std::strcmp (ports[i].id, "sh.hold_out") == 0);
+    check (unipolar, "CV-01 every CV output declares its polarity: the sample-and-hold's HOLD OUT bipolar (C4.1), every other unipolar (0 .. 1), its values as before (D1)");
 
     Graph g;
     const int four[4] = { kRadioLevelOut, kRadioActivityOut, kRoomLevelOut, kRoomBrightnessOut };
@@ -3559,6 +3559,138 @@ static void multiSource()
     };
     const int one = hits (1), both = hits (2);
     check (one == 0 && both == 1, "CV-05 STRIKE with two cables of 0.25 each: one hit, on their sum (0.5); with one of them alone, none (D3; " + std::to_string (one) + " and " + std::to_string (both) + ")");
+}
+
+// TG-01 (D9, D12, A67; MODULATION-DESIGN-REVIEW.md, sections 4 and 5): the first trigger ports. RADIO's and MIC's HITS
+// gain trigger outputs; the sample-and-hold has SIGNAL IN (CV, four cables), TRIGGER IN (one trigger cable), HOLD OUT (a
+// bipolar CV) and its own trigger output. By their IDs, so this compiles, and fails, before they exist
+static void triggerPorts()
+{
+    std::printf ("TG-01 the first trigger ports: HITS's trigger outputs and the sample-and-hold (D9, A67)\n");
+    const int rh = findPort ("radio.hits_trig_out"), mh = findPort ("room.hits_trig_out"), st = findPort ("sh.trig_out"),
+              ho = findPort ("sh.hold_out"), si = findPort ("sh.signal_in"), ti = findPort ("sh.trigger_in");
+    auto is = [] (int p, PortDirection d, PortType t, int most) { return p >= 0 && ports[p].direction == d && ports[p].type == t && ports[p].maxConnections == most; };
+    const bool declared = is (rh, PortDirection::Output, PortType::Trigger, PortSpec::kUnlimited) && is (mh, PortDirection::Output, PortType::Trigger, PortSpec::kUnlimited)
+                          && is (st, PortDirection::Output, PortType::Trigger, PortSpec::kUnlimited) && is (ho, PortDirection::Output, PortType::CV, PortSpec::kUnlimited)
+                          && is (si, PortDirection::Input, PortType::CV, kMaxFanIn) && is (ti, PortDirection::Input, PortType::Trigger, 1);
+    check (declared && ports[ho].bipolar, "TG-01 HITS's two trigger outputs and the sample-and-hold's: trigger outputs; HOLD OUT a bipolar CV output; SIGNAL IN a CV input of four cables; TRIGGER IN a trigger input of one (D12)");
+    if (! declared) return;
+    Graph g;
+    const bool made = g.connect (rh, ti) == ConnectError::None;
+    const bool one = g.connect (mh, ti) == ConnectError::FanIn;
+    const bool strict = g.connect (kRadioActivityOut, ti) == ConnectError::TypeMismatch && g.connect (rh, kResExciteIn) == ConnectError::TypeMismatch
+                        && g.connect (rh, kMixerIn1) == ConnectError::TypeMismatch && g.connect (kRadioAudioOut, ti) == ConnectError::TypeMismatch;
+    Graph d;
+    const bool noDepth = d.connect (mh, ti, 0.5f) == ConnectError::None && d.depthOf (mh, ti) == 1.0f && d.setDepth (mh, ti, 0.5f) == ConnectError::NoDepth && d.depthOf (mh, ti) == 1.0f;
+    const bool own = g.connect (st, ti) == ConnectError::SelfConnection && g.connect (ho, si) == ConnectError::SelfConnection;
+    check (made && one && strict && noDepth && own, "TG-01 a trigger cable: one per input, no depth (a depth given is ignored, as an audio cable's; setting one refused); across types refused, both ways (D9: audio, CV and trigger kept apart); none from the sample-and-hold into itself");
+    const bool signal = g.connect (kRoomLevelOut, si, 0.5f) == ConnectError::None && g.connect (kRadioLevelOut, si, -0.25f) == ConnectError::None
+                        && g.connect (ho, kSpaceCutoffIn, -0.5f) == ConnectError::None;
+    check (signal && loadPatch (savePatch (g, true)) == g && RoutingPlan::fromGraph (g).valid(), "TG-01 the sample-and-hold patched (two signals, a trigger, HOLD OUT into ROOM's CUTOFF): saved and loaded by ID, the same patch; its plan valid");
+}
+
+// TG-03 (C5.3, C5.4, D11, A67): what a trigger input does with what arrives. It acts once per rising edge; a level held
+// high, or a fall, does nothing; an event sooner than its minimum interval after the last one accepted is dropped, never
+// queued. The sample-and-hold's interval is 10 ms. (Its HITS sources cannot fire faster than 80 ms, so the interval is
+// shown here, on the input itself)
+static void triggerInput()
+{
+    std::printf ("TG-03 a trigger input: once per rising edge, and a minimum interval (A67)\n");
+    const float step = (float) Engine::kControlInterval / 48000.0f;
+    TriggerInput t { 0.010f };
+    auto run = [&] (float x, int n) { int k = 0; for (int i = 0; i < n; ++i) k += t.process (x, step) ? 1 : 0; return k; };
+    check (run (0.0f, 5) == 0 && run (1.0f, 1) == 1, "TG-03 a rise: acted on at once");
+    check (run (0.0f, 1) == 0 && run (1.0f, 1) == 0, "TG-03 a second rise 0.67 ms later: dropped (the interval, 10 ms)");
+    check (run (1.0f, 40) == 0, "TG-03 and not queued: held high past the interval, it does nothing");
+    check (run (1.0f, 100) == 0 && run (0.0f, 10) == 0, "TG-03 held high, then a fall: nothing");
+    check (run (1.0f, 1) == 1, "TG-03 the next rise, the interval past: acted on");
+    TriggerInput u { 0.010f };
+    int every = 0;
+    for (int i = 0; i < 3000; ++i) every += u.process ((i & 1) == 0 ? 1.0f : 0.0f, step) ? 1 : 0;      // a rise every other interval, 1 s
+    check (every >= 90 && every <= 101, "TG-03 a rise every 0.67 ms for 1 s: one acted on each 10 ms, at most (" + std::to_string (every) + ")");
+}
+
+// TG-02 (C4.2 to C4.6, C5.2, D8, A67): the sample-and-hold, in the engine. MIC's HITS through its trigger output into
+// TRIGGER IN; MIC's LEVEL at 0.5 into SIGNAL IN; HOLD OUT at -0.5 into ROOM's CUTOFF
+static void sampleAndHold()
+{
+    std::printf ("TG-02 the sample-and-hold (A67)\n");
+    struct Rig
+    {
+        Engine e;
+        Controls c;
+        float zero[64] = {}, l[64], r[64];
+        explicit Rig (const Graph& g)
+        {
+            e.prepare (48000.0);
+            for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+            PatchState s;
+            s.graph = g;
+            apply (s, c);
+        }
+        void run (float seconds, float level, float activity)
+        {
+            c.room.level = level; c.room.activity = activity;
+            for (int b = 0; b < (int) (seconds * 48000.0f / 64.0f); ++b) e.process (zero, zero, zero, l, r, 64, c);
+        }
+    };
+    Graph g;
+    g.connect (kRoomHitsTrigOut, kShTriggerIn);
+    g.connect (kRoomLevelOut, kShSignalIn, 0.5f);
+    g.connect (kShHoldOut, kSpaceCutoffIn, -0.5f);
+    Rig a (g);
+    a.run (0.3f, 0.6f, 0.0f);
+    const float before = a.e.holdOf();
+    a.run (0.2f, 0.6f, 0.5f);
+    const float first = a.e.holdOf();
+    const int fired1 = a.e.trigCount (kShTrigOut), hits1 = a.e.trigCount (kRoomHitsTrigOut);
+    a.run (0.3f, 0.8f, 0.5f);
+    const float held = a.e.holdOf();
+    const float cutoff = a.e.modOf (kSpaceCutoffIn);
+    check (before == 0.0f && first == 0.5f * 0.6f && held == first && fired1 == 1 && hits1 == 1 && a.e.trigCount (kShTrigOut) == 1,
+           "TG-02 HOLD OUT is 0 before any trigger (C4.3); MIC's HITS rises: one trigger out of MIC, one sample of 0.5 x 0.6, and one event out of the S&H; LEVEL then moves and HOLD OUT keeps "
+           + decimals (held, 4) + " (C4.2)");
+    check (std::abs (cutoff + 0.5f * 0.3f) < 1.0e-5f, "TG-02 HOLD OUT, a bipolar CV, into ROOM's CUTOFF at -0.5: it hears " + decimals (cutoff, 4) + " (-0.15)");
+    a.run (0.2f, 0.8f, 0.0f);
+    a.run (0.2f, 0.8f, 0.5f);
+    check (a.e.holdOf() == 0.5f * 0.8f && a.e.trigCount (kShTrigOut) == 2, "TG-02 HITS down and up again: a second sample, " + decimals (a.e.holdOf(), 4) + " (0.4)");
+    const float kept = a.e.holdOf();
+    const int events = a.e.trigCount (kShTrigOut);
+    a.e.panic();
+    a.run (0.2f, 0.3f, 0.5f);      // HITS still high, LEVEL moved: a level held high is no edge (C5.3), even across PANIC
+    const float afterPanic = a.e.holdOf();
+    a.e.reset();
+    a.run (0.05f, 0.3f, 0.5f);
+    const float afterReset = a.e.holdOf();
+    const bool none = a.e.trigCount (kShTrigOut) == events;
+    a.run (0.2f, 0.3f, 0.0f);
+    a.run (0.2f, 0.3f, 0.5f);
+    const float resampled = a.e.holdOf();
+    a.e.clearHold();
+    check (kept == 0.5f * 0.8f && afterPanic == kept && afterReset == kept && none, "TG-02 PANIC keeps the held value (C4.4, PR-1), and so does a host's reset: HITS held high through both, LEVEL moved, no event and "
+           + decimals (afterReset, 4) + " still");
+    check (resampled == 0.5f * 0.3f && a.e.holdOf() == 0.0f, "TG-02 after them, HITS down and up: sampled again (PR-6: the sample-and-hold's trigger is not held); a restore clears it to 0 (C4.3, C4.6: not saved)");
+    Graph u;
+    u.connect (kRoomHitsTrigOut, kShTriggerIn);
+    Rig b (u);
+    b.run (0.3f, 0.9f, 0.0f);
+    b.run (0.2f, 0.9f, 0.5f);
+    check (b.e.holdOf() == 0.0f && b.e.trigCount (kShTrigOut) == 1, "TG-02 SIGNAL IN unplugged: a trigger samples 0, no hidden source (C4.5); the event still goes out");
+    Graph v;
+    v.connect (kRoomLevelOut, kShSignalIn);
+    Rig n (v);
+    n.run (0.3f, 0.9f, 0.0f);
+    n.run (0.3f, 0.9f, 0.5f);
+    check (n.e.holdOf() == 0.0f && n.e.trigCount (kShTrigOut) == 0 && n.e.trigCount (kRoomHitsTrigOut) == 1,
+           "TG-02 TRIGGER IN unplugged: never samples; MIC's HITS trigger still fires, a trigger output fans out to whatever hears it");
+    Rig q (g);
+    float burst[64];
+    for (int i = 0; i < 64; ++i) burst[i] = 0.5f * std::sin (0.3f * (float) i);
+    for (int k = 0; k < 375; ++k) q.e.process (q.zero, q.zero, q.zero, q.l, q.r, 64, q.c);
+    const int quiet = q.e.trigCount (kRadioHitsTrigOut);
+    for (int k = 0; k < 60; ++k) q.e.process (burst, burst, q.zero, q.l, q.r, 64, q.c);
+    check (quiet == 0 && q.e.trigCount (kRadioHitsTrigOut) >= 1, "TG-02 RADIO's HITS trigger: none from a silent radio, one at least when it bursts in, as STRIKE's detector hears it (C5.2; "
+           + std::to_string (q.e.trigCount (kRadioHitsTrigOut)) + ")");
 }
 
 // RT-27 (A48, section 15.2): the trigger type, and its detector, STRIKE's: a rise through 0.35 after the signal has been
@@ -4161,7 +4293,7 @@ static void loopStart()
 static void index32()
 {
     std::printf ("RT-26 its end-to-end proof, due with Stage 2 (A48): an input at index 32 (A51)\n");
-    check (kVoiceBlendWetIn - kFirstInput == 32 && kNumInputs == 33, "VOICE BLEND's WET is the input at index 32, the last of 33");
+    check (kVoiceBlendWetIn - kFirstInput == 32, "VOICE BLEND's WET is the input at index 32 (the S&H's two after it since A67: " + std::to_string (kNumInputs) + " inputs)");
     Graph g;
     const bool accepted = g.connect (kLocalAudioOut, kVoiceBlendWetIn) == ConnectError::None;
     g.connect (kResAudioOut, kMixerIn1);
@@ -5782,6 +5914,9 @@ int main (int argc, char** argv)
     graphRules();
     planRules();
     multiSource();
+    triggerPorts();
+    triggerInput();
+    sampleAndHold();
     adoption();
     portsCarry();
     rd12Limit();

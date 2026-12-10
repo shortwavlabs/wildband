@@ -313,6 +313,7 @@ Each step's tests are written and seen failing before its code. Each step ends w
 
 **The owner's additional requirements:**
 - **PANIC and autonomous triggers:** §7.4, registered before the trigger code. D21, asked afterwards: "Yes, hold them" (PR-4).
+- **Built:** step 1 (C1, C2: [A66-step1.txt](evidence/A66-step1.txt)); step 2, C4 and C5 for HITS's trigger outputs and the sample-and-hold ([A67-step2.txt](evidence/A67-step2.txt)).
 - **The hosted check:**
   - Record the evidence of interference without claiming that the original VST3 failures are explained.
   - Where feasible, reproduce the interference under control.

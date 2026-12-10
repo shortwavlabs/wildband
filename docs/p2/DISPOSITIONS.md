@@ -669,3 +669,19 @@ The owner: "Approved: seal p2-routing-7 for the next patching audition." No DSP 
 - **Outstanding:** selecting the second of two cables by mouse, by the owner's hand. (EditorCheck's final binary, interrupted once by the screen lock, passed its uninterrupted rerun: 32 checks, 0 failed.)
 - **D21, the owner's answer:** "Yes, hold them": STRIKE's cable plucks are held by PANIC until the user restarts a source (PR-4, PT-06). Step 2, the trigger type and S&H, is next.
 - **Not done:** cross-format qualification; RT-13 and A47's held-out qualification; no install, merge or release.
+
+## 14. Step 2: the trigger type and the sample-and-hold (2026-12-10, A67)
+
+| Asked | Done |
+|---|---|
+| "2. Typed trigger infrastructure and sample-and-hold" | [A67-step2.txt](evidence/A67-step2.txt): HITS's two trigger outputs, the S&H's four ports, a trigger input acting once per rising edge with its minimum interval; TG-01 to TG-03 and PT-05's S&H half seen red, then green |
+| "Preserve strict distinctions between audio, CV and trigger cables" (D9) | A cable across types refused both ways (TG-01); a trigger cable has no depth and no DEPTH badge |
+| PANIC and autonomous triggers (PR-1, PR-6) | PANIC keeps the S&H's value and does not hold its trigger; with MIC held nothing triggers it, the output exactly silent (PT-05). RECEIVE and MIC untouched |
+
+### Readiness at A67
+
+- **Still red, none re-baselined:** A63's 17 lines, and **PG-11, new:** in the plug-in's editor, the plug point it grabs is now inside the neighbouring socket's reach. A decision for the owner: move PG-11's grab into the plug's free part (7.25 px, 7.50 before), or change the field.
+- **For the owner:** confirm that only a restore clears the S&H (C4.3), not NEW, CLEAR or "WILDBAND".
+- **Next:** step 3, DRIFT's audit and port, with PT-06 (D21).
+- **Not done:** cross-format qualification; RT-13 and A47's held-out qualification; no install, merge or release.
+
