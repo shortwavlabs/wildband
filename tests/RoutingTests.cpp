@@ -4394,6 +4394,83 @@ static void precedence()
     }
 }
 
+/** A59 (section 16.12), as built: the panel's MIX is VOICE's dry/wet (VOICE BLEND's), not the resonator's, and REFERENCE is
+    heard through VOICE WET by MODE alone. Pinned, so that a change to either is a decision and not an accident */
+static bool lagged (const Buf& y, const Buf& x, size_t from, int& lag)      // y[i] == x[i - lag], exactly, at one lag of 0 to 256
+{
+    for (lag = 0; lag <= 256; ++lag)
+    {
+        bool same = true;
+        for (size_t i = from; i < y.size() && same; ++i) same = y[i] == x[i - (size_t) lag];
+        if (same) return true;
+    }
+    return false;
+}
+static void voiceMix()
+{
+    std::printf ("RT-43 MIX is VOICE's dry/wet; RT-44 REFERENCE is heard by MODE, or by a cable of its own (A59)\n");
+    const double fs = 48000.0;
+    const size_t n = (size_t) (1.5 * fs), from = (size_t) (0.5 * fs);
+    const auto sg = signals3 (n);
+    auto run = [&] (const PatchState& s, float mix, Mode mode, int reference)
+    {
+        Rig r;
+        r.radioL = sg.rl; r.radioR = sg.rr; r.local = sg.loc;
+        r.g = s.graph;
+        r.set = [=] (Controls& c) { apply (s, c); c.p[kMix] = mix; c.mode = mode; c.reference = reference; };
+        r.outs = { kResAudioOut }; r.ins = { kResAudioIn, kVoiceBlendWetIn }; r.nodes = { kNodeVoice };
+        return take (r, fs);
+    };
+    auto same = [] (const Took& a, const Took& b) { return a.l == b.l && a.r == b.r; };
+    auto heard = [&] (const Took& t) { return sounds (tail (t.l, from)); };
+    auto cabled = [] (std::initializer_list<Cable> list) { PatchState s = newPatch(); s.graph = wired (list); return s; };
+
+    const std::pair<const char*, PatchState> through[] = { { "WILDBAND", wildbandPatch() }, { "the New patch", newPatch() } };
+    for (const auto& [name, s] : through)
+    {
+        const auto dry = run (s, 0.0f, Mode::Engine, 1), half = run (s, 0.5f, Mode::Engine, 1), wet = run (s, 1.0f, Mode::Engine, 1);
+        int dl = 0, dr = 0, wl = 0, wr = 0;
+        check (lagged (dry.o[0], dry.in[0], from, dl) && lagged (dry.o[1], dry.in[1], from, dr) && heard (dry),
+               std::string ("RT-43 ") + name + ", MIX 0: VOICE OUT is what VOICE's IN hears, sample for sample (" + std::to_string (dl) + " samples late, its alignment), and it sounds");
+        check (lagged (wet.o[0], wet.in[2], from, wl) && lagged (wet.o[1], wet.in[3], from, wr) && heard (wet),
+               std::string ("RT-43 ") + name + ", MIX 1: VOICE OUT is what VOICE's WET input hears, sample for sample (" + std::to_string (wl) + " samples late), and it sounds");
+        check (! same (dry, half) && ! same (half, wet) && ! same (dry, wet), std::string ("RT-43 ") + name + ": the master differs between MIX 0, 0.5 and 1");
+    }
+
+    // As built, a limitation on record and not a requirement: where no cable passes through VOICE, MIX has nothing to act on
+    PatchState last;
+    uint64_t beside = 0;
+    const bool read = readExplicit ("mixer.mix_out|master.audio_in|1;voice_wet.audio_out|rings.audio_in|1;dissolve_b.audio_out|voice_wet.engine_in|1;space.delay_out|mixer.in_2|1;"
+                                    "space.reverb_out|mixer.in_3|1;space.filter_out|mixer.in_1|1;radio.audio_out|space.reverb_in|1;"
+                                    "dissolveA=0;dissolveB=1;reference=0;wetA=1;wetB=1;voiceLevel=1;filter=0;delay=0;reverb=0;beside=72320f8ab4dbad6a", last, beside);
+    const std::pair<const char*, PatchState> around[] = {
+        { "RADIO -> RESONATOR -> MIXER 1 -> MASTER", cabled ({ { kRadioAudioOut, kRingsAudioIn }, { kRingsAudioOut, kMixerIn1 }, { kMixerMixOut, kMasterAudioIn } }) },
+        { "the patch the audition's standalone last saved (RADIO -> REVERB -> MIXER 3; nothing at VOICE)", last } };
+    for (const auto& [name, s] : around)
+    {
+        const auto a = run (s, 0.0f, Mode::Engine, s.reference), b = run (s, 1.0f, Mode::Engine, s.reference);
+        check (read && same (a, b) && heard (a) && ! ranAny (a.ran[0]) && ! ranAny (b.ran[0]),
+               std::string ("RT-43 as built, ") + name + ": the master is the same sample for sample at MIX 0 and 1, and VOICE does not run (MIX is VOICE's, not the resonator's)");
+    }
+
+    const auto wb = wildbandPatch();
+    const auto engOn = run (wb, 1.0f, Mode::Engine, 1), engOff = run (wb, 1.0f, Mode::Engine, 0), refOn = run (wb, 1.0f, Mode::Reference, 1), refOff = run (wb, 1.0f, Mode::Reference, 0);
+    check (same (engOn, engOff), "RT-44 WILDBAND, MODE ENGINE: REFERENCE's switch changes nothing at the master (it reaches VOICE WET's REF, which only MODE REFERENCE passes)");
+    check (heard (refOn) && ! same (refOn, refOff) && ! same (refOn, engOn), "RT-44 WILDBAND, MODE REFERENCE at MIX 1: REFERENCE is heard (it sounds, and differs from its bypass and from MODE ENGINE)");
+    int lag = 0;
+    check (lagged (refOff.o[0], refOff.in[0], from, lag) && heard (refOff), "RT-44 WILDBAND, MODE REFERENCE at MIX 1, REFERENCE bypassed: it passes its input (VOICE OUT is KORUPT MIXED, sample for sample)");
+
+    const auto alone = cabled ({ { kRadioAudioOut, kReferenceAudioIn }, { kReferenceAudioOut, kMixerIn1 }, { kMixerMixOut, kMasterAudioIn } });
+    const auto aloneOn = run (alone, 0.7f, Mode::Engine, 1), aloneOff = run (alone, 0.7f, Mode::Engine, 0), aloneDry = run (alone, 0.0f, Mode::Dry, 1);
+    check (heard (aloneOn) && heard (aloneOff) && ! same (aloneOn, aloneOff) && same (aloneOn, aloneDry),
+           "RT-44 RADIO -> REFERENCE -> MIXER 1 -> MASTER: heard, the same whatever MODE and MIX are; bypassed, it passes the radio");
+    const auto viaWet = cabled ({ { kRadioAudioOut, kReferenceAudioIn }, { kReferenceAudioOut, kVoiceWetReferenceIn }, { kVoiceWetAudioOut, kVoiceBlendWetIn },
+                                  { kResAudioOut, kMixerIn1 }, { kMixerMixOut, kMasterAudioIn } });
+    const auto wetEng = run (viaWet, 1.0f, Mode::Engine, 1), wetDry = run (viaWet, 1.0f, Mode::Dry, 1), wetRef = run (viaWet, 1.0f, Mode::Reference, 1);
+    check (zeros (wetEng.l, from) && zeros (wetEng.r, from) && zeros (wetDry.l, from) && zeros (wetDry.r, from) && heard (wetRef),
+           "RT-44 REFERENCE into VOICE WET's REF and nothing else: exact silence in MODE ENGINE and DRY (as built: nothing at ENGINE or at VOICE's IN), heard in MODE REFERENCE");
+}
+
 static void stage2()      // A51 (section 16)
 {
     index32();
@@ -5577,6 +5654,7 @@ int main (int argc, char** argv)
         return failures == 0 ? 0 : 1;
     }
     if (argc > 1 && std::string (argv[1]) == "--a42") { audition3(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
+    if (argc > 1 && std::string (argv[1]) == "--a59") { voiceMix(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // MIX and REFERENCE as built (A59) alone
     if (argc > 1 && std::string (argv[1]) == "--a58") { rd12Limit(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // RD12 at 12      // the owner's audition of 4c68d34 alone (development)
     oracle (print);
     if (print) return 0;
@@ -5595,6 +5673,7 @@ int main (int argc, char** argv)
     loopStart();      // A57 (section 16.10): LOOP's start, development
     stage1();         // A48 (section 15)
     stage2();         // A51 (section 16)
+    voiceMix();       // A59 (section 16.12)
     latency();
     draining();
     panicPatches();
