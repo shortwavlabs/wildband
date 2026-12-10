@@ -2,6 +2,8 @@
 
 **Status (owner, 2026-12-09):** a preliminary visual design direction. "Treat this as a living industrial design brief, not a final UI specification." Documentation only: the development UI, the DSP, the assets and the implementation are unchanged by it, and nothing has been rendered or modelled for it.
 
+**Accepted (owner, 2026-12-09, after the A59 audition):** "The preliminary industrial design direction in PR #59 is accepted as a provisional brief. Keep it separate from the current DSP implementation." And: "Do not begin production UI work, Blender asset production or final layout decisions." Provisional, so it can still change; it is not a layout and nothing is built from it.
+
 **Timing (owner):** "The final layout must wait until the remaining functional modules are implemented." The order in the [roadmap](ROADMAP.md), P4, stands: no production UI design, Blender asset creation or rendering before feature completeness and the control-contract review.
 
 **Read with:** the roadmap's art direction of 2026-11-30 (P4), the [manifesto](INSTRUMENT-DESIGN-MANIFESTO.md), §4, and [UI-AND-BLENDER-DIRECTION.md](UI-AND-BLENDER-DIRECTION.md). This brief is later than all three and narrows them; §7 lists where they differ.
@@ -88,7 +90,7 @@ Standing rules these join (roadmap P4; [UI-AND-BLENDER-DIRECTION.md](UI-AND-BLEN
 |---|---|
 | Two independent RADIO receivers | A second receiver is essential since roadmap v1.3 ([roadmap](ROADMAP.md), P3; [WORLD-RADIO-CATALOG.md](WORLD-RADIO-CATALOG.md)). The build has one |
 | STATIC located in the RADIO section | STATIC is one of the panel's ten parameters today, with no section of its own |
-| MIX/BLEND located in the VOICE section | MIX is VOICE's dry/wet ([p2/VOICE.md](p2/VOICE.md)). Whether the section and the knob are named VOICE and MIX or BLEND is still the owner's to decide (VOICE.md §5) |
+| MIX/BLEND located in the VOICE section | MIX is VOICE's dry/wet ([p2/VOICE.md](p2/VOICE.md)). **Decided (owner, 2026-12-09):** VOICE for the section, BLEND for the crossfader, and STATIC in RADIO, registered as production UI decisions (VOICE.md §5; [p2/ROUTING.md](p2/ROUTING.md) §16.13). The development UI still says MIX; nothing is renamed now |
 | Preserve existing VOICE and MIX DSP, including independent dry and wet inputs | As built: VOICE's IN (dry) and WET are separate sockets. Nothing here changes it |
 | Preserve LOOP's wide interactive waveform for manual splice-marker editing | Built ([p1/LOOP-EDITOR.md](p1/LOOP-EDITOR.md)) |
 | Include the OVERDUB toggle alongside the transport controls | Built in the development UI, beside CLEAR ([p1/LOOP.md](p1/LOOP.md), §11) |
