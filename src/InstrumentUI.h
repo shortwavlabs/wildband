@@ -8,6 +8,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include "Instrument.h"
+#include "KeyWatch.h"
 #include "PatchEdit.h"
 
 namespace wildband::ui
@@ -935,7 +936,7 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
         }
     }
 
-    PatchBay() { setWantsKeyboardFocus (true); }      // for Escape; every other key is left to the window or the host
+    PatchBay() { setWantsKeyboardFocus (true); }      // for Escape (also caught from the press to the release: A63); every other key is left to the window or the host
 
     // The gestures are PatchGestures' (src/PatchEdit.h): here, only what is under the pointer and what its outcome
     // does to the selection, the status line and the shell. Nothing reaches the shell unless the graph changed.
@@ -950,6 +951,7 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
     {
         dragAt = e.position;
         apply (gestures.down (graph, hit (e.position), e.position.x, e.position.y));
+        escapes.arm ([this] { return cancel(); });
     }
     void mouseDrag (const juce::MouseEvent& e) override
     {
@@ -958,17 +960,21 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
         hover = socketAt (e.position);
         repaint();
     }
-    void mouseUp (const juce::MouseEvent& e) override { apply (gestures.up (graph, hit (e.position), e.mods.isShiftDown(), selectedFrom, selected)); }
-    void mouseDoubleClick (const juce::MouseEvent& e) override { apply (gestures.doubleClick (graph, hit (e.position))); }
+    void mouseUp (const juce::MouseEvent& e) override { escapes.disarm(); apply (gestures.up (graph, hit (e.position), e.mods.isShiftDown(), selectedFrom, selected)); }
+    void mouseDoubleClick (const juce::MouseEvent& e) override { escapes.disarm(); apply (gestures.doubleClick (graph, hit (e.position))); }
     bool keyPressed (const juce::KeyPress& k) override      // Escape during a press or a drag cancels it; otherwise the key is not ours
     {
-        if (k != juce::KeyPress::escapeKey || gestures.cancel().what != PatchOutcome::cancelled) return false;
+        return k == juce::KeyPress::escapeKey && cancel();
+    }
+
+private:
+    bool cancel()
+    {
+        if (gestures.cancel().what != PatchOutcome::cancelled) return false;
         hover = -1;
         repaint();
         return true;
     }
-
-private:
     void apply (const PatchOutcome& o)
     {
         hover = -1;
@@ -981,6 +987,7 @@ private:
         repaint();
     }
     PatchGestures gestures;
+    EscapeWatch escapes;      // armed from a press to its release (A63)
     int hover = -1;
     juce::Point<float> dragAt;
 };

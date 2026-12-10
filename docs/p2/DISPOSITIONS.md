@@ -580,3 +580,32 @@ The candidate and its checks: [A62-seal.txt](evidence/A62-seal.txt); ROUTING.md 
 - **Still red, none re-baselined:** RT-01's row 10 (G6, 1), seen again at A62 in the candidate's own routing tests; RP-05 at 88.2 kHz (G1, 1) and LI-01's PANIC and tail lines (G4, 15), as A61's suite found them at the same sources (not run again at A62).
 - **The gate:** the owner's manual acceptance of the patching interaction, at the audition of `p2-routing-6`, before the remaining P2 features.
 - **Not done:** no install, no merge, no release, and no held-out run; A47's item 15 is deferred, and RT-13 is not run; VOICE blending is not auditioned; Escape during a drag is not verified in the hosts.
+
+## 10. The owner's audition of `p2-routing-6` (2026-12-10, A63)
+
+The record is ROUTING.md §16.16. "Owner verdict: REJECTED." "The eight accepted interactions must be preserved."
+
+| Interaction | Rows | The owner, 2026-12-10 | Now |
+|---|---|---|---|
+| Create cables from an output | G1 | PASS | Audition pass; kept |
+| Create cables from an input | G2 | PASS | Audition pass; kept |
+| Fan out without Shift | G4 | PASS | Audition pass; kept |
+| Move a cable directly by its output plug | G6, G7's move | PASS | Audition pass; kept |
+| Move a cable directly by its input plug | G5 | PASS | Audition pass; kept |
+| Disconnect from either end | G8 to G10 | PASS | Audition pass; kept |
+| Manipulate overlapping cables | G11 | PASS | Audition pass; kept |
+| Shift-patch multiple sources | G3 | FAIL ("shift did nothing") | Root cause found (Shift read only at the slop and at the release) and reproduced by AppKit events; corrected; not pressed with a real keyboard except by the owner; awaiting the owner |
+| Reject invalid connections without losing cables | G12 | PASS | Audition pass; kept |
+| Cancel a gesture with Escape | G12 | FAIL (standalone) | The owner's cause not established. Before the correction: failed with Shift held (observed) and with the keyboard elsewhere (modelled); after, both pass in the standalone and the JUCE-hosted plug-ins; Logic and Live not verified; awaiting the owner |
+| Cable attenuverter accessibility | G7 | FAIL (standalone), cause unverified | Not reproduced in the standalone or the JUCE-hosted plug-ins, by AppKit events; not run by the system's mouse (the screen locked); no change; the owner is asked what was seen |
+
+**The owner's answers (2026-12-10):** "tested in the standalone build"; "shift did nothing".
+
+**Decisions for the owner:** for Escape, whether Shift or another key was held, and whether the cable followed the pointer after the key; for DEPTH, what was on screen once the cable was selected, and where the control was looked for; whether a cable moved onto a taken audio input with Shift should be summed (A63 makes a new cable instead).
+
+**The gate stands:** the owner's manual acceptance of the patching interaction, before the remaining P2 features. No candidate is sealed for it until the owner says so.
+
+### Readiness at A63
+
+- **Still red, none re-baselined:** RT-01's row 10 (G6, 1), RP-05 at 88.2 kHz (G1, 1) and LI-01's PANIC and tail lines (G4, 15), the same 17 lines with A61's text.
+- **Not done:** no candidate sealed, no install, no merge, no release, and no held-out run; A47's item 15 is deferred, and RT-13 is not run; VOICE blending is not auditioned; Escape and DEPTH are not verified in Logic or Live; no real keyboard has pressed Shift or Escape in these builds except the owner's; G7 is not run by the system's mouse.

@@ -11,6 +11,7 @@
 #define START_JUCE_APPLICATION(X)
 #include "../src/Main.cpp"
 #include "LoopEditorCheck.h"
+#include "NativeInput.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -178,11 +179,9 @@ int main (int argc, char** argv)
             mouse.down (plugAt (out2, in2, in2));
             for (int i = 1; i <= 8; ++i) mouse.drag (plugAt (out2, in2, in2) + (space - plugAt (out2, in2, in2)) * ((float) i / 8.0f));
             const bool carried = m->patch.gestures.carrying() && g == moved;
-            const bool byWindow = w.getPeer()->handleKeyPress (juce::KeyPress::escapeKey, 0);
-            if (! byWindow) m->patch.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey));
+            native::escape (w.getPeer()->getNativeHandle()); pump (15);
             mouse.up (space); pump (30);
-            check (carried && g == moved, juce::String ("Escape while the cable is carried by its plug at the input: the patch is not changed during the drag, and the release in empty space removes nothing (the key ")
-                                             + (byWindow ? "through the window)" : "given to the field directly: the window did not have the keyboard)"));
+            check (carried && g == moved, "Escape while the cable is carried by its plug at the input: the patch is not changed during the drag, and the release in empty space removes nothing (the key as AppKit delivers it, A63)");
             mouse.strokeWith (juce::ModifierKeys::shiftModifier, plugAt (out2, in2, in2), at (out)); pump (30);
             check (g.contains (out, in2) && g.contains (out2, in2) && g.cablesInto (in2) == 2 && g.size() == moved.size() + 1,
                    "Shift-drag from that plug: a new cable into the same input from another output (summed), the first kept");
@@ -259,6 +258,119 @@ int main (int argc, char** argv)
     }
     w.setContentComponentSize (980, kDefaultHeight); pump (100);
     reset();
+    std::printf ("4d. Shift, Escape and DEPTH by AppKit events through the window, from NEW (A63: the owner's audition of p2-routing-6)\n");
+    {
+        void* view = w.getPeer()->getNativeHandle();
+        auto& pb = m->patch;
+        auto& g = pb.graph;
+        auto at = [&] (int port) { return inMain (pb.socket (port)); };
+        auto plugAt = [&] (int from, int to, int end) { return inMain (plugPoint (from, to, end)); };
+        auto send = [&] (native::Mouse what, juce::Point<float> p, bool shift) { const auto q = w.getPeer()->getComponent().getLocalPoint (m, p); native::mouse (view, what, q.x, q.y, shift); pump (15); };
+        // A drag as the hand makes it: the press (step 0), 12 moves, the release (step 13). Shift is down over steps [shiftFrom, shiftTo),
+        // pressed and let go as a keyboard does (a flags-changed event); Escape, if asked, after the 9th move.
+        bool focusAway = false;      // another control takes the keyboard during the drag
+        auto stroke = [&] (juce::Point<float> a, juce::Point<float> b, int shiftFrom = -1, int shiftTo = 99, bool escape = false)
+        {
+            bool held = false;
+            auto shiftAt = [&] (int i) { const bool want = shiftFrom >= 0 && i >= shiftFrom && i < shiftTo; if (want != held) { native::shift (view, want); held = want; pump (15); } return want; };
+            send (native::move, a, false);
+            send (native::down, a, shiftAt (0));
+            for (int i = 1; i <= 12; ++i)
+            {
+                send (native::drag, a + (b - a) * ((float) i / 12.0f), shiftAt (i));
+                if (focusAway && i == 5) m->modes[0].grabKeyboardFocus();
+                if (escape && i == 9) { native::escape (view, held); pump (15); }
+            }
+            send (native::up, b, shiftAt (13));
+            if (held) { native::shift (view, false); pump (15); }
+            pump (520);
+        };
+        auto fresh = [&] { m->load (Factory::New); pb.select (-1, -1); pump (30); };
+        fresh();
+        stroke (at (kLocalAudioOut), at (kMixerIn2));
+        const bool reached = g.contains (kLocalAudioOut, kMixerIn2), keys = native::keyTarget (view);
+        note (juce::String ("control: a drag by AppKit events ") + (reached ? "makes LOCAL > MIXER IN 2 (G1)" : "makes nothing") + "; the window " + (keys ? "is" : "is NOT") + " where keys go");
+        if (! reached) check (false, "INCONCLUSIVE: AppKit's mouse events do not reach the field");
+        else
+        {
+            stroke (at (kResAudioOut), at (kMixerIn2));
+            check (g.contains (kResAudioOut, kMixerIn2) && ! g.contains (kLocalAudioOut, kMixerIn2), "G3: from RESONATOR OUT's socket onto MIXER IN 2, no Shift: the resonator replaces LOCAL there");
+            const Graph g3 = g;
+            stroke (at (kLocalAudioOut), at (kMixerIn2), 0);
+            check (g.contains (kResAudioOut, kMixerIn2) && g.contains (kLocalAudioOut, kMixerIn2) && g.size() == g3.size() + 1,
+                   "G3: Shift held before the press, from LOCAL OUT's socket onto MIXER IN 2: LOCAL is added beside the resonator, both kept");
+            stroke (at (kLoopAudioOut), at (kMixerIn2), 6);
+            check (g.cablesInto (kMixerIn2) == 3 && g.contains (kLoopAudioOut, kMixerIn2) && g.contains (kLocalAudioOut, kMixerIn2), "Shift pressed during the drag (after 6 of 12 steps), from LOOP OUT: a third summed, the two kept");
+            stroke (at (kMixerIn2), at (kKoruptMixedOut), 0);
+            check (g.cablesInto (kMixerIn2) == 4 && g.contains (kKoruptMixedOut, kMixerIn2), "Shift from MIXER IN 2's own socket up to KORUPT MIXED: a fourth summed, the three kept");
+            const Graph four = g;
+            stroke (at (kRadioAudioOut), at (kMixerIn2), 0);
+            check (g == four, "a fifth with Shift: refused (an audio input sums four), the four kept");
+            stroke (at (kLocalAudioOut), at (kResExciteIn), 0);
+            check (g == four, "Shift from an audio output onto STRIKE (a control input): refused, nothing changed");
+            stroke (at (kLocalAudioOut), at (kMixerIn3));
+            check (g.contains (kLocalAudioOut, kMixerIn3) && g.size() == four.size() + 1, "afterwards, no Shift: an ordinary cable from LOCAL OUT to MIXER IN 3 (fan-out), Shift's state not left behind");
+            const Graph in3 = g;
+            stroke (at (kResAudioOut), at (kMixerIn3), 0, 12);
+            check (g.cablesInto (kMixerIn3) == 2 && g.contains (kLocalAudioOut, kMixerIn3) && g.contains (kResAudioOut, kMixerIn3) && g.size() == in3.size() + 1,
+                   "Shift held from before the press and let go just before the button, from RESONATOR OUT onto MIXER IN 3: summed beside LOCAL, as with Shift held");
+            const Graph two = g;
+            stroke (at (kMixerIn3), at (kLoopAudioOut), 3);
+            check (g.cablesInto (kMixerIn3) == 3 && g.contains (kLoopAudioOut, kMixerIn3) && g.contains (kLocalAudioOut, kMixerIn3) && g.contains (kResAudioOut, kMixerIn3) && g.size() == two.size() + 1,
+                   "from MIXER IN 3's own socket (taken), Shift pressed after 3 moves (its cable already picked up), up to LOOP OUT: a third source summed, the two kept");
+            const Graph e1 = g;
+            stroke (at (kLocalAudioOut), at (kMixerIn4), 0, 99, true);
+            check (g == e1, "Escape with Shift held, during a Shift-drag from LOCAL OUT's socket, released on MIXER IN 4: no cable made");
+            const Graph e0 = g;
+            mouse.click (m->modes[0].getBounds().toFloat().getCentre());
+            const auto* before = juce::Component::getCurrentlyFocusedComponent();
+            stroke (plugAt (kLocalAudioOut, kResAudioIn, kResAudioIn), spaceIn(), -1, 99, true);
+            const auto* during = juce::Component::getCurrentlyFocusedComponent();
+            check (g == e0, juce::String ("Escape while LOCAL > RESONATOR IN is carried by its plug into empty space, focus on ") + what ((juce::Component*) before, *m)
+                            + " before the press: the release removes nothing (focus after the press: " + what ((juce::Component*) during, *m) + ")");
+            stroke (at (kLocalAudioOut), at (kMixerIn4), -1, 99, true);
+            check (g == e0, "Escape during a new cable from LOCAL OUT's socket, released on MIXER IN 4: no cable made");
+            check (! pb.gestures.carrying() && ! pb.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)), "Escape with no gesture: not taken by the field (left to the window or the host)");
+            struct Escapes final : juce::KeyListener { int n = 0; bool keyPressed (const juce::KeyPress& k, juce::Component*) override { n += k.getKeyCode() == juce::KeyPress::escapeKey; return false; } } escapes;
+            m->modes[0].addKeyListener (&escapes);
+            focusAway = true;
+            stroke (at (kLocalAudioOut), at (kMixerIn4), -1, 99, true);
+            focusAway = false;
+            check (g == e0 && escapes.n == 0, "Escape during the same drag with the keyboard taken by a button after the press: the drag is cancelled, no cable made, and the button never sees the key ("
+                                             + juce::String (escapes.n) + " Escape reached it)");
+            m->modes[0].grabKeyboardFocus();
+            pump (30);
+            native::escape (view); pump (30);
+            check (escapes.n == 1, "Escape with no gesture, the keyboard on that button: the key reaches the button, the field takes nothing (" + juce::String (escapes.n) + ")");
+            m->modes[0].removeKeyListener (&escapes);
+
+            fresh();
+            stroke (at (kRadioActivityOut), at (kResExciteIn));
+            check (g.contains (kRadioActivityOut, kResExciteIn) && pb.selected == kResExciteIn && m->depth.isShowing() && m->depthRoute.isShowing(),
+                   "G7: a drag from RADIO HITS's socket to STRIKE makes the cable, selected, and its DEPTH strip is shown at once (\"" + m->depthRoute.getText() + "\", "
+                   + (m->depth.isShowing() ? "showing" : "not showing") + ")");
+            const auto layout = m->look.getSliderLayout (m->depth);
+            const float y = (layout.sliderBounds.toFloat() + m->depth.getPosition().toFloat()).getCentreY();
+            auto xFor = [&] (double v) { return (float) m->depth.getX() + (float) m->depth.getPositionOfValue (v); };
+            auto near = [&] (int to, float v) { return std::abs (g.depthInto (to) - v) < 0.03f; };
+            stroke ({ xFor (100), y }, { xFor (-50), y });
+            check (near (kResExciteIn, -0.5f), "its DEPTH dragged by the mouse to -50 % (" + juce::String (juce::roundToInt (g.depthInto (kResExciteIn) * 100)) + " %)");
+            stroke (at (kRadioLevelOut), at (kResShapeIn));
+            stroke ({ xFor (100), y }, { xFor (30), y });
+            check (pb.selected == kResShapeIn && near (kResShapeIn, 0.3f) && near (kResExciteIn, -0.5f), "a second control cable, RADIO LEVEL > SHAPE, set to +30 %: each keeps its own");
+            mouse.click (inMain (cablePoint (kResExciteIn)));
+            check (pb.selected == kResExciteIn && m->depth.isShowing() && juce::roundToInt (m->depth.getValue()) == -50, "a click on HITS > STRIKE selects it again: the strip shows -50 %");
+            stroke (plugAt (kRadioActivityOut, kResExciteIn, kRadioActivityOut), at (kRadioLevelOut));
+            check (g.contains (kRadioLevelOut, kResExciteIn) && ! g.contains (kRadioActivityOut, kResExciteIn) && near (kResExciteIn, -0.5f) && near (kResShapeIn, 0.3f)
+                   && pb.selected == kResExciteIn && m->depth.isShowing() && juce::roundToInt (m->depth.getValue()) == -50,
+                   "G7: its plug at RADIO HITS dragged onto RADIO LEVEL: the cable comes from LEVEL with its -50 %, selected, the strip showing it");
+            const Graph moved = g;
+            stroke (plugAt (kRadioLevelOut, kResExciteIn, kRadioLevelOut), at (kRadioActivityOut), -1, 99, true);
+            check (g == moved && near (kResExciteIn, -0.5f), "the same plug carried back to HITS, Escape before the release: still from LEVEL, at -50 %");
+            check (std::abs (playedOf (m->instrument.cables.read()).graph.depthInto (kResExciteIn) + 0.5f) < 0.03f, "the patch handed to the engine has the -50 %");
+        }
+        reset();
+    }
     std::printf ("5. at other window sizes\n");
     for (auto size : { juce::Point<int> (860, kMinHeight), juce::Point<int> (980, kDefaultHeight), juce::Point<int> (1600, 1000) })
     {

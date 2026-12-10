@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Stephane P. Pericat
 //
 // The patch field's gestures (docs/p2/ROUTING.md, sections 16.12 to 16.14, A59 to A61), registered before the code: PG-01 to PG-10,
-// PG-12 and PG-13 (PG-11 is the window checks'). A61 (the owner, after p2-routing-5): a drag from an occupied output's socket is a
+// PG-12 to PG-14 (PG-11 is the window checks'). A61 (the owner, after p2-routing-5): a drag from an occupied output's socket is a
 // new cable; a drag from a cable's plug (its end, just outside the socket) carries that cable by that end, with no click first.
 // ctest: wildband_patch_edit_tests. No window: src/PatchEdit.h is the gestures, the patch field (src/InstrumentUI.h)
 // only says what is under the pointer and draws.
@@ -158,14 +158,10 @@ static void pg04()      // Shift: additional cables
     Graph s = bay();
     o = gesture (s, kLocalAudioOut, kMixerIn1, false, true);
     check (replaced && o.what == What::connected && s.cablesInto (kMixerIn1) == 2 && s.size() == 5, "PG-04 a new cable dropped on a taken input replaces what is in it; with Shift at the drop it is summed");
-    Graph m = bay();
-    m.connect (kLocalAudioOut, kMixerIn2);
-    o = gesture (m, kMixerIn2, kMixerIn1, false, true);
-    const bool movedSum = o.what == What::moved && m.cablesInto (kMixerIn1) == 2 && m.cablesInto (kMixerIn2) == 0;
     Graph n = bay();
     n.connect (kLocalAudioOut, kMixerIn2);
     o = gesture (n, kMixerIn2, kMixerIn1);
-    check (movedSum && o.what == What::moved && n.cablesInto (kMixerIn1) == 1 && has (n, kLocalAudioOut, kMixerIn1) && n.size() == 4, "PG-04 the same for a cable moved onto a taken input: replaced, or summed with Shift");
+    check (o.what == What::moved && n.cablesInto (kMixerIn1) == 1 && has (n, kLocalAudioOut, kMixerIn1) && n.size() == 4, "PG-04 the same for a cable moved onto a taken input: replaced (with Shift it is not moved: PG-14)");
     Graph f = bay();
     for (const int from : { kLocalAudioOut, kRadioAudioOut, kLoopAudioOut }) f.connect (from, kMixerIn1);
     const Graph full = f;
@@ -282,7 +278,7 @@ static void pg08()      // what Graph::check refuses stays refused, and nothing 
     Graph g = base;
     g.connect (kFilterAudioOut, kMixerIn3);      // RESONATOR -> FILTER -> MIXER 3
     const Graph before = g;
-    auto o = gesture (g, kMixerIn3, kRingsAudioIn, false, true);      // FILTER's cable moved into RESONATOR, summed: a loop
+    auto o = gesture (g, kMixerIn3, kRingsAudioIn);      // FILTER's cable moved into RESONATOR, in RADIO's place: a loop (with Shift it would be a new cable from MIXER IN 3: PG-14)
     const bool loop = o.what == What::refused && o.error == ConnectError::Cycle && g == before;
     o = gesture (g, kMixerIn3, kLoopAudioIn);
     o = gesture (g, kLoopAudioOut, kRingsAudioIn, false, true);
@@ -376,6 +372,49 @@ static void pg13()      // A61: a cable's plugs, its two ends just outside their
     check (o.what == What::removed && o.from == kRadioLevelOut && ! has (d, kRadioLevelOut, kResPitchIn) && d.size() == 3, "PG-13 a double-click on a plug removes its cable, as on the cable");
 }
 
+static void pg14()      // A63 (the owner, after p2-routing-6: Shift-patching failed by hand): Shift's timing does not matter
+{
+    // A hand presses Shift before the press, or during the drag, and may let it go just before the button. Each is the gesture
+    // Shift held from the press makes: a new cable from the socket pressed (a plug's socket), added; nothing existing moves.
+    auto timed = [] (Graph& g, PatchHit a, int b, int shiftFrom, int shiftTo)      // Shift held over drag steps [shiftFrom, shiftTo); step 3 is the release
+    {
+        PatchGestures p;
+        const Graph before = g;
+        p.down (g, a, 100.0f, 100.0f);
+        const float xs[] = { 103.0f, 140.0f, 170.0f };
+        for (int k = 0; k < 3; ++k) p.drag (g, xs[k], 130.0f, k >= shiftFrom && k < shiftTo, -1, -1);
+        rebuilt = rebuilt && g == before;
+        const auto o = p.up (g, { b, -1 }, 3 >= shiftFrom && 3 < shiftTo, -1, -1);
+        rebuilt = rebuilt && builds (g) && ! p.carrying() && (o.changed() || g == before);
+        return o;
+    };
+    Graph a = bay();
+    auto o = timed (a, { kLocalAudioOut, -1 }, kMixerIn1, 0, 3);
+    check (o.what == What::connected && a.cablesInto (kMixerIn1) == 2 && has (a, kRingsAudioOut, kMixerIn1) && has (a, kLocalAudioOut, kMixerIn1),
+           "PG-14 from an output's socket onto a taken audio input, Shift let go just before the release: summed, as with Shift held (G3)");
+    for (const int from : { 1, 2 })      // pressed after the slop: the cable at the input's socket is already picked up
+    {
+        Graph b = bay();
+        o = timed (b, { kMixerIn1, -1 }, kLocalAudioOut, from, 4);
+        check (o.what == What::connected && b.cablesInto (kMixerIn1) == 2 && has (b, kRingsAudioOut, kMixerIn1) && has (b, kLocalAudioOut, kMixerIn1) && b.size() == 5,
+               std::string ("PG-14 from a taken audio input's socket, Shift pressed during the drag (step ") + std::to_string (from) + "), up to LOCAL OUT: a second source summed into it, the first kept");
+    }
+    Graph c = bay();
+    o = timed (c, plug (c, kRingsAudioOut, kMixerIn1, kMixerIn1), kLocalAudioOut, 2, 4);
+    check (o.what == What::connected && c.cablesInto (kMixerIn1) == 2 && has (c, kRingsAudioOut, kMixerIn1) && c.size() == 5,
+           "PG-14 the same from the cable's plug at the input: a new cable into that input from LOCAL OUT, the carried one stays where it was");
+    Graph d = bay();
+    o = timed (d, plug (d, kRadioLevelOut, kResPitchIn, kRadioLevelOut), kResShapeIn, 2, 4);
+    check (o.what == What::connected && has (d, kRadioLevelOut, kResShapeIn) && has (d, kRadioLevelOut, kResPitchIn) && std::abs (depthOf (d, kRadioLevelOut, kResPitchIn) + 0.4f) < 1.0e-6f && d.size() == 5,
+           "PG-14 a control cable's plug at its output, Shift pressed during the drag, onto SHAPE: a new cable from RADIO LEVEL; the first stays, at its -40 %");
+    Graph e = bay();
+    e.connect (kLocalAudioOut, kMixerIn2);
+    const Graph e0 = e;
+    o = timed (e, { kMixerIn2, -1 }, kMixerIn1, 2, 4);
+    check (o.what == What::refused && o.error == ConnectError::InputToInput && e == e0,
+           "PG-14 Shift pressed while an input's cable is carried, dropped on another input: refused as Shift from the press is (two inputs); nothing moves");
+}
+
 int main()
 {
     std::printf ("The patch field's gestures (docs/p2/ROUTING.md, sections 16.12 to 16.14)\n");
@@ -390,6 +429,7 @@ int main()
     pg09();
     pg12();
     pg13();
+    pg14();
     check (rebuilt, "PG-10 no gesture changed the patch before its release; each left a patch that builds cable by cable in another order (A1), and changed it only when it said so");
     std::printf ("%d checks, %d failed\n", checks, failures);
     return failures != 0;

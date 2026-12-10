@@ -29,6 +29,8 @@
 
 #include "../src/Engine.h"
 #include "../tests/DemoPatches.h"
+#include "../src/InstrumentUI.h"
+#include "NativeInput.h"
 
 #include <cmath>
 #include <cstdio>
@@ -911,6 +913,137 @@ void editorHosted (juce::AudioPluginFormatManager& fm, const juce::String& forma
         delete second;
         q->releaseResources();
     }
+    p->releaseResources();
+}
+// ---- A63 (the owner's audition of p2-routing-6): Shift, Escape and DEPTH in the hosted editor, by AppKit events posted to
+// this process's queue, as the hardware's are. The plug-in is another binary: its patch field and DEPTH strip are found from
+// the editor's layout (src/Plugin.cpp, resized(): 980 x 1126), checked by control drags; the patch is read from its state.
+juce::MemoryBlock saved (juce::AudioPluginInstance& p);
+wildband::Graph graphOf (const juce::String& format, juce::AudioPluginInstance& p)
+{
+    const auto x = stateOf (format, saved (p));
+    const std::string t = x != nullptr ? x->getStringAttribute ("explicitPatch").toStdString() : std::string();
+    return wildband::playedOf (wildband::restorePatch (&t, wildband::Legacy {}, false)).graph;
+}
+void editorGestures (juce::AudioPluginFormatManager& fm, const juce::String& format, const juce::String& id)
+{
+    using namespace wildband;
+    auto p = load (fm, format, id, 48000.0, 512);
+    if (p == nullptr) { check (false, format + " loads"); return; }
+    p->prepareToPlay (48000.0, 512);
+    auto* editor = p->createEditorAndMakeActive();
+    if (editor == nullptr) { check (false, format + " has an editor"); return; }
+    {
+        EditorWindow w (*editor, 60);
+        native::activate();
+        w.setAlwaysOnTop (true);
+        w.toFront (true);
+        for (int k = 0; k < 50 && ! w.isActiveWindow(); ++k) pump (0.1);
+        pump (1.0);
+        void* view = w.getPeer()->getNativeHandle();
+        const juce::Rectangle<float> field (12, 926, 956, 188);
+        ui::PatchBay geometry;
+        geometry.setSize ((int) field.getWidth(), (int) field.getHeight());
+        auto inWindow = [&] (juce::Point<float> q) { return w.getLocalPoint (editor, q); };
+        auto at = [&] (int port) { return inWindow (geometry.socket (port) + field.getPosition()); };
+        auto plugAt = [&] (int from, int to, int end) {
+            const auto path = ui::PatchBay::cable (geometry.socket (from), geometry.socket (to));
+            auto along = [&] (float d) { return path.getPointAlongPath (end == from ? d : path.getLength() - d); };
+            for (float d = 16.0f; d <= 30.0f; d += 1.0f) if (geometry.socketAt (along (d)) < 0) return inWindow (along (d) + field.getPosition());
+            return inWindow (along (22.0f) + field.getPosition()); };
+        const auto space = inWindow ({ field.getX() + 1.0f, field.getCentreY() });
+        auto send = [&] (native::Mouse m, juce::Point<float> q, bool shift) { native::mouse (view, m, q.x, q.y, shift); pump (0.015); };
+        bool hostKeys = false;      // the host takes the keyboard back during the drag (its own view first), as a DAW may
+        auto stroke = [&] (juce::Point<float> a, juce::Point<float> b, int shiftFrom = -1, int shiftTo = 99, bool escape = false)
+        {
+            bool held = false;
+            auto shiftAt = [&] (int i) { const bool want = shiftFrom >= 0 && i >= shiftFrom && i < shiftTo; if (want != held) { native::shift (view, want); held = want; pump (0.015); } return want; };
+            send (native::move, a, false);
+            send (native::down, a, shiftAt (0));
+            for (int i = 1; i <= 12; ++i)
+            {
+                send (native::drag, a + (b - a) * ((float) i / 12.0f), shiftAt (i));
+                if (hostKeys && i == 5) native::keysToHost (view);
+                if (escape && i == 9) { std::printf ("  ....  %s: Escape pressed; keys go to %s\n", format.toRawUTF8(), native::responder (view)); native::escape (view, held); pump (0.015); }
+            }
+            send (native::up, b, shiftAt (13));
+            if (held) { native::shift (view, false); pump (0.015); }
+            pump (0.6);
+        };
+        auto click = [&] (juce::Point<float> q) { send (native::move, q, false); send (native::down, q, false); send (native::up, q, false); pump (0.6); };
+        const juce::MemoryBlock before = saved (*p);
+        const Graph g0 = graphOf (format, *p);
+        auto reset = [&] { p->setStateInformation (before.getData(), (int) before.getSize()); pump (0.6); return graphOf (format, *p) == g0; };
+        auto local4 = [&] { const Graph g = graphOf (format, *p); return g.contains (kLocalAudioOut, kMixerIn4) && g.cablesInto (kMixerIn4) == 1; };
+
+        // Escape: a control drag, the same drag with Escape, the control again; Escape is judged only between two controls that pass
+        stroke (at (kLocalAudioOut), at (kMixerIn4));
+        const bool c1 = local4();
+        bool ok = reset();
+        stroke (at (kLocalAudioOut), at (kMixerIn4), -1, 99, true);
+        const bool unchanged = graphOf (format, *p) == g0;
+        ok = reset() && ok;
+        stroke (at (kLocalAudioOut), at (kMixerIn4));
+        const bool c2 = local4();
+        ok = reset() && ok;
+        check (c1 && c2 && ok, format + " hosted editor, control: a drag by AppKit events from LOCAL OUT onto MIXER IN 4 makes that cable, before and after the Escape drag, and the state restores");
+        check (c1 && c2 && ok && unchanged, format + " hosted editor: Escape during the same drag, released on MIXER IN 4: no cable made, the patch as it was" + juce::String (c1 && c2 && ok ? "" : " (not established)"));
+        hostKeys = true;
+        stroke (at (kLocalAudioOut), at (kMixerIn4), -1, 99, true);
+        hostKeys = false;
+        const bool unchangedHost = graphOf (format, *p) == g0;
+        ok = reset() && ok;
+        check (c1 && c2 && ok && unchangedHost, format + " hosted editor: the same, with the host's own view taking the keyboard during the drag: Escape still cancels, no cable made" + juce::String (c1 && c2 && ok ? "" : " (not established)"));
+
+        // Shift: held from before the press and let go just before the button; pressed after the drag has picked a cable up
+        stroke (at (kResAudioOut), at (kMixerIn4));
+        Graph g = graphOf (format, *p);
+        const bool res4 = g.contains (kResAudioOut, kMixerIn4) && g.cablesInto (kMixerIn4) == 1;
+        stroke (at (kLocalAudioOut), at (kMixerIn4), 0, 12);
+        g = graphOf (format, *p);
+        check (res4 && g.cablesInto (kMixerIn4) == 2 && g.contains (kLocalAudioOut, kMixerIn4) && g.contains (kResAudioOut, kMixerIn4),
+               format + " hosted editor: RESONATOR OUT onto MIXER IN 4, then LOCAL OUT onto it with Shift held from before the press and let go just before the button: summed, both kept");
+        stroke (at (kMixerIn4), at (kLoopAudioOut), 3);
+        g = graphOf (format, *p);
+        check (res4 && g.cablesInto (kMixerIn4) == 3 && g.contains (kLoopAudioOut, kMixerIn4) && g.contains (kLocalAudioOut, kMixerIn4) && g.contains (kResAudioOut, kMixerIn4),
+               format + " hosted editor: from MIXER IN 4's own socket, Shift pressed after 3 moves (its cable already picked up), up to LOOP OUT: a third source summed, the two kept");
+        ok = reset();
+
+        // DEPTH (G7): the strip is laid out above the field (980 wide: the slider from x 266, 422 wide, its value box the last 58)
+        auto is = [] (float a, float b) { return std::abs (a - b) < 1.0e-4f; };
+        auto depthOf = [&] (int from, int to) { const Graph h = graphOf (format, *p); for (int i = 0; i < h.size(); ++i) if (h[i].from == from && h[i].to == to) return h[i].depth; return 99.0f; };
+        const float sy = 892.0f + 13.0f;
+        stroke (at (kRadioActivityOut), at (kResExciteIn));
+        const bool made = is (depthOf (kRadioActivityOut, kResExciteIn), 1.0f);
+        click (inWindow ({ 448.0f, sy }));
+        const float zero = depthOf (kRadioActivityOut, kResExciteIn);
+        click (inWindow ({ 267.0f, sy }));
+        const float minus = depthOf (kRadioActivityOut, kResExciteIn);
+        check (made && std::abs (zero) <= 0.02f && is (minus, -1.0f), format + " hosted editor, G7: RADIO HITS > STRIKE made and selected; its DEPTH strip, clicked at its middle and at its left end: "
+                                                                   + juce::String (juce::roundToInt (zero * 100)) + " %, then " + juce::String (juce::roundToInt (minus * 100)) + " %");
+        stroke (at (kRadioLevelOut), at (kResShapeIn));
+        click (inWindow ({ 629.0f, sy }));
+        const float plus = depthOf (kRadioLevelOut, kResShapeIn);
+        check (made && is (plus, 1.0f) && is (depthOf (kRadioActivityOut, kResExciteIn), -1.0f) && graphOf (format, *p).contains (kRadioLevelOut, kResShapeIn),
+               format + " hosted editor: a second control cable, RADIO LEVEL > SHAPE, its DEPTH clicked at the right end (+100 %): each keeps its own");
+        stroke (plugAt (kRadioActivityOut, kResExciteIn, kRadioActivityOut), at (kRadioLevelOut));
+        g = graphOf (format, *p);
+        check (made && g.contains (kRadioLevelOut, kResExciteIn) && ! g.contains (kRadioActivityOut, kResExciteIn) && is (depthOf (kRadioLevelOut, kResExciteIn), -1.0f),
+               format + " hosted editor, G7: the plug at RADIO HITS dragged onto RADIO LEVEL: the cable comes from LEVEL, at -100 %");
+        const Graph moved = graphOf (format, *p);
+        if (editorShots != juce::File()) captureWindow (*editor, editorShots.getChildFile (format + "-depth-selected.png").getFullPathName());      // for a look, not a check
+        stroke (plugAt (kRadioLevelOut, kResExciteIn, kRadioLevelOut), space, -1, 99, true);
+        check (made && graphOf (format, *p) == moved, format + " hosted editor: the same plug carried into empty space, Escape before the release: the cable stays, at -100 %");
+        const juce::MemoryBlock kept = saved (*p);
+        ok = reset() && ok;
+        p->setStateInformation (kept.getData(), (int) kept.getSize());
+        pump (0.6);
+        check (made && graphOf (format, *p) == moved, format + " hosted editor: the state saved and restored: LEVEL > STRIKE at -100 %, LEVEL > SHAPE at +100 %");
+        ok = reset() && ok;
+        check (ok, format + " hosted editor: its state put back as found after each part");
+        w.clearContentComponent();
+    }
+    delete editor;
     p->releaseResources();
 }
 // ---- MC-04 (docs/p1/MIDI-TARGETS.md): an older build restores the newer build's state and never reinterprets a mapping
@@ -1974,7 +2107,7 @@ int main (int argc, char** argv)
     {
         if (editorShots != juce::File()) editorShots.createDirectory();
         for (const auto& [format, fid] : { std::pair<juce::String, juce::String> { "VST3", vst3 }, { "AudioUnit", au } })
-            if (fid.isNotEmpty()) editorHosted (fm, format, fid);
+            if (fid.isNotEmpty()) { editorHosted (fm, format, fid); editorGestures (fm, format, fid); }
         std::printf ("%d checks, %d failed\n", checks, failures);
         return failures;
     }

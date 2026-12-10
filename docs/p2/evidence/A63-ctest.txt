@@ -1,0 +1,77 @@
+A63: the complete regression suite after the Shift and Escape corrections (docs/p2/ROUTING.md, section 16.16)
+=============================================================================================================
+Sources: b7c5002 with A63's working-tree changes (src/PatchEdit.h, src/InstrumentUI.h, src/KeyWatch.h, src/KeyWatch.mm,
+tests/PatchEditTests.cpp, the window checks and CMakeLists.txt), committed with this file. Every target built in build/
+(Unix Makefiles, Release) under the storage guard from that tree, so build/identity/BUILD.txt reads commit
+b7c5002a380b64ff3d2bbc1967ed19ed47c7a366-dirty, Release, AppleClang 21.0.0.21000401, macOS 12.0, arm64. One change came
+after the build, while the suite ran: tools/EditorCheck.cpp's target no longer lists tools/NativeInput.mm (CMakeLists.txt);
+EditorCheck is not in this suite, and no suite's binary was rebuilt for it.
+Command: ctest --test-dir build -j6 -V, under the storage guard (2026-12-10, 06:35 to 06:41 UTC; 337.39 sec). ctest's own
+exit status: 8, as it is with tests failed: the three suites below. Storage: allocated +0.001 GB, apparent +0.001 GB.
+Not run: RT-13 and A47's harness. Nothing was rendered to disk. The window and script checks are in A63-patch.txt.
+
+1. Each suite
+-------------
+1/17 Test #6: wildband_korupt_integration_tests ... Passed 15.46 sec
+2/17 Test #7: wildband_korupt_reference ........... Passed 16.50 sec
+3/17 Test #14: wildband_state_check ................ Passed 15.71 sec
+4/17 Test #3: wildband_room_section_tests ......... Passed 49.41 sec
+5/17 Test #4: wildband_korupt_tests ............... Passed 3.18 sec
+6/17 Test #15: build_identity ...................... Passed 3.43 sec
+7/17 Test #8: wildband_loop_tests ................. Passed 0.67 sec
+8/17 Test #10: wildband_loop_editor_tests .......... Passed 0.21 sec
+9/17 Test #16: pinned_checkout ..................... Passed 0.29 sec
+10/17 Test #17: rings_manifest ...................... Passed 0.09 sec
+11/17 Test #5: korupt_no_rack ...................... Passed 0.02 sec
+12/17 Test #12: wildband_patch_edit_tests ........... Passed 0.00 sec
+13/17 Test #1: wildband_tests ...................... Passed 13.81 sec
+14/17 Test #13: wildband_loop_reference ............. Passed 67.11 sec
+15/17 Test #9: wildband_loop_integration_tests .....***Failed 204.49 sec
+16/17 Test #2: wildband_rings_tests ................***Failed 260.81 sec
+17/17 Test #11: wildband_routing_tests ..............***Failed 337.39 sec
+
+Each suite's own totals:
+  wildband_tests: 1137 checks, 0 failed
+  wildband_rings_tests: 568 checks, 1 failed
+  wildband_room_section_tests: 86 checks, 0 failed
+  wildband_korupt_tests: 87 checks, 0 failed
+  korupt_no_rack: 2 checks, 0 failed
+  wildband_korupt_integration_tests: 35 checks, 0 failed
+  wildband_korupt_reference: 2 checks, 0 failed
+  wildband_loop_tests: 596 checks, 0 failed
+  wildband_loop_integration_tests: 65 checks, 15 failed
+  wildband_loop_editor_tests: 118 checks, 0 failed
+  wildband_routing_tests: 481 checks, 1 failed
+  wildband_patch_edit_tests: 41 checks, 0 failed
+  wildband_loop_reference: 6 checks, 0 failed
+  wildband_state_check: 133 checks, 0 failed
+  build_identity: 23 checks, 0 failed
+  pinned_checkout: 7 checks, 0 failed
+  rings_manifest: passed (its own output has no totals line)
+
+2. Every FAIL line (17), by suite
+---------------------------------
+  11  FAIL  RT-01 DISSOLVE's places, the mode, KORUPT and ROOM switched: every sample as before the routing (0 of 3 rates)
+  2  FAIL  88.2 kHz: through 18 changes of model and DISSOLVE, MIX 0.5, against the test's own oracle (RT-38's rule; RINGS IN `late` samples earlier): -58.9, -66.9, -66.9 dB at VOICE WET, VOICE BLEND and the master (below -60 dB); the controls: DRY one sample late -58.9, -16.0, -16.0 dB, the controls without their wait -44.8, -52.7, -52.7 dB (each detected)
+  9  FAIL  LI-01 at 44100 Hz: 30 of 68 renders with PANIC identical to the engine before LOOP's, whole (not re-baselined: unmeasured, A58)
+  9  FAIL  LI-01 at 44100 Hz: 30 of 68 renders from PANIC on identical to the engine before LOOP's (not re-baselined: unmeasured, A58)
+  9  FAIL  LI-01 at 48000 Hz: 30 of 68 renders with PANIC identical to the engine before LOOP's, whole (not re-baselined: unmeasured, A58)
+  9  FAIL  LI-01 at 48000 Hz: 30 of 68 renders from PANIC on identical to the engine before LOOP's (not re-baselined: unmeasured, A58)
+  9  FAIL  LI-01 at 96000 Hz: 30 of 68 renders with PANIC identical to the engine before LOOP's, whole (not re-baselined: unmeasured, A58)
+  9  FAIL  LI-01 at 96000 Hz: 30 of 68 renders from PANIC on identical to the engine before LOOP's (not re-baselined: unmeasured, A58)
+  9  FAIL  LI-01 at 44100 Hz, of 68: 30 CAPTURE, then PANIC while capturing: the engine before LOOP with PANIC, whole
+  9  FAIL  LI-01 at 44100 Hz, of 68: 30 a loop heard (68 changed the output), then PANIC: from PANIC on, the engine before LOOP
+  9  FAIL  LI-01 at 44100 Hz, of 68: 30 a loop heard, then CLEAR, then PANIC: from PANIC on, the engine before LOOP
+  9  FAIL  LI-01 at 48000 Hz, of 68: 30 CAPTURE, then PANIC while capturing: the engine before LOOP with PANIC, whole
+  9  FAIL  LI-01 at 48000 Hz, of 68: 30 a loop heard (68 changed the output), then PANIC: from PANIC on, the engine before LOOP
+  9  FAIL  LI-01 at 48000 Hz, of 68: 30 a loop heard, then CLEAR, then PANIC: from PANIC on, the engine before LOOP
+  9  FAIL  LI-01 at 96000 Hz, of 68: 30 CAPTURE, then PANIC while capturing: the engine before LOOP with PANIC, whole
+  9  FAIL  LI-01 at 96000 Hz, of 68: 30 a loop heard (68 changed the output), then PANIC: from PANIC on, the engine before LOOP
+  9  FAIL  LI-01 at 96000 Hz, of 68: 30 a loop heard, then CLEAR, then PANIC: from PANIC on, the engine before LOOP
+
+3. Against A61's run (A61-ctest.txt, 17 FAIL lines), by each line's text
+-------------------------------------------------------------------------
+The same 17 lines, each with A61's text exactly (sorted and compared): RP-05 at 88.2 kHz (1), RT-01 row 10 (1), LI-01's
+PANIC and tail comparisons (15). None is new; none is re-baselined. wildband_patch_edit_tests: 41 checks, 0 failed, PG-14
+included; before src/PatchEdit.h changed, the same tests failed 6 (PG-14's six), in section 1 of A63-patch.txt.
+wildband_state_check, which now links src/KeyWatch.mm: 133 checks, 0 failed.
