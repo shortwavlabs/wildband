@@ -20,5 +20,10 @@ void escape (void* nsView, bool shift = false);
 bool keyTarget (void* nsView);
 const char* responder (void* nsView);
 void activate();
+/** A diagnostic (A65), off unless asked: every event this process dispatches, written to `path` with the fields that tell
+    an event posted here from one the system sent (its source process, its event number, the buttons really held) */
+void trace (const char* path);
+void traceMark (const char* text);
+bool tracing();
 void keysToHost (void* nsView);      // the window's own view takes the keyboard, as a host that keeps it      // a console check: an ordinary application, in front, so its windows can take keys      // where the window sends keys now
 }

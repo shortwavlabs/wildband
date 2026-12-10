@@ -954,8 +954,11 @@ void editorGestures (juce::AudioPluginFormatManager& fm, const juce::String& for
         const auto space = inWindow ({ field.getX() + 1.0f, field.getCentreY() });
         auto send = [&] (native::Mouse m, juce::Point<float> q, bool shift) { native::mouse (view, m, q.x, q.y, shift); pump (0.015); };
         bool hostKeys = false;      // the host takes the keyboard back during the drag (its own view first), as a DAW may
+        int strokes = 0;
         auto stroke = [&] (juce::Point<float> a, juce::Point<float> b, int shiftFrom = -1, int shiftTo = 99, bool escape = false)
         {
+            const juce::String n = format + " stroke " + juce::String (++strokes);
+            native::traceMark ((n + " begins").toRawUTF8());
             bool held = false;
             auto shiftAt = [&] (int i) { const bool want = shiftFrom >= 0 && i >= shiftFrom && i < shiftTo; if (want != held) { native::shift (view, want); held = want; pump (0.015); } return want; };
             send (native::move, a, false);
@@ -968,7 +971,9 @@ void editorGestures (juce::AudioPluginFormatManager& fm, const juce::String& for
             }
             send (native::up, b, shiftAt (13));
             if (held) { native::shift (view, false); pump (0.015); }
+            native::traceMark ((n + " released").toRawUTF8());
             pump (0.6);
+            if (native::tracing()) native::traceMark ((n + " ends: " + juce::String (wildband::savePatch (graphOf (format, *p), true))).toRawUTF8());
         };
         auto click = [&] (juce::Point<float> q) { send (native::move, q, false); send (native::down, q, false); send (native::up, q, false); pump (0.6); };
         const juce::MemoryBlock before = saved (*p);
@@ -986,6 +991,7 @@ void editorGestures (juce::AudioPluginFormatManager& fm, const juce::String& for
         stroke (at (kLocalAudioOut), at (kMixerIn4));
         const bool c2 = local4();
         ok = reset() && ok;
+        std::printf ("  ....  %s: the control before the Escape drag %s, after it %s; each state restored %s\n", format.toRawUTF8(), c1 ? "made" : "NOT made", c2 ? "made" : "NOT made", ok ? "yes" : "NO");
         check (c1 && c2 && ok, format + " hosted editor, control: a drag by AppKit events from LOCAL OUT onto MIXER IN 4 makes that cable, before and after the Escape drag, and the state restores");
         check (c1 && c2 && ok && unchanged, format + " hosted editor: Escape during the same drag, released on MIXER IN 4: no cable made, the patch as it was" + juce::String (c1 && c2 && ok ? "" : " (not established)"));
         hostKeys = true;
@@ -2094,6 +2100,7 @@ int main (int argc, char** argv)
         if (a.startsWith ("a54=")) a54 = a.fromFirstOccurrenceOf ("=", false, false);      // A54: RT-41's historical states and Q11, with older=
         if (a.startsWith ("rollback=")) rollback = a.fromFirstOccurrenceOf ("=", false, false);      // RT-41: the demo patches' folder, with older=
         if (a.startsWith ("olderau=")) { if (! registerBuiltAu (a.substring (8), 'Wldo')) { std::printf ("could not register %s\n", a.toRawUTF8()); return 1; } olderAu = "AudioUnit:Synths/aumu,Wldo,SwLb"; }
+        if (a.startsWith ("trace=")) native::trace (a.fromFirstOccurrenceOf ("=", false, false).toRawUTF8());      // A65's diagnostic: every event, to a file
         if (a.startsWith ("shots=")) editorShots = juce::File (a.fromFirstOccurrenceOf ("=", false, false));
         if (a.startsWith ("expect=")) { expectedWidth = a.fromFirstOccurrenceOf ("=", false, false).upToFirstOccurrenceOf ("x", false, false).getIntValue(); expectedHeight = a.fromLastOccurrenceOf ("x", false, false).getIntValue(); }
         if (a == "distinct=1") distinct = true;

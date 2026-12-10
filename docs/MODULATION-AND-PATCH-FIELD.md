@@ -35,6 +35,8 @@ Part of its implementation contract, reviewed before its code, and entered in th
 
 ## Semantics to settle at the P2 design review (*proposed*)
 
+**The review's proposed contracts and the owner's outstanding decisions (2026-12-10):** [p2/MODULATION-DESIGN-REVIEW.md](p2/MODULATION-DESIGN-REVIEW.md).
+
 - **Combination:** a destination adds its connections, each `depth × source`, depth −1 to +1; COUPLE stays the master depth of all of them; the sum is scaled by the destination's own law and clamped to its range once, after the knob. A source that is missing, stale or denied contributes exactly 0, at any depth, so that nothing changes when it goes.
 - **Scaling:** what depth +1 of a full-scale source does is stated per destination in its own unit (semitones, octaves, seconds), and a destination's law does not depend on how many connections it has.
 - **Smoothing:** once, at the destination, with a stated time; a cable plugged, pulled or moved never steps. Audio-rate modulation only where a module declares it.

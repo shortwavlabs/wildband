@@ -631,3 +631,23 @@ The owner: "Approved: seal p2-routing-7 for the next patching audition." No DSP 
 - **Unresolved:** the hosted VST3 editor's check fails intermittently on these sources (2 of 6 runs), at different checks; the AudioUnit's never did.
 - **Not done:** no install, no merge, no release, no held-out run; RT-13 not run; Escape, Shift and DEPTH not verified in Logic or Live; no real keyboard except the owner's.
 - **Next:** the owner's audition of `p2-routing-7`.
+
+## 12. The owner's acceptance of `p2-routing-7` (2026-12-10, A65)
+
+"Owner audition verdict: ACCEPTED — p2-routing-7." "I confirm that Shift-patching, Escape cancellation and DEPTH all work correctly in the standalone."
+
+| Asked | Done |
+|---|---|
+| Record the standalone patching acceptance gate as passed | Passed, in the standalone, by the owner ([ROUTING.md](ROUTING.md), §16.18); the eight interactions accepted at A63 retained |
+| The distinction between owner usability acceptance and cross-format qualification | §16.18: the AU and VST3 by hand in Logic and Live, auval and the hosted PANIC check, and a real keyboard in a host are not established, and not claimed |
+| "DEPTH works correctly but applies only to CV cables": a production UX requirement | Registered in the [ROADMAP](../ROADMAP.md) beside the DEPTH requirements; no DSP, audio gain or development UI change |
+| Complete the time-boxed VST3 investigation | Real mouse input during the runs cut the check's posted drags, in the AU as in the VST3: the check's environment, not the product ([A65-vst3.txt](evidence/A65-vst3.txt)). No product defect found, so nothing blocks the design review |
+| Prepare the next P2 design review | [MODULATION-DESIGN-REVIEW.md](MODULATION-DESIGN-REVIEW.md): proposed contracts and the decisions outstanding (D1 to D19), before any implementation |
+| LOOP's slice trigger: audit the original, register the port and its tests | The original audited (review §7.1); `loop.play_in` and LT-01 to LT-09 registered in the roadmap, [LOOP.md](../p1/LOOP.md) §12 and the port inventory; to be built with the trigger routing |
+
+### Readiness at A65
+
+- **Passed:** the standalone patching acceptance gate.
+- **Still red, none re-baselined:** the same 17 lines as at A63.
+- **Not done:** cross-format qualification (Logic, Live, auval, the hosted PANIC check); RT-13 and A47's held-out qualification; no install, merge or release.
+- **For the owner:** the decisions in the design review; whether the hosted editor check reports a drag crossed by real mouse input as "not established".

@@ -594,3 +594,34 @@ The window check's three LI-12 lines were written after the panel's code and wer
 | About 2.9 minutes of reel | 8 s (S1, LD2) | |
 
 Nothing else of this list is introduced.
+
+## 12. The slice trigger (2026-12-10; registered, not built)
+
+**The owner:** "Preserve the slice-playback trigger functionality from the original Tapestry VCV Rack module." A dedicated trigger input for playing or retriggering a slice; the original audited before porting; triggers from RADIO's and MIC's HITS, DRIFT and other compatible trigger sources; "Preserve existing playback, splice editing, overwrite and overdub behavior." "Implement this alongside P2 trigger routing, not as a separate development cycle now."
+
+**The original, audited** (pinned `48517c8`, read in place; [the P2 design review](../p2/MODULATION-DESIGN-REVIEW.md), §7.1):
+- Its Play Gate is normalled high.
+- A rising edge resets the grain voices and restarts the current splice at its start plus Scan, stopped or playing, with no fade.
+- With the gate low, playback ends at the end of the current gene. So a short trigger plays the slice once, and a held gate loops it.
+- The slice is the current splice, chosen by NEXT and the Select CV.
+
+**The port:** `loop.play_in`, a trigger input ([PORTS-AND-PARAMETERS.md](../PORTS-AND-PARAMETERS.md)).
+- **The PLAY button stays the toggle of N4.**
+- An event restarts or starts the current splice, through N3's fades.
+- It does nothing while LOOP is empty, capturing or overdubbing.
+- With nothing patched into it, LOOP is unchanged bit for bit.
+- Its contract is C7.1 to C7.10 in the design review. Whether the slice loops after an event or plays once and stops (the original's) is the owner's decision D14 there.
+
+**Acceptance tests,** written and seen failing before its code (their full text is in the design review, §7.3):
+
+| ID | Asserts |
+|---|---|
+| LT-01 | The port: a trigger input, its stable ID, saved and restored |
+| LT-02 | From STOPPED: the current splice starts at its start, faded in |
+| LT-03 | While PLAYING: it restarts at its start, faded out and in, with no step |
+| LT-04 | Looping or one-shot, as D14 decides |
+| LT-05 | EMPTY, CAPTURING, OVERDUBBING: nothing changes, the capture's and overdub's samples identical |
+| LT-06 | Events closer than the minimum interval are dropped; no stacked fades |
+| LT-07 | Nothing patched: LOOP's reference and suites unchanged |
+| LT-08 | RADIO's HITS, MIC's HITS and DRIFT each retrigger it |
+| LT-09 | The splice editor, MARK, NEXT, CLEAR, OVERDUB and PANIC as their existing tests say, with events between them |

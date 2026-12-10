@@ -202,7 +202,8 @@ The port of Tapestry's DSP ([LOOP.md](p1/LOOP.md)): an independent module with i
 |---|---|---|
 | `loop.audio_in` | in, audio, stereo | What CAPTURE records. Normalled to the instrument's excitation, as in the provisional place |
 | `loop.audio_out` | out, audio, stereo | The playback × LEVEL. Never fed back into `loop.audio_in` without an explicit, bounded, delayed route |
-| `loop.play_in`, `loop.mark_in`, `loop.next_in` | in, trigger | PLAY, MARK and NEXT, edge-triggered and rate-limited, when P2 has the trigger type |
+| `loop.play_in` | in, trigger | **The slice trigger** (owner, 2026-12-10): plays or retriggers the current slice from its start, the original Tapestry's Play Gate preserved; never while capturing or overdubbing; the PLAY button stays a toggle. Contract C7.1 to C7.10 and tests LT-01 to LT-09: [the P2 design review](p2/MODULATION-DESIGN-REVIEW.md), §7; [LOOP.md](p1/LOOP.md), §12. Built with P2's trigger routing |
+| `loop.mark_in`, `loop.next_in` | in, trigger | MARK and NEXT, edge-triggered and rate-limited, when P2 has the trigger type |
 
 ## P2's audio routing (registered 2026-12-06, before the code; [p2/ROUTING.md](p2/ROUTING.md))
 

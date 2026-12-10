@@ -2,7 +2,9 @@
 // Copyright (C) 2026 Stephane P. Pericat
 #import <AppKit/AppKit.h>
 #include "NativeInput.h"
+#include <cstdio>
 #include <string>
+#include <unistd.h>
 
 namespace native
 {
@@ -30,6 +32,34 @@ void escape (void* v, bool shift)
     key ((NSView*) v, NSEventTypeKeyDown, 53, @"\x1b", flags (shift));      // kVK_Escape
     key ((NSView*) v, NSEventTypeKeyUp, 53, @"\x1b", flags (shift));
 }
+static FILE* traceFile = nullptr;
+void trace (const char* path)
+{
+    traceFile = std::fopen (path, "w");
+    if (traceFile == nullptr) return;
+    std::fprintf (traceFile, "this process %d\n", (int) getpid());
+    [NSEvent addLocalMonitorForEventsMatchingMask: NSEventMaskAny handler: ^NSEvent* _Nullable (NSEvent* e) {
+        const NSEventType t = e.type;
+        CGEventRef cg = e.CGEvent;
+        std::fprintf (traceFile, "%.4f type %d window %ld source %lld held %lu shift %d", now(), (int) t, (long) e.windowNumber,
+                      cg != nullptr ? (long long) CGEventGetIntegerValueField (cg, kCGEventSourceUnixProcessID) : -1LL,
+                      (unsigned long) [NSEvent pressedMouseButtons], (e.modifierFlags & NSEventModifierFlagShift) != 0 ? 1 : 0);
+        @try
+        {
+            if (t == NSEventTypeLeftMouseDown || t == NSEventTypeLeftMouseUp || t == NSEventTypeLeftMouseDragged || t == NSEventTypeMouseMoved)
+                std::fprintf (traceFile, " number %ld at %.1f %.1f", (long) e.eventNumber, e.locationInWindow.x, e.locationInWindow.y);
+            else if (t == NSEventTypeMouseEntered || t == NSEventTypeMouseExited)
+                std::fprintf (traceFile, " at %.1f %.1f", e.locationInWindow.x, e.locationInWindow.y);
+            else if (t == NSEventTypeKeyDown || t == NSEventTypeKeyUp || t == NSEventTypeFlagsChanged)
+                std::fprintf (traceFile, " key %d", (int) e.keyCode);
+        }
+        @catch (NSException*) { std::fprintf (traceFile, " (fields unreadable)"); }
+        std::fprintf (traceFile, "\n");
+        return e;
+    }];
+}
+bool tracing() { return traceFile != nullptr; }
+void traceMark (const char* text) { if (traceFile != nullptr) { std::fprintf (traceFile, "%.4f ---- %s\n", now(), text); std::fflush (traceFile); } }
 bool keyTarget (void* v) { NSView* view = (NSView*) v; return view.window.isKeyWindow && view.window.firstResponder == view; }
 void keysToHost (void* v) { NSView* view = (NSView*) v; [view.window makeFirstResponder: view]; }
 void activate() { [NSApp setActivationPolicy: NSApplicationActivationPolicyRegular]; [NSApp activateIgnoringOtherApps: YES]; }
