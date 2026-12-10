@@ -514,3 +514,21 @@ The record is ROUTING.md §16.13. "A59 is provisionally accepted." "This remains
 
 **Decided, with no line attached:** G2 for the patch field (built); K1 for KORUPT, provisionally (nothing changed); LD12 to LD15 as built, OVERDUB registered as a future MIDI-mappable control; VOICE's DSP kept, with VOICE, BLEND and STATIC's place registered as production UI decisions.
 
+### Readiness at A60
+
+The suite at `ff59ce1` ([A60-ctest.txt](evidence/A60-ctest.txt)); the window and script checks at `ff59ce1` and on the candidate's own build ([A60-window.txt](evidence/A60-window.txt)); ROUTING.md §16.13, "What ran".
+
+- **Still red, 17 lines, each with its earlier text, none new and none re-baselined:**
+  - RP-05 at 88.2 kHz (G1, 1): unresolved; a row in the next checklist;
+  - RT-01's row 10 (G6, 1): "remains unresolved pending another focused audition";
+  - LI-01's PANIC and tail lines (G4, 15): not measured, so not re-baselined.
+- **Restated, not re-baselined to the oracle:** RT-01's rows 5 and 6 (R3, the owner's). They pass against the engine auditioned and are still reported at 0 of 3 rates against the oracle.
+- **The window checks:** EditorCheck 31, DepthCheck 37 (complete) and SettingsCheck 126, each with 0 failed, at `ff59ce1` and again from inside the candidate.
+- **The candidate:** `auditions/p2-routing-5`, sealed from `ebe6484` (139 files). An audition candidate, not qualification.
+- **Awaiting the owner's audition:** G2's gestures, and the reading of "explicit cable selection" as a click; OVERDUB, its edges (LD14); row 10; the development controls one at a time; RP-05 at 88.2 kHz.
+- **Not done:**
+  - no install, no merge, no release, and no held-out run;
+  - A47's item 15 is deferred, and RT-13 is not run;
+  - auval and the hosted PANIC check need an installed build, and were not run;
+  - Escape during a drag is not verified in the hosts.
+
