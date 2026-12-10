@@ -556,3 +556,18 @@ The suite at `4b96ac0` ([A61-ctest.txt](evidence/A61-ctest.txt)); the window and
 - **Still red, the same 17 lines, each with A60's text, none new and none re-baselined:** RP-05 at 88.2 kHz (G1, 1), RT-01's row 10 (G6, 1), LI-01's PANIC and tail lines (G4, 15).
 - **Awaiting the owner's audition:** the plugs; VOICE blending; row 10; RP-05 at 88.2 kHz; the three-way DISSOLVE row.
 - **Not done:** no sealed candidate, no install, no merge, no release, and no held-out run; A47's item 15 is deferred, and RT-13 is not run; Escape during a drag is not verified in the hosts.
+
+### The owner's dispositions after A61 (2026-12-09, A62)
+
+The record is ROUTING.md §16.15. "A61 is provisionally accepted."
+
+| Group | Lines | At A61 | The owner, 2026-12-09 | Now |
+|---|---|---|---|---|
+| G6 | RT-01 row 10 | Red | DISSOLVE before the resonator, after it, and both: "All three configurations worked. This is not numerical qualification of RT-01 row 10." | Open, red. The audition is recorded; nothing is re-baselined |
+| G1 | RP-05 at 88.2 kHz | Red | | Open, red |
+| G4 | LI-01's PANIC and tail comparisons (15) | Red; not measured | | Open, red |
+| | RT-13 | Not run | | Not run |
+| | A47's held-out set | Not entered | | Not entered; item 15 deferred |
+| | VOICE blending | Not auditioned | | Not auditioned; not in the next checklist |
+
+**The gate:** "Manual acceptance of the patching interaction remains a mandatory gate before proceeding to the remaining P2 features." The next audition, `p2-routing-6`, is about patching alone (ROUTING-AUDITION.md, G1 to G12).
