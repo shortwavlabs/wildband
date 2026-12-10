@@ -1648,7 +1648,14 @@ Nothing is changed. Q5 stands, RD12 is as accepted, MIXED is not trimmed and no 
 
 **What this is not.** It is not sample equivalence with the engine before the routing, and the audition proves none. The owner heard the transition by hand, as three edits at the device's rate; the test makes one plan change at three rates. The restated lines say that these renders are the engine's as auditioned, so that a later change to these transitions shows. They say nothing more.
 
-**Registered before the assertion changes.** Expected afterwards: 17 FAIL lines, each with A59's text: RP-05 at 88.2 kHz (1), RT-01 row 10 (1), LI-01's PANIC and tail comparisons (15). The control line is unchanged.
+**Registered before the assertion changes.** Expected afterwards: 17 FAIL lines, each with A59's text: RP-05 at 88.2 kHz (1), RT-01 row 10 (1), LI-01's PANIC and tail comparisons (15).
+
+**Result** ([A60-rt01.txt](evidence/A60-rt01.txt)): `wildband_routing_tests`, 481 checks, 1 failed (3 before): row 10.
+
+- Both restated lines pass at 3 of 3 rates, and each run still reports them at 0 of 3 against the oracle.
+- They were not seen failing in their new wording. Their comparison is the one that fails row 10 and that A57's six rows use.
+- The control's wording and count (7 of 7) are unchanged. For these two rows it now compares the render without the swap with the restated digest.
+- **Inferred, not measured:** that A57's measures of both rows (at `7cb0b8f`) describe these renders. The digests are equal before that revision (`dd65e3d`) and after it (`12a10f6`); they were not recorded at it, and no render is written now to measure again.
 
 #### 6. Row 10 and the development controls
 
