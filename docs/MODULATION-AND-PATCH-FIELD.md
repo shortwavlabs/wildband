@@ -87,7 +87,7 @@ Part of its implementation contract, reviewed before its code, and entered in th
 |---|---|---|
 | TG-01 | The trigger type: a trigger output connects to a trigger input; across types, as settled above (refused, or through the detector); no depth; one cable per input; closes no loop; saved and restored by ID | 1 |
 | TG-02 | The sample-and-hold: on each trigger, HOLD OUT takes SIGNAL IN's value and keeps it, unchanged, until the next; its value before the first trigger and after PANIC and a load as settled | 2 |
-| TG-03 | Once per rising edge: a signal held high fires once; a falling edge, a level and a rise closer than the minimum interval fire nothing | 4 |
+| TG-03 | Once per rising edge: a signal held high fires once; a falling edge and a level fire nothing; a rise closer than the minimum interval fires nothing (that interval is proposed, under Rates above, not the owner's) | 4 |
 | TG-04 | Four trigger inputs, NEXT and PREV on RADIO A and on RADIO B; each moves only its own receiver, in its own direction | 3, 7 |
 | TG-05 | Wrapping: NEXT on the last loaded station gives the first, PREV on the first gives the last, for lists of each length from one to six; the empty list does nothing | 5 |
 | TG-06 | The same mechanism: a triggered NEXT or PREV gives the same selection, request, TUNE position and saved state as the manual control, in the standalone and the plug-in | 6 |

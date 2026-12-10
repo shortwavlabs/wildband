@@ -3,7 +3,9 @@ A61: the complete regression suite after the plugs (docs/p2/ROUTING.md, section 
 Code at 4b96ac0 (the plugs; tests first). Every target built in build/ (the CMake build of all targets, Unix Makefiles,
 Release) under the storage guard, from the tree then committed as 4b96ac0 with no change between the build and the
 commit; so the build identity (build/identity/BUILD.txt) reads commit e35c35dfc56e55aae75c19f332153f0745e24c88-dirty,
-configuration Release, AppleClang 21.0.0.21000401, macOS 12.0, arm64. The working tree was clean during the run.
+configuration Release, AppleClang 21.0.0.21000401, macOS 12.0, arm64. The working tree was clean when the run started; during it, documents under docs/ were edited, and three of
+them staged and unstaged, with no source, test, tool or build input changed (corrected after 670534e, which said the
+tree was clean during the run).
 Command: ctest --test-dir build -V, under the storage guard (2026-12-09, 22:04 to 22:18 -0600; 839.46 sec). ctest's own
 exit status: 8, as it is with tests failed: the three suites below. Storage: allocated +0.000 GB, apparent +0.000 GB, volume free space -0.058 GB (the volume's figure includes every other writer).
 Not run: RT-13 and A47's harness. Nothing was rendered to disk.

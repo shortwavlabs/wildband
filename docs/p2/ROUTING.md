@@ -1705,18 +1705,17 @@ Nothing is changed. Q5 stands, RD12 is as accepted, MIXED is not trimmed and no 
 
 | Checklist rows ([ROUTING-AUDITION.md](ROUTING-AUDITION.md) of `p2-routing-5`) | The owner, 2026-12-09 | Here |
 |---|---|---|
-| L2 | "LOOP overwrite": accepted | **Audition pass.** Not numerical qualification |
-| L3 | "LOOP overdub": accepted | **Audition pass** |
-| L5 (LD14) | "Overdub recording edges": accepted | **Audition pass.** LD14's "pending audition" is closed: the edges stay as built |
-| F1 to F4 | "Accumulation and feedback": accepted | **Audition pass.** No measurement is attached; LD13 is unchanged |
-| D1 to D6 | "Development controls": accepted | **Audition pass** |
+| "LOOP: overwrite and overdub" (L1 to L6) | "LOOP overwrite", "LOOP overdub": accepted | **Audition pass,** as a section. Not numerical qualification |
+| L5 (LD14), in that section | "Overdub recording edges": accepted | **Audition pass.** LD14's "pending audition" is closed: the edges stay as built |
+| "Accumulation and feedback" (F1 to F4) | "Accumulation and feedback": accepted | **Audition pass.** No measurement is attached; LD13 is unchanged |
+| "The development controls" (D1 to D6) | "Development controls": accepted | **Audition pass** |
 | G1 to G6 | "Bidirectional patching remains unintuitive." | **Corrected:** §1 |
 | V1 to V5 | "VOICE blending … not tested in this audition" | Open; in the next checklist |
 | R1a to R1e | "RT-01 row 10 … not tested in this audition" | Open, red; in the next checklist |
 | P1 | "RP-05 at 88.2 kHz … not tested in this audition" | Open, red; in the next checklist |
 | | "a simpler DISSOLVE test using three configurations: before the resonator, after the resonator, and both together" | In the next checklist: §3 |
 
-- **The rows as read here:** "overwrite" is L2, "overdub" L3, "edges" L5. L1, L4 and L6 were not named: no result is recorded for them.
+- **The rows as read here** (corrected after `670534e`, which read "overwrite" as L2 and "overdub" as L3 alone, and recorded no result for L1, L4 and L6): the owner's five items are the checklist's own sections, "LOOP: overwrite and overdub", "Accumulation and feedback" and "The development controls", with the recording edges (L5) named apart. Each section is recorded as accepted, in the owner's words; no result is recorded for any row on its own.
 - **The LOOP DSP is as accepted.** Since `p2-routing-5`'s commit (`ebe6484`), the only sources changed are `src/PatchEdit.h` and `src/InstrumentUI.h`, the patch field. LOOP, VOICE, KORUPT, the mixer and the engine's transitions are the same code.
 
 #### 1. The patch field: a cable's plugs (PG-01 to PG-13)
@@ -1835,10 +1834,12 @@ In the next checklist, three configurations of WILDBAND's own cables, by the two
 
 - **The suite** at `4b96ac0` ([A61-ctest.txt](evidence/A61-ctest.txt)): 17 tests, the same 3 failing. **17 FAIL lines, each with A60's text: none new, none re-baselined.** RP-05 at 88.2 kHz (1), RT-01 row 10 (1), LI-01's PANIC and tail comparisons (15).
   - `wildband_patch_edit_tests` 35 checks (32 at A60), `wildband_routing_tests` 481 (1 failed, as at A60), `wildband_state_check` 133. Every other suite's totals are A60's.
-- **The window checks** ([A61-patch.txt](evidence/A61-patch.txt)), on the same build: DepthCheck 55 checks (37 at A60: 4b and 4c rewritten), EditorCheck 31, each with 0 failed.
+- **The window checks** ([A61-patch.txt](evidence/A61-patch.txt)): DepthCheck 55 checks (37 at A60: 4b and 4c rewritten), 0 failed, on the final code.
+  - **Corrected after `670534e`:** EditorCheck's 31 and StateCheck's first 133, each with 0 failed and quoted in `4b96ac0`'s message, came from binaries built before the last two changes to the plugs' hit test. StateCheck ran again in the suite, on this build: 133, 0 failed. EditorCheck is to run again on this build, which needs the screen unlocked.
 - **The checks outside ctest:** SettingsCheck 126 (rebuilt first: the build of all targets leaves it out); PANIC in the plug-in, 217; the RECEIVE lifecycle, 41 and 52; the tuner, 28. Each with 0 failed.
 - **Storage:** no run added to the project's size; the build and every run under the storage guard.
 - **Not run:** RT-13; A47's harness; auval and the hosted PANIC check, which need an installed build. Nothing was rendered to disk.
+- **Not pressed through a window: the plug-in editor's plugs.** It is the same `ui::PatchBay`, at the standalone's default size (980 × 1126), which 4c sweeps in the standalone. EditorCheck's strokes start at sockets, and StateCheck sends its events to the component. The checklist's G rows press them in Logic and Live.
 
 #### 6. For the owner
 

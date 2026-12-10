@@ -153,6 +153,7 @@ Write down the host versions and anything surprising. For a crash, note the row 
 - **At the smallest window,** a long cable runs along the input row, so its plug at the input is a short target. The input's socket carries its cable there too.
 - **Where several cables from one output lie on top of each other,** the plug drag takes the selected one, else the one on top: click the cable first.
 - **Escape during a drag** is not verified in Logic or Live.
+- **The plugs in the plug-ins' editor** have not been pressed through a window by a check: the same patch field, at the standalone's default size, is. The G rows in Logic and Live are the first time.
 - **OVERDUB:**
   - no limiter, normalization or feedback coefficient (LD13);
   - a layer played to what is heard arrives late by the interface's round trip, which is not compensated (LD15, deferred);

@@ -86,12 +86,18 @@ probed (no CGSSessionScreenIsLocked key in the IORegistry) before section 3's ru
   pass     radio.audio_out's plugs, where they overlap: nothing selected, the drag carries the cable on top (to korupt.audio_in); with another of them selected (to loop.audio_in), that one
    whole run: 55 checks, 0 failed
 
-   wildband_state_check (the plug-in's editor, through the field's own selection):
+   wildband_state_check (the plug-in's editor, through the field's own selection). Corrected after 670534e: the binary
+   of this run was built at 21:47 -0600, before the last two changes to the plugs' hit test (21:54 and 21:59), so it is
+   not a result for 4b96ac0. ctest ran StateCheck again on 4b96ac0's build: 133 checks, 0 failed (A61-ctest.txt).
+   The earlier run's lines:
   pass  UI-11e each stays editable: after each command, a cable dragged from LOCAL OUT's socket to MIXER IN 2 is added, and nothing else changes (A61, as G2)
   pass  PG-11 the plug-in's editor, after NEW: two drags from LOCAL OUT's socket, which has cables, add two cables; the same drag into space removes nothing, a click on a cable first or not; a drag from the plug at LOCAL OUT of MIXER IN 3's cable (selected, and on top) into space pulls it out, and one from MIXER IN 2's cable's plug at its input moves it to MIXER IN 4 (A61)
 133 checks, 0 failed
 
-   tools/run_editor_check.sh build (the plug-in's editor in a real window):
+   tools/run_editor_check.sh build (the plug-in's editor in a real window). Corrected after 670534e: as StateCheck's
+   above, the binary of this run was built at 21:47 -0600, before the last two changes to the hit test (the build of
+   all targets replaced it at 22:03, after the run). Not a result for 4b96ac0, whose commit message quotes both runs.
+   The earlier run's lines:
   pass  a cable dragged from RADIO HITS, which has a cable to STRIKE, to SHAPE is a second cable and the processor's patch, STRIKE's left alone (one plain drag from the socket: G2, A60, kept by A61); its DEPTH, dragged, is too (-45 %)
 31 checks, 0 failed
 
