@@ -97,6 +97,7 @@ probed (no CGSSessionScreenIsLocked key in the IORegistry) before section 3's ru
    tools/run_editor_check.sh build (the plug-in's editor in a real window). Corrected after 670534e: as StateCheck's
    above, the binary of this run was built at 21:47 -0600, before the last two changes to the hit test (the build of
    all targets replaced it at 22:03, after the run). Not a result for 4b96ac0, whose commit message quotes both runs.
+   Run again on the final build at A62: 31 checks, 0 failed (A62-seal.txt, section 1).
    The earlier run's lines:
   pass  a cable dragged from RADIO HITS, which has a cable to STRIKE, to SHAPE is a second cable and the processor's patch, STRIKE's left alone (one plain drag from the socket: G2, A60, kept by A61); its DEPTH, dragged, is too (-45 %)
 31 checks, 0 failed
