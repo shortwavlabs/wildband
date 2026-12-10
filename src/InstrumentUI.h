@@ -8,6 +8,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include "Instrument.h"
+#include "PatchEdit.h"
 
 namespace wildband::ui
 {
@@ -714,11 +715,11 @@ private:
 };
 
 /** The patch field (Stage 2, step 2c; docs/p2/ROUTING.md, section 16.6, A53): outputs along the top, inputs along the
-    bottom, and between them exactly the cables of the patch the engine plays. No normals. Drag from an output to an input
-    to patch: on a taken input the new cable replaces what is in it, and with Shift held it is one more, summed (an audio
-    input takes four, RD7). Drag a cable off its input to move it, or drop it in space to pull it out; double-click a cable
-    to remove it. A cable is keyed by both its ends: where several share an input, the one under the mouse is the one
-    selected or removed. All edits go through Graph, and the shell makes each one to the patch played (editPatch).
+    bottom, and between them exactly the cables of the patch the engine plays. No normals. The gestures are PatchGestures'
+    (src/PatchEdit.h, section 16.12): a cable is made, moved or pulled out from either of its ends, Shift adds a cable
+    beside those at a socket (an audio input sums four, RD7), a double-click removes a cable and Escape cancels a drag.
+    A cable is keyed by both its ends. The patch is not changed during a drag: a gesture is at most one edit, through
+    Graph, and the shell makes it to the patch played (editPatch).
     P2's sockets in one row each, labels on two lines: a prototype until the patch field is enlarged (docs/p2/ROUTING.md, section 10) */
 struct PatchBay final : juce::Component, juce::SettableTooltipClient
 {
@@ -817,10 +818,9 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
             const auto p = socket (i);
             const auto colour = moduleColour (spec.module);
             const bool out = i < kFirstInput;
-            ConnectError verdict = ConnectError::None;
-            if (dragFrom >= 0 && ! out) verdict = graph.check (dragFrom, i);
-            const bool offered = dragFrom >= 0 && ! out && (verdict == ConnectError::None || verdict == ConnectError::FanIn);
-            const float dim = (dragFrom >= 0 && ! out && ! offered) || (roomNeutral && spec.module == kModRoom) ? 0.25f : 1.0f;
+            const bool asked = gestures.carrying() && i != gestures.anchor();      // a cable is carried: where a release would take it
+            const bool offered = asked && gestures.offer (graph, i, juce::ModifierKeys::currentModifiers.isShiftDown()) == ConnectError::None;
+            const float dim = (asked && ! offered) || (roomNeutral && spec.module == kModRoom) ? 0.25f : 1.0f;
             const auto ring = juce::Rectangle<float> (kRing, kRing).withCentre (p);
             if (out) { g.setColour (colour.withAlpha (0.15f + 0.6f * valueOf (i))); spec.type == PortType::Audio ? g.fillRect (ring.expanded (4.0f)) : g.fillEllipse (ring.expanded (4.0f)); }
             g.setColour (kBack);
@@ -850,18 +850,19 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
         {
             const auto c = graph[i];
             const bool audio = ports[c.from].type == PortType::Audio;
+            const float faint = gestures.lifted (c) ? 0.3f : 1.0f;                           // the cable carried: still in the patch until the release
             const float amount = std::abs (c.depth), v = valueOf (c.from) * amount;          // a cable at depth 0 carries nothing and looks it
             const auto path = cable (socket (c.from), socket (c.to));
             const juce::PathStrokeType stroke ((audio ? 5.0f : 2.0f + 1.5f * amount) + 3.0f * v, juce::PathStrokeType::curved, juce::PathStrokeType::rounded);
             juce::Path drawn;
             if (c.depth < 0.0f) { const float dashes[] = { 9.0f, 7.0f }; stroke.createDashedStroke (drawn, path, dashes, 2); }   // inverted cables are dashed
             else stroke.createStrokedPath (drawn, path);
-            if (c.to == selected && c.from == selectedFrom)
+            if (c.to == selected && c.from == selectedFrom && faint == 1.0f)
             {
                 g.setColour (juce::Colours::white.withAlpha (0.9f));
                 g.strokePath (path, juce::PathStrokeType (stroke.getStrokeThickness() + 5.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
             }
-            g.setColour (moduleColour (ports[c.from].module).withAlpha (0.3f + 0.25f * amount + 0.45f * v));
+            g.setColour (moduleColour (ports[c.from].module).withAlpha (faint * (0.3f + 0.25f * amount + 0.45f * v)));
             g.fillPath (drawn);
             if (const auto box = badge (c.to); ! box.isEmpty())                  // signed amount
             {
@@ -880,82 +881,55 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
             g.drawText (juce::String (instrument->dropped.load()) + " cables of the older patch not kept (a loop, or a full input)",
                         juce::Rectangle<float> ((float) getWidth() - 20.0f, 12.0f).withPosition (10.0f, 70.0f), juce::Justification::left, true);
         }
-        if (dragFrom >= 0)
+        if (const int a = gestures.anchor(); a >= 0)      // the cable carried, from the end that stays to the pointer
         {
             g.setColour (juce::Colours::white.withAlpha (0.8f));
-            g.strokePath (cable (socket (dragFrom), dragAt), juce::PathStrokeType (3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            g.strokePath (a < kFirstInput ? cable (socket (a), dragAt) : cable (dragAt, socket (a)), juce::PathStrokeType (3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         }
     }
 
-    // Click a cable (or an occupied input) to select it for the DEPTH control. Drag from an output to patch. Drag a
-    // cable off its input to move it - it keeps its depth - or drop it in space to pull it out. Double-click a cable to
-    // remove it. Nothing reaches the shell unless the graph changed.
+    PatchBay() { setWantsKeyboardFocus (true); }      // for Escape; every other key is left to the window or the host
+
+    // The gestures are PatchGestures' (src/PatchEdit.h): here, only what is under the pointer and what its outcome
+    // does to the selection, the status line and the shell. Nothing reaches the shell unless the graph changed.
+    PatchHit hit (juce::Point<float> p) const { const int s = socketAt (p); return { s, s < 0 ? cableAt (p) : -1 }; }
     void mouseDown (const juce::MouseEvent& e) override
     {
-        pressAt = dragAt = e.position;
-        pendingInput = -1;
-        const int port = socketAt (e.position);
-        if (port < 0) { const int i = cableAt (e.position); return i < 0 ? select (-1, -1) : select (graph[i].from, graph[i].to); }   // a cable, or empty space (deselects)
-        if (port < kFirstInput) { dragFrom = port; dragDepth = 1.0f; }
-        else if (graph.cableInto (port) >= 0) pendingInput = port;             // decided on release: click selects, drag picks up
-        repaint();
-    }
-    void mouseDoubleClick (const juce::MouseEvent& e) override      // the cable under the mouse removed, and only it
-    {
-        if (socketAt (e.position) >= 0) return;
-        const int i = cableAt (e.position);
-        if (i < 0) return;
-        const auto c = graph[i];
-        graph.disconnect (c.from, c.to);
-        if (onMessage) onMessage (juce::String ("Removed: ") + ports[c.from].id + " -> " + ports[c.to].id);
-        changed();
-        select (-1, -1);
+        dragAt = e.position;
+        apply (gestures.down (graph, hit (e.position), e.position.x, e.position.y));
     }
     void mouseDrag (const juce::MouseEvent& e) override
     {
-        if (pendingInput >= 0 && e.position.getDistanceFrom (pressAt) > 6.0f)  // it is a drag: pick the cable up by its input end
-        {
-            dragFrom = selected == pendingInput && indexOf (selectedFrom, selected) >= 0 ? selectedFrom : graph.cableInto (pendingInput);    // the selected one, if it ends here
-            dragDepth = graph[indexOf (dragFrom, pendingInput)].depth;
-            graph.disconnect (dragFrom, pendingInput);
-            pendingInput = -1;
-            select (-1, -1);
-            changed();
-        }
+        gestures.drag (graph, e.position.x, e.position.y, e.mods.isShiftDown(), selectedFrom, selected);
         dragAt = e.position;
         hover = socketAt (e.position);
         repaint();
     }
-    void mouseUp (const juce::MouseEvent& e) override
+    void mouseUp (const juce::MouseEvent& e) override { apply (gestures.up (graph, hit (e.position), e.mods.isShiftDown(), selectedFrom, selected)); }
+    void mouseDoubleClick (const juce::MouseEvent& e) override { apply (gestures.doubleClick (graph, hit (e.position))); }
+    bool keyPressed (const juce::KeyPress& k) override      // Escape during a press or a drag cancels it; otherwise the key is not ours
     {
-        if (pendingInput >= 0) { const int input = pendingInput; pendingInput = -1; return select (input); }
-        if (dragFrom < 0) return;
-        if (const int to = socketAt (e.position); to >= 0 && to != dragFrom)
-        {
-            auto error = graph.check (dragFrom, to);
-            const bool sum = e.mods.isShiftDown() && ports[to].type == PortType::Audio;
-            if (! sum && to >= kFirstInput && graph.cableInto (to) >= 0)     // the input is taken: the new cable replaces what is in it
-            {
-                Graph trial = graph;
-                for (int from; (from = trial.cableInto (to)) >= 0;) trial.disconnect (from, to);
-                if ((error = trial.check (dragFrom, to)) == ConnectError::None) graph = trial;
-            }
-            if (error == ConnectError::None) { graph.connect (dragFrom, to, dragDepth); changed(); }
-            if (onMessage) onMessage (error == ConnectError::None ? juce::String (ports[dragFrom].id) + " -> " + ports[to].id : juce::String ("Not patched: ") + describe (error));
-            const int from = std::exchange (dragFrom, -1);
-            hover = -1;
-            return error == ConnectError::None ? select (from, to) : select (-1, -1);    // a new cable is selected, ready for DEPTH
-        }
-        dragFrom = hover = -1;
-        if (selected >= 0 && indexOf (selectedFrom, selected) < 0) select (-1, -1);
+        if (k != juce::KeyPress::escapeKey || gestures.cancel().what != PatchOutcome::cancelled) return false;
+        hover = -1;
         repaint();
+        return true;
     }
 
 private:
-    void changed() { if (onChange) onChange(); }
-    int dragFrom = -1, hover = -1, pendingInput = -1;
-    float dragDepth = 1.0f;
-    juce::Point<float> dragAt, pressAt;
+    void apply (const PatchOutcome& o)
+    {
+        hover = -1;
+        if (o.changed() && onChange) onChange();
+        if (onMessage && (o.changed() || o.what == PatchOutcome::refused))
+            onMessage (o.what == PatchOutcome::refused ? juce::String ("Not patched: ") + describe (o.error)
+                                                       : (o.what == PatchOutcome::removed ? "Removed: " : "") + juce::String (ports[o.from].id) + " -> " + ports[o.to].id);
+        if (o.what == PatchOutcome::selected || o.what == PatchOutcome::connected || o.what == PatchOutcome::moved) select (o.from, o.to);      // a new cable is selected, ready for DEPTH
+        else if (o.what == PatchOutcome::deselected || (selected >= 0 && indexOf (selectedFrom, selected) < 0)) select (-1, -1);
+        repaint();
+    }
+    PatchGestures gestures;
+    int hover = -1;
+    juce::Point<float> dragAt;
 };
 
 static_assert (PatchBay::everySocketOnce(), "every socket once, in its row");
