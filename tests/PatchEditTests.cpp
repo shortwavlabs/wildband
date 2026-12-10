@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Stephane P. Pericat
 //
-// The patch field's gestures (docs/p2/ROUTING.md, section 16.12, A59), registered before the code: PG-01 to PG-10 (PG-11 is the window checks').
+// The patch field's gestures (docs/p2/ROUTING.md, sections 16.12 and 16.13, A59 and A60), registered before the code: PG-01 to PG-10
+// and PG-12 (PG-11 is the window checks'). G2 (the owner, 2026-12-09): a plain drag from an occupied output is a new cable; a
+// cable's output end is carried only once the cable is clicked.
 // ctest: wildband_patch_edit_tests. No window: src/PatchEdit.h is the gestures, the patch field (src/InstrumentUI.h)
 // only says what is under the pointer and draws.
 #include "../src/PatchEdit.h"
@@ -39,6 +41,14 @@ static Graph bay()
 }
 
 struct Sel { int from = -1, to = -1; };
+static int indexIn (const Graph& g, int from, int to) { for (int i = 0; i < g.size(); ++i) if (g[i].from == from && g[i].to == to) return i; return -1; }
+/** The field's selection after an outcome, as PatchBay::apply keeps it: a cable clicked, made or moved is selected (a new
+    cable is, for DEPTH); the selection goes with its cable */
+static void follow (Sel& s, const Graph& g, const PatchOutcome& o)
+{
+    if (o.what == PatchOutcome::selected || o.what == PatchOutcome::connected || o.what == PatchOutcome::moved) s = { o.from, o.to };
+    else if (o.what == PatchOutcome::deselected || indexIn (g, s.from, s.to) < 0) s = {};
+}
 
 /** A press on `a`, a drag, a release on `b` (-1: empty space). The graph must not change before the release. */
 static PatchOutcome gesture (Graph& g, PatchGestures& p, int a, int b, bool shiftStart = false, bool shiftDrop = false, Sel sel = {})
@@ -60,6 +70,12 @@ static PatchOutcome click (Graph& g, PatchGestures& p, PatchHit hit, Sel sel = {
     const auto u = p.up (g, hit, false, sel.from, sel.to);
     rebuilt = rebuilt && g == before;
     return u.what != What::nothing ? u : o;
+}
+/** A click on the cable `from` -> `to`: the hand selects it */
+static Sel pick (Graph& g, PatchGestures& p, int from, int to)
+{
+    const auto o = click (g, p, { -1, indexIn (g, from, to) });
+    return o.what == What::selected ? Sel { o.from, o.to } : Sel {};
 }
 
 static void pg01()      // a new cable, from either end
@@ -86,17 +102,27 @@ static void pg02()      // an existing cable, moved from either end
     auto o = gesture (g, kMixerIn1, kMixerIn3);
     check (o.what == What::moved && o.from == kRingsAudioOut && o.to == kMixerIn3 && has (g, kRingsAudioOut, kMixerIn3) && ! has (g, kRingsAudioOut, kMixerIn1) && g.size() == 4,
            "PG-02 a drag from an occupied input picks its cable up by that end: dropped on another input, it is moved");
-    o = gesture (g, kRadioAudioOut, kLocalAudioOut);
+    PatchGestures p;
+    Sel s = pick (g, p, kRadioAudioOut, kRingsAudioIn);
+    o = gesture (g, p, kRadioAudioOut, kLocalAudioOut, false, false, s);
     check (o.what == What::moved && o.from == kLocalAudioOut && o.to == kRingsAudioIn && has (g, kLocalAudioOut, kRingsAudioIn) && ! has (g, kRadioAudioOut, kRingsAudioIn) && g.size() == 4,
-           "PG-02 a drag from an occupied output picks its cable up by that end: dropped on another output, it is moved");
+           "PG-02 a cable clicked, then dragged from its output, is picked up by that end: dropped on another output, it is moved (G2)");
+    follow (s, g, o);
+    o = gesture (g, p, kLocalAudioOut, kLoopAudioOut, false, false, s);
+    check (o.what == What::moved && has (g, kLoopAudioOut, kRingsAudioIn) && ! has (g, kLocalAudioOut, kRingsAudioIn) && g.size() == 4,
+           "PG-02 the cable moved stays the one clicked: its output end is carried again from where it now is");
     o = gesture (g, kResPitchIn, kResDriftIn);
     const bool inEnd = o.what == What::moved && depthOf (g, kRadioLevelOut, kResDriftIn) == -0.4f && ! has (g, kRadioLevelOut, kResPitchIn);
-    o = gesture (g, kRadioLevelOut, kRadioActivityOut);
+    PatchGestures q;
+    s = pick (g, q, kRadioLevelOut, kResDriftIn);
+    o = gesture (g, q, kRadioLevelOut, kRadioActivityOut, false, false, s);
     check (inEnd && o.what == What::moved && depthOf (g, kRadioActivityOut, kResDriftIn) == -0.4f && ! has (g, kRadioLevelOut, kResDriftIn) && g.size() == 4,
-           "PG-02 a control cable moved by its input, then by its output, keeps its depth (-40 %)");
+           "PG-02 a control cable moved by its input, then (clicked) by its output, keeps its depth (-40 %)");
+    follow (s, g, o);
     const Graph before = g;
-    check (gesture (g, kResDriftIn, kResDriftIn).what == What::nothing && gesture (g, kRadioActivityOut, kRadioActivityOut).what == What::nothing && g == before,
-           "PG-02 a cable picked up and put back on its own socket: nothing, not an edit");
+    check (gesture (g, kResDriftIn, kResDriftIn).what == What::nothing && q.armed (s.from, s.to) == kRadioActivityOut
+               && gesture (g, q, kRadioActivityOut, kRadioActivityOut, false, false, s).what == What::nothing && g == before,
+           "PG-02 a cable picked up and put back on its own socket, by either end: nothing, not an edit");
 }
 
 static void pg03()      // pulled out from either end
@@ -104,9 +130,13 @@ static void pg03()      // pulled out from either end
     Graph g = bay();
     auto o = gesture (g, kMixerIn1, -1);
     check (o.what == What::removed && o.from == kRingsAudioOut && o.to == kMixerIn1 && ! has (g, kRingsAudioOut, kMixerIn1) && g.size() == 3, "PG-03 a cable dragged off its input into space is removed, and only it");
-    o = gesture (g, kRadioAudioOut, -1);
-    check (o.what == What::removed && o.from == kRadioAudioOut && o.to == kRingsAudioIn && g.size() == 2 && has (g, kMixerMixOut, kMasterAudioIn) && has (g, kRadioLevelOut, kResPitchIn),
-           "PG-03 a cable dragged off its output into space is removed, and only it");
+    const Graph three = g;
+    const bool fresh = gesture (g, kRadioAudioOut, -1).what == What::nothing && gesture (g, kRadioAudioOut, -1, false, false, { kRadioAudioOut, kRingsAudioIn }).what == What::nothing && g == three;
+    PatchGestures p;
+    const Sel s = pick (g, p, kRadioAudioOut, kRingsAudioIn);
+    o = gesture (g, p, kRadioAudioOut, -1, false, false, s);
+    check (fresh && o.what == What::removed && o.from == kRadioAudioOut && o.to == kRingsAudioIn && g.size() == 2 && has (g, kMixerMixOut, kMasterAudioIn) && has (g, kRadioLevelOut, kResPitchIn),
+           "PG-03 a cable clicked, then dragged off its output into space, is removed, and only it; not clicked, that drag is a new cable dropped in space: nothing (G2)");
 }
 
 static void pg04()      // Shift: additional cables
@@ -143,22 +173,25 @@ static void pg04()      // Shift: additional cables
 static void pg05()      // Escape
 {
     bool ok = true;
-    for (const int from : { kLocalAudioOut, kMixerIn2, kMixerIn1, kRadioAudioOut })      // a new cable from each end, a move by each end
+    for (const int from : { kLocalAudioOut, kMixerIn2, kMixerIn1, kRadioAudioOut })      // a new cable from each end, a move by each end (the output's cable clicked first, G2)
     {
         Graph g = bay();
         const Graph before = g;
         PatchGestures p;
+        const Sel s = from == kRadioAudioOut ? pick (g, p, kRadioAudioOut, kRingsAudioIn) : Sel {};
         p.down (g, { from, -1 }, 10.0f, 10.0f);
         const bool pending = p.cancel().what == What::cancelled && ! p.carrying();
-        const bool nothingAfter = p.up (g, { kMixerIn3, -1 }, false, -1, -1).what == What::nothing && g == before;
+        const bool nothingAfter = p.up (g, { kMixerIn3, -1 }, false, s.from, s.to).what == What::nothing && g == before;
         p.down (g, { from, -1 }, 10.0f, 10.0f);
-        const bool carried = p.drag (g, 60.0f, 60.0f, false, -1, -1) && p.carrying();
+        const bool carried = p.drag (g, 60.0f, 60.0f, false, s.from, s.to) && p.carrying();
+        const bool moving = p.lifted (g[0]) || p.lifted (g[1]);
         const auto c = p.cancel();
-        ok = ok && pending && nothingAfter && carried && c.what == What::cancelled && ! p.carrying() && g == before
-                && p.up (g, { kMixerIn3, -1 }, false, -1, -1).what == What::nothing && p.up (g, { -1, -1 }, false, -1, -1).what == What::nothing && g == before;
+        ok = ok && pending && nothingAfter && carried && moving == (from == kMixerIn1 || from == kRadioAudioOut) && c.what == What::cancelled && ! p.carrying() && g == before
+                && p.up (g, { kMixerIn3, -1 }, false, s.from, s.to).what == What::nothing && p.up (g, { -1, -1 }, false, s.from, s.to).what == What::nothing && g == before
+                && p.armed (s.from, s.to) == (from == kRadioAudioOut ? kRadioAudioOut : -1);
     }
     PatchGestures idle;
-    check (ok && idle.cancel().what == What::nothing, "PG-05 Escape during a press or a drag cancels it: the patch is as it was, the release that follows does nothing; with no gesture it is nothing");
+    check (ok && idle.cancel().what == What::nothing, "PG-05 Escape during a press or a drag cancels it: the patch is as it was, the release that follows does nothing, and a clicked cable stays clicked; with no gesture it is nothing");
 }
 
 static void pg06()      // double-click
@@ -189,16 +222,27 @@ static void pg07()      // selection, with several cables at a port
     for (int& to : order) { o = click (g, p, { kRadioAudioOut, -1 }, s); s = { o.from, o.to }; to = o.what == What::selected && o.from == kRadioAudioOut ? o.to : -1; }
     check (single && order[0] == kMixerIn3 && order[1] == kMixerIn2 && order[2] == kRingsAudioIn && order[3] == kMixerIn3,
            "PG-07 a click on a socket selects the cable on top at it; again, the next one down, and around: with one cable, always it");
+    Graph in1 = bay();
+    in1.connect (kLocalAudioOut, kMixerIn1);
+    in1.connect (kRadioAudioOut, kMixerIn1);      // three into MIXER 1: RESONATOR's (the oldest), LOCAL's, RADIO's (on top)
+    Graph in2 = in1;
+    o = gesture (in1, kMixerIn1, -1, false, false, { kLocalAudioOut, kMixerIn1 });
+    const bool chosen = o.what == What::removed && o.from == kLocalAudioOut && in1.size() == in2.size() - 1;
+    o = gesture (in2, kMixerIn1, -1, false, false, { kMixerMixOut, kMasterAudioIn });
+    check (chosen && o.what == What::removed && o.from == kRadioAudioOut && o.to == kMixerIn1, "PG-07 a drag from an input with several cables picks up the selected one if it ends there; otherwise the one on top");
     Graph a = g, b = g;
-    o = gesture (a, kRadioAudioOut, -1, false, false, { kRadioAudioOut, kMixerIn2 });
-    const bool chosen = o.what == What::removed && o.to == kMixerIn2 && a.size() == g.size() - 1;
-    o = gesture (b, kRadioAudioOut, -1, false, false, { kMixerMixOut, kMasterAudioIn });
-    check (chosen && o.what == What::removed && o.to == kMixerIn3, "PG-07 a drag from a socket with several cables picks up the selected one if it ends there; otherwise the one on top");
+    PatchGestures q;
+    s = {};
+    for (int k = 0; k < 2; ++k) { o = click (g, q, { kRadioAudioOut, -1 }, s); s = { o.from, o.to }; }      // stepped to RADIO -> MIXER 2 by two clicks on the socket
+    o = gesture (a, q, kRadioAudioOut, -1, false, false, s);
+    const bool stepped = s.to == kMixerIn2 && o.what == What::removed && o.to == kMixerIn2 && a.size() == g.size() - 1;
+    o = gesture (b, kRadioAudioOut, -1, false, false, { kRadioAudioOut, kMixerIn2 });
+    check (stepped && o.what == What::nothing && b == g, "PG-07 a drag from an output with several cables carries the one a click selected there, and only once it is clicked; otherwise it is a new cable (G2)");
 }
 
 static void pg08()      // what Graph::check refuses stays refused, and nothing changes
 {
-    struct Case { int a, b; bool shiftStart, shiftDrop; ConnectError why; const char* what; };
+    struct Case { int a, b; bool shiftStart, shiftDrop; ConnectError why; const char* what; int clickFrom = -1, clickTo = -1; };      // the cable clicked first, if one is
     Graph base = bay();
     base.connect (kRingsAudioOut, kFilterAudioIn);
     base.connect (kLocalAudioOut, kMixerIn2);
@@ -208,7 +252,8 @@ static void pg08()      // what Graph::check refuses stays refused, and nothing 
         { kRadioActivityOut, kRoomLevelOut, false, false, ConnectError::OutputToOutput, "a new cable on a second output" },
         { kMixerIn3, kMixerIn4, false, false, ConnectError::InputToInput, "a new cable on a second input" },
         { kMixerIn1, kFilterAudioOut, false, false, ConnectError::OutputToOutput, "a cable's input end on an output" },
-        { kRadioAudioOut, kMixerIn3, false, false, ConnectError::InputToInput, "a cable's output end on an input" },
+        { kRadioAudioOut, kMixerIn3, false, false, ConnectError::InputToInput, "a clicked cable's output end on an input", kRadioAudioOut, kRingsAudioIn },
+        { kRadioAudioOut, kLocalAudioOut, false, false, ConnectError::OutputToOutput, "a new cable from an occupied output on a second output" },
         { kRingsAudioOut, kRingsAudioIn, true, true, ConnectError::SelfConnection, "a module into itself" },
         { kFilterAudioOut, kRingsAudioIn, false, true, ConnectError::Cycle, "a new cable that would close a loop" },
         { kMixerIn2, kLocalAudioOut, true, false, ConnectError::Duplicate, "a second cable between the same two sockets" },
@@ -218,7 +263,9 @@ static void pg08()      // what Graph::check refuses stays refused, and nothing 
     for (const auto& c : cases)
     {
         Graph g = base;
-        const auto o = gesture (g, c.a, c.b, c.shiftStart, c.shiftDrop);
+        PatchGestures p;
+        const Sel s = c.clickFrom >= 0 ? pick (g, p, c.clickFrom, c.clickTo) : Sel {};
+        const auto o = gesture (g, p, c.a, c.b, c.shiftStart, c.shiftDrop, s);
         const bool good = o.what == What::refused && o.error == c.why && g == base;
         if (! good) failed += std::string (" [") + c.what + ": " + describe (o.error) + "]";
         ok = ok && good;
@@ -234,7 +281,9 @@ static void pg08()      // what Graph::check refuses stays refused, and nothing 
     check (loop && o.what == What::connected && has (g, kFilterAudioOut, kLoopAudioIn) && has (g, kLoopAudioOut, kRingsAudioIn), "PG-08 a move that would close a loop is refused; through LOOP's input the loop is allowed, as by Graph::check (RD8)");
     Graph f = bay();
     for (const int from : { kLocalAudioOut, kRadioAudioOut, kLoopAudioOut }) f.connect (from, kMixerIn1);      // MIXER 1 is full
-    o = gesture (f, kLocalAudioOut, kFilterAudioOut);
+    PatchGestures p;
+    const Sel s = pick (f, p, kLocalAudioOut, kMixerIn1);
+    o = gesture (f, p, kLocalAudioOut, kFilterAudioOut, false, false, s);
     check (o.what == What::moved && has (f, kFilterAudioOut, kMixerIn1) && f.cablesInto (kMixerIn1) == kMaxFanIn, "PG-08 a move is judged on the patch without the cable moved: a full input's cable can change its output");
 }
 
@@ -243,24 +292,72 @@ static void pg09()      // what the field shows during a drag is what a release 
     const Graph base = bay();
     int differ = 0, compared = 0;
     for (const int from : { kLocalAudioOut, kMixerIn3, kMixerIn1, kRadioAudioOut, kResPitchIn, kRadioLevelOut })
-        for (const bool shiftStart : { false, true })
-            for (const bool shiftDrop : { false, true })
-                for (int s = 0; s < kNumPorts; ++s)
-                {
-                    Graph g = base;
-                    PatchGestures p;
-                    p.down (g, { from, -1 }, 0.0f, 0.0f);
-                    if (! p.drag (g, 50.0f, 50.0f, shiftStart, -1, -1)) { ++differ; continue; }
-                    const auto offered = p.offer (g, s, shiftDrop);
-                    const bool faint = p.lifted (base[1]) || p.lifted (base[0]) || p.lifted (base[3]);
-                    const auto o = p.up (g, { s, -1 }, shiftDrop, -1, -1);
-                    const bool same = o.what == What::refused ? offered == o.error : offered == ConnectError::None;
-                    const bool move = ! shiftStart && (from == kMixerIn1 || from == kRadioAudioOut || from == kResPitchIn || from == kRadioLevelOut);
-                    differ += ! same || faint != move;
-                    ++compared;
-                }
+        for (const bool clicked : { false, true })      // a click on the socket first: it selects the cable there, if there is one
+            for (const bool shiftStart : { false, true })
+                for (const bool shiftDrop : { false, true })
+                    for (int s = 0; s < kNumPorts; ++s)
+                    {
+                        Graph g = base;
+                        PatchGestures p;
+                        Sel sel;
+                        if (clicked) if (const auto c = click (g, p, { from, -1 }); c.what == What::selected) sel = { c.from, c.to };
+                        p.down (g, { from, -1 }, 0.0f, 0.0f);
+                        if (! p.drag (g, 50.0f, 50.0f, shiftStart, sel.from, sel.to)) { ++differ; continue; }
+                        const auto offered = p.offer (g, s, shiftDrop);
+                        const bool faint = p.lifted (base[1]) || p.lifted (base[0]) || p.lifted (base[3]);
+                        const auto o = p.up (g, { s, -1 }, shiftDrop, sel.from, sel.to);
+                        const bool same = o.what == What::refused ? offered == o.error : offered == ConnectError::None;
+                        const bool input = from == kMixerIn1 || from == kResPitchIn, output = from == kRadioAudioOut || from == kRadioLevelOut;      // the four with a cable
+                        differ += ! same || faint != (! shiftStart && (input || (output && clicked)));
+                        ++compared;
+                    }
     PatchGestures idle;
-    check (differ == 0 && compared == 6 * 4 * kNumPorts && idle.anchor() < 0 && ! idle.lifted (base[0]), "PG-09 for every socket, what a drag offers is what its release does (" + std::to_string (compared) + " releases); the cable carried is marked, and only while carried");
+    check (differ == 0 && compared == 6 * 8 * kNumPorts && idle.anchor() < 0 && ! idle.lifted (base[0]), "PG-09 for every socket, what a drag offers is what its release does (" + std::to_string (compared) + " releases); the cable carried is marked, and only while carried: an input's always, an output's once clicked (G2)");
+}
+
+static void pg12()      // G2 (the owner, 2026-12-09): a plain drag from an occupied output is a new cable; its cable's end is carried only once the cable is clicked
+{
+    Graph g = bay();
+    PatchGestures p;
+    Sel s;
+    auto o = gesture (g, p, kRadioAudioOut, kMixerIn2, false, false, s);      // RADIO has a cable already, to RESONATOR
+    const bool second = o.what == What::connected && has (g, kRadioAudioOut, kMixerIn2) && has (g, kRadioAudioOut, kRingsAudioIn) && g.size() == 5;
+    follow (s, g, o);                                                          // the field selects the cable just made, for DEPTH
+    const bool selected = s.from == kRadioAudioOut && s.to == kMixerIn2;
+    o = gesture (g, p, kRadioAudioOut, kMixerIn3, false, false, s);
+    check (second && selected && o.what == What::connected && has (g, kRadioAudioOut, kMixerIn3) && has (g, kRadioAudioOut, kMixerIn2) && has (g, kRadioAudioOut, kRingsAudioIn) && g.size() == 6,
+           "PG-12 a plain drag from an occupied output makes a second cable, and the next a third: the cable just made is selected, not clicked, and is not carried");
+    follow (s, g, o);
+    const Graph six = g;
+    o = gesture (g, p, kRadioAudioOut, -1, false, false, s);
+    const auto onOutput = gesture (g, p, kRadioAudioOut, kLocalAudioOut, false, false, s);
+    check (o.what == What::nothing && onOutput.what == What::refused && onOutput.error == ConnectError::OutputToOutput && g == six && p.armed (s.from, s.to) < 0,
+           "PG-12 the same drag released in empty space removes nothing; on another output it is refused, as a new cable is, and nothing moves");
+    s = pick (g, p, kRadioAudioOut, kMixerIn2);
+    const bool armed = p.armed (s.from, s.to) == kRadioAudioOut;
+    o = gesture (g, p, kRadioAudioOut, kMixerIn4, false, false, s);
+    const bool stays = o.what == What::refused && o.error == ConnectError::InputToInput && g == six;
+    o = gesture (g, p, kRadioAudioOut, kMixerIn4, true, false, s);
+    check (armed && stays && o.what == What::connected && has (g, kRadioAudioOut, kMixerIn4) && has (g, kRadioAudioOut, kMixerIn2) && g.size() == 7,
+           "PG-12 once clicked, the cable is carried from its output: an input refuses that end, and it stays where it was; with Shift the drag is a new cable all the same");
+    follow (s, g, o);
+    const bool newIsNot = s.to == kMixerIn4 && p.armed (s.from, s.to) < 0;
+    s = pick (g, p, kRadioAudioOut, kMixerIn2);
+    o = gesture (g, p, kRadioAudioOut, kLocalAudioOut, false, false, s);
+    const bool moved = o.what == What::moved && has (g, kLocalAudioOut, kMixerIn2) && ! has (g, kRadioAudioOut, kMixerIn2);
+    follow (s, g, o);
+    const bool still = p.armed (s.from, s.to) == kLocalAudioOut;
+    const bool ended = click (g, p, { -1, -1 }).what == What::deselected && p.armed (kLocalAudioOut, kMixerIn2) < 0;
+    o = gesture (g, p, kLocalAudioOut, -1, false, false, { kLocalAudioOut, kMixerIn2 });      // selected again without a click, as a cable just made is
+    check (newIsNot && moved && still && ended && o.what == What::nothing && has (g, kLocalAudioOut, kMixerIn2),
+           "PG-12 a cable just made is never the one clicked; a clicked cable stays clicked through its own move; a click on empty space ends it");
+    Graph h = bay();
+    PatchGestures q;
+    s = pick (h, q, kRadioAudioOut, kRingsAudioIn);
+    o = q.doubleClick (h, { -1, indexIn (h, kRadioAudioOut, kRingsAudioIn) });
+    h.connect (kRadioAudioOut, kRingsAudioIn);                                                 // made again, and selected as a new cable is
+    check (o.what == What::removed && q.armed (kRadioAudioOut, kRingsAudioIn) < 0 && gesture (h, q, kRadioAudioOut, -1, false, false, { kRadioAudioOut, kRingsAudioIn }).what == What::nothing && has (h, kRadioAudioOut, kRingsAudioIn),
+           "PG-12 a clicked cable that is removed is forgotten: the same cable made again is not carried by its output until it is clicked");
 }
 
 int main()
@@ -275,6 +372,7 @@ int main()
     pg07();
     pg08();
     pg09();
+    pg12();
     check (rebuilt, "PG-10 no gesture changed the patch before its release; each left a patch that builds cable by cable in another order (A1), and changed it only when it said so");
     std::printf ("%d checks, %d failed\n", checks, failures);
     return failures != 0;

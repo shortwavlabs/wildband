@@ -125,7 +125,7 @@ int main (int argc, char** argv)
     mouse.click (inMain (cablePoint (to))); check (m->patch.selected == to && juce::roundToInt (m->depth.getValue()) == -40, "back to the first: its value is kept (" + juce::String (m->depth.getValue()) + " %)");
     mouse.click (inMain (m->patch.socket (kResDriftIn))); check (m->patch.selected == kResDriftIn, "clicking an occupied input socket selects its cable");
     mouse.click (inMain (cablePoint (kResAudioIn))); note ("selecting the audio cable: strip " + juce::String (m->depth.isVisible() ? "visible" : "hidden") + ", hint \"" + m->hint.getText() + "\"");
-    std::printf ("4b. cables from either end, in the window (docs/p2/ROUTING.md, section 16.12, PG-11)\n");
+    std::printf ("4b. cables from either end, in the window (docs/p2/ROUTING.md, sections 16.12 and 16.13, PG-11)\n");
     {
         reset();
         auto& g = m->patch.graph;
@@ -147,8 +147,14 @@ int main (int argc, char** argv)
             const juce::String names = juce::String (ports[out].id) + ", " + ports[out2].id + " and " + ports[in].id;
             mouse.stroke (at (in), at (out)); pump (30);
             check (g.contains (out, in) && g.size() == before.size() + 1 && m->patch.selected == in && m->patch.selectedFrom == out, "a drag from a free input to an output makes the cable, and selects it (" + names + ")");
+            const Graph made = g;
             mouse.stroke (at (out), at (out2)); pump (30);
-            check (g.contains (out2, in) && ! g.contains (out, in) && g.size() == before.size() + 1 && m->patch.selectedFrom == out2, "a drag from the cable's output moves that end to another output");
+            const bool fresh = g == made;      // G2 (section 16.13): selected because it was just made, not clicked: the drag is a new cable, and an output refuses it
+            mouse.click (at (out)); pump (30);
+            const bool clicked = m->patch.selected == in && m->patch.selectedFrom == out && m->patch.gestures.armed (out, in) == out;
+            mouse.stroke (at (out), at (out2)); pump (30);
+            check (fresh && clicked && g.contains (out2, in) && ! g.contains (out, in) && g.size() == before.size() + 1 && m->patch.selectedFrom == out2,
+                   "a drag from the new cable's output to another output changes nothing until the cable is clicked (G2); clicked, that drag moves its output end there");
             const Graph held = g;
             mouse.down (at (in));
             for (int i = 1; i <= 8; ++i) mouse.drag (at (in) + (space - at (in)) * ((float) i / 8.0f));
@@ -159,7 +165,7 @@ int main (int argc, char** argv)
             check (carried && g == held, juce::String ("Escape while the cable's input end is carried: the patch is not changed during the drag, and the release in empty space removes nothing (the key ")
                                              + (byWindow ? "through the window)" : "given to the field directly: the window did not have the keyboard)"));
             mouse.stroke (at (out2), space); pump (30);
-            check (g == before && m->patch.selected < 0, "a drag of its output end into empty space pulls the cable out: the patch is WILDBAND's again, cable for cable");
+            check (g == before && m->patch.selected < 0, "a drag of its output end into empty space pulls the cable out (it stays the one clicked through its move): the patch is WILDBAND's again, cable for cable");
         }
     }
     std::printf ("5. at other window sizes\n");

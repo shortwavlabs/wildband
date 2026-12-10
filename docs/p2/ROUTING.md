@@ -283,6 +283,8 @@ No paid service and nothing installed. **Stopping points:**
 | A56 | A31, A52 (the `off\|` fingerprint), A54, A55, §16.2, §16.3; RT-02, RT-03, RT-08, Q5, D2, D4, D7, A47 (the owner's decisions after A55, 2026-12-08; registered before any assertion changes) | **§16.9.** Step 2d: the `off\|` gap accepted as a documented limitation; Q5's staging kept, with no migrated LEVEL and compensated versions as new fixtures; A31's four lines revised narrowly to the Q5 output contract (R3, the owner's); the disposition matrix of A54's 62 lines; RT-02's, RT-03's and RT-08's setups restated in explicit terms; UI-12, the development controls; D7's causes and the listening pack; D2, D4, and A47's re-registration plan. **Results ([DISPOSITIONS.md](DISPOSITIONS.md)):** 44 of the 62 lines red, as at A56, each dispositioned; 18 pass. **One actual regression found, RT-24f, fixed test-first** (`56f2197`, `4a538da`); its remainder, a processor heard again ringing from rest, is proposed for R3. D7's 21 changes in sound: Q5 (12; A31's trim put back on the test's side brings all 12 to rounding level), RD10's transition (3), KORUPT's state after it (3), and rt01-10 (3), whose cause is not identified: unresolved. The compensated DP-3 and DP-8 are rounding-level; DP-4 and DP-7 are not compensable downstream. The fix changes none of D7's 90 renders. **Corrections:** rt01-6 is not louder after the swap back; it is anti-correlated at the same level. rt01-10 was put under RD10's transition (`4fd7a5a`), then under a state that follows it (`b5757bb`); neither held. A controlled discriminator (`809226e`) excludes RINGS's restart from rest, and nothing measured here identifies the cause (DISPOSITIONS.md section 3). |
 | A57 | RT-24b, RT-24f, RT-38, RP-05, RT-01, RD12, D4, A47 H1 to H7, KI-01, RQ-01, LI-01 (the owner's decisions after step 2d, 2026-12-08; registered before any assertion changes) | **§16.10.** RT-24f restated: RT-08's bounds where no processor becomes active again; where one does, the equivalent cold start at 8 input phases, with the envelope, master protection and an input guard kept, and two negative controls. LOOP's start evaluated by the same rule. RT-24b's clause as "MIX OUT, heard elsewhere, unchanged". RT-38 by the main response's arrival, pre-ringing reported apart, with an excess-delay control. RP-05's transitions restored with an oracle of its own and a misalignment control. RT-01's six rounding-level rows re-baselined last, in a table of their own. D4 kept. The historical engines measured in one temporary worktree, timeboxed. RD12's limit investigated in the probe's builds only. A47's H1 to H6 re-registered. *Results (§16.10): RT-24b, RT-24f and RT-38 pass restated; LOOP's start a regression, fixed; RP-05 passes at four rates, red at 88.2 kHz (unresolved); the historical engines measured (rounding-level but RD12's clamp; rt01-10's cause found); RD12: 12 proposed, production at ±4; RT-01's six rows re-baselined; A47's harness on development rows, held-out entry waiting on the owner.* |
 | A58 | RD12, RQ-01, KI-01, LI-01, RT-01 rows 5, 6 and 10, RP-05, A47 item 15 (the owner's R3 decisions after A57, 2026-12-08) | **§16.11.** RD12 at 12 for audio cable reads (`123f6e6`); CV and trigger cables, non-finite samples, the engine's inputs and every protection as before. RQ-01's 3, KI-01's 19 and LI-01's 38 configurations re-baselined where each render at 12 is byte-identical to one A57 measured rounding-level, the historical tables kept; LI-01's PANIC and tail renders not (never measured). RT-01 rows 5, 6 and 10 wait on the owner's audition; RP-05 at 88.2 kHz unresolved; A47 item 15 deferred. *Results (§16.11): RD12 at 12 GREEN test-first; the full suite 13 of 16, 19 lines red and none new (RP-05 at 88.2 kHz, RT-01 rows 5, 6 and 10, LI-01's 15 PANIC and tail lines); RQ-01 and KI-01 green; the fourth candidate, `auditions/p2-routing-4`, sealed for audition, not qualification.* |
+| A59 | The owner's audition of `p2-routing-4` (2026-12-09): RT-01 rows 5, 6 and 10, RP-05, LI-01, UI-12; MIX, VOICE, REFERENCE (RT-43, RT-44); LOOP's OVERDUB (LD12 to LD16); KORUPT's output levels (Q5); the patch field's gestures (PG-01 to PG-11) | **§16.12.** The owner's dispositions recorded as audition dispositions, not as numerical equivalence. MIX a UX clarification, REFERENCE as expected, VOICE documented ([VOICE.md](VOICE.md)). OVERDUB built test-first ([LOOP.md](../p1/LOOP.md) §11). Cables made, moved and pulled out from either end (G1). KORUPT's levels measured, nothing changed. Undo, randomization and presets registered ([EDITING-AND-PRESETS.md](EDITING-AND-PRESETS.md)). 19 FAIL lines, each with A58's text. *(This row was added with A60: A59 was recorded in §16.12 without one.)* |
+| A60 | A59, §16.12; PG-01 to PG-12, UI-11e, UI-02, RT-01 rows 5, 6 and 10, Q5, LD12 to LD16, VOICE, UI-12 (the owner's dispositions after A59, 2026-12-09; G2's tests before its code, RT-01's restatement registered before its assertion) | **§16.13.** G2: a plain drag from an occupied output is a new cable, and a cable's output end is carried only once the cable is clicked. K1 provisionally: nothing changed. LD12 to LD15 approved as built; OVERDUB registered as a future MIDI-mappable control. VOICE's DSP kept; VOICE, BLEND and STATIC's place registered as production UI decisions, nothing redesigned. **RT-01 rows 5 and 6 restated (R3)** to the engine auditioned in `p2-routing-4`, the oracle kept and still reported; not sample equivalence. Row 10, RP-05, LI-01's PANIC and tail comparisons, RT-13 and A47 stay open. The fifth candidate, `auditions/p2-routing-5`. |
 
 ## 12. The routing's semantics after the owner's audition of `4c68d34` (2026-12-07; registered before the code, A42)
 
@@ -1373,6 +1375,8 @@ DISPOSITIONS.md §5's table is the re-registration, with these changes:
 
 ### 16.12 The owner's audition of `p2-routing-4`, and what followed (2026-12-09, A59)
 
+**Decided since:** the questions of "For the owner" below were answered on 2026-12-09. The answers, and what was built for them, are §16.13 (A60). This section is kept as it was written.
+
 **The verdict, in the owner's words:** "The verdict is conditional acceptance of the routing architecture, not acceptance of P2 as complete." "Record these as owner audition dispositions. Do not treat subjective acceptance as proof of numerical equivalence or full qualification."
 
 **The candidate:** `auditions/p2-routing-4`, sealed from `12a10f6`; the standalone, by hand. It is unchanged: its 139 files verify against its own `SHA256SUMS`, checked again on 2026-12-09 after every build and run of this work. Four `.DS_Store` files in its folders are dated 2026-12-09 17:38, before this work began; they are Finder's, and the seal does not count them.
@@ -1533,3 +1537,133 @@ Undo and redo, randomization and production preset management are registered in 
 6. **RT-01 row 10 and the development controls:** what was wrong, in the owner's words, so that it can be registered before anything is changed.
 7. **A new sealed candidate** for the next audition: not made. It needs the owner's approval.
 8. **One hands-off window** for DepthCheck's last section (`sh tools/run_window_checks.sh`), before or with the next candidate.
+
+### 16.13 The owner's dispositions after A59, and the fifth candidate (2026-12-09, A60)
+
+**The owner's words:** "A59 is provisionally accepted. Complete the following bounded changes and prepare the next musical audition candidate." "This remains an audition candidate, not qualification." "No unapproved re-baselines." "No installation, merge or release."
+
+#### The decisions
+
+| # | The owner, 2026-12-09 | Here |
+|---|---|---|
+| 1 | "Patching: adopt G2. A plain drag from an occupied output creates a new cable. An existing cable remains movable or removable by either endpoint through explicit cable selection. Preserve input-side behavior, Shift, Escape, depth, refusal handling and transactional graph edits. Update the interaction tests accordingly." | Built, tests first: §1 |
+| 2 | "KORUPT: adopt K1 provisionally. Keep Q5 and the accepted RD12 behavior. Do not trim MIXED or add a nominal-level socket at this stage. Revisit gain staging during the final control-contract review." | Nothing changed: §2 |
+| 3 | "LOOP: approve LD12–LD15 as built". "For LD16, register OVERDUB as a future MIDI-mappable control." | Recorded, nothing built: §3 |
+| 4 | "VOICE: retain the existing DSP without modification. Independent dry and wet sources are an intentional creative feature. The preferred production UI terminology is VOICE for the section and BLEND for the crossfader. STATIC belongs in RADIO. Register these as production UI decisions, without implementing the visual redesign now." | Registered; no label, ID or layout changed: §4 |
+| 5 | "RT-01 rows 5 and 6: approve an R3 restatement accommodating the intentional routing transitions accepted by ear. Preserve the original numerical comparisons and digests. Do not represent the audition as proof of sample equivalence." | Restated: §5 |
+| 6 | "RT-01 row 10: remains unresolved pending another focused audition." | Open, red: §6 |
+| 7 | "Development controls: MIX and REFERENCE were clarified as user misunderstandings, not established DSP defects. Retest the remaining development controls individually during the next audition. Do not manufacture a more specific failure description than the owner supplied." | Nothing changed; a checklist row each: §6 |
+| | The design direction: "accepted as a provisional brief. Keep it separate from the current DSP implementation." "Do not begin production UI work, Blender asset production or final layout decisions." | Recorded with the brief, on its own branch. Nothing of it is in this one |
+
+#### 1. The patch field: G2 (PG-01 to PG-12)
+
+**The rule, as built** (`src/PatchEdit.h`). These rows replace the two "from a socket with cables" rows of §16.12's table; every other row there stands.
+
+| Gesture | Where | Result |
+|---|---|---|
+| Drag | From an **input** with cables | As before: the selected cable if it ends there, else the one on top, picked up by that end |
+| Shift-drag | From an input with cables | As before: a new cable beside them (an audio input sums four, RD7) |
+| Drag | From an **output** with cables | **A new cable beside them.** Shift is not needed, and changes nothing here |
+| Drag | From an output whose cable was **clicked** | That cable is picked up by its output end. On another output it is moved, with its depth. In empty space it is removed. On an input it is refused, and it stays where it was |
+| Shift-drag | From an output whose cable was clicked | A new cable all the same |
+| Click | A cable, or a socket with cables | Selects it, as before. That cable is now **the one clicked**, until another is clicked or empty space is |
+
+**"Explicit cable selection", as read here.** *Derived here, to be confirmed at the audition.*
+
+- The field selects a cable when it is made or moved, so that DEPTH is ready. If that selection let a drag carry the cable's output end, the second plain drag from one output would carry the first cable, and the input would refuse it: fan-out would fail at the second cable.
+- So only a selection made **by a click** lets a drag carry a cable's output end: a click on the cable, or on one of its sockets.
+- A cable just made is selected, but was not clicked. The next drag from its output is another cable.
+- A clicked cable stays the one clicked through its own moves, so it can be moved again or pulled out.
+- A new cable, another cable's move, the clicked cable's removal, or a click on empty space ends it.
+- **A white dot on an output socket** says that a drag from it will carry the clicked cable. It is development UI.
+
+**What changes for the hand:**
+
+- **Against §16.12's build**, which was never sealed: a plain drag from an occupied output adds a cable again. To carry a cable's output end, click the cable first.
+- **Against `p2-routing-4`:** §16.12's list, with its item 3 gone and its item 2 needing the click.
+
+**Kept, as the owner listed them:** the input side, Shift, Escape, depth, the refusals, and one edit on release (`Graph::check`, `editPatch`; PG-04, PG-05, PG-08, PG-10).
+
+| ID | What it asserts now | Result |
+|---|---|---|
+| PG-02, PG-03 | An output's cable is moved or pulled out once clicked, and stays the one clicked through its move. Not clicked, the same drag is a new cable: dropped in space, nothing | pass |
+| PG-05 | Escape, from each end; a clicked cable stays clicked | pass |
+| PG-07 | Which cable a drag carries. An input's: the selected one, else the one on top. An output's: the one clicked, and only it | pass |
+| PG-08 | The refusals, two of them new in their wording: a clicked cable's output end on an input; a new cable from an occupied output on a second output | pass |
+| PG-09 | For every socket, what a drag offers is what its release does, with and without a click first (2928 releases; 1464 before) | pass |
+| PG-12, new | Two and three cables from one output by plain drags, the cable just made selected and not carried. The same drag into space removes nothing. Clicked, the cable is carried, an input refuses it and it stays; Shift adds all the same. A new cable is never the one clicked; the click follows its cable's move; it ends with a click on space or the cable's removal | pass (5 lines) |
+| PG-11, in the windows | **The plug-in's editor** (`wildband_state_check`, through the field's own selection): after NEW, two plain drags from LOCAL OUT add two cables; the same drag into space removes nothing; once a cable is clicked, a drag from LOCAL OUT into space pulls that one out. **The standalone** (`wildband_depth_check` 4b): a drag from a new cable's output to another output changes nothing until the cable is clicked; clicked, it moves; after its move it is pulled out | pass |
+
+- **Tests first.** The revised lines and PG-12 were written before the code and run against §16.12's code, with a stub for the one new query: 11 of 32 failed. With G2: 32 of 32. PG-11's window lines were written after the code; the lines they replace asserted the opposite.
+- **Two of the three gestures revised at A59 go back:**
+  - UI-11e (`wildband_state_check`) drags its cable from LOCAL OUT again, as before A59;
+  - UI-02's cable (EditorCheck) is one plain drag from RADIO HITS to SHAPE again, and it now also asserts that STRIKE's cable is left alone;
+  - UI-08's PANIC line (EditorCheck) is unchanged: it carries a cable from an input, and nothing is unplugged during a drag.
+- **Read from the code, not measured:** between A59 and A60, UI-11f's "a loop, MIX OUT > RESONATOR IN" was refused as an output's end on an input, not as a loop, because MIX OUT has a cable in NEW. It is a new cable again, and the loop rule refuses it.
+- **Escape in a host** is still not verified (§16.12).
+
+#### 2. KORUPT: K1, provisionally
+
+Nothing is changed. Q5 stands, RD12 is as accepted, MIXED is not trimmed and no socket is added. MIXED into a mixer channel still wants a LEVEL of about 0.27 to sit with the voices (§16.12, §3). Gain staging returns at the final control-contract review; the [roadmap](../ROADMAP.md) carries it.
+
+#### 3. LOOP: LD12 to LD16
+
+| | The owner | State |
+|---|---|---|
+| LD12 | "OVERDUB OFF followed by CAPTURE replaces the entire recording." "OVERDUB ON retains additive recording." | Approved as built |
+| LD13 | "No new musical limiter, normalization or feedback coefficient." "Preserve finite-value protection, cable bounds, master protection and PANIC." | Approved as built. The four protections are unchanged |
+| LD14 | "Retain current recording-edge behavior pending audition." | As built, pending the audition |
+| LD15 | "Defer latency compensation." | Deferred |
+| LD16 | "register OVERDUB as a future MIDI-mappable control." | Registered ([PORTS-AND-PARAMETERS.md](../PORTS-AND-PARAMETERS.md), the roadmap). Not built: OVERDUB has no MIDI target today |
+
+[LOOP.md](../p1/LOOP.md) §11.5 carries the same.
+
+#### 4. VOICE, BLEND and STATIC: production UI decisions
+
+- **The DSP stays.** "Independent dry and wet sources are an intentional creative feature."
+- **Registered for the production UI:**
+  - **VOICE** is the section's name;
+  - **BLEND** is the crossfader's name (today's MIX knob and the processor it moves, VOICE: IN, WET → OUT);
+  - **STATIC** belongs in RADIO.
+- **Not done now:** no label, ID, socket name or layout is changed. The development UI still says MIX and VOICE, and STATIC is still among the panel's ten knobs.
+- **Left to the control-contract review** *(derived here)*: the production names of BLEND's sockets, and of VOICE WET and its controls. [VOICE.md](VOICE.md) §5 had proposed BLEND as the processor's name with VOICE gone; the owner keeps VOICE as the section.
+
+#### 5. RT-01 rows 5 and 6, restated (R3)
+
+**The rows:** "a swap to LOCAL and back", and the same with ROOM and KORUPT on. A57 classed both a change in sound against the oracle: an intentional architectural change, with no module's DSP differing. The owner passed both by ear in `p2-routing-4`.
+
+**The restatement.** Each row is now judged against the digest of **the engine the owner auditioned**:
+
+- printed by `p2-routing-4`'s own test program, `wildband_routing_tests --print-digests` (sha256 `eb6942c8…68fdc2`, as in its `SHA256SUMS`; the seal verified before and after the run);
+- the same from the tree this was written on: all 36 of RT-01's digests are equal between the two, so the engine's RT-01 renders have not changed since the candidate;
+- kept in a table of their own, `tests/RoutingOracleA60.inc`.
+
+| Rate | Row 5 | Row 6 |
+|---|---|---|
+| 44.1 kHz | `e27daf61c1f44fa7` | `bae1b560582af336` |
+| 48 kHz | `3b33f2a1b90a530b` | `7382f6c94a04d525` |
+| 96 kHz | `62c22acb7b2341ee` | `bb0d63011fd16d0d` |
+
+**Preserved:** the oracle, `tests/RoutingOracleDigests.inc`, byte for byte. The suite still reports both rows against it (0 of 3 rates), as it does A57's six. A51's samples and D7's measures of both rows stand ([A57-rt01.txt](evidence/A57-rt01.txt)).
+
+**What this is not.** It is not sample equivalence with the engine before the routing, and the audition proves none. The owner heard the transition by hand, as three edits at the device's rate; the test makes one plan change at three rates. The restated lines say that these renders are the engine's as auditioned, so that a later change to these transitions shows. They say nothing more.
+
+**Registered before the assertion changes.** Expected afterwards: 17 FAIL lines, each with A59's text: RP-05 at 88.2 kHz (1), RT-01 row 10 (1), LI-01's PANIC and tail comparisons (15). The control line is unchanged.
+
+#### 6. Row 10 and the development controls
+
+- **RT-01 row 10** is red and unresolved. It is not restated. It has a row of its own in the checklist.
+- **The development controls.** MIX and REFERENCE are clarified (§16.12, §1). Of the others, the record holds the owner's words of A59 and no more: "The development controls failed their audition." Each remaining control has a checklist row of its own: DISSOLVE A WET, DISSOLVE B WET, VOICE WET LEVEL, and FILTER's, DELAY's and REVERB's switches. Nothing is changed in them.
+
+#### 7. Still open
+
+| Item | State |
+|---|---|
+| RT-01 row 10 | Red. "remains unresolved pending another focused audition" |
+| RP-05 at 88.2 kHz | Red, unresolved; a checklist row |
+| LI-01's PANIC and tail comparisons (15 lines) | Red: not measured, so not re-baselined |
+| RT-13 | Not run |
+| A47's held-out qualification | Not entered; nothing consumed. Item 15 deferred |
+| LD14, LD15 | Pending the audition; deferred |
+| Escape in the hosts | Not verified |
+

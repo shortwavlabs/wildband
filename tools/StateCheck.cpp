@@ -1410,23 +1410,33 @@ int main()
             {
                 pressIt (command);
                 const PatchState before = o.played();
-                dragOn (o.field, o.field.socket (kMixerIn2), o.field.socket (kLocalAudioOut));      // from the free input (A59, section 16.12): after NEW, LOCAL OUT has cables, and a plain drag from it carries one
+                dragOn (o.field, o.field.socket (kLocalAudioOut), o.field.socket (kMixerIn2));      // after NEW LOCAL OUT has cables: a plain drag from it is a new cable all the same (G2, A60; as before A59)
                 o.settle();
-                note (o, juce::String ("MIXER IN 2 > LOCAL OUT after ") + name);
+                note (o, juce::String ("LOCAL OUT > MIXER IN 2 after ") + name);
                 if (command == nullptr || ! isExplicitAs (o, plus (before, kLocalAudioOut, kMixerIn2)))
                     fixed << " " << name << (command == nullptr ? " (no button)" : " (" + describeCables (o.played().graph) + ")") << ";";
             }
-            check (fixed.isEmpty(), "UI-11e each stays editable: after each command, a cable dragged from MIXER IN 2 to LOCAL OUT is added, and nothing else changes (the gesture revised, A59: it was dragged from LOCAL OUT)" + (fixed.isEmpty() ? juce::String() : " (not after:" + fixed + ")"));
-            {   // PG-11 in the plug-in's editor (section 16.12): the owner's rule of 2026-12-09 for a socket that has cables
+            check (fixed.isEmpty(), "UI-11e each stays editable: after each command, a cable dragged from LOCAL OUT to MIXER IN 2 is added, and nothing else changes (G2, A60: the gesture as before A59)" + (fixed.isEmpty() ? juce::String() : " (not after:" + fixed + ")"));
+            {   // PG-11 in the plug-in's editor (section 16.13, A60): G2 for an output that has cables, through the field's own selection
                 pressIt (fresh);
                 const PatchState before = o.played();
+                const auto space = juce::Point<float> (4.0f, 100.0f);
                 dragOn (o.field, o.field.socket (kLocalAudioOut), o.field.socket (kMixerIn2));
                 o.settle();
-                const bool carried = sameState (o.played(), before);
-                dragOn (o.field, o.field.socket (kLocalAudioOut), o.field.socket (kMixerIn2), juce::ModifierKeys (juce::ModifierKeys::shiftModifier));
+                const bool second = isExplicitAs (o, plus (before, kLocalAudioOut, kMixerIn2)) && o.field.selected == kMixerIn2 && o.field.selectedFrom == kLocalAudioOut;      // made, and selected for DEPTH
+                dragOn (o.field, o.field.socket (kLocalAudioOut), o.field.socket (kMixerIn3));
                 o.settle();
-                check (fresh != nullptr && carried && isExplicitAs (o, plus (before, kLocalAudioOut, kMixerIn2)),
-                       "PG-11 the plug-in's editor, after NEW: a plain drag from LOCAL OUT, which has cables, onto MIXER IN 2 changes nothing (it carries a cable by its output end, and an input is no place for that end); with Shift it adds the cable");
+                const PatchState fanned = o.played();
+                const bool third = fanned.graph.contains (kLocalAudioOut, kMixerIn3) && fanned.graph.contains (kLocalAudioOut, kMixerIn2) && fanned.graph.size() == before.graph.size() + 2;
+                dragOn (o.field, o.field.socket (kLocalAudioOut), space);
+                o.settle();
+                const bool kept = sameState (o.played(), fanned);                                // a new cable dropped in space: nothing is pulled out
+                dragOn (o.field, o.field.socket (kMixerIn3), o.field.socket (kMixerIn3));        // a click on the socket: its cable is the one clicked
+                dragOn (o.field, o.field.socket (kLocalAudioOut), space);
+                o.settle();
+                const PatchState pulled = o.played();
+                check (fresh != nullptr && second && third && kept && ! pulled.graph.contains (kLocalAudioOut, kMixerIn3) && pulled.graph.contains (kLocalAudioOut, kMixerIn2) && pulled.graph.size() == before.graph.size() + 1,
+                       "PG-11 the plug-in's editor, after NEW: two plain drags from LOCAL OUT, which has cables, add two cables (the first is selected, not clicked, and is not carried); the same drag into space removes nothing; once a cable is clicked, a drag from LOCAL OUT into space pulls that one out");
             }
         }
         {
