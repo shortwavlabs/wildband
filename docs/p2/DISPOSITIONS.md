@@ -571,3 +571,12 @@ The record is ROUTING.md §16.15. "A61 is provisionally accepted."
 | | VOICE blending | Not auditioned | | Not auditioned; not in the next checklist |
 
 **The gate:** "Manual acceptance of the patching interaction remains a mandatory gate before proceeding to the remaining P2 features." The next audition, `p2-routing-6`, is about patching alone (ROUTING-AUDITION.md, G1 to G12).
+
+### Readiness at A62
+
+The candidate and its checks: [A62-seal.txt](evidence/A62-seal.txt); ROUTING.md §16.15.
+
+- **Sealed:** `auditions/p2-routing-6`, from `85d1637`, after EditorCheck passed against the final build (31 checks, 0 failed).
+- **Still red, none re-baselined:** RP-05 at 88.2 kHz (G1, 1), RT-01's row 10 (G6, 1; the candidate's own routing tests show it), LI-01's PANIC and tail lines (G4, 15).
+- **The gate:** the owner's manual acceptance of the patching interaction, at the audition of `p2-routing-6`, before the remaining P2 features.
+- **Not done:** no install, no merge, no release, and no held-out run; A47's item 15 is deferred, and RT-13 is not run; VOICE blending is not auditioned; Escape during a drag is not verified in the hosts.

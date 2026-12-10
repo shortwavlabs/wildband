@@ -1,0 +1,56 @@
+A62: EditorCheck on the final build, and the sixth candidate (docs/p2/ROUTING.md, section 16.15)
+================================================================================================
+2026-12-09, times -0600. Every build and check below ran under the storage guard; the seal also under the coordination
+guard. The screen was unlocked (no CGSSessionScreenIsLocked key) before each window check. No screenshots kept.
+
+1. EditorCheck against the final build (the owner's gate for the seal)
+----------------------------------------------------------------------
+  sh tools/run_editor_check.sh build, 22:47: 31 checks, 0 failed, exit 0.
+  Its binary: built 22:03:44 by the build of all targets from the tree committed as 4b96ac0, after the last change to
+  src/InstrumentUI.h (21:59:59). git diff 4b96ac0..HEAD -- src tests tools CMakeLists.txt cmake: no file. This is the
+  run that replaces A61's EditorCheck figure, which came from a binary built at 21:47 (A61-patch.txt, section 3).
+
+2. The candidate: auditions/p2-routing-6
+----------------------------------------
+  Sealed 22:51 to 22:53 from 85d1637f6926a85b146f1161ec881b61053c60e6 by tools/make_candidate.sh (a clean rebuild in
+  build/; CMAKE_BUILD_PARALLEL_LEVEL=8 in the environment, the script unchanged). 139 files.
+  shasum -a 256 -c --quiet SHA256SUMS inside the folder: exit 0.
+  85d1637 differs from 4b96ac0 in documents only (docs/); its sources are 4b96ac0's.
+  build/identity/BUILD.txt afterwards: commit 85d1637f6926a85b146f1161ec881b61053c60e6 (clean), Release,
+  AppleClang 21.0.0.21000401, macOS 12.0, arm64.
+  Among the last lines of its output (only those were kept), codesign printed, for the VST3, "code has no resources but signature indicates
+  they must be present", then replaced the signature; the script's codesign --verify --deep of each bundle passed
+  afterwards (it stops at the first failure).
+  The other candidates: a listing of every other file under auditions/ (name, size, modification time; 2020 files) is
+  identical before and after the seal. p2-routing-5's SHA256SUMS: exit 0 before and after.
+    WILDBAND.app            61ca19d2b97361a4ede0705ae610bbe197a375eee30bf1411defe5b196053287
+    WILDBAND.component      f5ee286ce48bbff00a5c85f09de47ccf79dd50529ab237ea671b75981988eca8
+    WILDBAND.vst3           9c1ec348166fda00524f8a266052d4b5bdbb34174d81187fb7372d3bd2d56dc8
+    (each bundle's Contents/MacOS/WILDBAND, as in the folder's SHA256SUMS)
+
+  The window checks from inside the folder, on its own build (22:53 to 22:57):
+    sh tools/run_editor_check.sh build: 31 checks, 0 failed, exit 0 (UI-07 reads the source tree and is skipped in a
+      candidate folder, as the script says)
+    build/.../wildband_depth_check: 55 checks, 0 failed, exit 0, complete (its last section, 7, included; 4b and 4c are
+      the plugs' sections)
+    build/.../wildband_settings_check tests/fixtures/pre-rings-state/standalone.settings: 126 checks, 0 failed, exit 0
+    SHA256SUMS afterwards: exit 0; 140 files with SHA256SUMS itself, none added.
+
+  Its own routing tests and state check, run from the repository's root (22:57 to 23:02):
+    build/wildband_routing_tests (sha256 1ebfd8e0766a7cfd866cf349bbecfa2322529cd538c4f8e77cdde44dfe25e7ae, the same
+      bytes as p2-routing-5's: A60-ctest.txt, section 5): 481 checks, 1 failed. The one:
+      FAIL  RT-01 DISSOLVE's places, the mode, KORUPT and ROOM switched: every sample as before the routing (0 of 3 rates)
+      Its exit status was not captured: the command read $? after a date substitution in the same line, so the
+      0 it printed is date's. The counts above are the program's own.
+    build/wildband_state_check_artefacts/Release/wildband_state_check
+      (sha256 0b3607167b06b43ab93d6b2ba5733d44136851948081ccda0fcc0fe8497042af): 133 checks, 0 failed, exit 0.
+  The folder's SHA256SUMS afterwards: exit 0.
+  Not run on the candidate: the whole suite (A61-ctest.txt ran it at 4b96ac0's sources), the script checks, auval
+  and the hosted PANIC check (nothing is installed).
+
+3. Storage, measured by the storage guard's preflight
+-----------------------------------------------------
+  Before the seal: the project 2.91 GB allocated (2.83 GB apparent) of its 10 GB budget.
+  After the seal and every check above: 3.02 GB allocated (2.95 GB apparent). The seal itself: allocated +0.114 GB,
+  apparent +0.114 GB (the candidate's folder). Every other guarded command: +0.000 GB. Nothing was rendered to disk
+  and no build tree was added; build/ was reused.

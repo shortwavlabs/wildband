@@ -1861,3 +1861,11 @@ In the next checklist, three configurations of WILDBAND's own cables, by the two
 | The next audition | "concentrate on cable creation, fan-out, direct endpoint manipulation, disconnection and overlapping plugs" | **[ROUTING-AUDITION.md](ROUTING-AUDITION.md): G1 to G12** under those five headings, then refusals and Escape. VOICE, row 10 and RP-05 are listed as open, not in it |
 | The gate | "Manual acceptance of the patching interaction remains a mandatory gate before proceeding to the remaining P2 features." | **Registered** here, in [DISPOSITIONS.md](DISPOSITIONS.md) and in the [roadmap](../ROADMAP.md). The trigger and receiver work (TG-01 to TG-12) waits behind it |
 
+
+#### What ran ([A62-seal.txt](evidence/A62-seal.txt))
+
+- **The gate:** EditorCheck against the final build, 31 checks, 0 failed. Its binary was built from `4b96ac0`'s tree after the last change to the hit test; no source, test or tool changed since. It replaces A61's figure, which came from an older binary.
+- **The candidate:** `auditions/p2-routing-6`, sealed from `85d1637` (documents only since `4b96ac0`) by `tools/make_candidate.sh`, 139 files. Its digests verify. Every other file under `auditions/` is unchanged, `p2-routing-5` included.
+- **From inside the candidate, on its own build:** EditorCheck 31, DepthCheck 55 (complete; 4b and 4c are the plugs) and SettingsCheck 126, each with 0 failed. Its state check 133, 0 failed. Its routing tests 481 with 1 failed, RT-01 row 10, and the same bytes as `p2-routing-5`'s routing test program. The folder verifies afterwards.
+- **Storage:** the seal +0.114 GB; the project 3.02 GB of its 10 GB. Nothing rendered; `build/` reused.
+- **Not run on the candidate:** the whole suite (A61's ran at the same sources), the script checks, auval and the hosted PANIC check. Nothing is installed, merged or released.
