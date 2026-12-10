@@ -1375,7 +1375,7 @@ DISPOSITIONS.md §5's table is the re-registration, with these changes:
 
 **The verdict, in the owner's words:** "The verdict is conditional acceptance of the routing architecture, not acceptance of P2 as complete." "Record these as owner audition dispositions. Do not treat subjective acceptance as proof of numerical equivalence or full qualification."
 
-**The candidate:** `auditions/p2-routing-4`, sealed from `12a10f6`; the standalone, by hand. It is unchanged: its 139 files verify against its own `SHA256SUMS` (2026-12-09, after this work). Four `.DS_Store` files in its folders are dated 2026-12-09 17:38, before this work began; they are Finder's, and the seal does not count them.
+**The candidate:** `auditions/p2-routing-4`, sealed from `12a10f6`; the standalone, by hand. It is unchanged: its 139 files verify against its own `SHA256SUMS`, checked again on 2026-12-09 after every build and run of this work. Four `.DS_Store` files in its folders are dated 2026-12-09 17:38, before this work began; they are Finder's, and the seal does not count them.
 
 #### The dispositions
 
@@ -1425,12 +1425,12 @@ Ported and built test-first: [LOOP.md](../p1/LOOP.md), §11 (the audit of the or
 - **RD12 does not act on it:** a cable's limit, ±12, is 18.9 dB above MIXED's largest peak.
 - **At the master** (computed from the engine's laws, not measured): with the channel's LEVEL at its default (0.75, unity; pan centre is unity) and the master's LEVEL at its default (0.5, −6 dB), MIXED alone reaches the ceiling at about −3.4 dBFS peak, where the ceiling's curve already takes about 1.5 dB off. With the master's LEVEL at unity it would reach it at +2.6 dBFS, 3.6 dB over the ceiling's −1 dBFS. One voice output arrives about 20 dB lower and the ceiling does not touch it.
 
-**A policy, for the owner.** The consistent rule would be: *an audio output meant for a mixer channel sits at one nominal level, the voices' −18 dBFS RMS.* MIXED is the one output that breaks it, by Q5, because the voice's accepted sound is MIXED into RESONATOR at that level.
+**A policy, for the owner.** The consistent rule would be: *an audio output meant for a mixer channel sits at one nominal level, the voices' −18 dBFS RMS.* MIXED is the one output that breaks it, by Q5, because the accepted sound is made with MIXED at that level: in WILDBAND it feeds VOICE IN (the dry), DISSOLVE A and through it RESONATOR, and REFERENCE.
 
 | | Policy | Cost |
 |---|---|---|
 | **K1** | **Keep Q5; name the two levels.** The port inventory says SQUARE, OSC and SUB are at the nominal level and MIXED at "through" level. The guide says: MIXED straight into the mixer wants its channel's LEVEL near 0.27, where the voices sit at 0.75 (Q5's compensated fixtures) | Nothing changes. MIXED stays loud at the mixer until the fader is moved |
-| **K2** | **One level at the socket:** MIXED takes A31's trim too | Reverses Q5 (R3). Every patch where MIXED feeds a processor changes: RESONATOR is driven 18 dB lower, which Q5's own measurement found is not compensable downstream. WILDBAND's accepted sound changes |
+| **K2** | **One level at the socket:** MIXED takes A31's trim too | Reverses Q5 (R3). Every patch where MIXED feeds a processor changes. In WILDBAND the dry, DISSOLVE A, RESONATOR and REFERENCE are all driven 18 dB lower, which Q5's own measurement found is not compensable downstream. WILDBAND's accepted sound changes |
 | **K3** | **A second socket:** MIXED as it is, and beside it the same signal at the nominal level | One more port (its ID at the end of the list). No existing patch or saved level changes |
 | K4 | Raise the three voices to MIXED's level | Not proposed: A31 was decided against exactly that |
 
@@ -1515,8 +1515,9 @@ Undo and redo, randomization and production preset management are registered in 
   - EditorCheck: 31 checks, 0 failed, **after two of its gestures were revised** (§4 above). Its first run failed those two lines.
   - SettingsCheck: 126 checks, 0 failed.
   - DepthCheck: sections 1 to 5 pass (33 lines, PG-11's four among them). Its last section, the selectors' menus, was inconclusive twice because the machine was in use. It ran complete, 37 checks and 0 failed, earlier the same day. **It needs one hands-off run.**
+- **The script checks outside ctest,** against the local test server ([A59-window.txt](evidence/A59-window.txt), §5): PANIC in the plug-in, 217 checks, 0 failed; the RECEIVE lifecycle with the VST3 and the AU as built, 41 and 52, 0 failed; the tuner, 28, 0 failed.
 - **After the suite:** `143515e` corrects two comments and `5d9c229` the editor check. Under `src/` nothing but one comment changed after `dafb8b6`; the suites it touches were run again and pass.
-- **Not run:** RT-13; A47's harness and its held-out set; RT-41's round trip with an older sealed standalone.
+- **Not run:** RT-13; A47's harness and its held-out set; RT-41's round trip with an older sealed standalone; auval (RX-21), which needs the AU installed; the hosted PANIC check (PX-07, PI-06).
 - **Not done:** no sealed candidate, no install, no merge. PR #58 stays a draft. Nothing was rendered to disk.
 
 #### 8. For the owner

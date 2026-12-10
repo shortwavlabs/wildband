@@ -22,17 +22,19 @@ It is two small processors, and six control inputs.
 
 ## 2. In the factory patches
 
-**WILDBAND** (by the migration that builds it, `src/Migrate.h`). The excitation is RADIO, with LOOP's output beside it and through KORUPT where those are placed; call it X:
+**WILDBAND** (the patch as played, cable for cable; the plug-in's editor check prints it):
 
-- X → **VOICE IN**: the dry.
-- X → DISSOLVE A → RESONATOR → DISSOLVE B → **VOICE WET ENGINE**: the wet, as an engine. (With DISSOLVE "instead", DISSOLVE A → ENGINE and the resonator is not heard.)
-- X → REFERENCE → **VOICE WET REF**: the comparison, heard only in MODE REFERENCE.
+- **The source:** RADIO → KORUPT IN, and RADIO → LOOP IN with LOOP OUT → KORUPT IN. **KORUPT MIXED** feeds everything below. Switched off, KORUPT passes its input.
+- KORUPT MIXED → **VOICE IN**: the dry.
+- KORUPT MIXED → DISSOLVE A → RESONATOR → DISSOLVE B → **VOICE WET ENGINE**: the wet, as an engine.
+- KORUPT MIXED → REFERENCE → **VOICE WET REF**: the comparison, heard only in MODE REFERENCE.
 - **VOICE WET OUT** → FILTER → DELAY → REVERB → **VOICE's WET**: ROOM sits between the two processors, so ROOM treats the wet and never the dry.
 - **VOICE OUT** → MIXER 1; MIX OUT → MASTER.
+- **Six control cables:** RADIO HITS → STRIKE; RADIO LEVEL → TONE and DRIFT; MIC LEVEL → FEEDBACK; MIC HITS → PITCH; MIC BRIGHT → SHAPE.
 
 **NEW:** LOCAL → RESONATOR → VOICE WET ENGINE; VOICE WET OUT → VOICE's WET; LOCAL → VOICE IN; VOICE OUT → MIXER 1; MIX OUT → MASTER.
 
-So in both, **MIX at 0.7 is 30 % source and 70 % everything else**, and that is the sound the owner likes with DISSOLVE A and B: the grains and the resonator on the wet side, the untreated source under them, in time with them.
+So in both, **MIX at 0.7 is 30 % dry and 70 % wet**: the dry is KORUPT MIXED in WILDBAND and LOCAL in NEW. That is the sound the owner likes with DISSOLVE A and B: the grains and the resonator on the wet side, the source without them underneath, in time with them.
 
 ## 3. MIX: a UX clarification (the owner's report, and its resolution)
 
