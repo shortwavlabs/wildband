@@ -651,3 +651,21 @@ The owner: "Approved: seal p2-routing-7 for the next patching audition." No DSP 
 - **Still red, none re-baselined:** the same 17 lines as at A63.
 - **Not done:** cross-format qualification (Logic, Live, auval, the hosted PANIC check); RT-13 and A47's held-out qualification; no install, merge or release.
 - **For the owner:** the decisions in the design review; whether the hosted editor check reports a drag crossed by real mouse input as "not established".
+
+## 13. The owner's decisions on the modulation design review (2026-12-10, A66)
+
+"Approve the proposed contracts in MODULATION-DESIGN-REVIEW.md, with the following dispositions and refinements." The dispositions, D1 to D20, are in the review's §11.
+
+| Asked | Done |
+|---|---|
+| Record the decisions | The review's status and §11; C3.8 and C7.10 changed as D6 and the PANIC policy require |
+| PANIC and autonomous triggers: a re-arming policy and its regression tests before implementing | Registered in the review's §7.4 (PR-1 to PR-6, PT-01 to PT-08); no trigger code yet. RECEIVE and MIC boundaries kept (PR-5). D21 for the owner |
+| The VST3 investigation: record the evidence, require explicit bundles, reproduce the interference where feasible, claim no conclusive explanation | [A66-harness.txt](evidence/A66-harness.txt): explicit bundles (exit 2 otherwise), interrupted runs INCONCLUSIVE (exit 3), the interference reproduced 8 of 8 in both formats; the A64 failures not conclusively explained; Logic and Live qualification kept |
+| Step 1: bipolar CV and multi-source modulation, test-first | [A66-step1.txt](evidence/A66-step1.txt): CV-01 to CV-05 and the changed tests seen red, then green; the 17 FAIL lines of A63, unchanged |
+
+### Readiness at A66
+
+- **Still red, none re-baselined:** the same 17 lines as at A63.
+- **Outstanding:** an uninterrupted EditorCheck run of the final binary (the screen locked during the last); selecting the second of two cables by mouse, by the owner's hand.
+- **For the owner:** D21 (STRIKE's cable plucks held by PANIC), before PT-06 is implemented. Step 2, the trigger type and S&H, is next.
+- **Not done:** cross-format qualification; RT-13 and A47's held-out qualification; no install, merge or release.

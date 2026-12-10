@@ -8,7 +8,7 @@ Existing and future modules alike. An entry is complete when it states: a **stab
 
 ## Ports (`src/Patch.h`)
 
-IDs are what saved patches store: never renamed. Types: audio, CV. CV is unipolar, 0 to 1, bounded and smoothed by its source. An input takes one cable; outputs fan out. **A trigger type exists in the code (`PortType::Trigger`, A48), and no port uses it yet** (corrected 2026-12-09; this line said there was none). Since #43 the plug-ins have the patch bay too (MIC's sockets neutral there; [PLUGIN-UI.md](p1/PLUGIN-UI.md)).
+IDs are what saved patches store: never renamed. Types: audio, CV. Each CV output declares its range; every one so far is unipolar, 0 to 1, bounded and smoothed by its source (D1, A66). An audio or CV input takes up to four cables, a CV input hearing the sum of depth times source clamped to −1 to +1 (D2, D4, A66; one cable until A66); outputs fan out. **A trigger type exists in the code (`PortType::Trigger`, A48), and no port uses it yet** (corrected 2026-12-09; this line said there was none). Since #43 the plug-ins have the patch bay too (MIC's sockets neutral there; [PLUGIN-UI.md](p1/PLUGIN-UI.md)).
 
 | ID | Label | Direction, type | Meaning | Default cable |
 |---|---|---|---|---|
@@ -211,7 +211,7 @@ Brought forward by the owner after LOOP's audition. The new ports, their normals
 - **Audio outputs:** `room.audio_out` (MIC; the standalone only), `resonator.audio_out` (the voice, before LEVEL), `loop.audio_out`, `korupt.mixed_out`, `korupt.square_out`, `korupt.oscillator_out`, `korupt.subharmonic_out`, `dissolve.audio_out`, `rings.audio_out`, `rings.odd_out`, `rings.even_out`, `space.filter_out`, `space.delay_out`, `space.reverb_out`, `mixer.mix_out`.
 - **CV outputs:** `korupt.lock_out`, `korupt.tracking_out`, `korupt.glitch_out`.
 - **Audio inputs:** `loop.audio_in`, `korupt.audio_in`, `dissolve.audio_in`, `rings.audio_in`, `space.filter_in`, `space.delay_in`, `space.reverb_in`, `mixer.in_1` to `mixer.in_4`, and `master.audio_in` (MASTER IN, A45: normalled to `mixer.mix_out`, a cable overrides it; [p2/ROUTING.md](p2/ROUTING.md) §13).
-- **Rules:** a cable replaces its input's normal, and outputs never break one. Up to four audio cables into one input are added; a CV input takes one cable. Loops are refused, except into LOOP's input.
+- **Rules:** a cable replaces its input's normal, and outputs never break one. Up to four audio cables into one input are added; a CV input takes up to four, each with its own depth, their sum clamped to −1 to +1 (A66; one until then). Loops are refused, except into LOOP's input.
 - **The mixer's twelve host parameters** (hint 6): `mixer.level_1` to `_4`, `mixer.pan_1` to `_4`, `mixer.mute_1` to `_4`.
 - **One saved choice:** `loop.voice`, LOOP in the voice (on).
 - **LEVEL** acts on the master, after MASTER IN (A45).
@@ -224,7 +224,7 @@ Brought forward by the owner after LOOP's audition. The new ports, their normals
 | A destination for every musically meaningful continuous control | PITCH, SHAPE, TONE, STRIKE, DRIFT, FEEDBACK; ROOM's nine | TUNE, MIX, LEVEL, STATIC; DISSOLVE's own controls (it borrows six knobs); the place's blend |
 | Two DRIFT generators | None | Both instances, their ports above, the signed CV type |
 | Gate/trigger ports | STRIKE takes a CV and finds hits in it | The type; triggers for the model, station hop and what is to come |
-| Several sources per destination | One cable per input | Fan-in with a combination law |
+| Several sources per destination | Four cables per audio or CV input (A66): audio summed; CV the sum of depth × source, clamped to −1 to +1 (D2, D4) | — (trigger inputs take one, D12) |
 | Bipolar depth per connection | Yes | MIDI control of a cable's depth |
 | Fan-out | Yes | — |
 | Normalled configuration | Yes (the default patch) | What replaces each normal when it is broken |

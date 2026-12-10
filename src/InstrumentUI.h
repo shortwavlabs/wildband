@@ -767,11 +767,12 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
         for (int i = 0; i < kNumPorts; ++i) if (socket (i).getDistanceFrom (p) < reach) return i;
         return -1;
     }
-    /** Where a cable's signed amount is drawn, if it is: on the selected control cable, and on any not at the default. */
-    juce::Rectangle<float> badge (int input) const
+    /** Where a cable's signed amount is drawn, if it is: on the selected control cable, and on any not at the default.
+        Each cable its own: an input may take several (D2, A66) */
+    juce::Rectangle<float> badge (int from, int input) const
     {
-        const int from = graph.cableInto (input);
-        if (from < 0 || ports[from].type == PortType::Audio || (input != selected && std::abs (graph.depthInto (input) - 1.0f) <= 0.005f)) return {};
+        if (from < 0 || input < 0 || ! graph.contains (from, input) || ports[from].type == PortType::Audio
+            || (! (input == selected && from == selectedFrom) && std::abs (graph.depthOf (from, input) - 1.0f) <= 0.005f)) return {};
         const auto path = cable (socket (from), socket (input));
         return juce::Rectangle<float> (46.0f, 16.0f).withCentre (path.getPointAlongPath (path.getLength() * 0.55f));
     }
@@ -779,8 +780,8 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
     /** The cable whose badge is under `p` (a control cable's: one to an input), or -1 */
     int badgeAt (juce::Point<float> p) const
     {
-        if (selected >= 0 && badge (selected).contains (p)) return indexOf (selectedFrom, selected);
-        for (int i = graph.size(); --i >= 0;) if (badge (graph[i].to).contains (p)) return i;
+        if (selected >= 0 && badge (selectedFrom, selected).contains (p)) return indexOf (selectedFrom, selected);
+        for (int i = graph.size(); --i >= 0;) if (badge (graph[i].from, graph[i].to).contains (p)) return i;
         return -1;
     }
     static constexpr float kPlug = 32.0f;      // a plug: a cable's first or last 32 px of path (at most half of it), A61
@@ -841,7 +842,7 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
         if (onSelect) onSelect();
         repaint();
     }
-    /** The (first) cable into `input`: a control input takes one */
+    /** The first cable into `input` (an input may take several: D2, A66) */
     void select (int input) { select (input >= 0 ? graph.cableInto (input) : -1, input); }
     static juce::Path cable (juce::Point<float> a, juce::Point<float> b)
     {
@@ -912,7 +913,7 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
             g.setColour (moduleColour (ports[c.from].module).withAlpha (faint * 0.95f));      // its plugs, solid, just outside its sockets (A61)
             for (const int end : { (int) c.from, (int) c.to })
                 g.strokePath (plugOf (c.from, c.to, end, 0.5f * kRing + 4.0f), juce::PathStrokeType ((audio ? 5.0f : 3.5f) + 3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::butt));
-            if (const auto box = badge (c.to); ! box.isEmpty())                  // signed amount
+            if (const auto box = badge (c.from, c.to); ! box.isEmpty())          // signed amount
             {
                 const auto text = (c.depth > 0.0f ? "+" : "") + juce::String (juce::roundToInt (c.depth * 100.0f)) + " %";
                 g.setColour (kBack.withAlpha (0.85f));

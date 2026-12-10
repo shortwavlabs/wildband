@@ -371,6 +371,26 @@ int main (int argc, char** argv)
         }
         reset();
     }
+    {   // A66 (D2): an input may take several control cables; DEPTH acts on the one selected and shows its own value
+        std::printf ("4e. two control cables into SHAPE (D2, A66)\n");
+        reset();
+        auto& g = m->patch.graph;
+        const int in = kResShapeIn, first = g.cableInto (in), second = first == kRadioLevelOut ? kRoomLevelOut : kRadioLevelOut;
+        const bool two = first >= 0 && g.connect (second, in) == ConnectError::None;
+        m->patch.onChange(); pump (30);
+        m->patch.select (second, in); pump (30);
+        m->depth.setValue (-50.0, juce::sendNotificationSync); pump (30);
+        const float d2 = g.depthOf (second, in), d1 = g.depthOf (first, in);
+        const float handed = playedOf (m->instrument.cables.read()).graph.depthOf (second, in);
+        check (two && std::abs (d2 + 0.5f) < 1.0e-6f && std::abs (d1 - 1.0f) < 1.0e-6f && std::abs (handed + 0.5f) < 1.0e-6f,
+               "the second cable selected, DEPTH to -50: it is at " + juce::String (juce::roundToInt (d2 * 100)) + " %, the first kept at " + juce::String (juce::roundToInt (d1 * 100)) + " %, and the engine is handed the -50 %");
+        m->patch.select (first, in); pump (30);
+        const int shownFirst = juce::roundToInt (m->depth.getValue());
+        m->patch.select (second, in); pump (30);
+        const int shownSecond = juce::roundToInt (m->depth.getValue());
+        check (two && shownFirst == 100 && shownSecond == -50, "each selected in turn, the strip shows its own value (" + juce::String (shownFirst) + " %, then " + juce::String (shownSecond) + " %)");
+        reset();
+    }
     std::printf ("5. at other window sizes\n");
     for (auto size : { juce::Point<int> (860, kMinHeight), juce::Point<int> (980, kDefaultHeight), juce::Point<int> (1600, 1000) })
     {

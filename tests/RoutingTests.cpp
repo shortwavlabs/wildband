@@ -440,7 +440,7 @@ static ConnectError expected (const Graph& g, int from, int to)
     auto cables = cablesOf (g);
     int into = 0;
     for (const auto& c : cables) { if (c.from == from && c.to == to) return ConnectError::Duplicate; into += c.to == to; }
-    if (into >= (b.type == PortType::Audio ? 4 : 1)) return ConnectError::FanIn;                  // RD7: four audio cables, one control
+    if (into >= (b.type == PortType::Trigger ? 1 : 4)) return ConnectError::FanIn;                // RD7: four audio cables; four control (D2, A66); one trigger
     if (g.size() >= 64) return ConnectError::Full;
     cables.push_back ({ from, to });
     if (! acyclic (cables)) return ConnectError::Cycle;                                            // RD8: only LOOP's input closes a loop
@@ -529,12 +529,12 @@ static void graphRules()
         Graph h;
         for (const int i : at) refused += h.connect (g[i].from, g[i].to, g[i].depth) != ConnectError::None;
         bool same = h.size() == g.size();
-        for (int i = 0; same && i < g.size(); ++i) same = h.contains (g[i].from, g[i].to) && h.depthInto (g[i].to) == g.depthInto (g[i].to);
+        for (int i = 0; same && i < g.size(); ++i) same = h.contains (g[i].from, g[i].to) && h.depthOf (g[i].from, g[i].to) == g[i].depth;      // each cable's own depth: an input may take several (D2, A66)
         differ += ! same;
     }
     check (refused == 0 && differ == 0, "RT-06 the same cables in another order: every one accepted (" + std::to_string (refused) + " refused), the same patch (" + std::to_string (differ) + " differ)");
 
-    // the most cables a patch can hold: 12 audio inputs of four and 15 control inputs of one, 63, within the 64
+    // the most cables a patch can hold: 12 audio inputs and 15 control inputs of four each (D2, A66): 108, beyond the 64
     Graph full;
     for (int pass = 0; pass < 3; ++pass)
         for (int from = 0; from < kFirstInput; ++from)
@@ -3489,6 +3489,78 @@ static void wideMasks()
     check (kNumInputs <= 64 && kNumSteps <= 64 && kNumNodes <= 64 && kNumPorts <= 127, "inputs, steps and nodes fit a mask; ports an int8_t");
 }
 
+// CV-01 to CV-05 (the owner's D1 to D4, A66; docs/p2/MODULATION-DESIGN-REVIEW.md, sections 1 and 2): each CV output
+// declares its polarity, every one so far unipolar; a control input takes four cables, each with its own depth; it hears
+// the sum of depth times source, clamped to -1 .. +1, smoothed once at the control rate; STRIKE hears that sum. One cable
+// is today's, bit for bit: RT-01's kOtherControl digests (six control cables at mixed depths) show it
+static void multiSource()
+{
+    std::printf ("CV-01 to CV-05 several cables into a control input (A66)\n");
+    bool unipolar = true;
+    for (int i = kFirstCvOut; i < kFirstInput; ++i) unipolar = unipolar && ! ports[i].bipolar;
+    check (unipolar, "CV-01 every CV output declares its polarity, and every one so far is unipolar (0 .. 1), its values as before (D1)");
+
+    Graph g;
+    const int four[4] = { kRadioLevelOut, kRadioActivityOut, kRoomLevelOut, kRoomBrightnessOut };
+    const float depths[4] = { 0.5f, -0.25f, 1.0f, 0.75f };
+    bool made = true;
+    for (int k = 0; k < 4; ++k) made = made && g.connect (four[k], kSpaceCutoffIn, depths[k]) == ConnectError::None;
+    const auto fifth = g.connect (kRoomActivityOut, kSpaceCutoffIn);
+    bool kept = true;
+    for (int k = 0; k < 4; ++k) kept = kept && g.depthOf (four[k], kSpaceCutoffIn) == depths[k];
+    const auto plan = RoutingPlan::fromGraph (g);
+    bool planned = plan.valid();
+    for (int k = 0; k < 4; ++k) planned = planned && plan.source[kSpaceCutoffIn - kFirstInput][k] == four[k] && plan.depthOf (kSpaceCutoffIn, k) == depths[k];
+    check (made && fifth == ConnectError::FanIn && kept && planned, "CV-02 a control input takes four cables, each keeping its own depth, in the plan too; a fifth is refused (that input is full; D2)");
+    check (loadPatch (savePatch (g, true)) == g, "CV-03 the four, saved and loaded by their ports' IDs: the same cables and depths, bit for bit");
+
+    // the engine, the microphone's followers set by the test: what ROOM's CUTOFF hears after 0.5 s (25 time constants)
+    auto heard = [] (const Graph& cables, float level, float bright, float activity = 0.0f, int input = kSpaceCutoffIn)
+    {
+        Engine e;
+        e.prepare (48000.0);
+        Controls c;
+        for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+        PatchState s;
+        s.graph = cables;
+        apply (s, c);
+        c.room.level = level; c.room.brightness = bright; c.room.activity = activity;
+        float zero[64] = {}, l[64], r[64];
+        for (int b = 0; b < 375; ++b) e.process (zero, zero, zero, l, r, 64, c);
+        return e.modOf (input);
+    };
+    auto two = [] (float a, float b) { Graph h; h.connect (kRoomLevelOut, kSpaceCutoffIn, a); h.connect (kRoomBrightnessOut, kSpaceCutoffIn, b); return h; };
+    const float sum = heard (two (0.5f, -1.0f), 0.3f, 0.4f), high = heard (two (1.0f, 1.0f), 0.9f, 0.8f), low = heard (two (-1.0f, -1.0f), 0.9f, 0.8f);
+    check (std::abs (sum - (0.5f * 0.3f - 0.4f)) < 1.0e-5f && std::abs (high - 1.0f) < 1.0e-5f && std::abs (low + 1.0f) < 1.0e-5f,
+           "CV-04 two cables into ROOM's CUTOFF: it hears depth x source summed (" + decimals (sum, 4) + ", 0.5 x 0.3 - 0.4 expected), and the sum clamped: "
+           + decimals (high, 4) + " for 0.9 + 0.8 at +1, " + decimals (low, 4) + " at -1 (D4)");
+
+    // STRIKE (D3): hits on the clamped sum. Two cables each bringing 0.25 (below the detector's 0.35) after 0.2 s at 0
+    auto hits = [] (int cables)
+    {
+        Engine e;
+        e.prepare (48000.0);
+        Controls c;
+        for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+        c.p[kCouple] = 1.0f;
+        c.strum = 1;
+        Graph h;
+        h.connect (kRoomLevelOut, kResExciteIn);
+        if (cables == 2) h.connect (kRoomActivityOut, kResExciteIn);
+        PatchState s;
+        s.graph = h;
+        apply (s, c);
+        float zero[64] = {}, l[64], r[64];
+        for (int b = 0; b < 150; ++b) e.process (zero, zero, zero, l, r, 64, c);
+        const int before = e.resonator().hits;
+        c.room.level = c.room.activity = 0.25f;
+        for (int b = 0; b < 150; ++b) e.process (zero, zero, zero, l, r, 64, c);
+        return e.resonator().hits - before;
+    };
+    const int one = hits (1), both = hits (2);
+    check (one == 0 && both == 1, "CV-05 STRIKE with two cables of 0.25 each: one hit, on their sum (0.5); with one of them alone, none (D3; " + std::to_string (one) + " and " + std::to_string (both) + ")");
+}
+
 // RT-27 (A48, section 15.2): the trigger type, and its detector, STRIKE's: a rise through 0.35 after the signal has been
 // below 0.2, at least 80 ms after the previous one, at the control rate. No trigger port exists yet.
 static void triggerType()
@@ -5709,6 +5781,7 @@ int main (int argc, char** argv)
     if (print) return 0;
     graphRules();
     planRules();
+    multiSource();
     adoption();
     portsCarry();
     rd12Limit();

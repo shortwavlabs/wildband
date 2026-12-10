@@ -1,0 +1,89 @@
+A66, implementation step 1: CV polarity, and several cables into a control input (the owner's D1 to D4)
+=========================================================================================================
+2026-12-10, 18:45-19:25 UTC, on p2/explicit-patching from 1a4bca2 (the working tree committed with this file). No
+candidate sealed, nothing installed, no audio rendered. The contracts: MODULATION-DESIGN-REVIEW.md, sections 1, 2 and
+11. The owner: "D1: Per-output CV polarity. D2: Four cables per CV input; retain 64 total cables provisionally. D3:
+Accept. Preserve existing single-cable STRIKE behavior. D4: Accept." "Use test-first implementation."
+
+1. The tests, written first, and seen to fail
+---------------------------------------------
+  New, tests/RoutingTests.cpp, multiSource():
+    CV-01  every CV output declares its polarity (PortSpec::bipolar), every one so far unipolar          D1
+    CV-02  four cables into ROOM's CUTOFF, each its own depth, in the plan too; a fifth refused (FanIn)  D2
+    CV-03  the four saved and loaded by ID: the same cables and depths, bit for bit                      D2
+    CV-04  two cables into CUTOFF: it hears depth x source summed; the sum clamped to -1 .. +1            D4
+    CV-05  STRIKE with two cables of 0.25 each: one hit on their sum (0.5); with one alone, none          D3
+  Changed to D2's contract (each of them pinned one cable per control input):
+    tests/Tests.cpp:331, :617 (a second cable now accepted, with its own depth); the fuzz invariant at :593 (at most
+    four per input); RoutingTests' oracle for RT-06 (four, a trigger input one); PG-04's control half (a plain drop
+    replaces, Shift adds up to four, the fifth refused); DepthCheck 4e (new: DEPTH on the selected one of two cables).
+
+  Red, with only the new API names added and today's behaviour (Patch.h: the field, Graph::depthOf (from, to),
+  RoutingPlan::depthOf (input, k) returning +1 for k > 0; Engine.h: the probe modOf):
+    wildband_tests             1124 checks, 4 failed: Tests.cpp:331, :332, :617, :618 (FanIn)
+    wildband_patch_edit_tests  41 checks, 1 failed: PG-04's new line
+    wildband_routing_tests     486 checks, 6 failed: RT-01 row 10 (known, A63), RT-06 10948 wrong verdicts and 8 wrong
+                               edits against the oracle of four, CV-02, CV-04 (0.1500 heard: one cable kept, the
+                               second refused; 0.9000 and -0.9000, unclamped), CV-05 (0 and 0: no hit on the sum).
+                               CV-01 and CV-03 passed already (the field defaults to unipolar; CV-03's graph held one).
+    DepthCheck, old standalone DEPTH code: 79 checks, 2 failed: "the second cable selected, DEPTH to -50: it is at
+                               100 %, the first kept at -50 %" (DEPTH moved the first cable into the input)
+
+2. The change
+-------------
+  src/Patch.h      PortSpec::bipolar (false for every output: values unchanged); CV inputs take kMaxFanIn (4);
+                   RoutingPlan::depth per cable ([input][k]), filled from each cable; valid() refuses a second cable
+                   only into a trigger input; Graph::depthOf (from, to).
+  src/Engine.h     a control input with one cable: depth and source exactly as before (the same expression, so every
+                   value is today's to the bit). With several: one cable of depth 1 whose source is the sum of
+                   depth x source, clamped to -1 .. +1, smoothed once. STRIKE hits on that sum; its presence uses the
+                   sum's positive part. Probe only: modOf (input).
+  src/PatchEdit.h  Shift adds a cable wherever an input takes several (was: audio only).
+  src/Main.cpp, src/Plugin.cpp, src/InstrumentUI.h  DEPTH and the badges act on the selected cable (an input may
+                   hold several), not on the first into the input.
+  docs: PORTS-AND-PARAMETERS.md, p2/ROUTING.md (RD7), two comments.
+
+3. Green
+--------
+  wildband_tests 1127 checks, 0 failed. wildband_patch_edit_tests 41, 0 failed. CV-01 to CV-05 pass: CV-04 heard
+  -0.2500 (0.5 x 0.3 - 0.4), 1.0000 and -1.0000; CV-05 0 hits with one cable, 1 with two.
+  The full suite (ctest -j6 -V, 19:04:58-19:10:49 UTC): 14 of 17 pass, exit 8. Its 17 FAIL lines, prefixes stripped
+  and sorted, are identical to A63's (evidence/A63-ctest.txt: diff empty): RT-01 row 10, RP-05 at 88.2 kHz, LI-01's
+  15. RT-01's digests (among them kOtherControl, six control cables at mixed depths), LI and the rings tests are
+  unchanged: nothing re-baselined.
+  Outside ctest: DepthCheck (final binary) 79 checks, 0 failed; SettingsCheck (pre-rings fixture) 126, 0 failed;
+  EditorCheck 32, 0 failed on the build before its last edit (see 4). Script checks: section 5.
+
+4. Deviations, and what is not covered
+--------------------------------------
+  - RT-06's order test went red after the implementation (159 of 300 differ): it compared the first cable's depth
+    into each input, which depends on the order once an input holds several. It now compares each cable's own depth
+    (stricter: every cable, not one per input). Named here as a test changed after it failed.
+  - tests/Tests.cpp's plan fuzz and torn-read tests were adapted to the per-cable depth array (a type change), after
+    the implementation.
+  - At the review before committing: PG-04 gained Shift from an occupied control input's own socket (the check fails
+    on the old graph rules: 41 checks, 1 failed), and EditorCheck gained the two-cable DEPTH case for the plug-in
+    (seen to fail on the old Plugin.cpp: "DEPTH moves it (1.00), the first kept (-0.45)", 32 checks, 1 failed; then
+    32, 0 failed: "DEPTH moves it (0.79), the first kept (-0.45)"). Its upper bound was then loosened (0.8 to 0.95).
+    The run of that final binary: 31 passed, 1 failed, "control: RECEIVE on connects (0 opened)", a control turned on
+    by a mouse click, and the screen was found locked immediately after (CGSSessionScreenIsLocked). That run is
+    interrupted, so inconclusive (D19), not a pass: a rerun with the screen unlocked is outstanding.
+  - Not covered by an automated check: selecting the second of two cables by the mouse (a click on it, or on its
+    badge). DepthCheck 4e and EditorCheck select it programmatically. For the owner's hand.
+  - With three or four cables into one control input, the float sum follows the cables' order in the patch; the same
+    cables made in another order are the same patch (A1), but the output is not claimed identical to the last bit.
+  - D2's capacity: 12 audio and 15 control inputs of four could hold 108 cables; the patch keeps 64, provisionally
+    (the owner), to be reassessed against the full port inventory before feature freeze.
+
+5. The script checks (outside ctest; the engine changed)
+---------------------------------------------------------
+  tools/run_panic_check.sh build                          217 checks, 0 failed, exit 0
+  tools/run_plugin_lifecycle_check.sh --built build       41 and 52 checks, 0 failed, exit 0 (the built AU named
+                                                          explicitly through the script's new au=; auval, RX-21, not
+                                                          run: it needs an installed AU, and nothing was installed)
+  tools/run_tuner_check.sh build                          28 checks, 0 failed, exit 0
+  Not run: the script's installed-AU path (au=installed, then auval), and the hosted PANIC check (--hosted).
+
+6. Storage
+----------
+  Every build, test and check above ran under the storage guard: allocated +0.000 GB each. No render, no candidate.

@@ -32,11 +32,11 @@ struct PatchOutcome
       drag             from a free socket, output or input: a new cable from it.
                        From an output's socket with cables: a new cable beside them, with or without Shift.
                        From an input's socket with cables: the selected cable if it ends there, else the one on top,
-                       picked up by that end. With Shift: a new cable beside them (a second summed into the audio input).
+                       picked up by that end. With Shift: a new cable beside them (summed into the input, up to four: D2, A66).
                        From a plug: its cable, picked up by that end, whatever is selected. With Shift: a new cable from
                        that plug's socket, as from the socket. Along a cable: nothing.
       release          on a socket: the cable is made, or moved there with its depth. A cable whose input end is dropped
-                       on a taken input replaces what is in it; a new cable with Shift (audio) is summed with it. Refused by
+                       on a taken input replaces what is in it; a new cable with Shift is summed with it (up to four). Refused by
                        Graph::check: nothing changes, and a carried cable stays where it was. On its own socket: nothing.
                        In empty space: a carried cable is removed; a new one is nothing.
       Shift            counts for the whole gesture once seen: at the press, during the drag or at the release, as if held
@@ -160,7 +160,7 @@ private:
         to = seeksInput ? target : fixed;
         out = g;
         if (mode == Mode::move) out.disconnect (cable.from, cable.to);
-        if (seeksInput && to >= kFirstInput && to < kNumPorts && ! (shift && ports[to].type == PortType::Audio))
+        if (seeksInput && to >= kFirstInput && to < kNumPorts && ! (shift && ports[to].maxConnections > 1))      // Shift adds where an input takes several (D2)
             for (int in; (in = out.cableInto (to)) >= 0;) out.disconnect (in, to);      // the input is taken: replaced
         return out.connect (from, to, cable.depth);
     }

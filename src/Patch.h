@@ -26,7 +26,7 @@ namespace wildband
 {
 
 /** Audio, control (CV) and trigger ports (RT-27, A48). An output connects only to an input of its own type. A trigger, like
-    a control, is read at the control rate: it has no depth, its input takes one cable, and it closes no loop. No module
+    a control, is read at the control rate; unlike one, it has no depth, its input takes one cable (D12), and it closes no loop. No module
     has a trigger port yet: the first (the sample-and-hold's) brings its section of the registry (registryLaidOut). */
 enum class PortType : uint8_t { Audio, CV, Trigger };
 
@@ -58,8 +58,9 @@ struct PortSpec
     int module;           // the panel's module
     PortDirection direction;
     PortType type;
-    int maxConnections;   // audio inputs 4 (summed, RD7), control inputs 1, outputs kUnlimited
+    int maxConnections;   // audio and control inputs 4, summed (RD7; D2, A66), trigger inputs 1, outputs kUnlimited
     int node;             // the processor it belongs to, which cycles are counted over (ROOM has three)
+    bool bipolar = false; // a CV output's range: -1 .. +1, or 0 .. 1 (D1, A66). Every output so far is unipolar
 };
 
 // kModRoom is the microphone (`room.*`, shown as MIC); kModSpace is ROOM, the filter, delay and reverb (`space.*`, docs/p1/ROOM.md).
@@ -133,21 +134,21 @@ inline constexpr PortSpec ports[kNumPorts] = {
     { "korupt.tracking_out", "TRACK", kModKorupt, PortDirection::Output, PortType::CV, PortSpec::kUnlimited, kNodeKorupt },
     { "korupt.glitch_out", "GLITCH", kModKorupt, PortDirection::Output, PortType::CV, PortSpec::kUnlimited, kNodeKorupt },
     { "resonator.audio_in", "IN", kModResonator, PortDirection::Input, PortType::Audio, kMaxFanIn, kNodeVoice },
-    { "resonator.pitch_cv_in", "PITCH", kModResonator, PortDirection::Input, PortType::CV, 1, kNodeVoice },
-    { "resonator.shape_cv_in", "SHAPE", kModResonator, PortDirection::Input, PortType::CV, 1, kNodeVoice },
-    { "resonator.damp_cv_in", "TONE", kModResonator, PortDirection::Input, PortType::CV, 1, kNodeVoice },
-    { "resonator.excite_cv_in", "STRIKE", kModResonator, PortDirection::Input, PortType::CV, 1, kNodeVoice },
-    { "resonator.drift_cv_in", "DRIFT", kModResonator, PortDirection::Input, PortType::CV, 1, kNodeVoice },
-    { "resonator.feedback_cv_in", "FEEDBACK", kModResonator, PortDirection::Input, PortType::CV, 1, kNodeVoice },
-    { "space.cutoff_cv_in", "CUTOFF", kModSpace, PortDirection::Input, PortType::CV, 1, kNodeFilter },
-    { "space.resonance_cv_in", "RES", kModSpace, PortDirection::Input, PortType::CV, 1, kNodeFilter },
-    { "space.time_cv_in", "TIME", kModSpace, PortDirection::Input, PortType::CV, 1, kNodeDelay },
-    { "space.repeats_cv_in", "REPEATS", kModSpace, PortDirection::Input, PortType::CV, 1, kNodeDelay },
-    { "space.age_cv_in", "AGE", kModSpace, PortDirection::Input, PortType::CV, 1, kNodeDelay },
-    { "space.delay_cv_in", "DELAY", kModSpace, PortDirection::Input, PortType::CV, 1, kNodeDelay },
-    { "space.size_cv_in", "SIZE", kModSpace, PortDirection::Input, PortType::CV, 1, kNodeReverb },
-    { "space.decay_cv_in", "DECAY", kModSpace, PortDirection::Input, PortType::CV, 1, kNodeReverb },
-    { "space.reverb_cv_in", "REVERB", kModSpace, PortDirection::Input, PortType::CV, 1, kNodeReverb },
+    { "resonator.pitch_cv_in", "PITCH", kModResonator, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeVoice },
+    { "resonator.shape_cv_in", "SHAPE", kModResonator, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeVoice },
+    { "resonator.damp_cv_in", "TONE", kModResonator, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeVoice },
+    { "resonator.excite_cv_in", "STRIKE", kModResonator, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeVoice },
+    { "resonator.drift_cv_in", "DRIFT", kModResonator, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeVoice },
+    { "resonator.feedback_cv_in", "FEEDBACK", kModResonator, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeVoice },
+    { "space.cutoff_cv_in", "CUTOFF", kModSpace, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeFilter },
+    { "space.resonance_cv_in", "RES", kModSpace, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeFilter },
+    { "space.time_cv_in", "TIME", kModSpace, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeDelay },
+    { "space.repeats_cv_in", "REPEATS", kModSpace, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeDelay },
+    { "space.age_cv_in", "AGE", kModSpace, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeDelay },
+    { "space.delay_cv_in", "DELAY", kModSpace, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeDelay },
+    { "space.size_cv_in", "SIZE", kModSpace, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeReverb },
+    { "space.decay_cv_in", "DECAY", kModSpace, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeReverb },
+    { "space.reverb_cv_in", "REVERB", kModSpace, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeReverb },
     { "loop.audio_in", "IN", kModLoop, PortDirection::Input, PortType::Audio, kMaxFanIn, kNodeLoop },
     { "korupt.audio_in", "IN", kModKorupt, PortDirection::Input, PortType::Audio, kMaxFanIn, kNodeKorupt },
     { "dissolve.audio_in", "IN", kModDissolve, PortDirection::Input, PortType::Audio, kMaxFanIn, kNodeDissolve },
@@ -176,7 +177,7 @@ constexpr bool registryLaidOut() noexcept
         const auto& p = ports[i];
         const bool out = i < kFirstInput, cv = out ? i >= kFirstCvOut : i >= kResPitchIn && i < kCvInputsEnd;
         if ((p.direction == PortDirection::Output) != out || p.type != (cv ? PortType::CV : PortType::Audio)) return false;
-        if (p.maxConnections != (out ? PortSpec::kUnlimited : cv ? 1 : kMaxFanIn)) return false;
+        if (p.maxConnections != (out ? PortSpec::kUnlimited : kMaxFanIn)) return false;
     }
     return true;
 }
@@ -280,6 +281,12 @@ public:
             }
         return ConnectError::NotConnected;
     }
+    /** Depth of the cable `from` -> `to`; +1 if there is none */
+    float depthOf (int from, int to) const noexcept
+    {
+        for (int i = 0; i < count; ++i) if (conns[i].from == from && conns[i].to == to) return conns[i].depth;
+        return 1.0f;
+    }
     /** Depth of the cable into `input`; +1 if there is none. */
     float depthInto (int input) const noexcept
     {
@@ -300,7 +307,7 @@ public:
         for (int i = 0; i < count; ++i) if (conns[i].from == from && conns[i].to == to) return true;
         return false;
     }
-    /** The first cable into `input`, or -1. A control input takes one; an audio input up to four (cablesInto). */
+    /** The first cable into `input`, or -1. An audio or control input takes up to four (cablesInto; D2, A66). */
     int cableInto (int input) const noexcept
     {
         for (int i = 0; i < count; ++i) if (conns[i].to == input) return conns[i].from;
@@ -344,25 +351,25 @@ inline int stepOf (int port) noexcept
 }
 
 /** What the audio thread runs, built from a valid Graph off the audio thread: plain data of fixed size.
-    - each input's cables (up to four into an audio input, summed; one into a control input, with its depth). An input
-      with no cable hears nothing (A51);
+    - each input's cables, up to four, each with its depth (+1 for audio). An audio input sums them; a control input hears
+      the sum of depth times source, clamped to -1 .. +1 (D2, D4, A66). An input with no cable hears nothing (A51);
     - which of LOOP's input's cables are read one sample late: those from a step LOOP reaches (RT-07);
     - the order the steps run in: what a step's cables come from first, then the order of Step. */
 struct RoutingPlan
 {
     int8_t source[kNumInputs][kMaxFanIn];   // the outputs plugged into each input, in the graph's order; -1 after the last
-    float depth[kNumInputs];                 // a control cable's depth; +1 for audio, and for no cable
+    float depth[kNumInputs][kMaxFanIn];      // each cable's depth, in `source`'s order; +1 for audio, and for no cable
     bool late[kMaxFanIn];                    // LOOP's input: its cables, in `source`'s order, read a sample late
     int8_t order[kNumSteps];
 
     RoutingPlan() noexcept
     {
-        for (int i = 0; i < kNumInputs; ++i) { for (auto& s : source[i]) s = -1; depth[i] = 1.0f; }
+        for (int i = 0; i < kNumInputs; ++i) { for (auto& s : source[i]) s = -1; for (auto& d : depth[i]) d = 1.0f; }
         for (auto& l : late) l = false;
         for (int s = 0; s < kNumSteps; ++s) order[s] = (int8_t) s;
     }
     int sourceOf (int input) const noexcept { return source[input - kFirstInput][0]; }
-    float depthOf (int input) const noexcept { return depth[input - kFirstInput]; }
+    float depthOf (int input, int k = 0) const noexcept { return depth[input - kFirstInput][k]; }
     bool has (int input, int output) const noexcept
     {
         for (const auto s : source[input - kFirstInput]) if (s == output) return true;
@@ -376,9 +383,8 @@ struct RoutingPlan
         for (int i = 0; i < g.size(); ++i)
         {
             const int in = g[i].to - kFirstInput;
-            if (fill[in] < kMaxFanIn) p.source[in][fill[in]++] = g[i].from;
+            if (fill[in] < kMaxFanIn) { p.depth[in][fill[in]] = g[i].depth; p.source[in][fill[in]++] = g[i].from; }
         }
-        for (int i = 0; i < kNumInputs; ++i) p.depth[i] = g.depthInto (kFirstInput + i);
 
         Mask next[kNumSteps] = {};      // what each step feeds, LOOP's input apart
         auto reaches = [&next] (int from, int to)
@@ -438,7 +444,7 @@ struct RoutingPlan
     }
 
     /** What the audio thread checks before it adopts a plan, which comes from another thread: the order is a permutation
-        of the steps, and every source is an output of its input's type, a control input taking one. Depths are checked
+        of the steps, and every source is an output of its input's type, a trigger input taking one. Depths are checked
         where they are used. */
     bool valid() const noexcept
     {
@@ -456,7 +462,7 @@ struct RoutingPlan
             {
                 const int s = source[i][k];
                 if (s == -1) { ended = true; continue; }
-                if (ended || s < 0 || s >= kFirstInput || ports[s].type != type || (type != PortType::Audio && k > 0)) return false;
+                if (ended || s < 0 || s >= kFirstInput || ports[s].type != type || (type == PortType::Trigger && k > 0)) return false;
             }
         }
         return true;

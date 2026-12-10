@@ -271,8 +271,8 @@ public:
         depth.setTooltip ("How strongly, and which way, the selected cable acts. Double-click for 0; +100 is the original behaviour.");
         depth.onValueChange = [this]
         {
-            const int to = patch.selected, from = patch.graph.cableInto (to);
-            if (from < 0) return;
+            const int to = patch.selected, from = patch.selectedFrom;      // the selected cable: an input may take several (D2, A66)
+            if (from < 0 || ! patch.graph.contains (from, to)) return;
             patch.graph.setDepth (from, to, (float) depth.getValue() / 100.0f);      // validated and clamped by Graph
             patch.onChange();
             patch.repaint();
@@ -625,14 +625,14 @@ private:
     /** Shows the DEPTH strip for the cable into `input` (a control input), or hides it. */
     void showDepthFor (int input)
     {
-        const int from = input >= 0 ? patch.graph.cableInto (input) : -1;
+        const int from = input < 0 ? -1 : input == patch.selected && patch.graph.contains (patch.selectedFrom, input) ? patch.selectedFrom : patch.graph.cableInto (input);
         const bool control = from >= 0 && ports[input].type == PortType::CV;
         depth.setVisible (control);
         depthRoute.setVisible (control);
         hint.setVisible (! control);
         if (control)
         {
-            depth.setValue (std::round (patch.graph.depthInto (input) * 100.0f), juce::dontSendNotification);
+            depth.setValue (std::round (patch.graph.depthOf (from, input) * 100.0f), juce::dontSendNotification);
             depthRoute.setText (juce::String ("DEPTH  ") + moduleNames[ports[from].module] + " " + ports[from].label + " > " + ports[input].label, juce::dontSendNotification);
             depthRoute.setColour (juce::Label::textColourId, moduleColour (ports[from].module));
         }

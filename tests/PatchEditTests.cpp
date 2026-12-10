@@ -167,9 +167,18 @@ static void pg04()      // Shift: additional cables
     const Graph full = f;
     o = gesture (f, kFilterAudioOut, kMixerIn1, false, true);
     const bool fifth = o.what == What::refused && o.error == ConnectError::FanIn && f == full && f.cablesInto (kMixerIn1) == kMaxFanIn;
-    o = gesture (f, kResDriftIn, kRadioActivityOut);
-    o = gesture (f, kResDriftIn, kRadioLevelOut, true);
-    check (fifth && o.what == What::refused && o.error == ConnectError::FanIn && f.cablesInto (kResDriftIn) == 1, "PG-04 a fifth cable into an audio input, or a second into a control input, is refused (that input is full)");
+    // D2 (the owner, A66): a control input takes four cables, as an audio input does: a plain drop replaces, Shift adds
+    Graph c = bay();      // RADIO LEVEL > PITCH, at -0.4
+    o = gesture (c, kRoomLevelOut, kResPitchIn);
+    const bool replacedCv = o.what == What::connected && c.cablesInto (kResPitchIn) == 1 && has (c, kRoomLevelOut, kResPitchIn);
+    o = gesture (c, kResPitchIn, kRadioLevelOut, true);      // Shift from the occupied control input's own socket
+    const bool besideCv = o.what == What::connected && c.cablesInto (kResPitchIn) == 2 && has (c, kRadioLevelOut, kResPitchIn);
+    for (const int from : { kRoomActivityOut, kRoomBrightnessOut }) o = gesture (c, from, kResPitchIn, false, true);
+    const bool four = c.cablesInto (kResPitchIn) == 4;
+    const Graph fullCv = c;
+    o = gesture (c, kRadioActivityOut, kResPitchIn, false, true);
+    check (fifth && replacedCv && besideCv && four && o.what == What::refused && o.error == ConnectError::FanIn && c == fullCv,
+           "PG-04 a fifth cable into an audio input or a control input is refused (that input is full); into a control input a plain drop replaces, and Shift (from its socket, or at the drop) adds up to four (D2, A66)");
 }
 
 static void pg05()      // Escape

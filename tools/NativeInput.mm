@@ -33,16 +33,36 @@ void escape (void* v, bool shift)
     key ((NSView*) v, NSEventTypeKeyUp, 53, @"\x1b", flags (shift));
 }
 static FILE* traceFile = nullptr;
+static long foreignEvents = 0;
+static bool watching = false;
 void trace (const char* path)
 {
     traceFile = std::fopen (path, "w");
     if (traceFile == nullptr) return;
     std::fprintf (traceFile, "this process %d\n", (int) getpid());
+    watch();
+}
+long foreign() { return foreignEvents; }
+void watch()
+{
+    if (watching) return;
+    watching = true;
     [NSEvent addLocalMonitorForEventsMatchingMask: NSEventMaskAny handler: ^NSEvent* _Nullable (NSEvent* e) {
         const NSEventType t = e.type;
         CGEventRef cg = e.CGEvent;
-        std::fprintf (traceFile, "%.4f type %d window %ld source %lld held %lu shift %d", now(), (int) t, (long) e.windowNumber,
-                      cg != nullptr ? (long long) CGEventGetIntegerValueField (cg, kCGEventSourceUnixProcessID) : -1LL,
+        const long long source = cg != nullptr ? (long long) CGEventGetIntegerValueField (cg, kCGEventSourceUnixProcessID) : -1LL;
+        switch (t)      // a mouse or key event this process did not post: the physical mouse or keyboard (A65's evidence)
+        {
+            case NSEventTypeLeftMouseDown: case NSEventTypeLeftMouseUp: case NSEventTypeLeftMouseDragged: case NSEventTypeMouseMoved:
+            case NSEventTypeRightMouseDown: case NSEventTypeRightMouseUp: case NSEventTypeRightMouseDragged:
+            case NSEventTypeOtherMouseDown: case NSEventTypeOtherMouseUp: case NSEventTypeOtherMouseDragged:
+            case NSEventTypeKeyDown: case NSEventTypeKeyUp: case NSEventTypeFlagsChanged:
+                if (source != (long long) getpid()) ++foreignEvents;
+                break;
+            default: break;
+        }
+        if (traceFile == nullptr) return e;
+        std::fprintf (traceFile, "%.4f type %d window %ld source %lld held %lu shift %d", now(), (int) t, (long) e.windowNumber, source,
                       (unsigned long) [NSEvent pressedMouseButtons], (e.modifierFlags & NSEventModifierFlagShift) != 0 ? 1 : 0);
         @try
         {

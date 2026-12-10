@@ -58,7 +58,7 @@ RoutingPlan garbagePlan (std::mt19937& rng)
     for (int i = 0; i < kNumInputs; ++i)
     {
         if (sources) for (auto& s : p.source[i]) s = (int8_t) (rng() & 0xff);
-        p.depth[i] = rng() % 3 == 0 ? nasty[rng() % 8] : (float) (rng() % 4001) / 1000.0f - 2.0f;
+        for (auto& d : p.depth[i]) d = rng() % 3 == 0 ? nasty[rng() % 8] : (float) (rng() % 4001) / 1000.0f - 2.0f;      // each cable's (A66)
     }
     return p;
 }
@@ -328,7 +328,8 @@ void testGraph()
     CHECK (g.check (-1, kResAudioIn) == ConnectError::UnknownPort && g.check (kRadioAudioOut, kNumPorts) == ConnectError::UnknownPort);
     CHECK (g.connect (kRadioLevelOut, kResDampIn) == ConnectError::None);
     CHECK (g.connect (kRadioLevelOut, kResDampIn) == ConnectError::Duplicate);
-    CHECK (g.connect (kRoomLevelOut, kResDampIn) == ConnectError::FanIn);             // one cable per input
+    CHECK (g.connect (kRoomLevelOut, kResDampIn) == ConnectError::None);              // four cables per control input (D2, A66)
+    CHECK (g.disconnect (kRoomLevelOut, kResDampIn) == ConnectError::None);
     CHECK (g.connect (kRadioLevelOut, kResFeedbackIn) == ConnectError::None);         // one output, many inputs
     CHECK (g.connect (kRadioLevelOut, kResDriftIn) == ConnectError::None);
     CHECK (g.size() == 3 && g.cableInto (kResFeedbackIn) == kRadioLevelOut && g.cableInto (kResPitchIn) == -1);
@@ -531,7 +532,8 @@ void persistence()   // AT-02, AT-12
                                  "room.brightness_out|resonator.shape_cv_in");                    // exactly what P0 wrote for the default patch
     CHECK (old.size() == 7);
     const auto a = RoutingPlan::fromGraph (old), b = RoutingPlan::fromGraph (legacyDefault());
-    for (int i = 0; i < kNumInputs; ++i) CHECK (std::memcmp (a.source[i], b.source[i], sizeof (a.source[i])) == 0 && a.depth[i] == 1.0f && b.depth[i] == 1.0f);
+    auto ones = [] (const float* d) { for (int k = 0; k < kMaxFanIn; ++k) if (d[k] != 1.0f) return false; return true; };      // every cable's depth (A66)
+    for (int i = 0; i < kNumInputs; ++i) CHECK (std::memcmp (a.source[i], b.source[i], sizeof (a.source[i])) == 0 && ones (a.depth[i]) && ones (b.depth[i]));
 
     Graph g = legacyDefault();
     g.setDepth (kRoomLevelOut, kResFeedbackIn, -0.5f);
@@ -590,9 +592,7 @@ void persistence()   // AT-02, AT-12
             CHECK (Graph().check (g2[i].from, g2[i].to) == ConnectError::None);                     // each cable is one connect() would accept
             CHECK (std::isfinite (g2[i].depth) && g2[i].depth >= -1.0f && g2[i].depth <= 1.0f);
             if (ports[g2[i].to].type == PortType::Audio) CHECK (g2[i].depth == 1.0f);
-            if (ports[g2[i].to].type == PortType::CV)                                               // one cable per control input; up to four per audio input, summed (RD7, docs/p2/ROUTING.md)
-                for (int j = 0; j < i; ++j) CHECK (g2[j].to != g2[i].to);
-            CHECK (g2.cablesInto (g2[i].to) <= kMaxFanIn);
+            CHECK (g2.cablesInto (g2[i].to) <= kMaxFanIn);                                          // up to four per audio or control input (RD7; D2, A66)
         }
     }
     CHECK (loadPatch ("radio.level_out|resonator.damp_cv_in|nan").depthInto (kResDampIn) == 1.0f);
@@ -615,7 +615,8 @@ void graphRules()   // AT-13
     CHECK (g.setDepth (kRadioAudioOut, kResAudioIn, 0.5f) == ConnectError::NoDepth && g.depthInto (kResAudioIn) == 1.0f);
     CHECK (g.setDepth (kRoomLevelOut, kResPitchIn, 0.5f) == ConnectError::NotConnected);
     CHECK (g.depthInto (kResPitchIn) == 1.0f);                                                                           // no cable: +1 by convention
-    CHECK (g.connect (kRadioLevelOut, kResDampIn) == ConnectError::FanIn);                                               // existing rules unchanged
+    CHECK (g.connect (kRadioLevelOut, kResDampIn) == ConnectError::None && g.depthOf (kRadioLevelOut, kResDampIn) == 1.0f && g.depthOf (kRoomLevelOut, kResDampIn) == -1.0f);   // a second, its own depth (D2)
+    CHECK (g.disconnect (kRadioLevelOut, kResDampIn) == ConnectError::None);
     const auto p = RoutingPlan::fromGraph (g);
     CHECK (p.sourceOf (kResDampIn) == kRoomLevelOut && p.depthOf (kResDampIn) == -1.0f && p.depthOf (kResAudioIn) == 1.0f && p.sourceOf (kResPitchIn) == -1);
 }
@@ -861,7 +862,7 @@ void coherentHandOff()   // AT-11
     {
         RoutingPlan p;
         const int v = k % 200;
-        for (int i = 0; i < kNumInputs; ++i) { p.source[i][0] = (int8_t) ((v + i) % 100); p.depth[i] = (float) (v + 3 * i) / 250.0f - 0.5f; }
+        for (int i = 0; i < kNumInputs; ++i) { p.source[i][0] = (int8_t) ((v + i) % 100); p.depth[i][0] = (float) (v + 3 * i) / 250.0f - 0.5f; }
         return p;
     };
     auto whole = [] (const RoutingPlan& p)
@@ -870,7 +871,7 @@ void coherentHandOff()   // AT-11
         for (int v : { low, low + 100 })
         {
             bool ok = true;
-            for (int i = 0; i < kNumInputs; ++i) ok = ok && p.source[i][0] == (int8_t) ((v + i) % 100) && p.depth[i] == (float) (v + 3 * i) / 250.0f - 0.5f;
+            for (int i = 0; i < kNumInputs; ++i) ok = ok && p.source[i][0] == (int8_t) ((v + i) % 100) && p.depth[i][0] == (float) (v + 3 * i) / 250.0f - 0.5f;
             if (ok) return true;
         }
         return false;
@@ -894,7 +895,7 @@ void coherentHandOff()   // AT-11
     reader.join();
     CHECK (torn.load() == 0);
     CHECK (reads.load() > 1000);
-    CHECK (! whole ([&] { auto p = make (5); p.depth[3] = make (6).depth[3]; return p; }()));   // the check itself rejects a mixture
+    CHECK (! whole ([&] { auto p = make (5); p.depth[3][0] = make (6).depth[3][0]; return p; }()));   // the check itself rejects a mixture
     const RoutingPlan last = mail.read(), want = make (total);                // the reader always ends on the newest plan
     CHECK (std::memcmp (last.source, want.source, sizeof (want.source)) == 0 && std::memcmp (last.depth, want.depth, sizeof (want.depth)) == 0);
 }

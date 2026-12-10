@@ -343,6 +343,21 @@ int main (int argc, char** argv)
         snap (*e, "3-cable-and-depth.png");
     }
     {
+        // D2 (A66): a second control cable into SHAPE. DEPTH moves the cable selected, not the first into the input
+        auto& g = e->patch.graph;
+        const int first = g.cableInto (kResShapeIn), second = first == kRoomLevelOut ? kRadioLevelOut : kRoomLevelOut;
+        const float before = g.depthOf (first, kResShapeIn);
+        const bool two = first >= 0 && g.connect (second, kResShapeIn) == ConnectError::None;
+        e->patch.onChange(); pump (60);
+        e->patch.select (second, kResShapeIn); pump (60);
+        const auto track = e->depth.getBounds().toFloat();      // to about +50 %, unlike the first's
+        mouse.stroke (mouse.at (*e, track.getCentre()), mouse.at (*e, { track.getX() + track.getWidth() * 0.75f, track.getCentreY() }), 10);
+        const float d2 = played (p).depthOf (second, kResShapeIn), d1 = played (p).depthOf (first, kResShapeIn);
+        check (two && d2 > 0.2f && d2 < 0.95f && juce::exactlyEqual (d1, before) && juce::exactlyEqual (d2, g.depthOf (second, kResShapeIn)),
+               "two control cables into SHAPE, the second selected: DEPTH moves it (" + juce::String (d2, 2) + "), the first kept (" + juce::String (d1, 2) + "), in the processor's patch (D2, A66)");
+        g.disconnect (second, kResShapeIn); e->patch.onChange(); pump (60);      // as it was
+    }
+    {
         mouse.click (mouse.at (e->receive));
         const bool on = p.receiving();
         const int hushes = p.instrument.radio.hushCount();

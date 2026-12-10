@@ -649,6 +649,8 @@ public:
     static inline std::array<float, kNumInputs> censusPeak {}, censusSum {};
     static inline std::array<uint64_t, kNumInputs> censusOver {}, censusBad {};
     static inline std::array<int, kNumInputs> censusFan {};
+    /** Tests only (A66): what a control input hears, smoothed, before COUPLE and its knob */
+    float modOf (int input) const noexcept { return mod[(size_t) (input - kFirstInput)]; }
 #else
     static constexpr float cableLimit = kAudioCableLimit;
 #endif
@@ -1139,30 +1141,40 @@ private:
         const float* const cv = cvNow;
         for (int in = kResPitchIn; in < kCvInputsEnd; ++in)
         {
-            const int from = live.sourceOf (in);
-            const bool plugged = from >= kFirstCvOut && from < kFirstInput;
+            const int8_t* const from = live.source[in - kFirstInput];
+            auto cabled = [] (int s) { return s >= kFirstCvOut && s < kFirstInput; };
+            const bool plugged = cabled (from[0]), several = plugged && cabled (from[1]);
             auto& m = mod[(size_t) (in - kFirstInput)];
-            const float depth = plugged ? validDepth (live.depthOf (in)) : 0.0f;
-            m += aMod * (depth * (plugged ? cv[from - kFirstCvOut] : 0.0f) - m);     // signed; glides when a cable or its depth moves
+            // One cable: depth and source as they always were, so every value is today's to the bit (I1). Several (D2,
+            // A66): one cable of depth 1 whose source is the sum of depth x source, clamped to -1 .. +1 (D4)
+            float depth = plugged ? validDepth (live.depthOf (in)) : 0.0f, source = plugged ? cv[from[0] - kFirstCvOut] : 0.0f;
+            if (several)
+            {
+                float sum = 0.0f;
+                for (int k = 0; k < kMaxFanIn && cabled (from[k]); ++k) sum += validDepth (live.depthOf (in, k)) * cv[from[k] - kFirstCvOut];
+                depth = 1.0f;
+                source = std::min (1.0f, std::max (-1.0f, sum));
+            }
+            m += aMod * (depth * source - m);     // signed; glides when a cable or its depth moves
             if (in == kResExciteIn)
             {
-                hit (depth, plugged ? cv[from - kFirstCvOut] : 0.0f, c.strum);
+                hit (depth, source, c.strum);      // several cables: hits on their clamped sum (D3)
                 // How much the steady excitation backs off. P0 backed off whenever a cable was in STRIKE, even from a
                 // source producing nothing, so a dead source dimmed the instrument. Now the back-off needs a source
                 // that has actually been active lately: `strikeSeen` follows the source's recent peak (instant up,
                 // about 2 s down) and counts as fully present from 0.1. A source that reads zero has no influence.
-                const float source = plugged ? cv[from - kFirstCvOut] : 0.0f;
+                const float seen = several ? std::max (0.0f, source) : source;      // several: the sum's positive part (D3)
                 float presence;
                 if (c.strikeResponse == 1)            // B, Fast: short memory, gentle knee - the steady excitation breathes back between hits
                 {
-                    strikeSeen = std::max (source, strikeSeen * strikeReleaseFast);
+                    strikeSeen = std::max (seen, strikeSeen * strikeReleaseFast);
                     if (strikeSeen < 1.0e-3f) strikeSeen = 0.0f;
                     strikeEase = strikeSeen;
                     presence = std::min (1.0f, strikeSeen * 3.0f);
                 }
                 else if (c.strikeResponse == 2)       // C, Organic: swells in, eases out, no hard edge
                 {
-                    strikeSeen = std::max (source, strikeSeen * strikeReleaseOrganic);
+                    strikeSeen = std::max (seen, strikeSeen * strikeReleaseOrganic);
                     if (strikeSeen < 1.0e-3f) strikeSeen = 0.0f;
                     const float target = std::min (1.0f, strikeSeen * 3.0f);
                     strikeEase += (target > strikeEase ? aEaseUp : aEaseDown) * (target - strikeEase);
@@ -1171,7 +1183,7 @@ private:
                 }
                 else                                  // A, Held: the existing behaviour, unchanged
                 {
-                    strikeSeen = std::max (source, strikeSeen * strikeRelease);
+                    strikeSeen = std::max (seen, strikeSeen * strikeRelease);
                     if (strikeSeen < 1.0e-3f) strikeSeen = 0.0f;
                     strikeEase = std::min (1.0f, strikeSeen);
                     presence = std::min (1.0f, strikeSeen * 10.0f);

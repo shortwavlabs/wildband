@@ -5,8 +5,10 @@
 // real AU and VST3 binaries through JUCE's plugin-hosting code and drives them directly. It says nothing about how
 // Logic, Live or any other host behaves.
 //
-//   wildband_plugin_check vst3=/path/WILDBAND.vst3        (the AU is looked up as aumu/Wldb/SwLb in the system,
-//                                                         or with au=/full/path/WILDBAND.component loaded as built)
+//   wildband_plugin_check vst3=/path/WILDBAND.vst3 au=/path/WILDBAND.component
+//        Both bundles are named, or the check refuses (exit 2; A66). au=installed names the installed AU (aumu/Wldb/SwLb)
+//        deliberately; a built one is loaded as built, under aumu/Wldt/SwLb. In editor mode (editor=1), a run whose posted
+//        gestures the physical mouse or keyboard crossed is INCONCLUSIVE (exit 3, D19): rerun it untouched
 //   wildband_plugin_check vst3=... lifecycle=/path/server.log fixtures=<dir> [control=1]
 //        RECEIVE checks RX-10..RX-25 (docs/p1/PLUGIN-RECEIVE.md) against tools/stream_test_server.py started with
 //        --log, with WILDBAND_TEST_STATIONS pointing at it. control=1 runs only the RX-11 scenario and expects
@@ -43,6 +45,7 @@ int captureWindow (juce::Component&, const juce::String&);      // tools/WindowC
 namespace
 {
 int failures = 0, checks = 0;
+int interrupted = 0;      // A66 (D19): hosted gesture runs crossed by the physical mouse or keyboard: inconclusive
 int receiveCc = 102;
 /** The RECEIVE gesture: the mapped controller pressed and let go, at the start of a block. */
 juce::MidiBuffer press()
@@ -941,6 +944,8 @@ void editorGestures (juce::AudioPluginFormatManager& fm, const juce::String& for
         for (int k = 0; k < 50 && ! w.isActiveWindow(); ++k) pump (0.1);
         pump (1.0);
         void* view = w.getPeer()->getNativeHandle();
+        native::watch();
+        const long foreign0 = native::foreign();
         const juce::Rectangle<float> field (12, 926, 956, 188);
         ui::PatchBay geometry;
         geometry.setSize ((int) field.getWidth(), (int) field.getHeight());
@@ -955,9 +960,10 @@ void editorGestures (juce::AudioPluginFormatManager& fm, const juce::String& for
         auto send = [&] (native::Mouse m, juce::Point<float> q, bool shift) { native::mouse (view, m, q.x, q.y, shift); pump (0.015); };
         bool hostKeys = false;      // the host takes the keyboard back during the drag (its own view first), as a DAW may
         int strokes = 0;
-        auto stroke = [&] (juce::Point<float> a, juce::Point<float> b, int shiftFrom = -1, int shiftTo = 99, bool escape = false)
+        auto stroke = [&] (juce::Point<float> a, juce::Point<float> b, int shiftFrom = -1, int shiftTo = 99, bool escape = false, bool interfere = false)
         {
             const juce::String n = format + " stroke " + juce::String (++strokes);
+            const long foreignBefore = native::foreign();
             native::traceMark ((n + " begins").toRawUTF8());
             bool held = false;
             auto shiftAt = [&] (int i) { const bool want = shiftFrom >= 0 && i >= shiftFrom && i < shiftTo; if (want != held) { native::shift (view, want); held = want; pump (0.015); } return want; };
@@ -968,11 +974,13 @@ void editorGestures (juce::AudioPluginFormatManager& fm, const juce::String& for
                 send (native::drag, a + (b - a) * ((float) i / 12.0f), shiftAt (i));
                 if (hostKeys && i == 5) native::keysToHost (view);
                 if (escape && i == 9) { std::printf ("  ....  %s: Escape pressed; keys go to %s\n", format.toRawUTF8(), native::responder (view)); native::escape (view, held); pump (0.015); }
+                if (interfere && i == 6) send (native::move, a + (b - a) * 0.5f, held);      // A66: what the physical mouse did during A65's runs, posted here
             }
             send (native::up, b, shiftAt (13));
             if (held) { native::shift (view, false); pump (0.015); }
             native::traceMark ((n + " released").toRawUTF8());
             pump (0.6);
+            if (native::foreign() != foreignBefore) std::printf ("  ....  %s: crossed by %ld events from the physical mouse or keyboard\n", n.toRawUTF8(), native::foreign() - foreignBefore);
             if (native::tracing()) native::traceMark ((n + " ends: " + juce::String (wildband::savePatch (graphOf (format, *p), true))).toRawUTF8());
         };
         auto click = [&] (juce::Point<float> q) { send (native::move, q, false); send (native::down, q, false); send (native::up, q, false); pump (0.6); };
@@ -1046,7 +1054,23 @@ void editorGestures (juce::AudioPluginFormatManager& fm, const juce::String& for
         pump (0.6);
         check (made && graphOf (format, *p) == moved, format + " hosted editor: the state saved and restored: LEVEL > STRIKE at -100 %, LEVEL > SHAPE at +100 %");
         ok = reset() && ok;
+
+        // A66, the controlled reproduction of A65's interference: one mouse-moved event posted inside a drag (recorded, not
+        // judged: it is about the harness's precondition, not the product). A real hand cannot send one while it holds the button.
+        stroke (at (kLocalAudioOut), at (kMixerIn4), -1, 99, false, true);
+        const bool madeCrossed = local4();
+        ok = reset() && ok;
+        stroke (at (kLocalAudioOut), at (kMixerIn4));
+        const bool madeClean = local4();
+        ok = reset() && ok;
+        std::printf ("  ....  %s: controlled interference (A66): a drag LOCAL OUT > MIXER IN 4 with one mouse-moved event posted at its 6th of 12 moves: the cable %s; the same drag without it: %s\n",
+                     format.toRawUTF8(), madeCrossed ? "made" : "NOT made", madeClean ? "made" : "NOT made");
         check (ok, format + " hosted editor: its state put back as found after each part");
+        if (native::foreign() != foreign0)
+        {
+            ++interrupted;
+            std::printf ("  ....  %s: INTERRUPTED: %ld events from the physical mouse or keyboard arrived during the posted gestures\n", format.toRawUTF8(), native::foreign() - foreign0);
+        }
         w.clearContentComponent();
     }
     delete editor;
@@ -2081,7 +2105,8 @@ void panicLocalHosted (juce::AudioPluginFormatManager& fm, const juce::String& f
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
-    juce::String vst3, log, older, olderAu, rt15, rollback, a54, au = "AudioUnit:Synths/aumu,Wldb,SwLb";      // the installed one, unless au= names a built bundle
+    juce::String vst3, log, older, olderAu, rt15, rollback, a54, au;      // A66: named, or refused (below)
+    bool auNamed = false;
     bool control = false, dumpOnly = false, distinct = false, show = false, panicOnly = false, editorOnly = false;
     static const char* const kKnobs[10] = { "TUNE", "PITCH", "SHAPE", "TONE", "COUPLE", "DRIFT", "FEEDBACK", "MIX", "LEVEL", "STATIC" };
     if (const char* cc = std::getenv ("WILDBAND_TEST_RECEIVE_CC")) receiveCc = juce::String (cc).getIntValue();
@@ -2090,7 +2115,8 @@ int main (int argc, char** argv)
     {
         const juce::String a (argv[i]);
         if (a.startsWith ("vst3=")) vst3 = a.fromFirstOccurrenceOf ("=", false, false);
-        if (a.startsWith ("au=")) { if (! registerBuiltAu (a.substring (3))) { std::printf ("could not register %s\n", a.toRawUTF8()); return 1; } au = "AudioUnit:Synths/aumu,Wldt,SwLb"; }
+        if (a == "au=installed") { au = "AudioUnit:Synths/aumu,Wldb,SwLb"; auNamed = true; }      // the installed AU, only when named so
+        else if (a.startsWith ("au=")) { if (! registerBuiltAu (a.substring (3))) { std::printf ("could not register %s\n", a.toRawUTF8()); return 1; } au = "AudioUnit:Synths/aumu,Wldt,SwLb"; auNamed = true; }
         if (a.startsWith ("lifecycle=")) log = a.fromFirstOccurrenceOf ("=", false, false);
         if (a == "control=1") control = true;
         if (a == "panic=1") panicOnly = true;
@@ -2108,6 +2134,14 @@ int main (int argc, char** argv)
         if (a.startsWith ("fixtures=")) fixtures = juce::File (a.fromFirstOccurrenceOf ("=", false, false));
         if (a.startsWith ("dumpstate=")) fixtures = juce::File (a.fromFirstOccurrenceOf ("=", false, false)), dumpOnly = true;
     }
+    // A66 (the owner): "Require explicit candidate bundle paths so the harness cannot silently use older installed plug-ins."
+    // Without au= the AU checked was the installed one (A64): now refused. au=installed names it deliberately (dumpstate's use).
+    if (vst3.isEmpty() || ! juce::File::getCurrentWorkingDirectory().getChildFile (vst3).isDirectory())
+    {
+        std::printf ("refused: vst3= must name the VST3 bundle to check, and it must exist (%s)\n", vst3.isEmpty() ? "none given" : vst3.toRawUTF8());
+        return 2;
+    }
+    if (! auNamed) { std::printf ("refused: au= must name the AudioUnit bundle to check (au=installed for the installed one, deliberately)\n"); return 2; }
     juce::AudioPluginFormatManager fm;
     juce::addDefaultFormatsToManager (fm);
     if (editorOnly)     // the editor through hosting (docs/p1/PLUGIN-UI.md)
@@ -2116,6 +2150,11 @@ int main (int argc, char** argv)
         for (const auto& [format, fid] : { std::pair<juce::String, juce::String> { "VST3", vst3 }, { "AudioUnit", au } })
             if (fid.isNotEmpty()) { editorHosted (fm, format, fid); editorGestures (fm, format, fid); }
         std::printf ("%d checks, %d failed\n", checks, failures);
+        if (interrupted > 0)      // D19 (the owner): inconclusive, never a pass; an uninterrupted rerun is required
+        {
+            std::printf ("INCONCLUSIVE: %d of the hosted gesture runs were crossed by the physical mouse or keyboard; their results, passes and failures alike, are not established. Rerun without touching the computer.\n", interrupted);
+            return 3;
+        }
         return failures;
     }
     if (a54.isNotEmpty() && older.isNotEmpty())      // A54 (docs/p2/ROUTING.md, section 16.7): recorded, not judged

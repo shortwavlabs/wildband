@@ -1,6 +1,6 @@
 # P2 design review: modulation, DRIFT, the sample-and-hold, triggers, the receivers' NEXT and PREV, LOOP's slice trigger, and undo
 
-**Status:** for the owner's review, 2026-12-10 (A65), after the owner accepted the patching interaction in the standalone ([ROUTING.md](ROUTING.md), §16.18). **Nothing here is built, and nothing here authorizes building.** The owner: "Present the proposed contracts and outstanding decisions before implementation."
+**Status:** **approved by the owner, 2026-12-10 (A66),** with the dispositions and refinements of §11, which take precedence over any row they change. Implementation proceeds in the order of §9, test-first, with a report at each checkpoint. Written for the owner's review at A65, after the owner accepted the patching interaction in the standalone ([ROUTING.md](ROUTING.md), §16.18).
 
 **How to read it.** Each row's source is one of:
 - **Owner**: the owner's words or decision, linked.
@@ -78,7 +78,7 @@ The decisions the owner is asked for are numbered **D1 to D20** and gathered in 
 | **C3.5 C, normalized:** `C = clamp ((A + B) / √2, −1, +1)`. Two independent generators are uncorrelated, so this keeps C's typical swing that of A or B; the clamp bounds the rare peaks when they agree | Proposed. **D5** |
 | **C3.6 Rate:** evaluated once per control interval | Proposed |
 | **C3.7 Modulating each other:** each generator reads the other's outputs, and its own, from the previous control interval. That is a delay of 16 samples, and the loop is bounded by C2.2 | Proposed |
-| **C3.8 Seed and recall:** each generator's seed is saved with the project and with a preset, so that a session comes back moving as it was saved. Loading restarts the trajectory from the saved seed. An offline bounce from the start of a project is then repeatable | Proposed. **D6** |
+| **C3.8 Seed and recall:** each generator's seed is saved with the project and with a preset, so that a session comes back moving as it was saved. Loading restarts the trajectory from the saved seed. A bounce from the start is repeatable only while nothing external or live modulates DRIFT: a performance modulated by the radio, MIC or a host is not claimed reproducible (owner, D6) | Owner (D6) |
 | **C3.9 PANIC** stops sound, not modulation: DRIFT keeps moving through PANIC | Proposed. **D6** |
 | **C3.10 The name clash:** the resonator's DRIFT knob and the generators share a name | Owner: open since 2026-12-01. **D7** |
 | **C3.11 Labelled as internal:** DRIFT is the instrument's own randomness, shown as such beside the world's inputs | Owner (2026-12-01) |
@@ -173,7 +173,7 @@ The decisions the owner is asked for are numbered **D1 to D20** and gathered in 
 | **C7.7 Its minimum interval** is 20 ms: two N3 fades, out then in (C5.4) | Proposed. **D11** |
 | **C7.8 Its sources:** any trigger output: RADIO's and MIC's HITS and DRIFT's events under D9 (b), the receivers and any later one | Owner |
 | **C7.9 Nothing patched, nothing changes:** with no cable into `loop.play_in`, LOOP plays bit for bit as now: LQ-01's reference, LI-01 and the loop suites unchanged | Owner (preserve); the test Proposed |
-| **C7.10 PANIC** stops LOOP as now (IR8). An event after PANIC acts as it would from STOPPED | Exists (IR8); Proposed |
+| **C7.10 PANIC** stops LOOP as now (IR8). After PANIC the slice trigger is **held**: an event does nothing until the user's own PLAY gesture rearms it (§7.4, PR-2) | Exists (IR8); Owner (A66); the policy Proposed |
 
 ### 7.3 Acceptance tests (registered here, written and seen failing before the code)
 
@@ -188,6 +188,39 @@ The decisions the owner is asked for are numbered **D1 to D20** and gathered in 
 | LT-07 | With nothing patched into it, LOOP's reference and suites are unchanged (C7.9) |
 | LT-08 | From RADIO's HITS, MIC's HITS and DRIFT's events (as D9 decides), each retriggers the splice |
 | LT-09 | The splice editor, MARK, NEXT, CLEAR, OVERDUB and PANIC behave as their existing tests say, with events arriving between them |
+
+### 7.4 PANIC and autonomous triggers (owner, 2026-12-10, A66; registered before any trigger code)
+
+**The owner:** "Review the interaction between PANIC, continuously running DRIFT generators, sample-and-hold and LOOP's new trigger input. Autonomous triggers must not defeat emergency silence by immediately restarting LOOP after PANIC. Register an explicit rearming policy and regression tests before implementing this behavior. Preserve RECEIVE and MIC authorization boundaries."
+
+**What PANIC does today** (Exists: `Instrument::requestPanic`, `Engine::panic`, `Loop::panic`):
+- It revokes RECEIVE everywhere.
+- It holds LOCAL until LOCAL is pressed, and MIC until its control is seen off and then on (A18).
+- It stops LOOP, kept and STOPPED until PLAY (IR8), and clears every processor's audio state.
+
+So every source of sound is held, and each is released only by **the user's own gesture on it**. After P2, two things keep moving through PANIC: DRIFT (D6) and the sample-and-hold's value (D8). Their events would be the first that could start sound with no one touching the instrument.
+
+| Rule | Policy | Source |
+|---|---|---|
+| **PR-1** | PANIC stops sound, not modulation: DRIFT moves, the sample-and-hold keeps its value, and CV cables keep acting on parameters. A parameter moving cannot start sound by itself while every source is held | Owner (D6, D8) |
+| **PR-2** | **LOOP's slice trigger is held by PANIC.** An event into `loop.play_in` after PANIC does nothing. It is not queued: an event while held never acts later. The trigger is rearmed only by the user's next PLAY gesture (the button or its MIDI action), the gesture IR8 already asks for to restart LOOP. After it, events act as §7.2 says | Owner (the requirement); the gesture Proposed |
+| **PR-3** | **Nothing else rearms:** no other event, cable made or moved, state or preset load, undo or redo, host automation or reset. A held trigger stays held until its gesture, as LOCAL and MIC do | Proposed |
+| **PR-4** | **STRIKE's plucks** (`resonator.excite_cv_in`) are held by PANIC in the same way, until the user restarts a source (LOCAL, RECEIVE on, MIC on, or PLAY). Today nothing that can feed STRIKE moves after PANIC (its sources are held); DRIFT and the sample-and-hold would. Whether a pluck sounds with no input is shown by PT-06, not assumed | Proposed. **D21** |
+| **PR-5** | **Authority is unchanged:** no event turns RECEIVE or MIC on, before or after PANIC. NEXT and PREV move the selection and connect nothing while RECEIVE is off (C6.6), and make no static then | Owner (C6.6, item 9) |
+| **PR-6** | Every later trigger input that can start sound (a module's PLAY, a strike) follows PR-2 and PR-3; one that only moves a value (the sample-and-hold's, NEXT and PREV) is not held | Proposed |
+
+**Regression tests,** registered now, written and seen failing with the trigger code (steps 2 to 5):
+
+| ID | Asserts |
+|---|---|
+| PT-01 | After PANIC, events into `loop.play_in` from a running source leave LOOP STOPPED and its output exactly silent, for every event over 10 s |
+| PT-02 | The user's PLAY after PANIC starts LOOP (IR8) and rearms the trigger: the next event retriggers the slice |
+| PT-03 | Events while held are dropped: after the rearming PLAY, none of them acts |
+| PT-04 | A state load, a preset, undo, redo, a cable made or moved and host automation each leave the trigger held |
+| PT-05 | Through PANIC, DRIFT keeps moving and the sample-and-hold keeps its value; the instrument's output stays exactly silent while every source is held |
+| PT-06 | STRIKE fed by DRIFT after PANIC: no pluck, and silence, until the user restarts a source (D21) |
+| PT-07 | No event (NEXT, PREV, the sample-and-hold's, DRIFT's, LOOP's) turns RECEIVE or MIC on; after PANIC, with RECEIVE revoked, triggered NEXT and PREV make no sound |
+| PT-08 | PANIC during a capture or an overdub, then events: what was captured is kept (IR8), and no event acts until PLAY |
 
 ## 8. The instrument state, transactions, and undo and redo
 
@@ -249,3 +282,40 @@ Each step's tests are written and seen failing before its code. Each step ends w
 | D18 | Whether a MIDI controller's moves are undo steps | **No:** they are performance, like automation |
 | D19 | The hosted editor check: a drag crossed by real mouse input reported "not established" rather than a failure ([A65-vst3.txt](evidence/A65-vst3.txt)) | **Yes:** it says what the run could not establish, and changes no assertion about the product |
 | D20 | `drift_X.reseed_in` and `space.clear_in` left for a later round | **Yes** |
+| D21 | STRIKE's cable plucks held by PANIC until the user restarts a source (§7.4, PR-4) | **Yes**: the one trigger already in the instrument that DRIFT could fire after PANIC |
+
+## 11. The owner's decisions (2026-12-10, A66)
+
+**The owner:** "Approve the proposed contracts in MODULATION-DESIGN-REVIEW.md, with the following dispositions and refinements." Each row below is the owner's; where it refines a contract, the refinement governs.
+
+| # | The owner's disposition | What it changes here |
+|---|---|---|
+| D1 | Per-output CV polarity | C1.1 as written |
+| D2 | Four cables per CV input; 64 cables in all, provisionally. "Reassess capacity against the complete port inventory before feature freeze" | C1.2; a capacity reassessment is registered before feature freeze |
+| D3 | Accept. "Preserve existing single-cable STRIKE behavior" | C2.6, with one cable exactly as today |
+| D4 | Accept | C2.2 |
+| D5 | (A + B) / √2, clamped to ±1. "Include correlated and cross-modulated generators in the tests and musical audition" | C3.5; DRIFT's tests and its audition include A and B correlated and modulating each other |
+| D6 | Saved independent seeds, the trajectory restarted on load; DRIFT moves through PANIC. "Do not claim deterministic reproduction of externally modulated or live-source performances" | C3.8 and C3.9, C3.8 reworded |
+| D7 | Naming deferred to the control-contract review | C3.10 |
+| D8 | Accept | C4.3 to C4.5 |
+| D9 | (b), with the sample-and-hold's trigger output. "Preserve strict distinctions between audio, CV and trigger cables" | C4.1, C5.2; TG-12 stands |
+| D10 | Accept, subject to the original DRIFT's audit | C5.2's DRIFT events |
+| D11 | The intervals, provisionally | C5.4, C7.7 |
+| D12 | One cable per trigger input | C5.5 |
+| D13 | The navigation and request limits, provisionally | C6.5 |
+| D14 | (B), one-shot, preserving the original's gene-length behaviour | C7.4: an event plays to the end of the current gene and stops |
+| D15 | Accept. "The manual PLAY button and its MIDI action remain toggles" | C7.1 |
+| D16 | An independent instrument undo. "Preserve correct notifications to host parameters, automation compatibility and keyboard focus ownership" | §8, rows 2 and 3 |
+| D17 | 100 transactions | §8, row 5 |
+| D18 | MIDI performance, host automation and modulation are not undo steps. "Ensure unrelated undo transactions do not inadvertently rewind live performance state" | C8.1, C8.2: an undo restores only what its transaction changed |
+| D19 | Inconclusive for demonstrably interrupted runs. "Require uninterrupted reruns rather than treating inconclusive results as passes" | The hosted check reports such a run inconclusive and fails its run: only an uninterrupted rerun passes |
+| D20 | Deferral accepted | — |
+
+**The owner's additional requirements:**
+- **PANIC and autonomous triggers:** §7.4, registered before the trigger code. D21 is new, for the owner.
+- **The hosted check:**
+  - Record the evidence of interference without claiming that the original VST3 failures are explained.
+  - Where feasible, reproduce the interference under control.
+  - Require explicit candidate bundle paths.
+  - Keep the formal Logic and Live qualification ([A66-harness.txt](evidence/A66-harness.txt)).
+- **The sequence:** §9's six steps, in that order. Randomization and presets come only after the transaction foundation is accepted. Accepted patching, existing DSP, saved states and parameter identities are kept throughout (I1 to I5).

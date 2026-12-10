@@ -22,6 +22,10 @@ const char* responder (void* nsView);
 void activate();
 /** A diagnostic (A65), off unless asked: every event this process dispatches, written to `path` with the fields that tell
     an event posted here from one the system sent (its source process, its event number, the buttons really held) */
+/** A66: counts, from now on, the mouse and key events dispatched to this process that it did not post itself (the
+    physical mouse or keyboard). A run of posted gestures crossed by one is interrupted, and inconclusive (D19) */
+void watch();
+long foreign();
 void trace (const char* path);
 void traceMark (const char* text);
 bool tracing();
