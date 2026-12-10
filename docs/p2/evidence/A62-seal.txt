@@ -1,7 +1,8 @@
 A62: EditorCheck on the final build, and the sixth candidate (docs/p2/ROUTING.md, section 16.15)
 ================================================================================================
 2026-12-09, times -0600. Every build and check below ran under the storage guard; the seal also under the coordination
-guard. The screen was unlocked (no CGSSessionScreenIsLocked key) before each window check. No screenshots kept.
+guard. The screen was probed twice, unlocked both times (no CGSSessionScreenIsLocked key): before the gate's EditorCheck,
+and before the three window checks from inside the folder. No screenshots kept.
 
 1. EditorCheck against the final build (the owner's gate for the seal)
 ----------------------------------------------------------------------
@@ -52,5 +53,7 @@ guard. The screen was unlocked (no CGSSessionScreenIsLocked key) before each win
 -----------------------------------------------------
   Before the seal: the project 2.91 GB allocated (2.83 GB apparent) of its 10 GB budget.
   After the seal and every check above: 3.02 GB allocated (2.95 GB apparent). The seal itself: allocated +0.114 GB,
-  apparent +0.114 GB (the candidate's folder). Every other guarded command: +0.000 GB. Nothing was rendered to disk
+  apparent +0.114 GB (the candidate's folder). The six other guarded runs (the gate's EditorCheck; from inside the
+  folder, EditorCheck, DepthCheck and SettingsCheck; the routing tests and the state check) each printed allocated
+  +0.000 GB. Nothing was rendered to disk
   and no build tree was added; build/ was reused.
