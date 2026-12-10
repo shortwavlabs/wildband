@@ -113,3 +113,28 @@ commit's sources. The owner auditioned in the standalone (the owner, 2026-12-10:
     its input's socket, an output's socket making a new cable, at three window sizes (G8, G10); overlapping plugs (G11);
     in the plug-ins' editor, a cable moved by its input end from channel 2 to channel 4 and then pulled out (G5, G8).
   - Only in the gestures' tests (PG-01 to PG-14, 41 checks, 0 failed): a double-click removing a cable (G9).
+
+3. After the owner's answers (2026-12-10)
+
+The owner, on the three questions: "tested in the standalone build"; "shift did nothing". Then: on Escape, "i guess
+i don't understand what `escape` does"; on DEPTH, "there was nothing on screen; the depth value was not displayed on
+the cable and the slider to change it was not visible"; on Shift over a moved cable, "start a new cable".
+
+3a. The system's own mouse (computer-use, full-screen control the owner approved), 17:12 to 17:18 UTC, nothing else
+  using the input, both standalones run with --mute. The owner's settings file was not written (still 2026-12-09
+  23:19 afterwards); it was read: its patch at the end of the audition has no control cable.
+  - p2-routing-6, from NEW, G1 to G7 in order (no Shift; G3's second drag replaces, as the owner's did): each cable as
+    the checklist expects; G5 and G6 moved and back. After G7's release on STRIKE: the strip "DEPTH RADIO HITS >
+    STRIKE" with its slider at 100 %, in the row above the field; the box "+100 %" on the cable.
+  - The final sources' build, from NEW, G7: the same; the slider dragged to -49 %: the box on the cable read -49 %.
+  - p2-routing-6, from NEW, G7, then a click a little to the right of the new cable: it landed on LOCAL > RESONATOR
+    IN, which was selected (drawn white). The strip gave way to the hint "Audio cables have no depth. Select a round
+    (control) cable."; the control cable, at +100 % and no longer selected, carried no box. Then a click on the control
+    cable's lower part, and one on its upper middle: each selected it, and the strip and the box were back.
+  This is the state the owner describes, reached as designed: the box is drawn on the selected control cable and on
+  any not at +100 %, and the strip only while a control cable is selected (PG-07: a click on another cable selects
+  it; on empty space, nothing is selected). Whether this is how the owner reached it is not established.
+  - The checklist's G7 says "set its DEPTH" and nowhere says where DEPTH is, or that it shows only while the cable is
+    selected. G12 says "Start any drag and press Escape before releasing"; it does not say that Escape does nothing
+    once the button is released.
+  - Not run by this mouse: Shift and Escape (2d).
