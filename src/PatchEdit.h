@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Stephane P. Pericat
 // The patch field's gestures (docs/p2/ROUTING.md, section 16.12, A59): what a press, a drag, a release, a double-click
-// and Escape do to the cables, from either end of a cable. No JUCE: the tests run without a window (PG-01 to PG-12).
+// and Escape do to the cables, from either end of a cable. No JUCE: the tests run without a window (PG-01 to PG-10; PG-11 is the windows').
 // The graph is never changed during a drag: a gesture is at most one edit, made on release and judged by Graph::check
 // on the patch as it would be.
 #pragma once

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Stephane P. Pericat
 //
-// The patch field's gestures (docs/p2/ROUTING.md, section 16.12, A59), registered before the code: PG-01 to PG-12.
+// The patch field's gestures (docs/p2/ROUTING.md, section 16.12, A59), registered before the code: PG-01 to PG-10 (PG-11 is the window checks').
 // ctest: wildband_patch_edit_tests. No window: src/PatchEdit.h is the gestures, the patch field (src/InstrumentUI.h)
 // only says what is under the pointer and draws.
 #include "../src/PatchEdit.h"
