@@ -2004,4 +2004,4 @@ The owner: "prepare the next P2 design review", contracts and outstanding decisi
   - A control input takes four cables, each with its own depth. It hears their sum of depth times source, clamped to −1 to +1; STRIKE hits on that sum.
   - One cable is today's, bit for bit; DEPTH acts on the selected cable.
   - The full suite has the same 17 FAIL lines as A63, none re-baselined.
-  - One rerun is outstanding: EditorCheck on its final binary, interrupted by the screen lock.
+  - EditorCheck on its final binary: interrupted by the screen lock, inconclusive (D19); rerun with the screen unlocked, 32 checks, 0 failed.

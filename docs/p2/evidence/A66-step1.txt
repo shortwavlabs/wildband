@@ -52,7 +52,7 @@ Accept. Preserve existing single-cable STRIKE behavior. D4: Accept." "Use test-f
   15. RT-01's digests (among them kOtherControl, six control cables at mixed depths), LI and the rings tests are
   unchanged: nothing re-baselined.
   Outside ctest: DepthCheck (final binary) 79 checks, 0 failed; SettingsCheck (pre-rings fixture) 126, 0 failed;
-  EditorCheck 32, 0 failed on the build before its last edit (see 4). Script checks: section 5.
+  EditorCheck 32, 0 failed (the final binary's uninterrupted rerun: see 4). Script checks: section 5.
 
 4. Deviations, and what is not covered
 --------------------------------------
@@ -67,7 +67,9 @@ Accept. Preserve existing single-cable STRIKE behavior. D4: Accept." "Use test-f
     32, 0 failed: "DEPTH moves it (0.79), the first kept (-0.45)"). Its upper bound was then loosened (0.8 to 0.95).
     The run of that final binary: 31 passed, 1 failed, "control: RECEIVE on connects (0 opened)", a control turned on
     by a mouse click, and the screen was found locked immediately after (CGSSessionScreenIsLocked). That run is
-    interrupted, so inconclusive (D19), not a pass: a rerun with the screen unlocked is outstanding.
+    interrupted, so inconclusive (D19), not a pass. The rerun, the same binary, the screen unlocked by the owner
+    (19:38:36-19:39:21 UTC): 32 checks, 0 failed, exit 0; "RECEIVE on connects (1 opened)"; "DEPTH moves it (0.79),
+    the first kept (-0.45)".
   - Not covered by an automated check: selecting the second of two cables by the mouse (a click on it, or on its
     badge). DepthCheck 4e and EditorCheck select it programmatically. For the owner's hand.
   - With three or four cables into one control input, the float sum follows the cables' order in the patch; the same
