@@ -777,6 +777,22 @@ void sampleAndHold()
     check (panicked && keptByRestore && byPlay && byLocal,
            "PT-06 (the instrument) STRIKE's hold: set by PANIC " + juce::String ((int) panicked) + ", kept through a restore (PR-3) " + juce::String ((int) keptByRestore)
                + ", released by PLAY " + juce::String ((int) byPlay) + " and by LOCAL's gesture " + juce::String ((int) byLocal) + " (RECEIVE's needs a radio: not tested here)");
+
+    // A gesture made before PANIC, which the audio thread has not seen yet, releases nothing after it: PANIC outranks it,
+    // as it outranks every toggle in its block (PLAY and CC 120 in one host block; RECEIVE and the editor's PANIC in one step)
+    auto beforePanic = [&] (auto gesture)
+    {
+        h.hold = true;
+        while (! h.holding.load()) std::this_thread::sleep_for (std::chrono::milliseconds (1));
+        gesture();
+        instrument.requestPanic();
+        h.hold = false;
+        return heldAfter();
+    };
+    const bool playFirst = beforePanic ([&] { instrument.loopActions[kLoopPlay].fetch_add (1); });
+    const bool grantFirst = beforePanic ([&] { instrument.receiveGrants.fetch_add (1); });      // as a shell publishes RECEIVE turned on
+    check (playFirst && grantFirst, "PT-06 (the instrument) a gesture made before PANIC, unseen by the audio thread, releases nothing after it: held after PLAY "
+                                    + juce::String ((int) playFirst) + ", after RECEIVE turned on " + juce::String ((int) grantFirst));
 }
 } // namespace
 

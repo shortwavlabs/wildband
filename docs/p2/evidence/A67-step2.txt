@@ -121,8 +121,9 @@ candidate sealed, nothing installed, no audio rendered. The contracts: MODULATIO
     rows), which is UI work. Step 3's DRIFT ports will narrow the free part further.
   - C4.3: confirm that only a restore clears the S&H, and not NEW, CLEAR or "WILDBAND".
   - Added with section 8, C5.2's static: RADIO's followers, and so its HITS and LEVEL outputs and its HITS trigger,
-    hear the tuner's static. Keep that, or take the followers before the static. The second changes every retune in
-    the default patch (RADIO's HITS into STRIKE, its LEVEL into the resonator's damping and DRIFT).
+    hear the tuner's static. Keep that, or take the followers before the static. The second would change every retune
+    in the default patch (RADIO's HITS into STRIKE, its LEVEL into the resonator's damping and DRIFT): inferred from
+    those cables and the code's order, not measured.
 
 7. Storage
 ----------
@@ -171,10 +172,10 @@ candidate sealed, nothing installed, no audio rendered. The contracts: MODULATIO
       gesture. Red without PLAY's release: "released by PLAY 0".
     PX-01 to PX-03 (the plug-in, a test station playing): held by PANIC, released by RECEIVE. Red without RECEIVE's
       release: "released by RECEIVE 0".
-  RECEIVE's release, first form, not kept: the radio leaving Idle. The full PANIC check then failed 1 of its 60 new
-  lines: PX-03, the inharmonic string, 96 kHz / 32, CC 120, "held by PANIC 0". A revocation sets the radio's phase to
-  Idle, and its worker, seeing the generation change, sets Connecting before Idle again (src/Radio.cpp, run()). A
-  callback in between read that as RECEIVE turned on.
+  RECEIVE's release, first form, not kept: the radio leaving Idle. The full PANIC check then failed 1 of its 72 new
+  lines ("60" when committed in b9c7f04; corrected in section 9): PX-03, the inharmonic string, 96 kHz / 32, CC 120,
+  "held by PANIC 0". A revocation sets the radio's phase to Idle, and its worker, seeing the generation change, sets
+  Connecting before Idle again (src/Radio.cpp, run()). A callback in between read that as RECEIVE turned on.
   Kept: RECEIVE's grants. src/ReceiverControl.h counts RECEIVE turned on (off to on, by setReceive or MIDI's toggle,
   either receiver); nothing else turns it on (PR-5). Each shell's 30 Hz receiver step publishes the count to the
   instrument, which releases the hold when it changes. New, tests/Tests.cpp, RX-04b: a grant counted once, none for
@@ -184,6 +185,7 @@ candidate sealed, nothing installed, no audio rendered. The contracts: MODULATIO
   Deviations and what is not covered:
     - A PLAY press releases the hold whatever LOOP holds, an empty LOOP included: the gesture counts, not the sound.
     - A source restarted in the same audio callback as a PANIC request releases the hold (marked in the code).
+      Superseded in section 9: that, and a gesture made before PANIC, now releases nothing.
     - MIC's audio input (A18) is offered by no shell yet. Its gesture joins the list when a shell offers it.
     - A restore, a host's reset, cables made or moved, automation and the S&H's own trigger release nothing (PR-3).
       Of these, only the restore is tested.
@@ -200,3 +202,52 @@ candidate sealed, nothing installed, no audio rendered. The contracts: MODULATIO
   session scratch, 0.0027 GB, removed after these runs, with two backups of mine in it: StateCheck.cpp before the
   PG-11 probe (every line in 5f5cf5d or 1f5e0d0) and Instrument.h with RECEIVE's first form. No render, no seal, no
   binary kept.
+
+9. After a second review: PANIC outranks a gesture made before it
+-----------------------------------------------------------------
+2026-12-10, 21:45-22:10 UTC, from b9c7f04 (the working tree committed with this section).
+  The gap: a gesture made before PANIC, which the audio thread had not seen yet, released STRIKE's hold after it. The
+  callback compared the gesture counts with what it had last seen, and PANIC's request set the hold from another
+  thread. PLAY and CC 120 in one host block, or RECEIVE turned on and the editor's PANIC within one 30 Hz step (the
+  step alone published RECEIVE's grants), would let the S&H's kept value pluck STRIKE with no gesture after PANIC:
+  against PR-3 and PR-4, and against the shells' rule that PANIC in a block outranks every toggle in it.
+  New, tools/PanicCheck.cpp, in PT-05's case: the audio thread paused between two blocks; PLAY's action counted (then,
+  in a second run, RECEIVE's grants raised as a shell publishes them); PANIC requested; the thread resumed. The hold
+  must stand. Red: "held after PLAY 0, after RECEIVE turned on 0".
+  The change:
+    src/Instrument.h  requestPanic() raises strikePanic, a flag of its own: the receiver step's `panic = true`, after
+                      a MIDI PANIC, would otherwise swallow a toggle that came after that PANIC. The callback takes
+                      the flag before it reads the counts, so every gesture published before PANIC is in the
+                      baseline. Only the callback writes strikeHeld. A gesture made after PANIC but before that
+                      callback is absorbed too: the hold lasts longer, never shorter. This reverses section 8's
+                      deviation.
+    src/Plugin.cpp, src/StandaloneReceiver.h
+                      setReceive publishes RECEIVE's grants at once, and panic() publishes them before requestPanic(),
+                      so a RECEIVE made before PANIC is in its baseline. The receiver step still publishes MIDI's
+                      toggles; a later PANIC already discards earlier ones (ReceiveRequests counts toggles after the
+                      latest PANIC only).
+  Green: the new check, and every PT-05 and PT-06 line.
+  Checked, nothing changed: Engine::panic() calls reset(), which zeroes STRIKE's 4 ms scan (hitScan). A hit detected
+  just before PANIC cannot complete its pluck after it.
+  Not covered: RECEIVE turned on, then CC 120 on the audio thread between setReceive's change and its publication (one
+  locked call, microseconds apart). The plug-in's CC 120 path cannot take the receiver lock to publish.
+
+  Corrections to section 8 and to b9c7f04's message:
+    - RECEIVE's first form failed 1 of 72 new PANIC lines, not 60.
+    - "A fix changes every retune in the default patch" is inferred from the default cables and the code's order,
+      not measured.
+  Both are corrected above. MODULATION-DESIGN-REVIEW.md now records two more things:
+    - C5.2's row: its static rule is not met in the code.
+    - PR-4's row: step 4's trigger must not raise LOOP's PLAY action counter, which PR-4 reads as the user's gesture.
+
+  The suite (ctest -j6): A63's 17 FAIL lines unchanged, PG-11, and TG-02's static check, left red. Nothing
+  re-baselined. 1659 check lines. wildband_tests 1141, 0 failed.
+  Outside ctest, on the final binaries:
+    PANIC 294, 0 failed: section 8's 293 and the new check.
+    Lifecycle (built) 41 and 52, tuner 28, each 0 failed.
+    SettingsCheck 126, DepthCheck 79, EditorCheck 32, each 0 failed (22:06:26-22:09:52 UTC, screen unlocked, full
+    screen control held, uninterrupted).
+  Storage: every build and check through the storage guard. The suites, PANIC, lifecycle and tuner each reported
+  +0.000 GB allocated; the builds' figures were not read. The volume's free space fell 23.8 GB during the suite,
+  from another writer. The project 3.15 GB of 10 GB. This session's guard scratch, 0.0005 GB, removed at the end.
+  No render, no seal, no binary kept.

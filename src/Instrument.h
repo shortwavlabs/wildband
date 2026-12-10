@@ -118,14 +118,15 @@ public:
     enum LocalState : int { kLocalPlaying, kLocalHeld, kLocalRestart };
     std::atomic<int> localState { kLocalPlaying };
     std::atomic<bool> roomHeld { false }, panicPending { false };      // panicPending: the standalone's (its window turns MIC off)
-    std::atomic<bool> strikeHeld { false };      // PR-4: set by PANIC, cleared by a source's restart (the callback)
-    std::atomic<int> receiveGrants { 0 };        // ReceiverControl::grants, from the shell's receiver step
+    std::atomic<bool> strikePanic { false };     // PR-4: PANIC's request (requestPanic only), taken by the callback
+    std::atomic<bool> strikeHeld { false };      // PR-4: the callback's: set by PANIC, cleared by a source's restart
+    std::atomic<int> receiveGrants { 0 };        // ReceiverControl::grants: the shells publish it on every change, before PANIC
     bool localWasOn = true, roomWasOn = true;    // the audio thread's, for those restarts
     int playsSeen = 0, grantsSeen = 0;
     /** Any thread, the audio and MIDI threads included: atomics only. KORUPT's original version off and the holds first,
         the engine's flag last, so that no block can excite an engine just reset (the callback takes the flag before it
         reads the holds and KORUPT's version: KR-05). */
-    void requestPanic() noexcept { koruptOriginal = false; localState = kLocalHeld; roomHeld = true; strikeHeld = true; panic = true; }
+    void requestPanic() noexcept { koruptOriginal = false; localState = kLocalHeld; roomHeld = true; strikePanic = true; panic = true; }
     /** LOCAL's gesture: while PANIC holds LOCAL, it restarts from its initial state on the next block. */
     bool restartLocal() noexcept { int held = kLocalHeld; return localState.compare_exchange_strong (held, kLocalRestart); }
     bool localHeld() const noexcept { return localState.load() != kLocalPlaying; }
@@ -183,9 +184,13 @@ public:
         // PR-4 (D21): PANIC holds STRIKE's plucks until the user restarts a source: LOCAL or MIC (ROOM's helper), seen as its rise
         // (PANIC only makes them fall); RECEIVE, its grants (the shells' 30 Hz step publishes them; not the radio's state, which
         // passes through Connecting as a revocation ends); or PLAY, the gesture (button or MIDI) that restarts LOOP (IR8, PR-2).
-        // ponytail: a restart in the same callback as a PANIC request releases it; per-block, the gestures are seconds apart
+        // PANIC's request is taken before the counts are read, so every gesture published before it is in the baseline: PANIC
+        // outranks it, as it outranks every toggle in its block. One made after it but before this callback is absorbed too
+        // (held longer: the user restarts again). Only this callback writes strikeHeld
+        const bool panicked = strikePanic.exchange (false);
         const int plays = loopActions[kLoopPlay].load(), grants = receiveGrants.load();
-        if ((localOn && ! localWasOn) || (roomOn && ! roomWasOn) || grants != grantsSeen || plays != playsSeen) strikeHeld = false;
+        if (panicked) strikeHeld = true;
+        else if ((localOn && ! localWasOn) || (roomOn && ! roomWasOn) || grants != grantsSeen || plays != playsSeen) strikeHeld = false;
         localWasOn = localOn; roomWasOn = roomOn; grantsSeen = grants; playsSeen = plays;
 
         Controls c;

@@ -684,7 +684,7 @@ The owner: "Approved: seal p2-routing-7 for the next patching audition." No DSP 
 - **Also red, new:** TG-02's static check. The tuner's static reaches RADIO's HITS and LEVEL, and fires RADIO's HITS trigger, against C5.2's "broadcast-only" (the same on main).
 - **For the owner:**
   - Confirm that only a restore clears the S&H (C4.3), not NEW, CLEAR or "WILDBAND".
-  - The static: keep RADIO's followers on the broadcast with its static, or take them before it. The second changes every retune in the default patch.
+  - The static: keep RADIO's followers on the broadcast with its static, or take them before it. The second would change every retune in the default patch (inferred, not measured).
 - **Built with step 2:** PR-4 (D21), STRIKE's plucks held by PANIC until a source is restarted, with PT-06's sample-and-hold form.
 - **Next:** step 3, DRIFT's audit and port, with PT-06's DRIFT form.
 - **Not done:** cross-format qualification; RT-13 and A47's held-out qualification; no install, merge or release.

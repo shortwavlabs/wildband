@@ -92,6 +92,7 @@ public:
         const juce::ScopedLock sl (receiverLock);
         requests.discardToggles();
         control.setReceive (0, on);
+        instrument.receiveGrants = control.grants();      // at once, so a PANIC after it outranks it (PR-4)
         if (! on) cancelLocked();
     }
     bool receiving() const { const juce::ScopedLock sl (receiverLock); return control.receiving (0); }
@@ -99,6 +100,7 @@ public:
     {
         const juce::ScopedLock sl (receiverLock);     // one step for the timer, which counts hushes under this lock
         instrument.radio.hush();        // silent from now on, until this PANIC's own revocation has stopped the radio (docs/p1/PANIC-FIX.md)
+        instrument.receiveGrants = control.grants();      // before PANIC: a RECEIVE made before it is outranked (PR-4)
         instrument.requestPanic();      // LOCAL and ROOM held, and the engine silences itself on the next audio block
         const int hushes = instrument.radio.hushCount();
         revoke();

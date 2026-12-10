@@ -48,6 +48,7 @@ public:
         const juce::ScopedLock sl (lock);
         requests.discardToggles();      // an explicit setting supersedes MIDI presses still pending
         control.setReceive (0, on);
+        instrument.receiveGrants = control.grants();      // at once, so a PANIC after it outranks it (PR-4)
         if (! on) cancelLocked();
     }
     bool receiving() const { const juce::ScopedLock sl (lock); return control.receiving (0); }
@@ -56,6 +57,7 @@ public:
     {
         const juce::ScopedLock sl (lock);
         instrument.radio.hush();
+        instrument.receiveGrants = control.grants();      // before PANIC: a RECEIVE made before it is outranked (PR-4)
         instrument.requestPanic();
         instrument.navSteps = 0;
         instrument.presetRequest = -1;
