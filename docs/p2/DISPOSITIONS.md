@@ -459,3 +459,40 @@ A47 (§14) wrote H1 to H7 in the instrument's terms of A42: switches, normals, I
   - A47's development run (351 checks, 86 failed) and its calibration (30 checks, 4 failed) ran on `7cb0b8f`'s binary, a build of the harness, and were not rerun at the final revision (src/ is unchanged since; the tests changed only for RT-01's re-baseline);
   - the window checks are built, not run;
   - RT-13 waits for the next sealed candidate.
+
+## 8. The owner's audition of `p2-routing-4` (2026-12-09, A59)
+
+The record is ROUTING.md §16.12. These are **owner audition dispositions**. The owner's words: "Do not treat subjective acceptance as proof of numerical equivalence or full qualification." "Do not rebaseline unresolved failures merely to obtain green tests." No line below is re-baselined by them.
+
+| Group | Lines | Before the audition | The owner, 2026-12-09 | Now |
+|---|---|---|---|---|
+| G6 | RT-01 row 5 | Waiting on the audition | **PASS,** by ear | The line is red. Restating it needs the owner's R3 |
+| G6 | RT-01 row 6 | Waiting on the audition | **PASS,** by ear | The same |
+| G6 | RT-01 row 10 | Waiting on the audition | "remains a concern" | Open, red |
+| G1 | RP-05 at 88.2 kHz | Unresolved | "was not tested" | Open, red |
+| G4 | LI-01's PANIC and tail comparisons (15) | Not measured | Feedback and PANIC: **PASS,** by hand | Open, red. A pass by hand measures no comparison |
+| | The development controls (UI-12) | Their checks pass | "failed their audition" | Open. What failed is to be registered in the owner's words before anything is changed |
+| | RT-13 | Not run | | Not run |
+| | A47's held-out set | Not entered | | Not entered; item 15 deferred |
+
+**Also passed by the owner, by hand and ear, with no line attached:** the default instrument and explicit patching; KORUPT with RD12's audio clamp at ±12; LOOP's start and restart; state restoration.
+
+**Overall:** "conditional acceptance of the routing architecture, not acceptance of P2 as complete."
+
+### Readiness at A59
+
+The suite at `dafb8b6` ([A59-ctest.txt](evidence/A59-ctest.txt)), the window checks at `5d9c229` ([A59-window.txt](evidence/A59-window.txt)); ROUTING.md §16.12, "What ran".
+
+- **Still red, 19 lines, each with A58's text, none new and none re-baselined:**
+  - RP-05 at 88.2 kHz (G1, 1): unresolved, not tested by the owner;
+  - RT-01's rows 5, 6 and 10 (G6, 3): rows 5 and 6 passed by ear and wait for the owner's R3; row 10 is the owner's concern;
+  - LI-01's PANIC and tail lines (G4, 15): not measured, so not re-baselined.
+- **Built since `p2-routing-4`, and not yet auditioned:** LOOP's OVERDUB switch; the patch field's gestures; the hint's wording.
+- **Three checks' gestures revised by the owner's new rule** (UI-11e, UI-02's cable, UI-08's PANIC line), each recorded in §16.12. No assertion of an unresolved failure was changed.
+- **The window checks:** EditorCheck and SettingsCheck pass; DepthCheck's last section needs one hands-off run.
+- **Decisions waiting on the owner:** §16.12, "For the owner" (KORUPT's level policy, LD12 to LD16, the gestures' rule 3, VOICE's name, R3 for rows 5 and 6, what failed in row 10 and in the development controls).
+- **Not done:**
+  - no sealed candidate, no install, no merge, no release, and no held-out run;
+  - A47's item 15 is deferred;
+  - RT-13 is not run;
+  - the audition is not qualification.

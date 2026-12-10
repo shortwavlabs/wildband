@@ -147,6 +147,10 @@ The core musical character (Rings, DISSOLVE, STRIKE) is accepted and is not reop
 | Bounded feedback routing (qualified under RP-21 too, with the loop settled and at its longest registered decay; amended method) | High |
 | Adjustable envelope follower/gate | High |
 | Undo/recovery and clear valid socket affordances; protection against unsafe feedback, uncontrolled event rates and invalid routing | High; the protections essential |
+| **Instrument-level undo and redo,** Command+Z and Shift+Command+Z (owner, 2026-12-09; [requirements](p2/EDITING-AND-PRESETS.md), §3): parameters, cables and their depths, processor switches, randomization, patch initialization and preset loads, in bounded history; never audio recordings, streaming, device configuration or PANIC | **Required. Designed first:** randomization and presets depend on it |
+| **Randomization,** Command+R (owner, 2026-12-09; [requirements](p2/EDITING-AND-PRESETS.md), §4): the musical parameters, cable depths and the mixer within safe limits; the patch's cables kept; one undoable transaction | **Required,** after undo and redo |
+| **Production preset management** (owner, 2026-12-09; [requirements](p2/EDITING-AND-PRESETS.md), §5): factory and user presets, browsing, Save and Save As, rename and delete, the modified mark, versioned state. CLEAR, NEW and WILDBAND are development commands, not a preset system | **Required,** after undo and redo; its interface with P4 |
+| Cables made, moved and pulled out from either end; Shift for a cable beside those at a socket; Escape; selection where several cables share a socket (owner, 2026-12-09; [record](p2/ROUTING.md), §16.12) | Built in the development UI; awaits the owner's audition |
 | LOOP audio routes, signed CV and bounded slice/retrigger events | High |
 | General clock/trigger routing | Stretch |
 
@@ -177,6 +181,8 @@ DISSOLVE's selected default topology should not unnecessarily restrict future se
 Kept as they are: the thresholds (−90 dB at default drive, −80 dB at maximum reachable drive; −150 and −140 dBFS near-silent), the failures on record, the diagnostic evidence and the reproduction procedures. The experimental 19 kHz low-pass is not implemented.
 
 **Brought forward (owner, 2026-12-06, after LOOP's audition).** The patch bay's hardcoded audio routing prevents meaningful independent audition of the modules and their interactions. P2's modular audio routing and a basic four-channel mixer are brought forward, before the rest of P2; GLUE may follow once the routing and the mixer are qualified. The architecture, port inventory, routing semantics and acceptance criteria are registered before the code: [p2/ROUTING.md](p2/ROUTING.md) (the provisional decisions RD1 to RD15; RD3, DISSOLVE, and RD11, MIC's audio, are for the owner).
+
+**After the audition of `p2-routing-4` (owner, 2026-12-09; [record](p2/ROUTING.md), §16.12).** The routing architecture is conditionally accepted; **P2 is not accepted as complete.** Built since, and awaiting the owner's audition: LOOP's OVERDUB switch ([LOOP.md](p1/LOOP.md), §11) and the cable gestures above. VOICE and its MIX stay as built ([VOICE.md](p2/VOICE.md)). Open, and not re-baselined: RT-01 row 10, RP-05 at 88.2 kHz, LI-01's PANIC and tail comparisons, RT-13 and A47's held-out qualification. For the owner: KORUPT's output-level policy (§16.12). **Order of the new work:** the audition's corrections first; then undo and redo, designed before randomization and preset management are built.
 
 **Exit:** meaningful playable patches, visible cause/effect, recovery, safe live routing. **P2 is not accepted (owner, 2026-12-04) until** every audio module's inputs and outputs, ROOM's three stages included, are in the patch field; the normalled default plays without a cable; and other processing orders, parallel routes, independent mixer sends and bounded feedback paths are demonstrated, under the exit gate above.
 

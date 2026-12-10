@@ -34,6 +34,8 @@ The owner's words:
 
 ## 1. VOICE, function by function
 
+*(What follows is the design, from before Stage 2. VOICE as it is built since is in [VOICE.md](VOICE.md).)*
+
 VOICE today is the excitation's path from VOICE IN to VOICE OUT, built in seven plan steps (`Engine.h`). Each of its functions is assigned to one of three things:
 - **a cable;**
 - **a module's own DSP**, kept as the owner allows: bypass, dry/wet, gain staging and latency;

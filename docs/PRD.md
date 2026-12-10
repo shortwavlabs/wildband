@@ -29,6 +29,8 @@ Open the standalone app; hear a safe default. Tune a live Icecast/Shoutcast-comp
 
 **Post-P0 amendment:** [LOOP / Tapestry research](TAPESTRY-LOOPER-RESEARCH.md) is an owner-approved high-priority investigation of very short, explicitly captured volatile radio fragments. No change to P0 gates. No persisted audio or sample library.
 
+**Requirements after the P2 routing audition (owner, 2026-12-09):** instrument-level undo and redo (Command+Z, Shift+Command+Z), instrument-wide randomization (Command+R) and production preset management, registered in [p2/EDITING-AND-PRESETS.md](p2/EDITING-AND-PRESETS.md). Undo and redo are designed first; the other two depend on them. No LOOP audio, microphone activation or network reception activation in any preset. Not built.
+
 **Out of scope:** full-performance recording/export, sample harvesting, cloud user accounts, livestream relay service, Windows parity, raw RF sensing without SDR, full Eurorack simulation.
 
 ## Experience acceptance

@@ -1,0 +1,47 @@
+A59: the window checks after the audition's corrections (docs/p2/ROUTING.md, section 16.12)
+=============================================================================================
+2026-12-09, in build/, each under the storage guard. Build identity (build/identity/BUILD.txt): commit
+143515ea1a60721840eea1619315a26051b1bf29-dirty (the uncommitted edits: docs/, and for the second run
+tools/EditorCheck.cpp as committed in 5d9c229). No screenshots kept. The machine was in use, not hands off.
+
+1. First run, at 143515e
+------------------------
+  EditorCheck (sh tools/run_editor_check.sh build): 31 checks, 2 failed, exit 1
+    FAIL  a cable dragged from RADIO HITS to SHAPE is the processor's patch; its DEPTH, dragged, is too (100 %)
+    FAIL  PANIC (CC 120) while a cable lifted from channel 3 is dragged to channel 2: sound before (0.1232); the drag completes as patched, the patch and the mixer otherwise unchanged; exact silence after it (loudest 0)
+  DepthCheck: sections 1 to 5, 33 lines pass, 0 FAIL, including 4b's four (PG-11); then section 6 (the selectors'
+    menus, RINGS-R8): "INCONCLUSIVE: no menu opened while the process was in the background (foreground 0) - run again
+    hands off", exit 99
+  SettingsCheck (tests/fixtures/pre-rings-state/standalone.settings): 126 checks, 0 failed, exit 0
+
+2. The two EditorCheck lines: the cause, read from the check before anything changed
+------------------------------------------------------------------------------------
+  The editor check had not been run since the gestures changed (6ff844f). Both lines encode the rule before A59.
+  - UI-02's cable was one plain drag from RADIO HITS to SHAPE. In WILDBAND's patch RADIO HITS has a cable (to STRIKE),
+    so by the owner's rule of 2026-12-09 that drag carries it by its output end, and SHAPE, an input, refuses an
+    output's end: nothing changes. Revised: the check asserts that the plain drag changes nothing, then makes the cable
+    with Shift. What it asserts of the cable and of its DEPTH is unchanged.
+  - UI-08's PANIC line asserted that a cable lifted from channel 3 is unplugged while it is dragged (one cable left
+    in the channel), and expected the first cable into channel 3 to be the one moved. Nothing is unplugged until the
+    release (PG-10), and the drag carries the selected cable, else the one on top (PG-07). Revised: it asserts that the
+    patch played is unchanged during the drag, and expects the cable the rule carries. Kept: sound before, the drag
+    completes as patched, the mixer unchanged, the radio hushed, exact silence after PANIC. PANIC inside a plan's fade
+    is the engine's RT-08c, which passes (A59-ctest.txt).
+  No product code changed for either line.
+
+3. Second run, with tools/EditorCheck.cpp as in 5d9c229
+-------------------------------------------------------
+    pass  a plain drag from RADIO HITS, which has a cable, to SHAPE changes nothing; with Shift the cable is made and is the processor's patch (the gesture revised, A59: it was one plain drag); its DEPTH, dragged, is too (-45 %)
+    pass  PANIC (CC 120) while a cable carried from channel 3 is dragged to channel 2: sound before (0.1232); nothing is unplugged during the drag (revised, A59: the lift used to unplug it); the drag completes as patched, the patch and the mixer otherwise unchanged; exact silence after it (loudest 0)
+  31 checks, 0 failed
+  editor exit 0
+  INCONCLUSIVE: no menu opened while the process was in the background (foreground 0) - run again hands off
+  depth exit 99
+  DepthCheck again stopped at section 6, inconclusive (sections 1 to 5: 33 pass, 0 FAIL).
+
+4. What stands
+--------------
+  EditorCheck 31 checks, 0 failed. SettingsCheck 126 checks, 0 failed. wildband_state_check 133 checks, 0 failed
+  (ctest). DepthCheck: 33 lines pass and its last section is inconclusive on this build; it ran complete, 37 checks,
+  0 failed, earlier the same day on the tree committed as 6ff844f. It needs one hands-off run.
+  Not run: RT-41's round trip with an older sealed standalone (it needs the owner's hand to quit it).

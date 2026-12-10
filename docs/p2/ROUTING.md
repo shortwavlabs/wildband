@@ -1370,3 +1370,165 @@ DISPOSITIONS.md §5's table is the re-registration, with these changes:
 - A musical audition build, not qualification. Nothing is installed, merged or released.
 - **Sealed** from `12a10f6`: 139 files, SHA256SUMS verified; the app, the AU and the VST3 each carry that commit and pass `codesign --verify --deep`; no audio file in it.
 - **The window checks, run against the candidate's own build** ([A58-window.txt](evidence/A58-window.txt)): EditorCheck 31, DepthCheck 33 and SettingsCheck 123 checks (UI-12 (a) to (e) among them), and RT-41 with `p2-routing-3`'s standalone (3 checks), each with 0 failed. This closes A57's "built, not run".
+
+### 16.12 The owner's audition of `p2-routing-4`, and what followed (2026-12-09, A59)
+
+**The verdict, in the owner's words:** "The verdict is conditional acceptance of the routing architecture, not acceptance of P2 as complete." "Record these as owner audition dispositions. Do not treat subjective acceptance as proof of numerical equivalence or full qualification."
+
+**The candidate:** `auditions/p2-routing-4`, sealed from `12a10f6`; the standalone, by hand. It is unchanged: its 139 files verify against its own `SHA256SUMS` (2026-12-09, after this work). Four `.DS_Store` files in its folders are dated 2026-12-09 17:38, before this work began; they are Finder's, and the seal does not count them.
+
+#### The dispositions
+
+| Item | The owner | What that settles, and what it does not |
+|---|---|---|
+| Default instrument and explicit patching | **PASS** | By hand and ear |
+| RT-01 row 5 | **PASS** | By ear. Its numerical line stays red: no R3 restates it |
+| RT-01 row 6 | **PASS** | The same |
+| KORUPT, and RD12's revised audio clamp (±12) | **PASS** | By ear |
+| LOOP's start and restart | **PASS** | By ear |
+| Feedback and PANIC | **PASS** | By hand. LI-01's PANIC and tail comparisons stay unmeasured |
+| State restoration | **PASS** | In the standalone |
+| RT-01 row 10 | "remains a concern" | Open. Red |
+| The development controls (UI-12) | "failed their audition" | Open. They are development UI; the automated UI-12 checks pass, which is not the same thing |
+| RP-05 at 88.2 kHz | "was not tested" | Open. Red |
+| Overall | "Overall musical acceptance remains conditional" | Not qualification, not a release decision |
+
+The disposition matrix's rows are updated in [DISPOSITIONS.md](DISPOSITIONS.md), §8.
+
+#### 1. MIX, VOICE and REFERENCE
+
+- **MIX is a UX clarification, not a defect.** The owner's words, after the investigation began: "It was a user misunderstanding of the current signal topology, not an established DSP defect." "Do not redesign the MIX behavior or VOICE architecture to address the original report. Preserve the current behavior, document the explanation and record the finding as a UX clarification."
+- **What was established** is in [VOICE.md](VOICE.md), §3: MIX is VOICE's dry/wet, exact at both ends in WILDBAND and in NEW; it has nothing to act on where no cable passes through VOICE; not a regression (RT-43, 8 checks).
+- **VOICE as built, and a naming proposal** for the control-contract review: [VOICE.md](VOICE.md), §1, §2 and §5. No DSP is changed.
+- **REFERENCE's silence is expected** from the cables and MODE: [VOICE.md](VOICE.md), §4 (RT-44, 5 checks). It is development-only and is kept while the tests use it.
+- **One wording corrected:** the hint under the field named RESONATOR IN for VOICE's IN.
+- RT-43 and RT-44 describe the engine as built. They passed when written, because nothing was changed: they are records of behaviour, not tests written first.
+
+#### 2. LOOP's OVERDUB
+
+Ported and built test-first: [LOOP.md](../p1/LOOP.md), §11 (the audit of the original, N5, LP-15, LI-11, LI-12, LQ-01 (8), the questions LD12 to LD16 and the parity table).
+
+#### 3. KORUPT's output levels (measured; a decision for the owner, nothing changed)
+
+**The owner's words:** "The owner confirms that MIXED is noticeably louder than the individual outputs." "Do not silently migrate saved mixer levels or compensate by modifying unrelated downstream processors."
+
+**Measured** in memory, 30 cases ([A59-korupt-levels.txt](evidence/A59-korupt-levels.txt); `build/wildband_routing_tests --korupt-levels`): five inputs from −23 to −3 dBFS RMS, six settings of KORUPT, at each output.
+
+| Output | RMS, dBFS | Peak, dBFS | Depends on the input's level | Depends on LEVEL, SQUARE, OSC, SUB |
+|---|---|---|---|---|
+| SQUARE, OSC, SUB | −18.1 to −18.0 | −17.3 | No | No: they are the raw voices (RD13) at A31's −18 dB |
+| MIXED | −0.9 to +2.5 | +2.3 to +2.7 | No | Yes, within that range |
+
+- **MIXED is 17.1 to 20.5 dB above the loudest single voice output.** 18.0 dB of that is the trim the three carry and MIXED does not (Q5). The rest is MIXED's own sum.
+- **MIXED's level does not follow its input:** a −23 dBFS radio and a −3 dBFS one give the same MIXED. KORUPT's voices are generated.
+- **MIXED peaks above full scale** at its socket, in every case.
+- **RD12 does not act on it:** a cable's limit, ±12, is 18.9 dB above MIXED's largest peak.
+- **At the master** (computed from the engine's laws, not measured): with the channel's LEVEL at its default (0.75, unity; pan centre is unity) and the master's LEVEL at its default (0.5, −6 dB), MIXED alone reaches the ceiling at about −3.4 dBFS peak, where the ceiling's curve already takes about 1.5 dB off. With the master's LEVEL at unity it would reach it at +2.6 dBFS, 3.6 dB over the ceiling's −1 dBFS. One voice output arrives about 20 dB lower and the ceiling does not touch it.
+
+**A policy, for the owner.** The consistent rule would be: *an audio output meant for a mixer channel sits at one nominal level, the voices' −18 dBFS RMS.* MIXED is the one output that breaks it, by Q5, because the voice's accepted sound is MIXED into RESONATOR at that level.
+
+| | Policy | Cost |
+|---|---|---|
+| **K1** | **Keep Q5; name the two levels.** The port inventory says SQUARE, OSC and SUB are at the nominal level and MIXED at "through" level. The guide says: MIXED straight into the mixer wants its channel's LEVEL near 0.27, where the voices sit at 0.75 (Q5's compensated fixtures) | Nothing changes. MIXED stays loud at the mixer until the fader is moved |
+| **K2** | **One level at the socket:** MIXED takes A31's trim too | Reverses Q5 (R3). Every patch where MIXED feeds a processor changes: RESONATOR is driven 18 dB lower, which Q5's own measurement found is not compensable downstream. WILDBAND's accepted sound changes |
+| **K3** | **A second socket:** MIXED as it is, and beside it the same signal at the nominal level | One more port (its ID at the end of the list). No existing patch or saved level changes |
+| K4 | Raise the three voices to MIXED's level | Not proposed: A31 was decided against exactly that |
+
+- **Recommended: K1 now, and K3 if MIXED is wanted on the mixer beside its own voices without a trip to the fader.** K2 is the only one that changes the accepted sound.
+- **No code is changed, no saved level is migrated, and nothing downstream is touched.**
+
+#### 4. The patch field's gestures (PG-01 to PG-11)
+
+**The owner's words:** "Cable creation and disconnection must work from either endpoint."
+
+**The rules** (`src/PatchEdit.h`, without JUCE, as `src/LoopEdit.h` is):
+
+| Gesture | Where | Result |
+|---|---|---|
+| Click | A cable | Selects it |
+| Click | A socket with cables | Selects the cable on top at it; again, the next one down, and around |
+| Click | A free socket; empty space | Nothing; deselects |
+| Drag | From a free socket, output or input | A new cable from it |
+| Drag | From a socket with cables | Picks up the selected cable if it ends there, else the one on top, by that end |
+| Shift-drag | From a socket with cables | A new cable beside them |
+| Release | On a socket | The cable is made, or moved there with its depth. Its input end on a taken input replaces what is in it, or with Shift (audio) is summed, up to four (RD7) |
+| Release | On a socket `Graph::check` refuses | Nothing changes, and a carried cable stays where it was. The status line says why |
+| Release | On the cable's own socket | Nothing |
+| Release | In empty space | A carried cable is removed. A new one is nothing |
+| Escape | During a press or a drag | Cancelled; nothing changes |
+| Double-click | A cable | Removes it |
+
+**What changes for the hand, against `p2-routing-4`:**
+
+1. A cable can be started from an input.
+2. A cable can be picked up by its output end, and moved to another output.
+3. **A plain drag from an output that already has a cable now carries that cable.** Before, it always started another. To add one: Shift-drag, or start from the free input.
+4. **Nothing is unplugged during a drag.** Before, picking a cable up removed it at once, so a move was two changes and two fades; it is one. A release on a socket that refuses the cable used to lose it; it now stays.
+5. Escape cancels.
+6. A click on a socket with several cables steps through them.
+7. A cable pulled out says so in the status line.
+
+**Kept:** signal types, the loop rule and LOOP's input (RD8), fan-in, depth, a cable's identity by both its ends, the transition and its fade (`editPatch`), and what is saved. All are `Graph`'s and the shells', which the gestures only call (PG-08, PG-10). A moved cable goes to the end of the list and is drawn on top, as before.
+
+| ID | Requirement | Where | Result |
+|---|---|---|---|
+| PG-01 | A new cable from either end; the same graph either way | `wildband_patch_edit_tests` | pass |
+| PG-02 | A cable moved by either end, its depth kept; put back, nothing | same | pass |
+| PG-03 | Pulled out from either end, and only it | same | pass |
+| PG-04 | Shift: a second cable from an output, a second into an audio input; replace or sum at the release; the fifth, and a control input's second, refused | same | pass |
+| PG-05 | Escape, pending or carried, from each end | same | pass |
+| PG-06 | Double-click | same | pass |
+| PG-07 | Selection at a socket with several cables; which one a drag carries | same | pass |
+| PG-08 | Each refusal of `Graph::check` stands from either end and changes nothing; a move is judged on the patch without the cable moved | same | pass |
+| PG-09 | What a drag offers is what its release does, for every socket (1464 releases) | same | pass |
+| PG-10 | No gesture changes the patch before its release; each leaves a patch that builds in another order (A1) | same | pass |
+| PG-11 | In the windows: the standalone's (a new cable from an input, a move by the output end, Escape through the window, a pull-out) and the plug-in's editor (a plain drag from an occupied output carries; Shift adds) | `wildband_depth_check` 4b; `wildband_state_check`; EditorCheck's two revised lines | pass |
+
+- PG-01 to PG-10 were written first and seen failing against a stub (22 of 25). PG-11's lines were written after the wiring and were not seen failing.
+- **Three existing checks' gestures are revised, by the owner's rule.** None is a re-baseline of an unresolved failure: each encoded the rule the owner replaced, and no product code changed for them.
+  - **UI-11e** (`wildband_state_check`) dragged a new cable from LOCAL OUT after NEW, where LOCAL OUT has cables. That drag now carries a cable (rule 3), so the check starts from the free input, MIXER IN 2. What it asserts is unchanged: the cable is added and nothing else changes.
+  - **UI-02's cable** (EditorCheck) was one plain drag from RADIO HITS, which has a cable, to SHAPE. That drag now carries the cable, and SHAPE refuses an output's end. The check asserts that the plain drag changes nothing, then makes the cable with Shift. What it asserts of the cable and its DEPTH is unchanged.
+  - **UI-08's PANIC line** (EditorCheck) asserted that a cable lifted from a channel is unplugged while it is dragged. Nothing is unplugged until the release (rule 4); the check asserts that, and expects the cable the rule carries. PANIC, the completed drag, the mixer and the exact silence are asserted as before. PANIC inside a plan's fade stays covered by the engine's RT-08c.
+  - **These two were found late:** the editor check was not run when the gestures were committed (`6ff844f`). Its first run afterwards failed both lines ([A59-window.txt](evidence/A59-window.txt)).
+- **Escape in a host is not verified.** The field takes the key only during a press or a drag and leaves every other key alone. Whether Logic or Live passes Escape to the plug-in's window is for the owner's hand.
+
+#### 5. Still open (the owner's words: "Do not rebaseline unresolved failures merely to obtain green tests")
+
+| Item | State |
+|---|---|
+| RT-01 row 10 | Red. The owner's concern |
+| RT-01 rows 5 and 6 | Passed by ear. Their lines stay red until an R3 restates them |
+| RP-05 at 88.2 kHz | Red, unresolved, not tested by the owner |
+| LI-01's PANIC and tail comparisons (15 lines) | Red: not measured, so not re-baselined |
+| RT-13 | Not run |
+| A47's held-out qualification | Not entered; nothing consumed. Item 15 deferred |
+
+#### 6. New requirements (the owner's addendum, 2026-12-09)
+
+Undo and redo, randomization and production preset management are registered in [EDITING-AND-PRESETS.md](EDITING-AND-PRESETS.md) and on the [roadmap](../ROADMAP.md). Nothing of them is built. Undo and redo are designed first.
+
+#### 7. What ran
+
+- **The suite** (code at `dafb8b6`; [A59-ctest.txt](evidence/A59-ctest.txt)): 17 tests, the same 3 failing. **19 FAIL lines, each with A58's text, none new and none re-baselined:** RP-05 at 88.2 kHz (1), RT-01's rows 5, 6 and 10 (3), LI-01's PANIC and tail comparisons (15).
+- **New since A58, all passing:** `wildband_patch_edit_tests` (25 checks); RT-43 and RT-44 (13); LP-15 and upstream's overdub tests (22, in `wildband_loop_tests`); LI-11 (6); LQ-01 (8); LI-12 and PG-11 in `wildband_state_check` (4).
+- **The window checks** ([A59-window.txt](evidence/A59-window.txt)):
+  - EditorCheck: 31 checks, 0 failed, **after two of its gestures were revised** (§4 above). Its first run failed those two lines.
+  - SettingsCheck: 126 checks, 0 failed.
+  - DepthCheck: sections 1 to 5 pass (33 lines, PG-11's four among them). Its last section, the selectors' menus, was inconclusive twice because the machine was in use. It ran complete, 37 checks and 0 failed, earlier the same day. **It needs one hands-off run.**
+- **After the suite:** `143515e` corrects two comments and `5d9c229` the editor check. Under `src/` nothing but one comment changed after `dafb8b6`; the suites it touches were run again and pass.
+- **Not run:** RT-13; A47's harness and its held-out set; RT-41's round trip with an older sealed standalone.
+- **Not done:** no sealed candidate, no install, no merge. PR #58 stays a draft. Nothing was rendered to disk.
+
+#### 8. For the owner
+
+1. **KORUPT's levels:** K1, K2 or K3 (§3 above).
+2. **OVERDUB off:** replace, as built and as the original, or a punch-in that keeps the loop's length (LD12). And LD13 to LD16.
+3. **The gestures:** rule 3 in particular, at the next audition.
+   - **G1, as built:** a plain drag from a socket with cables carries a cable; Shift-drag adds one. This is how the owner's list reads ("Moving an existing cable from either endpoint", "Shift-drag for additional connections").
+   - **G2, the alternative:** a plain drag from an occupied *output* adds a cable, since one output often feeds several inputs, and its end is carried only once the cable is selected. Inputs stay as G1.
+   - Under G1 the commonest old gesture, an occupied output dragged to an input, is now refused with a message. Two existing checks did exactly that.
+4. **VOICE's name:** N1 or N2 ([VOICE.md](VOICE.md), §5), with the control-contract review.
+5. **RT-01 rows 5 and 6:** whether to restate their lines under R3 now that they pass by ear.
+6. **RT-01 row 10 and the development controls:** what was wrong, in the owner's words, so that it can be registered before anything is changed.
+7. **A new sealed candidate** for the next audition: not made. It needs the owner's approval.
+8. **One hands-off window** for DepthCheck's last section (`sh tools/run_window_checks.sh`), before or with the next candidate.
