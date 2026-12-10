@@ -586,7 +586,7 @@ private:
             juce::String h;
             if (learn.getToggleState()) h = "Touch a knob on screen, then move a control on your controller.";
             else if (patch.graph.cableInto (kMasterAudioIn) < 0) h = "Nothing reaches MASTER IN: silence. Press NEW or WILDBAND, or drag a cable into MASTER IN.";      // first: no other cable sounds without it (A53)
-            else if (patch.graph.cableInto (kResAudioIn) < 0) h = "Nothing is patched into RESONATOR IN: drag a cable from an AUDIO output.";
+            else if (patch.graph.cableInto (kResAudioIn) < 0) h = "Nothing is patched into VOICE IN (MIX's dry side): drag a cable from an AUDIO output.";      // VOICE's socket, by its name on the field (A59)
             else if (patch.graph.cableInto (kResAudioIn) == kRadioAudioOut && ! receiving) h = "RECEIVE is off: press RECEIVE to hear the station. LOCAL and everything else play without it.";
             else if (patch.graph.cableInto (kResAudioIn) == kLocalAudioOut) h = instrument.localHeld() ? "PANIC holds LOCAL: press LOCAL to restart it." : "LOCAL is playing. It is not live radio.";
             else if (roomMessage.isNotEmpty()) h = roomMessage;

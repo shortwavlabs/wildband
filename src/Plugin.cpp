@@ -1134,7 +1134,7 @@ private:
             juce::String h;
             if (learn.getToggleState()) h = "Touch a knob, < >, a station or a LOOP action, then move a control on your MIDI controller.";
             else if (patch.graph.cableInto (kMasterAudioIn) < 0) h = "Nothing reaches MASTER IN: silence. Press NEW or WILDBAND, or drag a cable into MASTER IN.";      // first: no other cable sounds without it (A53)
-            else if (patch.graph.cableInto (kResAudioIn) < 0) h = "Nothing is patched into RESONATOR IN: drag a cable from an AUDIO output.";
+            else if (patch.graph.cableInto (kResAudioIn) < 0) h = "Nothing is patched into VOICE IN (MIX's dry side): drag a cable from an AUDIO output.";      // VOICE's socket, by its name on the field (A59)
             else if (patch.graph.cableInto (kResAudioIn) == kLocalAudioOut) h = in.localHeld() ? "PANIC holds LOCAL: press LOCAL to restart it." : "LOCAL is playing. It is not live radio.";
             else h = "Prototype interface. The ten knobs, MODEL, LOOP's, KORUPT's and ROOM's knobs are host parameters; MIC's sockets are neutral in the plug-in.";
             hint.setText (h, juce::dontSendNotification);

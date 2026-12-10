@@ -1410,13 +1410,24 @@ int main()
             {
                 pressIt (command);
                 const PatchState before = o.played();
-                dragOn (o.field, o.field.socket (kLocalAudioOut), o.field.socket (kMixerIn2));
+                dragOn (o.field, o.field.socket (kMixerIn2), o.field.socket (kLocalAudioOut));      // from the free input (A59, section 16.12): after NEW, LOCAL OUT has cables, and a plain drag from it carries one
                 o.settle();
-                note (o, juce::String ("LOCAL OUT > MIXER IN 2 after ") + name);
+                note (o, juce::String ("MIXER IN 2 > LOCAL OUT after ") + name);
                 if (command == nullptr || ! isExplicitAs (o, plus (before, kLocalAudioOut, kMixerIn2)))
                     fixed << " " << name << (command == nullptr ? " (no button)" : " (" + describeCables (o.played().graph) + ")") << ";";
             }
-            check (fixed.isEmpty(), "UI-11e each stays editable: after each command, a cable dragged from LOCAL OUT to MIXER IN 2 is added, and nothing else changes" + (fixed.isEmpty() ? juce::String() : " (not after:" + fixed + ")"));
+            check (fixed.isEmpty(), "UI-11e each stays editable: after each command, a cable dragged from MIXER IN 2 to LOCAL OUT is added, and nothing else changes (the gesture revised, A59: it was dragged from LOCAL OUT)" + (fixed.isEmpty() ? juce::String() : " (not after:" + fixed + ")"));
+            {   // PG-11 in the plug-in's editor (section 16.12): the owner's rule of 2026-12-09 for a socket that has cables
+                pressIt (fresh);
+                const PatchState before = o.played();
+                dragOn (o.field, o.field.socket (kLocalAudioOut), o.field.socket (kMixerIn2));
+                o.settle();
+                const bool carried = sameState (o.played(), before);
+                dragOn (o.field, o.field.socket (kLocalAudioOut), o.field.socket (kMixerIn2), juce::ModifierKeys (juce::ModifierKeys::shiftModifier));
+                o.settle();
+                check (fresh != nullptr && carried && isExplicitAs (o, plus (before, kLocalAudioOut, kMixerIn2)),
+                       "PG-11 the plug-in's editor, after NEW: a plain drag from LOCAL OUT, which has cables, onto MIXER IN 2 changes nothing (it carries a cable by its output end, and an input is no place for that end); with Shift it adds the cable");
+            }
         }
         {
             OpenEditor o;

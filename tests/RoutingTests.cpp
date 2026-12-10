@@ -5535,6 +5535,47 @@ static void a47 (const A47Table& tb)
     }
 }
 
+/** A report, not a test (A59, section 16.12): KORUPT's four audio outputs' levels, measured in memory. Nothing is
+    written. RADIO -> KORUPT, its outputs to the mixer's four channels; the last 2 s of 3 s at 48 kHz, left channel. */
+static void koruptLevels()
+{
+    const double fs = 48000.0;
+    const size_t n = (size_t) (3.0 * fs), from = (size_t) (1.0 * fs);
+    const auto sg = signals3 (n);
+    auto sine = [&] (float hz, float peak) { Buf x (n); for (size_t i = 0; i < n; ++i) x[i] = peak * (float) std::sin (2.0 * 3.141592653589793 * hz * (double) i / fs); return x; };
+    auto db = [] (double x) { return x > 1.0e-9 ? 20.0 * std::log10 (x) : -180.0; };
+    auto rms = [&] (const Buf& x) { double e = 0; for (size_t i = from; i < x.size(); ++i) e += (double) x[i] * x[i]; return std::sqrt (e / (double) (x.size() - from)); };
+    auto peak = [&] (const Buf& x) { double m = 0; for (size_t i = from; i < x.size(); ++i) m = std::max (m, (double) std::abs (x[i])); return m; };
+    struct In { const char* name; Buf x; };
+    const In ins[] = { { "sine 110 Hz, -12 dBFS peak", sine (110.0f, 0.25f) }, { "sine 220 Hz, -6 dBFS peak", sine (220.0f, 0.5f) }, { "sine 440 Hz, -20 dBFS peak", sine (440.0f, 0.1f) },
+                       { "sine 110 Hz, 0 dBFS peak", sine (110.0f, 1.0f) }, { "the tests' programme", sg.rl } };
+    struct Set { const char* name; std::array<float, kNumKoruptParams> kp; bool vintage; };
+    const Set sets[] = { { "defaults (LEVEL 0.8, SQUARE OSC SUB 0.7)", koruptDefaults(), false }, { "defaults, VINTAGE", koruptDefaults(), true },
+                         { "LEVEL 1, SQUARE OSC SUB 1", { 1.0f, 1.0f, 1.0f, 1.0f, 0.35f }, false }, { "SQUARE alone (LEVEL 0.8, SQUARE 1)", { 0.8f, 1.0f, 0.0f, 0.0f, 0.35f }, false },
+                         { "OSC alone (LEVEL 0.8, OSC 1)", { 0.8f, 0.0f, 1.0f, 0.0f, 0.35f }, false }, { "SUB alone (LEVEL 0.8, SUB 1)", { 0.8f, 0.0f, 0.0f, 1.0f, 0.35f }, false } };
+    std::printf ("KORUPT's outputs (A59): RMS and peak in dBFS; MIXED has no trim (Q5), SQUARE, OSC and SUB carry %.1f dB (A31)\n", db (kKoruptOutTrim));
+    std::printf ("%-28s %-42s %7s | %7s %7s | %7s %7s | %7s %7s | %7s %7s | %s\n", "input", "KORUPT", "in rms", "MIX rms", "peak", "SQ rms", "peak", "OSC rms", "peak", "SUB rms", "peak", "MIXED over the loudest voice, rms");
+    double least = 1.0e9, most = -1.0e9, top = 0.0;
+    for (const auto& in : ins)
+        for (const auto& set : sets)
+        {
+            Rig r;
+            r.radioL = in.x; r.radioR = in.x; r.local = sg.zero;
+            r.g = wired ({ { kRadioAudioOut, kKoruptAudioIn }, { kKoruptMixedOut, kMixerIn1 }, { kKoruptSquareOut, kMixerIn2 }, { kKoruptOscillatorOut, kMixerIn3 }, { kKoruptSubharmonicOut, kMixerIn4 }, { kMixerMixOut, kMasterAudioIn } });
+            r.set = [&] (Controls& c) { c.korupt = 1; c.kp = set.kp; c.koruptOriginal = set.vintage; };
+            r.outs = { kKoruptMixedOut, kKoruptSquareOut, kKoruptOscillatorOut, kKoruptSubharmonicOut };
+            const auto t = take (r, fs);
+            double v[4], pk[4];
+            for (int k = 0; k < 4; ++k) { v[k] = rms (t.o[(size_t) (2 * k)]); pk[k] = peak (t.o[(size_t) (2 * k)]); }
+            const double loudest = std::max ({ v[1], v[2], v[3] }), over = db (v[0]) - db (loudest);
+            if (loudest > 1.0e-6) { least = std::min (least, over); most = std::max (most, over); }
+            top = std::max (top, pk[0]);
+            std::printf ("%-28s %-42s %7.1f | %7.1f %7.1f | %7.1f %7.1f | %7.1f %7.1f | %7.1f %7.1f | %+.1f dB%s\n", in.name, set.name, db (rms (in.x)), db (v[0]), db (pk[0]), db (v[1]), db (pk[1]), db (v[2]), db (pk[2]), db (v[3]), db (pk[3]),
+                         over, t.koruptRan ? "" : "  (KORUPT did not run)");
+        }
+    std::printf ("MIXED is %.1f to %.1f dB above the loudest single voice output. Its largest peak here: %.1f dBFS (a cable's limit, RD12, is %.1f dBFS)\n", least, most, db (top), db (12.0));
+}
+
 int main (int argc, char** argv)
 {
     if (argc > 4 && std::string (argv[1]) == "--rt0110-exp") return rt0110Experiment (argv[2], argv[3], argv[4], argc > 5 ? std::atoi (argv[5]) : (int) kMoves);      // A57: rt01-10's experiments (section 16.10)
@@ -5654,6 +5695,7 @@ int main (int argc, char** argv)
         return failures == 0 ? 0 : 1;
     }
     if (argc > 1 && std::string (argv[1]) == "--a42") { audition3(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
+    if (argc > 1 && std::string (argv[1]) == "--korupt-levels") { koruptLevels(); return 0; }      // a report (A59): MIXED beside SQUARE, OSC and SUB
     if (argc > 1 && std::string (argv[1]) == "--a59") { voiceMix(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // MIX and REFERENCE as built (A59) alone
     if (argc > 1 && std::string (argv[1]) == "--a58") { rd12Limit(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // RD12 at 12      // the owner's audition of 4c68d34 alone (development)
     oracle (print);
