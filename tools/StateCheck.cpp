@@ -741,6 +741,39 @@ int main()
             }
             check (empties == 6, "LI-06 a restore (its own state, or one that is not WILDBAND's) then a prepare at the same rate: capturing, playing and STOPPED all give EMPTY (" + juce::String (empties) + " of 6)");
         }
+        {   // LI-12 (LD12): OVERDUB, a saved setting and not a host parameter; a restore still gives EMPTY (LI-06, LP-13)
+            WildbandProcessor p, q, r;
+            const bool off = p.instrument.loopOverdub.load() == 0 && xmlOf (p)->getIntAttribute ("loop.overdub", -1) == 0;
+            p.instrument.loopOverdub = 1;
+            const auto x = xmlOf (p);
+            restoreXml (q, *x);
+            check (off && x->getIntAttribute ("version") == 3 && x->getIntAttribute ("loop.overdub", -1) == 1 && q.instrument.loopOverdub.load() == 1,
+                   "LI-12 OVERDUB is off in a new instance and written so; on, it comes back with the state (the attribute loop.overdub, still version 3)");
+            const auto older = stateOf (3, { { "model", 1 }, { "korupt", 1 } });      // as a build before OVERDUB writes it
+            q.setStateInformation (older.getData(), (int) older.getSize());
+            auto y = xmlOf (p);
+            y->setAttribute ("loop.overdub", "7");
+            r.instrument.loopOverdub = 1;
+            restoreXml (r, *y);
+            check (q.instrument.loopOverdub.load() == 0 && r.instrument.loopOverdub.load() == 0, "LI-12 a state without OVERDUB, or with nonsense for it, restored into an instance with it on: off");
+            WildbandProcessor s;
+            blocks (s, 2);
+            press (s, kLoopCapture);
+            blocks (s, 40);
+            press (s, kLoopCapture);
+            blocks (s, 4);
+            s.instrument.loopOverdub = 1;
+            press (s, kLoopCapture);
+            blocks (s, 4);
+            const bool layering = state (s) == loop::State::overdubbing;
+            juce::MemoryBlock mb;
+            s.getStateInformation (mb);
+            s.setStateInformation (mb.getData(), (int) mb.getSize());
+            s.prepareToPlay (48000.0, 256);
+            blocks (s, 4);
+            check (layering && state (s) == loop::State::empty && s.instrument.engine.looper().capturedFrames() == 0 && s.instrument.loopOverdub.load() == 1,
+                   "LI-12 a restore during a layer gives EMPTY, as any restore does (LI-06): the setting comes back, no audio does");
+        }
         {   // LP-13 (docs/p2/ROUTING.md, section 16.5, A52): no captured audio, splice or LOOP state in the state, checked directly.
             // (a) A43's property in process: the same bytes before LOOP captures, while it captures and while it plays. (b) A run of
             // the captured frames, as the reel holds them (32-bit floats), searched for byte for byte. (c) The state taken while it

@@ -83,6 +83,7 @@ public:
     std::array<std::atomic<float>, kNumLoopParams> loopKnobs;
     std::array<std::atomic<int>, kNumLoopActions> loopActions;
     std::atomic<bool> loopEmpty { false };
+    std::atomic<int> loopOverdub { 0 };      // LOOP's OVERDUB switch (LD12): a saved setting, not a host parameter, not an action
     // LOOP's IN VOICE (docs/p2/ROUTING.md, section 3): saved configuration, on in a new or migrated instrument (Controls::loopVoice)
     std::atomic<int> loopVoice { 1 };
     // KORUPT's IN VOICE (docs/p2/ROUTING.md, section 12, S1): saved configuration, on in a new or migrated instrument (Controls::koruptVoice)
@@ -197,6 +198,7 @@ public:
         c.koruptOriginal = koruptOriginal.load();      // after the PANIC flag above (requestPanic)
         for (int i = 0; i < kNumLoopParams; ++i) c.lp[(size_t) i] = loopKnobs[(size_t) i].load (std::memory_order_relaxed);
         for (int a = 0; a < kNumLoopActions; ++a) c.la[(size_t) a] = loopActions[(size_t) a].load();      // after the PANIC and restore flags above
+        c.loopOverdub = loopOverdub.load (std::memory_order_relaxed);
         HeldPatch now = cables.read();                      // whole or the previous whole, never a mixture
         if (! now.isExplicit)                               // an older form's four settings are the atomics (an explicit patch has its own)
         {

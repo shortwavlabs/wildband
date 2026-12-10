@@ -156,6 +156,7 @@ public:
             k.onValueChange = [this, i] { instrument.loopKnobs[(size_t) i] = (float) loop.knobs[(size_t) i].getValue(); settingsDirty = true; };
             k.onDragStart = [this, i] { if (learn.getToggleState()) instrument.learnTarget = Instrument::kLoopTarget + i; };
         }
+        loop.onOverdub = [this] (bool on) { instrument.loopOverdub = on ? 1 : 0; settingsDirty = true; };
         loop.onAction = [this] (int a)
         {
             if (learn.getToggleState()) { instrument.learnTarget = Instrument::kLoopActionTarget + a; return flash ("Now press the button or pad on your controller for this."); }
@@ -927,6 +928,7 @@ private:
         instrument.koruptOriginal = false;
         // LOOP (LI-06, LI-08): its five as `param` and `cc` + their IDs; its actions' controllers and notes as `cc` and `note` + their
         // IDs, read strictly. Absent (older settings): its defaults, nothing mapped. What it captured is never saved: it starts EMPTY
+        instrument.loopOverdub = p.getValue ("loopOverdub") == "1" ? 1 : 0;      // LD12: off unless "1"
         for (int i = 0; i < kNumLoopParams; ++i)
         {
             instrument.loopKnobs[(size_t) i] = clamp01 ((float) p.getDoubleValue (juce::String ("param") + loopParamIds[i], loopParamDefaults[i]));
@@ -1012,6 +1014,7 @@ private:
             p.setValue (juce::String ("cc") + koruptParamIds[i], cc);
         }
         for (int i = 0; i < kNumKoruptChoices; ++i) p.setValue (koruptChoiceIds[i], choiceOr (0, instrument.koruptChoices[(size_t) i].load(), koruptChoiceCounts[i]));
+        p.setValue ("loopOverdub", instrument.loopOverdub.load() == 1 ? 1 : 0);
         for (int i = 0; i < kNumLoopParams; ++i)
         {
             p.setValue (juce::String ("param") + loopParamIds[i], (double) instrument.loopKnobs[(size_t) i].load());

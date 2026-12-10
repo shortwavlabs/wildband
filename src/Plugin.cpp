@@ -303,6 +303,7 @@ public:
         for (int i = 0; i < kNumKoruptChoices; ++i) xml.setAttribute (koruptChoiceIds[i], choiceOr (0, instrument.koruptChoices[(size_t) i].load(), koruptChoiceCounts[i]));
         // LOOP (LI-06): its five, optional attributes of version 3. What it captured, its splices and its state are never saved (LP-13)
         for (int i = 0; i < kNumLoopParams; ++i) xml.setAttribute (loopParamIds[i], (double) hostLoop[(size_t) i]->get());
+        xml.setAttribute ("loop.overdub", instrument.loopOverdub.load() == 1 ? 1 : 0);      // LD12: a setting, not a host parameter; an older build ignores it
         // P2 (docs/p2/ROUTING.md, section 3): LOOP's IN VOICE and the mixer's twelve, optional attributes, which an older build ignores
         xml.setAttribute ("loop.voice", older.loopVoice);
         xml.setAttribute ("korupt.voice", older.koruptVoice);      // A42, S1: likewise
@@ -373,7 +374,8 @@ public:
             hostKorupt[(size_t) i]->setValueNotifyingHost (v);
         }
         for (int i = 0; i < kNumKoruptChoices; ++i) instrument.koruptChoices[(size_t) i] = std::max (0, savedMidiNumber (xml->getStringAttribute (koruptChoiceIds[i]), koruptChoiceCounts[i] - 1));
-        // LOOP (LI-06): the same; without them (saved before LOOP), its defaults
+        // LOOP (LI-06): the same; without them (saved before LOOP), its defaults. OVERDUB (LD12) read strictly: off unless "1"
+        instrument.loopOverdub = xml->getStringAttribute ("loop.overdub") == "1" ? 1 : 0;
         for (int i = 0; i < kNumLoopParams; ++i)
         {
             const float v = xml->hasAttribute (loopParamIds[i]) ? clamp01 ((float) xml->getDoubleAttribute (loopParamIds[i], loopParamDefaults[i])) : loopParamDefaults[i];
@@ -802,6 +804,7 @@ public:
             loop.knobs[(size_t) i].onDragStart = [this, i] { if (learn.getToggleState()) owner.instrument.learnTarget = Instrument::kLoopTarget + i; };
             loopAttachments[(size_t) i] = std::make_unique<juce::SliderParameterAttachment> (owner.loopParameter (i), loop.knobs[(size_t) i]);
         }
+        loop.onOverdub = [this] (bool on) { owner.choose (owner.instrument.loopOverdub, on ? 1 : 0); };      // a setting in the state: the host is told it changed
         loop.onAction = [this] (int a)
         {
             if (learn.getToggleState()) { owner.instrument.learnTarget = Instrument::kLoopActionTarget + a; return flash ("Now press the button, pad or key on your controller for this."); }

@@ -458,6 +458,51 @@ static void stressContinuousPlayback()
     check (playSum (*l, 50000, true) > 0.0f, "50000 samples play");
 }
 
+static void dspOverdubModeDefaultOff()
+{
+    auto l = makeLoop();
+    check (! l->overdub(), "overdub is off by default");
+}
+
+static void dspOverdubModeToggle()
+{
+    auto l = makeLoop();
+    l->setOverdub (true);
+    check (l->overdub(), "on");
+    l->setOverdub (false);
+    check (! l->overdub(), "off");
+}
+
+static void dspOverdubModeReplaceBehavior()
+{
+    auto l = makeLoop();
+    captureFrames (*l, 100, [] (int) { return 0.5f; });
+    check (l->capturedFrames() == 100, "100 frames");
+    l->setOverdub (false);
+    l->capture();
+    check (l->capturedFrames() == 0, "with overdub off, a capture empties the reel");
+    float a, b;
+    for (int i = 0; i < 50; ++i)
+        l->process (0.8f, 0.8f, a, b);
+    l->capture();
+    check (l->capturedFrames() == 50, "only the new frames");
+}
+
+static void dspOverdubModeKeepExisting()
+{
+    auto l = makeLoop();
+    captureFrames (*l, 100, [] (int) { return 0.5f; });
+    check (l->capturedFrames() == 100, "100 frames");
+    l->setOverdub (true);
+    l->capture();
+    check (l->capturedFrames() == 100, "with overdub on, a capture keeps the reel");
+    float a, b;
+    for (int i = 0; i < 50; ++i)
+        l->process (0.8f, 0.8f, a, b);
+    l->capture();
+    check (l->capturedFrames() >= 100, "the 100 frames are still there");
+}
+
 // ---- LP and LQ-04: the corrected port (Corrections::all(), what the candidate plays), registered in LOOP.md, section 4
 
 using MallocLogger = void (uint32_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uint32_t);
@@ -1090,11 +1135,288 @@ static void lq04RealTime()
     }
 }
 
+// ---- OVERDUB (LP-15; docs/p1/LOOP.md, LD12): the corrected port
+/** What a plain loop of `frames` repeats every, at ratio 1: the splice less N1's seam. */
+static size_t periodOf (size_t frames, double fs) { return frames - std::min (fadeLen (fs), frames / 4); }
+static constexpr float kLayerTol = 2.0e-5f;
+
+/** A loop of `frames` of a 440 Hz sine at 0.25, heard for `startAfter` samples; then a layer of another sine at 0.2, OVERDUB
+    switched at each span's start; then three passes. Every sample heard, during the layer and after it, against a model by
+    phase: what was heard there before, plus (OVERDUB on) or replaced by (off) what was played there. So a layer is heard
+    where it was played, however many passes later, across the seam and the wrap. */
+static bool layerModel (double fs, size_t frames, size_t startAfter, const std::vector<std::pair<size_t, bool>>& spans, std::string& why)
+{
+    auto lp = corrected (fs);
+    lp->setSpeed (speedFor (1.0));
+    captureWith (*lp, frames, [fs] (size_t i, float& l, float& r) { sineIn (i, l, r, fs, 440.0, 0.25f); });
+    const size_t period = periodOf (frames, fs), used = lp->capturedFrames();
+    run (*lp, period * (fadeLen (fs) / period + 2));      // whole passes, past N3's fade in
+    const Out base = run (*lp, period);
+    std::vector<float> el = base.l, er = base.r;
+    run (*lp, startAfter);
+    size_t phase = startAfter % period, n = 0, bad = 0;
+    float worst = 0.0f, a, b;
+    auto hear = [&] { const float d = std::max (std::fabs (a - el[phase]), std::fabs (b - er[phase])); worst = std::max (worst, d); bad += ! (d <= kLayerTol); };
+    lp->setOverdub (true);
+    lp->capture();
+    const bool layering = lp->state() == State::overdubbing && lp->capturing() && lp->sounding();
+    for (const auto& [count, on] : spans)
+    {
+        lp->setOverdub (on);
+        for (size_t i = 0; i < count; ++i, ++n)
+        {
+            float x, y;
+            sineIn (n, x, y, fs, 733.0, 0.2f);
+            lp->process (x, y, a, b);
+            hear();      // the loop as it was before this sample was written
+            el[phase] = on ? el[phase] + x : x;
+            er[phase] = on ? er[phase] + y : y;
+            phase = (phase + 1) % period;
+        }
+    }
+    lp->capture();
+    const bool playsOn = lp->state() == State::playing && lp->capturedFrames() == used;
+    for (size_t i = 0; i < 3 * period; ++i)
+    {
+        lp->process (0.0f, 0.0f, a, b);
+        hear();
+        phase = (phase + 1) % period;
+    }
+    why = std::to_string ((int) fs) + " Hz, " + std::to_string (frames) + " frames, from phase " + std::to_string (startAfter % period) + ": " + std::to_string (bad) + " samples off, worst "
+          + std::to_string (worst) + (layering ? "" : "; not OVERDUBBING and sounding") + (playsOn ? "" : "; not PLAYING with its length kept after the layer");
+    return bad == 0 && layering && playsOn;
+}
+
+static void lp15Layers()
+{
+    int runs = 0, failed = 0;
+    std::string first;
+    for (double fs : { 44100.0, 48000.0, 96000.0 })
+        for (size_t frames : { (size_t) (0.25 * fs), (size_t) 64 })
+        {
+            const size_t period = periodOf (frames, fs);
+            for (size_t startAfter : { (size_t) 0, period - 3, period / 3 + 7 })
+                for (int schedule = 0; schedule < 3; ++schedule)
+                {
+                    const std::vector<std::pair<size_t, bool>> spans = schedule == 0 ? std::vector<std::pair<size_t, bool>> { { period / 2, true } }
+                                                                      : schedule == 1 ? std::vector<std::pair<size_t, bool>> { { period + period / 2, true } }
+                                                                                      : std::vector<std::pair<size_t, bool>> { { period / 2, true }, { period / 3, false }, { period, true }, { period / 5, false }, { 2 * period, true } };
+                    std::string why;
+                    ++runs;
+                    if (! layerModel (fs, frames, startAfter, spans, why)) { ++failed; if (first.empty()) first = why; }
+                }
+        }
+    check (failed == 0, "LP-15 a layer is heard where it was played: during it and for three passes after, every sample is the loop as it was plus (OVERDUB on) or replaced by (off) what was played at that phase, "
+           "within 2e-5; half a pass, a pass and a half, and five spans switching OVERDUB during the layer; started at the seam, 3 samples before the wrap and elsewhere; loops of 0.25 s and of 64 frames; "
+           "44.1, 48 and 96 kHz: " + std::to_string (failed) + " of " + std::to_string (runs) + " runs fail" + (first.empty() ? "" : " (first: " + first + ")"));
+}
+
+/** Two loops through one script, `toggling` switching OVERDUB every 97 samples: the same output, state and reel. */
+static void lp15ToggleAlone()
+{
+    const double fs = 48000.0;
+    auto one = corrected (fs), two = corrected (fs);
+    bool same = true;
+    size_t n = 0;
+    auto go = [&] (size_t count, float x)
+    {
+        for (size_t i = 0; i < count; ++i, ++n)
+        {
+            if (n % 97 == 0) two->setOverdub ((n / 97) % 2 == 0);
+            float a, b, c, d;
+            one->process (x, -x, a, b);
+            two->process (x, -x, c, d);
+            same = same && a == c && b == d && one->state() == two->state() && one->capturedFrames() == two->capturedFrames();
+        }
+    };
+    for (auto* lp : { one.get(), two.get() }) lp->setSpeed (speedFor (1.0));
+    go (500, 0.3f);                                              // EMPTY
+    const bool empty = two->state() == State::empty;
+    for (auto* lp : { one.get(), two.get() }) lp->capture();     // OVERDUB on or off, into an empty loop: the same capture
+    const bool capturing = two->state() == State::capturing;
+    go (12000, 0.3f);
+    for (auto* lp : { one.get(), two.get() }) lp->capture();
+    go (30000, 0.1f);                                            // PLAYING
+    const bool playing = two->state() == State::playing;
+    for (auto* lp : { one.get(), two.get() }) lp->play();
+    go (2000, 0.1f);                                             // STOPPED
+    const bool stopped = two->state() == State::stopped;
+    bool reel = true;
+    for (size_t i = 0; i < one->capturedFrames(); ++i) reel = reel && frameL (*one, i) == frameL (*two, i) && frameR (*one, i) == frameR (*two, i);
+    check (same && reel && empty && capturing && playing && stopped,
+           "LP-15 OVERDUB switched alone, every 97 samples, while EMPTY, CAPTURING (into an empty loop), PLAYING and STOPPED: output, state, length and reel the same as without it, sample for sample");
+
+    auto on = corrected (fs), off = corrected (fs);
+    on->setOverdub (true);
+    bool equal = true;
+    for (auto* lp : { on.get(), off.get() }) { lp->setSpeed (speedFor (1.0)); lp->capture(); }
+    equal = equal && on->state() == State::capturing && ! on->sounding();
+    for (size_t i = 0; i < 9000; ++i) { float a, b, c, d, x, y; sineIn (i, x, y, fs, 440.0, 0.5f); on->process (x, y, a, b); off->process (x, y, c, d); equal = equal && a == c && b == d; }
+    for (auto* lp : { on.get(), off.get() }) lp->capture();
+    const Out p = run (*on, 20000), q = run (*off, 20000);
+    check (equal && p.l == q.l && p.r == q.r && on->capturedFrames() == 9000 && on->state() == State::playing,
+           "LP-15 into an empty loop CAPTURE captures with OVERDUB on as with it off: CAPTURING and silent, 9000 frames, then the same loop sample for sample");
+
+    captureWith (*off, 3000, [] (size_t, float& l, float& r) { l = r = 0.125f; });
+    bool replaced = off->capturedFrames() == 3000;
+    for (size_t i = 0; i < 3000; ++i) replaced = replaced && frameL (*off, i) == 0.125f;
+    check (replaced, "LP-15 OVERDUB off over a loop of 9000 frames: CAPTURE replaces it, the new 3000 frames and nothing of the old");
+}
+
+static void lp15Bounds()
+{
+    const double fs = 48000.0;
+    const size_t frames = 24000;
+    auto lp = corrected (fs);
+    lp->setSpeed (speedFor (1.0));
+    captureWith (*lp, frames, [] (size_t, float& l, float& r) { l = 0.25f; r = -0.25f; });
+    run (*lp, 3000);
+    lp->markAt (frames / 2);
+    run (*lp, 3000);      // N3's fade, then the first of two splices from its start
+    const Splice* s = lp->splices().currentSplice();
+    const bool two = lp->splices().count() == 2 && s != nullptr && s->start == 0 && s->end == frames / 2;
+    lp->setOverdub (true);
+    lp->capture();
+    float a, b;
+    for (size_t i = 0; i < 3 * frames; ++i) lp->process (1.0f, 1.0f, a, b);      // six passes of the splice
+    lp->capture();
+    bool inside = true, outside = true;
+    for (size_t i = 0; i < frames / 2; ++i) inside = inside && frameL (*lp, i) > 1.0f;
+    for (size_t i = frames / 2; i < frames; ++i) outside = outside && frameL (*lp, i) == 0.25f && frameR (*lp, i) == -0.25f;
+    check (two && inside && outside && lp->capturedFrames() == frames,
+           "LP-15 a layer stays in the current splice: six passes over the first of two splices, every frame of it layered, the other splice's frames untouched, the length kept");
+
+    // from STOPPED: the splice plays from its start and the layer starts there
+    auto st = corrected (fs);
+    st->setSpeed (speedFor (1.0));
+    captureWith (*st, frames, [] (size_t, float& l, float& r) { l = r = 0.25f; });
+    run (*st, 7000);
+    st->play();
+    run (*st, 1000);
+    const bool stopped = st->state() == State::stopped;
+    st->setOverdub (true);
+    st->capture();
+    const bool starts = st->state() == State::overdubbing && st->sounding();
+    for (size_t i = 0; i < 2000; ++i) st->process (1.0f, 1.0f, a, b);
+    st->capture();
+    bool head = true;
+    for (size_t i = 0; i < 2000; ++i) head = head && near (frameL (*st, i), 1.25f, kTightEpsilon);
+    check (stopped && starts && head && frameL (*st, 2000) == 0.25f && st->state() == State::playing,
+           "LP-15 CAPTURE with OVERDUB on from STOPPED: the splice plays from its start and the layer is written from there (2000 samples: frames 0 to 1999 layered, frame 2000 not)");
+}
+
+static void lp15Transport()
+{
+    const double fs = 48000.0;
+    const size_t frames = 24000, fade = fadeLen (fs);
+    auto fresh = [&]
+    {
+        auto lp = corrected (fs);
+        lp->setSpeed (speedFor (1.0));
+        captureWith (*lp, frames, [] (size_t, float& l, float& r) { l = r = 0.25f; });
+        run (*lp, 5000);
+        lp->setOverdub (true);
+        lp->capture();
+        float a, b;
+        for (size_t i = 0; i < 1000; ++i) lp->process (0.5f, 0.5f, a, b);      // frames 5000 to 5999
+        return lp;
+    };
+    auto layered = [&] (const Loop& lp) { size_t n = 0; for (size_t i = 0; i < lp.capturedFrames(); ++i) n += frameL (lp, i) != 0.25f; return n; };
+    auto feed = [] (Loop& lp, size_t n) { Out o; o.l.resize (n); o.r.resize (n); for (size_t i = 0; i < n; ++i) lp.process (0.5f, 0.5f, o.l[i], o.r[i]); return o; };
+
+    auto p = fresh();
+    p->panic();
+    const Out silent = feed (*p, 2000);
+    bool zero = true;
+    for (size_t i = 0; i < silent.l.size(); ++i) zero = zero && silent.l[i] == 0.0f && silent.r[i] == 0.0f;
+    const bool kept = p->state() == State::stopped && ! p->capturing() && p->capturedFrames() == frames && layered (*p) == 1000 && near (frameL (*p, 5500), 0.75f, kTightEpsilon);
+    p->play();
+    const Out again = run (*p, 3000);
+    check (zero && kept && std::fabs (again.l[2999]) > 0.1f,
+           "LP-15 PANIC during a layer: exact silence from the next sample, the layer stops and what it wrote is kept (1000 frames), nothing more is written, the loop is kept, STOPPED; PLAY plays it");
+
+    auto q = fresh();
+    q->play();
+    const bool ended = ! q->capturing();
+    feed (*q, 2 * fade);
+    check (ended && q->state() == State::stopped && layered (*q) == 1000, "LP-15 PLAY during a layer: the layer ends at once (nothing more is written), then the loop stops after N3's fade");
+
+    auto x = fresh();
+    x->markAt (frames / 2);      // refused while a layer is written, as while capturing
+    feed (*x, 2 * fade);
+    const bool refused = x->splices().count() == 1 && x->capturing();
+    x->next();
+    const bool nexted = ! x->capturing();
+    feed (*x, 2 * fade);
+    check (refused && nexted && x->state() == State::playing && layered (*x) == 1000 + 2 * fade, "LP-15 during a layer MARK is refused, as while capturing; NEXT ends the layer at once, then acts");
+
+    auto c = fresh();
+    c->clear();
+    const bool cleared = ! c->capturing();
+    feed (*c, 2 * fade);
+    check (cleared && c->state() == State::empty && c->capturedFrames() == 0, "LP-15 CLEAR during a layer: the layer ends at once, and the loop empties after N3's fade");
+}
+
+static void lp15Accumulation()
+{
+    const double fs = 48000.0;
+    const size_t frames = 1024, period = periodOf (frames, fs);
+    auto lp = corrected (fs);
+    lp->setSpeed (speedFor (1.0));
+    captureWith (*lp, frames, [] (size_t, float& l, float& r) { l = r = 0.0f; });
+    run (*lp, 2 * period);
+    lp->setOverdub (true);
+    float a, b, low = 1.0e30f, high = -1.0e30f;
+    auto pass = [&] (size_t passes, float x) { lp->capture(); for (size_t i = 0; i < passes * period; ++i) lp->process (x, x, a, b); lp->capture(); };
+    auto level = [&] { low = 1.0e30f; high = -1.0e30f; for (size_t i = 0; i < period; ++i) { lp->process (0.0f, 0.0f, a, b); low = std::min ({ low, a, b }); high = std::max ({ high, a, b }); } };
+    pass (8, 0.5f);
+    level();
+    const bool eight = near (low, 4.0f, 1.0e-4f) && near (high, 4.0f, 1.0e-4f);
+    pass (200, 12.0f);
+    level();
+    const bool grown = std::isfinite (low) && near (low, 2404.0f, 0.01f) && near (high, 2404.0f, 0.01f);
+    std::printf ("  info  LP-15 accumulation: a silent loop of %zu frames, OVERDUB on: 8 passes of 0.5 play back at %.4f; 200 more passes of 12 (an audio cable's limit) at %.2f. Each pass adds its input: there is no feedback coefficient and no limiter in the loop\n",
+                 frames, 4.0, (double) high);
+    check (eight && grown, "LP-15 repeated layers add up exactly and stay finite: 8 passes of 0.5 over silence play back at 4.0; 200 more of 12.0 at 2404.0, every phase");
+
+    std::vector<float> before (2 * frames);
+    for (size_t i = 0; i < frames; ++i) { before[2 * i] = frameL (*lp, i); before[2 * i + 1] = frameR (*lp, i); }
+    lp->capture();
+    const float bad[] = { std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity(), -std::numeric_limits<float>::infinity() };
+    for (size_t i = 0; i < 3 * period; ++i) lp->process (bad[i % 3], 0.3f, a, b);
+    lp->capture();
+    bool untouched = true;
+    for (size_t i = 0; i < frames; ++i) untouched = untouched && frameL (*lp, i) == before[2 * i] && frameR (*lp, i) == before[2 * i + 1];
+    check (untouched, "LP-15 S3 in a layer: a frame with a non-finite sample adds nothing (three passes of NaN and the infinities on one side: the reel unchanged, both sides)");
+
+    watched = pthread_self();
+    auto rt = corrected (fs);
+    rt->setSpeed (speedFor (1.0));
+    captureWith (*rt, 24000, [] (size_t, float& l, float& r) { l = r = 0.1f; });
+    allocs = 0;
+    malloc_logger = countAllocs;
+    rt->setOverdub (true);
+    rt->capture();
+    for (size_t i = 0; i < 60000; ++i) { if (i % 9000 == 0) rt->setOverdub ((i / 9000) % 2 == 0); rt->process (0.2f, 0.2f, a, b); }
+    rt->capture();
+    rt->setSize (0.5f);
+    rt->setDensity (1.0f);
+    rt->capture();
+    for (size_t i = 0; i < 30000; ++i) rt->process (0.2f, 0.2f, a, b);
+    rt->panic();
+    malloc_logger = nullptr;
+    bool finite = true;
+    for (size_t i = 0; i < rt->capturedFrames(); ++i) finite = finite && std::isfinite (frameL (*rt, i)) && std::isfinite (frameR (*rt, i));
+    check (allocs.load() == 0 && finite && rt->capturedFrames() == 24000,
+           "LP-15 real time: no allocation starting, switching, wrapping or ending a layer, plain and in grains (90000 samples): " + std::to_string (allocs.load()) + "; the reel finite, its length kept");
+}
+
 // Not re-typed, with the reason (LQ-03):
 static const char* const kOmitted[] = {
     "util_lerp: not used by the ported code",
     "buffer_interpolation: the unbounded read is not used by the ported code (only the bounded one is)",
-    "buffer_sound_on_sound, dsp_sound_on_sound, dsp_overdub_mode_* (5): overdub and sound-on-sound are not ported",
+    "buffer_sound_on_sound, dsp_sound_on_sound: sound-on-sound's blend is not ported (Mix is fixed at 1)",
+    "dsp_overdub_mode_reset: the port has no reset(); OVERDUB is a setting, set by whoever owns the loop",
     "buffer_bulk_operations: bulk copy (the module's file load and save) is not ported",
     "buffer_clear_range, splice_marker_deletion, splice_delete_all, dsp_clear_all_markers, dsp_clear_markers_* (2): deletion is not ported",
     "splice_navigation_organize, splice_pending_system, splice_organize_vs_shift_priority, dsp_organize_parameter: ORGANIZE and the pending shift are not ported (inert at Select 0; LQ-01)",
@@ -1137,6 +1459,10 @@ int main()
     test ("edge_max_splices", edgeMaxSplices);
     test ("edge_buffer_boundaries", edgeBufferBoundaries);
     test ("stress_continuous_playback", stressContinuousPlayback);
+    test ("dsp_overdub_mode_default_off", dspOverdubModeDefaultOff);
+    test ("dsp_overdub_mode_toggle", dspOverdubModeToggle);
+    test ("dsp_overdub_mode_replace_behavior", dspOverdubModeReplaceBehavior);
+    test ("dsp_overdub_mode_keep_existing", dspOverdubModeKeepExisting);
     for (const char* o : kOmitted)
         std::printf ("  omitted  %s\n", o);
     std::printf ("LOOP LP and LQ-04: the corrected port (Corrections::all())\n");
@@ -1149,6 +1475,11 @@ int main()
     testLP ("LP-09 splices", lp09Splices);
     testLP ("LP-10 bounds", lp10Bounds);
     testLP ("LQ-04 real time", lq04RealTime);
+    testLP ("LP-15 OVERDUB: a layer is heard where it was played", lp15Layers);
+    testLP ("LP-15 OVERDUB: the switch alone; an empty loop; off replaces", lp15ToggleAlone);
+    testLP ("LP-15 OVERDUB: the splice's bounds; from STOPPED", lp15Bounds);
+    testLP ("LP-15 OVERDUB: PANIC and the transport", lp15Transport);
+    testLP ("LP-15 OVERDUB: accumulation, S3 and real time", lp15Accumulation);
     std::printf ("%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;
 }

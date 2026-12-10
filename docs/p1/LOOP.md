@@ -60,7 +60,7 @@ They include only each other and the standard library. The module's wrapper `src
 
 **Not ported:**
 
-- overdub and sound-on-sound;
+- sound-on-sound's blend (overdub was not ported here either; it is since 2026-12-09, §11);
 - recording into a new splice;
 - clock sync and time stretch;
 - auto-level;
@@ -493,3 +493,100 @@ The owner auditioned `auditions/p1-loop`.
 - **RP-21:** every failure and threshold stays on record (§7). The new routing must support systematic qualification of the new signal paths, LOOP's varispeed included. Nothing is reclassified.
 - **The decisions LD1 to LD11 (§5)** were not answered one by one in the verdict. The candidate's answers stay in force, provisionally; LD1, the authorship, stays open.
 - **The editor** is registered in [LOOP-EDITOR.md](LOOP-EDITOR.md) (2026-12-06, before its code), on `p1/loop-ui`.
+
+## 11. OVERDUB (2026-12-09; the owner's disposition of `p2-routing-4`, LD12)
+
+**The owner's rule** (2026-12-09): "OVERDUB is a binary toggle governing how LOOP records into its existing buffer, not a separate transport mode."
+
+- "OVERDUB ON: Recording adds the incoming signal to the existing recording, retaining previously recorded material."
+- "OVERDUB OFF: Recording overwrites existing material at the recording position rather than layering incoming audio over it."
+- "Toggling OVERDUB alone must not start, stop, clear or otherwise modify the loop."
+- "The existing CAPTURE and playback controls remain responsible for transport."
+- "Recording into an empty buffer must work with either toggle setting."
+
+### 11.1 The original, as audited
+
+`vcv-tapestry` at `48517c8`: `src/dsp/tapestry-dsp.h`, `tapestry-buffer.h`, and `src/Tapestry.cpp` for how the module drives them.
+
+- **The switch** is the module's `OVERDUB_TOGGLE`, read first each sample into `setOverdubMode`. It is a flag and nothing else. `reset()` turns it off.
+- **REC while idle** calls `clearAndStartRecording (false, playhead)`:
+  - **Off:** the buffer and the splices are cleared, and a first recording runs from frame 0 into one growing splice, up to the reel's maximum.
+  - **On, with a loop** (a valid current splice and frames in the buffer): nothing is cleared. The record head starts at the playhead, or at the splice's start when the playhead is frame 0.
+  - **On, empty:** the same first recording as off.
+- **Each sample of a recording over a loop:**
+  - **On:** `write (existing + live)`. Unity plus unity: no feedback coefficient, no limiter, no clamp, and Mix is ignored.
+  - **Off** (reached only by moving the switch during such a recording): `live × (1 − Mix) + existing × Mix`.
+  - The head advances one frame a sample, whatever the playback speed, and wraps from the splice's end to its start.
+- **Gain staging:** the module feeds `in ⁄ 5` and plays `out × 5`; auto-level (not ported) scales the input before that.
+- **Transport:** REC again stops the recording. Playback continues throughout. SPLICE is refused while recording; SHIFT is not.
+
+### 11.2 What is built
+
+- **As written** (corrections off): the above, by value. LQ-01 (8) compares the port with the original over 168 runs (layers across the wrap, the switch moved during a layer and during a first capture, MARK and NEXT around layers, a seeded fuzz), and none differs. Upstream's `dsp_overdub_mode_*` tests are re-typed, four of five; the fifth tests `reset()`, which the port does not have.
+  - At the port's fixed Mix of 1 the original's "off" blend keeps the frame, so as written OVERDUB off during a layer records nothing.
+- **N5,** a correction, on in `Corrections::all()` (what the product plays):
+  1. **The head starts at the frame heard** in the layer's first sample. As written it starts at the playhead of the press, one frame behind.
+  2. **In the plain loop (N1) the head wraps with N1's period,** the splice less its seam, and writes the seam's two frames. As written it wraps on the whole splice, so each pass would put the layer 5 ms earlier than it was played.
+  3. **OVERDUB off during a layer replaces the frame.** This is the owner's rule, and the original's blend at Mix 0.
+  4. **A gesture that moves or stops the playback ends the layer** at once: PLAY's stop, NEXT, CLEAR, PANIC, and a retune (LD7). MARK and the editor's operations are refused, as while capturing.
+  5. **From STOPPED** the splice plays from its start and the layer starts there.
+  6. **The head never leaves the current splice.**
+- **Status:** OVERDUBBING (`State::overdubbing`, appended to the states). LOOP is heard during a layer; N2's silence applies to a first capture only.
+- **Saved:** the switch, as `loop.overdub` in the plug-in's state (version 3, optional) and `loopOverdub` in the standalone's settings; off unless "1". It is not a host parameter (LI-05's thirty are unchanged) and not a MIDI target. No audio is saved, and a restore gives EMPTY as before (LI-06, LP-13).
+- **The overview** follows the frames a layer writes.
+- **The panel:** an OVERDUB switch beside CLEAR, in both shells (the development UI).
+
+### 11.3 Requirements and tests
+
+| ID | Requirement | Where | Result (2026-12-09) |
+|---|---|---|---|
+| LQ-01 (8) | As written, OVERDUB equals the original by value | `wildband_loop_reference` | 0 of 168 runs differ |
+| LQ-03 | Upstream's `dsp_overdub_mode_*` (4 of 5) | `wildband_loop_tests` | pass |
+| LP-15 | **A layer is heard where it was played:** during it and for three passes after, every sample is the loop as it was plus (on) or replaced by (off) what was played at that phase, within 2e-5. Half a pass, a pass and a half, and five spans with the switch moved; started at the seam, 3 samples before the wrap and elsewhere; loops of 0.25 s and 64 frames; 44.1, 48 and 96 kHz | `wildband_loop_tests` | 54 runs pass |
+| LP-15 | **The switch alone** changes nothing while EMPTY, CAPTURING, PLAYING or STOPPED. **Into an empty loop** CAPTURE is the same with it on or off. **Off** over a loop replaces it | same | pass |
+| LP-15 | **Bounds:** a layer stays in the current splice; from STOPPED it starts at the splice's start | same | pass |
+| LP-15 | **Transport:** PANIC, PLAY, NEXT, CLEAR and MARK during a layer | same | pass |
+| LP-15 | **Accumulation, S3 and real time:** 8 passes of 0.5 play back at 4.0, 200 more of 12 at 2404; a non-finite frame adds nothing; no allocation | same | pass |
+| LI-11 | **In the instrument:** the switch alone; a layer with LOOP heard and its length kept; the overview; PANIC; a retune; a layer left running with the master under its ceiling; no allocation (LQ-04) | `wildband_loop_integration_tests` | pass |
+| LI-12 | **State:** saved and restored, off without it or with nonsense; a restore during a layer gives EMPTY | `wildband_state_check`; the standalone in `wildband_settings_check` | pass |
+
+The window check's three LI-12 lines were written after the panel's code and were not seen failing first. The others were.
+
+### 11.4 Measured
+
+- **Level:** each pass adds its input, exactly. A silent loop layered 8 times with 0.5 plays back at 4.0; 200 more passes of 12 (an audio cable's limit) at 2404.
+- **In the instrument:** a layer left running 5.5 s over a 0.1 s loop, the radio at full scale and periodic in the loop, leaves the reel's largest frame at 57. The master stays finite and under its ceiling of 0.89.
+
+### 11.5 For the owner
+
+| # | Question | Built as |
+|---|---|---|
+| LD12 | **What OVERDUB off does on CAPTURE.** The original, and CAPTURE as accepted in the audition, replace the whole loop: what lay beyond the new capture's end is gone. "Overwrites existing material at the recording position" can also be read as a punch-in that keeps the loop's length | **Replace**, as the original. Punch-in is not built |
+| LD13 | **A limit on accumulation.** The original has none, and none is added. A cable's read limits what leaves LOOP to ±12 (RD12) and the master has its ceiling, but the reel itself grows | **None** |
+| LD14 | **The layer's edges.** A layer starts and stops at once, as a capture does, so an input that is not silent at those instants is written with a step | **At once** |
+| LD15 | **The round trip.** A layer played to what is heard arrives late by the audio interface's output and input latency, as in the original. It is not compensated | **Not compensated** |
+| LD16 | **A MIDI target for the switch** | **None** |
+
+### 11.6 Parity with the original
+
+| The original | WILDBAND | Note |
+|---|---|---|
+| REC, replace mode | CAPTURE | By value (LQ-01) |
+| OVERDUB switch | OVERDUB | By value as written; N5 on top (§11.2) |
+| Sound-on-sound: the Mix (S.O.S.) knob and its CV, in the output and in a recording | No | Mix is fixed at 1: LOOP outputs its playback only |
+| Recording into a new splice at the reel's end | No | |
+| SPLICE, SHIFT | MARK, NEXT | By value |
+| ORGANIZE (a splice chosen by knob or CV) | No | Inert at 0. The editor selects a splice by click instead (LOOP-EDITOR.md) |
+| Marker deletion, splice-audio deletion, clear all markers | Partly | The editor removes and moves markers; no audio is deleted but by CLEAR |
+| Vari-Speed, Gene Size, Morph, Slide | SPEED, SIZE, DENSITY, SCAN | C1 and M1 corrected |
+| CV inputs for the five | No | LOOP has an audio input and an audio output |
+| PLAY gate | PLAY | N4: a toggle |
+| Clock sync, time stretch | No | |
+| Auto-level | No | |
+| Envelope follower and end-of-splice outputs | No | |
+| Bitcrusher and filter | No | |
+| Reel load and save, 32 reels, the modes and colours | No | Nothing of LOOP's audio is saved (LP-13) |
+| Splice-count setting; up to 300 splices | No | 16, fixed (S2) |
+| About 2.9 minutes of reel | 8 s (S1, LD2) | |
+
+Nothing else of this list is introduced.

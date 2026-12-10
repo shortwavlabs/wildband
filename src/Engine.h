@@ -312,6 +312,7 @@ struct Controls
     // at the next control tick (one of each per tick at most), never saved
     std::array<float, kNumLoopParams> lp = loopDefaults();
     std::array<int, kNumLoopActions> la {};
+    int loopOverdub = 0;      // LOOP's OVERDUB switch (LD12): how CAPTURE records into a loop that is there. A setting, not an action
     std::array<float, kNumMixerParams> mx = mixerDefaults();      // the mixer (section 5): LEVEL, PAN, MUTE (on from 0.5)
     RoutingPlan plan = legacyPlan();
 };
@@ -715,6 +716,7 @@ private:
         float ll, lr;
         loop.process (il, ir, ll, lr);
         if (loop.capturedFrames() > loopFolded) foldOverview();      // LOOP's editor: the overview, from the reel
+        else if (loop.layering()) foldFrame (loop.layerFrame());     // a layer (LD12): the frame it wrote
         if (sounding) put (kLoopAudioOut, loopNow[kLoopLevel] * ll, loopNow[kLoopLevel] * lr);
         loopRuns = loop.capturing() || loop.sounding();
     }
@@ -1207,6 +1209,7 @@ private:
         // ---- LOOP (docs/p1/LOOP.md): a retune stops a capture in progress, which then plays (LD7). Each action counts once
         // per tick, in this order: CLEAR, CAPTURE, MARK, NEXT, PLAY. Its knobs snap where they are when it starts running
         for (int i = 0; i < kNumLoopParams; ++i) loopTo[i] = clamp01 (c.lp[(size_t) i]);
+        loop.setOverdub (c.loopOverdub != 0);      // LD12: a setting; it starts, stops and clears nothing
         bool pressed[kNumLoopActions], any = retuned && loop.capturing();
         for (int a = 0; a < kNumLoopActions; ++a) { pressed[a] = c.la[(size_t) a] != lastLoopAction[a]; lastLoopAction[a] = c.la[(size_t) a]; any = any || pressed[a]; }
         loop::Edit edit;
@@ -1217,7 +1220,12 @@ private:
             if (retuned && loop.capturing()) loop.capture();
             if (editing) { if (! loop.edit (edit)) loopEditsRefused.fetch_add (1); loopEdits.pop(); }
             if (pressed[kLoopClear]) loop.clear();
-            if (pressed[kLoopCapture]) { if (! loop.capturing()) { loopHasStatic = false; loopFolded = 0; } loop.capture(); }
+            if (pressed[kLoopCapture])
+            {
+                const bool replaces = ! loop.capturing() && ! (loop.overdub() && loop.capturedFrames() != 0);      // not a stop, and not a layer over the loop (LD12)
+                if (replaces) { loopHasStatic = false; loopFolded = 0; }
+                loop.capture();
+            }
             if (pressed[kLoopMark]) loop.mark();
             if (pressed[kLoopNext]) loop.next();
             if (pressed[kLoopPlay]) loop.play();
@@ -1290,17 +1298,20 @@ private:
     /** The overview: the frames captured since the last call, read back from the reel. A bin's first frame stores, later ones keep the larger. */
     void foldOverview() noexcept
     {
-        const size_t cap = loop.capacityFrames(), used = loop.capturedFrames(), bins = (size_t) kLoopBins;
-        for (; loopFolded < used; ++loopFolded)
-        {
-            float l, r;
-            loop.reel().read (loopFolded, l, r);
-            const float peak = std::max (std::fabs (l), std::fabs (r));
-            const size_t b = loopFolded * bins / cap;
-            auto& bin = loopOverview[b];
-            const bool opens = loopFolded == 0 || (loopFolded - 1) * bins / cap != b;
-            bin.store (opens ? peak : std::max (peak, bin.load (std::memory_order_relaxed)), std::memory_order_relaxed);
-        }
+        const size_t used = loop.capturedFrames();
+        for (; loopFolded < used; ++loopFolded) foldFrame (loopFolded);
+    }
+    void foldFrame (size_t frame) noexcept
+    {
+        const size_t cap = loop.capacityFrames(), bins = (size_t) kLoopBins;
+        if (frame >= cap) return;
+        float l, r;
+        loop.reel().read (frame, l, r);
+        const float peak = std::max (std::fabs (l), std::fabs (r));
+        const size_t b = frame * bins / cap;
+        auto& bin = loopOverview[b];
+        const bool opens = frame == 0 || (frame - 1) * bins / cap != b;
+        bin.store (opens ? peak : std::max (peak, bin.load (std::memory_order_relaxed)), std::memory_order_relaxed);
     }
     void publishLoopView() noexcept
     {

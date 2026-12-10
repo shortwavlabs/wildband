@@ -4,12 +4,16 @@
 // LOOP (docs/p1/LOOP.md): a port of Tapestry's reel, splices and grains from shortwavlabs/vcv-tapestry at 48517c8
 // (src/dsp/tapestry-core.h, tapestry-buffer.h, tapestry-splice.h, tapestry-grain.h and tapestry-dsp.h), the owner's code,
 // GPL-3.0-or-later. Combined with WILDBAND's AGPL-3.0 code under GPLv3 section 13 (docs/LICENSING.md).
-// Modified: only what WILDBAND drives is ported (a capture replaces; PLAY normalled high; Mix 1; Select 0, where ORGANIZE
-// is inert; no clock, CV, overdub, sound-on-sound, auto-level, envelope, effects, deletion or reels). Bounded by
+// Modified: only what WILDBAND drives is ported (a capture replaces, or with OVERDUB on is layered over the loop; PLAY
+// normalled high; Mix 1; Select 0, where ORGANIZE is inert; no clock, CV, sound-on-sound blend, new-splice recording,
+// auto-level, envelope, effects, deletion or reels). Bounded by
 // construction (LOOP.md, S1, S2, S4): 8 s at the prepared rate, allocated in prepare(), cleared logically; 16 splices in a
 // fixed array; every wrap in O(1) with the loop's own result. Floating-point contraction is off in this file, so that as
-// written the port equals the original sample for sample (LQ-01). The corrections (C1, M1, N1 to N4) are switches, all off by
+// written the port equals the original sample for sample (LQ-01). The corrections (C1, M1, N1 to N5) are switches, all off by
 // default: off is as written; Corrections::all() is what the candidate plays.
+// Added (2026-12-09, docs/p1/LOOP.md section 11, LD12): OVERDUB, the original's overdub mode (setOverdubMode, and the
+// SameSplice path of clearAndStartRecording, startRecording and processRecording), ported as written; and N5, WILDBAND's
+// own correction of where and how a layer is written.
 // Added (2026-12-06, docs/p1/LOOP-EDITOR.md): the editor's operations (Edit, the splice list's revision, Splices' indexOf to
 // apply, LoopT's edit and busy), WILDBAND's own, under this file's licence. Bookkeeping on the splice list, not DSP.
 #pragma once
@@ -424,10 +428,11 @@ struct Corrections
     bool cleanStart = false;     // N2: silent while capturing; playback starts afresh when it stops
     bool declick = false;        // N3: 5 ms fades around the gestures
     bool stopPlay = false;       // N4: PLAY toggles STOP
-    static Corrections all() noexcept { return { true, true, true, true, true, true }; }
+    bool layer = false;          // N5: a layer is written where the loop is heard; OVERDUB off replaces; a gesture ends it
+    static Corrections all() noexcept { return { true, true, true, true, true, true, true }; }
 };
 
-enum class State { empty, capturing, playing, stopped };
+enum class State { empty, capturing, playing, stopped, overdubbing };      // overdubbing: a layer is written while the loop plays (appended)
 
 /** LOOP. ReelT is Reel in the product (`Loop`, below); LQ-11(b)'s reference gives it a reel that interpolates without the cubic's products, so
     that everything else (positions, windows, fades, pans, random pitches) is the same code. */
@@ -449,6 +454,7 @@ public:
         if (fs == sampleRate_ && reel_.capacity() != 0)
             return;
         emptiedByRate_ = reel_.used() != 0 || recording_;
+        layering_ = layerSync_ = false;
         sampleRate_ = fs;
         rateRatio_ = 48000.0f / sampleRate_;
         fiveMs_ = (size_t) std::max (1L, std::lround (0.005 * (double) sampleRate_));
@@ -471,12 +477,31 @@ public:
     void setDensity (float v) noexcept { density_ = clamp01 (v); }
     void setScan (float v) noexcept { scan_ = clamp01 (v); }
 
-    /** CAPTURE: starts a capture that replaces the loop (a logical clear), or stops the one in progress. It cuts at once. */
+    /** OVERDUB (the original's switch beside REC): how CAPTURE records into a loop that is there. It starts, stops and
+        clears nothing. */
+    void setOverdub (bool on) noexcept { overdub_ = on; }
+    bool overdub() const noexcept { return overdub_; }
+
+    /** CAPTURE: starts a capture that replaces the loop (a logical clear), or stops the one in progress. It cuts at once.
+        With OVERDUB on and a loop there (the original's clearAndStartRecording in overdub mode): nothing is cleared and a
+        layer starts in the current splice while the loop plays on, as written from the playhead (the splice's start from
+        frame 0). N5: from the frame heard in its first sample; from STOPPED the splice plays from its start. */
     void capture() noexcept
     {
         if (recording_)
         {
             stopCapture();
+            return;
+        }
+        const Splice* s = splices_.currentSplice();
+        if (overdub_ && s != nullptr && s->valid() && reel_.used() != 0)
+        {
+            const size_t at = (size_t) lastAbsolute_;
+            recordPosition_ = at > 0 ? at : s->start;
+            recording_ = layering_ = true;
+            layerSync_ = corrections.layer;
+            if (corrections.layer && ! playing_)
+                restart();
             return;
         }
         reel_.clear();
@@ -499,6 +524,8 @@ public:
                 retrigger (scan_);
             return;
         }
+        if (layering_)
+            endCapture();
         if (recording_ || reel_.used() == 0)
             return;
         if (! playing_)
@@ -537,6 +564,8 @@ public:
     /** NEXT: the following splice, from its start. Under N1 with N3, after the fade. */
     void next() noexcept
     {
+        if (corrections.layer && layering_)
+            endCapture();
         if (fadesGestures() && plainMode())
         {
             pendingNext_ = true;
@@ -553,6 +582,8 @@ public:
     /** CLEAR, as written (the original's clearReel): a capture stops, the loop empties, the grains stop. N3: after the fade. */
     void clear() noexcept
     {
+        if (corrections.layer && layering_)
+            endCapture();
         if (fadesGestures())
         {
             pendingClear_ = true;
@@ -591,7 +622,7 @@ public:
         geneSize_ = std::max (minGene, geneSizeSamples (size_, static_cast<float> (end - start), minGene));
         slide_ = scan_;
         float l = 0.0f, r = 0.0f;
-        if (reel_.used() != 0 && playing_ && ! (recording_ && corrections.cleanStart))
+        if (reel_.used() != 0 && playing_ && ! (recording_ && ! layering_ && corrections.cleanStart))
         {
             const bool plain = plainMode();
             if (plain != plain_)      // N1: crossing SIZE 0.01 starts the other at the splice's start, abruptly
@@ -620,18 +651,21 @@ public:
     State state() const noexcept
     {
         if (recording_)
-            return State::capturing;
+            return layering_ ? State::overdubbing : State::capturing;
         if (reel_.used() == 0)
             return State::empty;
         return playing_ ? State::playing : State::stopped;
     }
 
     /** process() may return something other than silence. */
-    bool sounding() const noexcept { return reel_.used() != 0 && playing_ && ! (recording_ && corrections.cleanStart); }
+    bool sounding() const noexcept { return reel_.used() != 0 && playing_ && ! (recording_ && ! layering_ && corrections.cleanStart); }
     /** A prepare at another rate emptied the loop; cleared by the next capture. */
     bool emptiedByRate() const noexcept { return emptiedByRate_; }
 
     bool capturing() const noexcept { return recording_; }
+    /** A layer is being written (State::overdubbing), and the frame its last sample went to (for the overview). */
+    bool layering() const noexcept { return layering_; }
+    size_t layerFrame() const noexcept { return layerFrame_; }
     size_t capturedFrames() const noexcept { return reel_.used(); }
     size_t capacityFrames() const noexcept { return reel_.capacity(); }
     const Splices& splices() const noexcept { return splices_; }
@@ -712,8 +746,76 @@ private:
         bool active = false;
     };
 
+    /** A layer (the original's SameSplice recording over a loop). As written: at the record head OVERDUB on adds the input
+        to the frame, and off blends it by Mix, which the port fixes at 1, so the frame is kept; the head advances a frame a
+        sample and wraps at the splice's end. N5: the head starts at the frame heard in the layer's first sample and, in the
+        plain loop, wraps with N1's period and writes the seam's two frames, so a layer is heard where it was played;
+        OVERDUB off replaces the frame; the head never leaves the splice. */
+    void layer (float l, float r) noexcept
+    {
+        if (! std::isfinite (l) || ! std::isfinite (r))      // S3
+            l = r = 0.0f;
+        const Splice* s = splices_.currentSplice();
+        if (! corrections.layer)
+        {
+            if (recordPosition_ >= reel_.capacity())
+            {
+                stopCapture();
+                return;
+            }
+            if (overdub_)
+                put (recordPosition_, l, r);
+            ++recordPosition_;
+            if (s != nullptr && s->valid() && recordPosition_ >= s->end)
+                recordPosition_ = s->start;
+            return;
+        }
+        size_t start = 0, end = reel_.used();
+        if (s != nullptr && s->valid())
+        {
+            start = s->start;
+            end = std::min (s->end, reel_.used());
+        }
+        if (end <= start)
+            return;
+        if (layerSync_)
+        {
+            recordPosition_ = (size_t) lastAbsolute_;
+            layerSync_ = false;
+        }
+        const size_t length = end - start;
+        const size_t seam = plainMode() ? std::min (fiveMs_, length / 4) : 0;
+        const size_t period = length - seam;
+        if (recordPosition_ < start || recordPosition_ >= start + period)
+            recordPosition_ = start;
+        put (recordPosition_, l, r);
+        if (recordPosition_ - start < seam)
+            put (recordPosition_ + period, l, r);
+        if (++recordPosition_ >= start + period)
+            recordPosition_ = start;
+    }
+
+    /** OVERDUB on: the frame plus the input (the original's sum: no coefficient, no limit). Off (N5): the input. */
+    void put (size_t frame, float l, float r) noexcept
+    {
+        if (overdub_)
+        {
+            float a, b;
+            reel_.read (frame, a, b);
+            l += a;
+            r += b;
+        }
+        reel_.write (frame, l, r);
+        layerFrame_ = frame;
+    }
+
     void record (float l, float r) noexcept
     {
+        if (layering_)
+        {
+            layer (l, r);
+            return;
+        }
         if (recordPosition_ >= reel_.capacity())
         {
             stopCapture();
@@ -728,15 +830,17 @@ private:
 
     void stopCapture() noexcept
     {
+        const bool layer = layering_;
         endCapture();
-        if (corrections.cleanStart)
+        if (corrections.cleanStart && ! layer)      // a layer ends and the loop plays on
             restart();
     }
 
     void endCapture() noexcept
     {
-        splices_.extendLast (recordPosition_);
-        recording_ = false;
+        if (! layering_)
+            splices_.extendLast (recordPosition_);
+        recording_ = layering_ = layerSync_ = false;
     }
 
     void empty() noexcept
@@ -818,6 +922,8 @@ private:
 
     void act() noexcept
     {
+        if (layering_)      // a layer started while a gesture waited for its fade
+            endCapture();
         const bool stop = pendingStop_;
         if (applyPending())
             return;
@@ -1002,8 +1108,8 @@ private:
     ReelT reel_;
     float sampleRate_ = 48000.0f, rateRatio_ = 1.0f;
     Splices splices_;
-    bool recording_ = false;
-    size_t recordPosition_ = 0;
+    bool recording_ = false, overdub_ = false, layering_ = false, layerSync_ = false;
+    size_t recordPosition_ = 0, layerFrame_ = 0;
 
     // The knobs
     float speed_ = 0.5f, size_ = 0.0f, density_ = 0.3f, scan_ = 0.0f;

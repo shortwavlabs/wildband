@@ -441,11 +441,12 @@ struct LoopWaveform final : juce::Component, juce::SettableTooltipClient
             g.setColour (juce::Colours::white);
             g.drawDashedLine ({ x, top, x, top + h }, dash, 2, 1.5f);
         }
-        juce::String text = state == loop::State::capturing ? "CAPTURING" : state == loop::State::playing ? "PLAYING" : "STOPPED";
+        const bool plays = state == loop::State::playing || state == loop::State::overdubbing;      // a layer is written while the loop plays (LD12)
+        juce::String text = state == loop::State::capturing ? "CAPTURING" : state == loop::State::overdubbing ? "OVERDUBBING" : plays ? "PLAYING" : "STOPPED";
         if (state != loop::State::capturing)
         {
             const float x = m.x (view.playhead);      // the playhead, its direction and speed
-            g.setColour (juce::Colour (0xffEF4444).withAlpha (state == loop::State::playing ? 1.0f : 0.4f));
+            g.setColour (juce::Colour (0xffEF4444).withAlpha (plays ? 1.0f : 0.4f));
             g.fillRect (juce::Rectangle<float> (x - 1.0f, top, 2.0f, h));
             juce::Path arrow;
             if (view.ratio > 0.0f) arrow.addTriangle (x + 2.0f, top, x + 2.0f, top + 10.0f, x + 9.0f, top + 5.0f);
@@ -493,14 +494,16 @@ struct LoopPanel final : juce::Component
     std::array<juce::Slider, kNumLoopParams> knobs;
     std::array<juce::Label, kNumLoopParams> names;
     juce::Label status;
+    juce::ToggleButton overdub { "OVERDUB" };      // LD12: how CAPTURE records into a loop that is there; a setting, not a transport
     LoopWaveform waveform;
     std::function<void (int action)> onAction;
+    std::function<void (bool on)> onOverdub;
     static constexpr int kHeight = 168;      // 80, and the waveform's 88 (LE-D1)
 
     LoopPanel()
     {
         static const char* const tips[kNumLoopActions] = {
-            "CAPTURE: records what excites the resonator, up to 8 s; press again to stop, and it plays. Not automated, never saved: a restore empties LOOP",
+            "CAPTURE: records what LOOP's input hears, up to 8 s; press again to stop, and it plays. With OVERDUB on and a loop there, it records over the loop while it plays. Not automated, never saved: a restore empties LOOP",
             "PLAY: stops the loop, or plays it again from the start of the current splice. After PANIC, only PLAY starts it",
             "MARK: splits the splice where the loop is playing",
             "NEXT: the next splice",
@@ -527,6 +530,9 @@ struct LoopPanel final : juce::Component
             names[(size_t) i].setText (loopParamNames[i], juce::dontSendNotification);
             addAndMakeVisible (names[(size_t) i]);
         }
+        overdub.setTooltip ("OVERDUB: on, CAPTURE adds what it records to the loop, which keeps playing and keeps its length. Off, CAPTURE replaces the loop. The switch alone starts, stops and clears nothing");
+        overdub.onClick = [this] { if (onOverdub) onOverdub (overdub.getToggleState()); };
+        addAndMakeVisible (overdub);
         status.setFont (juce::FontOptions (12.0f));
         status.setText ("EMPTY", juce::dontSendNotification);
         addAndMakeVisible (status);
@@ -551,17 +557,20 @@ struct LoopPanel final : juce::Component
         const auto state = (loop::State) e.loopState.load();
         const juce::String splice = "  splice " + juce::String (e.loopSplice.load()) + " of " + juce::String (e.loopSplices.load());
         juce::String text = state == loop::State::capturing ? "CAPTURING  " + juce::String (e.loopSeconds.load(), 1) + " of " + juce::String ((int) loop::Loop::kSeconds) + " s"
+                          : state == loop::State::overdubbing ? "OVERDUBBING" + splice
                           : state == loop::State::playing ? "PLAYING" + splice
                           : state == loop::State::stopped ? "STOPPED" + splice
                           : juce::String ("EMPTY") + (e.loopEmptied.load() ? "  emptied: the sample rate changed" : "");
         if (e.loopStatic.load()) text << "  with tuner static";
         status.setText (text, juce::dontSendNotification);
-        if (actions[kLoopCapture].getToggleState() != (state == loop::State::capturing) || actions[kLoopPlay].getToggleState() != (state == loop::State::playing))
+        const bool records = state == loop::State::capturing || state == loop::State::overdubbing, plays = state == loop::State::playing || state == loop::State::overdubbing;
+        if (actions[kLoopCapture].getToggleState() != records || actions[kLoopPlay].getToggleState() != plays)
         {
-            actions[kLoopCapture].setToggleState (state == loop::State::capturing, juce::dontSendNotification);
-            actions[kLoopPlay].setToggleState (state == loop::State::playing, juce::dontSendNotification);
+            actions[kLoopCapture].setToggleState (records, juce::dontSendNotification);
+            actions[kLoopPlay].setToggleState (plays, juce::dontSendNotification);
             repaint();
         }
+        if (const bool on = in.loopOverdub.load() != 0; overdub.getToggleState() != on) overdub.setToggleState (on, juce::dontSendNotification);      // a restore, or another editor
     }
     void paint (juce::Graphics& g) override
     {
@@ -592,6 +601,7 @@ struct LoopPanel final : juce::Component
             actions[(size_t) a].setBounds (row.removeFromLeft (90).reduced (0, 3));
             row.removeFromLeft (6);
         }
+        overdub.setBounds (row.removeFromLeft (110).reduced (0, 3));
         status.setBounds (area);
     }
 };

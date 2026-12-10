@@ -505,6 +505,95 @@ static void actionsInOneTick()
     check (once && playing && e.looper().capturing(), "LOOP actions: two presses in a tick count once; CLEAR and CAPTURE in one tick while playing: a fresh capture");
 }
 
+static void overdub()      // LI-11 (LD12): OVERDUB in the instrument
+{
+    std::printf ("LI-11 OVERDUB: the switch alone; a layer over the loop; PANIC, a retune, the overview and the master\n");
+    const double fs = 48000.0;
+    auto input = [&] (double seconds) { Buf x = sine (fs, seconds, 300.0, 0.1f); const Buf loud = sine (fs, seconds, 470.0, 0.5f); for (size_t i = (size_t) fs; i < x.size(); ++i) x[i] = loud[i]; return x; };      // louder from 1 s
+    {
+        Engine a, b; a.prepare (fs); b.prepare (fs);
+        Controls ca = played(), cb = played();
+        auto script = [&] (bool moves) { return [&, moves] (size_t s, Controls& k, Engine&)
+        {
+            if (moves) k.loopOverdub = (int) (s / kBlock) % 2;
+            if (s == blockAt (fs, 0.25) || s == blockAt (fs, 0.75)) press (k, kLoopCapture);
+            if (s == blockAt (fs, 1.5)) press (k, kLoopPlay);
+        }; };
+        const Buf in = input (2.5);
+        const Render x = play (a, in, ca, script (false)), y = play (b, in, cb, script (true));
+        check (x.l == y.l && x.r == y.r && a.loopState.load() == b.loopState.load() && a.looper().capturedFrames() == b.looper().capturedFrames() && b.loopState.load() == (int) loop::State::stopped,
+               "LI-11 the switch moved every block while EMPTY, CAPTURING (into an empty loop), PLAYING and STOPPED: the master the same sample for sample, the same loop and state");
+    }
+    auto peak = [] (const Engine& e) { float m = 0.0f; for (const auto& b : e.loopOverview) m = std::max (m, b.load()); return m; };
+    {
+        Engine e; e.prepare (fs);
+        Controls c = played();
+        size_t frames = 0;
+        float before = 0.0f, heard = 0.0f;
+        bool layering = false, kept = true;
+        const Render o = play (e, input (2.5), c, [&] (size_t s, Controls& k, Engine& en)
+        {
+            if (s == blockAt (fs, 0.25) || s == blockAt (fs, 0.75)) press (k, kLoopCapture);
+            if (s == blockAt (fs, 1.25)) { frames = en.looper().capturedFrames(); before = peak (en); k.loopOverdub = 1; press (k, kLoopCapture); }
+            if (s > blockAt (fs, 1.25) && s <= blockAt (fs, 1.75))
+            {
+                layering = s == blockAt (fs, 1.25) + kBlock ? en.loopState.load() == (int) loop::State::overdubbing && en.looper().sounding() : layering;
+                heard = std::max (heard, std::fabs (en.output (kLoopAudioOut, 0)));
+                kept = kept && en.looper().capturedFrames() == frames;
+            }
+            if (s == blockAt (fs, 1.75)) press (k, kLoopCapture);
+        });
+        bool finite = true;
+        for (size_t i = 0; i < o.l.size(); ++i) finite = finite && std::isfinite (o.l[i]) && std::fabs (o.l[i]) <= Engine::kCeiling;
+        check (layering && kept && heard > 1.0e-3f && frames > 0 && e.loopState.load() == (int) loop::State::playing && e.looper().capturedFrames() == frames,
+               "LI-11 CAPTURE with OVERDUB on over a playing loop: the status says OVERDUBBING, LOOP is heard meanwhile, its length is kept, and a second CAPTURE leaves it PLAYING");
+        check (peak (e) > 3.0f * before && before > 0.0f && finite, "LI-11 the overview follows the layer (its largest bin " + std::to_string (before) + " before, " + std::to_string (peak (e)) + " after); the master finite and under its ceiling");
+    }
+    auto reelSum = [] (const Engine& e) { double sum = 0.0; for (size_t i = 0; i < e.looper().capturedFrames(); ++i) { float l, r; e.looper().reel().read (i, l, r); sum += std::fabs ((double) l) + std::fabs ((double) r); } return sum; };
+    for (int what = 0; what < 2; ++what)      // PANIC; a retune (LD7)
+    {
+        Engine e; e.prepare (fs);
+        Controls c = played();
+        size_t frames = 0;
+        int state = -1;
+        double base = 0.0, written = 0.0;
+        bool quiet = true;
+        play (e, input (2.5), c, [&] (size_t s, Controls& k, Engine& en)
+        {
+            if (s == blockAt (fs, 0.25) || s == blockAt (fs, 0.75)) press (k, kLoopCapture);
+            if (s == blockAt (fs, 1.25)) { frames = en.looper().capturedFrames(); base = reelSum (en); k.loopOverdub = 1; press (k, kLoopCapture); }
+            if (s == blockAt (fs, 1.5)) { if (what == 0) en.panic(); else ++k.request; }
+            if (s == blockAt (fs, 1.5) + 2 * kBlock) { state = en.loopState.load(); written = reelSum (en); }
+            if (s > blockAt (fs, 1.5)) quiet = quiet && en.output (kLoopAudioOut, 0) == 0.0f && en.output (kLoopAudioOut, 1) == 0.0f;
+        });
+        const bool kept = e.looper().capturedFrames() == frames && frames > 0 && written != base && reelSum (e) == written;      // layered until then, and nothing written after
+        if (what == 0) check (quiet && state == (int) loop::State::stopped && kept, "LI-11 PANIC during a layer: LOOP exactly silent, the layer ends (nothing more is written), the loop and what was layered are kept, STOPPED");
+        else check (state == (int) loop::State::playing && kept, "LI-11 a retune during a layer ends it (LD7): nothing more is written, and the loop plays on, its length kept");
+    }
+    {
+        size_t frames = 0;
+        float reel = 0.0f;
+        bool bounded = true;
+        for (int pass = 0; pass < 2; ++pass)      // the first for the loop's length; the second with the radio periodic in the plain loop, so that its passes add up
+        {
+            Engine e; e.prepare (fs);
+            Controls c = played();
+            const double period = pass == 0 ? 160.0 : (double) (frames - (size_t) std::lround (0.005 * fs)) / 30.0;
+            const Render o = play (e, sine (fs, 6.0, fs / period, 1.0f), c, [&] (size_t s, Controls& k, Engine&)
+            {
+                if (s == blockAt (fs, 0.25) || s == blockAt (fs, 0.35)) press (k, kLoopCapture);
+                if (s == blockAt (fs, 0.5) && pass == 1) { k.loopOverdub = 1; press (k, kLoopCapture); }
+            });
+            frames = e.looper().capturedFrames();
+            if (pass == 0) continue;
+            for (size_t i = 0; i < frames; ++i) { float l, r; e.looper().reel().read (i, l, r); reel = std::max ({ reel, std::fabs (l), std::fabs (r) }); bounded = bounded && std::isfinite (l) && std::isfinite (r); }
+            for (size_t i = 0; i < o.l.size(); ++i) bounded = bounded && std::isfinite (o.l[i]) && std::isfinite (o.r[i]) && std::fabs (o.l[i]) <= Engine::kCeiling && std::fabs (o.r[i]) <= Engine::kCeiling;
+        }
+        std::printf ("  info  LI-11 a layer left running 5.5 s over a loop of %zu frames, the radio at full scale and periodic in the loop: the reel's largest frame %.1f; the master never above %.2f\n", frames, (double) reel, (double) Engine::kCeiling);
+        check (bounded && reel > 20.0f, "LI-11 a layer left running: the reel grows by what each pass adds (no limiter in LOOP) and stays finite; the master stays finite and under its ceiling");
+    }
+}
+
 static void allocatesNothing()      // LQ-04 in the engine
 {
     std::printf ("LQ-04 no allocation with LOOP in the engine\n");
@@ -523,6 +612,7 @@ static void allocatesNothing()      // LQ-04 in the engine
         {
             const int step = (int) (i / kBlock) % 97;
             if (step == 3 || step == 40) press (c, kLoopCapture);
+            if (step == 43 || step == 47) { c.loopOverdub = step == 43 ? 1 : 0; press (c, kLoopCapture); }      // a layer (LI-11)
             if (step == 50) press (c, kLoopMark);
             if (step == 60) press (c, kLoopNext);
             if (step == 70 || step == 75) press (c, kLoopPlay);
@@ -561,6 +651,7 @@ int main (int argc, char** argv)
     neverRecordsItself();
     restoreGivesEmpty();
     actionsInOneTick();
+    overdub();
     allocatesNothing();
     std::printf ("%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;

@@ -44,9 +44,9 @@ struct Original
     void mark() { d->onSpliceTrigger (playhead()); }      // the SPLICE button
     void markAt (size_t frame) { d->onSpliceTrigger (frame); }
     void next() { d->onShiftTrigger(); }                  // the SHIFT button
-    void step (float l, float r, const Knobs& k, float& ol, float& orr)
+    void step (float l, float r, const Knobs& k, bool overdub, float& ol, float& orr)
     {
-        d->setOverdubMode (false);
+        d->setOverdubMode (overdub);      // the OVERDUB switch, read first each sample as the module does
         d->onClockDisconnected();
         d->onPlayGate (true);
         d->setSos (1.0f); d->setGeneSize (k.size); d->setMorph (k.density); d->setSlide (k.scan);
@@ -66,15 +66,16 @@ struct Port
     void mark() { p->mark(); }
     void markAt (size_t frame) { p->markAt (frame); }
     void next() { p->next(); }
-    void step (float l, float r, const Knobs& k, float& ol, float& orr)
+    void step (float l, float r, const Knobs& k, bool overdub, float& ol, float& orr)
     {
+        p->setOverdub (overdub);
         p->setSpeed (k.speed); p->setSize (k.size); p->setDensity (k.density); p->setScan (k.scan);
         p->process (l, r, ol, orr);
     }
 };
 
 using Source = std::function<void (size_t, float&, float&)>;
-enum Act { kRec, kMark, kMarkAt, kNext, kKnobs };
+enum Act { kRec, kMark, kMarkAt, kNext, kKnobs, kOverdub };      // kOverdub: the switch, on where frame is not 0
 struct Event { size_t at; Act act; size_t frame = 0; Knobs k {}; };
 
 /** Runs both for `samples`, the events applied before the sample they name. Returns the first sample that differs, or -1. */
@@ -83,7 +84,8 @@ long run (double fs, const Source& src, std::vector<Event> events, size_t sample
     Original o ((float) fs);
     Port p (fs);
     size_t e = 0;
-    std::sort (events.begin(), events.end(), [] (const Event& a, const Event& b) { return a.at < b.at; });
+    bool overdub = false;
+    std::stable_sort (events.begin(), events.end(), [] (const Event& a, const Event& b) { return a.at < b.at; });
     for (size_t n = 0; n < samples; ++n)
     {
         for (; e < events.size() && events[e].at == n; ++e)
@@ -93,12 +95,13 @@ long run (double fs, const Source& src, std::vector<Event> events, size_t sample
             else if (ev.act == kMark) { o.mark(); p.mark(); }
             else if (ev.act == kMarkAt) { o.markAt (ev.frame); p.markAt (ev.frame); }
             else if (ev.act == kNext) { o.next(); p.next(); }
+            else if (ev.act == kOverdub) overdub = ev.frame != 0;
             else k = ev.k;
         }
         float l, r, ol, orr, pl, pr;
         src (n, l, r);
-        o.step (l, r, k, ol, orr);
-        p.step (l, r, k, pl, pr);
+        o.step (l, r, k, overdub, ol, orr);
+        p.step (l, r, k, overdub, pl, pr);
         ++compared;
         sounding += ol != 0.0f || orr != 0.0f;
         if (! (ol == pl && orr == pr))
@@ -264,6 +267,61 @@ int main()
             tally (t, run (fs, src, ev, total, Knobs { u (g), u (g), u (g), u (g) }, d), "fuzz " + std::to_string (i), d);
         }
         report (t, "LQ-01 (7) a seeded fuzz of actions and knobs, 160 runs at the four rates");
+    }
+
+    // (8) OVERDUB (the port's LD12): layers over a loop from the playhead, across the splice's wrap, the switch moved during
+    // a layer and during a first capture, MARK and NEXT around them; then a seeded fuzz with the switch among its actions
+    {
+        Tally t;
+        for (double fs : rates)
+            for (const Knobs& k : { Knobs { 1.0f, 0.0f, 0.3f, 0.0f }, Knobs { 0.75f, 0.4f, 0.6f, 0.3f }, Knobs { 0.3f, 0.0f, 0.3f, 0.0f } })
+            {
+                std::string d;
+                const size_t c = at (fs, 0.5);
+                auto after = [&] (double s) { return c + at (fs, s); };
+                tally (t, run (fs, sine (fs), { { 0, kOverdub, 1 }, { 0, kRec }, { c, kRec } }, after (1.0), k, d), std::to_string ((int) fs) + " Hz a first capture with OVERDUB on", d);
+                tally (t, run (fs, noise (21), { { 0, kRec }, { c, kRec }, { after (0.3), kOverdub, 1 }, { after (0.37), kRec }, { after (1.6), kRec } }, after (2.5), k, d),
+                       std::to_string ((int) fs) + " Hz a layer of 1.23 s over 0.5 s", d);
+                tally (t, run (fs, burst (fs), { { 0, kRec }, { c, kRec }, { after (0.2), kOverdub, 1 }, { after (0.2), kRec }, { after (0.5), kOverdub, 0 }, { after (0.9), kOverdub, 1 }, { after (1.4), kRec },
+                                                 { after (1.5), kOverdub, 0 }, { after (1.6), kOverdub, 1 }, { after (1.7), kRec }, { after (1.75), kRec } }, after (2.6), k, d),
+                       std::to_string ((int) fs) + " Hz the switch moved during a layer", d);
+                tally (t, run (fs, sine (fs), { { 0, kRec }, { at (fs, 0.2), kOverdub, 1 }, { at (fs, 0.3), kOverdub, 0 }, { c, kRec }, { after (0.4), kMark }, { after (0.6), kOverdub, 1 }, { after (0.6), kRec },
+                                                { after (0.9), kNext }, { after (1.0), kMark }, { after (1.5), kRec }, { after (1.6), kOverdub, 0 }, { after (1.8), kRec }, { after (2.0), kRec } }, after (2.8), k, d),
+                       std::to_string ((int) fs) + " Hz the switch during a first capture; MARK and NEXT around a layer; then a capture with it off", d);
+            }
+        std::mt19937 g (20261209u);
+        std::uniform_real_distribution<float> u (0.0f, 1.0f);
+        for (int i = 0; i < 120; ++i)
+        {
+            const double fs = rates[i % 4];
+            const size_t total = at (fs, 1.0 + 3.0 * u (g));
+            std::vector<Event> ev;
+            size_t n = 0, started = 0;
+            int marks = 0;
+            bool recording = false, overdub = false, loop = false;
+            while (true)
+            {
+                n += 1 + (size_t) (u (g) * 0.3 * fs);
+                if (n >= total) break;
+                const float pick = u (g);
+                if (pick < 0.3f)
+                {
+                    if (recording && n < started + at (fs, 0.01)) continue;
+                    ev.push_back ({ n, kRec });
+                    recording = ! recording;
+                    if (recording) { started = n; if (! (overdub && loop)) marks = 0; }
+                    else loop = true;
+                }
+                else if (pick < 0.55f) { overdub = ! overdub; ev.push_back ({ n, kOverdub, overdub ? (size_t) 1 : (size_t) 0 }); }
+                else if (pick < 0.65f && ! recording && marks < 15) { ev.push_back ({ n, kMark }); ++marks; }
+                else if (pick < 0.75f) ev.push_back ({ n, kNext });
+                else ev.push_back ({ n, kKnobs, 0, Knobs { u (g), u (g), u (g), u (g) } });
+            }
+            std::string d;
+            const Source src = i % 3 == 0 ? sine (fs) : i % 3 == 1 ? noise (300u + (uint32_t) i) : burst (fs);
+            tally (t, run (fs, src, ev, total, Knobs { u (g), u (g), u (g), u (g) }, d), "overdub fuzz " + std::to_string (i), d);
+        }
+        report (t, "LQ-01 (8) OVERDUB: a first capture with it on; layers across the wrap; the switch moved during a layer and a first capture; MARK and NEXT around layers; a seeded fuzz of 120 runs");
     }
 
     std::printf ("%llu samples compared, %llu of them not silent\n", compared, sounding);

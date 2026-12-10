@@ -863,6 +863,25 @@ int main (int argc, char** argv)
                     for (size_t q = frames / 2; q < frames / 2 + 8; ++q) { float a = 0, c = 0; reel.read (q, a, c); pattern.push_back (a); pattern.push_back (c); }
                     check (frames > 20000 && in.engine.loopState.load() == (int) loop::State::playing && m.loop.status.getText().startsWith ("PLAYING"),
                            "LP-13 the panel's CAPTURE, twice: " + juce::String ((int) frames) + " frames captured, PLAYING, as its status shows (\"" + m.loop.status.getText() + "\")");
+                    // LI-12 (LD12): the panel's OVERDUB switch is a setting and nothing else; then the panel's CAPTURE writes a layer
+                    const bool dirtyBefore = m.settingsDirty;
+                    m.settingsDirty = false;
+                    m.loop.overdub.setToggleState (true, juce::dontSendNotification);
+                    m.loop.overdub.onClick();
+                    render (4);
+                    m.timerCallback();
+                    const bool alone = m.settingsDirty && in.loopOverdub.load() == 1 && in.engine.loopState.load() == (int) loop::State::playing && in.engine.looper().capturedFrames() == frames;
+                    m.loop.actions[kLoopCapture].onClick();
+                    render (20);
+                    m.timerCallback();
+                    const juce::String during = m.loop.status.getText();
+                    const bool layering = in.engine.loopState.load() == (int) loop::State::overdubbing && during.startsWith ("OVERDUBBING") && in.engine.looper().capturedFrames() == frames;
+                    m.loop.actions[kLoopCapture].onClick();
+                    render (2);
+                    m.timerCallback();
+                    check (alone && layering && in.engine.loopState.load() == (int) loop::State::playing && in.engine.looper().capturedFrames() == frames,
+                           "LI-12 the panel's OVERDUB switch alone marks the settings and leaves the loop PLAYING, its length kept; then CAPTURE writes a layer (\"" + during + "\") and CAPTURE again leaves it PLAYING, the same length");
+                    m.settingsDirty = m.settingsDirty || dirtyBefore;
                 }
                 {   // RT-11: the mixer's LEVEL 2 and MUTE 3 operated, a controller on PAN 4, IN VOICE off
                     const bool was = m.settingsDirty;
@@ -887,6 +906,7 @@ int main (int argc, char** argv)
                        "KR-07, KR-09 the settings name KORUPT, its knobs and their controllers by ID, and its choices; KR-08 nothing names the original (VINTAGE)");
                 check (saved.contains ("name=\"paramloop.speed\" val=\"0.75\"") && saved.contains ("name=\"ccloop.scan\" val=\"46\"") && saved.contains ("name=\"ccloop.capture\" val=\"47\"")
                        && saved.contains ("name=\"noteloop.play\" val=\"73\""), "LI-06, LI-08 the settings name LOOP's knobs, their controllers and its actions' controllers and notes by ID");
+                check (saved.contains ("name=\"loopOverdub\" val=\"1\""), "LI-12 the settings name LOOP's OVERDUB switch");
                 check (saved.contains ("name=\"parammixer.level_2\" val=\"0.4") && saved.contains ("name=\"parammixer.mute_3\" val=\"1") && saved.contains ("name=\"ccmixer.pan_4\" val=\"48\"")
                        && saved.contains ("name=\"loop.voice\" val=\"0\""), "RT-11 the settings name the mixer's twelve and their controllers by ID, and LOOP's IN VOICE");
                 juce::MemoryBlock bytes;
@@ -906,6 +926,11 @@ int main (int argc, char** argv)
                        && m.korupt.choices[kKoruptMode].getSelectedId() == 2 && m.instrument.ccMap[45].load() == Instrument::kKoruptTarget + kKoruptSquare
                        && ! m.instrument.koruptOriginal.load() && ! m.korupt.original.getToggleState(),
                        "KR-07, KR-09 and KORUPT on, RATE at 0.9, OSC x4, VIBRATO and CC 45 on SQUARE are there again, as its panel shows; KR-08 VINTAGE (the original) is off");
+            if (round == 1)
+            {
+                m.timerCallback();
+                check (m.instrument.loopOverdub.load() == 1 && m.loop.overdub.getToggleState(), "LI-12 and OVERDUB is on again when it opens, as its switch shows");
+            }
             if (round == 1)
                 check (juce::exactlyEqual (m.instrument.loopKnobs[kLoopSpeed].load(), 0.75f) && std::abs (m.loop.knobs[kLoopSpeed].getValue() - 0.75) < 1.0e-6 && m.instrument.ccMap[46].load() == Instrument::kLoopTarget + kLoopScan
                        && m.instrument.ccMap[47].load() == Instrument::kLoopActionTarget + kLoopCapture && m.instrument.noteMap[73].load() == Instrument::kLoopActionTarget + kLoopPlay
