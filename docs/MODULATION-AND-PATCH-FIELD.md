@@ -81,7 +81,7 @@ Part of its implementation contract, reviewed before its code, and entered in th
 - The sample-and-hold's value before its first trigger, and after PANIC and a load.
 - The request rate's numbers (the minimum interval and the budget per minute) for a station change, per receiver.
 
-**Already required, and kept:** each receiver connects only after its own RECEIVE, never restored ([ROADMAP.md](ROADMAP.md), RADIO); RECEIVE is never a destination (above); HITS and LEVEL are broadcast-only, so the static fires no trigger ([WORLD-RADIO-CATALOG.md](WORLD-RADIO-CATALOG.md)); at most two live stream sessions; the static fills only an actual buffering gap.
+**Already required, and kept:** each receiver connects only after its own RECEIVE, never restored ([ROADMAP.md](ROADMAP.md), RADIO); RECEIVE is never a destination (above); RADIO's HITS trigger output is broadcast-only, so the static fires no trigger ([WORLD-RADIO-CATALOG.md](WORLD-RADIO-CATALOG.md)); RADIO's AUDIO, LEVEL and HITS **CV** outputs keep carrying the static, as they always have and as every accepted patch uses them (the owner, A67's review; built in A68, C5.2); at most two live stream sessions; the static fills only an actual buffering gap.
 
 **Registered regression tests** (TG-01 to TG-12; written and seen failing before the code they test):
 

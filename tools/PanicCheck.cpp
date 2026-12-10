@@ -768,15 +768,24 @@ void sampleAndHold()
     const bool panicked = heldAfter();
     instrument.loopEmpty = true;
     const bool keptByRestore = heldAfter();
-    instrument.loopActions[kLoopPlay].fetch_add (1);
-    const bool byPlay = ! heldAfter();
+    instrument.loopActions[kLoopPlay].fetch_add (1);      // PLAY on an empty LOOP restarts no source (the owner, A67's review, 4)
+    const bool emptyPlayKept = heldAfter() && instrument.engine.loopState.load() == (int) ::loop::State::empty;
+    instrument.loopActions[kLoopCapture].fetch_add (1);   // a loop, then PANIC: LOOP STOPPED with something to play (IR8)
+    pump (0.3);
+    instrument.loopActions[kLoopCapture].fetch_add (1);
+    pump (0.1);
+    instrument.requestPanic();
+    const bool stopped = heldAfter() && instrument.engine.loopState.load() == (int) ::loop::State::stopped;
+    instrument.loopActions[kLoopPlay].fetch_add (1);      // PLAY that restarts it: a source restarted
+    const bool byPlay = ! heldAfter() && instrument.engine.loopState.load() == (int) ::loop::State::playing;
     instrument.requestPanic();
     heldAfter();
     instrument.restartLocal();
     const bool byLocal = ! heldAfter();
-    check (panicked && keptByRestore && byPlay && byLocal,
+    check (panicked && keptByRestore && emptyPlayKept && stopped && byPlay && byLocal,
            "PT-06 (the instrument) STRIKE's hold: set by PANIC " + juce::String ((int) panicked) + ", kept through a restore (PR-3) " + juce::String ((int) keptByRestore)
-               + ", released by PLAY " + juce::String ((int) byPlay) + " and by LOCAL's gesture " + juce::String ((int) byLocal) + " (RECEIVE's needs a radio: not tested here)");
+               + ", kept by PLAY on an empty LOOP " + juce::String ((int) emptyPlayKept) + ", set again by PANIC over a loop " + juce::String ((int) stopped)
+               + ", released by PLAY restarting it " + juce::String ((int) byPlay) + " and by LOCAL's gesture " + juce::String ((int) byLocal) + " (RECEIVE's needs a radio: not tested here)");
 
     // A gesture made before PANIC, which the audio thread has not seen yet, releases nothing after it: PANIC outranks it,
     // as it outranks every toggle in its block (PLAY and CC 120 in one host block; RECEIVE and the editor's PANIC in one step)
@@ -794,6 +803,64 @@ void sampleAndHold()
     check (playFirst && grantFirst, "PT-06 (the instrument) a gesture made before PANIC, unseen by the audio thread, releases nothing after it: held after PLAY "
                                     + juce::String ((int) playFirst) + ", after RECEIVE turned on " + juce::String ((int) grantFirst));
 }
+
+/** PT-06, RECEIVE against CC 120 (the owner, A67's review, 5): a deterministic order, at the shells. RECEIVE turned on after
+    a CC 120 and before the shell's timer applies that PANIC is revoked by it, as before (PANIC-FIX). The grant releases
+    STRIKE's hold in the meantime (the registered gap: a callback sees a grant it cannot tell from a later one); once the
+    PANIC is applied, STRIKE must be held again, RECEIVE off. A RECEIVE after it releases the hold. The message loop does not
+    run here: each timer pass is called, in this order, and the audio thread runs its blocks in between */
+void receiveAgainstCc120()
+{
+    auto blocks = [] { std::this_thread::sleep_for (std::chrono::milliseconds (40)); };      // about 30 blocks of 64 at 48 kHz
+    {   // the plug-in: CC 120 in a host block; its timer applies the PANIC (applyTo)
+        Host h (48000.0, 64);
+        auto& timer = static_cast<juce::Timer&> (h.p);
+        h.sendCc120 = true;
+        while (h.ccBlock.load() < 0) std::this_thread::sleep_for (std::chrono::milliseconds (1));
+        blocks();
+        const bool byCc = h.p.instrument.strikeHeld.load();
+        h.p.setReceive (true);                                                  // after CC 120, before the timer has applied it
+        blocks();
+        const bool window = ! h.p.instrument.strikeHeld.load();
+        timer.timerCallback();                                                  // CC 120's PANIC applied: RECEIVE revoked
+        blocks();
+        const bool off = ! h.p.receiving(), held = h.p.instrument.strikeHeld.load();
+        h.p.setReceive (true);                                                  // RECEIVE after that PANIC: a source restarted
+        timer.timerCallback();
+        blocks();
+        const bool released = ! h.p.instrument.strikeHeld.load() && h.p.receiving();
+        h.p.setReceive (false);
+        timer.timerCallback();
+        check (byCc && off && held && released,
+               "PT-06 (the plug-in) RECEIVE turned on between a CC 120 and its timer pass: held by CC 120 " + juce::String ((int) byCc) + "; released meanwhile by the grant "
+                   + juce::String ((int) window) + " (the registered gap); after the pass RECEIVE " + (off ? "off" : "ON") + " and STRIKE held " + juce::String ((int) held)
+                   + "; a RECEIVE after it releases " + juce::String ((int) released));
+    }
+    {   // the standalone: CC 120 on the MIDI thread; the window's timer turns it into its PANIC (panic()), then the receiver's step
+        Instrument instrument;
+        Host h (48000.0, 64, &instrument);
+        StandaloneReceiver receiver { instrument };
+        auto windowTimer = [&] { if (instrument.panicPending.exchange (false)) receiver.panic(); receiver.step (true); };
+        receiver.handleIncomingMidiMessage (nullptr, juce::MidiMessage::allSoundOff (1));
+        blocks();
+        const bool byCc = instrument.strikeHeld.load();
+        receiver.setReceive (true);
+        blocks();
+        const bool window = ! instrument.strikeHeld.load();
+        windowTimer();
+        blocks();
+        const bool off = ! receiver.receiving(), held = instrument.strikeHeld.load();
+        receiver.setReceive (true);
+        windowTimer();
+        blocks();
+        const bool released = ! instrument.strikeHeld.load() && receiver.receiving();
+        receiver.setReceive (false);
+        check (byCc && off && held && released,
+               "PT-06 (the standalone) RECEIVE turned on between a CC 120 and the window's timer: held by CC 120 " + juce::String ((int) byCc) + "; released meanwhile by the grant "
+                   + juce::String ((int) window) + " (the registered gap); after the timer RECEIVE " + (off ? "off" : "ON") + " and STRIKE held " + juce::String ((int) held)
+                   + "; a RECEIVE after it releases " + juce::String ((int) released));
+    }
+}
 } // namespace
 
 int main (int argc, char** argv)
@@ -810,6 +877,7 @@ int main (int argc, char** argv)
 
     if (wanted ("PI-07")) for (const bool midi : { false, true }) standalone (stations[0], stations[3], midi);
     if (wanted ("PT-05") || wanted ("PT-06")) sampleAndHold();
+    if (wanted ("PT-06")) receiveAgainstCc120();
     if (wanted ("PI-01")) for (const bool midi : { false, true }) localOnly (midi);
     if (wanted ("PI-02")) for (const bool midi : { false, true }) localAndRadio (midi);
     if (wanted ("PI-03")) nothingRearms();

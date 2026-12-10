@@ -610,9 +610,11 @@ private:
         // one consumed it, and its revocation has happened by the end of this step. Only those are acknowledged, never a
         // newer PANIC still waiting (tools/panic_interleavings.py).
         const int hushes = instrument.radio.hushCount();
+        const bool wasOn = control.receiving (0) || control.receiving (1);
         if (ReceiveRequests::applyTo (control, requests.take()))
         {
             instrument.panic = true;
+            if (wasOn) instrument.holdStrike();      // PR-4: a RECEIVE this PANIC revoked restarted nothing (PT-06)
             cancelLocked();
         }
         instrument.radio.unhush (hushes);

@@ -77,9 +77,11 @@ public:
     {
         const juce::ScopedLock sl (lock);
         const int hushes = instrument.radio.hushCount();     // before take(): see Plugin.cpp's timer
+        const bool wasOn = control.receiving (0) || control.receiving (1);
         if (ReceiveRequests::applyTo (control, requests.take()))
         {
             instrument.panic = true;
+            if (wasOn) instrument.holdStrike();      // PR-4: a RECEIVE this PANIC revoked restarted nothing (PT-06; the window's panic() holds it first)
             cancelLocked();
         }
         instrument.radio.unhush (hushes);

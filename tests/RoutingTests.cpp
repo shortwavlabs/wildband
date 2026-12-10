@@ -3700,6 +3700,28 @@ static void sampleAndHold()
         for (int k = 0; k < 1500; ++k) { z.e.process (z.zero, z.zero, z.zero, z.l, z.r, 64, z.c); hits = std::max (hits, z.e.output (kRadioActivityOut, 0)); }
         check (z.e.trigCount (kRadioHitsTrigOut) == 0, "TG-02 the tuner's static, 2 s at STATIC 1 into a silent radio: no RADIO HITS trigger (C5.2: HITS is broadcast-only); "
                + std::to_string (z.e.trigCount (kRadioHitsTrigOut)) + " fired, the HITS CV output's peak " + decimals (hits, 3));
+        // the owner (A67's review, 2): RADIO's AUDIO, LEVEL and HITS CV keep hearing the static, as every accepted patch has
+        // them (the default's HITS into STRIKE): only the trigger output is broadcast-only. A pin, not a new behaviour
+        check (hits >= 0.35f, "TG-02 the same static: the HITS CV output still rises with it (legacy, kept; " + decimals (hits, 3) + ", STRIKE's detector fires at 0.35)");
+    }
+    {   // and with no static the trigger's follower is the CV's, bit for bit, at every control interval: a broadcast that
+        // bursts in and out, TUNE's ring modulator on
+        Rig w (g);
+        w.c.p[kTune] = 0.8f;
+        float burst2[64];
+        for (int i = 0; i < 64; ++i) burst2[i] = 0.4f * std::sin (0.21f * (float) i) + 0.1f * std::sin (1.7f * (float) i);
+        int differ = 0;
+        float peak = 0.0f;
+        for (int k = 0; k < 750; ++k)      // a burst of 40 blocks (53 ms) every 200 (267 ms): the slow follower (0.3 s) falls between them
+        {
+            const bool on = k % 200 >= 160;
+            w.e.process (on ? burst2 : w.zero, on ? burst2 : w.zero, w.zero, w.l, w.r, 64, w.c);
+            differ += std::bit_cast<uint32_t> (w.e.output (kRadioActivityOut, 0)) != std::bit_cast<uint32_t> (w.e.broadcastOf());
+            peak = std::max (peak, w.e.broadcastOf());
+        }
+        check (differ == 0 && peak >= 0.35f && w.e.trigCount (kRadioHitsTrigOut) >= 3,
+               "TG-02 no static: the HITS trigger's broadcast follower equals the HITS CV, bit for bit, after each of 750 blocks (" + std::to_string (differ) + " differ; peak "
+               + decimals (peak, 3) + ", " + std::to_string (w.e.trigCount (kRadioHitsTrigOut)) + " triggers from 3 bursts)");
     }
     {   // a negative value held into STRIKE, one cable (the presence term takes the raw source: never negative before A67)
         Graph s;

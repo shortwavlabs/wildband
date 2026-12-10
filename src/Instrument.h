@@ -127,6 +127,9 @@ public:
         the engine's flag last, so that no block can excite an engine just reset (the callback takes the flag before it
         reads the holds and KORUPT's version: KR-05). */
     void requestPanic() noexcept { koruptOriginal = false; localState = kLocalHeld; roomHeld = true; strikePanic = true; panic = true; }
+    /** PR-4 (A67's review, 5): STRIKE held again, and nothing else. A shell's timer calls it when it applies a PANIC that revokes
+        RECEIVE: a grant published after that PANIC's request and revoked by it may have released the hold meanwhile */
+    void holdStrike() noexcept { strikePanic = true; }
     /** LOCAL's gesture: while PANIC holds LOCAL, it restarts from its initial state on the next block. */
     bool restartLocal() noexcept { int held = kLocalHeld; return localState.compare_exchange_strong (held, kLocalRestart); }
     bool localHeld() const noexcept { return localState.load() != kLocalPlaying; }
@@ -183,12 +186,13 @@ public:
         const bool localOn = localState.load() == kLocalPlaying, roomOn = ! roomHeld.load();
         // PR-4 (D21): PANIC holds STRIKE's plucks until the user restarts a source: LOCAL or MIC (ROOM's helper), seen as its rise
         // (PANIC only makes them fall); RECEIVE, its grants (the shells' 30 Hz step publishes them; not the radio's state, which
-        // passes through Connecting as a revocation ends); or PLAY, the gesture (button or MIDI) that restarts LOOP (IR8, PR-2).
+        // passes through Connecting as a revocation ends); or PLAY, the gesture (button or MIDI) that restarts LOOP (IR8, PR-2):
+        // the engine's count of PLAY presses that started LOOP, so PLAY on an empty LOOP restarts nothing (A67's review, 4).
         // PANIC's request is taken before the counts are read, so every gesture published before it is in the baseline: PANIC
         // outranks it, as it outranks every toggle in its block. One made after it but before this callback is absorbed too
         // (held longer: the user restarts again). Only this callback writes strikeHeld
         const bool panicked = strikePanic.exchange (false);
-        const int plays = loopActions[kLoopPlay].load(), grants = receiveGrants.load();
+        const int plays = engine.loopStarts.load(), grants = receiveGrants.load();
         if (panicked) strikeHeld = true;
         else if ((localOn && ! localWasOn) || (roomOn && ! roomWasOn) || grants != grantsSeen || plays != playsSeen) strikeHeld = false;
         localWasOn = localOn; roomWasOn = roomOn; grantsSeen = grants; playsSeen = plays;

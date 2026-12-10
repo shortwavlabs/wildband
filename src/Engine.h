@@ -461,7 +461,7 @@ public:
         for (auto& a : alignLine) std::fill (a.begin(), a.end(), 0.0f);      // A3
         std::fill (drain, drain + kNumAligned, 0);
         waitAt = 0;
-        tick = 0; ringPhase = 0.0f; rFast = rSlow = 0.0f;      // TUNE's ring modulator and the radio's two followers, as before Stage 2
+        tick = 0; ringPhase = 0.0f; rFast = rSlow = bFast = bSlow = 0.0f;      // TUNE's ring modulator and the radio's two followers, as before Stage 2
         mod = {};
         strikeSeen = strikeEase = strikePlugged = 0.0f;
         wire = {};
@@ -609,6 +609,9 @@ public:
     std::atomic<int> faults { 0 };
     // LOOP's status, for the panel (loop::State; seconds captured; splice k of n; tuner static in it; emptied by a rate change)
     std::atomic<int> loopState { 0 }, loopSplice { 0 }, loopSplices { 0 };
+    /** PR-4 (the owner, A67's review): PLAY presses, button or MIDI, that started LOOP playing. Only LOOP's PLAY action counts:
+        no trigger (step 4's) ever does. Audio thread; the instrument's callback reads it */
+    std::atomic<int> loopStarts { 0 };
     std::atomic<float> loopSeconds { 0 };
     std::atomic<bool> loopStatic { false }, loopEmptied { false };
 
@@ -657,6 +660,9 @@ public:
     /** Tests only (A67): the sample-and-hold's value, and the events each trigger output has sent */
     float holdOf() const noexcept { return shHeld; }
     int trigCount (int port) const noexcept { return fired[port - kFirstTrigOut]; }
+    /** Tests only: what RADIO's HITS trigger output heard at the last control interval (the broadcast, without the static) */
+    float broadcastOf() const noexcept { return broadcastNow; }
+    float broadcastNow = 0.0f;
     int fired[kNumTrigOuts] {};
 #else
     static constexpr float cableLimit = kAudioCableLimit;
@@ -670,6 +676,7 @@ public:
 private:
     float radioLevel() const noexcept { return clamp01 ((20.0f * std::log10 (rSlow + 1.0e-6f) + 50.0f) / 40.0f); } // -50 .. -10 dBFS
     float radioActivity() const noexcept { return clamp01 ((rFast - rSlow) / (rSlow + 0.01f)); }
+    float broadcastActivity() const noexcept { return clamp01 ((bFast - bSlow) / (bSlow + 0.01f)); }      // HITS without the static
 
     // ---- the patch's wires (A3, A9): each audio output's last sample, kept from one sample to the next, so that a read one
     // sample late (LOOP's input) finds it
@@ -701,6 +708,7 @@ private:
     void radioNode (float inL, float inR) noexcept
     {
         float l = sanitize (inL), r = sanitize (inR);
+        const float bl = l, br = r;      // the broadcast alone, before the static
         if (staticGain > 1.0e-6f || staticT > 0.0f)
         {
             const float hiss = staticGain * tunerStatic.next();
@@ -713,6 +721,12 @@ private:
         const float mag = 0.5f * std::abs (l + r);
         rFast += (mag > rFast ? aFast : aFastRel) * (mag - rFast);
         rSlow += aSlow * (mag - rSlow);
+        // the HITS trigger output's followers (the owner, A67's review): the same, on the broadcast without the static, so
+        // the static fires no trigger. Without static they are the CV's, bit for bit (TG-02)
+        const float blr = bl * ring, brr = br * ring;      // two statements, as l and r are: no fused multiply-add may differ
+        const float bmag = 0.5f * std::abs (blr + brr);
+        bFast += (bmag > bFast ? aFast : aFastRel) * (bmag - bFast);
+        bSlow += aSlow * (bmag - bSlow);
         put (kRadioAudioOut, l, r);
     }
     /** LOOP: what its cables bring (LI-10: never itself but a sample late). Its output, the playback times LEVEL. While it
@@ -1156,7 +1170,11 @@ private:
         // event at TRIGGER IN, HOLD OUT takes SIGNAL IN's sum, clamped to -1 .. +1, and keeps it. Neither reset() nor
         // panic() touches them: PANIC keeps the value (C4.4), and a level held high is no new edge (C5.3)
         const float step = (float) kControlInterval / (float) fs;
-        trigNow[kRadioHitsTrigOut - kFirstTrigOut] = radioHitsTrig.process (cvNow[kRadioActivityOut - kFirstCvOut], step) ? 1.0f : 0.0f;
+        const float broadcast = broadcastActivity();      // not the HITS CV: the static is not broadcast, and fires no trigger (C5.2)
+#ifdef WILDBAND_ENGINE_PROBE
+        broadcastNow = broadcast;
+#endif
+        trigNow[kRadioHitsTrigOut - kFirstTrigOut] = radioHitsTrig.process (broadcast, step) ? 1.0f : 0.0f;
         trigNow[kRoomHitsTrigOut - kFirstTrigOut] = roomHitsTrig.process (cvNow[kRoomActivityOut - kFirstCvOut], step) ? 1.0f : 0.0f;
         const int t = live.source[kShTriggerIn - kFirstInput][0];
         const bool shot = shTrigger.process (t >= kFirstTrigOut && t < kFirstInput ? trigNow[t - kFirstTrigOut] : 0.0f, step);
@@ -1274,7 +1292,12 @@ private:
             }
             if (pressed[kLoopMark]) loop.mark();
             if (pressed[kLoopNext]) loop.next();
-            if (pressed[kLoopPlay]) loop.play();
+            if (pressed[kLoopPlay])      // a PLAY that starts LOOP (not on an empty one, not a stop) is counted: PR-4's restart
+            {
+                const bool was = loop.state() == ::loop::State::playing;
+                loop.play();
+                if (! was && loop.state() == ::loop::State::playing) loopStarts.fetch_add (1, std::memory_order_relaxed);
+            }
             loopRuns = loop.capturing() || loop.sounding();
         }
         for (int i = 0; i < 2 * kNumChannels; ++i) mixT[i] = clamp01 (c.mx[(size_t) i]);
@@ -1446,7 +1469,7 @@ private:
     bool lineUsed[kNumAligned] = {};
     float detune = 0, detuneT = 0, damp = 0.5f, dampT = 0.5f;
     float excite = 0, exciteT = 0, rootHz = 110;
-    float ringPhase = 0, refLfo = 0, rFast = 0, rSlow = 0;
+    float ringPhase = 0, refLfo = 0, rFast = 0, rSlow = 0, bFast = 0, bSlow = 0;
     std::array<float, kNumInputs> mod {};   // smoothed value at each input (index 0, the audio input, unused)
     StaticSource tunerStatic;
     Dissolve dissolve, after;      // DISSOLVE A and DISSOLVE B, each its own state (A50)
