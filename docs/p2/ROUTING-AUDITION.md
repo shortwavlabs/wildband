@@ -138,7 +138,7 @@ In **WILDBAND**, with the radio playing. One change at a time, about a second ap
 
 | # | Do | Expect | Standalone | Logic | Live |
 |---|---|---|---|---|---|
-| R1a | Drag DISSOLVE A's OUT onto VOICE WET ENGINE: it replaces DISSOLVE B's cable, and the resonator is no longer heard. Then drag DISSOLVE B OUT onto VOICE WET ENGINE: back | Each cable change fades over 5 ms. The resonator rests when nothing hears it, and starts again from rest | | | |
+| R1a | Drag DISSOLVE OUT (DISSOLVE A's; the field says DISSOLVE) onto VOICE WET ENGINE: it replaces DISSOLVE B's cable, and the resonator is no longer heard. Then drag DISSOLVE B OUT onto VOICE WET ENGINE: back | Each cable change fades over 5 ms. The resonator rests when nothing hears it, and starts again from rest | | | |
 | R1b | DISSOLVE A's switch, and back. Then DISSOLVE B's switch, and back | A processor switched on starts from rest; bypassed, it passes its input | | | |
 | R1c | KORUPT on, then off | | | | |
 | R1d | ROOM on, then off | | | | |

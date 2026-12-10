@@ -506,11 +506,11 @@ The record is ROUTING.md §16.13. "A59 is provisionally accepted." "This remains
 | G6 | RT-01 row 5 | Red; passed by ear | "approve an R3 restatement accommodating the intentional routing transitions accepted by ear. Preserve the original numerical comparisons and digests. Do not represent the audition as proof of sample equivalence." | **Restated (R3):** judged against the digests of the engine auditioned in `p2-routing-4` ([A60-rt01.txt](evidence/A60-rt01.txt)). Passes. Still reported against the oracle: 0 of 3 rates. Not sample equivalence |
 | G6 | RT-01 row 6 | Red; passed by ear | The same | The same |
 | G6 | RT-01 row 10 | Red | "remains unresolved pending another focused audition" | Open, red. Not restated |
-| G1 | RP-05 at 88.2 kHz | Red; not tested | To be auditioned | Open, red |
+| G1 | RP-05 at 88.2 kHz | Red; not tested | In the next checklist: "RP-05 at 88.2 kHz." | Open, red |
 | G4 | LI-01's PANIC and tail comparisons (15) | Red; not measured | "Keep LI-01's outstanding comparisons, RT-13 and A47's held-out qualification explicitly open." | Open, red |
 | | The development controls (UI-12) | "failed their audition" | "MIX and REFERENCE were clarified as user misunderstandings, not established DSP defects. Retest the remaining development controls individually during the next audition." | Nothing changed. A checklist row for each of the others |
-| | RT-13 | Not run | Open | Not run |
-| | A47's held-out set | Not entered | Open | Not entered; item 15 deferred |
+| | RT-13 | Not run | "Keep LI-01's outstanding comparisons, RT-13 and A47's held-out qualification explicitly open." | Not run |
+| | A47's held-out set | Not entered | The same | Not entered; item 15 deferred |
 
 **Decided, with no line attached:** G2 for the patch field (built); K1 for KORUPT, provisionally (nothing changed); LD12 to LD15 as built, OVERDUB registered as a future MIDI-mappable control; VOICE's DSP kept, with VOICE, BLEND and STATIC's place registered as production UI decisions.
 
