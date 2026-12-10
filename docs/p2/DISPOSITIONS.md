@@ -518,7 +518,7 @@ The record is ROUTING.md §16.13. "A59 is provisionally accepted." "This remains
 
 The suite at `ff59ce1` ([A60-ctest.txt](evidence/A60-ctest.txt)); the window and script checks at `ff59ce1` and on the candidate's own build ([A60-window.txt](evidence/A60-window.txt)); ROUTING.md §16.13, "What ran".
 
-- **Still red, 17 lines, each with its earlier text, none new and none re-baselined:**
+- **Still red, 17 lines, none new and none re-baselined** (16 with their earlier text; RP-05's the same as far as A59's record kept the line)**:**
   - RP-05 at 88.2 kHz (G1, 1): unresolved; a row in the next checklist;
   - RT-01's row 10 (G6, 1): "remains unresolved pending another focused audition";
   - LI-01's PANIC and tail lines (G4, 15): not measured, so not re-baselined.

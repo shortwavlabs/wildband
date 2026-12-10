@@ -2,7 +2,7 @@ A60: the complete regression suite before the fifth candidate (docs/p2/ROUTING.m
 ==================================================================================================
 Code at ff59ce1 (G2 in the patch field, 2e42950; RT-01's two swap rows restated, b7da631; documents). The build
 identity when built (build/identity/BUILD.txt): commit ff59ce1d8ca80416d999815b943125bc33427042, configuration Release,
-AppleClang 21.0.0.21000401, arm64. Every target built in build/ (the CMake build of all targets, Unix Makefiles,
+AppleClang 21.0.0.21000401, macOS 12.0, arm64. Every target built in build/ (the CMake build of all targets, Unix Makefiles,
 Release) under the storage guard. The working tree was clean during the run.
 Command: ctest --test-dir build -V, under the storage guard (2026-12-09, 20:28 to 20:42 -0600; 836.29 s). ctest's own
 exit status: 8, as it is with tests failed: the three suites below.
@@ -87,9 +87,11 @@ Not run: RT-13 and A47's harness. Nothing was rendered to disk. The window and s
   wildband_routing_tests 481 checks, 3 failed to 1 failed: RT-01's two swap rows are judged against the digests of the
   engine auditioned in p2-routing-4 (A60, R3, the owner's; A60-rt01.txt). Both are still reported against the oracle
   at 0 of 3 rates. Row 10 is not restated.
-  wildband_patch_edit_tests 25 to 32 (PG-02, PG-03, PG-05, PG-07, PG-08 and PG-09 revised for G2; PG-12, new, 5 lines).
+  wildband_patch_edit_tests 25 to 32 (PG-02, PG-03, PG-05, PG-07, PG-08 and PG-09 revised for G2, with one line added
+  to each of PG-02 and PG-07; PG-12, new, 5 lines). (Corrected after 67da371, which gave no source for the other 2.)
   wildband_state_check 133, as before: UI-11e's gesture as before A59, PG-11's lines revised for G2.
-  The 17 FAIL lines: RP-05 at 88.2 kHz (1), RT-01 row 10 (1), LI-01's PANIC and tail comparisons (15). None is
+  The 17 FAIL lines: RP-05 at 88.2 kHz (1), RT-01 row 10 (1), LI-01's PANIC and tail comparisons (15). Sixteen have
+  A59's text; RP-05's has it as far as A59-ctest.txt kept the line (section 3). None is
   re-baselined. Row 10 "remains unresolved pending another focused audition" (the owner, 2026-12-09).
 
 5. The candidate's own programs (auditions/p2-routing-5, sealed from ebe6484; 21:06 to 21:11 -0600)

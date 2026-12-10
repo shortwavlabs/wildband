@@ -1676,7 +1676,7 @@ Nothing is changed. Q5 stands, RD12 is as accepted, MIXED is not trimmed and no 
 
 #### 8. What ran
 
-- **The suite** at `ff59ce1` ([A60-ctest.txt](evidence/A60-ctest.txt)): 17 tests, the same 3 failing. **17 FAIL lines, each with A59's text, none new and none re-baselined:** RP-05 at 88.2 kHz (1), RT-01 row 10 (1), LI-01's PANIC and tail comparisons (15). A59's other two, RT-01's rows 5 and 6, pass as restated (§5).
+- **The suite** at `ff59ce1` ([A60-ctest.txt](evidence/A60-ctest.txt)): 17 tests, the same 3 failing. **17 FAIL lines, none new and none re-baselined** (16 with A59's text; RP-05's the same as far as A59's record kept the line, which it cut)**:** RP-05 at 88.2 kHz (1), RT-01 row 10 (1), LI-01's PANIC and tail comparisons (15). A59's other two, RT-01's rows 5 and 6, pass as restated (§5).
   - `wildband_patch_edit_tests` 32 checks, `wildband_routing_tests` 481 (1 failed), `wildband_state_check` 133.
 - **The window checks** ([A60-window.txt](evidence/A60-window.txt)):
   - **At `ff59ce1`:** EditorCheck 31 checks, DepthCheck 37 and SettingsCheck 126, each with 0 failed. DepthCheck ran complete, its last section included: this closes A59's "needs one hands-off run".

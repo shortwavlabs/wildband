@@ -17,7 +17,8 @@ afterwards (section 6).
 2. At ff59ce1, with the screen locked (not results)
 ---------------------------------------------------
   20:43. Build identity ff59ce1d8ca80416d999815b943125bc33427042.
-  EditorCheck: 31 checks, 21 failed, exit 1. The 21 are its lines that use the mouse (a knob, the dial strip, the mode
+  EditorCheck: 31 checks, 21 failed, exit 1. The 21 are its lines that use the mouse, or read what the mouse was to
+    have done (the mixer's meter, "left as found") (a knob, the dial strip, the mode
     buttons, ROOM, KORUPT, LOOP, MIDI LEARN, the cables, RECEIVE, PANIC and LOCAL by mouse, the mixer, the second
     instance) and its own control, "RECEIVE on connects (0 opened)". The 10 that passed use none.
   DepthCheck: "CONTROL FAILED: events are not delivered (button 0, knob 0) - inconclusive", exit 99, by its own control.
@@ -36,8 +37,8 @@ afterwards (section 6).
     pass  Escape while the cable's input end is carried: the patch is not changed during the drag, and the release in empty space removes nothing (the key through the window)
     pass  a drag of its output end into empty space pulls the cable out (it stays the one clicked through its move): the patch is WILDBAND's again, cable for cable
 
-4. The script checks outside ctest, against the local test server (binaries of ff59ce1; 20:44 to 20:59)
--------------------------------------------------------------------------------------------------------
+4. The script checks outside ctest, against the local test server (binaries of ff59ce1; ended 20:54, 20:58 and 20:59)
+-----------------------------------------------------------------------------------------------------------------------
   Their tone clips are made in a temporary folder and removed when the script ends.
   sh tools/run_panic_check.sh build (PANIC in the plug-in, in process): 217 checks, 0 failed, exit 0
   sh tools/run_plugin_lifecycle_check.sh --built build (RECEIVE; the VST3 and the AU as built, loaded in process):
