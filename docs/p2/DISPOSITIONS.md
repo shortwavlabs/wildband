@@ -667,5 +667,5 @@ The owner: "Approved: seal p2-routing-7 for the next patching audition." No DSP 
 
 - **Still red, none re-baselined:** the same 17 lines as at A63.
 - **Outstanding:** selecting the second of two cables by mouse, by the owner's hand. (EditorCheck's final binary, interrupted once by the screen lock, passed its uninterrupted rerun: 32 checks, 0 failed.)
-- **For the owner:** D21 (STRIKE's cable plucks held by PANIC), before PT-06 is implemented. Step 2, the trigger type and S&H, is next.
+- **D21, the owner's answer:** "Yes, hold them": STRIKE's cable plucks are held by PANIC until the user restarts a source (PR-4, PT-06). Step 2, the trigger type and S&H, is next.
 - **Not done:** cross-format qualification; RT-13 and A47's held-out qualification; no install, merge or release.

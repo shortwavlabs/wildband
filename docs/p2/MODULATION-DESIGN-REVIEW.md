@@ -205,7 +205,7 @@ So every source of sound is held, and each is released only by **the user's own 
 | **PR-1** | PANIC stops sound, not modulation: DRIFT moves, the sample-and-hold keeps its value, and CV cables keep acting on parameters. A parameter moving cannot start sound by itself while every source is held | Owner (D6, D8) |
 | **PR-2** | **LOOP's slice trigger is held by PANIC.** An event into `loop.play_in` after PANIC does nothing. It is not queued: an event while held never acts later. The trigger is rearmed only by the user's next PLAY gesture (the button or its MIDI action), the gesture IR8 already asks for to restart LOOP. After it, events act as §7.2 says | Owner (the requirement); the gesture Proposed |
 | **PR-3** | **Nothing else rearms:** no other event, cable made or moved, state or preset load, undo or redo, host automation or reset. A held trigger stays held until its gesture, as LOCAL and MIC do | Proposed |
-| **PR-4** | **STRIKE's plucks** (`resonator.excite_cv_in`) are held by PANIC in the same way, until the user restarts a source (LOCAL, RECEIVE on, MIC on, or PLAY). Today nothing that can feed STRIKE moves after PANIC (its sources are held); DRIFT and the sample-and-hold would. Whether a pluck sounds with no input is shown by PT-06, not assumed | Proposed. **D21** |
+| **PR-4** | **STRIKE's plucks** (`resonator.excite_cv_in`) are held by PANIC in the same way, until the user restarts a source (LOCAL, RECEIVE on, MIC on, or PLAY). Today nothing that can feed STRIKE moves after PANIC (its sources are held); DRIFT and the sample-and-hold would. Whether a pluck sounds with no input is shown by PT-06, not assumed | **Accepted by the owner (D21, 2026-12-10):** "Yes, hold them" |
 | **PR-5** | **Authority is unchanged:** no event turns RECEIVE or MIC on, before or after PANIC. NEXT and PREV move the selection and connect nothing while RECEIVE is off (C6.6), and make no static then | Owner (C6.6, item 9) |
 | **PR-6** | Every later trigger input that can start sound (a module's PLAY, a strike) follows PR-2 and PR-3; one that only moves a value (the sample-and-hold's, NEXT and PREV) is not held | Proposed |
 
@@ -282,7 +282,7 @@ Each step's tests are written and seen failing before its code. Each step ends w
 | D18 | Whether a MIDI controller's moves are undo steps | **No:** they are performance, like automation |
 | D19 | The hosted editor check: a drag crossed by real mouse input reported "not established" rather than a failure ([A65-vst3.txt](evidence/A65-vst3.txt)) | **Yes:** it says what the run could not establish, and changes no assertion about the product |
 | D20 | `drift_X.reseed_in` and `space.clear_in` left for a later round | **Yes** |
-| D21 | STRIKE's cable plucks held by PANIC until the user restarts a source (§7.4, PR-4) | **Yes**: the one trigger already in the instrument that DRIFT could fire after PANIC |
+| D21 | STRIKE's cable plucks held by PANIC until the user restarts a source (§7.4, PR-4) | **Yes**: the one trigger already in the instrument that DRIFT could fire after PANIC. **The owner, 2026-12-10: "Yes, hold them"** |
 
 ## 11. The owner's decisions (2026-12-10, A66)
 
@@ -312,7 +312,7 @@ Each step's tests are written and seen failing before its code. Each step ends w
 | D20 | Deferral accepted | — |
 
 **The owner's additional requirements:**
-- **PANIC and autonomous triggers:** §7.4, registered before the trigger code. D21 is new, for the owner.
+- **PANIC and autonomous triggers:** §7.4, registered before the trigger code. D21, asked afterwards: "Yes, hold them" (PR-4).
 - **The hosted check:**
   - Record the evidence of interference without claiming that the original VST3 failures are explained.
   - Where feasible, reproduce the interference under control.
