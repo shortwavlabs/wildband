@@ -532,3 +532,27 @@ The suite at `ff59ce1` ([A60-ctest.txt](evidence/A60-ctest.txt)); the window and
   - auval and the hosted PANIC check need an installed build, and were not run;
   - Escape during a drag is not verified in the hosts.
 
+## 9. The owner's audition of `p2-routing-5` (2026-12-09, A61)
+
+The record is ROUTING.md §16.14. "Record these as owner audition passes, not numerical qualification." No line below is re-baselined by them.
+
+| Group | Lines | At A60 | The owner, 2026-12-09 | Now |
+|---|---|---|---|---|
+| G6 | RT-01 row 10 | Red | "not tested in this audition" | Open, red. In the next checklist |
+| G1 | RP-05 at 88.2 kHz | Red | "not tested in this audition" | Open, red. In the next checklist |
+| G4 | LI-01's PANIC and tail comparisons (15) | Red; not measured | | Open, red |
+| | The development controls (UI-12) | A checklist row each | "Development controls": accepted | **Audition pass** |
+| | RT-13 | Not run | | Not run |
+| | A47's held-out set | Not entered | | Not entered; item 15 deferred |
+
+**Passed by the owner, by hand and ear, with no line attached:** LOOP's overwrite and overdub, the overdub's recording edges (LD14, closed as built), accumulation and feedback. VOICE blending was not tested.
+
+**Corrected:** the patch field. "Bidirectional patching remains unintuitive." A cable's plug now carries it with no click first (PG-02 to PG-13, PG-11 by mouse).
+
+### Readiness at A61
+
+The suite at `4b96ac0` ([A61-ctest.txt](evidence/A61-ctest.txt)); the window and script checks ([A61-patch.txt](evidence/A61-patch.txt)); ROUTING.md §16.14.
+
+- **Still red, the same 17 lines, each with A60's text, none new and none re-baselined:** RP-05 at 88.2 kHz (G1, 1), RT-01's row 10 (G6, 1), LI-01's PANIC and tail lines (G4, 15).
+- **Awaiting the owner's audition:** the plugs; VOICE blending; row 10; RP-05 at 88.2 kHz; the three-way DISSOLVE row.
+- **Not done:** no sealed candidate, no install, no merge, no release, and no held-out run; A47's item 15 is deferred, and RT-13 is not run; Escape during a drag is not verified in the hosts.

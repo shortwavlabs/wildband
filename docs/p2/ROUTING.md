@@ -285,6 +285,7 @@ No paid service and nothing installed. **Stopping points:**
 | A58 | RD12, RQ-01, KI-01, LI-01, RT-01 rows 5, 6 and 10, RP-05, A47 item 15 (the owner's R3 decisions after A57, 2026-12-08) | **§16.11.** RD12 at 12 for audio cable reads (`123f6e6`); CV and trigger cables, non-finite samples, the engine's inputs and every protection as before. RQ-01's 3, KI-01's 19 and LI-01's 38 configurations re-baselined where each render at 12 is byte-identical to one A57 measured rounding-level, the historical tables kept; LI-01's PANIC and tail renders not (never measured). RT-01 rows 5, 6 and 10 wait on the owner's audition; RP-05 at 88.2 kHz unresolved; A47 item 15 deferred. *Results (§16.11): RD12 at 12 GREEN test-first; the full suite 13 of 16, 19 lines red and none new (RP-05 at 88.2 kHz, RT-01 rows 5, 6 and 10, LI-01's 15 PANIC and tail lines); RQ-01 and KI-01 green; the fourth candidate, `auditions/p2-routing-4`, sealed for audition, not qualification.* |
 | A59 | The owner's audition of `p2-routing-4` (2026-12-09): RT-01 rows 5, 6 and 10, RP-05, LI-01, UI-12; MIX, VOICE, REFERENCE (RT-43, RT-44); LOOP's OVERDUB (LD12 to LD16); KORUPT's output levels (Q5); the patch field's gestures (PG-01 to PG-11) | **§16.12.** The owner's dispositions recorded as audition dispositions, not as numerical equivalence. MIX a UX clarification, REFERENCE as expected, VOICE documented ([VOICE.md](VOICE.md)). OVERDUB built test-first ([LOOP.md](../p1/LOOP.md) §11). Cables made, moved and pulled out from either end (G1). KORUPT's levels measured, nothing changed. Undo, randomization and presets registered ([EDITING-AND-PRESETS.md](EDITING-AND-PRESETS.md)). 19 FAIL lines, each with A58's text. *(This row was added with A60: A59 was recorded in §16.12 without one.)* |
 | A60 | A59, §16.12; PG-01 to PG-12, UI-11e, UI-02, RT-01 rows 5, 6 and 10, Q5, LD12 to LD16, VOICE, UI-12 (the owner's dispositions after A59, 2026-12-09; G2's tests before its code, RT-01's restatement registered before its assertion) | **§16.13.** G2: a plain drag from an occupied output is a new cable, and a cable's output end is carried only once the cable is clicked. K1 provisionally: nothing changed. LD12 to LD15 approved as built; OVERDUB registered as a future MIDI-mappable control. VOICE's DSP kept; VOICE, BLEND and STATIC's place registered as production UI decisions, nothing redesigned. **RT-01 rows 5 and 6 restated (R3)** to the engine auditioned in `p2-routing-4`, the oracle kept and still reported; not sample equivalence. Row 10, RP-05, LI-01's PANIC and tail comparisons, RT-13 and A47 stay open. The fifth candidate, `auditions/p2-routing-5`., sealed from `ebe6484` (139 files). |
+| A61 | A60, §16.13; PG-01 to PG-13, LD14, the development controls (UI-12), RT-01 row 10, RP-05, VOICE (the owner's audition of `p2-routing-5`, 2026-12-09; the gestures' tests before their code) | **§16.14.** The owner's passes recorded as audition passes, not numerical qualification: LOOP's overwrite and overdub, the overdub's edges (LD14, closed as built), accumulation and feedback, the development controls. LOOP's DSP unchanged. **A cable's plug carries it, with no click first:** reproduced by mouse (a press just outside an input's socket only selected, 0 of 22), corrected test-first (13 of 35 failed before), verified by mouse at three window sizes. G2's click-to-arm withdrawn. VOICE blending, row 10 and RP-05 not tested: open. A three-way DISSOLVE row for the next checklist. |
 
 ## 12. The routing's semantics after the owner's audition of `4c68d34` (2026-12-07; registered before the code, A42)
 
@@ -1695,3 +1696,150 @@ Nothing is changed. Q5 stands, RD12 is as accepted, MIXED is not trimmed and no 
 - **Its checklist** is [ROUTING-AUDITION.md](ROUTING-AUDITION.md): the patch gestures with fan-out, LOOP's overwrite and overdub, accumulation and feedback, VOICE blending two sources, RT-01 row 10, the development controls one at a time, RP-05 at 88.2 kHz.
 - **An audition candidate, not qualification.** Nothing is installed, merged or released.
 
+
+### 16.14 The owner's audition of `p2-routing-5`, and the plugs (2026-12-09, A61)
+
+**The owner's words:** "Record these as owner audition passes, not numerical qualification. Preserve the accepted LOOP DSP." "Bidirectional patching remains unintuitive." "Make this a bounded interaction correction."
+
+#### The dispositions
+
+| Checklist rows ([ROUTING-AUDITION.md](ROUTING-AUDITION.md) of `p2-routing-5`) | The owner, 2026-12-09 | Here |
+|---|---|---|
+| L2 | "LOOP overwrite": accepted | **Audition pass.** Not numerical qualification |
+| L3 | "LOOP overdub": accepted | **Audition pass** |
+| L5 (LD14) | "Overdub recording edges": accepted | **Audition pass.** LD14's "pending audition" is closed: the edges stay as built |
+| F1 to F4 | "Accumulation and feedback": accepted | **Audition pass.** No measurement is attached; LD13 is unchanged |
+| D1 to D6 | "Development controls": accepted | **Audition pass** |
+| G1 to G6 | "Bidirectional patching remains unintuitive." | **Corrected:** §1 |
+| V1 to V5 | "VOICE blending … not tested in this audition" | Open; in the next checklist |
+| R1a to R1e | "RT-01 row 10 … not tested in this audition" | Open, red; in the next checklist |
+| P1 | "RP-05 at 88.2 kHz … not tested in this audition" | Open, red; in the next checklist |
+| | "a simpler DISSOLVE test using three configurations: before the resonator, after the resonator, and both together" | In the next checklist: §3 |
+
+- **The rows as read here:** "overwrite" is L2, "overdub" L3, "edges" L5. L1, L4 and L6 were not named: no result is recorded for them.
+- **The LOOP DSP is as accepted.** Since `p2-routing-5`'s commit (`ebe6484`), the only sources changed are `src/PatchEdit.h` and `src/InstrumentUI.h`, the patch field. LOOP, VOICE, KORUPT, the mixer and the engine's transitions are the same code.
+
+#### 1. The patch field: a cable's plugs (PG-01 to PG-13)
+
+**The owner's observation:** "I can just click an output to move it; for inputs, I have to first select the cable and then drag the input."
+
+**Reproduced by mouse, before any change** (`wildband_depth_check`, at `e35c35d`, events through the window's peer; nothing selected; each of WILDBAND's 22 cables, from each end, dragged into empty space; [A61-patch.txt](evidence/A61-patch.txt)):
+
+| Press | Carried and pulled out | Under the press (the field's hit test) |
+|---|---|---|
+| An input's socket | 21 of 22 | Its socket, 22. The 22nd input has two cables; the one on top was carried |
+| The cable, 18 px from its input | **0 of 22**: each only selected a cable | The cable 15, **another cable 7** |
+| An output's socket | 0 of 22: G2, a new cable dropped in space | Its socket, 22 |
+| The cable, 18 px from its output | 0 of 22 | The cable 18, another cable 4 |
+| An output's socket, clicked, then dragged | 18 of 22 | |
+
+- **The cause, measured:** a socket's hit reached 14.5 px at the default size. Just beyond it, where a cable is seen to leave its input, a press found the cable's body, which only selects. For 7 of 22 cables it found another cable.
+- **Inferred, not measured:** the owner's "first select the cable and then drag the input" fits that: a press on the cable's end selected it, and the next press found the socket. "Click an output to move it" is G2's click before the drag (§16.13).
+
+**The rule, as built** (`src/PatchEdit.h`; the field, `src/InstrumentUI.h`). A cable has a **plug** at each end: its path from just outside the socket's ring to 32 px along (at most half the cable), drawn as a solid sleeve.
+
+| Gesture | Where | Result |
+|---|---|---|
+| Drag | From an empty socket, output or input | A new cable from it |
+| Drag | From an **output's socket** with cables | A new cable beside them, with or without Shift, clicked or not |
+| Drag | From an **input's socket** with cables | As before: the selected cable if it ends there, else the one on top, picked up by that end |
+| Drag | From a **plug** | **That cable, by that end, with no click first and whatever is selected.** On a socket: moved there with its depth. In empty space: pulled out. Refused by `Graph::check`: it stays where it was |
+| Shift-drag | From a socket or a plug | A new cable from that socket, beside the others |
+| Click | A plug or a cable | Selects that cable (for DEPTH). A socket: steps through its cables, as before |
+| Double-click | A cable or a plug | Removes it |
+| Escape | During a press or a drag | Cancelled: nothing changes |
+
+**What the pointer finds,** in this order:
+1. a socket: its ring and glow, 15 px at most (22 px before, at wide windows; 14.5 px at the default size, as before);
+2. a control cable's badge;
+3. a plug, within 10 px: the plug nearest the pointer. Where other plugs at that socket overlap it (within 2 px, narrower than a plug is drawn), the selected cable's, else the one drawn on top;
+4. a cable's body, within 10 px: the one drawn on top.
+
+**Withdrawn from G2:** the click before a drag from an output, the state that remembered it (`armed`, `noted`), and the white dot. An output's socket always starts a new cable, as G2 has it.
+
+**Derived here, to be confirmed at the audition:** where a plug starts and ends (15 to 32 px), its reach (10 px), and the 2 px within which overlapping plugs defer to the selection.
+
+**Kept:** one edit, on release, through `Graph::check` and `editPatch`; a cable's depth through its moves; the refusals; Escape; Shift; the engine's transitions (no engine source changed). PG-01, PG-04, PG-06 and PG-10 are unchanged and pass.
+
+| ID | What it asserts now | Result |
+|---|---|---|
+| PG-02 | A cable moved from an input's socket, or from either plug, with no click; its plug goes with it; a control cable keeps −40 % moved by either end; put back on its own socket: nothing | pass |
+| PG-03 | Pulled out by an input's socket or by either plug. From an output's socket, clicked or not, the drag is a new cable: in space, nothing | pass |
+| PG-05 | Escape, from either socket and from either plug | pass |
+| PG-07 | An output's socket with several cables is a new cable, whichever is selected; a plug carries its own cable, whichever is selected | pass |
+| PG-08 | The refusals, from a plug at either end: a cable's output end on an input; its input end on an output | pass |
+| PG-09 | For every socket, what a drag offers is what its release does: from six sockets and three plugs, with and without a click first, with and without Shift (4392 releases; 2928 at A60) | pass |
+| PG-12, revised | Fan-out by plain drags from an output's socket; a click first changes nothing; a plug at a fan-out output moves that cable alone; Shift from it is a new cable | pass |
+| PG-13, new | A click on a plug selects its cable and changes nothing; at an input with two cables a plug carries its own; a double-click on a plug removes its cable | pass |
+| PG-11, in the windows | **The standalone** (`wildband_depth_check` 4b and 4c): below. **The plug-in's editor** (`wildband_state_check`): after NEW, drags from LOCAL OUT's socket add cables, clicked first or not; from MIXER IN 3's plug at LOCAL OUT into space, that cable is pulled out; from MIXER IN 2's plug at its input onto MIXER IN 4, moved | pass |
+
+- **Tests first.** The headless lines were written before the code and run against the old gestures, with only the hit's new field added: **13 of 35 failed**. With the plugs: 35 of 35.
+- **The window lines were written after the code.** What they assert failed by mouse at `e35c35d`: the reproduction above.
+- **Three of the window checks' own faults were found and corrected** while they were being written:
+  - "empty space" at (4, 100) lay on the first input's socket at the smallest window;
+  - 1600 x 1000 is below the window's minimum height, so 1600 x 1200 is used;
+  - a click point chosen by the cable's body alone could lie on another cable's plug.
+- **One fault in the code was found by them:** a plug was first chosen as the one on top within 10 px, which took a neighbouring input's plug for 3 of 22 cables. It is now the plug nearest the pointer, as listed above.
+
+**By mouse, in the standalone's window** (DepthCheck 4c; every cable of WILDBAND from each end, nothing selected, dragged into empty space). A pass: one cable pulled out at that socket, and the one pressed wherever it is the only one there; from an output's socket, nothing changed:
+
+| Window | Input's socket | Plug at the input | Output's socket | Plug at the output | Overlapping plugs at RADIO OUT |
+|---|---|---|---|---|---|
+| 860 x 1086, the smallest | 22 of 22 | 22 of 22 | 22 of 22 a new cable, nothing changed | 22 of 22 | On top, or the selected one: pass |
+| 980 x 1126, the first | 22 of 22 | 22 of 22 | 22 of 22 | 22 of 22 | pass |
+| 1600 x 1200, the largest | 22 of 22 | 22 of 22 | 22 of 22 | 22 of 22 | pass |
+
+- **4b, the owner's list in one sequence:** an empty socket to an output makes a cable; an occupied output's socket refuses an output and adds a second cable to an input; the new cable's plug at its output, with no click, moves it to another output and leaves the first alone; its plug at the input dropped on an output is refused; Escape while carried; Shift from the plug sums a second cable into the input; each pulled out by a plug, back to WILDBAND exactly. Each passes.
+
+**How much of a plug a press finds** (DepthCheck's notes, the field's own hit test, every 1 px of the 18 px drawn):
+
+| Window | At inputs, on average | At inputs, the fewest | At outputs, on average |
+|---|---|---|---|
+| 860 x 1086 | 8 px | 3 px | 16 px |
+| 980 x 1126 | 13 px | 7 px | 17 px |
+| 1600 x 1200 | 17 px | 17 px | 16 px |
+
+- **At the smallest window** the field is 148 px high. A long cable runs along the input row, over its neighbours' sockets, and a socket comes first: those plugs are short targets. The input's socket carries its cable at every size.
+- **At outputs, the fewest is 0 px at every size:** RADIO OUT's cables to LOOP IN and KORUPT IN overlap within 2 px along their whole plugs. There the selected one is carried, else the one on top. To move the other by that end: click it first; or move it by its input end.
+- **Escape in Logic and Live** is still not verified.
+
+#### 2. LOOP
+
+The owner's passes are recorded above, and in [LOOP.md](../p1/LOOP.md) §11.5. LD14 is closed by the audition, as built. Nothing in LOOP is changed.
+
+#### 3. DISSOLVE: before, after, both
+
+In the next checklist, three configurations of WILDBAND's own cables, by the two switches:
+
+- **Before the resonator:** DISSOLVE A on, DISSOLVE B bypassed;
+- **After:** DISSOLVE A bypassed, DISSOLVE B on;
+- **Both:** both on, as WILDBAND loads.
+
+**From the code** (`src/Migrate.h`, `src/Engine.h`): WILDBAND loads both on, each at WET 0.5, and VOICE WET's LEVEL at 1.58. The older builds' places were BEFORE with WET 1 at 1.16, and AFTER with WET 1 at 1.43; WILDBAND keeps one LEVEL for all three. The row asks for each WET at 1, so that each DISSOLVE is heard whole. It is a listening test, not a measurement, and it is not RT-01's row 10.
+
+#### 4. Still open
+
+| Item | State |
+|---|---|
+| RT-01 row 10 | Red. Not tested in this audition |
+| RP-05 at 88.2 kHz | Red. Not tested in this audition |
+| VOICE blending (V1 to V5) | Not tested in this audition |
+| LI-01's PANIC and tail comparisons (15 lines) | Red: not measured, so not re-baselined |
+| RT-13 | Not run |
+| A47's held-out qualification | Not entered; nothing consumed. Item 15 deferred |
+| LD15 | Deferred |
+| Escape in the hosts | Not verified |
+| The plugs' sizes | Derived here, to be confirmed at the audition |
+
+#### 5. What ran
+
+- **The suite** at `4b96ac0` ([A61-ctest.txt](evidence/A61-ctest.txt)): 17 tests, the same 3 failing. **17 FAIL lines, each with A60's text: none new, none re-baselined.** RP-05 at 88.2 kHz (1), RT-01 row 10 (1), LI-01's PANIC and tail comparisons (15).
+  - `wildband_patch_edit_tests` 35 checks (32 at A60), `wildband_routing_tests` 481 (1 failed, as at A60), `wildband_state_check` 133. Every other suite's totals are A60's.
+- **The window checks** ([A61-patch.txt](evidence/A61-patch.txt)), on the same build: DepthCheck 55 checks (37 at A60: 4b and 4c rewritten), EditorCheck 31, each with 0 failed.
+- **The checks outside ctest:** SettingsCheck 126 (rebuilt first: the build of all targets leaves it out); PANIC in the plug-in, 217; the RECEIVE lifecycle, 41 and 52; the tuner, 28. Each with 0 failed.
+- **Storage:** no run added to the project's size; the build and every run under the storage guard.
+- **Not run:** RT-13; A47's harness; auval and the hosted PANIC check, which need an installed build. Nothing was rendered to disk.
+
+#### 6. For the owner
+
+**Seal a sixth candidate, `p2-routing-6`?** It would be sealed from this branch, for the checklist in [ROUTING-AUDITION.md](ROUTING-AUDITION.md). Nothing is sealed until you approve it, and nothing is installed, merged or released.

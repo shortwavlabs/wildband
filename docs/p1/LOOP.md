@@ -565,9 +565,11 @@ The window check's three LI-12 lines were written after the panel's code and wer
 |---|---|---|---|
 | LD12 | **What OVERDUB off does on CAPTURE.** The original, and CAPTURE as accepted in the audition, replace the whole loop: what lay beyond the new capture's end is gone. "Overwrites existing material at the recording position" can also be read as a punch-in that keeps the loop's length | **Replace**, as the original. Punch-in is not built | **Approved as built.** "OVERDUB OFF followed by CAPTURE replaces the entire recording." "OVERDUB ON retains additive recording." |
 | LD13 | **A limit on accumulation.** The original has none, and none is added. A cable's read limits what leaves LOOP to ±12 (RD12) and the master has its ceiling, but the reel itself grows | **None** | **Approved as built.** "No new musical limiter, normalization or feedback coefficient." "Preserve finite-value protection, cable bounds, master protection and PANIC." |
-| LD14 | **The layer's edges.** A layer starts and stops at once, as a capture does, so an input that is not silent at those instants is written with a step | **At once** | **Approved as built,** pending the audition: "Retain current recording-edge behavior pending audition." |
+| LD14 | **The layer's edges.** A layer starts and stops at once, as a capture does, so an input that is not silent at those instants is written with a step | **At once** | **Approved as built,** pending the audition: "Retain current recording-edge behavior pending audition." **Passed at the audition of `p2-routing-5`** ("Overdub recording edges", A61): kept as built |
 | LD15 | **The round trip.** A layer played to what is heard arrives late by the audio interface's output and input latency, as in the original. It is not compensated | **Not compensated** | **Approved as built:** "Defer latency compensation." |
 | LD16 | **A MIDI target for the switch** | **None** | "register OVERDUB as a future MIDI-mappable control." **Registered, not built:** OVERDUB has no MIDI target today |
+
+**The audition of `p2-routing-5`** (2026-12-09; [ROUTING.md](../p2/ROUTING.md), §16.14). The owner accepted "LOOP overwrite", "LOOP overdub", "Overdub recording edges" and "Accumulation and feedback", recorded as audition passes, not numerical qualification: "Preserve the accepted LOOP DSP." Nothing in LOOP is changed.
 
 ### 11.6 Parity with the original
 

@@ -1,0 +1,107 @@
+A61: the patch field's plugs (docs/p2/ROUTING.md, section 16.14)
+=================================================================
+Every run below under the storage guard, on this machine, in Release builds in build/. The window checks send mouse
+events through the window's peer (handleMouseEvent), as the operating system's would arrive. The screen was unlocked:
+probed (no CGSSessionScreenIsLocked key in the IORegistry) before section 3's runs; the reproduction's run passed all
+37 of its checks, which use the mouse.
+
+1. The reproduction, before any change: the sources at e35c35d; wildband_depth_check with a section 4c added that only
+   counted (it asserted nothing). The whole run: 37 checks, 0 failed.
+-----------------------------------------------------------------------------------------------------------------
+4c. where a press lands, from either end of each of WILDBAND's cables, nothing selected (A61: the owner's report after p2-routing-5)
+  ....  patch bay 956 x 188; a socket's ring reaches 11 px from its centre, its hit 14.5 px; 22 cables
+  ....  the input's socket, dragged into empty space: carried and pulled out 21 of 22; nothing changed 0; another change 1. Under the press: its socket 22
+  ....     not carried: radio.audio_out>korupt.audio_in(changed)
+  ....  the cable 18 px from its input, dragged into empty space: carried and pulled out 0 of 22; nothing changed 22; another change 0. Under the press: another cable 7, the cable 15
+  ....     not carried: radio.activity_out>resonator.excite_cv_in(another selected) radio.level_out>resonator.damp_cv_in(another selected) radio.level_out>resonator.drift_cv_in(selected) room.level_out>resonator.feedback_cv_in(another selected) room.activity_out>resonator.pitch_cv_in(another selected) room.brightness_out>resonator.shape_cv_in(another selected) radio.audio_out>loop.audio_in(another selected) radio.audio_out>korupt.audio_in(selected)
+  ....  the output's socket, dragged into empty space: carried and pulled out 0 of 22; nothing changed 22; another change 0. Under the press: its socket 22
+  ....     not carried: radio.activity_out>resonator.excite_cv_in(nothing) radio.level_out>resonator.damp_cv_in(nothing) radio.level_out>resonator.drift_cv_in(nothing) room.level_out>resonator.feedback_cv_in(nothing) room.activity_out>resonator.pitch_cv_in(nothing) room.brightness_out>resonator.shape_cv_in(nothing) radio.audio_out>loop.audio_in(nothing) radio.audio_out>korupt.audio_in(nothing) loop.audio_out>korupt.audio_in(nothing)
+  ....  the cable 18 px from its output, dragged into empty space: carried and pulled out 0 of 22; nothing changed 22; another change 0. Under the press: another cable 4, the cable 18
+  ....     not carried: radio.activity_out>resonator.excite_cv_in(selected) radio.level_out>resonator.damp_cv_in(another selected) radio.level_out>resonator.drift_cv_in(selected) room.level_out>resonator.feedback_cv_in(selected) room.activity_out>resonator.pitch_cv_in(selected) room.brightness_out>resonator.shape_cv_in(selected) radio.audio_out>loop.audio_in(another selected) radio.audio_out>korupt.audio_in(selected) loop.audio_out>korupt.audio_in(selected)
+  ....  the output's socket clicked, then dragged into empty space: pulled out 18 of 22
+  ....  inputs of WILDBAND with more than one cable: korupt.audio_in (2 cables, on top loop.audio_out)
+
+2. The headless gestures, the tests written first (tests/PatchEditTests.cpp), run against the old gestures with only
+   PatchHit's new field (end) added: wildband_patch_edit_tests
+-----------------------------------------------------------------------------------------------------------------
+  FAIL  PG-02 a drag from the cable's plug at its input does the same (A61)
+  FAIL  PG-02 a drag from a cable's plug at its output, with no click first, picks it up by that end: dropped on another output, it is moved (A61)
+  FAIL  PG-02 its plug goes with it: dragged again from where it now is, it moves again
+  FAIL  PG-02 a control cable moved by its input's socket, then by its output's plug, keeps its depth (-40 %)
+  FAIL  PG-03 a cable dragged by either plug into space is removed, and only it, with no click first; from an output's socket that drag is a new cable dropped in space, clicked or not: nothing (A61)
+  FAIL  PG-05 Escape during a press or a drag, from a socket or a plug, cancels it: the patch is as it was, and the release that follows does nothing; with no gesture it is nothing
+  FAIL  PG-07 a drag from an output's socket with several cables is a new cable, whichever is selected; a drag from a plug carries that plug's cable, whichever is selected (A61)
+  FAIL  PG-08 each refusal of Graph::check stands, from either end, and leaves the patch as it was (a carried cable stays where it was) [a cable's output end, by its plug, on an input: ok] [a cable's input end, by its plug, on an output: ok]
+  FAIL  PG-08 a move is judged on the patch without the cable moved: a full input's cable can change its output
+  FAIL  PG-09 for every socket, what a drag offers is what its release does (2928 releases, from six sockets and three plugs); the cable carried is marked, and only while carried: an input's cable from its socket, any cable from its plug, without Shift (A61)
+  FAIL  PG-12 a click first, on the cable or on the output's socket, changes nothing: the drag from the socket is still a new cable (A61: the click of G2 withdrawn)
+  FAIL  PG-12 a drag from one of the three plugs at that output moves that cable alone; with Shift it is a new cable from the socket, the others left alone
+  FAIL  PG-13 at an input with several cables, a plug carries its own cable, whichever is selected or on top
+35 checks, 13 failed
+
+   With the plugs (the tree committed as 4b96ac0):
+  pass  PG-09 for every socket, what a drag offers is what its release does (4392 releases, from six sockets and three plugs); the cable carried is marked, and only while carried: an input's cable from its socket, any cable from its plug, without Shift (A61)
+35 checks, 0 failed
+
+3. The window checks, written after the code, on the tree committed as 4b96ac0
+-----------------------------------------------------------------------------------------------------------------
+   While the check itself was written, four earlier runs of it (not results): 12, 2, 2 and 0 failed. Their faults and
+   the one in the code are in ROUTING.md section 16.14, section 1.
+
+   wildband_depth_check, sections 4b and 4c:
+4b. cables from either end, in the window (docs/p2/ROUTING.md, sections 16.12 to 16.14, PG-11; A61)
+  ....  the sockets: local.audio_out, room.audio_out, mixer.in_2 and mixer.in_3
+  pass  a drag from a free input's socket to a free output makes the cable, and selects it
+  pass  a drag from the occupied output's socket is a new cable: onto another output, refused and nothing moves; onto a free input, a second cable from that output, the first kept
+  ....  the plug of the cable just made, at its output, is the plug at local.audio_out of local.audio_out>mixer.in_3
+  pass  a drag from that cable's plug at the output (selected, and on top of the two there), with no click, moves its output end to another output; the first cable is left alone
+  pass  its plug at the input, dropped on an output: refused, and the cable stays where it was
+  pass  Escape while the cable is carried by its plug at the input: the patch is not changed during the drag, and the release in empty space removes nothing (the key through the window)
+  pass  Shift-drag from that plug: a new cable into the same input from another output (summed), the first kept
+  pass  each dragged by a plug into empty space is pulled out, and only it: the patch is WILDBAND's again, cable for cable
+4c. every cable of WILDBAND from each end, nothing selected, at three window sizes (A61: the owner's report after p2-routing-5)
+  ....  860 x 1086: patch bay 836 x 148, 22 cables
+  ....  of the 18 px of each plug drawn at inputs, a press finds that plug on 8 px on average; the fewest, 3 px (radio.audio_out>loop.audio_in)
+  ....  of the 18 px of each plug drawn at outputs, a press finds that plug on 16 px on average; the fewest, 0 px (radio.audio_out>loop.audio_in)
+  pass     the input's socket dragged into empty space: pulls out one cable there, the one pressed when it is alone there (22 of 22)
+  pass     the plug at its input dragged into empty space: pulls out one cable there, the one pressed when it is alone there (22 of 22)
+  pass     the output's socket dragged into empty space: a new cable, nothing changes (22 of 22)
+  pass     the plug at its output dragged into empty space: pulls out one cable there, the one pressed when it is alone there (22 of 22)
+  pass     radio.audio_out's plugs, where they overlap: nothing selected, the drag carries the cable on top (to korupt.audio_in); with another of them selected (to loop.audio_in), that one
+  ....  980 x 1126: patch bay 956 x 188, 22 cables
+  ....  of the 18 px of each plug drawn at inputs, a press finds that plug on 13 px on average; the fewest, 7 px (rings.audio_out>dissolve_b.audio_in)
+  ....  of the 18 px of each plug drawn at outputs, a press finds that plug on 17 px on average; the fewest, 0 px (radio.audio_out>loop.audio_in)
+  pass     the input's socket dragged into empty space: pulls out one cable there, the one pressed when it is alone there (22 of 22)
+  pass     the plug at its input dragged into empty space: pulls out one cable there, the one pressed when it is alone there (22 of 22)
+  pass     the output's socket dragged into empty space: a new cable, nothing changes (22 of 22)
+  pass     the plug at its output dragged into empty space: pulls out one cable there, the one pressed when it is alone there (22 of 22)
+  pass     radio.audio_out's plugs, where they overlap: nothing selected, the drag carries the cable on top (to korupt.audio_in); with another of them selected (to loop.audio_in), that one
+  ....  1600 x 1200: patch bay 1576 x 262, 22 cables
+  ....  of the 18 px of each plug drawn at inputs, a press finds that plug on 17 px on average; the fewest, 17 px (radio.activity_out>resonator.excite_cv_in)
+  ....  of the 18 px of each plug drawn at outputs, a press finds that plug on 16 px on average; the fewest, 0 px (radio.audio_out>loop.audio_in)
+  pass     the input's socket dragged into empty space: pulls out one cable there, the one pressed when it is alone there (22 of 22)
+  pass     the plug at its input dragged into empty space: pulls out one cable there, the one pressed when it is alone there (22 of 22)
+  pass     the output's socket dragged into empty space: a new cable, nothing changes (22 of 22)
+  pass     the plug at its output dragged into empty space: pulls out one cable there, the one pressed when it is alone there (22 of 22)
+  pass     radio.audio_out's plugs, where they overlap: nothing selected, the drag carries the cable on top (to korupt.audio_in); with another of them selected (to loop.audio_in), that one
+   whole run: 55 checks, 0 failed
+
+   wildband_state_check (the plug-in's editor, through the field's own selection):
+  pass  UI-11e each stays editable: after each command, a cable dragged from LOCAL OUT's socket to MIXER IN 2 is added, and nothing else changes (A61, as G2)
+  pass  PG-11 the plug-in's editor, after NEW: two drags from LOCAL OUT's socket, which has cables, add two cables; the same drag into space removes nothing, a click on a cable first or not; a drag from the plug at LOCAL OUT of MIXER IN 3's cable (selected, and on top) into space pulls it out, and one from MIXER IN 2's cable's plug at its input moves it to MIXER IN 4 (A61)
+133 checks, 0 failed
+
+   tools/run_editor_check.sh build (the plug-in's editor in a real window):
+  pass  a cable dragged from RADIO HITS, which has a cable to STRIKE, to SHAPE is a second cable and the processor's patch, STRIKE's left alone (one plain drag from the socket: G2, A60, kept by A61); its DEPTH, dragged, is too (-45 %)
+31 checks, 0 failed
+
+4. The checks outside ctest, on the same build (4b96ac0's tree), each under the storage guard
+-----------------------------------------------------------------------------------------------
+   wildband_settings_check (excluded from the build of all targets; rebuilt on this tree first, 22:29 -0600),
+   tests/fixtures/pre-rings-state/standalone.settings: 126 checks, 0 failed, exit 0. It uses no mouse.
+   sh tools/run_panic_check.sh build (PANIC in the plug-in, in process): 217 checks, 0 failed, exit 0
+   sh tools/run_plugin_lifecycle_check.sh --built build (RECEIVE; the VST3 and the AU as built, loaded in process):
+     41 checks, 0 failed; 52 checks, 0 failed, exit 0
+   sh tools/run_tuner_check.sh build (the receiver's tuner): 28 checks, 0 failed, exit 0
+   A first attempt at the settings check named no program (a fault in the command, exit 127): not a result.
+   Not run: auval and the hosted PANIC check, which need an installed build; nothing is installed.

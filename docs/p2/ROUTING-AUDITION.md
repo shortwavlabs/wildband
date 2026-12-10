@@ -1,22 +1,20 @@
-# WILDBAND — P2, every connection a cable: the fifth routing candidate (audition, installation and rollback)
+# WILDBAND — P2, every connection a cable: the sixth routing candidate (audition, installation and rollback)
 
-**For the candidate in `auditions/p2-routing-5`.** Its commit is in `COMMIT` and its files are in `SHA256SUMS`. It is a musical audition build, **not qualification**:
+**Prepared for a sixth candidate, `auditions/p2-routing-6`, which is not sealed yet: sealing it awaits your approval.** Once sealed, its commit is in `COMMIT` and its files are in `SHA256SUMS`. It is a musical audition build, **not qualification**:
 - RT-01's row 10 is unresolved, and red (row R1 below);
 - RP-05 at 88.2 kHz is unresolved, and red (row P1);
 - LI-01's comparisons with PANIC, and from PANIC on, are open: not measured, and red;
 - RT-13 is not run;
 - no held-out fixture is entered or run (A47).
 
-The build installs nothing; installing is your step (section 3). The earlier candidates are kept as they were. `p2-routing-4` (`12a10f6`) is the "before" for comparison.
+The build installs nothing; installing is your step (section 3). The earlier candidates are kept as they were. `p2-routing-5` (`ebe6484`) is the "before" for comparison.
 
-**What changed since `p2-routing-4`** ([ROUTING.md](ROUTING.md) §16.12 and §16.13):
-- **Cables from either end (G2).** The gestures are listed before the checklist.
-- **LOOP's OVERDUB switch,** beside LOOP's CLEAR ([LOOP.md](../p1/LOOP.md) §11). Off, CAPTURE replaces the loop. On, CAPTURE adds to it while it plays.
-- **The hint under the field** names VOICE IN, MIX's dry side, when nothing is patched there. It said RESONATOR IN.
-- **No other sound is changed.** VOICE, KORUPT's levels (Q5, RD12 at ±12) and the mixer are as in `p2-routing-4`.
-- **In the tests only:** RT-01's rows 5 and 6, which you passed by ear, are now judged against this engine's renders. That is not sample equivalence with the engine before the routing.
+**What changed since `p2-routing-5`** ([ROUTING.md](ROUTING.md) §16.14):
+- **A cable's plugs.** Each cable has a plug at each end: the solid part just outside the socket. Drag a plug to move that end, or into empty space to pull the cable out. No click first. The gestures are listed before the checklist.
+- **G2's click before a drag from an output is gone,** and so is its white dot. An output's socket always starts a new cable.
+- **No sound is changed.** Only the patch field's code changed: LOOP, VOICE, KORUPT, the mixer and the engine are as you auditioned them in `p2-routing-5`.
 
-Run the commands from inside `auditions/p2-routing-5`, with **Logic and Live closed** until section 4.
+Run the commands from inside `auditions/p2-routing-6`, with **Logic and Live closed** until section 4.
 
 ## 1. Before
 
@@ -25,7 +23,7 @@ shasum -a 256 -c --quiet SHA256SUMS && echo "candidate intact"
 ```
 
 ```bash
-tools/installed_identity.sh ../p2-routing-4/build
+tools/installed_identity.sh ../p2-routing-5/build
 ```
 
 The build marked MATCHES is your rollback target. If nothing matches, give the folder of the build you last installed instead.
@@ -72,14 +70,14 @@ Each command should end without FAIL.
 
 **Setup:** 48 kHz, 64 samples, unless a row says otherwise. **Turn the output down before patching.** NEW plays LOCAL without RECEIVE; WILDBAND needs the radio.
 
-**The gestures (G2):**
-- **Make a cable:** drag from an output to an input, or from an input to an output.
-- **From an output that already has cables:** a plain drag adds another cable. Shift is not needed.
+**The gestures:**
+- **A plug** is the solid part of a cable just outside its socket, at either end.
+- **Make a cable:** drag from an output's socket to an input, or from an input's socket to an output.
+- **From an output that already has cables:** a drag from its socket adds another cable. Shift is not needed.
 - **Onto an input that already has a cable:** the new cable replaces it. With Shift, an audio input sums them (up to four).
-- **Move or pull out by the input end:** drag from the input. Drop it on another input to move it, in empty space to remove it.
-- **Move or pull out by the output end:** click the cable first, or one of its sockets. A white dot marks its output. Then drag from that output: onto another output to move it, into empty space to remove it.
-- **Where several cables share a socket:** click the socket again to step to the next one.
-- **Double-click** a cable removes it. **Escape** cancels a drag.
+- **Move or pull out, by either end:** drag the cable's plug at that end. Onto another socket to move it, into empty space to remove it. No click first. An input's socket does the same for its cable.
+- **Where plugs overlap** (several cables from one output): the plug nearest the pointer is taken; where they lie on top of each other, the selected cable's, else the one on top. Click a cable to select it.
+- **Double-click** a cable or a plug removes it. **Escape** cancels a drag.
 
 For each row: pass or not, and for anything wrong, what you did and what you heard, in your words.
 
@@ -89,36 +87,16 @@ Start from **NEW**: LOCAL → RESONATOR IN and VOICE IN; RESONATOR OUT → VOICE
 
 | # | Do | Expect | Standalone | Logic | Live |
 |---|---|---|---|---|---|
-| G1 | **Fan-out.** Drag LOCAL OUT → MIXER IN 2, then LOCAL OUT → MIXER IN 3, then LOCAL OUT → MIXER IN 4. No Shift, no click between them | Three more cables. LOCAL's two cables and each new one stay. LOCAL is heard dry on each channel | | | |
-| G2 | **From the input.** Drag from LOOP IN up to LOCAL OUT | A cable LOCAL OUT → LOOP IN, as if dragged the other way | | | |
-| G3 | **The input end.** Drag from MIXER IN 4 onto DISSOLVE IN: the cable moves. Drag from DISSOLVE IN into empty space: it is gone | Moved, then removed. Nothing else changes | | | |
-| G4 | **The output end.** Click MIXER IN 3's socket, or its cable: a white dot on LOCAL OUT. Drag from LOCAL OUT onto RESONATOR OUT: the cable now comes from RESONATOR OUT. Drag from RESONATOR OUT into empty space: it is gone | Moved with its click kept, then removed. Without the click, the same drags start a new cable, and one dropped in space leaves everything as it was | | | |
-| G5 | **Refusals and Escape.** Click MIXER IN 2's socket, then drag from LOCAL OUT onto any input. Drag MIX OUT → RESONATOR IN. Start any drag and press Escape | Each is refused or cancelled: the patch is unchanged, and the clicked cable stays where it was | | | |
-| G6 | **Shift, and DEPTH.** Shift-drag RESONATOR OUT → MIXER IN 1. Drag RADIO HITS → STRIKE, set its DEPTH, click it, then move it by its output end onto RADIO LEVEL | MIXER IN 1 sums VOICE and the resonator. The control cable keeps its DEPTH after the move | | | |
+| G1 | **Fan-out.** Drag from LOCAL OUT's socket to MIXER IN 2, then to MIXER IN 3, then to MIXER IN 4. No Shift, no click between them | Three more cables. LOCAL's two cables and each new one stay. LOCAL is heard dry on each channel | | | |
+| G2 | **From the input.** Drag from LOOP IN's socket up to LOCAL OUT | A cable LOCAL OUT → LOOP IN, as if dragged the other way | | | |
+| G3 | **The input end.** Drag the plug of MIXER IN 4's cable, just above MIXER IN 4, onto DISSOLVE IN: the cable moves. Drag its plug at DISSOLVE IN into empty space: it is gone | Moved, then removed, with no click. Nothing else changes | | | |
+| G4 | **The output end.** Drag the plug just below RESONATOR OUT onto LOCAL OUT: VOICE WET's engine now hears LOCAL. Drag the same plug, now at LOCAL OUT, back onto RESONATOR OUT | Moved, then back, with no click. After its move the cable is selected, so at LOCAL OUT, where the plugs lie on top of each other, it is the one taken | | | |
+| G5 | **Where plugs overlap.** Click MIXER IN 3's cable. Drag from just below LOCAL OUT's socket, where its plugs lie on top of each other, into empty space | MIXER IN 3's cable, the one selected, is pulled out, and LOCAL's other cables stay. Without the click, the plug nearest the pointer is taken, else the one on top | | | |
+| G6 | **An output's socket.** Drag from LOCAL OUT's socket itself into empty space | Nothing changes: from an output's socket, a drag is a new cable | | | |
+| G7 | **Refusals and Escape.** Drag the plug of MIXER IN 2's cable, at MIXER IN 2, onto any output. Drag MIX OUT → RESONATOR IN. Start any drag and press Escape | Each is refused or cancelled: the patch is unchanged, and a cable carried stays where it was | | | |
+| G8 | **Shift, and DEPTH.** Shift-drag RESONATOR OUT → MIXER IN 1. Drag RADIO HITS → STRIKE, set its DEPTH, then drag its plug at RADIO HITS onto RADIO LEVEL | MIXER IN 1 sums VOICE and the resonator. The control cable keeps its DEPTH after the move | | | |
 
-### LOOP: overwrite and overdub
-
-Press **NEW** again, then drag LOCAL OUT → LOOP IN and LOOP OUT → MIXER IN 2.
-
-| # | Do | Expect | Standalone | Logic | Live |
-|---|---|---|---|---|---|
-| L1 | **The switch alone.** Move OVERDUB while LOOP is EMPTY, PLAYING and STOPPED | Nothing starts, stops or clears | | | |
-| L2 | **Overwrite.** OVERDUB off. CAPTURE, about 4 s, CAPTURE: it plays. CAPTURE again, about 1 s, CAPTURE | The second capture replaces the whole recording. The loop is the new, shorter one, and nothing of the first remains | | | |
-| L3 | **Overdub.** OVERDUB on, the loop playing. CAPTURE: OVERDUBBING. One pass or less later, CAPTURE | The loop keeps playing and keeps its length. What LOCAL played is added where it was played, and the first layer is still there | | | |
-| L4 | **Into an empty loop.** LOOP's CLEAR, then CAPTURE and CAPTURE with OVERDUB on. LOOP's CLEAR again, and the same with it off | The same first recording either way | | | |
-| L5 | **The edges.** Start and stop a layer while LOCAL is loud | A layer starts and stops at once, so a step may be heard at its two edges. Acceptable or not, by ear (LD14) | | | |
-| L6 | **Transport during a layer.** While OVERDUBBING: PLAY; then again with NEXT, LOOP's CLEAR and PANIC | Each ends the layer at once. PLAY stops the loop, LOOP's CLEAR empties it, and PANIC silences and keeps it | | | |
-
-### Accumulation and feedback
-
-**Turn the output down.** LOOP has no limiter (LD13): a layer left running adds its input again on every pass.
-
-| # | Do | Expect | Standalone | Logic | Live |
-|---|---|---|---|---|---|
-| F1 | **Accumulation.** A loop of about 1 s. OVERDUB on, CAPTURE, and leave the layer running for 8 passes or more. CAPTURE to stop | The loop gets louder and denser with each pass. The master stays under its ceiling. Afterwards the loop plays back as loud as it was built | | | |
-| F2 | **Layers, one at a time.** From a fresh loop: five separate layers, each started and stopped by hand | Each is added to those before. None is lost, and the loop's length does not change | | | |
-| F3 | **Feedback.** DELAY on (ROOM's switch, or DELAY's own). Drag LOOP OUT → DELAY IN, then Shift-drag DELAY OUT → LOOP IN, so that LOOP hears LOCAL and its own delayed output. OVERDUB on, CAPTURE, a few passes, CAPTURE | The loop builds on itself. A cable into LOOP carries ±12 at most, and the master has its ceiling, so it should stay finite and bounded at the output. No test measures this patch: say what you hear | | | |
-| F4 | **Recovery.** With F3 loud: PANIC. Then OVERDUB off and a new CAPTURE, or LOOP's CLEAR | PANIC: silence at once, and the layer ends. The new capture replaces everything | | | |
+**LOOP and the development controls** passed at your audition of `p2-routing-5` and are not changed: their rows are not repeated here.
 
 ### VOICE: blending two sources
 
@@ -146,20 +124,17 @@ In **WILDBAND**, with the radio playing. One change at a time, about a second ap
 
 Measured, against the engine before Stage 2: the resonator rests about 270 ms earlier and starts one block later (A57). The test makes these changes at fixed times, in one render; by hand they are separate edits.
 
-### The development controls, one at a time
+### DISSOLVE: before the resonator, after it, and both
 
-In **WILDBAND**, with the radio playing. MIX and REFERENCE are not in this list: both were clarified at the last audition.
+In **WILDBAND**, with the radio playing. WILDBAND's cables stay as they are: DISSOLVE A is cabled before the resonator, DISSOLVE B after it. First set **DISSOLVE A WET and DISSOLVE B WET to 1**, so that each is heard whole. Only the two switches change between the rows.
 
-| # | Control | Do | Expect | Standalone | Logic | Live |
+| # | Configuration | Do | Expect | Standalone | Logic | Live |
 |---|---|---|---|---|---|---|
-| D1 | **DISSOLVE A WET** | DISSOLVE A on. Sweep 0 to 1 | 0: the source reaches the resonator without grains. 1: the grains alone. Nothing else moves | | | |
-| D2 | **DISSOLVE B WET** | DISSOLVE B on. Sweep 0 to 1 | 0: the resonator without grains. 1: its grains alone | | | |
-| D3 | **VOICE WET LEVEL** | MODE ENGINE, MIX at 1, the output down. Sweep 0 to 4 | 0: the wet is silent. 1: unity. 4: 12 dB above unity | | | |
-| D4 | **FILTER's switch** | ROOM on, then FILTER off and on | FILTER alone is bypassed (it passes its input) and comes back. DELAY and REVERB stay as they were | | | |
-| D5 | **DELAY's switch** | DELAY off and on | DELAY alone. FILTER and REVERB stay as they were | | | |
-| D6 | **REVERB's switch** | REVERB off and on | REVERB alone. FILTER and DELAY stay as they were | | | |
+| X1 | **Before** | DISSOLVE A on, DISSOLVE B bypassed | The resonator is struck by DISSOLVE A's grains. Its sound reaches VOICE as it is | | | |
+| X2 | **After** | DISSOLVE A bypassed, DISSOLVE B on | The source reaches the resonator whole. The resonator's sound is cut into DISSOLVE B's grains | | | |
+| X3 | **Both** | Both on | Grains into the resonator, and its sound in grains again | | | |
 
-Each is saved with the patch, and none moves a cable.
+VOICE WET's LEVEL stays at WILDBAND's 1.58 in all three: the older builds set it by DISSOLVE's place (1.16 before, 1.43 after). Afterwards press WILDBAND to get its WETs of 0.5 back. This row is a listening test. It is not RT-01's row 10.
 
 ### RP-05 at 88.2 kHz (unresolved)
 
@@ -173,12 +148,13 @@ Write down the host versions and anything surprising. For a crash, note the row 
 
 - **Open, and red in the tests:** RT-01 row 10 (R1), RP-05 at 88.2 kHz (P1), and LI-01's 15 comparisons with PANIC and from PANIC on, which were never measured against the engine before LOOP.
 - **Not run:** RT-13, and A47's held-out qualification.
-- **RT-01 rows 5 and 6** are restated to this engine's renders, by your approval. Against the oracle they still differ, and each test run reports it.
-- **"Explicit cable selection" is a click.** A cable just made is selected for DEPTH, but a drag from its output adds another cable until the cable is clicked. This reading was made here, so that fan-out works; say if it should be otherwise.
+- **RT-01 rows 5 and 6** are restated to the renders of the engine you auditioned in `p2-routing-4`, by your approval. Against the oracle they still differ, and each test run reports it.
+- **The plugs' sizes were chosen here** (from just outside the ring to 32 px along the cable; reached within 10 px). Say if they should be otherwise.
+- **At the smallest window,** a long cable runs along the input row, so its plug at the input is a short target. The input's socket carries its cable there too.
+- **Where several cables from one output lie on top of each other,** the plug drag takes the selected one, else the one on top: click the cable first.
 - **Escape during a drag** is not verified in Logic or Live.
 - **OVERDUB:**
   - no limiter, normalization or feedback coefficient (LD13);
-  - a layer's edges are immediate (LD14, pending this audition);
   - a layer played to what is heard arrives late by the interface's round trip, which is not compensated (LD15, deferred);
   - it has no MIDI target yet (LD16, registered).
 - **KORUPT's MIXED is untrimmed** (K1, provisional). Into a mixer channel it wants a LEVEL of about 0.27 to sit with the voices.
@@ -192,18 +168,18 @@ Write down the host versions and anything surprising. For a crash, note the row 
 
 ## Rollback, at any time
 
-Close the hosts and move the two installed bundles to the Trash. Then restore your rollback target, here `p2-routing-4` (otherwise use its folder in place of `../p2-routing-4/build`):
+Close the hosts and move the two installed bundles to the Trash. Then restore your rollback target, here `p2-routing-5` (otherwise use its folder in place of `../p2-routing-5/build`):
 
 ```bash
-ditto ../p2-routing-4/build/WILDBAND_Plugin_artefacts/Release/AU/WILDBAND.component ~/Library/Audio/Plug-Ins/Components/WILDBAND.component
+ditto ../p2-routing-5/build/WILDBAND_Plugin_artefacts/Release/AU/WILDBAND.component ~/Library/Audio/Plug-Ins/Components/WILDBAND.component
 ```
 
 ```bash
-ditto ../p2-routing-4/build/WILDBAND_Plugin_artefacts/Release/VST3/WILDBAND.vst3 ~/Library/Audio/Plug-Ins/VST3/WILDBAND.vst3
+ditto ../p2-routing-5/build/WILDBAND_Plugin_artefacts/Release/VST3/WILDBAND.vst3 ~/Library/Audio/Plug-Ins/VST3/WILDBAND.vst3
 ```
 
 ```bash
-tools/installed_identity.sh ../p2-routing-4/build
+tools/installed_identity.sh ../p2-routing-5/build
 ```
 
 Projects saved with this candidate open in older builds as described under Known limitations.
