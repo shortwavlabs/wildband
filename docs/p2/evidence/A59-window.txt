@@ -45,3 +45,14 @@ tools/EditorCheck.cpp as committed in 5d9c229). No screenshots kept. The machine
   (ctest). DepthCheck: 33 lines pass and its last section is inconclusive on this build; it ran complete, 37 checks,
   0 failed, earlier the same day on the tree committed as 6ff844f. It needs one hands-off run.
   Not run: RT-41's round trip with an older sealed standalone (it needs the owner's hand to quit it).
+
+5. The script checks outside ctest, against the local test server (run after the window checks; binaries of 143515e)
+--------------------------------------------------------------------------------------------------------------------
+  Each under the storage guard. Their tone clips are made in a temporary folder and removed when the script ends.
+  sh tools/run_panic_check.sh build (PANIC in the plug-in, in process: PX-01..PX-06, PX-09, PI-01..PI-05, PI-07, PI-08):
+    217 checks, 0 failed, exit 0
+  sh tools/run_plugin_lifecycle_check.sh --built build (RECEIVE; the VST3 and the AU as built, loaded in process):
+    wildband_receive_check 41 checks, 0 failed; wildband_plugin_check 52 checks, 0 failed; exit 0
+  sh tools/run_tuner_check.sh build (the receiver's tuner): 28 checks, 0 failed, exit 0
+  Not run: auval (RX-21), which needs the AU installed, and nothing is installed; the hosted PANIC check (PX-07,
+  PI-06).
