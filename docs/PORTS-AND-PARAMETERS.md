@@ -185,7 +185,7 @@ The port of Tapestry's DSP ([LOOP.md](p1/LOOP.md)): an independent module with i
 
 **Actions** (not parameters: not automated, never saved; MIDI-learnable, saved by name): CAPTURE, PLAY, MARK, NEXT, CLEAR, as `loop.capture`, `loop.play`, `loop.mark`, `loop.next` and `loop.clear` (LI-08). CAPTURE's arming is never a modulation destination.
 
-**A setting** (2026-12-09; [LOOP.md](p1/LOOP.md), §11): OVERDUB, off or on, off by default. It says how CAPTURE records into a loop that is there: on, it adds to the loop, which keeps playing; off, CAPTURE replaces the loop. It is saved (`loop.overdub` in the plug-ins' state, `loopOverdub` in the standalone's settings), is not a host parameter, and has no MIDI target. The switch alone starts, stops and clears nothing.
+**A setting** (2026-12-09; [LOOP.md](p1/LOOP.md), §11): OVERDUB, off or on, off by default. It says how CAPTURE records into a loop that is there: on, it adds to the loop, which keeps playing; off, CAPTURE replaces the loop. It is saved (`loop.overdub` in the plug-ins' state, `loopOverdub` in the standalone's settings), is not a host parameter, and has no MIDI target today. The switch alone starts, stops and clears nothing. **Registered (the owner, 2026-12-09; LD16):** OVERDUB is a future MIDI-mappable control. Not built.
 
 **P2's ports:**
 

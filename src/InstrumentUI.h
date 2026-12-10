@@ -716,8 +716,10 @@ private:
 
 /** The patch field (Stage 2, step 2c; docs/p2/ROUTING.md, section 16.6, A53): outputs along the top, inputs along the
     bottom, and between them exactly the cables of the patch the engine plays. No normals. The gestures are PatchGestures'
-    (src/PatchEdit.h, section 16.12): a cable is made, moved or pulled out from either of its ends, Shift adds a cable
-    beside those at a socket (an audio input sums four, RD7), a double-click removes a cable and Escape cancels a drag.
+    (src/PatchEdit.h, sections 16.12 and 16.13): a cable is made from either end; an input's cable is moved or pulled out
+    by a drag from the input; a drag from an output is always a new cable (G2), unless its cable was clicked first, which
+    is then moved or pulled out by that end (a white dot marks that output). Shift adds a cable beside those at a socket
+    (an audio input sums four, RD7), a double-click removes a cable and Escape cancels a drag.
     A cable is keyed by both its ends. The patch is not changed during a drag: a gesture is at most one edit, through
     Graph, and the shell makes it to the patch played (editPatch).
     P2's sockets in one row each, labels on two lines: a prototype until the patch field is enlarged (docs/p2/ROUTING.md, section 10) */
@@ -880,6 +882,11 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
             g.setFont (10.0f);
             g.drawText (juce::String (instrument->dropped.load()) + " cables of the older patch not kept (a loop, or a full input)",
                         juce::Rectangle<float> ((float) getWidth() - 20.0f, 12.0f).withPosition (10.0f, 70.0f), juce::Justification::left, true);
+        }
+        if (const int o = gestures.armed (selectedFrom, selected); o >= 0 && ! gestures.carrying())      // G2: the clicked cable's output end can be carried
+        {
+            g.setColour (juce::Colours::white);
+            g.fillEllipse (juce::Rectangle<float> (8.0f, 8.0f).withCentre (socket (o)));
         }
         if (const int a = gestures.anchor(); a >= 0)      // the cable carried, from the end that stays to the pointer
         {

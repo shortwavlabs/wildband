@@ -1,0 +1,93 @@
+A60: RT-01's two swap rows, restated (R3, the owner's, 2026-12-09). docs/p2/ROUTING.md section 16.13, "RT-01 rows 5 and 6,
+restated (R3)"; registered in 2e42950, before the assertion changed. The owner: "RT-01 rows 5 and 6: approve an R3
+restatement accommodating the intentional routing transitions accepted by ear. Preserve the original numerical comparisons
+and digests. Do not represent the audition as proof of sample equivalence."
+
+No audio was written (the owner's rule of 2026-12-08): every figure below is a digest computed in memory.
+
+1. The candidate the owner auditioned
+-------------------------------------
+  auditions/p2-routing-4, COMMIT 12a10f65400692a3235caba657668150ec934bdc.
+  shasum -a 256 -c --quiet SHA256SUMS, inside the folder, before and after its test program ran: exit 0 both times.
+  Its test program, build/wildband_routing_tests: sha256 eb6942c86188787ccd6967bc4cbc286c23fbf68e61c28e3545e3919ccc68fdc2,
+  as its line in SHA256SUMS. Run from the checkout's root, so that it writes nothing in the folder:
+
+  auditions/p2-routing-4/build/wildband_routing_tests --print-digests        exit 0
+
+  P2's routing, docs/p2/ROUTING.md
+  RT-01 the oracle (ROUTING.md section 11, A5): 12 configurations at 44.1, 48 and 96 kHz
+  static const uint64_t kOracle[3][12] = {
+      { 0xee424d6cc8dc73b7ull, 0x2f1ec3d155c11369ull, 0x358b36b1f05f5760ull, 0x936298f2f378b07bull, 0x98727a67ed103948ull, 0xe27daf61c1f44fa7ull, 0xbae1b560582af336ull, 0xa5fe01b69bd193c1ull, 0xabd663448fe45465ull, 0x6667a576b0885e60ull, 0xbda8ebb93e587df4ull, 0xac3b04300dbb3ad2ull, },
+      { 0x8641860fb9076048ull, 0x4fdac52ad494b9bdull, 0x8c04b7c2ceb3bd39ull, 0x3be4930b45d15888ull, 0x9e1326eb7e6d2d85ull, 0x3b33f2a1b90a530bull, 0x7382f6c94a04d525ull, 0xc81030850ac9e797ull, 0x71babffd62f28852ull, 0x2cd56847ea293b0aull, 0x267d38c63daeb6dcull, 0x2d1f524a7f6919edull, },
+      { 0x6b514dd421c3e39bull, 0x9481d298bb2e2d4eull, 0x63c6e1319cd5b165ull, 0x24e8ffb4bbc868b8ull, 0x68c26b5505d5a0f3ull, 0x62c22acb7b2341eeull, 0xbb0d63011fd16d0dull, 0x1bd85ab84a8049b0ull, 0x68b47fe4b7e37205ull, 0x521e2add52eab32eull, 0x67cdb5855b0101ddull, 0x38e37b16ca64a20eull, },
+  };
+
+  [rate][row]: 44.1, 48 and 96 kHz; 12 rows, row 5 "a swap to LOCAL and back", row 6 the same with ROOM and KORUPT on.
+
+2. The tree this was written on
+-------------------------------
+  build/wildband_routing_tests --print-digests        exit 0
+  Built from the working tree committed as 2e42950 (sha256 77228d29d5f6e269e4790fb0513327563b270ce535dd1fd8ef41b00071761c3a).
+  The same 36 digests: the two printed tables are identical (diff). Since 12a10f6, src/ changed in Engine.h, Instrument.h,
+  InstrumentUI.h, Loop.h, Main.cpp, PatchEdit.h and Plugin.cpp (OVERDUB, the gestures, the hint); RT-01's renders did not.
+  (Corrected after b7da631, which named five of the seven files and left out Engine.h and Instrument.h: OVERDUB's setting
+  and LOOP's CAPTURE are there, 208469d.)
+
+3. Rows 5 and 6
+---------------
+                  the oracle's (kept)                      the candidate's, and this tree's (restated to)
+                  row 5              row 6                 row 5              row 6
+  44.1 kHz        de30448e0de6404a   8192ce4e0382a45f      e27daf61c1f44fa7   bae1b560582af336
+  48 kHz          2e5f69d563b49aca   dc497fba1acc2035      3b33f2a1b90a530b   7382f6c94a04d525
+  96 kHz          05fa40becccf150c   84018bb55a6b6558      62c22acb7b2341ee   bb0d63011fd16d0d
+
+  The same six restated digests were recorded at dd65e3d (A54-old-to-new.txt, section 6.1).
+  A57's measures of both rows against A51's samples (A57-rt01.txt, section 3; at 7cb0b8f) class both a change in sound,
+  from the swap at 2 s on. They are not measured again here: that needs renders on disk. That the renders measured at
+  7cb0b8f are these is inferred from the digests being equal before it (dd65e3d) and after it (12a10f6); the digests at
+  7cb0b8f itself were not recorded.
+
+4. The restated lines
+---------------------
+  tests/RoutingOracleA60.inc: kRestatedA60 = { kSwap, kSwapBoth }, kOracleA60[rate][row], the six digests above.
+  tests/RoutingOracleDigests.inc, the oracle: unchanged, last committed in a08f1bc;
+    sha256 aa214cd69d4567c56f7de62fca705d539caa7e8ea2340cbb7459de365295dd6a.
+  tests/RoutingOracleA57.inc: unchanged, last committed in 9281b0f.
+
+  build/wildband_routing_tests, with the restatement: 481 checks, 1 failed (before, A59-ctest.txt: 481 checks, 3 failed).
+  RT-01's lines:
+
+RT-01 the oracle (ROUTING.md section 11, A5): 12 configurations at 44.1, 48 and 96 kHz
+  report  RT-01 LOOP: against the oracle (kept), every sample as before the routing at 0 of 3 rates
+  pass  RT-01 LOOP: every sample as at its re-baseline (A57, R3: rendered at 7cb0b8f, D7 rounding-level against the oracle's samples) (3 of 3 rates)
+  report  RT-01 LOOP, ROOM on: against the oracle (kept), every sample as before the routing at 0 of 3 rates
+  pass  RT-01 LOOP, ROOM on: every sample as at its re-baseline (A57, R3: rendered at 7cb0b8f, D7 rounding-level against the oracle's samples) (3 of 3 rates)
+  report  RT-01 LOOP, KORUPT on: against the oracle (kept), every sample as before the routing at 0 of 3 rates
+  pass  RT-01 LOOP, KORUPT on: every sample as at its re-baseline (A57, R3: rendered at 7cb0b8f, D7 rounding-level against the oracle's samples) (3 of 3 rates)
+  report  RT-01 LOOP, ROOM and KORUPT on: against the oracle (kept), every sample as before the routing at 0 of 3 rates
+  pass  RT-01 LOOP, ROOM and KORUPT on: every sample as at its re-baseline (A57, R3: rendered at 7cb0b8f, D7 rounding-level against the oracle's samples) (3 of 3 rates)
+  report  RT-01 LOOP, DRY: against the oracle (kept), every sample as before the routing at 0 of 3 rates
+  pass  RT-01 LOOP, DRY: every sample as at its re-baseline (A57, R3: rendered at 7cb0b8f, D7 rounding-level against the oracle's samples) (3 of 3 rates)
+  report  RT-01 a swap to LOCAL and back: against the oracle (kept), every sample as before the routing at 0 of 3 rates
+  pass  RT-01 a swap to LOCAL and back: every sample as the engine auditioned in p2-routing-4 (A60, R3: the owner passed the transition by ear; rendered at 12a10f6; not sample-equal to the oracle) (3 of 3 rates)
+  report  RT-01 a swap to LOCAL and back, ROOM and KORUPT on: against the oracle (kept), every sample as before the routing at 0 of 3 rates
+  pass  RT-01 a swap to LOCAL and back, ROOM and KORUPT on: every sample as the engine auditioned in p2-routing-4 (A60, R3: the owner passed the transition by ear; rendered at 12a10f6; not sample-equal to the oracle) (3 of 3 rates)
+  pass  RT-01 no control cable: every sample as before the routing (3 of 3 rates)
+  report  RT-01 other control cables: against the oracle (kept), every sample as before the routing at 0 of 3 rates
+  pass  RT-01 other control cables: every sample as at its re-baseline (A57, R3: rendered at 7cb0b8f, D7 rounding-level against the oracle's samples) (3 of 3 rates)
+  pass  RT-01 the default patch, the microphone moving: every sample as before the routing (3 of 3 rates)
+  FAIL  RT-01 DISSOLVE's places, the mode, KORUPT and ROOM switched: every sample as before the routing (0 of 3 rates)
+  pass  RT-01 tuner static, retunes and PANIC: every sample as before the routing (3 of 3 rates)
+  pass  RT-01 control: without LOOP's presses, the swap, the switches or the static, those renders differ (7 of 7)
+
+  The restated lines were not seen failing in their new wording. Their comparison is the one that fails row 10 above and
+  that A57's six rows use; against the oracle both rows failed until now (A59-ctest.txt), and are still reported at 0 of 3.
+  RT-01's control: its wording and its count are unchanged. For these two rows it now compares the render without the
+  swap with the restated digest (before: with the oracle's).
+
+5. What this does not establish
+-------------------------------
+  Sample equivalence with the engine before the routing: both rows are at 0 of 3 rates against the oracle, and every run
+  reports it. The owner heard the transitions by hand, at the device's rate; the audition measures no sample. The restated
+  lines say only that these renders are the engine's as auditioned, so that a later change to these transitions shows.
+  Row 10 is not restated: red, "remains unresolved pending another focused audition".

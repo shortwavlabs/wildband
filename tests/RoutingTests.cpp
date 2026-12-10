@@ -238,13 +238,18 @@ static void render (double fs, int config, Buf& outL, Buf& outR, bool events = t
 #include "RoutingOracleDigests.inc"
 // A57: six rows re-baselined, in a table of their own (the oracle above kept)
 #include "RoutingOracleA57.inc"
-/** The digest a row is judged against: its A57 re-baseline for the six rows, the oracle's for the others */
+// A60: the two swap rows restated to the engine the owner auditioned, in a table of their own (the oracle above kept)
+#include "RoutingOracleA60.inc"
+/** The digest a row is judged against: its A57 re-baseline for the six rows, its A60 restatement for the two swap rows, the
+    oracle's for the others */
 static uint64_t inForce (int ri, int config)
 {
     for (int k = 0; k < 6; ++k) if (kRebaselinedA57[k] == config) return kOracleA57[ri][k];
+    for (int k = 0; k < 2; ++k) if (kRestatedA60[k] == config) return kOracleA60[ri][k];
     return kOracle[ri][config];
 }
 static bool rebaselined (int config) { return std::find (std::begin (kRebaselinedA57), std::end (kRebaselinedA57), config) != std::end (kRebaselinedA57); }
+static bool restated (int config) { return config == kRestatedA60[0] || config == kRestatedA60[1]; }
 
 /** RT-01: the oracle's renders, sample for sample, as the engine before the routing gave them. */
 static void oracle (bool print)
@@ -274,13 +279,15 @@ static void oracle (bool print)
     {
         int same = 0, now = 0;
         for (int ri = 0; ri < kRatesN; ++ri) { same += got[ri][config] == kOracle[ri][config]; now += got[ri][config] == inForce (ri, config); }
-        if (! rebaselined (config))
+        if (! rebaselined (config) && ! restated (config))
         {
             check (same == kRatesN, std::string ("RT-01 ") + oracleNames[config] + ": every sample as before the routing (" + std::to_string (same) + " of 3 rates)");
             continue;
         }
         std::printf ("  report  RT-01 %s: against the oracle (kept), every sample as before the routing at %d of 3 rates\n", oracleNames[config], same);
-        check (now == kRatesN, std::string ("RT-01 ") + oracleNames[config] + ": every sample as at its re-baseline (A57, R3: rendered at 7cb0b8f, D7 rounding-level against the oracle's samples) ("
+        check (now == kRatesN, std::string ("RT-01 ") + oracleNames[config]
+                                   + (restated (config) ? ": every sample as the engine auditioned in p2-routing-4 (A60, R3: the owner passed the transition by ear; rendered at 12a10f6; not sample-equal to the oracle) ("
+                                                        : ": every sample as at its re-baseline (A57, R3: rendered at 7cb0b8f, D7 rounding-level against the oracle's samples) (")
                                    + std::to_string (now) + " of 3 rates)");
     }
     // the controls: LOOP's presses and the swap are in the renders (without them, other samples); the renders differ from

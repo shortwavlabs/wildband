@@ -496,3 +496,39 @@ The suite at `dafb8b6` ([A59-ctest.txt](evidence/A59-ctest.txt)), the window che
   - A47's item 15 is deferred;
   - RT-13 is not run;
   - the audition is not qualification.
+
+### The owner's dispositions after A59 (2026-12-09, A60)
+
+The record is ROUTING.md §16.13. "A59 is provisionally accepted." "This remains an audition candidate, not qualification." "No unapproved re-baselines."
+
+| Group | Lines | At A59 | The owner, 2026-12-09 | Now |
+|---|---|---|---|---|
+| G6 | RT-01 row 5 | Red; passed by ear | "approve an R3 restatement accommodating the intentional routing transitions accepted by ear. Preserve the original numerical comparisons and digests. Do not represent the audition as proof of sample equivalence." | **Restated (R3):** judged against the digests of the engine auditioned in `p2-routing-4` ([A60-rt01.txt](evidence/A60-rt01.txt)). Passes. Still reported against the oracle: 0 of 3 rates. Not sample equivalence |
+| G6 | RT-01 row 6 | Red; passed by ear | The same | The same |
+| G6 | RT-01 row 10 | Red | "remains unresolved pending another focused audition" | Open, red. Not restated |
+| G1 | RP-05 at 88.2 kHz | Red; not tested | In the next checklist: "RP-05 at 88.2 kHz." | Open, red |
+| G4 | LI-01's PANIC and tail comparisons (15) | Red; not measured | "Keep LI-01's outstanding comparisons, RT-13 and A47's held-out qualification explicitly open." | Open, red |
+| | The development controls (UI-12) | "failed their audition" | "MIX and REFERENCE were clarified as user misunderstandings, not established DSP defects. Retest the remaining development controls individually during the next audition." | Nothing changed. A checklist row for each of the others |
+| | RT-13 | Not run | "Keep LI-01's outstanding comparisons, RT-13 and A47's held-out qualification explicitly open." | Not run |
+| | A47's held-out set | Not entered | The same | Not entered; item 15 deferred |
+
+**Decided, with no line attached:** G2 for the patch field (built); K1 for KORUPT, provisionally (nothing changed); LD12 to LD15 as built, OVERDUB registered as a future MIDI-mappable control; VOICE's DSP kept, with VOICE, BLEND and STATIC's place registered as production UI decisions.
+
+### Readiness at A60
+
+The suite at `ff59ce1` ([A60-ctest.txt](evidence/A60-ctest.txt)); the window and script checks at `ff59ce1` and on the candidate's own build ([A60-window.txt](evidence/A60-window.txt)); ROUTING.md §16.13, "What ran".
+
+- **Still red, 17 lines, each with its earlier text, none new and none re-baselined:**
+  - RP-05 at 88.2 kHz (G1, 1): unresolved; a row in the next checklist;
+  - RT-01's row 10 (G6, 1): "remains unresolved pending another focused audition";
+  - LI-01's PANIC and tail lines (G4, 15): not measured, so not re-baselined.
+- **Restated, not re-baselined to the oracle:** RT-01's rows 5 and 6 (R3, the owner's). They pass against the engine auditioned and are still reported at 0 of 3 rates against the oracle.
+- **The window checks:** EditorCheck 31, DepthCheck 37 (complete) and SettingsCheck 126, each with 0 failed, at `ff59ce1` and again from inside the candidate.
+- **The candidate:** `auditions/p2-routing-5`, sealed from `ebe6484` (139 files). An audition candidate, not qualification.
+- **Awaiting the owner's audition:** G2's gestures, and the reading of "explicit cable selection" as a click; OVERDUB, its edges (LD14); row 10; the development controls one at a time; RP-05 at 88.2 kHz.
+- **Not done:**
+  - no install, no merge, no release, and no held-out run;
+  - A47's item 15 is deferred, and RT-13 is not run;
+  - auval and the hosted PANIC check need an installed build, and were not run;
+  - Escape during a drag is not verified in the hosts.
+
