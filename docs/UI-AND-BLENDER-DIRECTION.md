@@ -2,6 +2,8 @@
 
 **Status:** early art/interaction brief, not an approved mockup. **On hold (owner, 2026-11-30):** no production UI design, Blender asset creation, rendering or visual exploration until the instrument is feature complete and the control-contract review has been held ([roadmap P4](ROADMAP.md)). What follows is kept as reference.
 
+**Later direction (owner, 2026-12-09):** the [industrial design brief](INDUSTRIAL-DESIGN-BRIEF.md) narrows what follows to one concept, with a provisional palette, design principles and the UI requirements established so far. Where the two differ, the brief is the later one (its §7). The hold above is unchanged.
+
 See the [Instrument Design & Experience Manifesto](INSTRUMENT-DESIGN-MANIFESTO.md) for the overarching owner direction: one integrated, self-standing instrument with a compelling normalled path, progressive discovery, vintage radio character and an original playful display. Candidate panel sections are exploratory, not fixed geometry or a commitment to a rack of independent modules.
 
 ## Goal
