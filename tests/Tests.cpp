@@ -1781,6 +1781,27 @@ void all()
         host.run (r, 10, true);
         CHECK (! r.shouldConnect (0));                                               // and nothing brings it back
     }
+    currentTest = "RX-04b RECEIVE's grants, the user's gesture that releases STRIKE's PANIC hold (PR-4, A67)";
+    {
+        R r;
+        Host host;
+        host.h.prepared = true;
+        host.run (r, 1, true);
+        CHECK (r.grants() == 0);
+        r.setReceive (0, true);
+        r.setReceive (0, true);                                                      // already on: no second grant
+        CHECK (r.grants() == 1);
+        r.revokeAll();                                                               // PANIC: no grant
+        host.run (r, 1, true);
+        CHECK (r.grants() == 1);
+        r.toggleReceive (0);                                                         // MIDI's toggle: on
+        CHECK (r.grants() == 2);
+        r.toggleReceive (0);                                                         // off
+        r.setReceive (0, false);
+        CHECK (r.grants() == 2);
+        r.setReceive (1, true);                                                      // RADIO B's counts too
+        CHECK (r.grants() == 3);
+    }
     currentTest = "RX-05 offline never connects";
     {
         R r;

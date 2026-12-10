@@ -681,7 +681,11 @@ The owner: "Approved: seal p2-routing-7 for the next patching audition." No DSP 
 ### Readiness at A67
 
 - **Still red, none re-baselined:** A63's 17 lines, and **PG-11, new:** in the plug-in's editor, the plug point it grabs is now inside the neighbouring socket's reach. A decision for the owner: move PG-11's grab into the plug's free part (7.25 px, 7.50 before), or change the field.
-- **For the owner:** confirm that only a restore clears the S&H (C4.3), not NEW, CLEAR or "WILDBAND".
-- **Next:** step 3, DRIFT's audit and port, with PT-06 (D21).
+- **Also red, new:** TG-02's static check. The tuner's static reaches RADIO's HITS and LEVEL, and fires RADIO's HITS trigger, against C5.2's "broadcast-only" (the same on main).
+- **For the owner:**
+  - Confirm that only a restore clears the S&H (C4.3), not NEW, CLEAR or "WILDBAND".
+  - The static: keep RADIO's followers on the broadcast with its static, or take them before it. The second changes every retune in the default patch.
+- **Built with step 2:** PR-4 (D21), STRIKE's plucks held by PANIC until a source is restarted, with PT-06's sample-and-hold form.
+- **Next:** step 3, DRIFT's audit and port, with PT-06's DRIFT form.
 - **Not done:** cross-format qualification; RT-13 and A47's held-out qualification; no install, merge or release.
 

@@ -248,10 +248,13 @@ void playing (Host& h, const juce::String& group, const juce::String& name, bool
     const auto s = h.span (origin, origin + h.samples (1.0));
     t.sounded += ! s.silent();
     check (s.silent(), what + ": 1 s from the origin, " + s.str());
+    const bool strikeHeld = h.p.instrument.strikeHeld.load();      // PR-4 (D21): held by PANIC, until a source is restarted
     h.p.setReceive (true);
     const bool back = h.heard (6.0);
     check (off && back, what + ": RECEIVE " + (off ? "off" : "NOT off") + (midi ? " 0.2 s after the origin" : " on return")
                           + "; the station " + (back ? "heard again" : "NOT heard") + " within 6 s of RECEIVE");
+    if (back) check (strikeHeld && ! h.p.instrument.strikeHeld.load(), what + ": PT-06 STRIKE's plucks held by PANIC " + juce::String ((int) strikeHeld)
+                                                                           + ", released by RECEIVE " + juce::String ((int) ! h.p.instrument.strikeHeld.load()));
 }
 
 enum class When { playing, connecting, buffering, retune };
@@ -693,7 +696,7 @@ void standalone (const juce::String& url, const juce::String& other, bool midi)
 
 /** PT-05, the sample-and-hold's half (MODULATION-DESIGN-REVIEW.md, section 7.4; A67. DRIFT's half comes with DRIFT, step 3):
     the standalone's instrument, LOCAL into IN, MIC's HITS trigger into the S&H's TRIGGER IN, MIC's LEVEL into SIGNAL IN and
-    HOLD OUT into ROOM's CUTOFF. Through PANIC the held value stays (C4.4) and MIC, held, triggers nothing (a trigger would
+    HOLD OUT into ROOM's CUTOFF and into STRIKE (COUPLE full). Through PANIC the held value stays (C4.4) and MIC, held, triggers nothing (a trigger would
     sample its LEVEL, 0 while held), the output exactly silent, while the helper keeps sending a LEVEL and a HITS that rises
     every 0.2 s. Then a restore, as the plug-in flags it for LOOP (LI-06), clears the value to 0 (C4.3) */
 void sampleAndHold()
@@ -702,10 +705,12 @@ void sampleAndHold()
     ++t.cases;
     Instrument instrument;
     Host h (48000.0, 64, &instrument);
-    Graph g = localIntoIn();
+    Graph g = localIntoIn (false);
     g.connect (kRoomHitsTrigOut, kShTriggerIn);
     g.connect (kRoomLevelOut, kShSignalIn);
     g.connect (kShHoldOut, kSpaceCutoffIn, -0.5f);
+    g.connect (kShHoldOut, kResExciteIn);      // and into STRIKE, alone: the first STRIKE source that stays up through PANIC (C4.4; PR-4)
+    instrument.params[kCouple] = 1.0f;
     instrument.cables.publish ({ Legacy { g } });
     auto run = [&] (double seconds, EnvFrame f, bool toggle = false)      // the helper's values; with toggle, HITS up and down every 0.1 s
     {
@@ -730,6 +735,8 @@ void sampleAndHold()
     run (0.3, { 0.6f, 0.0f, 0.5f });
     run (0.3, { 0.6f, 0.6f, 0.5f });
     const float before = held();
+    auto hits = [&] { h.hold = true; while (! h.holding.load()) std::this_thread::sleep_for (std::chrono::milliseconds (1)); const int k = instrument.engine.resonator().hits; h.hold = false; return k; };
+    const int heldHits = hits();      // the S&H's 0.6 plucked STRIKE as it was sampled; nothing after this until a source is restarted
     instrument.requestPanic();
     const int64_t origin = h.begun.load() * h.n;
     run (1.0, { 0.9f, 0.6f, 0.5f }, true);
@@ -740,10 +747,36 @@ void sampleAndHold()
     check (before > 0.55f && before < 0.65f && juce::exactlyEqual (through, before) && s.silent(),
            "PT-05 the sample-and-hold through PANIC: " + juce::String (before, 4) + " held before (MIC's LEVEL, 0.6, at its HITS), " + juce::String (through, 4)
            + " after 1 s of MIC's HITS rising every 0.2 s and its LEVEL at 0.9, MIC held; 1 s from the origin, " + s.str());
+    run (0.5, { 0.9f, 0.6f, 0.5f }, true);
+    const bool stillHeld = hits() == heldHits;
+    instrument.roomHeld = false;      // MIC's gesture (the standalone's setRoom): a source restarted (PR-4)
+    run (0.3, { 0.1f, 0.0f, 0.5f });
+    run (0.3, { 0.1f, 0.6f, 0.5f });
+    run (0.3, { 0.8f, 0.0f, 0.5f });
+    run (0.3, { 0.8f, 0.6f, 0.5f });
+    const int rearmed = hits() - heldHits;
+    check (stillHeld && rearmed >= 1, "PT-06 (the S&H, in the instrument) STRIKE held after PANIC: no pluck while every source is held; after MIC's gesture, the S&H's next rise plucks ("
+                                      + juce::String (rearmed) + ")");
     instrument.loopEmpty = true;      // a restore: the flag the plug-in's setStateInformation sets (LI-06)
     run (0.1, { 0.9f, 0.0f, 0.5f });
     const float restored = held();
     check (before > 0.55f && juce::exactlyEqual (restored, 0.0f), "PT-05 then a restore, from a value held: HOLD OUT " + juce::String (restored, 4) + " (0: C4.3, not saved, C4.6)");
+
+    // PR-4's other gestures, and PR-3: a restore releases nothing. The hold itself, after some blocks
+    auto heldAfter = [&] { pump (0.05); return instrument.strikeHeld.load(); };
+    instrument.requestPanic();
+    const bool panicked = heldAfter();
+    instrument.loopEmpty = true;
+    const bool keptByRestore = heldAfter();
+    instrument.loopActions[kLoopPlay].fetch_add (1);
+    const bool byPlay = ! heldAfter();
+    instrument.requestPanic();
+    heldAfter();
+    instrument.restartLocal();
+    const bool byLocal = ! heldAfter();
+    check (panicked && keptByRestore && byPlay && byLocal,
+           "PT-06 (the instrument) STRIKE's hold: set by PANIC " + juce::String ((int) panicked) + ", kept through a restore (PR-3) " + juce::String ((int) keptByRestore)
+               + ", released by PLAY " + juce::String ((int) byPlay) + " and by LOCAL's gesture " + juce::String ((int) byLocal) + " (RECEIVE's needs a radio: not tested here)");
 }
 } // namespace
 
@@ -760,7 +793,7 @@ int main (int argc, char** argv)
     malloc_logger = countAllocs;
 
     if (wanted ("PI-07")) for (const bool midi : { false, true }) standalone (stations[0], stations[3], midi);
-    if (wanted ("PT-05")) sampleAndHold();
+    if (wanted ("PT-05") || wanted ("PT-06")) sampleAndHold();
     if (wanted ("PI-01")) for (const bool midi : { false, true }) localOnly (midi);
     if (wanted ("PI-02")) for (const bool midi : { false, true }) localAndRadio (midi);
     if (wanted ("PI-03")) nothingRearms();

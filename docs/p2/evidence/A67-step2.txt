@@ -120,8 +120,83 @@ candidate sealed, nothing installed, no audio rendered. The contracts: MODULATIO
     a hand, as before), the interaction unchanged; or the field changes (taller rows, a smaller socket reach, more
     rows), which is UI work. Step 3's DRIFT ports will narrow the free part further.
   - C4.3: confirm that only a restore clears the S&H, and not NEW, CLEAR or "WILDBAND".
+  - Added with section 8, C5.2's static: RADIO's followers, and so its HITS and LEVEL outputs and its HITS trigger,
+    hear the tuner's static. Keep that, or take the followers before the static. The second changes every retune in
+    the default patch (RADIO's HITS into STRIKE, its LEVEL into the resonator's damping and DRIFT).
 
 7. Storage
 ----------
   Every build and check through the storage guard: +0.003 GB allocated in all. The project 3.15 GB of 10 GB. Scratch in
   the guard's session folder, removed at the end. No render, no seal, no binary kept.
+  Correction (section 8): the scratch had not been removed when this section was committed (1f5e0d0). It was removed
+  after section 8's runs.
+
+8. After a completion review: PR-4 built, and C5.2's static
+-----------------------------------------------------------
+2026-12-10, 20:34-21:43 UTC, from 1f5e0d0 (the working tree committed with this section). A review of sections
+1 to 7 found three cases not covered. Each now has a check:
+  - HOLD OUT into STRIKE through PANIC. PT-05's case also cables HOLD OUT into STRIKE, COUPLE full. Red: in the 1 s
+    after PANIC, 47808 non-zero samples, peak 0.04097. PANIC resets STRIKE's detector and modulation, and the value
+    the S&H keeps comes back in and plucks. So PR-4 (D21, accepted) was built in this step, test-first, below.
+  - The tuner's static. TG-02: STATIC 1 into a silent radio, the receiver fetching, for 2 s. Red: RADIO's HITS trigger
+    fired once, and RADIO's HITS CV output reached 1.000. The static is added to RADIO's signal before its followers
+    (src/Engine.h, radioNode; the same order on main), against C5.2 and MODULATION-AND-PATCH-FIELD.md ("HITS and
+    LEVEL are broadcast-only, so the static fires no trigger"). Not changed; left red. Section 6.
+  - A negative value into STRIKE. TG-02: the S&H holding -0.6 into STRIKE on one cable, MIC's HITS rising: no pluck
+    and no steady back-off (a negative source is no presence). Passed when first run; nothing changed.
+
+  PR-4, test-first. PT-06's sample-and-hold form (DRIFT's comes with DRIFT, step 3):
+    tests/RoutingTests.cpp, strikeHeldByPanic(): the engine, MIC's HITS into TRIGGER IN, MIC's LEVEL into SIGNAL IN,
+      HOLD OUT into STRIKE, COUPLE full, STRIKE set as the instrument plays it. A rise plucks once. After PANIC with
+      the hold set, neither the kept value coming back in nor a new rise plucks. Released, nothing plucks by itself,
+      and the next rise plucks once.
+    tools/PanicCheck.cpp, in PT-05's case (the standalone's instrument): no pluck after PANIC while every source is
+      held; after MIC's gesture, the S&H's next rise plucks.
+  Red: the engine form plucked twice after PANIC; the instrument's plucked during the hold.
+
+  The change, first form, not kept: Engine::panic() set the hold. The suite then changed: LI-01's 15 lines, already
+  red and open, fell from 30 to 6 of 68 renders identical; "PANIC, live input afterwards" failed at 44.1 and 48 kHz
+  (30 configurations each); RT-01's "tuner static, retunes and PANIC" failed. These call the engine's panic() and
+  then feed live input, as after LOCAL's gesture, which the engine cannot see.
+  The change, kept: the hold is the instrument's.
+    src/Instrument.h  requestPanic() sets strikeHeld. The audio callback clears it when the user restarts a source:
+                      LOCAL (its state rising to playing), MIC (ROOM's helper, roomHeld falling), RECEIVE (turned on:
+                      its grants, below), or PLAY (LOOP's PLAY action counted: its button or MIDI action, PR-2's
+                      gesture). PANIC only makes LOCAL and MIC fall, so their rise is a restart.
+    src/Engine.h      Controls::strikeHeld. While it is set, STRIKE's detector still takes every edge (consumed, not
+                      queued) and no pluck follows. With it off, as in every engine test and render, nothing changes.
+  Green: PT-06's two forms; PT-05 with STRIKE cabled (every sample 0.0 for 1 s from the origin).
+  Written after the code, each then seen red by removing the one release it checks, and green with it back:
+    PT-06 (the instrument): the hold set by PANIC, kept through a restore (PR-3), released by PLAY and by LOCAL's
+      gesture. Red without PLAY's release: "released by PLAY 0".
+    PX-01 to PX-03 (the plug-in, a test station playing): held by PANIC, released by RECEIVE. Red without RECEIVE's
+      release: "released by RECEIVE 0".
+  RECEIVE's release, first form, not kept: the radio leaving Idle. The full PANIC check then failed 1 of its 60 new
+  lines: PX-03, the inharmonic string, 96 kHz / 32, CC 120, "held by PANIC 0". A revocation sets the radio's phase to
+  Idle, and its worker, seeing the generation change, sets Connecting before Idle again (src/Radio.cpp, run()). A
+  callback in between read that as RECEIVE turned on.
+  Kept: RECEIVE's grants. src/ReceiverControl.h counts RECEIVE turned on (off to on, by setReceive or MIDI's toggle,
+  either receiver); nothing else turns it on (PR-5). Each shell's 30 Hz receiver step publishes the count to the
+  instrument, which releases the hold when it changes. New, tests/Tests.cpp, RX-04b: a grant counted once, none for
+  "already on", a revocation or "off", one for MIDI's toggle and one for RADIO B's. Red against a stub returning 0:
+  5 of 6 (the first, 0 before any grant, passes against the stub). Green after.
+
+  Deviations and what is not covered:
+    - A PLAY press releases the hold whatever LOOP holds, an empty LOOP included: the gesture counts, not the sound.
+    - A source restarted in the same audio callback as a PANIC request releases the hold (marked in the code).
+    - MIC's audio input (A18) is offered by no shell yet. Its gesture joins the list when a shell offers it.
+    - A restore, a host's reset, cables made or moved, automation and the S&H's own trigger release nothing (PR-3).
+      Of these, only the restore is tested.
+
+  The suite (ctest -j6): A63's 17 FAIL lines unchanged (LI-01 at 30 of 68 again), PG-11, and TG-02's static check,
+  left red. Nothing re-baselined. 1659 check lines, 3 new. wildband_tests 1141, 0 failed (RX-04b among them).
+  Outside ctest, on the final binaries:
+    PANIC 293, 0 failed: 219 at 1f5e0d0, PT-06's 2 in the instrument, and 72 from PX-01 to PX-03 for RECEIVE.
+    Lifecycle (built) 41 and 52, tuner 28, each 0 failed.
+    SettingsCheck 126, DepthCheck 79, EditorCheck 32, each 0 failed (21:33:23-21:36:50 UTC, screen unlocked, full
+    screen control held, uninterrupted).
+  Storage: every build and check through the storage guard. The figures read (the suites, PANIC, tuner) were
+  +0.000 GB allocated each; the builds' were not read. The project 3.15 GB of 10 GB, as at 1f5e0d0. The guard's
+  session scratch, 0.0027 GB, removed after these runs, with two backups of mine in it: StateCheck.cpp before the
+  PG-11 probe (every line in 5f5cf5d or 1f5e0d0) and Instrument.h with RECEIVE's first form. No render, no seal, no
+  binary kept.

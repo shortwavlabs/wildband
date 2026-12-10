@@ -3691,6 +3691,75 @@ static void sampleAndHold()
     for (int k = 0; k < 60; ++k) q.e.process (burst, burst, q.zero, q.l, q.r, 64, q.c);
     check (quiet == 0 && q.e.trigCount (kRadioHitsTrigOut) >= 1, "TG-02 RADIO's HITS trigger: none from a silent radio, one at least when it bursts in, as STRIKE's detector hears it (C5.2; "
            + std::to_string (q.e.trigCount (kRadioHitsTrigOut)) + ")");
+    {   // C5.2: "The static never fires one: HITS is broadcast-only". A silent station, a gap, STATIC full: the tuner's
+        // static, 2 s (full for 4 s by the static's own rule)
+        Rig z (g);
+        z.c.p[kStatic] = 1.0f;
+        z.c.gap = 1.0f;
+        float hits = 0.0f;
+        for (int k = 0; k < 1500; ++k) { z.e.process (z.zero, z.zero, z.zero, z.l, z.r, 64, z.c); hits = std::max (hits, z.e.output (kRadioActivityOut, 0)); }
+        check (z.e.trigCount (kRadioHitsTrigOut) == 0, "TG-02 the tuner's static, 2 s at STATIC 1 into a silent radio: no RADIO HITS trigger (C5.2: HITS is broadcast-only); "
+               + std::to_string (z.e.trigCount (kRadioHitsTrigOut)) + " fired, the HITS CV output's peak " + decimals (hits, 3));
+    }
+    {   // a negative value held into STRIKE, one cable (the presence term takes the raw source: never negative before A67)
+        Graph s;
+        s.connect (kRoomHitsTrigOut, kShTriggerIn);
+        s.connect (kRoomLevelOut, kShSignalIn, -1.0f);
+        s.connect (kShHoldOut, kResExciteIn);
+        Rig k (s);
+        k.c.p[kCouple] = 1.0f;
+        k.run (0.3f, 0.6f, 0.0f);
+        k.run (0.5f, 0.6f, 0.5f);
+        check (k.e.holdOf() == -0.6f && k.e.resonator().hits == 0 && k.e.strikeBackoff() == 0.0f,
+               "TG-02 -0.6 held into STRIKE on one cable: no pluck, no steady back-off (a negative source is no presence); " + std::to_string (k.e.resonator().hits) + " hits, back-off "
+               + decimals (k.e.strikeBackoff(), 4));
+    }
+}
+
+// PT-06, the sample-and-hold's form (PR-4, D21, A67; DRIFT's form comes with DRIFT): STRIKE fed by the S&H. PANIC holds
+// STRIKE's plucks: the S&H's value, kept through PANIC, rises again into STRIKE as its input recovers, and new samples
+// rise into it, and neither plucks. Not queued: the user's restart of a source (here, Controls::strikeHeld, which the
+// instrument clears for it) plucks nothing by itself; the next rise plucks
+static void strikeHeldByPanic()
+{
+    std::printf ("PT-06 STRIKE fed by the sample-and-hold, held by PANIC until a source is restarted (D21, A67)\n");
+    Graph g;
+    g.connect (kRoomHitsTrigOut, kShTriggerIn);
+    g.connect (kRoomLevelOut, kShSignalIn);
+    g.connect (kShHoldOut, kResExciteIn);
+    Engine e;
+    e.prepare (48000.0);
+    Controls c;
+    for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+    c.p[kCouple] = 1.0f;
+    c.strum = Controls::kPlayedStrum; c.stereo = Controls::kPlayedStereo; c.strikeResponse = Controls::kPlayedStrikeResponse;      // as the instrument plays
+    PatchState s;
+    s.graph = g;
+    apply (s, c);
+    float zero[64] = {}, l[64], r[64];
+    auto run = [&] (float seconds, float level, float activity)
+    {
+        c.room.level = level; c.room.activity = activity;
+        for (int b = 0; b < (int) (seconds * 48000.0f / 64.0f); ++b) e.process (zero, zero, zero, l, r, 64, c);
+    };
+    auto sample = [&] (float level) { run (0.15f, level, 0.0f); run (0.15f, level, 0.5f); };      // HITS down and up: the S&H takes `level`
+    sample (0.1f);
+    sample (0.8f);
+    const int before = e.resonator().hits;
+    e.panic();
+    c.strikeHeld = true;         // as the instrument's PANIC sets it
+    run (0.5f, 0.8f, 0.5f);      // the value kept, 0.8, back into STRIKE from 0
+    sample (0.1f);
+    sample (0.8f);               // and a new rise
+    const int held = e.resonator().hits;
+    c.strikeHeld = false;        // as the instrument clears it when the user restarts a source
+    run (0.3f, 0.8f, 0.5f);
+    const int restarted = e.resonator().hits;
+    sample (0.1f);
+    sample (0.8f);
+    check (before == 1 && held == before && restarted == held && e.resonator().hits == held + 1,
+           "PT-06 (the S&H) a rise into STRIKE plucks (" + std::to_string (before) + "); after PANIC, the value kept and a new rise pluck nothing (" + std::to_string (held - before)
+               + "); a source restarted plucks nothing by itself (" + std::to_string (restarted - held) + "), and the next rise plucks (" + std::to_string (e.resonator().hits - restarted) + ")");
 }
 
 // RT-27 (A48, section 15.2): the trigger type, and its detector, STRIKE's: a rise through 0.35 after the signal has been
@@ -5917,6 +5986,7 @@ int main (int argc, char** argv)
     triggerPorts();
     triggerInput();
     sampleAndHold();
+    strikeHeldByPanic();
     adoption();
     portsCarry();
     rd12Limit();

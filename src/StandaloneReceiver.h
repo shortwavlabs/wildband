@@ -81,6 +81,7 @@ public:
             cancelLocked();
         }
         instrument.radio.unhush (hushes);
+        instrument.receiveGrants = control.grants();      // PR-4: RECEIVE turned on releases STRIKE's PANIC hold
 
         const double now = juce::Time::getMillisecondCounterHiRes() / 1000.0;
         ReceiverControl::HostSnapshot h;

@@ -25,10 +25,13 @@ public:
     static constexpr double kReleaseGraceSeconds = 0.5;    // a release followed at once by a prepare keeps the connection
 
     // ---- authorisation: explicit user intent, runtime only
-    void setReceive (int receiver, bool on) noexcept { if (valid (receiver)) authorised[(size_t) receiver] = on; }
-    void toggleReceive (int receiver) noexcept { if (valid (receiver)) authorised[(size_t) receiver] = ! authorised[(size_t) receiver]; }
+    void setReceive (int receiver, bool on) noexcept { if (valid (receiver)) authorise (receiver, on); }
+    void toggleReceive (int receiver) noexcept { if (valid (receiver)) authorise (receiver, ! authorised[(size_t) receiver]); }
     void revokeAll() noexcept { authorised.fill (false); }                 // RECEIVE off everywhere: restore, destruction, PANIC
     bool receiving (int receiver) const noexcept { return valid (receiver) && authorised[(size_t) receiver]; }
+    /** How many times RECEIVE has been turned on: the user's button or MIDI toggle, nothing else (PR-5). The instrument
+        releases STRIKE's PANIC hold when it changes (PR-4) */
+    int grants() const noexcept { return granted; }
 
     // ---- host activity: resource management only
     struct HostSnapshot
@@ -58,7 +61,9 @@ public:
 
 private:
     static bool valid (int r) noexcept { return r >= 0 && r < kReceivers; }
+    void authorise (int r, bool on) noexcept { granted += on && ! authorised[(size_t) r]; authorised[(size_t) r] = on; }
     std::array<bool, kReceivers> authorised {};
+    int granted = 0;
     bool live = false;
 };
 

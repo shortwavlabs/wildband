@@ -304,6 +304,7 @@ struct Controls
     std::array<int, 3> spaceOn {};      // FILTER, DELAY and REVERB
     float wetA = 1.0f, wetB = 1.0f;     // how much of each DISSOLVE's grains its output carries (Q2)
     float voiceLevel = 1.0f;            // VOICE WET's LEVEL (Q6)
+    bool strikeHeld = false;      // PR-4 (D21, A67): the shell's PANIC hold on STRIKE's plucks, until the user restarts a source; its edges consumed, never queued
     int mic = 0;           // MIC's audio input (docs/p2/ROUTING.md, A18): 1 = on, while the shell hands the engine a stream; anything else, off. Never saved
     std::array<float, kNumKoruptParams> kp = koruptDefaults();
     std::array<int, kNumKoruptChoices> kc {};      // each within koruptChoiceCounts; anything else counts as 0
@@ -679,6 +680,7 @@ private:
     TriggerDetector radioHitsTrig, roomHitsTrig;      // HITS's trigger outputs (C5.2)
     TriggerInput shTrigger { 0.010f };                // the sample-and-hold's TRIGGER IN: 10 ms (C5.4)
     float shHeld = 0.0f;                              // its value (C4.2): not saved (C4.6), kept through PANIC (C4.4)
+    bool strikeHeld = false;                          // PR-4: Controls::strikeHeld, at the control rate
     void put (int output, float l, float r) noexcept
     {
 #ifdef WILDBAND_ENGINE_PROBE
@@ -1116,6 +1118,7 @@ private:
             if ((hitScan -= step) <= 0.0f && kind == 2 && depth > 0.0f && pt[kCouple] >= 0.01f) { ringsP.velocity = std::min (1.0f, pt[kCouple] * depth * hitPeak); ++ringsP.hits; }
         }
         if (! strikeHits.process (signal, step, ! (kind != 2 && pt[kCouple] < 0.01f))) return;
+        if (strikeHeld) return;      // PR-4: PANIC's hold; the edge is consumed, never queued
         if (kind == 1) ++ringsP.hits;
         if (kind == 2) { hitScan = 0.004f; hitPeak = signal; }
     }
@@ -1145,6 +1148,7 @@ private:
         // (KORUPT's three, LOCK, TRACKING and GLITCH, are its last sample's: docs/p2/ROUTING.md, A14)
         if (c.plan.valid()) next = c.plan;
         adopt();
+        strikeHeld = c.strikeHeld;
         cvNow[kRadioLevelOut - kFirstCvOut] = radioLevel(); cvNow[kRadioActivityOut - kFirstCvOut] = radioActivity();
         cvNow[kRoomLevelOut - kFirstCvOut] = clamp01 (c.room.level); cvNow[kRoomActivityOut - kFirstCvOut] = clamp01 (c.room.activity);
         cvNow[kRoomBrightnessOut - kFirstCvOut] = clamp01 (c.room.brightness);
