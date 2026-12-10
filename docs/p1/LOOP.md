@@ -532,7 +532,7 @@ The owner auditioned `auditions/p1-loop`.
   5. **From STOPPED** the splice plays from its start and the layer starts there.
   6. **The head never leaves the current splice.**
 - **Status:** OVERDUBBING (`State::overdubbing`, appended to the states). LOOP is heard during a layer; N2's silence applies to a first capture only.
-- **Saved:** the switch, as `loop.overdub` in the plug-in's state (version 3, optional) and `loopOverdub` in the standalone's settings; off unless "1". It is not a host parameter (LI-05's thirty are unchanged) and not a MIDI target. No audio is saved, and a restore gives EMPTY as before (LI-06, LP-13).
+- **Saved:** the switch, as `loop.overdub` in the plug-in's state (version 3, optional) and `loopOverdub` in the standalone's settings; off unless "1". It is not a host parameter (LI-05's thirty are unchanged) and not a MIDI target today (LD16: registered as a future MIDI-mappable control). No audio is saved, and a restore gives EMPTY as before (LI-06, LP-13).
 - **The overview** follows the frames a layer writes.
 - **The panel:** an OVERDUB switch beside CLEAR, in both shells (the development UI).
 
@@ -557,15 +557,17 @@ The window check's three LI-12 lines were written after the panel's code and wer
 - **Level:** each pass adds its input, exactly. A silent loop layered 8 times with 0.5 plays back at 4.0; 200 more passes of 12 (an audio cable's limit) at 2404.
 - **In the instrument:** a layer left running 5.5 s over a 0.1 s loop, the radio at full scale and periodic in the loop, leaves the reel's largest frame at 57. The master stays finite and under its ceiling of 0.89.
 
-### 11.5 For the owner
+### 11.5 For the owner, and the owner's answers (2026-12-09; [ROUTING.md](../p2/ROUTING.md), §16.13)
 
-| # | Question | Built as |
-|---|---|---|
-| LD12 | **What OVERDUB off does on CAPTURE.** The original, and CAPTURE as accepted in the audition, replace the whole loop: what lay beyond the new capture's end is gone. "Overwrites existing material at the recording position" can also be read as a punch-in that keeps the loop's length | **Replace**, as the original. Punch-in is not built |
-| LD13 | **A limit on accumulation.** The original has none, and none is added. A cable's read limits what leaves LOOP to ±12 (RD12) and the master has its ceiling, but the reel itself grows | **None** |
-| LD14 | **The layer's edges.** A layer starts and stops at once, as a capture does, so an input that is not silent at those instants is written with a step | **At once** |
-| LD15 | **The round trip.** A layer played to what is heard arrives late by the audio interface's output and input latency, as in the original. It is not compensated | **Not compensated** |
-| LD16 | **A MIDI target for the switch** | **None** |
+"LOOP: approve LD12–LD15 as built".
+
+| # | Question | Built as | The owner, 2026-12-09 |
+|---|---|---|---|
+| LD12 | **What OVERDUB off does on CAPTURE.** The original, and CAPTURE as accepted in the audition, replace the whole loop: what lay beyond the new capture's end is gone. "Overwrites existing material at the recording position" can also be read as a punch-in that keeps the loop's length | **Replace**, as the original. Punch-in is not built | **Approved as built.** "OVERDUB OFF followed by CAPTURE replaces the entire recording." "OVERDUB ON retains additive recording." |
+| LD13 | **A limit on accumulation.** The original has none, and none is added. A cable's read limits what leaves LOOP to ±12 (RD12) and the master has its ceiling, but the reel itself grows | **None** | **Approved as built.** "No new musical limiter, normalization or feedback coefficient." "Preserve finite-value protection, cable bounds, master protection and PANIC." |
+| LD14 | **The layer's edges.** A layer starts and stops at once, as a capture does, so an input that is not silent at those instants is written with a step | **At once** | **Approved as built,** pending the audition: "Retain current recording-edge behavior pending audition." |
+| LD15 | **The round trip.** A layer played to what is heard arrives late by the audio interface's output and input latency, as in the original. It is not compensated | **Not compensated** | **Approved as built:** "Defer latency compensation." |
+| LD16 | **A MIDI target for the switch** | **None** | "register OVERDUB as a future MIDI-mappable control." **Registered, not built:** OVERDUB has no MIDI target today |
 
 ### 11.6 Parity with the original
 

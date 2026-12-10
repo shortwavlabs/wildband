@@ -66,6 +66,17 @@ So in both, **MIX at 0.7 is 30 % dry and 70 % wet**: the dry is KORUPT MIXED in 
 
 ## 5. A clearer name, for the owner (names and labels only; the sound and the saved IDs stay)
 
+**Decided (the owner, 2026-12-09; [ROUTING.md](ROUTING.md), §16.13):** "VOICE: retain the existing DSP without modification. Independent dry and wet sources are an intentional creative feature. The preferred production UI terminology is VOICE for the section and BLEND for the crossfader. STATIC belongs in RADIO. Register these as production UI decisions, without implementing the visual redesign now."
+
+- **VOICE** stays, as the section's name.
+- **BLEND** is the crossfader's name: today's MIX knob, and the processor it moves.
+- **STATIC** goes with RADIO. Today it is among the panel's ten knobs.
+- **IN and WET may come from different sources.** That is intended: the crossfader blends any two signals.
+- **Nothing is renamed, moved or redrawn now.** The development UI keeps MIX, VOICE and STATIC where they are, and every saved ID stays.
+- **Left to the control-contract review** *(derived here)*: the production names of the sockets, of VOICE WET and of its controls.
+
+The proposal below is kept as it was written. Its N1 and N2 are answered by the above: VOICE is not renamed BLEND; BLEND is the crossfader within it.
+
 VOICE reads as "the thing that makes the sound", which it no longer is. What it does has a plain name.
 
 | | Today | Proposed |
