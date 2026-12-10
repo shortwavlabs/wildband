@@ -32,6 +32,7 @@ struct Mouse
     void click (juce::Point<float> p) { down (p); up (p); pump (520); }       // beyond the double-click time
     void dbl (juce::Point<float> p) { down (p); up (p); down (p); up (p); pump (520); }
     void stroke (juce::Point<float> a, juce::Point<float> b, int steps = 12) { down (a); for (int i = 1; i <= steps; ++i) drag (a + (b - a) * ((float) i / (float) steps)); up (b); }
+    void strokeWith (int mods, juce::Point<float> a, juce::Point<float> b, int steps = 12) { move (a); send (a, mods | juce::ModifierKeys::leftButtonModifier); for (int i = 1; i <= steps; ++i) send (a + (b - a) * ((float) i / (float) steps), mods | juce::ModifierKeys::leftButtonModifier); send (b, mods); }
 };
 static juce::String what (juce::Component* c, MainComponent& m) { if (c == &m.patch) return "patch bay"; if (c == &m.depth) return "DEPTH slider"; if (c == &m.depthRoute) return "DEPTH route label"; if (c == &m.hint) return "hint label"; if (c == &m) return "background"; for (auto* p = c; p != nullptr; p = p->getParentComponent()) if (p == &m.depth) return "DEPTH value box"; return c == nullptr ? juce::String ("nothing") : juce::String ("other: ") + c->getName(); }
 int main (int argc, char** argv)
@@ -48,7 +49,7 @@ int main (int argc, char** argv)
     auto reset = [&] { m->load (Factory::Wildband); m->patch.select (-1, -1);      /* A53: "WILDBAND", its cables as played */ m->hint.setVisible (true); pump (30); };
     auto inMain = [&] (juce::Point<float> p) { return m->getLocalPoint (&m->patch, p); };
     auto depths = [&] { juce::String s; for (int i = kFirstInput; i < kNumPorts; ++i) if (m->patch.graph.cableInto (i) >= 0) s << juce::String (ports[i].label) << "=" << juce::roundToInt (m->patch.graph.depthInto (i) * 100) << " "; return s; };
-    auto cablePoint = [&] (int to) -> juce::Point<float> { const auto a = m->patch.socket (m->patch.graph.cableInto (to)), b = m->patch.socket (to); const auto path = PatchBay::cable (a, b); for (float t = 0.2f; t < 0.9f; t += 0.02f) { const auto p = path.getPointAlongPath (path.getLength() * t); const int c = m->patch.cableAt (p); if (c >= 0 && m->patch.graph[c].to == to && m->patch.graph[c].from == m->patch.graph.cableInto (to) && m->patch.socketAt (p) < 0) return p; } return { -1, -1 }; };      // cableAt: the cable's index since 353ac46 (A55)
+    auto cablePoint = [&] (int to) -> juce::Point<float> { const auto a = m->patch.socket (m->patch.graph.cableInto (to)), b = m->patch.socket (to); const auto path = PatchBay::cable (a, b); for (float t = 0.2f; t < 0.9f; t += 0.02f) { const auto p = path.getPointAlongPath (path.getLength() * t); const auto h = m->patch.hit (p); const int c = h.cable; if (h.socket < 0 && c >= 0 && m->patch.graph[c].to == to && m->patch.graph[c].from == m->patch.graph.cableInto (to)) return p; } return { -1, -1 }; };      // by the field's whole hit test: a plug comes before a cable (A61)
     auto snap = [&] (const char* name) { if (argc > 1) { juce::FileOutputStream o { juce::File (juce::String (argv[1])).getChildFile (name) }; o.setPosition (0); o.truncate(); juce::PNGImageFormat().writeImageToStream (m->createComponentSnapshot (m->getLocalBounds(), true, 2.0f), o); } };
     std::printf ("window content %d x %d, patch bay %s\n", m->getWidth(), m->getHeight(), m->patch.getBounds().toString().toRawUTF8());
     // CONTROL: events are delivered at all - a mode button and a knob respond
@@ -125,49 +126,139 @@ int main (int argc, char** argv)
     mouse.click (inMain (cablePoint (to))); check (m->patch.selected == to && juce::roundToInt (m->depth.getValue()) == -40, "back to the first: its value is kept (" + juce::String (m->depth.getValue()) + " %)");
     mouse.click (inMain (m->patch.socket (kResDriftIn))); check (m->patch.selected == kResDriftIn, "clicking an occupied input socket selects its cable");
     mouse.click (inMain (cablePoint (kResAudioIn))); note ("selecting the audio cable: strip " + juce::String (m->depth.isVisible() ? "visible" : "hidden") + ", hint \"" + m->hint.getText() + "\"");
-    std::printf ("4b. cables from either end, in the window (docs/p2/ROUTING.md, sections 16.12 and 16.13, PG-11)\n");
+    // A cable's plug, as the hand sees it: the cable's path from 16 px along from its socket (A61: the plug is drawn from 15
+    // to 32 px), at the first point there outside every socket's hit (a socket comes first); else at 22 px
+    auto plugPoint = [&] (int from, int to, int end) -> juce::Point<float> {
+        const auto path = PatchBay::cable (m->patch.socket (from), m->patch.socket (to));
+        auto at = [&] (float d) { return path.getPointAlongPath (end == from ? d : path.getLength() - d); };
+        for (float d = 16.0f; d <= 30.0f; d += 1.0f) if (m->patch.socketAt (at (d)) < 0) return at (d);
+        return at (22.0f); };
+    // Empty space in the field: left of every socket (no cable reaches there), halfway between the rows, at any window size
+    auto spaceIn = [&] { return inMain ({ 1.0f, 0.5f * (float) m->patch.getHeight() }); };
+    // What a press at `p` (the field's coordinates) lands on, by the field's own hit test, for the notes
+    auto landed = [&] (juce::Point<float> p) { const auto h = m->patch.hit (p); return h.socket >= 0 ? juce::String ("socket ") + ports[h.socket].id : h.cable < 0 ? juce::String ("nothing")
+                                                 : (h.end >= 0 ? "plug at " + juce::String (ports[h.end].id) + " of " : juce::String ("the cable ")) + ports[m->patch.graph[h.cable].from].id + ">" + ports[m->patch.graph[h.cable].to].id; };
+    std::printf ("4b. cables from either end, in the window (docs/p2/ROUTING.md, sections 16.12 to 16.14, PG-11; A61)\n");
     {
         reset();
         auto& g = m->patch.graph;
         auto fanOut = [&] (int o) { int k = 0; for (int c = 0; c < g.size(); ++c) k += g[c].from == o; return k; };
         auto at = [&] (int port) { return inMain (m->patch.socket (port)); };
-        int in = -1, out = -1, out2 = -1;      // a free audio input, and two free outputs it takes
-        for (int i = kFirstInput; i < kNumPorts && in < 0; ++i)
+        auto plugAt = [&] (int from, int to, int end) { return inMain (plugPoint (from, to, end)); };
+        int in = -1, in2 = -1, out = -1, out2 = -1;      // two free audio inputs, and two free outputs each takes
+        for (int i = kFirstInput; i < kNumPorts && in2 < 0; ++i)
         {
             if (ports[i].type != PortType::Audio || g.cableInto (i) >= 0) continue;
+            if (in >= 0) { if (g.check (out, i) == ConnectError::None) in2 = i; continue; }
             out = out2 = -1;
             for (int o = 0; o < kFirstInput && out2 < 0; ++o) if (fanOut (o) == 0 && g.check (o, i) == ConnectError::None) (out < 0 ? out : out2) = o;
             if (out2 >= 0) in = i;
         }
-        if (in < 0) check (false, "INCONCLUSIVE: WILDBAND's patch has no free audio input with two free outputs");
+        if (in2 < 0) check (false, "INCONCLUSIVE: WILDBAND's patch has no two free audio inputs with two free outputs");
         else
         {
             const Graph before = g;
-            const auto space = inMain ({ 4.0f, 100.0f });
-            const juce::String names = juce::String (ports[out].id) + ", " + ports[out2].id + " and " + ports[in].id;
+            const auto space = spaceIn();
+            note (juce::String ("the sockets: ") + ports[out].id + ", " + ports[out2].id + ", " + ports[in].id + " and " + ports[in2].id);
             mouse.stroke (at (in), at (out)); pump (30);
-            check (g.contains (out, in) && g.size() == before.size() + 1 && m->patch.selected == in && m->patch.selectedFrom == out, "a drag from a free input to an output makes the cable, and selects it (" + names + ")");
-            const Graph made = g;
+            check (g.contains (out, in) && g.size() == before.size() + 1 && m->patch.selected == in && m->patch.selectedFrom == out, "a drag from a free input's socket to a free output makes the cable, and selects it");
+            const Graph one = g;
             mouse.stroke (at (out), at (out2)); pump (30);
-            const bool fresh = g == made;      // G2 (section 16.13): selected because it was just made, not clicked: the drag is a new cable, and an output refuses it
-            mouse.click (at (out)); pump (30);
-            const bool clicked = m->patch.selected == in && m->patch.selectedFrom == out && m->patch.gestures.armed (out, in) == out;
-            mouse.stroke (at (out), at (out2)); pump (30);
-            check (fresh && clicked && g.contains (out2, in) && ! g.contains (out, in) && g.size() == before.size() + 1 && m->patch.selectedFrom == out2,
-                   "a drag from the new cable's output to another output changes nothing until the cable is clicked (G2); clicked, that drag moves its output end there");
-            const Graph held = g;
-            mouse.down (at (in));
-            for (int i = 1; i <= 8; ++i) mouse.drag (at (in) + (space - at (in)) * ((float) i / 8.0f));
-            const bool carried = m->patch.gestures.carrying() && g == held;
+            const bool refusedNew = g == one;      // an occupied output's socket starts a new cable, and an output refuses it
+            mouse.stroke (at (out), at (in2)); pump (30);
+            check (refusedNew && g.contains (out, in) && g.contains (out, in2) && g.size() == before.size() + 2,
+                   "a drag from the occupied output's socket is a new cable: onto another output, refused and nothing moves; onto a free input, a second cable from that output, the first kept");
+            note ("the plug of the cable just made, at its output, is the " + landed (plugPoint (out, in2, out)));
+            mouse.stroke (plugAt (out, in2, out), at (out2)); pump (30);
+            check (g.contains (out2, in2) && ! g.contains (out, in2) && g.contains (out, in) && g.size() == before.size() + 2 && m->patch.selectedFrom == out2 && m->patch.selected == in2,
+                   "a drag from that cable's plug at the output (selected, and on top of the two there), with no click, moves its output end to another output; the first cable is left alone");
+            const Graph moved = g;
+            mouse.stroke (plugAt (out2, in2, in2), at (out)); pump (30);
+            check (g == moved, "its plug at the input, dropped on an output: refused, and the cable stays where it was");
+            mouse.down (plugAt (out2, in2, in2));
+            for (int i = 1; i <= 8; ++i) mouse.drag (plugAt (out2, in2, in2) + (space - plugAt (out2, in2, in2)) * ((float) i / 8.0f));
+            const bool carried = m->patch.gestures.carrying() && g == moved;
             const bool byWindow = w.getPeer()->handleKeyPress (juce::KeyPress::escapeKey, 0);
             if (! byWindow) m->patch.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey));
             mouse.up (space); pump (30);
-            check (carried && g == held, juce::String ("Escape while the cable's input end is carried: the patch is not changed during the drag, and the release in empty space removes nothing (the key ")
+            check (carried && g == moved, juce::String ("Escape while the cable is carried by its plug at the input: the patch is not changed during the drag, and the release in empty space removes nothing (the key ")
                                              + (byWindow ? "through the window)" : "given to the field directly: the window did not have the keyboard)"));
-            mouse.stroke (at (out2), space); pump (30);
-            check (g == before && m->patch.selected < 0, "a drag of its output end into empty space pulls the cable out (it stays the one clicked through its move): the patch is WILDBAND's again, cable for cable");
+            mouse.strokeWith (juce::ModifierKeys::shiftModifier, plugAt (out2, in2, in2), at (out)); pump (30);
+            check (g.contains (out, in2) && g.contains (out2, in2) && g.cablesInto (in2) == 2 && g.size() == moved.size() + 1,
+                   "Shift-drag from that plug: a new cable into the same input from another output (summed), the first kept");
+            mouse.stroke (plugAt (out2, in2, out2), space); pump (30);
+            mouse.stroke (plugAt (out, in2, in2), space); pump (30);
+            mouse.stroke (plugAt (out, in, out), space); pump (30);
+            check (g == before && m->patch.selected < 0, "each dragged by a plug into empty space is pulled out, and only it: the patch is WILDBAND's again, cable for cable");
         }
     }
+    std::printf ("4c. every cable of WILDBAND from each end, nothing selected, at three window sizes (A61: the owner's report after p2-routing-5)\n");
+    for (auto size : { juce::Point<int> (860, kMinHeight), juce::Point<int> (980, kDefaultHeight), juce::Point<int> (1600, 1200) })      // the smallest, the first and the largest the window takes
+    {
+        w.setContentComponentSize (size.x, size.y); pump (100);
+        auto& pb = m->patch;
+        const auto space = spaceIn();
+        reset();
+        const Graph wild = pb.graph;
+        note (juce::String (size.x) + " x " + juce::String (size.y) + ": patch bay " + juce::String (pb.getWidth()) + " x " + juce::String (pb.getHeight()) + ", " + juce::String (wild.size()) + " cables");
+        for (const bool atInput : { true, false })
+        {
+            int shortest = 99, total = 0; juce::String which;
+            for (int c = 0; c < wild.size(); ++c)
+            {
+                const auto path = PatchBay::cable (pb.socket (wild[c].from), pb.socket (wild[c].to));
+                const int end = atInput ? wild[c].to : wild[c].from;
+                int n = 0;
+                for (float d = 15.0f; d <= 32.0f; d += 1.0f) { const auto h = pb.hit (path.getPointAlongPath (atInput ? path.getLength() - d : d)); n += h.cable == c && h.end == end; }
+                total += n;
+                if (n < shortest) { shortest = n; which = juce::String (ports[wild[c].from].id) + ">" + ports[wild[c].to].id; }
+            }
+            note (juce::String ("of the 18 px of each plug drawn at ") + (atInput ? "inputs" : "outputs") + ", a press finds that plug on " + juce::String (total / wild.size()) + " px on average; the fewest, " + juce::String (shortest) + " px (" + which + ")");
+        }
+        const char* names[4] = { "the input's socket", "the plug at its input", "the output's socket", "the plug at its output" };
+        for (int k = 0; k < 4; ++k)
+        {
+            int good = 0;
+            juce::String bad;
+            for (int c = 0; c < wild.size(); ++c)
+            {
+                const auto cab = wild[c];
+                const int port = k < 2 ? cab.to : cab.from;
+                const auto press = k == 0 ? pb.socket (cab.to) : k == 1 ? plugPoint (cab.from, cab.to, cab.to) : k == 2 ? pb.socket (cab.from) : plugPoint (cab.from, cab.to, cab.from);
+                int shared = 0;
+                for (int d = 0; d < wild.size(); ++d) shared += wild[d].from == port || wild[d].to == port;
+                reset();
+                const auto on = landed (press);
+                mouse.stroke (inMain (press), space); pump (20);
+                int gone = -1, missing = 0;
+                for (int d = 0; d < wild.size(); ++d) if (! pb.graph.contains (wild[d].from, wild[d].to)) { gone = d; ++missing; }
+                const bool ok = k == 2 ? pb.graph == wild                                                                     // an output's socket: a new cable, dropped in space
+                                       : missing == 1 && pb.graph.size() == wild.size() - 1 && (wild[gone].from == port || wild[gone].to == port) && (shared > 1 || gone == c);
+                good += ok;
+                if (! ok && bad.length() < 600) bad << " " << ports[cab.from].id << ">" << ports[cab.to].id << " [on " << on << "]" << (missing == 0 ? " (nothing)" : missing == 1 ? juce::String (" (pulled ") + ports[wild[gone].from].id + ">" + ports[wild[gone].to].id + ")" : " (other)");
+            }
+            check (good == wild.size(), juce::String ("   ") + names[k] + " dragged into empty space: " + (k == 2 ? "a new cable, nothing changes" : "pulls out one cable there, the one pressed when it is alone there")
+                                        + " (" + juce::String (good) + " of " + juce::String (wild.size()) + ")" + bad);
+        }
+        int fan = -1;      // an output with several cables: which one its plug carries
+        for (int o = 0; o < kFirstInput && fan < 0; ++o) { int k = 0; for (int d = 0; d < wild.size(); ++d) k += wild[d].from == o; if (k > 1) fan = o; }
+        if (fan >= 0)
+        {
+            int first = -1, top = -1;
+            for (int d = 0; d < wild.size(); ++d) if (wild[d].from == fan) { if (first < 0) first = d; top = d; }
+            reset();
+            mouse.stroke (inMain (plugPoint (wild[top].from, wild[top].to, fan)), space); pump (20);
+            const bool topGone = ! pb.graph.contains (wild[top].from, wild[top].to) && pb.graph.size() == wild.size() - 1;
+            reset();
+            pb.select (wild[first].from, wild[first].to); pump (20);      // as a click on that cable selects it
+            mouse.stroke (inMain (plugPoint (wild[top].from, wild[top].to, fan)), space); pump (20);
+            const bool selectedGone = ! pb.graph.contains (wild[first].from, wild[first].to) && pb.graph.size() == wild.size() - 1;
+            check (topGone && selectedGone, juce::String ("   ") + ports[fan].id + "'s plugs, where they overlap: nothing selected, the drag carries the cable on top (to " + ports[wild[top].to].id + "); with another of them selected (to "
+                                           + ports[wild[first].to].id + "), that one");
+        }
+    }
+    w.setContentComponentSize (980, kDefaultHeight); pump (100);
+    reset();
     std::printf ("5. at other window sizes\n");
     for (auto size : { juce::Point<int> (860, kMinHeight), juce::Point<int> (980, kDefaultHeight), juce::Point<int> (1600, 1000) })
     {

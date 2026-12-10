@@ -1410,17 +1410,18 @@ int main()
             {
                 pressIt (command);
                 const PatchState before = o.played();
-                dragOn (o.field, o.field.socket (kLocalAudioOut), o.field.socket (kMixerIn2));      // after NEW LOCAL OUT has cables: a plain drag from it is a new cable all the same (G2, A60; as before A59)
+                dragOn (o.field, o.field.socket (kLocalAudioOut), o.field.socket (kMixerIn2));      // after NEW LOCAL OUT has cables: a plain drag from its socket is a new cable all the same (A61, as G2)
                 o.settle();
                 note (o, juce::String ("LOCAL OUT > MIXER IN 2 after ") + name);
                 if (command == nullptr || ! isExplicitAs (o, plus (before, kLocalAudioOut, kMixerIn2)))
                     fixed << " " << name << (command == nullptr ? " (no button)" : " (" + describeCables (o.played().graph) + ")") << ";";
             }
-            check (fixed.isEmpty(), "UI-11e each stays editable: after each command, a cable dragged from LOCAL OUT to MIXER IN 2 is added, and nothing else changes (G2, A60: the gesture as before A59)" + (fixed.isEmpty() ? juce::String() : " (not after:" + fixed + ")"));
-            {   // PG-11 in the plug-in's editor (section 16.13, A60): G2 for an output that has cables, through the field's own selection
+            check (fixed.isEmpty(), "UI-11e each stays editable: after each command, a cable dragged from LOCAL OUT's socket to MIXER IN 2 is added, and nothing else changes (A61, as G2)" + (fixed.isEmpty() ? juce::String() : " (not after:" + fixed + ")"));
+            {   // PG-11 in the plug-in's editor (section 16.14, A61): an output's socket starts cables; a plug carries its cable, with no click first
                 pressIt (fresh);
                 const PatchState before = o.played();
                 const auto space = juce::Point<float> (4.0f, 100.0f);
+                auto plugPoint = [&] (int from, int to, int end) { const auto path = ui::PatchBay::cable (o.field.socket (from), o.field.socket (to)); return path.getPointAlongPath (end == from ? 22.0f : path.getLength() - 22.0f); };
                 dragOn (o.field, o.field.socket (kLocalAudioOut), o.field.socket (kMixerIn2));
                 o.settle();
                 const bool second = isExplicitAs (o, plus (before, kLocalAudioOut, kMixerIn2)) && o.field.selected == kMixerIn2 && o.field.selectedFrom == kLocalAudioOut;      // made, and selected for DEPTH
@@ -1431,12 +1432,19 @@ int main()
                 dragOn (o.field, o.field.socket (kLocalAudioOut), space);
                 o.settle();
                 const bool kept = sameState (o.played(), fanned);                                // a new cable dropped in space: nothing is pulled out
-                dragOn (o.field, o.field.socket (kMixerIn3), o.field.socket (kMixerIn3));        // a click on the socket: its cable is the one clicked
+                dragOn (o.field, o.field.socket (kMixerIn3), o.field.socket (kMixerIn3));        // a click on MIXER IN 3's socket selects its cable
                 dragOn (o.field, o.field.socket (kLocalAudioOut), space);
                 o.settle();
+                const bool stillKept = sameState (o.played(), fanned);                           // and the output's socket still starts a new cable (G2's click withdrawn)
+                dragOn (o.field, plugPoint (kLocalAudioOut, kMixerIn3, kLocalAudioOut), space);      // MIXER IN 3's cable, by its plug at LOCAL OUT (selected, and on top of the four there)
+                o.settle();
+                const bool pulledOut = ! o.played().graph.contains (kLocalAudioOut, kMixerIn3) && o.played().graph.size() == fanned.graph.size() - 1;
+                dragOn (o.field, plugPoint (kLocalAudioOut, kMixerIn2, kMixerIn2), o.field.socket (kMixerIn4));      // MIXER IN 2's cable, by its plug at the input
+                o.settle();
+                const bool movedIn = o.played().graph.contains (kLocalAudioOut, kMixerIn4) && ! o.played().graph.contains (kLocalAudioOut, kMixerIn2);
                 const PatchState pulled = o.played();
-                check (fresh != nullptr && second && third && kept && ! pulled.graph.contains (kLocalAudioOut, kMixerIn3) && pulled.graph.contains (kLocalAudioOut, kMixerIn2) && pulled.graph.size() == before.graph.size() + 1,
-                       "PG-11 the plug-in's editor, after NEW: two plain drags from LOCAL OUT, which has cables, add two cables (the first is selected, not clicked, and is not carried); the same drag into space removes nothing; once a cable is clicked, a drag from LOCAL OUT into space pulls that one out");
+                check (fresh != nullptr && second && third && kept && stillKept && pulledOut && movedIn && ! pulled.graph.contains (kLocalAudioOut, kMixerIn3) && pulled.graph.contains (kLocalAudioOut, kMixerIn4) && pulled.graph.size() == before.graph.size() + 1,
+                       "PG-11 the plug-in's editor, after NEW: two drags from LOCAL OUT's socket, which has cables, add two cables; the same drag into space removes nothing, a click on a cable first or not; a drag from the plug at LOCAL OUT of MIXER IN 3's cable (selected, and on top) into space pulls it out, and one from MIXER IN 2's cable's plug at its input moves it to MIXER IN 4 (A61)");
             }
         }
         {

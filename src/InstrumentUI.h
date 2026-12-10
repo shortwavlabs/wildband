@@ -716,10 +716,10 @@ private:
 
 /** The patch field (Stage 2, step 2c; docs/p2/ROUTING.md, section 16.6, A53): outputs along the top, inputs along the
     bottom, and between them exactly the cables of the patch the engine plays. No normals. The gestures are PatchGestures'
-    (src/PatchEdit.h, sections 16.12 and 16.13): a cable is made from either end; an input's cable is moved or pulled out
-    by a drag from the input; a drag from an output is always a new cable (G2), unless its cable was clicked first, which
-    is then moved or pulled out by that end (a white dot marks that output). Shift adds a cable beside those at a socket
-    (an audio input sums four, RD7), a double-click removes a cable and Escape cancels a drag.
+    (src/PatchEdit.h, sections 16.12 to 16.14): a cable is made from either end; a drag from an output's socket is always
+    a new cable; a cable is moved or pulled out by a drag from its plug at either end (the solid sleeve just outside the
+    socket, A61), or from its input's socket. Shift adds a cable beside those at a socket (an audio input sums four, RD7),
+    a double-click removes a cable and Escape cancels a drag.
     A cable is keyed by both its ends. The patch is not changed during a drag: a gesture is at most one edit, through
     Graph, and the shell makes it to the patch played (editPatch).
     P2's sockets in one row each, labels on two lines: a prototype until the patch field is enlarged (docs/p2/ROUTING.md, section 10) */
@@ -762,7 +762,7 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
     }
     int socketAt (juce::Point<float> p) const
     {
-        const float reach = std::min (22.0f, 0.5f * (float) getWidth() / (float) kNumInputs);
+        const float reach = std::min (0.5f * kRing + 4.0f, 0.5f * (float) getWidth() / (float) kNumInputs);      // the ring and its glow, at most: beyond it is the plug (A61; 22 px before)
         for (int i = 0; i < kNumPorts; ++i) if (socket (i).getDistanceFrom (p) < reach) return i;
         return -1;
     }
@@ -775,12 +775,54 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
         return juce::Rectangle<float> (46.0f, 16.0f).withCentre (path.getPointAlongPath (path.getLength() * 0.55f));
     }
     int indexOf (int from, int to) const noexcept { for (int i = 0; i < graph.size(); ++i) if (graph[i].from == from && graph[i].to == to) return i; return -1; }
-    /** The cable under `p` (its index in the graph), or -1: the one drawn on top. A badge (a control cable's: one to an
-        input) belongs to its own cable, whatever crosses under it. */
-    int cableAt (juce::Point<float> p) const
+    /** The cable whose badge is under `p` (a control cable's: one to an input), or -1 */
+    int badgeAt (juce::Point<float> p) const
     {
         if (selected >= 0 && badge (selected).contains (p)) return indexOf (selectedFrom, selected);
         for (int i = graph.size(); --i >= 0;) if (badge (graph[i].to).contains (p)) return i;
+        return -1;
+    }
+    static constexpr float kPlug = 32.0f;      // a plug: a cable's first or last 32 px of path (at most half of it), A61
+    /** The plug of the cable `from` -> `to` at its end `end` (a port), from `start` px along the cable to the plug's end */
+    juce::Path plugOf (int from, int to, int end, float start = 0.0f) const
+    {
+        const auto path = cable (socket (from), socket (to));
+        const float len = path.getLength(), reach = std::min (kPlug, 0.5f * len);
+        juce::Path p;
+        for (int k = 0; k <= 8; ++k)
+        {
+            const float d = start + (reach - start) * (float) k / 8.0f;
+            const auto q = path.getPointAlongPath (end == from ? d : len - d);
+            if (k == 0) p.startNewSubPath (q); else p.lineTo (q);
+        }
+        return p;
+    }
+    /** The plug under `p`, as a hit: the plug that runs nearest the pointer (within 10 px). Where plugs at its socket
+        overlap it (within 2 px: narrower than a plug drawn), the selected cable's, else the one drawn on top. */
+    PatchHit plugAt (juce::Point<float> p) const
+    {
+        float dist[Graph::kMaxConnections][2], best = 10.0f;
+        int port = -1;
+        for (int i = 0; i < graph.size(); ++i)
+            for (int k = 0; k < 2; ++k)
+            {
+                const int end = k == 0 ? graph[i].to : graph[i].from;
+                juce::Point<float> nearest;
+                plugOf (graph[i].from, graph[i].to, end).getNearestPoint (p, nearest);
+                if ((dist[i][k] = nearest.getDistanceFrom (p)) < best) { best = dist[i][k]; port = end; }
+            }
+        PatchHit h;
+        for (int i = graph.size(); --i >= 0;)
+            for (int k = 0; k < 2; ++k)
+                if ((k == 0 ? graph[i].to : graph[i].from) == port && dist[i][k] <= best + 2.0f && (h.cable < 0 || (graph[i].from == selectedFrom && graph[i].to == selected)))
+                    h = { -1, i, port };
+        return h;
+    }
+    /** The cable under `p` (its index in the graph), or -1: the one drawn on top. A badge belongs to its own cable,
+        whatever crosses under it. */
+    int cableAt (juce::Point<float> p) const
+    {
+        if (const int b = badgeAt (p); b >= 0) return b;
         for (int i = graph.size(); --i >= 0;)
         {
             juce::Point<float> nearest;
@@ -866,6 +908,9 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
             }
             g.setColour (moduleColour (ports[c.from].module).withAlpha (faint * (0.3f + 0.25f * amount + 0.45f * v)));
             g.fillPath (drawn);
+            g.setColour (moduleColour (ports[c.from].module).withAlpha (faint * 0.95f));      // its plugs, solid, just outside its sockets (A61)
+            for (const int end : { (int) c.from, (int) c.to })
+                g.strokePath (plugOf (c.from, c.to, end, 0.5f * kRing + 4.0f), juce::PathStrokeType ((audio ? 5.0f : 3.5f) + 3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::butt));
             if (const auto box = badge (c.to); ! box.isEmpty())                  // signed amount
             {
                 const auto text = (c.depth > 0.0f ? "+" : "") + juce::String (juce::roundToInt (c.depth * 100.0f)) + " %";
@@ -883,11 +928,6 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
             g.drawText (juce::String (instrument->dropped.load()) + " cables of the older patch not kept (a loop, or a full input)",
                         juce::Rectangle<float> ((float) getWidth() - 20.0f, 12.0f).withPosition (10.0f, 70.0f), juce::Justification::left, true);
         }
-        if (const int o = gestures.armed (selectedFrom, selected); o >= 0 && ! gestures.carrying())      // G2: the clicked cable's output end can be carried
-        {
-            g.setColour (juce::Colours::white);
-            g.fillEllipse (juce::Rectangle<float> (8.0f, 8.0f).withCentre (socket (o)));
-        }
         if (const int a = gestures.anchor(); a >= 0)      // the cable carried, from the end that stays to the pointer
         {
             g.setColour (juce::Colours::white.withAlpha (0.8f));
@@ -899,7 +939,13 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
 
     // The gestures are PatchGestures' (src/PatchEdit.h): here, only what is under the pointer and what its outcome
     // does to the selection, the status line and the shell. Nothing reaches the shell unless the graph changed.
-    PatchHit hit (juce::Point<float> p) const { const int s = socketAt (p); return { s, s < 0 ? cableAt (p) : -1 }; }
+    PatchHit hit (juce::Point<float> p) const      // a socket, a badge, a plug, a cable: in that order (A61)
+    {
+        if (const int s = socketAt (p); s >= 0) return { s };
+        if (const int b = badgeAt (p); b >= 0) return { -1, b };
+        if (const auto h = plugAt (p); h.cable >= 0) return h;
+        return { -1, cableAt (p) };
+    }
     void mouseDown (const juce::MouseEvent& e) override
     {
         dragAt = e.position;

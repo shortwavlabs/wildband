@@ -330,8 +330,8 @@ int main (int argc, char** argv)
         snap (*e, "2-learnt.png");
     }
     {
-        // RADIO HITS has a cable (to STRIKE). G2 (the owner, 2026-12-09; section 16.13, A60): a plain drag from it is a new
-        // cable, as before A59. Between A59 and A60 this drag carried STRIKE's cable and the new one needed Shift.
+        // RADIO HITS has a cable (to STRIKE). A plain drag from its socket is a new cable (G2, A60; kept by A61, section 16.14).
+        // Between A59 and A60 this drag carried STRIKE's cable and the new one needed Shift.
         const auto from = e->patch.socket (kRadioActivityOut), to = e->patch.socket (kResShapeIn);
         mouse.stroke (mouse.at (e->patch, from), mouse.at (e->patch, to), 16);
         const bool patched = played (p).cableInto (kResShapeIn) == kRadioActivityOut && played (p).cableInto (kResExciteIn) == kRadioActivityOut && patchText (played (p)) == patchText (e->patch.graph);
@@ -339,7 +339,7 @@ int main (int argc, char** argv)
         const auto track = e->depth.getBounds().toFloat();
         mouse.stroke (mouse.at (*e, track.getCentre()), mouse.at (*e, { track.getX() + track.getWidth() * 0.25f, track.getCentreY() }), 10);
         const float d = played (p).depthInto (kResShapeIn);
-        check (patched && strip && d < -0.2f && juce::exactlyEqual (d, e->patch.graph.depthInto (kResShapeIn)), "a cable dragged from RADIO HITS, which has a cable to STRIKE, to SHAPE is a second cable and the processor's patch, STRIKE's left alone (G2, A60: one plain drag, as before A59); its DEPTH, dragged, is too (" + juce::String (juce::roundToInt (d * 100.0f)) + " %)");
+        check (patched && strip && d < -0.2f && juce::exactlyEqual (d, e->patch.graph.depthInto (kResShapeIn)), "a cable dragged from RADIO HITS, which has a cable to STRIKE, to SHAPE is a second cable and the processor's patch, STRIKE's left alone (one plain drag from the socket: G2, A60, kept by A61); its DEPTH, dragged, is too (" + juce::String (juce::roundToInt (d * 100.0f)) + " %)");
         snap (*e, "3-cable-and-depth.png");
     }
     {
