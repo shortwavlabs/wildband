@@ -8,7 +8,7 @@ Existing and future modules alike. An entry is complete when it states: a **stab
 
 ## Ports (`src/Patch.h`)
 
-IDs are what saved patches store: never renamed. Types: audio, CV. CV is unipolar, 0 to 1, bounded and smoothed by its source. An input takes one cable; outputs fan out. **No gate/trigger type yet.** Since #43 the plug-ins have the patch bay too (MIC's sockets neutral there; [PLUGIN-UI.md](p1/PLUGIN-UI.md)).
+IDs are what saved patches store: never renamed. Types: audio, CV. CV is unipolar, 0 to 1, bounded and smoothed by its source. An input takes one cable; outputs fan out. **A trigger type exists in the code (`PortType::Trigger`, A48), and no port uses it yet** (corrected 2026-12-09; this line said there was none). Since #43 the plug-ins have the patch bay too (MIC's sockets neutral there; [PLUGIN-UI.md](p1/PLUGIN-UI.md)).
 
 | ID | Label | Direction, type | Meaning | Default cable |
 |---|---|---|---|---|
@@ -125,10 +125,19 @@ Open: bipolar outputs need the CV type to carry sign (today's is unipolar, 0 to 
 | Port | Direction, type | Meaning |
 |---|---|---|
 | SIGNAL IN | in, CV *(type open)* | What is sampled: any CV output, DRIFT's A, B and C among them |
-| TRIGGER IN | in, trigger *(type open)* | When it samples. It must accept HITS (`radio.activity_out`, `room.activity_out`), which are CV outputs today |
+| TRIGGER IN | in, trigger (the trigger type, 2026-12-09) | When it samples. It must accept HITS (`radio.activity_out`, `room.activity_out`), which are CV outputs today |
 | HOLD OUT | out, CV | The value held since the last trigger |
 
 Open: the patch field has no trigger type (`space.clear_in` and `drift_X.reseed_in` wait for it too), so a HITS cable into TRIGGER IN needs either that type or a detection on the input, as STRIKE's (a rise through 0.35 after falling below 0.2, at least 80 ms apart); which, and the S&H's IDs, are registered with its tests ([ARCHITECTURE-AUDIT.md](p2/ARCHITECTURE-AUDIT.md)). Whether SIGNAL IN also takes audio is open.
+
+## Planned: NEXT and PREV trigger inputs on RADIO A and RADIO B (owner, 2026-12-09; not implemented, IDs *proposed*)
+
+| Port | Direction, type | Meaning |
+|---|---|---|
+| `radio.next_in`, `radio.prev_in` | in, trigger | RADIO A: the next or previous station of its loaded list, wrapping, by the manual control's mechanism |
+| `radio_b.next_in`, `radio_b.prev_in` | in, trigger | RADIO B: the same, for its own list and state |
+
+Never RECEIVE, and no authority to connect. Requirements, open questions and tests TG-01 to TG-12: [MODULATION-AND-PATCH-FIELD.md](MODULATION-AND-PATCH-FIELD.md). The sample-and-hold's TRIGGER IN is a trigger input ("trigger-driven sample-and-hold modulation", owner, 2026-12-09); how HITS, a CV output, reaches it is open there.
 
 ## Planned: GLUE (owner-approved, 2026-12-03; built with the mixer; *proposed IDs*, final when built)
 
