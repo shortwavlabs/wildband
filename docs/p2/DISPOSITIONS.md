@@ -611,3 +611,23 @@ Later: on Escape, "i guess i don't understand what `escape` does"; on DEPTH, "th
 
 - **Still red, none re-baselined:** RT-01's row 10 (G6, 1), RP-05 at 88.2 kHz (G1, 1) and LI-01's PANIC and tail lines (G4, 15), the same 17 lines with A61's text.
 - **Not done:** no candidate sealed, no install, no merge, no release, and no held-out run; A47's item 15 is deferred, and RT-13 is not run; VOICE blending is not auditioned; Escape and DEPTH are not verified in Logic or Live; no real keyboard has pressed Shift or Escape in these builds except the owner's.
+
+## 11. The seventh candidate, `p2-routing-7` (2026-12-10, A64)
+
+The owner: "Approved: seal p2-routing-7 for the next patching audition." No DSP change, UI redesign, installation or merge. Patching remains the gate: DRIFT, sample-and-hold, trigger routing and the second receiver wait for the owner's acceptance of the patching experience.
+
+| Asked | Done |
+|---|---|
+| The corrected Shift and Escape | Sealed from `b399584`, whose sources are A63's (`e619d9d`) |
+| Where DEPTH appears and how to reach it | The checklist's gestures, G7 and G15 ([ROUTING-AUDITION.md](ROUTING-AUDITION.md)) |
+| The DEPTH discoverability concern, for the production UI review | [ROADMAP](../ROADMAP.md), beside the owner's DEPTH requirements |
+| Every accepted interaction kept in the checklist | G1 to G12 kept; G3, G7 and G12 reworded; G13 to G15 added (Escape, Shift on a plug, DEPTH) |
+| The candidate's own regression and window checks | All passed except the hosted VST3 editor's (3, then 2 checks failed, at different places; unresolved); the suite's 17 failures are A63's ([A64-seal.txt](evidence/A64-seal.txt)) |
+| Existing candidates preserved; storage governance | Their files unchanged; `p2-routing-6` verified before and after; the seal +0.132 GB, the project 3.14 GB of 10 GB |
+
+### Readiness at A64
+
+- **Still red, none re-baselined:** the same 17 lines as at A63.
+- **Unresolved:** the hosted VST3 editor's check fails intermittently on these sources (2 of 6 runs), at different checks; the AudioUnit's never did.
+- **Not done:** no install, no merge, no release, no held-out run; RT-13 not run; Escape, Shift and DEPTH not verified in Logic or Live; no real keyboard except the owner's.
+- **Next:** the owner's audition of `p2-routing-7`.

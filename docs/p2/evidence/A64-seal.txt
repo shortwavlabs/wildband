@@ -1,0 +1,80 @@
+A64: the seventh candidate, p2-routing-7 (docs/p2/ROUTING.md, section 16.17)
+============================================================================
+2026-12-10, times UTC. The owner approved the seal: "Approved: seal p2-routing-7 for the next patching audition."
+Every build and check below ran under the storage guard; the seal also under the coordination guard (--disruptive).
+The screen was probed unlocked before the seal and before the window checks; the agent held the screen during the
+window checks (computer-use, full-screen control the owner approved). No screenshots kept.
+
+1. The candidate: auditions/p2-routing-7
+----------------------------------------
+  Sealed 17:25:46 to 17:28:06 from b3995849c93256dfb5a8ab5dfa477c9053fc0561 by tools/make_candidate.sh (a clean rebuild
+  in build/; CMAKE_BUILD_PARALLEL_LEVEL=8 in the environment, the script unchanged); exit 0. 139 files.
+  shasum -a 256 -c --quiet SHA256SUMS inside the folder: exit 0.
+  b399584's sources are e619d9d's: git diff e619d9d b399584 -- src tests tools CMakeLists.txt cmake prints nothing.
+  The commits between are documents only (0c1d3c8, b399584).
+  build/identity/BUILD.txt afterwards: commit b3995849c93256dfb5a8ab5dfa477c9053fc0561, Release, AppleClang
+  21.0.0.21000401, macOS 12.0, arm64; JUCE d60b7a7, Rings f4cfa76.
+  Among its output: one compiler warning, src/Engine.h:1345 (-Wfloat-equal, as before; the file is unchanged); codesign
+  printed, for the VST3, "code has no resources but signature indicates they must be present", then replaced the
+  signature; the script's codesign --verify --deep of each bundle passed afterwards (it stops at the first failure).
+    WILDBAND.app            8422d2fc70c55ea59f47a019bfcd383629b412dfa12ec31e8284cffc302351f0
+    WILDBAND.component      7818c8ed762f424a0f8902a3ac27c693e4e0d5da4e4c8da3b9251ebd8e09d548
+    WILDBAND.vst3           f2d91d791e23edac3cf3710dfbf03aeb0fffc7577d5591d87c2a46811afea202
+    (each bundle's Contents/MacOS/WILDBAND, as in the folder's SHA256SUMS)
+  The other candidates: a listing of every other file under auditions/ (name, size, modification time; 2171 files) is
+  identical before and after the seal. p2-routing-6's SHA256SUMS: exit 0 before and after.
+
+2. The window and script checks, from inside the folder, on its own build
+-------------------------------------------------------------------------
+  sh tools/run_editor_check.sh build                      17:28:40-17:29:25   31 checks, 0 failed, exit 0
+  build/.../wildband_depth_check                          17:29:25-17:31:38   77 checks, 0 failed, exit 0
+  build/.../wildband_settings_check
+    tests/fixtures/pre-rings-state/standalone.settings    17:31:38-17:32:07  126 checks, 0 failed, exit 0
+  build/.../wildband_plugin_check editor=1 expect=980x1126
+    vst3= and au= the folder's own bundles                17:32:07-17:32:53   28 checks, 3 failed, exit 3 (below)
+  sh tools/run_panic_check.sh build                       17:32:53-17:37:50  217 checks, 0 failed, exit 0
+  sh tools/run_plugin_lifecycle_check.sh --built build    17:37:50-17:41:50   41 and 52 checks, 0 failed, exit 0
+  sh tools/run_tuner_check.sh build                       17:41:50-17:43:24   28 checks, 0 failed, exit 0
+  Each printed allocated +0.000 GB, apparent +0.000 GB. Afterwards SHA256SUMS: exit 0; 140 files with SHA256SUMS
+  itself, none added.
+
+  The hosted editor (PluginCheck), its failures:
+  - Run 1 (above): VST3 only. "VST3 hosted editor, control: a drag by AppKit events from LOCAL OUT onto MIXER IN 4
+    makes that cable, before and after the Escape drag, and the state restores" failed, and so the two Escape checks
+    after it report "(not established)". Which of the control's parts failed (the first drag, the third, or a state
+    reset) the check does not print. The AudioUnit: every check passed.
+  - Run 2, 17:43:51-17:44:36, the same command: 28 checks, 2 failed, exit 2. VST3 only: its two Shift checks
+    (RESONATOR OUT then LOCAL OUT with Shift onto MIXER IN 4; Shift pressed during a drag from MIXER IN 4's socket).
+    The control and both Escape checks passed. The AudioUnit: every check passed.
+  - Runs 3 and 4, 17:45:31-17:46:16 and 17:46:16-17:47:02, with vst3= only: every VST3 check passed in both.
+    An error of mine: without au=, the check hosts the AudioUnit installed for this user, an older build (its editor
+    980 x 672), not the candidate's. Its 12 failures in each run are that build's and are not evidence about the
+    candidate. The installed bundles were loaded, not changed: dated 2026-11-27, nothing inside them newer than 17:00.
+  - On A63's final build, from the same sources, this check passed 28 of 28 twice (A63-patch.txt 2c).
+  So on these sources the hosted VST3 editor's gestures failed in 2 of 6 runs, each time at different checks, and the
+  AudioUnit's in none of 4. The cause is not established: whether it is the check's timing or the VST3 editor's
+  handling of the events. No check was changed and nothing was re-baselined. A real hand in a VST3 host is the
+  owner's checklist (Live).
+
+3. The complete suite, on the candidate's bytes
+-----------------------------------------------
+  Its nine test programs in build/ (wildband_tests, the rings, room section, korupt, korupt integration, loop, loop
+  integration and routing tests, and the state check) are byte for byte the candidate's (sha256 compared, 9 of 9).
+  ctest --test-dir build -j6 -V, 17:47:35 to 17:53:30 (354.10 sec); exit 8, as it is with tests failed.
+  14 of 17 passed. The three that fail, and their totals, are A63's (A63-ctest.txt): wildband_rings_tests 568 checks,
+  1 failed (88.2 kHz, -58.9, -66.9, -66.9 dB, the same figures); wildband_loop_integration_tests 65, 15 failed (LI-01,
+  unmeasured, A58); wildband_routing_tests 481, 1 failed (RT-01 row 10). Every other suite's totals are A63's, the
+  gestures' tests 41 checks, 0 failed among them. The 17 FAIL lines are A63's 17 (compared line by line, decimals
+  aside). None new; nothing re-baselined.
+
+4. Not run
+----------
+  auval and the hosted PANIC check (nothing is installed); Logic and Live; RT-13 and A47's held-out qualification;
+  a real keyboard's Shift or Escape (the owner's). No render was made.
+
+5. Storage, measured by the storage guard's preflight
+-----------------------------------------------------
+  Before the seal: the project 3.00 GB allocated (2.94 GB apparent) of its 10 GB budget.
+  The seal: allocated +0.132 GB, apparent +0.114 GB (the candidate's folder). Every check above printed
+  allocated +0.000 GB, and the suite +0.001 GB. After everything: 3.14 GB allocated (3.06 GB apparent).
+  build/ was reused; no build tree was added.
