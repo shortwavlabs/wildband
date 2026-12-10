@@ -28,8 +28,10 @@ No audio was written (the owner's rule of 2026-12-08): every figure below is a d
 -------------------------------
   build/wildband_routing_tests --print-digests        exit 0
   Built from the working tree committed as 2e42950 (sha256 77228d29d5f6e269e4790fb0513327563b270ce535dd1fd8ef41b00071761c3a).
-  The same 36 digests: the two printed tables are identical (diff). Since 12a10f6, src/ changed in InstrumentUI.h, Loop.h,
-  Main.cpp, PatchEdit.h and Plugin.cpp (OVERDUB, the gestures, the hint); RT-01's renders did not.
+  The same 36 digests: the two printed tables are identical (diff). Since 12a10f6, src/ changed in Engine.h, Instrument.h,
+  InstrumentUI.h, Loop.h, Main.cpp, PatchEdit.h and Plugin.cpp (OVERDUB, the gestures, the hint); RT-01's renders did not.
+  (Corrected after b7da631, which named five of the seven files and left out Engine.h and Instrument.h: OVERDUB's setting
+  and LOOP's CAPTURE are there, 208469d.)
 
 3. Rows 5 and 6
 ---------------
