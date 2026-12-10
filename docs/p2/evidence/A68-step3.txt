@@ -74,7 +74,8 @@ reviewed. Proceed with step 3 following these dispositions." The contracts: MODU
     Red: written before the ports existed; the build failed (no such ports). After the change, 23 checks green.
     DQ-12's modulated case was added after: with the reset's preservation removed it failed (6000 intervals
     differ); restored, it failed again, its own setup (A at the default SPEED makes no segment in 3 s); A's SPEED set
-    to 0.9 and a count of its events required; green. The mutation was not rerun after that change.
+    to 0.9 and a count of its events required; green. After review, the mutation repeated on the final test: 6000
+    intervals differ, 1 failed; restored, 24 checks, 0 failed.
     The change: three modules and nodes; A, B, C, A> and B>; ten inputs; 82 ports, 45 inputs; saved IDs unchanged.
     DRIFT steps once a control interval (not when controls snap after a reset), reading DRIFT's and HOLD's values of
     the interval before; its inputs' smoothed values and those values are kept through reset; the S&H's signal is
@@ -91,11 +92,15 @@ reviewed. Proceed with step 3 following these dispositions." The contracts: MODU
     each is a count, changed by the count added.
   PANIC (tools/PanicCheck.cpp, the real-time instrument at 48 kHz, LOCAL into IN, DRIFT A into STRIKE, B into
   CUTOFF, COUPLE 1, A at SPEED and RANGE 1):
-    PT-05 (DRIFT)  A and B moved at each of four steps 0.7 s apart through PANIC; 2.8 s from PANIC every sample 0.0.
-    PT-06 (DRIFT)  A rose through STRIKE's 0.35 five times in those 2.8 s and plucked none; after LOCAL's gesture it
-                   plucked again (1 in 2 s).
-    Written after the engine, green on first run. Shown sensitive: STRIKE's hold removed, both forms failed (3
-    plucks, 134208 non-zero samples), with the S&H's two PT-06 lines; restored and rebuilt.
+    PT-05 (DRIFT)  A and B moved at each of four steps 0.7 s apart through PANIC; 2.85 s from PANIC every sample 0.0.
+    PT-06 (DRIFT)  A rose through STRIKE's 0.35 four times in those 2.85 s and plucked none; after LOCAL's gesture it
+                   plucked again (2 rises, 1 pluck).
+    Written after the engine, green on first run. Its first form counted fixed windows of 2 s and passed with 1 rise
+    and 1 pluck in each, no margin. After review each window waits, bounded (8 s), for the rises it needs (2 before
+    PANIC, 2 during it, at least 2.8 s; 2 after LOCAL), and a window with none is INCONCLUSIVE, not FAIL. Five runs of
+    the final form: the same counts each time (2 rises and 2 plucks before; 4 rises, 0 plucks during; 2 rises,
+    1 pluck after). Shown sensitive, both forms: STRIKE's hold removed, PT-05 and PT-06's DRIFT lines failed (3
+    plucks; 136608 non-zero samples for the final form), with the S&H's two PT-06 lines; restored and rebuilt.
 
 6. Deviations, and what is not covered
 --------------------------------------
@@ -123,6 +128,10 @@ reviewed. Proceed with step 3 following these dispositions." The contracts: MODU
     Tuner                                            28 checks, 0 failed
     SettingsCheck 126, DepthCheck 79, EditorCheck 32, each 0 failed (23:39:41-23:43:07 UTC, screen unlocked, full
       screen control held, uninterrupted)
+  Which binaries: PANIC, lifecycle, the plug-in check, tuner and the window checks ran on binaries built before two
+  comment-only edits (src/Instrument.h, src/Drift.h; in 9b0ac28). Everything was rebuilt from 9b0ac28's tree after them,
+  exit 0, and those checks were not rerun on that build. The PANIC tool's PT-05 (above, five runs and the mutation)
+  ran on the final form; the routing suite's DRIFT set after the DQ-12 mutation too.
   Not run: auval (it needs the AU installed; nothing installed). Cross-format qualification, RT-13 and A47's held-out
   qualification stay open.
 

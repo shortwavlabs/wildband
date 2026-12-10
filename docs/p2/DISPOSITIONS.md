@@ -708,5 +708,6 @@ The owner: "Approved: seal p2-routing-7 for the next patching audition." No DSP 
 ### Readiness at A68
 
 - **Still red, none re-baselined:** A63's 17 lines. PG-11 and TG-02's static check now pass.
+- **For the owner:** DRIFT's outputs are clamped to ±1 (the original's 5 V); the original reaches ±2 with RANGE high or OFFSET off-centre, where WILDBAND's flatten ([DRIFT-AUDIT.md](DRIFT-AUDIT.md) §6).
 - **Not done:** DRIFT's panel and MIDI learn (no production UI in this step); cross-format qualification; RT-13 and A47's held-out qualification; no seal, install, merge or release.
 - **Next:** step 4, LOOP's slice trigger.

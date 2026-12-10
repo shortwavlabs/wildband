@@ -90,7 +90,7 @@ What differs from the original, and why:
 | C2.8, C3.7 order | Each generator, and the sample-and-hold, reads DRIFT's and HOLD's values of the interval before; every other source as before | DQ-11: nine cables among A, B and C, two into one input, equal to a model bit for bit; B fed A whole is A one interval late |
 | C3.8, D6 seeds | `drift_a.seed`, `drift_b.seed` saved with the state; a restore restarts both from them; nothing else does. A state without them: seeds A and B | DQ-12, DQ-13 |
 | C3.9 PANIC | DRIFT keeps moving through PANIC and a host's reset; what its inputs hear and the DRIFT and HOLD values they read are kept | DQ-12 (with and without cables into DRIFT), PT-05 (DRIFT) |
-| PR-4, D21 | STRIKE fed by DRIFT is held by PANIC until a source is restarted | PT-06 (DRIFT): A rose through STRIKE's 0.35 five times in 2.8 s of PANIC and plucked none; after LOCAL's gesture it plucks. Without the hold, the same run plucks 3 times |
+| PR-4, D21 | STRIKE fed by DRIFT is held by PANIC until a source is restarted | PT-06 (DRIFT): A rose through STRIKE's 0.35 four times in 2.85 s of PANIC and plucked none; after LOCAL's gesture it plucks. Without the hold, the same run plucks 3 times |
 
 **Not claimed (D6):** that a performance with DRIFT modulated from outside (the radio, MIC, a host) is reproduced from
 its seeds. Without such modulation, a restore at the same sample rate replays the same trajectory (DQ-13).
@@ -110,6 +110,10 @@ its seeds. Without such modulation, a restore at the same sample rate replays th
 
 ## 6. Open
 
+- **The output's range, the owner's call.** WILDBAND's unit is the original's 5 V and its outputs are clamped to ±1
+  (section 3, 4). The original reaches ±2 (±10 V) where RANGE is high or OFFSET away from its centre, and there
+  WILDBAND's A and B flatten at ±1: of the changes in section 3, the one most likely to be heard. The alternatives (1 = 10 V,
+  halving every value, or a wider range for DRIFT's outputs alone) were not built.
 - **D7, the name.** The resonator's DRIFT knob and DRIFT A and B share a name; the host shows "DRIFT A SPEED" beside
   "DRIFT". For the control-contract review; nothing renamed.
 - **No reseed.** The source has none (`drift_X.reseed_in` was proposed only). Every new instance starts from seeds A

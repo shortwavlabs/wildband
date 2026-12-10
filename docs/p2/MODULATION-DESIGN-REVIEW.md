@@ -220,7 +220,7 @@ So every source of sound is held, and each is released only by **the user's own 
 | PT-03 | Events while held are dropped: after the rearming PLAY, none of them acts |
 | PT-04 | A state load, a preset, undo, redo, a cable made or moved and host automation each leave the trigger held |
 | PT-05 | Through PANIC, DRIFT keeps moving and the sample-and-hold keeps its value; the instrument's output stays exactly silent while every source is held (the sample-and-hold's half in A67, HOLD OUT into STRIKE among its cables; DRIFT's in A68, A into STRIKE and B into CUTOFF) |
-| PT-06 | STRIKE fed by DRIFT after PANIC: no pluck, and silence, until the user restarts a source (D21) (its sample-and-hold form written and passing in A67; DRIFT's in A68: five rises through 0.35 in 2.8 s of PANIC, no pluck; plucks again after LOCAL's gesture; 3 plucks with the hold removed) |
+| PT-06 | STRIKE fed by DRIFT after PANIC: no pluck, and silence, until the user restarts a source (D21) (its sample-and-hold form written and passing in A67; DRIFT's in A68: four rises through 0.35 in 2.85 s of PANIC, no pluck; plucks again after LOCAL's gesture; 3 plucks with the hold removed) |
 | PT-07 | No event (NEXT, PREV, the sample-and-hold's, DRIFT's, LOOP's) turns RECEIVE or MIC on; after PANIC, with RECEIVE revoked, triggered NEXT and PREV make no sound |
 | PT-08 | PANIC during a capture or an overdub, then events: what was captured is kept (IR8), and no event acts until PLAY |
 

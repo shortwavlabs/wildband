@@ -833,13 +833,15 @@ void driftThroughPanic()
     auto hits = [&] { return between ([&] { return instrument.engine.resonator().hits; }); };
     auto a = [&] { return between ([&] { return instrument.engine.output (kDriftAOut, 0); }); };
     auto b = [&] { return between ([&] { return instrument.engine.output (kDriftBOut, 0); }); };
-    auto watch = [&] (double seconds)      // A read between blocks every 2 ms, through a detector as STRIKE's: the rises STRIKE hears
+    // A read between blocks every 2 ms, through a detector as STRIKE's: the rises STRIKE hears. DRIFT's path is not the
+    // clock's, so each window waits, bounded, for the rises it needs, rather than counting a fixed time
+    auto watch = [&] (int wanted, double atLeast, double atMost)
     {
         TriggerDetector d;
         int rises = 0;
-        double last = nowMs();
-        const double until = last + seconds * 1000.0;
-        while (nowMs() < until)
+        const double start = nowMs();
+        double last = start;
+        while (nowMs() - start < atMost * 1000.0 && (rises < wanted || nowMs() - start < atLeast * 1000.0))
         {
             const float v = a();
             const double now = nowMs();
@@ -847,35 +849,41 @@ void driftThroughPanic()
             last = now;
             pump (0.002);
         }
+        pump (0.05);      // the pluck of the last rise, counted
         return rises;
     };
     if (! h.sounding (3.0)) { ++t.inconclusive; check (false, "PT-05 (DRIFT): INCONCLUSIVE, LOCAL not heard within 3 s"); return; }
     const int h0 = hits();
-    const int risesBefore = watch (2.0);
+    const int risesBefore = watch (2, 0.0, 8.0);
     const int plucked = hits() - h0;
+    if (risesBefore == 0) { ++t.inconclusive; check (false, "PT-05 (DRIFT): INCONCLUSIVE, A did not rise through 0.35 within 8 s before PANIC"); return; }
     instrument.requestPanic();
     const int64_t origin = h.begun.load() * h.n;
     pump (0.05);
     const int heldHits = hits();
     std::vector<float> as, bs;
-    int risesHeld = 0;
-    for (int k = 0; k < 4; ++k) { risesHeld += watch (0.7); as.push_back (a()); bs.push_back (b()); }
-    h.until (origin + h.samples (2.8));
-    const auto s = h.span (origin, origin + h.samples (2.8));
+    int risesHeld = 0, steps = 0;
+    while ((steps < 4 || risesHeld < 2) && steps < 12) { risesHeld += watch (1000, 0.65, 0.65); as.push_back (a()); bs.push_back (b()); ++steps; }
+    const double heldFor = 0.05 + 0.7 * steps;
+    h.until (origin + h.samples (heldFor));
+    const auto s = h.span (origin, origin + h.samples (heldFor));
     t.sounded += ! s.silent();
     int movedA = 0, movedB = 0;
-    for (int k = 1; k < 4; ++k) { movedA += ! juce::exactlyEqual (as[(size_t) k], as[(size_t) k - 1]); movedB += ! juce::exactlyEqual (bs[(size_t) k], bs[(size_t) k - 1]); }
+    for (size_t k = 1; k < as.size(); ++k) { movedA += ! juce::exactlyEqual (as[k], as[k - 1]); movedB += ! juce::exactlyEqual (bs[k], bs[k - 1]); }
     juce::String path;
-    for (int k = 0; k < 4; ++k) path << " " << juce::String (as[(size_t) k], 3) << "/" << juce::String (bs[(size_t) k], 3);
-    check (plucked >= 1 && movedA == 3 && movedB == 3 && s.silent(), "PT-05 (DRIFT) through PANIC, DRIFT keeps moving (C3.9): A/B at 0.7 s steps" + path + "; 2.8 s from the origin, " + s.str()
-                                                                      + " (before it, A rose through STRIKE's 0.35 " + juce::String (risesBefore) + " times in 2 s and plucked " + juce::String (plucked) + ")");
+    for (size_t k = 0; k < as.size(); ++k) path << " " << juce::String (as[k], 3) << "/" << juce::String (bs[k], 3);
+    check (plucked >= 1 && movedA == steps - 1 && movedB == steps - 1 && s.silent(),
+           "PT-05 (DRIFT) through PANIC, DRIFT keeps moving (C3.9): A/B at " + juce::String (steps) + " steps of 0.7 s" + path + "; " + juce::String (heldFor, 2) + " s from the origin, " + s.str()
+               + " (before it, A rose through STRIKE's 0.35 " + juce::String (risesBefore) + " times and plucked " + juce::String (plucked) + ")");
     const int duringPanic = hits() - heldHits;
+    if (risesHeld == 0) { ++t.inconclusive; check (false, "PT-06 (DRIFT): INCONCLUSIVE, A did not rise through 0.35 in " + juce::String (heldFor, 2) + " s of PANIC"); return; }
     instrument.restartLocal();      // LOCAL's gesture: a source restarted (PR-4)
-    const int risesAfter = watch (2.0);
+    const int risesAfter = watch (2, 0.0, 8.0);
     const int rearmed = hits() - heldHits - duringPanic;
-    check (plucked >= 1 && risesHeld >= 2 && duringPanic == 0 && rearmed >= 1,
-           "PT-06 (DRIFT) STRIKE fed by DRIFT after PANIC: A rose through 0.35 " + juce::String (risesHeld) + " times in 2.8 s and plucked " + juce::String (duringPanic)
-               + "; after LOCAL's gesture, " + juce::String (risesAfter) + " rises and " + juce::String (rearmed) + " plucks in 2 s (D21)");
+    if (risesAfter == 0) { ++t.inconclusive; check (false, "PT-06 (DRIFT): INCONCLUSIVE, A did not rise through 0.35 within 8 s after LOCAL's gesture"); return; }
+    check (plucked >= 1 && duringPanic == 0 && rearmed >= 1,
+           "PT-06 (DRIFT) STRIKE fed by DRIFT after PANIC: A rose through 0.35 " + juce::String (risesHeld) + " times in " + juce::String (heldFor, 2) + " s and plucked "
+               + juce::String (duringPanic) + "; after LOCAL's gesture, " + juce::String (risesAfter) + " rises and " + juce::String (rearmed) + " plucks (D21)");
 }
 
 /** PT-06, RECEIVE against CC 120 (the owner, A67's review, 5): a deterministic order, at the shells. RECEIVE turned on after
