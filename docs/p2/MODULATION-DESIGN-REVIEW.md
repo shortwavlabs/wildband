@@ -7,7 +7,7 @@
 - **Exists**: read from the code at `a7d5416`.
 - **Proposed**: the agent's, to be confirmed or struck.
 
-The decisions the owner is asked for are numbered **D1 to D19** and gathered in §10, each with a recommendation.
+The decisions the owner is asked for are numbered **D1 to D20** and gathered in §10, each with a recommendation.
 
 **The requirements are not restated here.** They live in:
 - [MODULATION-AND-PATCH-FIELD.md](../MODULATION-AND-PATCH-FIELD.md): combination, triggers, TG-01 to TG-12, DRIFT in the field;
@@ -40,7 +40,7 @@ The decisions the owner is asked for are numbered **D1 to D19** and gathered in 
 | **C1.3 The gestures.** Making a second cable into a control input uses the accepted gestures: a plain drag onto a taken input replaces its cable, and **Shift adds one**, as for audio inputs (A61, A63). DEPTH acts on the selected cable | Proposed (I2) |
 | **C1.4 What a destination hears.** A missing, stale or denied source contributes exactly 0, at any depth | Owner's direction (2026-12-01), as written |
 
-**Capacity, counted:** today's `Port` enum has 61 ports, 29 of them inputs. The limits are 127 ports and 64 inputs (`static_assert`s in `src/Patch.h`), with 64 cables in a patch. Everything in this review adds about 20 inputs and 12 outputs: about 49 inputs and 93 ports, inside the limits. **D2** is whether 64 cables are still enough with four per control input.
+**Capacity, counted** (`kNumPorts − kFirstInput` in `src/Patch.h`): today 61 ports, 33 of them inputs. The limits are 127 ports and 64 inputs (`static_assert`s), with 64 cables in a patch. Everything in this review adds about 20 inputs and 12 outputs: **about 53 of 64 inputs** and about 93 ports. That leaves little room for later modules, which bears on **D2** (64 cables, four per control input) and **D12** (cables per trigger input); widening the input field again is mechanical, as the 64-bit widening was (Stage 1).
 
 ## 2. Combination, scaling, smoothing and clamping
 
@@ -48,11 +48,12 @@ The decisions the owner is asked for are numbered **D1 to D19** and gathered in 
 |---|---|
 | **C2.1 Combination:** a control input's value is the sum of its cables' `depth × source` | Owner's direction (proposed there, 2026-12-01) |
 | **C2.2 Clamping the sum:** the sum is clamped to −1 to +1 before it is used, so that four cables at full depth reach no further than one. A destination's law then never depends on how many cables it has | Proposed (the direction's "does not depend on how many connections") |
-| **C2.3 Smoothing:** once, on the clamped sum, with today's 20 ms one-pole, at the control rate. **With one cable the sum is `depth × source` exactly, so the smoothed value is bit for bit today's (I1).** A cable plugged, pulled or moved never steps (RD10's fades for audio; this smoother for CV) | Proposed |
+| **C2.3 Smoothing:** once, on the clamped sum, with today's 20 ms one-pole, at the control rate. A cable plugged, pulled or moved never steps (RD10's fades for audio; this smoother for CV). **I1 is a requirement the digests must show, not a property assumed from the arithmetic:** today's update is one expression, `m += aMod × (depth × cv − m)`, which the compiler may contract. Forming the sum and clamping it first splits that expression, and a split of this kind measured one-ULP differences in the forms grid ([EXPLICIT-PATCHING.md](EXPLICIT-PATCHING.md), §10, rows 2 and 6). So either the one-cable case keeps today's expression as written, or any difference is measured and brought to the owner before any re-baseline | Proposed |
 | **C2.4 Scaling:** COUPLE stays the master depth of every control cable. The destination reads `clamp (knob + COUPLE × smoothed sum)` to its own range, once, as ROOM's nine do now. What depth +1 of a full-scale source does is stated per destination in its own unit, and is today's for every existing destination | Owner's direction; Exists for ROOM |
 | **C2.5 Rates:** every destination is evaluated at the control rate (every 16 samples). No audio-rate modulation is added | Exists; proposed to keep |
 | **C2.6 STRIKE** (`resonator.excite_cv_in`) is special: it detects hits on its source, and its back-off reads `max (0, depth)`. With several cables, hits are detected on the clamped sum and the back-off reads the sum's positive part | Proposed. **D3** |
 | **C2.7 The resonator's six inputs** keep P1-R's laws. A bipolar source into them moves the parameter both ways around the knob, as a negative depth already does | Exists for negative depth |
+| **C2.8 Order of evaluation.** DRIFT and the sample-and-hold are the first modules that are both a CV destination and a CV source. At each control interval: (1) the world's and the modules' existing CV outputs are read, as now; (2) DRIFT A and B and the sample-and-hold compute from inputs formed of the **previous** interval's DRIFT and HOLD values and this interval's other sources; (3) every destination's sum is formed. When a sample-and-hold's signal and trigger change in the same interval, it holds the signal as formed in that interval. Every existing source-to-destination path keeps today's timing (I1); only paths from or through the new modules carry the one interval (16 samples) | Proposed |
 
 ## 3. DRIFT A and B, and output C
 
@@ -88,7 +89,7 @@ The decisions the owner is asked for are numbered **D1 to D19** and gathered in 
 
 | Contract | Source |
 |---|---|
-| **C4.1 Ports:** `sh.signal_in` (CV, up to four cables as C1.2), `sh.trigger_in` (trigger), `sh.hold_out` (CV, bipolar) | Owner's three; IDs proposed |
+| **C4.1 Ports:** `sh.signal_in` (CV, up to four cables as C1.2), `sh.trigger_in` (trigger), `sh.hold_out` (CV, bipolar); under D9 (b), also `sh.trig_out`, an event each time it samples | Owner's three; IDs and the fourth proposed |
 | **C4.2 On each trigger accepted** (§5), HOLD OUT takes SIGNAL IN's clamped sum at that control interval, unsmoothed, and keeps it unchanged until the next. A destination smooths it as any cable (C2.3), so a held step arrives in 20 ms, not as a click | Proposed (TG-02) |
 | **C4.3 Before the first trigger,** and after a load: HOLD OUT is 0, so it changes nothing until something has triggered it | Proposed. **D8** |
 | **C4.4 PANIC** keeps the held value (PANIC is about sound, C3.9) | Proposed. **D8** |
@@ -209,6 +210,8 @@ The decisions the owner is asked for are numbered **D1 to D19** and gathered in 
 | **C8.4 Real-time safety:** the history lives on the message thread. The audio thread sees only what an ordinary edit publishes | Proposed (UN-10) |
 | **C8.5 Undo and redo across a structural change:** a step that restores a cable into a port that does not exist (a future build reading an older history) cannot happen: the history is never saved (UN-6) | Derived |
 
+**Not in this round** (proposed): `drift_X.reseed_in` and `space.clear_in`, the other trigger inputs planned in the inventory. They wait for the trigger type's first users to be accepted. **D20.**
+
 ## 9. Order of work (proposed)
 
 Each step's tests are written and seen failing before its code. Each step ends with I1 to I5 shown. No candidate is sealed unless the owner asks for one.
@@ -234,14 +237,15 @@ Each step's tests are written and seen failing before its code. Each step ends w
 | D6 | DRIFT's seed saved with the project and presets, the trajectory restarted from it on load; DRIFT keeps moving through PANIC | **Both yes** |
 | D7 | The name clash: the generators "DRIFT A" and "DRIFT B" and the resonator's knob renamed, or the generators renamed | **For the control-contract review**; no rename now |
 | D8 | The sample-and-hold: 0 before its first trigger and after a load; PANIC keeps the held value; an unplugged SIGNAL IN samples 0 | **As stated** |
-| D9 | How HITS and DRIFT reach a trigger input: (a) trigger inputs accept CV through the detector, or (b) trigger outputs, across types still refused | **(b)** |
+| D9 | How HITS and DRIFT reach a trigger input: (a) trigger inputs accept CV through the detector, or (b) trigger outputs, across types still refused. **Under (b), TG-12 as registered does not hold:** it has the sample-and-hold driving NEXT and PREV, and HOLD OUT is CV. Choosing (b) means either amending TG-12 (the owner's) or giving the sample-and-hold a trigger output (an event each time it samples) | **(b), with a trigger output on the sample-and-hold**, so TG-12 stands as registered |
 | D10 | DRIFT's trigger: an event at each new random segment | **Yes**, confirmed by the audit of step 3 |
 | D11 | Minimum intervals: the sample-and-hold 10 ms, LOOP's slice trigger 20 ms | **As stated** |
 | D12 | One cable per trigger input (as now), or several joined | **One**, as now |
 | D13 | NEXT and PREV: one event per 150 ms per input; per receiver one request per second, twenty per minute | **As stated**, revisable after use |
-| D14 | LOOP's slice trigger: the splice **loops** after an event (A), or **plays once and stops** (B, the original's behaviour with a short trigger) | **(B):** it preserves the original's slice playback, which is what the owner asked to keep; the PLAY toggle stays for looping |
+| D14 | LOOP's slice trigger: the splice **loops** after an event (A), or **plays once and stops** (B, the original's behaviour with a short trigger). Under (B), "once" is the original's: to the end of the current gene. In the plain loop (N1, the default) the gene is the whole splice; with SIZE up, it is one grain's length, so a trigger plays a short burst, as the original does | **(B):** it preserves the original's slice playback, which is what the owner asked to keep; the PLAY toggle stays for looping |
 | D15 | `loop.play_in` takes the slice trigger's meaning (its planned ID, never saved yet), the PLAY toggle staying a button and MIDI action | **Yes** |
 | D16 | The instrument's undo kept apart from the host's: no steps reported to the host | **Yes** |
 | D17 | The history's bound | **100 steps** |
 | D18 | Whether a MIDI controller's moves are undo steps | **No:** they are performance, like automation |
 | D19 | The hosted editor check: a drag crossed by real mouse input reported "not established" rather than a failure ([A65-vst3.txt](evidence/A65-vst3.txt)) | **Yes:** it says what the run could not establish, and changes no assertion about the product |
+| D20 | `drift_X.reseed_in` and `space.clear_in` left for a later round | **Yes** |

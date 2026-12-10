@@ -74,11 +74,16 @@ Closed 18:16:35.
 
 5. Finding
 ----------
-  A defect of the check's environment, not of the product: real mouse input during a run (movement, a click) reaches
-  the editor between the check's posted events, and JUCE ends the posted drag at the first mouse-moved event. It affects
-  both formats; the VST3-only pattern at A64 was chance. A real hand cannot produce it: a moved event never comes while
-  the hand holds the button. What is shown: these seven runs. A64's two failing runs were not traced: that they had this
-  cause is consistent with them (different checks each time, the screen held but the physical mouse free), not shown.
+  What is shown (the trace): system mouse events were dequeued for the editor's window between the check's posted
+  events whenever the physical mouse moved, and the one failing stroke was the one cable-making drag they crossed.
+  What is read from the code, not observed: that JUCE's view handled them as mouse-moved events and ended the drag
+  there. The trace does not say which view handled them.
+  What follows: an association shown, a mechanism read from code, and a condition a real hand cannot produce (no
+  mouse-moved event comes while the hand holds the button). So the failures point to the check's environment, not to
+  the product; no product defect is indicated.
+  Not shown: a VST3 failure in these runs. The VST3's drags were crossed only where the check could not see it (the two
+  Escape drags); A64's two failing VST3 runs were not traced, and this cause is consistent with them, not shown. The AU
+  failing here the same way means the A64 pattern (VST3 only) was not a property of the VST3.
   Not covered: a real DAW's own event handling, which is the owner's cross-format qualification (Logic, Live).
 
 6. Recommended, not done
@@ -86,10 +91,13 @@ Closed 18:16:35.
   - The check could report a drag crossed by system mouse events as "not established" (with the trace's evidence)
     instead of a failure, or wait for the physical mouse to be still before each stroke. Either changes what the check
     reports: for the owner. Until then its precondition stays: nothing else uses the mouse during a run.
+  - A confirming test, not run: the harness posts one mouse-moved event in the middle of a control drag and expects
+    the drag to fail every time. It would turn the mechanism read from code into one observed.
   - In editor mode, refuse to host an AudioUnit unless au= names one (my error at A64: without it the installed, older
     AU is hosted).
 
 7. Storage
 ----------
-  Two builds of the check program alone, +0.000 GB each; the runs +0.000 GB. The traces were kept until quoted here,
+  Two builds of the check program and one of the depth check (which also compiles NativeInput.mm), +0.000 GB each;
+  each of the seven runs +0.000 GB (each run's storage line read). The traces were kept until quoted here,
   then removed with this session's scratch.
