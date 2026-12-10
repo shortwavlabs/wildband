@@ -3497,8 +3497,9 @@ static void multiSource()
 {
     std::printf ("CV-01 to CV-05 several cables into a control input (A66)\n");
     bool unipolar = true;      // by type, not by place: the trigger outputs follow the CV outputs (A67)
-    for (int i = 0; i < kFirstInput; ++i) if (ports[i].type == PortType::CV) unipolar = unipolar && ports[i].bipolar == (std::strcmp (ports[i].id, "sh.hold_out") == 0);
-    check (unipolar, "CV-01 every CV output declares its polarity: the sample-and-hold's HOLD OUT bipolar (C4.1), every other unipolar (0 .. 1), its values as before (D1)");
+    auto bipolarById = [] (const char* id) { for (const char* b : { "sh.hold_out", "drift.a_out", "drift.b_out", "drift.c_out" }) if (std::strcmp (id, b) == 0) return true; return false; };
+    for (int i = 0; i < kFirstInput; ++i) if (ports[i].type == PortType::CV) unipolar = unipolar && ports[i].bipolar == bipolarById (ports[i].id);
+    check (unipolar, "CV-01 every CV output declares its polarity: the sample-and-hold's HOLD OUT (C4.1) and DRIFT's A, B and C (C3.4, A68) bipolar, every other unipolar (0 .. 1), its values as before (D1)");
 
     Graph g;
     const int four[4] = { kRadioLevelOut, kRadioActivityOut, kRoomLevelOut, kRoomBrightnessOut };
@@ -3735,6 +3736,218 @@ static void sampleAndHold()
         check (k.e.holdOf() == -0.6f && k.e.resonator().hits == 0 && k.e.strikeBackoff() == 0.0f,
                "TG-02 -0.6 held into STRIKE on one cable: no pluck, no steady back-off (a negative source is no presence); " + std::to_string (k.e.resonator().hits) + " hits, back-off "
                + decimals (k.e.strikeBackoff(), 4));
+    }
+}
+
+// DQ-08 to DQ-12 (C2.8, C3, D5, D6, D10; A68): DRIFT A and B in the engine. Blocks of 16 samples: one control interval each
+static void drifts()
+{
+    std::printf ("DQ-08 to DQ-12 DRIFT A and B in the engine (A68)\n");
+    // ---- DQ-08 the registry, and the cables C3.7 asks for
+    {
+        struct Want { int port; const char* id; PortType type; bool out, bipolar; };
+        const Want want[] = { { kDriftAOut, "drift.a_out", PortType::CV, true, true }, { kDriftBOut, "drift.b_out", PortType::CV, true, true }, { kDriftCOut, "drift.c_out", PortType::CV, true, true },
+                              { kDriftATrigOut, "drift.a_trig_out", PortType::Trigger, true, false }, { kDriftBTrigOut, "drift.b_trig_out", PortType::Trigger, true, false },
+                              { kDriftAIn, "drift_a.in", PortType::CV, false, false }, { kDriftASpeedIn, "drift_a.speed_in", PortType::CV, false, false },
+                              { kDriftARangeIn, "drift_a.range_in", PortType::CV, false, false }, { kDriftAOffsetIn, "drift_a.offset_in", PortType::CV, false, false },
+                              { kDriftAMixIn, "drift_a.mix_in", PortType::CV, false, false }, { kDriftBIn, "drift_b.in", PortType::CV, false, false },
+                              { kDriftBSpeedIn, "drift_b.speed_in", PortType::CV, false, false }, { kDriftBRangeIn, "drift_b.range_in", PortType::CV, false, false },
+                              { kDriftBOffsetIn, "drift_b.offset_in", PortType::CV, false, false }, { kDriftBMixIn, "drift_b.mix_in", PortType::CV, false, false } };
+        bool registry = true;
+        for (const auto& w : want)
+        {
+            const auto& p = ports[w.port];
+            registry = registry && findPort (w.id) == w.port && p.type == w.type && (p.direction == PortDirection::Output) == w.out && p.bipolar == w.bipolar
+                       && p.maxConnections == (w.out ? PortSpec::kUnlimited : kMaxFanIn);
+        }
+        check (registry && kNumInputs <= 64 && kNumPorts <= 127, "DQ-08 DRIFT's 15 ports: A, B and C (CV, bipolar), A's and B's events (trigger), each generator's IN, SPEED, RANGE, OFFSET and MIX "
+               "(CV, four cables each); " + std::to_string (kNumInputs) + " inputs of 64, " + std::to_string (kNumPorts) + " ports of 127");
+        Graph g;
+        const ConnectError e[] = { g.connect (kDriftAOut, kDriftASpeedIn), g.connect (kDriftAOut, kDriftBSpeedIn), g.connect (kDriftBOut, kDriftASpeedIn, -0.5f),
+                                   g.connect (kDriftCOut, kDriftAOffsetIn), g.connect (kDriftCOut, kDriftBOffsetIn), g.connect (kDriftAOut, kDriftAIn), g.connect (kDriftBOut, kDriftBMixIn),
+                                   g.connect (kDriftATrigOut, kShTriggerIn), g.connect (kDriftAOut, kShSignalIn), g.connect (kShHoldOut, kDriftBRangeIn), g.connect (kDriftAOut, kResExciteIn),
+                                   g.connect (kDriftBOut, kSpaceCutoffIn), g.connect (kRoomLevelOut, kDriftARangeIn) };
+        bool all = true;
+        for (auto r : e) all = all && r == ConnectError::None;
+        Graph h;
+        check (all && h.connect (kDriftATrigOut, kDriftASpeedIn) == ConnectError::TypeMismatch && h.connect (kDriftAOut, kShTriggerIn) == ConnectError::TypeMismatch,
+               "DQ-08 C3.7's cables accepted: A into its own SPEED and IN, A into B's, B into A's, C into both, and DRIFT to and from the S&H, STRIKE, ROOM and MIC; an event into a CV input, "
+               "or a CV into TRIGGER IN, refused");
+    }
+    struct Rig
+    {
+        Engine e;
+        Controls c;
+        double fs;
+        float zero[16] = {}, l[16], r[16];
+        explicit Rig (const Graph& g, double rate = 48000.0) : fs (rate)
+        {
+            e.prepare (fs);
+            for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+            PatchState s;
+            s.graph = g;
+            apply (s, c);
+        }
+        void step() { e.process (zero, zero, zero, l, r, 16, c); }
+        float out (int port) const { return e.output (port, 0); }
+    };
+    auto knobsOf = [] (const Controls& c, int g) { drift::Controls k; const auto* d = &c.dp[(size_t) (4 * g)]; k.speed = d[0]; k.range = d[1]; k.offset = d[2]; k.mix = d[3]; return k; };
+    auto same = [] (float a, float b) { return std::bit_cast<uint32_t> (a) == std::bit_cast<uint32_t> (b); };
+    // ---- DQ-09 unmodulated, A and B are the generator (DQ-01's port) at the control rate, from their seeds, and C is D5's
+    for (double fs : { 44100.0, 48000.0, 96000.0 })
+    {
+        Rig w ({}, fs);
+        w.c.dp = driftDefaults();
+        w.c.dp[kDriftASpeed] = 0.9f; w.c.dp[kDriftARange] = 0.8f; w.c.dp[kDriftAOffset] = 0.45f; w.c.dp[kDriftAMix] = 0.7f;      // MIX with nothing in IN: inert, as the original's
+        w.c.dp[kDriftBSpeed] = 0.7f;
+        drift::Generator a (drift::kSeedA), b (drift::kSeedB);
+        const float rate = (float) (fs / 16.0);
+        int differ = 0, events[2] = {}, intervals = (int) (120.0 * fs / 16.0);
+        for (int k = 0; k < intervals; ++k)
+        {
+            w.step();
+            a.process (knobsOf (w.c, 0), 0.0f, false, rate); b.process (knobsOf (w.c, 1), 0.0f, false, rate);
+            events[0] += a.event; events[1] += b.event;
+            differ += ! same (w.out (kDriftAOut), a.out) || ! same (w.out (kDriftBOut), b.out) || ! same (w.out (kDriftCOut), drift::normalizedSum (a.out, b.out));
+        }
+        check (differ == 0 && w.e.trigCount (kDriftATrigOut) == events[0] && w.e.trigCount (kDriftBTrigOut) == events[1] && events[0] > 100 && events[1] > 50,
+               "DQ-09 at " + std::to_string ((int) fs) + " Hz, 120 s, nothing patched into DRIFT: A and B are the generator from seeds A and B, stepped once a control interval (" + decimals (rate, 2)
+               + " Hz), C is (A + B) / sqrt 2 clamped, bit for bit at each interval (" + std::to_string (differ) + " differ); " + std::to_string (events[0]) + " and " + std::to_string (events[1])
+               + " events out, one at each new segment (D10)");
+    }
+    // ---- DQ-10 isolation (C3.1): B's knobs moving and cables into all of B's inputs leave A exactly as it was
+    {
+        Graph busy;
+        busy.connect (kRoomLevelOut, kDriftBIn); busy.connect (kRoomActivityOut, kDriftBSpeedIn); busy.connect (kRoomBrightnessOut, kDriftBRangeIn, -1.0f);
+        busy.connect (kRoomLevelOut, kDriftBOffsetIn, 0.5f); busy.connect (kRoomActivityOut, kDriftBMixIn);
+        Rig quiet ({}), loud (busy);
+        int differ = 0;
+        float bMoved = 0.0f;
+        for (int k = 0; k < 30000; ++k)
+        {
+            const float t = (float) k / 3000.0f;
+            loud.c.dp[kDriftBSpeed] = 0.5f + 0.5f * std::sin (t); loud.c.dp[kDriftBRange] = 0.5f + 0.5f * std::sin (1.3f * t); loud.c.dp[kDriftBMix] = std::sin (0.7f * t);
+            loud.c.room.level = 0.5f + 0.5f * std::sin (2.1f * t); loud.c.room.activity = 0.5f + 0.5f * std::sin (3.3f * t); loud.c.room.brightness = 0.5f;
+            quiet.step(); loud.step();
+            differ += ! same (quiet.out (kDriftAOut), loud.out (kDriftAOut));
+            bMoved = std::max (bMoved, std::abs (quiet.out (kDriftBOut) - loud.out (kDriftBOut)));
+        }
+        check (differ == 0 && bMoved > 0.1f && quiet.e.trigCount (kDriftATrigOut) == loud.e.trigCount (kDriftATrigOut),
+               "DQ-10 B's knobs moving and MIC's three into B's five inputs, 10 s: A bit for bit as without them, and its events the same; B moved by up to " + decimals (bMoved, 3));
+    }
+    // ---- DQ-11 the order of evaluation (C2.8, C3.7): each generator reads DRIFT's outputs of the interval before, through
+    // C2.3's smoother and C2.4's COUPLE; IN as the S&H's SIGNAL IN reads (the sum, clamped, unsmoothed)
+    {
+        Graph x;
+        x.connect (kDriftAOut, kDriftBSpeedIn); x.connect (kDriftBOut, kDriftASpeedIn, -0.5f); x.connect (kDriftAOut, kDriftARangeIn, 0.5f);
+        x.connect (kDriftCOut, kDriftAOffsetIn); x.connect (kDriftCOut, kDriftBOffsetIn, -1.0f); x.connect (kDriftBOut, kDriftAIn); x.connect (kDriftAOut, kDriftAIn, 0.75f);
+        x.connect (kDriftAOut, kDriftBMixIn, 0.6f); x.connect (kDriftCOut, kDriftBMixIn, 0.6f);      // two cables: their sum, clamped (D2, D4)
+        Rig w (x);
+        w.c.p[kCouple] = 0.8f;
+        w.c.dp[kDriftAMix] = 0.5f; w.c.dp[kDriftASpeed] = 0.6f; w.c.dp[kDriftBSpeed] = 0.4f; w.c.dp[kDriftBMix] = -0.2f;
+        drift::Generator a (drift::kSeedA), b (drift::kSeedB);
+        const float aMod = onePoleCoeff (0.02, 48000.0 / 16.0), couple = w.c.p[kCouple], rate = 3000.0f;
+        float pa = 0, pb = 0, pc = 0, mAs = 0, mAr = 0, mAo = 0, mBs = 0, mBo = 0, mBm = 0;
+        int differ = 0, first = -1;
+        for (int k = 0; k < 60000; ++k)
+        {
+            w.step();
+            mAs += aMod * (-0.5f * pb - mAs); mAr += aMod * (0.5f * pa - mAr); mAo += aMod * (1.0f * pc - mAo);
+            mBs += aMod * (1.0f * pa - mBs); mBo += aMod * (-1.0f * pc - mBo);
+            float bSum = 0.0f;      // the engine's sum, in the graph's order (D4)
+            bSum += 0.6f * pa;
+            bSum += 0.6f * pc;
+            const float bMix = std::min (1.0f, std::max (-1.0f, bSum));
+            mBm += aMod * (1.0f * bMix - mBm);
+            drift::Controls ka = knobsOf (w.c, 0), kb = knobsOf (w.c, 1);
+            ka.speed = std::clamp (ka.speed + couple * mAs, 0.0f, 1.0f); ka.range = std::clamp (ka.range + couple * mAr, 0.0f, 1.0f); ka.offset = std::clamp (ka.offset + couple * mAo, 0.0f, 1.0f);
+            kb.speed = std::clamp (kb.speed + couple * mBs, 0.0f, 1.0f); kb.offset = std::clamp (kb.offset + couple * mBo, 0.0f, 1.0f); kb.mix = std::clamp (kb.mix + couple * mBm, -1.0f, 1.0f);
+            float aIn = 0.0f;
+            aIn += 1.0f * pb;
+            aIn += 0.75f * pa;
+            a.process (ka, std::min (1.0f, std::max (-1.0f, aIn)), true, rate);
+            b.process (kb, 0.0f, false, rate);
+            pa = a.out; pb = b.out; pc = drift::normalizedSum (a.out, b.out);
+            const bool d = ! same (w.out (kDriftAOut), pa) || ! same (w.out (kDriftBOut), pb) || ! same (w.out (kDriftCOut), pc);
+            differ += d;
+            if (d && first < 0) first = k;
+        }
+        check (differ == 0, "DQ-11 A and B modulating each other, themselves and through C (nine cables, two into one input), COUPLE 0.8, 20 s: the engine equals a model that reads the interval "
+               "before through a 20 ms smoother and COUPLE, and IN unsmoothed, bit for bit (" + std::to_string (differ) + " differ" + (first >= 0 ? ", the first at interval " + std::to_string (first) : std::string()) + ")");
+        // the delay itself: B takes A whole through IN (MIX 1, RANGE 1, OFFSET centred), so B is A one interval late, exactly
+        Graph y;
+        y.connect (kDriftAOut, kDriftBIn);
+        Rig v (y);
+        v.c.dp[kDriftBMix] = 1.0f; v.c.dp[kDriftBRange] = 1.0f; v.c.dp[kDriftBOffset] = 0.5f; v.c.dp[kDriftASpeed] = 1.0f;
+        float before = 0.0f;
+        int late = 0, n = 0;
+        for (int k = 0; k < 9000; ++k) { v.step(); late += same (v.out (kDriftBOut), before); ++n; before = v.out (kDriftAOut); }
+        check (late == n, "DQ-11 A into B's IN, B's MIX 1 and RANGE 1: B is A one control interval (16 samples) late, exactly, at each of " + std::to_string (n) + " intervals (C2.8)");
+    }
+    // ---- DQ-12 PANIC, a host's reset, NEW, CLEAR and WILDBAND keep DRIFT moving; a restore restarts it from its seeds (C3.8, C3.9,
+    // D6). And the S&H's value (A67's review, 3): sampled from A at A's events, then kept through each, once their cables are gone
+    {
+        Graph withSh;
+        withSh.connect (kDriftATrigOut, kShTriggerIn); withSh.connect (kDriftAOut, kShSignalIn);
+        Rig ref (withSh), w (withSh);
+        ref.c.dp[kDriftASpeed] = w.c.dp[kDriftASpeed] = 0.95f;
+        int differ = 0, k = 0;
+        auto run = [&] (int n) { for (int i = 0; i < n; ++i, ++k) { ref.step(); w.step(); differ += ! same (ref.out (kDriftAOut), w.out (kDriftAOut)) || ! same (ref.out (kDriftBOut), w.out (kDriftBOut)); } };
+        run (6000);
+        const int sampled = w.e.trigCount (kShTrigOut);
+        w.e.panic();
+        run (3000);
+        w.e.reset();
+        run (3000);
+        w.c.plan = RoutingPlan::fromGraph (playedOf (factoryPatch (Factory::New)).graph);      // NEW: the S&H's cables gone
+        run (100);
+        const float held = w.e.holdOf();
+        const int events = w.e.trigCount (kShTrigOut);
+        bool kept = true;
+        for (Factory f : { Factory::Clear, Factory::Wildband, Factory::New })
+        {
+            w.c.plan = RoutingPlan::fromGraph (playedOf (factoryPatch (f)).graph);
+            run (1);
+            kept = kept && w.e.holdOf() == held;
+            run (2999);
+            kept = kept && w.e.holdOf() == held;
+        }
+        w.e.panic();
+        run (100);
+        kept = kept && w.e.holdOf() == held && w.e.trigCount (kShTrigOut) == events;
+        check (differ == 0 && sampled > 10, "DQ-12 PANIC, a host's reset, then NEW, CLEAR, WILDBAND and NEW again: A and B go on bit for bit as an engine without them, at each of "
+               + std::to_string (k) + " intervals (C3.9, D6)");
+        check (held != 0.0f && kept, "A67's review, 3: the S&H's value, sampled from A at " + std::to_string (sampled) + " of A's events, is kept through NEW, CLEAR, WILDBAND, NEW and PANIC ("
+               + decimals (held, 4) + " each time; no event once its cables are gone)");
+        {   // modulated: A, B, C and HOLD into DRIFT's own inputs, COUPLE 0.8. PANIC and a reset keep what DRIFT's inputs hear,
+            // and the DRIFT and HOLD values they read next, so the trajectory is the one without them
+            Graph x;
+            x.connect (kDriftAOut, kDriftBSpeedIn); x.connect (kDriftBOut, kDriftASpeedIn, -0.5f); x.connect (kDriftCOut, kDriftAOffsetIn);
+            x.connect (kDriftATrigOut, kShTriggerIn); x.connect (kDriftBOut, kShSignalIn); x.connect (kShHoldOut, kDriftBRangeIn); x.connect (kDriftAOut, kDriftBIn);
+            Rig r2 (x), w2 (x);
+            r2.c.p[kCouple] = w2.c.p[kCouple] = 0.8f;
+            r2.c.dp[kDriftBMix] = w2.c.dp[kDriftBMix] = 0.4f;
+            r2.c.dp[kDriftASpeed] = w2.c.dp[kDriftASpeed] = 0.9f;      // A's segments often, so HOLD samples before PANIC
+            int d2 = 0;
+            auto run2 = [&] (int n) { for (int i = 0; i < n; ++i) { r2.step(); w2.step(); d2 += ! same (r2.out (kDriftAOut), w2.out (kDriftAOut)) || ! same (r2.out (kDriftBOut), w2.out (kDriftBOut)); } };
+            run2 (3000);
+            w2.e.panic();
+            run2 (3000);
+            w2.e.reset();
+            run2 (3000);
+            check (d2 == 0 && w2.e.holdOf() != 0.0f && w2.e.trigCount (kShTrigOut) > 5, "DQ-12 modulated (A, B, C and HOLD into DRIFT's inputs, COUPLE 0.8): through PANIC and a reset, A and B bit for bit as without them, 9000 intervals ("
+                   + std::to_string (d2) + " differ, " + std::to_string (w2.e.trigCount (kShTrigOut)) + " samples held): what DRIFT's inputs hear, and the DRIFT and HOLD values they read, are kept (C3.9)");
+        }
+        w.e.restartDrift (0.25f, drift::kSeedA);
+        drift::Generator a (0.25f), b (drift::kSeedA);
+        int restored = 0;
+        for (int i = 0; i < 3000; ++i)
+        {
+            w.step();
+            a.process (knobsOf (w.c, 0), 0.0f, false, 3000.0f); b.process (knobsOf (w.c, 1), 0.0f, false, 3000.0f);
+            restored += same (w.out (kDriftAOut), a.out) && same (w.out (kDriftBOut), b.out);
+        }
+        check (restored == 3000, "DQ-12 a restore restarts each generator from the seed it gives (C3.8): A from 0.25 and B from A's seed, then as fresh generators from those seeds, bit for bit, 1 s");
     }
 }
 
@@ -5884,6 +6097,7 @@ int main (int argc, char** argv)
     if (argc > 2 && std::string (argv[1]) == "--rt0110-probe") return rt0110Probe (argv[2], argc > 3 ? std::atoi (argv[3]) : (int) kMoves);      // A57: rt01-10's probes (section 16.10)
     const bool print = argc > 1 && std::string (argv[1]) == "--print-digests";
     if (argc > 1 && std::string (argv[1]) == "--cost") { cost(); return 0; }
+    if (argc > 1 && std::string (argv[1]) == "--drift") { sampleAndHold(); drifts(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A68: TG-02 and DQ-08 to DQ-12 alone
     if (argc > 2 && std::string (argv[1]) == "--rd12")      // A57, RD12's census at one limit (a number, or "none"); "renders", "feedback" or "all"
         return rd12Report (std::string (argv[2]) == "none" ? std::numeric_limits<float>::infinity() : std::stof (argv[2]), argc > 3 ? argv[3] : "all");
     if (argc > 1 && std::string (argv[1]) == "--clamps") { clampReport (argc > 2 ? argv[2] : ""); return 0; }      // A56's matrix: RD12's clamp in LI-01's renders (report only; with a folder, 48 kHz's pairs that differ)
@@ -6008,6 +6222,7 @@ int main (int argc, char** argv)
     triggerPorts();
     triggerInput();
     sampleAndHold();
+    drifts();
     strikeHeldByPanic();
     adoption();
     portsCarry();

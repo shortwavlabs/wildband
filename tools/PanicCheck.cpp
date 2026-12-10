@@ -804,6 +804,80 @@ void sampleAndHold()
                                     + juce::String ((int) playFirst) + ", after RECEIVE turned on " + juce::String ((int) grantFirst));
 }
 
+/** PT-05 and PT-06, DRIFT's forms (MODULATION-DESIGN-REVIEW.md, section 7.4; A68): the standalone's instrument, LOCAL into IN,
+    DRIFT A into STRIKE and B into ROOM's CUTOFF (COUPLE full), A at SPEED and RANGE 1, so that it rises through STRIKE's 0.35
+    several times a second. Before PANIC, A plucks STRIKE. Through PANIC, A and B keep moving (C3.9) while the output stays
+    exactly silent and STRIKE is plucked no more (PR-4, D21); after LOCAL's gesture, a source restarted, A plucks again */
+void driftThroughPanic()
+{
+    auto& t = tally["PT-05"];
+    ++t.cases;
+    Instrument instrument;
+    Host h (48000.0, 64, &instrument);
+    Graph g = localIntoIn (false);
+    g.connect (kDriftAOut, kResExciteIn);
+    g.connect (kDriftBOut, kSpaceCutoffIn, -0.5f);
+    instrument.params[kCouple] = 1.0f;
+    instrument.driftKnobs[kDriftASpeed] = 1.0f;
+    instrument.driftKnobs[kDriftARange] = 1.0f;
+    instrument.driftKnobs[kDriftBSpeed] = 0.9f;
+    instrument.cables.publish ({ Legacy { g } });
+    auto between = [&] (auto read)      // between two blocks
+    {
+        h.hold = true;
+        while (! h.holding.load()) std::this_thread::sleep_for (std::chrono::milliseconds (1));
+        const auto v = read();
+        h.hold = false;
+        return v;
+    };
+    auto hits = [&] { return between ([&] { return instrument.engine.resonator().hits; }); };
+    auto a = [&] { return between ([&] { return instrument.engine.output (kDriftAOut, 0); }); };
+    auto b = [&] { return between ([&] { return instrument.engine.output (kDriftBOut, 0); }); };
+    auto watch = [&] (double seconds)      // A read between blocks every 2 ms, through a detector as STRIKE's: the rises STRIKE hears
+    {
+        TriggerDetector d;
+        int rises = 0;
+        double last = nowMs();
+        const double until = last + seconds * 1000.0;
+        while (nowMs() < until)
+        {
+            const float v = a();
+            const double now = nowMs();
+            rises += d.process (v, (float) ((now - last) / 1000.0)) ? 1 : 0;
+            last = now;
+            pump (0.002);
+        }
+        return rises;
+    };
+    if (! h.sounding (3.0)) { ++t.inconclusive; check (false, "PT-05 (DRIFT): INCONCLUSIVE, LOCAL not heard within 3 s"); return; }
+    const int h0 = hits();
+    const int risesBefore = watch (2.0);
+    const int plucked = hits() - h0;
+    instrument.requestPanic();
+    const int64_t origin = h.begun.load() * h.n;
+    pump (0.05);
+    const int heldHits = hits();
+    std::vector<float> as, bs;
+    int risesHeld = 0;
+    for (int k = 0; k < 4; ++k) { risesHeld += watch (0.7); as.push_back (a()); bs.push_back (b()); }
+    h.until (origin + h.samples (2.8));
+    const auto s = h.span (origin, origin + h.samples (2.8));
+    t.sounded += ! s.silent();
+    int movedA = 0, movedB = 0;
+    for (int k = 1; k < 4; ++k) { movedA += ! juce::exactlyEqual (as[(size_t) k], as[(size_t) k - 1]); movedB += ! juce::exactlyEqual (bs[(size_t) k], bs[(size_t) k - 1]); }
+    juce::String path;
+    for (int k = 0; k < 4; ++k) path << " " << juce::String (as[(size_t) k], 3) << "/" << juce::String (bs[(size_t) k], 3);
+    check (plucked >= 1 && movedA == 3 && movedB == 3 && s.silent(), "PT-05 (DRIFT) through PANIC, DRIFT keeps moving (C3.9): A/B at 0.7 s steps" + path + "; 2.8 s from the origin, " + s.str()
+                                                                      + " (before it, A rose through STRIKE's 0.35 " + juce::String (risesBefore) + " times in 2 s and plucked " + juce::String (plucked) + ")");
+    const int duringPanic = hits() - heldHits;
+    instrument.restartLocal();      // LOCAL's gesture: a source restarted (PR-4)
+    const int risesAfter = watch (2.0);
+    const int rearmed = hits() - heldHits - duringPanic;
+    check (plucked >= 1 && risesHeld >= 2 && duringPanic == 0 && rearmed >= 1,
+           "PT-06 (DRIFT) STRIKE fed by DRIFT after PANIC: A rose through 0.35 " + juce::String (risesHeld) + " times in 2.8 s and plucked " + juce::String (duringPanic)
+               + "; after LOCAL's gesture, " + juce::String (risesAfter) + " rises and " + juce::String (rearmed) + " plucks in 2 s (D21)");
+}
+
 /** PT-06, RECEIVE against CC 120 (the owner, A67's review, 5): a deterministic order, at the shells. RECEIVE turned on after
     a CC 120 and before the shell's timer applies that PANIC is revoked by it, as before (PANIC-FIX). The grant releases
     STRIKE's hold in the meantime (the registered gap: a callback sees a grant it cannot tell from a later one); once the
@@ -876,7 +950,7 @@ int main (int argc, char** argv)
     malloc_logger = countAllocs;
 
     if (wanted ("PI-07")) for (const bool midi : { false, true }) standalone (stations[0], stations[3], midi);
-    if (wanted ("PT-05") || wanted ("PT-06")) sampleAndHold();
+    if (wanted ("PT-05") || wanted ("PT-06")) { sampleAndHold(); driftThroughPanic(); }
     if (wanted ("PT-06")) receiveAgainstCc120();
     if (wanted ("PI-01")) for (const bool midi : { false, true }) localOnly (midi);
     if (wanted ("PI-02")) for (const bool midi : { false, true }) localAndRadio (midi);

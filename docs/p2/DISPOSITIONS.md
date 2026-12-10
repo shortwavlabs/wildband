@@ -689,3 +689,24 @@ The owner: "Approved: seal p2-routing-7 for the next patching audition." No DSP 
 - **Next:** step 3, DRIFT's audit and port, with PT-06's DRIFT form.
 - **Not done:** cross-format qualification; RT-13 and A47's held-out qualification; no install, merge or release.
 
+
+## 15. A67's review, and step 3: DRIFT (2026-12-10, A68)
+
+| Asked | Done |
+|---|---|
+| "1. PG-11: Correct the test's grab point if the cable plug remains genuinely accessible. Do not weaken its assertion." | The plug stays reachable: PG-11 now searches the cable from 16 to 30 px for a point the field itself reports as that cable's end and no socket, and requires it (stricter than the fixed 22 px it replaces). With DRIFT's 15 new sockets the field would have been denser: the editor is 1260 px wide (980 before) and the standalone's minimum 1100 (860), which keeps the sockets' reach at 13.7 px in the editor and 11.9 px at the standalone's minimum, as before. Hit targets and gestures unchanged. PG-11 passes |
+| "2. Tuner static" | a8c1b61: RADIO's HITS trigger output is broadcast-only; AUDIO, LEVEL and HITS CV unchanged; TG-02 red, then green, not re-baselined; RT-01's 12 passing forms unchanged |
+| "3. Sample-and-hold: Confirm the proposed lifecycle." | Kept through PANIC, CLEAR, NEW and "WILDBAND"; a restore sets it to 0. Engine (DQ-12) and plug-in (the state check: 0.2483 kept through all four; 0 after a restore; red when NEW clears it) |
+| "4. PLAY and PANIC" | a8c1b61: only a PLAY that restarts LOOP releases STRIKE's hold; red, then green. No trigger raises the count (for step 4) |
+| "5. PANIC concurrency" | a8c1b61: a deterministic order at both shells, red then green; the gap from RECEIVE's grant to the timer's pass stays registered, not excluded |
+| Step 3: "Audit the pinned original Tapestry DRIFT implementation" | [DRIFT-AUDIT.md](DRIFT-AUDIT.md): the source at `48517c8` by digest, its laws, D10 confirmed, every change from the original |
+| "Preserve its musical behavior and parameter laws" | DQ-01: the core against the original compiled beside it, bit for bit, six rates, 36 checks (36 of 36 fail with one constant changed). The knobs in the original's ranges and defaults |
+| "two independent instances"; "outputs A, B and normalized C"; "independent trigger outputs at new random segments" | DQ-03 to DQ-12: A, B, C = clamp ((A + B) / √2), and A> and B> at each new segment (359 in 60 s at SPEED 1) |
+| "Verify modulation and cross-modulation, seed persistence, instance isolation and PANIC behavior" | DQ-11 (nine cables among A, B and C, equal to a model bit for bit), DQ-13 (seeds saved, restored, restarting the trajectory), DQ-10 (B moved and modulated, A unchanged bit for bit), DQ-12 and PT-05, PT-06 (DRIFT moves through PANIC; STRIKE fed by DRIFT held until a source restarts) |
+| "Maintain existing CV, routing, state and patching compatibility" | Saved IDs and every existing parameter's position unchanged; DRIFT's eight appended with version hint 7; an older state restores DRIFT's defaults (GC-3) |
+
+### Readiness at A68
+
+- **Still red, none re-baselined:** A63's 17 lines. PG-11 and TG-02's static check now pass.
+- **Not done:** DRIFT's panel and MIDI learn (no production UI in this step); cross-format qualification; RT-13 and A47's held-out qualification; no seal, install, merge or release.
+- **Next:** step 4, LOOP's slice trigger.

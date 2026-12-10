@@ -103,23 +103,28 @@ Fixed, not choices: STRIKE plucks beside the broadcast, response Organic; the mo
 
 RECEIVE, LEARN, PANIC, MIC's enable and permission, KORUPT on/off, its choices and VINTAGE (formerly ORIGINAL), ROOM on/off and CLEAR (a panel button; `space.clear_in` waits for its port, P2), the station addresses, the audio device, ENGINE / DRY / REFERENCE (a listening comparison).
 
-## Planned: DRIFT A and DRIFT B (essential; not implemented; *proposed names and contract*, for the control-contract review)
+## DRIFT A and DRIFT B (the owner's, 2026-12-07; built in A68, contract C3 of [MODULATION-DESIGN-REVIEW.md](p2/MODULATION-DESIGN-REVIEW.md), D5, D6, D10; audit [p2/DRIFT-AUDIT.md](p2/DRIFT-AUDIT.md))
 
-**The owner's increment (2026-12-07), which supersedes the outputs below:** two independent generators, A and B; three simultaneous patchable outputs, A, B and C, where C is the normalized sum of A and B; one sample-and-hold utility; no dedicated clock or sequencer. The per-generator outputs in the table (`random_out`, `mixed_out`, `out`, `activity_out`) were a proposal; which of them survive beside A, B and C, and the final IDs, are registered with DRIFT's tests. What "normalized" means for C is registered there too.
+Two instances of one port of Tapestry's Drift, sharing nothing. The resonator's DRIFT knob (`drift`, `resonator.drift_cv_in`) is another thing; the name clash is for the control-contract review (D7). `X` is `a` or `b`.
 
-Two instances of one implementation, derived from Tapestry's Drift; nothing shared between them. `X` is `a` or `b`. Final IDs are given when the module is built, and never renamed after. The existing DRIFT knob (`drift`, `resonator.drift_cv_in`) is another thing; the name clash is for that review.
+| ID | Label | Direction, type | Meaning |
+|---|---|---|---|
+| `drift.a_out`, `drift.b_out` | A, B | out, CV, bipolar −1 to +1 | Each generator's output, after RANGE and OFFSET, in units of the original's 5 V, clamped to ±1 |
+| `drift.c_out` | C | out, CV, bipolar −1 to +1 | clamp ((A + B) / √2, −1, +1) (D5) |
+| `drift.a_trig_out`, `drift.b_trig_out` | A>, B> | out, trigger | An event at each new random segment, at the rate SPEED sets (D10) |
+| `drift_X.in` | IN | in, CV, up to four cables | What MIX blends in (the original's "Signal B"): the clamped sum, unsmoothed. Unplugged, MIX does nothing |
+| `drift_X.speed_in`, `range_in`, `offset_in`, `mix_in` | SPEED, RANGE, OFFSET, MIX | in, CV, up to four cables | Each control is its knob + COUPLE × its cables' smoothed, clamped sum, within the knob's range (as ROOM's nine) |
 
-| Port | Direction, type | Meaning |
-|---|---|---|
-| `drift_X.random_out` | out, CV | The generated signal before the mix |
-| `drift_X.mixed_out` | out, CV | With the external input mixed in |
-| `drift_X.out` | out, CV | After range and offset: the one to patch |
-| `drift_X.activity_out` | out, CV | How much it is moving |
-| `drift_X.in` | in, CV | The external signal the mix takes |
-| `drift_X.speed_in`, `range_in`, `offset_in`, `mix_in` | in, CV | One destination per control, bipolar depth per connection |
-| `drift_X.reseed_in` | in, trigger | A new trajectory, rate limited *(proposed; the source has none)* |
+**Parameters** (version hint 7, after the mixer's; the 43rd to the 50th in the VST3's order; the AU's order JUCE's, frozen in `tools/PluginCheck.cpp`). The original's ranges and defaults, which are also their migration defaults (GC-3). Not MIDI targets yet, so no saved MIDI target moves (GC-2).
 
-Open: bipolar outputs need the CV type to carry sign (today's is unipolar, 0 to 1); which rate it is evaluated at; one generator modulating the other, and itself only through a delayed, bounded path; how a seed is saved so that a session comes back as it was; what reset, PANIC and an offline bounce do to the trajectory. Parameters (SPEED, RANGE, OFFSET, MIX, per instance): ranges and laws after the Vult audit. Excluded: nothing of it reaches RECEIVE, permissions or the output protections.
+| ID | Host name | Range | Default | Law (the original's) |
+|---|---|---|---|---|
+| `drift_X.speed` | DRIFT A SPEED, DRIFT B SPEED | 0 to 1 | 0.38 | 0.01 × exp (6.397 × smoothstep (speed)) Hz: 0.01 to 6 Hz; smoothed 18 ms |
+| `drift_X.range` | … RANGE | 0 to 1 | 0.72 | smoothstep (range) scales the signal; 12 ms |
+| `drift_X.offset` | … OFFSET | 0 to 1 | 0.5 | 2 × (offset − 0.5) added after RANGE; 12 ms |
+| `drift_X.mix` | … MIX | −1 to +1 | 0 | \|mix\| crossfades to IN, sign (mix) its polarity; 10 ms |
+
+**Saved, not parameters:** `drift_a.seed`, `drift_b.seed` (0 ≤ seed < 1; A 0.374151, the original's, and B 0.731937 by default). A restore restarts both generators from them; nothing else does: not PANIC, a host's reset, NEW, CLEAR or "WILDBAND" (C3.8, C3.9, D6). No reseed: the source has none.
 
 ## The sample-and-hold (S&H; the owner's, 2026-12-07; built in A67, contracts C4 and C5 of [MODULATION-DESIGN-REVIEW.md](p2/MODULATION-DESIGN-REVIEW.md), D8, D9, D12)
 
@@ -215,6 +220,7 @@ Brought forward by the owner after LOOP's audition. The new ports, their normals
 - **Audio inputs:** `loop.audio_in`, `korupt.audio_in`, `dissolve.audio_in`, `rings.audio_in`, `space.filter_in`, `space.delay_in`, `space.reverb_in`, `mixer.in_1` to `mixer.in_4`, and `master.audio_in` (MASTER IN, A45: normalled to `mixer.mix_out`, a cable overrides it; [p2/ROUTING.md](p2/ROUTING.md) §13).
 - **Rules:** a cable replaces its input's normal, and outputs never break one. Up to four audio cables into one input are added; a CV input takes up to four, each with its own depth, their sum clamped to −1 to +1 (A66; one until then). Loops are refused, except into LOOP's input.
 - **The mixer's twelve host parameters** (hint 6): `mixer.level_1` to `_4`, `mixer.pan_1` to `_4`, `mixer.mute_1` to `_4`.
+- **DRIFT's eight host parameters** (hint 7): `drift_a.speed` to `drift_b.mix` (the DRIFT section above).
 - **One saved choice:** `loop.voice`, LOOP in the voice (on).
 - **LEVEL** acts on the master, after MASTER IN (A45).
 - **Registered here and built later in P2:** the trigger ports (`loop.play_in`, `loop.mark_in`, `loop.next_in`, `space.clear_in`) and the destinations of the requirements table.
@@ -224,8 +230,8 @@ Brought forward by the owner after LOOP's audition. The new ports, their normals
 | Requirement | Today | Gap |
 |---|---|---|
 | A destination for every musically meaningful continuous control | PITCH, SHAPE, TONE, STRIKE, DRIFT, FEEDBACK; ROOM's nine | TUNE, MIX, LEVEL, STATIC; DISSOLVE's own controls (it borrows six knobs); the place's blend |
-| Two DRIFT generators | None | Both instances, their ports above, the signed CV type |
-| Gate/trigger ports | The trigger type, with HITS's two trigger outputs and the sample-and-hold's ports (A67); STRIKE still takes a CV and finds hits in it | DRIFT's (step 3), LOOP's slice (step 4), RADIO's NEXT and PREV (step 5); triggers for the model and what is to come |
+| Two DRIFT generators | Both, with their ports and parameters (A68) | Their panel; MIDI learn for their knobs |
+| Gate/trigger ports | The trigger type, with HITS's two trigger outputs and the sample-and-hold's ports (A67), and DRIFT's two (A68); STRIKE still takes a CV and finds hits in it | LOOP's slice (step 4), RADIO's NEXT and PREV (step 5); triggers for the model and what is to come |
 | Several sources per destination | Four cables per audio or CV input (A66): audio summed; CV the sum of depth × source, clamped to −1 to +1 (D2, D4) | — (trigger inputs take one, D12) |
 | Bipolar depth per connection | Yes | MIDI control of a cable's depth |
 | Fan-out | Yes | — |

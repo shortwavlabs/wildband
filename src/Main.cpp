@@ -37,6 +37,7 @@ juce::String statusLogPath; // --log=FILE (test aid): one status line every 5 s
  #define WILDBAND_PROFILE "integration"
 #endif
 juce::String settingsProfile = WILDBAND_PROFILE;
+constexpr int kDefaultWidth = 1260, kMinWidth = 1100;      // A68: with DRIFT's ten inputs, a socket's reach is as accepted with 35 (13.7 px default, 11.9 at the smallest)
 constexpr int kDefaultHeight = 1126, kMinHeight = 1086;     // of the window's content (LOOP's editor: LE-D1; the mixer, 84 more; UI-12's row, 28)
 bool navTest = false;       // --nav-test (test aid): NEXT at 12 s, five quick NEXTs at 22 s, PREVIOUS at 32 s
 bool switchTest = false;    // --switch-test (test aid): move the output to the built-in speakers and back while playing
@@ -314,7 +315,7 @@ public:
         openMidiInputs();
         midiList = juce::MidiDeviceListConnection::make ([this] { openMidiInputs(); });
 
-        setSize (980, kDefaultHeight);
+        setSize (kDefaultWidth, kDefaultHeight);
         startTimerHz (30);
     }
 
@@ -1277,7 +1278,7 @@ private:
             setUsingNativeTitleBar (true);
             setContentOwned (new MainComponent (measure, muted, station, output), true);
             setResizable (true, false);
-            setResizeLimits (860, kMinHeight, 1600, 1200);
+            setResizeLimits (kMinWidth, kMinHeight, 1600, 1200);
             centreWithSize (getWidth(), getHeight());
             setVisible (true);
         }

@@ -214,7 +214,7 @@ int main()
     {
         WildbandProcessor p;
         check (choices (p) == "4/0/0", "a new instance: half and half, as upstream, a position (" + choices (p) + ")");
-        check (p.getParameters().size() == kNumParams + 1 + kNumSpaceParams + kNumKoruptParams + kNumLoopParams + kNumMixerParams, "they are not host parameters: " + juce::String (p.getParameters().size()) + " of those (the ten, MODEL, ROOM's nine, KORUPT's five, LOOP's five, the mixer's twelve)");
+        check (p.getParameters().size() == kNumParams + 1 + kNumSpaceParams + kNumKoruptParams + kNumLoopParams + kNumMixerParams + kNumDriftParams, "they are not host parameters: " + juce::String (p.getParameters().size()) + " of those (the ten, MODEL, ROOM's nine, KORUPT's five, LOOP's five, the mixer's twelve, DRIFT's eight)");
     }
     struct Old { const char* name; juce::MemoryBlock state; const char* want; int model; };
     const Old olds[] = { { "version 1, before Rings", stateOf (1, {}), "0/0/0", 0 }, { "version 2, with the model", stateOf (2, { { "model", 2 } }), "0/0/0", 2 },
@@ -1015,6 +1015,122 @@ int main()
             check (changed == 0, "RT-11 the mixer's twelve are MIDI targets 42 to 53, named mixer.*, not actions (" + juce::String (changed) + " changed)");
         }
     }
+    // ---- DQ-13 (C3.2, C3.8, D6; A68): DRIFT A's and B's eight knobs, host parameters after the mixer's; their seeds, saved;
+    // a restore restarts each generator from its seed. Nothing else does
+    std::printf ("DQ-13 DRIFT's parameters, seeds and state (A68)\n");
+    {
+        auto xmlOf = [] (WildbandProcessor& p) { juce::MemoryBlock mb; p.getStateInformation (mb); return juce::AudioProcessor::getXmlFromBinary (mb.getData(), (int) mb.getSize()); };
+        auto restoreXml = [] (WildbandProcessor& p, const juce::XmlElement& x) { juce::MemoryBlock mb; juce::AudioProcessor::copyXmlToBinary (x, mb); p.setStateInformation (mb.getData(), (int) mb.getSize()); };
+        auto values = [] (WildbandProcessor& p) { juce::String s; for (int i = 0; i < kNumDriftParams; ++i) s << " " << juce::String (p.instrument.driftKnobs[(size_t) i].load(), 3); return s; };
+        auto hosted = [] (WildbandProcessor& p) { juce::String s; for (int i = 0; i < kNumDriftParams; ++i) s << " " << juce::String (p.driftParameter (i).get(), 3); return s; };
+        auto moved = [] (int i) { return i % 4 == 3 ? (i < 4 ? -0.6f : 0.3f) : 0.1f + 0.1f * (float) i; };
+        auto block = [] (WildbandProcessor& p) { if (p.instrument.sampleRate.load() <= 0) p.prepareToPlay (48000.0, 256); juce::AudioBuffer<float> b (2, 256); juce::MidiBuffer m; p.processBlock (b, m); };
+        juce::String defaults, configured;
+        for (int i = 0; i < kNumDriftParams; ++i) { defaults << " " << juce::String (driftParamDefaults[i], 3); configured << " " << juce::String (moved (i), 3); }
+        const int first = kNumParams + 1 + kNumSpaceParams + kNumKoruptParams + kNumLoopParams + kNumMixerParams;
+        {
+            WildbandProcessor p;
+            int wrong = p.getParameters().size() != first + kNumDriftParams;
+            for (int i = 0; i < kNumDriftParams && wrong == 0; ++i)
+            {
+                auto* q = dynamic_cast<juce::AudioParameterFloat*> (p.getParameters()[first + i]);
+                wrong += q == nullptr || q->getParameterID() != driftParamIds[i] || q->getVersionHint() != 7 || q->getName (64) != juce::String ("DRIFT ") + driftParamNames[i]
+                         || ! juce::exactlyEqual (q->range.start, driftParamMin (i)) || ! juce::exactlyEqual (q->range.end, 1.0f) || ! juce::exactlyEqual (q->get(), driftParamDefaults[i]);
+            }
+            check (wrong == 0, "DQ-13 the eight after the mixer's twelve, in order, last: IDs drift_a.* and drift_b.*, version hint 7, named DRIFT A SPEED and so on, MIX -1 to +1 and the others 0 to 1, "
+                               "at the original's defaults (" + juce::String (wrong) + " wrong)");
+            check (values (p) == defaults && hosted (p) == defaults && juce::exactlyEqual (p.instrument.driftSeed[0].load(), drift::kSeedA) && juce::exactlyEqual (p.instrument.driftSeed[1].load(), drift::kSeedB),
+                   "DQ-13 a new instance: the eight at their defaults, seeds A and B (" + values (p) + ")");
+        }
+        {
+            WildbandProcessor p, q;
+            for (int i = 0; i < kNumDriftParams; ++i) p.driftParameter (i).setValueNotifyingHost (p.driftParameter (i).convertTo0to1 (moved (i)));
+            block (p);
+            auto x = xmlOf (p);
+            const bool written = std::abs (x->getDoubleAttribute ("drift_a.seed", -1.0) - drift::kSeedA) < 1.0e-6 && std::abs (x->getDoubleAttribute ("drift_b.seed", -1.0) - drift::kSeedB) < 1.0e-6;
+            x->setAttribute ("drift_a.seed", 0.25);
+            x->setAttribute ("drift_b.seed", 0.625);
+            restoreXml (q, *x);
+            const auto y = xmlOf (q);
+            check (written && values (q) == configured && hosted (q) == configured && juce::exactlyEqual (q.instrument.driftSeed[0].load(), 0.25f) && juce::exactlyEqual (q.instrument.driftSeed[1].load(), 0.625f)
+                       && std::abs (y->getDoubleAttribute ("drift_a.seed") - 0.25) < 1.0e-9 && std::abs (y->getDoubleAttribute ("drift_b.seed") - 0.625) < 1.0e-9,
+                   "DQ-13 the eight and both seeds are saved (drift_a.seed, drift_b.seed) and come back with the state, in the host's parameters too, and are saved again (" + values (q) + ")");
+            // the restore restarts both generators from those seeds: after one block (16 control intervals), A and B are fresh
+            // generators' from 0.25 and 0.625 with the knobs restored; restored a second time, the same again (C3.8)
+            auto fresh = [&] (int g, float seed)
+            {
+                drift::Generator d (seed);
+                drift::Controls k { moved (4 * g), moved (4 * g + 1), moved (4 * g + 2), moved (4 * g + 3) };
+                for (int i = 0; i < 16; ++i) d.process (k, 0.0f, false, 3000.0f);
+                return d.out;
+            };
+            auto outs = [] (WildbandProcessor& w) { return std::make_pair (w.instrument.engine.output (kDriftAOut, 0), w.instrument.engine.output (kDriftBOut, 0)); };
+            block (q);
+            const auto once = outs (q);
+            for (int i = 0; i < 40; ++i) block (q);
+            const auto later = outs (q);
+            restoreXml (q, *x);
+            block (q);
+            const auto again = outs (q);
+            check (juce::exactlyEqual (once.first, fresh (0, 0.25f)) && juce::exactlyEqual (once.second, fresh (1, 0.625f)) && once != later && again == once,
+                   "DQ-13 a restore restarts A and B from the seeds it gives (C3.8, D6): one block on, they are fresh generators' from 0.25 and 0.625 (" + juce::String (once.first, 4) + ", "
+                   + juce::String (once.second, 4) + "); 40 blocks later they have moved on; restored again, the same values come back");
+            q.instrument.panic = true;
+            block (q);
+            const auto afterPanic = outs (q);
+            WildbandProcessor r;
+            restoreXml (r, *x);
+            for (int i = 0; i < 2; ++i) block (r);
+            check (afterPanic == outs (r), "DQ-13 PANIC restarts nothing: the block after it, A and B are where a restored instance without PANIC is (C3.9)");
+            const auto old = stateOf (3, { { "model", 1 } });      // as a build before DRIFT writes it
+            q.setStateInformation (old.getData(), (int) old.getSize());
+            check (values (q) == defaults && hosted (q) == defaults && juce::exactlyEqual (q.instrument.driftSeed[0].load(), drift::kSeedA) && juce::exactlyEqual (q.instrument.driftSeed[1].load(), drift::kSeedB),
+                   "DQ-13 a state without them (saved before DRIFT): the eight at their defaults, seeds A and B (" + values (q) + ")");
+            WildbandProcessor n, blank;
+            auto z = xmlOf (blank);
+            z->setAttribute ("drift_a.speed", 7.0);
+            z->setAttribute ("drift_a.mix", -9.0);
+            z->setAttribute ("drift_b.range", "nan");
+            z->setAttribute ("drift_a.seed", "nan");
+            z->setAttribute ("drift_b.seed", 3.5);
+            restoreXml (n, *z);
+            check (juce::exactlyEqual (n.instrument.driftKnobs[kDriftASpeed].load(), 1.0f) && juce::exactlyEqual (n.instrument.driftKnobs[kDriftAMix].load(), -1.0f)
+                       && juce::exactlyEqual (n.instrument.driftKnobs[kDriftBRange].load(), driftParamDefaults[kDriftBRange])
+                       && juce::exactlyEqual (n.instrument.driftSeed[0].load(), drift::kSeedA) && juce::exactlyEqual (n.instrument.driftSeed[1].load(), drift::kSeedB),
+                   "DQ-13 nonsense (SPEED 7, MIX -9, RANGE nan, seeds nan and 3.5) restores inside each range, nan at its default, a seed outside 0 .. 1 at its default (" + values (n) + ")");
+        }
+        {   // A67's review, 3, in the plug-in: HOLD OUT sampled from DRIFT A at its events keeps its value through NEW, CLEAR,
+            // "WILDBAND" (their cables gone) and PANIC; a restore makes it 0 (C4.3, C4.6)
+            WildbandProcessor p;
+            auto hold = [&p] { return p.instrument.engine.output (kShHoldOut, 0); };
+            PatchState s = playedOf (factoryPatch (Factory::New));
+            s.graph.connect (kDriftATrigOut, kShTriggerIn);
+            s.graph.connect (kDriftAOut, kShSignalIn);
+            p.setPatch (HeldPatch { {}, s, true });
+            p.driftParameter (kDriftASpeed).setValueNotifyingHost (1.0f);      // 6 Hz: a segment every 167 ms
+            int n = 0;
+            while (n < 400 && juce::exactlyEqual (hold(), 0.0f)) { block (p); ++n; }
+            for (int i = 0; i < 4; ++i) block (p);
+            const float held = hold();
+            juce::String path;
+            bool kept = ! juce::exactlyEqual (held, 0.0f);
+            for (const auto f : { Factory::New, Factory::Clear, Factory::Wildband })
+            {
+                p.load (f);
+                for (int i = 0; i < 40; ++i) block (p);
+                kept = kept && juce::exactlyEqual (hold(), held);
+                path << " " << juce::String (hold(), 4);
+            }
+            p.instrument.panic = true;
+            for (int i = 0; i < 40; ++i) block (p);
+            kept = kept && juce::exactlyEqual (hold(), held);
+            auto x = xmlOf (p);
+            restoreXml (p, *x);
+            block (p);
+            check (kept && juce::exactlyEqual (hold(), 0.0f), "A67's review, 3, in the plug-in: HOLD OUT, sampled from DRIFT A (" + juce::String (held, 4) + "), is kept through NEW, CLEAR, \"WILDBAND\" and PANIC ("
+                   + path.trim() + "), and a restore makes it 0 (" + juce::String (hold(), 4) + ")");
+        }
+    }
     // ---- RT-20e (docs/p2/ROUTING.md, section 12, S1 and S3): disconnected normals and KORUPT's IN VOICE in the plug-in's state
     std::printf ("RT-20e normals and KORUPT's IN VOICE in the plug-in's state (A42)\n");
     {
@@ -1354,8 +1470,8 @@ int main()
             const auto image = f.createComponentSnapshot (f.getLocalBounds(), true, 1.0f);
             auto panel = [&image] (juce::Point<float> c) { return image.getPixelAt (juce::roundToInt (c.x + 10.0f), juce::roundToInt (c.y + 10.0f)).getARGB() == ui::kPanel.getARGB(); };
             const bool shapes = ! panel (f.socket (kResAudioIn)) && ! panel (f.socket (kMixerIn1)) && panel (f.socket (kResPitchIn)) && panel (f.socket (kSpaceCutoffIn));
-            check (reachable && triggers == 4 && shapes, "UI-11a every port of the registry has its socket on the field, reachable by the mouse (" + juce::String (kNumPorts)
-                                                     + "); audio sockets drawn square, control round; the four trigger ports among them (A67)");
+            check (reachable && triggers == 6 && shapes, "UI-11a every port of the registry has its socket on the field, reachable by the mouse (" + juce::String (kNumPorts)
+                                                     + "); audio sockets drawn square, control round; the six trigger ports among them (A67, A68: DRIFT's two)");
             // (b) between the rows, with no cable, the field is bare: no normal (dashed, dotted or crossed), no IN THE VOICE line
             int marks = 0;
             const int rows = image.getHeight() - 64 - 68;
@@ -1422,7 +1538,20 @@ int main()
                 pressIt (fresh);
                 const PatchState before = o.played();
                 const auto space = juce::Point<float> (4.0f, 100.0f);
-                auto plugPoint = [&] (int from, int to, int end) { const auto path = ui::PatchBay::cable (o.field.socket (from), o.field.socket (to)); return path.getPointAlongPath (end == from ? 22.0f : path.getLength() - 22.0f); };
+                // a point of the plug, 16 to 30 px from its end, outside every socket's reach, where a press finds this cable's plug at
+                // that end (A68, the owner's disposition 1: a fixed 22 px fell inside the neighbouring socket's reach). None: the plug is
+                // not accessible, and the check fails
+                auto plugPoint = [&] (int from, int to, int end) -> std::optional<juce::Point<float>>
+                {
+                    const auto path = ui::PatchBay::cable (o.field.socket (from), o.field.socket (to));
+                    for (float d = 16.0f; d <= 30.0f; d += 1.0f)
+                    {
+                        const auto q = path.getPointAlongPath (end == from ? d : path.getLength() - d);
+                        const auto h = o.field.hit (q);
+                        if (h.socket < 0 && h.cable >= 0 && h.cable == o.field.indexOf (from, to) && h.end == end) return q;
+                    }
+                    return std::nullopt;
+                };
                 dragOn (o.field, o.field.socket (kLocalAudioOut), o.field.socket (kMixerIn2));
                 o.settle();
                 const bool second = isExplicitAs (o, plus (before, kLocalAudioOut, kMixerIn2)) && o.field.selected == kMixerIn2 && o.field.selectedFrom == kLocalAudioOut;      // made, and selected for DEPTH
@@ -1437,17 +1566,20 @@ int main()
                 dragOn (o.field, o.field.socket (kLocalAudioOut), space);
                 o.settle();
                 const bool stillKept = sameState (o.played(), fanned);                           // and the output's socket still starts a new cable (G2's click withdrawn)
-                dragOn (o.field, plugPoint (kLocalAudioOut, kMixerIn3, kLocalAudioOut), space);      // MIXER IN 3's cable, by its plug at LOCAL OUT (selected, and on top of the four there)
+                const auto at3 = plugPoint (kLocalAudioOut, kMixerIn3, kLocalAudioOut);
+                if (at3) dragOn (o.field, *at3, space);      // MIXER IN 3's cable, by its plug at LOCAL OUT (selected, and on top of the four there)
                 o.settle();
                 const bool pulledOut = ! o.played().graph.contains (kLocalAudioOut, kMixerIn3) && o.played().graph.size() == fanned.graph.size() - 1;
-                dragOn (o.field, plugPoint (kLocalAudioOut, kMixerIn2, kMixerIn2), o.field.socket (kMixerIn4));      // MIXER IN 2's cable, by its plug at the input
+                const auto at2 = plugPoint (kLocalAudioOut, kMixerIn2, kMixerIn2);
+                if (at2) dragOn (o.field, *at2, o.field.socket (kMixerIn4));      // MIXER IN 2's cable, by its plug at the input
                 o.settle();
                 const bool movedIn = o.played().graph.contains (kLocalAudioOut, kMixerIn4) && ! o.played().graph.contains (kLocalAudioOut, kMixerIn2);
                 const PatchState pulled = o.played();
-                check (fresh != nullptr && second && third && kept && stillKept && pulledOut && movedIn && ! pulled.graph.contains (kLocalAudioOut, kMixerIn3) && pulled.graph.contains (kLocalAudioOut, kMixerIn4) && pulled.graph.size() == before.graph.size() + 1,
+                check (fresh != nullptr && at3 && at2 && second && third && kept && stillKept && pulledOut && movedIn && ! pulled.graph.contains (kLocalAudioOut, kMixerIn3) && pulled.graph.contains (kLocalAudioOut, kMixerIn4) && pulled.graph.size() == before.graph.size() + 1,
                        "PG-11 the plug-in's editor, after NEW: two drags from LOCAL OUT's socket, which has cables, add two cables; the same drag into space removes nothing, a click on a cable first or not; a drag from the plug at LOCAL OUT of MIXER IN 3's cable (selected, and on top) into space pulls it out, and one from MIXER IN 2's cable's plug at its input moves it to MIXER IN 4 (A61)"
                        + juce::String (" (made, fanned, kept, still kept, pulled out, moved in: ") + juce::String ((int) second) + juce::String ((int) third) + juce::String ((int) kept)
-                       + juce::String ((int) stillKept) + juce::String ((int) pulledOut) + juce::String ((int) movedIn) + ")");
+                       + juce::String ((int) stillKept) + juce::String ((int) pulledOut) + juce::String ((int) movedIn) + "; a plug point clear of every socket at LOCAL OUT and at MIXER IN 2: "
+                       + juce::String ((int) at3.has_value()) + juce::String ((int) at2.has_value()) + ")" + (movedIn ? juce::String() : ": " + describeCables (pulled.graph)));
             }
         }
         {
@@ -1746,8 +1878,8 @@ int main()
             for (auto& m : o.editor.modes) told += m.getTooltip().contains ("VOICE WET and VOICE BLEND");
             check (label != nullptr && shownIn (o.editor, label) && label->getText().contains ("VOICE") && told == 3,
                    "UI-12f MODE (ENGINE, DRY, REFERENCE) is labelled as VOICE's, and each of its buttons says it acts on VOICE WET and VOICE BLEND only (" + juce::String (told) + " of 3)");
-            check (o.p.getParameters().size() == kNumParams + 1 + kNumSpaceParams + kNumKoruptParams + kNumLoopParams + kNumMixerParams,
-                   "UI-12g no host parameter added: " + juce::String (o.p.getParameters().size()) + " (the 42 of before)");
+            check (o.p.getParameters().size() == kNumParams + 1 + kNumSpaceParams + kNumKoruptParams + kNumLoopParams + kNumMixerParams + kNumDriftParams,
+                   "UI-12g no host parameter added: " + juce::String (o.p.getParameters().size()) + " (the 42 of before, and DRIFT's eight, A68)");
         }
     }
     std::printf ("%d checks, %d failed\n", checks, failures);

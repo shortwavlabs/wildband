@@ -50,6 +50,7 @@ public:
         for (int i = 0; i < kNumLoopParams; ++i) loopKnobs[(size_t) i] = loopParamDefaults[i];
         for (auto& a : loopActions) a = 0;
         for (int i = 0; i < kNumMixerParams; ++i) mixer[(size_t) i] = mixerParamDefaults[i];
+        for (int i = 0; i < kNumDriftParams; ++i) driftKnobs[(size_t) i] = driftParamDefaults[i];
         for (auto& c : ccMap) c = -1;      // no controller is mapped until MIDI LEARN maps one: no guessed defaults
         for (auto& n : noteMap) n = -1;
         cables.publish ({ Legacy { legacyDefault() } });
@@ -90,6 +91,11 @@ public:
     std::atomic<int> koruptVoice { 1 };
     // The mixer (section 5): each channel's LEVEL and PAN, knobs, and MUTE (0 or 1), saved; PANIC leaves them (IR5)
     std::array<std::atomic<float>, kNumMixerParams> mixer;
+    // DRIFT A and B (C3.2, C3.8): their eight knobs, in their own ranges (MIX -1 .. +1); each generator's seed, saved. A restore
+    // sets driftRestart, and the callback restarts both from their seeds (D6). Nothing else restarts them: not PANIC, not NEW
+    std::array<std::atomic<float>, kNumDriftParams> driftKnobs;
+    std::array<std::atomic<float>, 2> driftSeed { drift::kSeedA, drift::kSeedB };
+    std::atomic<bool> driftRestart { false };
     // Station navigation can be mapped too. Targets from kNumParams up to kSpaceTarget are actions, not knobs: PREVIOUS,
     // NEXT, then one per station slot. A controller fires an action when it rises through half way; a mapped note fires
     // it on note-on (and then no longer sets PITCH). The UI thread performs the action (navSteps / presetRequest).
@@ -177,6 +183,7 @@ public:
         if (clear.exchange (false)) engine.reset();      // a host's reset: every sound this instance holds, nothing else
         if (panic.exchange (false)) engine.panic();      // also silences tuner static for the rest of the current retune
         if (loopEmpty.exchange (false)) { engine.clearLoop(); engine.clearHold(); }      // a restore: LOOP empties (LI-06), before the counts below are read (LP-04); the S&H's value is 0 (C4.3)
+        if (driftRestart.exchange (false)) engine.restartDrift (driftSeed[0].load(), driftSeed[1].load());      // a restore: DRIFT from its seeds (C3.8)
         if (localState.load() == kLocalRestart)          // LOCAL's gesture: from its initial state, as a new instance plays it
         {
             local.prepare (sampleRate.load());
@@ -213,6 +220,7 @@ public:
         c.spaceClear = spaceClear.load (std::memory_order_relaxed);
         c.korupt = koruptOn.load (std::memory_order_relaxed);
         for (int i = 0; i < kNumMixerParams; ++i) c.mx[(size_t) i] = mixer[(size_t) i].load (std::memory_order_relaxed);
+        for (int i = 0; i < kNumDriftParams; ++i) c.dp[(size_t) i] = driftKnobs[(size_t) i].load (std::memory_order_relaxed);
         for (int i = 0; i < kNumKoruptParams; ++i) c.kp[(size_t) i] = korupt[(size_t) i].load (std::memory_order_relaxed);
         for (int i = 0; i < kNumKoruptChoices; ++i) c.kc[(size_t) i] = koruptChoices[(size_t) i].load (std::memory_order_relaxed);
         c.koruptOriginal = koruptOriginal.load();      // after the PANIC flag above (requestPanic)

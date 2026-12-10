@@ -66,6 +66,11 @@ public:
             if (i >= kMixMute1) addParameter (hostMixer[(size_t) i] = new juce::AudioParameterBool (id, name, mixerParamDefaults[i] >= 0.5f));
             else addParameter (hostMixer[(size_t) i] = new juce::AudioParameterFloat (id, name, juce::NormalisableRange<float> (0.0f, 1.0f), mixerParamDefaults[i]));
         }
+        // DRIFT A's and B's eight (C3.2, A68): version hint 7, so they come after the mixer's. In the original's ranges, MIX
+        // -1 .. +1. Never reorder, rename or re-hint one
+        for (int i = 0; i < kNumDriftParams; ++i)
+            addParameter (hostDrift[(size_t) i] = new juce::AudioParameterFloat (juce::ParameterID { driftParamIds[i], 7 }, juce::String ("DRIFT ") + driftParamNames[i],
+                                                                                 juce::NormalisableRange<float> (driftParamMin (i), 1.0f), driftParamDefaults[i]));
         for (int i = 0; i < kNumStations; ++i) stations[(size_t) i] = kDefaultStations[i];
         // Test aid (inert unless set): WILDBAND_TEST_STATIONS="url1,url2,..." replaces the default stations, so a
         // local server can count connections. It changes only where a station request would go, never when.
@@ -248,6 +253,7 @@ public:
                 instrument.mixer[(size_t) i].store (v, std::memory_order_relaxed);
             }
         }
+        for (int i = 0; i < kNumDriftParams; ++i) instrument.driftKnobs[(size_t) i].store (hostDrift[(size_t) i]->get(), std::memory_order_relaxed);      // only the host moves them
         const bool offline = isNonRealtime();
         uint32_t toggles = 0;
         bool panicSeen = false;
@@ -310,6 +316,9 @@ public:
         xml.setAttribute ("loop.voice", older.loopVoice);
         xml.setAttribute ("korupt.voice", older.koruptVoice);      // A42, S1: likewise
         for (int i = 0; i < kNumMixerParams; ++i) xml.setAttribute (mixerParamIds[i], (double) hostMixer[(size_t) i]->getValue());
+        // DRIFT (C3.8, A68): its eight, and each generator's seed (never its position: C8.2), optional attributes an older build ignores
+        for (int i = 0; i < kNumDriftParams; ++i) xml.setAttribute (driftParamIds[i], (double) hostDrift[(size_t) i]->get());
+        for (int g = 0; g < 2; ++g) xml.setAttribute (driftSeedIds[g], (double) instrument.driftSeed[(size_t) g].load());
         const auto m = mapping.current();
         xml.setAttribute ("receiveCc", m.cc);
         xml.setAttribute ("receiveNote", m.note);
@@ -397,6 +406,21 @@ public:
             lastMixer[(size_t) i] = v;
             hostMixer[(size_t) i]->setValueNotifyingHost (v);
         }
+        // DRIFT: its eight, without them (or not finite) their defaults, inside their ranges; each seed, kept only from 0 up to 1,
+        // otherwise its default. Then both generators restart from their seeds (C3.8, D6)
+        for (int i = 0; i < kNumDriftParams; ++i)
+        {
+            const double d = xml->getDoubleAttribute (driftParamIds[i], driftParamDefaults[i]);
+            const float v = std::isfinite (d) ? std::clamp ((float) d, driftParamMin (i), 1.0f) : driftParamDefaults[i];
+            instrument.driftKnobs[(size_t) i] = v;
+            hostDrift[(size_t) i]->setValueNotifyingHost (hostDrift[(size_t) i]->convertTo0to1 (v));
+        }
+        for (int g = 0; g < 2; ++g)
+        {
+            const double s = xml->getDoubleAttribute (driftSeedIds[g], -1.0);
+            instrument.driftSeed[(size_t) g] = s >= 0.0 && s < 1.0 ? (float) s : (g == 0 ? drift::kSeedA : drift::kSeedB);
+        }
+        instrument.driftRestart = true;
         // a state without them (saved before they existed) is the instrument as it was: the default patch, no MIDI map
         // and RT-41: the explicit patch, unless an older build changed the older form beside it
         const bool hasPatch = xml->hasAttribute ("patch");
@@ -421,6 +445,7 @@ public:
     juce::AudioParameterFloat& koruptParameter (int i) { return *hostKorupt[(size_t) i]; }
     juce::AudioParameterFloat& loopParameter (int i) { return *hostLoop[(size_t) i]; }
     juce::RangedAudioParameter& mixerParameter (int i) { return *hostMixer[(size_t) i]; }
+    juce::AudioParameterFloat& driftParameter (int i) { return *hostDrift[(size_t) i]; }
     /** LOOP's IN VOICE: configuration, saved with the project, not automated. From the editor. */
     void setLoopVoice (bool on) { choose (instrument.loopVoice, on ? 1 : 0); }
     /** KORUPT's IN VOICE (A42, S1), likewise. */
@@ -680,6 +705,7 @@ private:
     std::array<std::atomic<float>, kNumLoopParams> lastLoop {};
     std::array<juce::RangedAudioParameter*, kNumMixerParams> hostMixer {};
     std::array<std::atomic<float>, kNumMixerParams> lastMixer {};
+    std::array<juce::AudioParameterFloat*, kNumDriftParams> hostDrift {};
     std::array<Station, kNumStations> stations;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (WildbandProcessor)
@@ -692,7 +718,8 @@ private:
 class WildbandEditor final : public juce::AudioProcessorEditor, private juce::Timer
 {
 public:
-    static constexpr int kWidth = 980, kHeight = 1126;      // the standalone's default window (LOOP's editor: LE-D1; the mixer, 84 more; UI-12's row, 28)
+    static constexpr int kWidth = 1260, kHeight = 1126;     // the standalone's default window (LOOP's editor: LE-D1; the mixer, 84 more; UI-12's row, 28). 1260 wide
+                                                            // since DRIFT's ten inputs (A68): each input socket's reach, 13.7 px, as accepted with 35 (13.7 at 980)
 
     explicit WildbandEditor (WildbandProcessor& p) : AudioProcessorEditor (p), owner (p)
     {

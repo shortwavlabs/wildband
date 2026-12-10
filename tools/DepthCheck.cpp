@@ -192,7 +192,7 @@ int main (int argc, char** argv)
         }
     }
     std::printf ("4c. every cable of WILDBAND from each end, nothing selected, at three window sizes (A61: the owner's report after p2-routing-5)\n");
-    for (auto size : { juce::Point<int> (860, kMinHeight), juce::Point<int> (980, kDefaultHeight), juce::Point<int> (1600, 1200) })      // the smallest, the first and the largest the window takes
+    for (auto size : { juce::Point<int> (kMinWidth, kMinHeight), juce::Point<int> (kDefaultWidth, kDefaultHeight), juce::Point<int> (1600, 1200) })      // the smallest, the first and the largest the window takes
     {
         w.setContentComponentSize (size.x, size.y); pump (100);
         auto& pb = m->patch;
@@ -256,7 +256,7 @@ int main (int argc, char** argv)
                                            + ports[wild[first].to].id + "), that one");
         }
     }
-    w.setContentComponentSize (980, kDefaultHeight); pump (100);
+    w.setContentComponentSize (kDefaultWidth, kDefaultHeight); pump (100);
     reset();
     std::printf ("4d. Shift, Escape and DEPTH by AppKit events through the window, from NEW (A63: the owner's audition of p2-routing-6)\n");
     {
@@ -392,19 +392,19 @@ int main (int argc, char** argv)
         reset();
     }
     std::printf ("5. at other window sizes\n");
-    for (auto size : { juce::Point<int> (860, kMinHeight), juce::Point<int> (980, kDefaultHeight), juce::Point<int> (1600, 1000) })
+    for (auto size : { juce::Point<int> (kMinWidth, kMinHeight), juce::Point<int> (kDefaultWidth, kDefaultHeight), juce::Point<int> (1600, 1000) })
     {
         w.setContentComponentSize (size.x, size.y); pump (100); reset(); m->patch.select (to);
         const auto l2 = m->look.getSliderLayout (m->depth);
         note (juce::String (m->getWidth()) + " x " + juce::String (m->getHeight()) + ": track " + juce::String (l2.sliderBounds.getWidth()) + " px, value box " + juce::String (l2.textBoxBounds.getWidth()) + " px, route label " + juce::String (m->depthRoute.getWidth()) + " px");
         check (l2.sliderBounds.getWidth() >= 200, "   the DEPTH track is at least 200 px (one per step)");
         check (m->depthRoute.getWidth() >= juce::roundToInt (juce::GlyphArrangement::getStringWidth (m->depthRoute.getFont(), "DEPTH  RADIO LEVEL > FEEDBACK")), "   the longest route name fits its label");
-        snap (size.x == 860 ? "5-minimum-window.png" : size.x == 980 ? "6-default-window.png" : "7-large-window.png");
+        snap (size.x == kMinWidth ? "5-minimum-window.png" : size.x == kDefaultWidth ? "6-default-window.png" : "7-large-window.png");
         mouse.stroke ({ m->depth.getX() + m->depth.getPositionOfValue (100), (float) m->depth.getBounds().getCentreY() }, { m->depth.getX() + m->depth.getPositionOfValue (-100), (float) m->depth.getBounds().getCentreY() });
         check (std::abs (m->patch.graph.depthInto (to) + 1.0f) < 0.12f, "   drag end to end reaches " + juce::String (m->patch.graph.depthInto (to) * 100, 0) + " %");
     }
     std::printf ("6. the selectors (docs/p1/RINGS-R8.md), with the mouse\n");
-    w.setContentComponentSize (980, kDefaultHeight); pump (200);
+    w.setContentComponentSize (kDefaultWidth, kDefaultHeight); pump (200);
     // Opens a menu by clicking what opens it, then clicks its row-th entry (headers and separators count). JUCE closes a menu
     // when the process leaves the foreground, so the menu is held by a SafePointer and checked before every event: a menu
     // that closes by itself mid-pick makes the run inconclusive (exit 99), never a pass or a product failure.

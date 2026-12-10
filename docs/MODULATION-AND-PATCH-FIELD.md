@@ -100,9 +100,9 @@ Part of its implementation contract, reviewed before its code, and entered in th
 | TG-11 | The static: during a triggered change, the static is the manual change's, at the same STATIC, only during the actual buffering, and none is added per trigger | 10 |
 | TG-12 | Cross-patching: generator to receiver (DRIFT and the sample-and-hold into NEXT and PREV), receiver to generator (HITS and LEVEL into the sample-and-hold), A's HITS into B's NEXT and B's into A's, and a receiver into its own NEXT: each works, bounded by the rate limit, with no trigger from the static | 11 |
 
-## DRIFT's two generators in the field (*proposed*; essential, 2026-12-01)
+## DRIFT's two generators in the field (essential, 2026-12-01; the engine, ports and parameters built in A68, the panel not yet)
 
-Two instances of one implementation, `drift_a` and `drift_b` ([planned ports](PORTS-AND-PARAMETERS.md)): each gives CV outputs that fan out to any destination, and each of its continuous controls (SPEED, RANGE, OFFSET, MIX) is a destination, the other generator's included; both have an input the MIX control blends in. Grouped as a module of their own, outputs and inputs plainly told apart. Two questions for the control-contract review: **the CV type must carry sign** (today's is 0 to 1), and how a trajectory is seeded, saved and reset. Their excluded destinations are the general ones.
+Two instances of one implementation, `drift_a` and `drift_b` ([their ports](PORTS-AND-PARAMETERS.md), [the audit](p2/DRIFT-AUDIT.md)): each gives CV outputs that fan out to any destination, and each of its continuous controls (SPEED, RANGE, OFFSET, MIX) is a destination, the other generator's included; both have an input the MIX control blends in. Grouped as a module of their own, outputs and inputs plainly told apart. The CV type carries sign (A66), and the seeds are saved and restored as D6 decided (C3.8). Their excluded destinations are the general ones.
 
 ## What this changes in what exists (*proposed*, for P2)
 

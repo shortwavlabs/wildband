@@ -19,6 +19,7 @@
 #endif
 
 #include "Dissolve.h"
+#include "Drift.h"
 #include "Korupt.h"
 #include "Loop.h"
 #include "LoopEdit.h"
@@ -268,6 +269,17 @@ inline constexpr const char* mixerParamIds[kNumMixerParams] = { "mixer.level_1",
 inline constexpr const char* mixerParamNames[kNumMixerParams] = { "LEVEL 1", "LEVEL 2", "LEVEL 3", "LEVEL 4", "PAN 1", "PAN 2", "PAN 3", "PAN 4", "MUTE 1", "MUTE 2", "MUTE 3", "MUTE 4" };   // hosts show "MIXER " + these
 inline constexpr float mixerParamDefaults[kNumMixerParams] = { 0.75f, 0.75f, 0.75f, 0.75f, 0.5f, 0.5f, 0.5f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f };      // unity, centre, on (MX-01)
 inline std::array<float, kNumMixerParams> mixerDefaults() noexcept { std::array<float, kNumMixerParams> a {}; for (int i = 0; i < kNumMixerParams; ++i) a[(size_t) i] = mixerParamDefaults[i]; return a; }
+/** DRIFT A and B (docs/p2/DRIFT-AUDIT.md, C3.2): each generator's SPEED, RANGE, OFFSET and MIX, the original's controls at its
+    defaults and in its ranges (MIX -1 .. +1, the others 0 .. 1). Host parameters after the mixer's (version hint 7), MIDI-learnable,
+    saved by name. Their order is fixed */
+enum DriftParam : int { kDriftASpeed, kDriftARange, kDriftAOffset, kDriftAMix, kDriftBSpeed, kDriftBRange, kDriftBOffset, kDriftBMix, kNumDriftParams };
+inline constexpr const char* driftParamIds[kNumDriftParams] = { "drift_a.speed", "drift_a.range", "drift_a.offset", "drift_a.mix",
+                                                                "drift_b.speed", "drift_b.range", "drift_b.offset", "drift_b.mix" };
+inline constexpr const char* driftParamNames[kNumDriftParams] = { "A SPEED", "A RANGE", "A OFFSET", "A MIX", "B SPEED", "B RANGE", "B OFFSET", "B MIX" };      // hosts show "DRIFT " + these
+inline constexpr float driftParamDefaults[kNumDriftParams] = { 0.38f, 0.72f, 0.5f, 0.0f, 0.38f, 0.72f, 0.5f, 0.0f };      // Drift.hpp's
+inline constexpr float driftParamMin (int i) noexcept { return i % 4 == 3 ? -1.0f : 0.0f; }      // MIX is signed; the maximum is 1 for each
+inline std::array<float, kNumDriftParams> driftDefaults() noexcept { std::array<float, kNumDriftParams> a {}; for (int i = 0; i < kNumDriftParams; ++i) a[(size_t) i] = driftParamDefaults[i]; return a; }
+inline constexpr const char* driftSeedIds[2] = { "drift_a.seed", "drift_b.seed" };      // saved, never a parameter (C3.8)
 
 /** The P1 instrument with DISSOLVE nowhere and ROOM off, as its cables (Migrate.h): what a Controls plays until it is
     given a patch, as before Stage 2 (docs/p2/ROUTING.md, section 16.2). Built once. */
@@ -315,6 +327,7 @@ struct Controls
     std::array<int, kNumLoopActions> la {};
     int loopOverdub = 0;      // LOOP's OVERDUB switch (LD12): how CAPTURE records into a loop that is there. A setting, not an action
     std::array<float, kNumMixerParams> mx = mixerDefaults();      // the mixer (section 5): LEVEL, PAN, MUTE (on from 0.5)
+    std::array<float, kNumDriftParams> dp = driftDefaults();      // DRIFT A's and B's knobs (C3.2)
     RoutingPlan plan = legacyPlan();
 };
 
@@ -397,6 +410,7 @@ public:
         for (auto& d : refDelay) d.assign ((size_t) refSize, 0.0f);
         aParam = onePoleCoeff (0.015, fs); aMode = onePoleCoeff (0.03, fs);
         aMod = onePoleCoeff (0.02, fs / kControlInterval);
+        driftRate = (float) (fs / kControlInterval);      // DRIFT runs once a control interval (C3.6): its trajectory goes on across a new rate
         tunerStatic.prepare (fs);
         dissolve.prepare (fs);
         after.prepare (fs);
@@ -439,6 +453,8 @@ public:
 
     /** A restore: the sample-and-hold's value is not saved, so it is 0 again (C4.3, C4.6). Audio thread */
     void clearHold() noexcept { shHeld = 0.0f; cvNow[kShHoldOut - kFirstCvOut] = 0.0f; }
+    /** A restore: DRIFT A and B start again from the seeds it gives (C3.8, D6); nothing else restarts them. Audio thread */
+    void restartDrift (float seedA, float seedB) noexcept { driftGen[0].restart (seedA); driftGen[1].restart (seedB); showDrift(); }
     /** Clears all audio state; controls keep their values. Safe on the audio thread. */
     void reset() noexcept
     {
@@ -462,10 +478,13 @@ public:
         std::fill (drain, drain + kNumAligned, 0);
         waitAt = 0;
         tick = 0; ringPhase = 0.0f; rFast = rSlow = bFast = bSlow = 0.0f;      // TUNE's ring modulator and the radio's two followers, as before Stage 2
-        mod = {};
+        static_assert (kDriftBMixIn + 1 == kNumPorts);      // DRIFT's inputs last: what they hear is kept (C3.9), with DRIFT and HOLD's outputs
+        std::fill (mod.begin(), mod.begin() + (kDriftAIn - kFirstInput), 0.0f);
         strikeSeen = strikeEase = strikePlugged = 0.0f;
         wire = {};
         std::fill (cvNow, cvNow + kNumCvOuts, 0.0f);
+        showDrift();
+        cvNow[kShHoldOut - kFirstCvOut] = shHeld;
         live = next;                                         // nothing to fade: the plan waited for is adopted
         for (auto& g : gate) g = 1.0f;
         for (auto& g : gateT) g = 1.0f;
@@ -687,6 +706,15 @@ private:
     TriggerDetector radioHitsTrig, roomHitsTrig;      // HITS's trigger outputs (C5.2)
     TriggerInput shTrigger { 0.010f };                // the sample-and-hold's TRIGGER IN: 10 ms (C5.4)
     float shHeld = 0.0f;                              // its value (C4.2): not saved (C4.6), kept through PANIC (C4.4)
+    drift::Generator driftGen[2] { drift::Generator { drift::kSeedA }, drift::Generator { drift::kSeedB } };      // DRIFT A and B (C3.1)
+    float driftRate = 3000.0f;                        // the control rate (C3.6)
+    /** DRIFT's A, B and C, as the generators hold them (C3.4, C3.5) */
+    void showDrift() noexcept
+    {
+        cvNow[kDriftAOut - kFirstCvOut] = driftGen[0].out;
+        cvNow[kDriftBOut - kFirstCvOut] = driftGen[1].out;
+        cvNow[kDriftCOut - kFirstCvOut] = drift::normalizedSum (driftGen[0].out, driftGen[1].out);
+    }
     bool strikeHeld = false;                          // PR-4: Controls::strikeHeld, at the control rate
     void put (int output, float l, float r) noexcept
     {
@@ -1138,7 +1166,15 @@ private:
     }
 
     /** Control rate: every modulation is computed here from the knobs, the radio followers and the room. */
-    void updateTargets (const Controls& c) noexcept
+    /** What a CV input's cables bring this interval: the sum of depth x source, clamped to -1 .. +1 (D2, D4); 0 unplugged */
+    float cvSum (int in) const noexcept
+    {
+        const int8_t* const from = live.source[in - kFirstInput];
+        float sum = 0.0f;
+        for (int k = 0; k < kMaxFanIn && from[k] >= kFirstCvOut && from[k] < kFirstTrigOut; ++k) sum += validDepth (live.depthOf (in, k)) * cvNow[from[k] - kFirstCvOut];
+        return std::clamp (sum, -1.0f, 1.0f);
+    }
+    void updateTargets (const Controls& c, bool advance = true) noexcept
     {
         for (int i = 0; i < kNumParams; ++i) pt[i] = clamp01 (c.p[i]);
         if (c.mic != 1) micHeld = false;
@@ -1176,17 +1212,34 @@ private:
 #endif
         trigNow[kRadioHitsTrigOut - kFirstTrigOut] = radioHitsTrig.process (broadcast, step) ? 1.0f : 0.0f;
         trigNow[kRoomHitsTrigOut - kFirstTrigOut] = roomHitsTrig.process (cvNow[kRoomActivityOut - kFirstCvOut], step) ? 1.0f : 0.0f;
+        // ---- DRIFT A and B (C3; A68), from inputs formed of the previous interval's DRIFT and HOLD values (C2.8, C3.7): each
+        // control as ROOM's nine, its knob + COUPLE x the smoothed, clamped sum of its cables (C2.2 to C2.4); IN, Signal B, as
+        // SIGNAL IN, the clamped sum, unsmoothed (C3.3). Once a control interval only, not again when controls snap (C3.6)
+        bool driftEvent[2] = {};
+        for (int g = 0; g < 2 && advance; ++g)
+        {
+            const int base = kDriftAIn + g * kNumDriftInputs;
+            float heard[kNumDriftInputs];
+            for (int i = 0; i < kNumDriftInputs; ++i) heard[i] = cvSum (base + i);
+            for (int i = 1; i < kNumDriftInputs; ++i) { auto& m = mod[(size_t) (base + i - kFirstInput)]; m += aMod * (heard[i] - m); }
+            auto knob = [&] (int i) { const int p = 4 * g + i - 1; return std::clamp (c.dp[(size_t) p] + pt[kCouple] * mod[(size_t) (base + i - kFirstInput)], driftParamMin (p), 1.0f); };
+            drift::Controls k;
+            k.speed = knob (1); k.range = knob (2); k.offset = knob (3); k.mix = knob (4);
+            const int8_t s = live.source[base - kFirstInput][0];
+            driftGen[g].process (k, heard[0], s >= kFirstCvOut && s < kFirstTrigOut, driftRate);
+            driftEvent[g] = driftGen[g].event;
+        }
         const int t = live.source[kShTriggerIn - kFirstInput][0];
         const bool shot = shTrigger.process (t >= kFirstTrigOut && t < kFirstInput ? trigNow[t - kFirstTrigOut] : 0.0f, step);
-        if (shot)
-        {
-            const int8_t* const from = live.source[kShSignalIn - kFirstInput];
-            float sum = 0.0f;
-            for (int k = 0; k < kMaxFanIn && from[k] >= kFirstCvOut && from[k] < kFirstTrigOut; ++k) sum += validDepth (live.depthOf (kShSignalIn, k)) * cvNow[from[k] - kFirstCvOut];
-            shHeld = std::clamp (sum, -1.0f, 1.0f);
-        }
+        if (shot) shHeld = cvSum (kShSignalIn);
         trigNow[kShTrigOut - kFirstTrigOut] = shot ? 1.0f : 0.0f;
         cvNow[kShHoldOut - kFirstCvOut] = shHeld;
+        if (advance)
+        {
+            showDrift();
+            trigNow[kDriftATrigOut - kFirstTrigOut] = driftEvent[0] ? 1.0f : 0.0f;
+            trigNow[kDriftBTrigOut - kFirstTrigOut] = driftEvent[1] ? 1.0f : 0.0f;
+        }
 #ifdef WILDBAND_ENGINE_PROBE
         for (int o = 0; o < kNumTrigOuts; ++o) fired[o] += trigNow[o] > 0.0f;
 #endif
@@ -1441,7 +1494,7 @@ private:
         lastSpaceClear = c.spaceClear;      // CLEAR: a press counts from here on, not the count a state or a host brings with it
         for (int a = 0; a < kNumLoopActions; ++a) lastLoopAction[a] = c.la[(size_t) a];      // LOOP's actions, likewise (LP-04)
         if (c.plan.valid()) live = next = c.plan;      // the first block's plan, at once: nothing is sounding to fade (RD10)
-        updateTargets (c);
+        updateTargets (c, false);      // DRIFT does not step here: once a control interval, PANIC or not (C3.9)
         for (int m = 0; m < 3; ++m) modeW[m] = modeT[m];
         std::copy (mixT, mixT + 2 * kNumChannels, mixNow); std::copy (muteT, muteT + kNumChannels, muteW); std::copy (alignT, alignT + kNumAligned, alignW);
         detune = detuneT; damp = dampT; excite = exciteT;

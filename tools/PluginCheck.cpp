@@ -92,6 +92,7 @@ const char* const kFrozenVst3Defaults = "0.0833 0.3300 0.4000 0.6000 0.4000 0.20
 const char* const kFrozenAuDefaults = "0.7000 0.6000 0.0833 0.2000 0.5000 0.3300 0.4000 0.4000 0.5000 0.5500";
 const char* const kFrozenAuKorupt = "KORUPT LEVEL,KORUPT RATE,KORUPT SQUARE,KORUPT SUB,KORUPT OSC";      // KORUPT's five as JUCE orders them for the AU (KR-06), frozen from the first KORUPT build
 const char* const kFrozenAuMixer = "MIXER LEVEL 1,MIXER LEVEL 2,MIXER LEVEL 3,MIXER LEVEL 4,MIXER MUTE 1,MIXER MUTE 2,MIXER MUTE 3,MIXER MUTE 4,MIXER PAN 1,MIXER PAN 2,MIXER PAN 3,MIXER PAN 4";      // the mixer's twelve as JUCE orders them for the AU (RT-11), observed in the first mixer build (2026-12-06) and frozen: never change it
+const char* const kFrozenAuDrift = "DRIFT A RANGE,DRIFT A SPEED,DRIFT B OFFSET,DRIFT A OFFSET,DRIFT A MIX,DRIFT B MIX,DRIFT B RANGE,DRIFT B SPEED";      // DRIFT's eight as JUCE orders them for the AU (A68), observed in the first DRIFT build (2026-12-10) and frozen: never change it
 const char* const kFrozenAuLoop = "LOOP DENSITY,LOOP SCAN,LOOP SIZE,LOOP LEVEL,LOOP SPEED";      // LOOP's five as JUCE orders them for the AU (LI-05), frozen from the first LOOP build, as observed
 const char* const kFrozenAuRoom = "SIZE,TIME,CUTOFF,RESONANCE,REVERB,AGE,DECAY,DELAY,REPEATS";      // ROOM's nine as JUCE orders them for the AU (RM-14: by hashed ID), frozen from the first ROOM build
 
@@ -343,7 +344,28 @@ void exercise (juce::AudioPluginFormatManager& fm, const juce::String& format, c
         check (mixerNames.joinIntoString (",") == order && wrong == 0, "RT-11 the mixer's twelve are the 31st to the 42nd, in the " + juce::String (format == "VST3" ? "declared" : "frozen AU") + " order, with their defaults and steps: "
                + mixerNames.joinIntoString (", ") + " (" + juce::String (wrong) + " wrong)");
     }
-    const int extra = p->getParameters().size() - 11 - wildband::kNumSpaceParams - wildband::kNumKoruptParams - wildband::kNumLoopParams - wildband::kNumMixerParams;
+    // DQ-13 (A68): DRIFT's eight are the 43rd to the 50th, after the mixer's: version hint 7. VST3: declared order. AU: JUCE's,
+    // frozen (kFrozenAuDrift). MIX -1 .. +1, the others 0 .. 1, at the original's defaults
+    {
+        juce::StringArray driftNames;
+        int wrong = 0;
+        const int first = 11 + wildband::kNumSpaceParams + wildband::kNumKoruptParams + wildband::kNumLoopParams + wildband::kNumMixerParams;
+        for (int i = first; i < std::min (first + wildband::kNumDriftParams, p->getParameters().size()); ++i)
+        {
+            auto* q = dynamic_cast<juce::RangedAudioParameter*> (p->getParameters()[i]);
+            driftNames.add (p->getParameters()[i]->getName (32));
+            int k = -1;
+            for (int j = 0; j < wildband::kNumDriftParams; ++j) if (driftNames[driftNames.size() - 1] == juce::String ("DRIFT ") + wildband::driftParamNames[j]) k = j;
+            wrong += k < 0 || (q != nullptr && std::abs (q->convertFrom0to1 (q->getDefaultValue()) - wildband::driftParamDefaults[k]) > 1.0e-4f);
+        }
+        std::printf ("        DRIFT %s\n", driftNames.joinIntoString (",").toRawUTF8());
+        juce::StringArray declared;
+        for (int j = 0; j < wildband::kNumDriftParams; ++j) declared.add (juce::String ("DRIFT ") + wildband::driftParamNames[j]);
+        const auto order = format == "VST3" ? declared.joinIntoString (",") : juce::String (kFrozenAuDrift);
+        check (driftNames.joinIntoString (",") == order && wrong == 0, "DQ-13 DRIFT's eight are the 43rd to the 50th, in the " + juce::String (format == "VST3" ? "declared" : "frozen AU") + " order, at their defaults: "
+               + driftNames.joinIntoString (", ") + " (" + juce::String (wrong) + " wrong)");
+    }
+    const int extra = p->getParameters().size() - 11 - wildband::kNumSpaceParams - wildband::kNumKoruptParams - wildband::kNumLoopParams - wildband::kNumMixerParams - wildband::kNumDriftParams;
     if (format == "VST3")   // JUCE adds a bypass parameter and, because VST3 has no MIDI CC events, hidden parameters that carry CCs (so MIDI learn works)
         check (extra == 1 + 16 * 130 || extra >= 1, juce::String (extra) + " further parameters added by JUCE's VST3 wrapper (bypass and MIDI CC emulation)");
     else
@@ -866,7 +888,7 @@ struct EditorWindow final : juce::DocumentWindow
     void closeButtonPressed() override {}
 };
 juce::File editorShots;
-int expectedWidth = 980, expectedHeight = 788;
+int expectedWidth = 1260, expectedHeight = 788;      // 1260 wide since DRIFT's sockets (A68)
 void editorHosted (juce::AudioPluginFormatManager& fm, const juce::String& format, const juce::String& id)
 {
     auto p = load (fm, format, id, 48000.0, 512);
@@ -920,7 +942,7 @@ void editorHosted (juce::AudioPluginFormatManager& fm, const juce::String& forma
 }
 // ---- A63 (the owner's audition of p2-routing-6): Shift, Escape and DEPTH in the hosted editor, by AppKit events posted to
 // this process's queue, as the hardware's are. The plug-in is another binary: its patch field and DEPTH strip are found from
-// the editor's layout (src/Plugin.cpp, resized(): 980 x 1126), checked by control drags; the patch is read from its state.
+// the editor's layout (src/Plugin.cpp, resized(): 1260 x 1126), checked by control drags; the patch is read from its state.
 juce::MemoryBlock saved (juce::AudioPluginInstance& p);
 wildband::Graph graphOf (const juce::String& format, juce::AudioPluginInstance& p)
 {
@@ -1023,20 +1045,20 @@ void editorGestures (juce::AudioPluginFormatManager& fm, const juce::String& for
                format + " hosted editor: from MIXER IN 4's own socket, Shift pressed after 3 moves (its cable already picked up), up to LOOP OUT: a third source summed, the two kept");
         ok = reset();
 
-        // DEPTH (G7): the strip is laid out above the field (980 wide: the slider from x 266, 422 wide, its value box the last 58)
+        // DEPTH (G7): the strip is laid out above the field (1260 wide, A68: the slider from x 266, 702 wide, its value box the last 58)
         auto is = [] (float a, float b) { return std::abs (a - b) < 1.0e-4f; };
         auto depthOf = [&] (int from, int to) { const Graph h = graphOf (format, *p); for (int i = 0; i < h.size(); ++i) if (h[i].from == from && h[i].to == to) return h[i].depth; return 99.0f; };
         const float sy = 892.0f + 13.0f;
         stroke (at (kRadioActivityOut), at (kResExciteIn));
         const bool made = is (depthOf (kRadioActivityOut, kResExciteIn), 1.0f);
-        click (inWindow ({ 448.0f, sy }));
+        click (inWindow ({ 588.0f, sy }));
         const float zero = depthOf (kRadioActivityOut, kResExciteIn);
         click (inWindow ({ 267.0f, sy }));
         const float minus = depthOf (kRadioActivityOut, kResExciteIn);
         check (made && std::abs (zero) <= 0.02f && is (minus, -1.0f), format + " hosted editor, G7: RADIO HITS > STRIKE made and selected; its DEPTH strip, clicked at its middle and at its left end: "
                                                                    + juce::String (juce::roundToInt (zero * 100)) + " %, then " + juce::String (juce::roundToInt (minus * 100)) + " %");
         stroke (at (kRadioLevelOut), at (kResShapeIn));
-        click (inWindow ({ 629.0f, sy }));
+        click (inWindow ({ 909.0f, sy }));
         const float plus = depthOf (kRadioLevelOut, kResShapeIn);
         check (made && is (plus, 1.0f) && is (depthOf (kRadioActivityOut, kResExciteIn), -1.0f) && graphOf (format, *p).contains (kRadioLevelOut, kResShapeIn),
                format + " hosted editor: a second control cable, RADIO LEVEL > SHAPE, its DEPTH clicked at the right end (+100 %): each keeps its own");

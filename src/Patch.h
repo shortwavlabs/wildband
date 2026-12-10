@@ -87,15 +87,18 @@ struct PortSpec
 // (section 12, S2: names only, every ID kept); kModMaster, the master's input (section 13, S7). Appended, so the P1 modules keep their numbers
 // Stage 2 (section 16, A51): DISSOLVE B, REFERENCE and VOICE WET, appended; kModResonator keeps VOICE BLEND's DRY and OUT and the panel's six control inputs
 enum Module : int { kModRadio, kModLocal, kModRoom, kModResonator, kModSpace, kModLoop, kModKorupt, kModDissolve, kModRings, kModMixer, kModMaster,
-                    kModDissolveB, kModReference, kModVoiceWet, kModSh, kNumModules };      // the sample-and-hold, appended (A67)
+                    kModDissolveB, kModReference, kModVoiceWet, kModSh,      // the sample-and-hold, appended (A67)
+                    kModDrift, kModDriftA, kModDriftB, kNumModules };         // DRIFT (A68): its outputs, and each generator's inputs
 inline constexpr const char* moduleNames[kNumModules] = { "RADIO", "LOCAL", "MIC", "VOICE", "ROOM", "LOOP", "KORUPT", "DISSOLVE", "RESONATOR", "MIXER", "MASTER",
-                                                          "DISSOLVE B", "REFERENCE", "VOICE WET", "S&H" };
+                                                          "DISSOLVE B", "REFERENCE", "VOICE WET", "S&H", "DRIFT", "DRIFT A", "DRIFT B" };
 
 /** The processors: each module once, ROOM's three apart (RD15). A module's audio inputs reach its audio outputs, so a
     cycle is counted over these, through cables (A1). The voice is one: its input reaches its output. MASTER has no output,
     so no cable into it closes a loop (S7) */
 enum Node : int { kNodeRadio, kNodeLocal, kNodeMic, kNodeVoice, kNodeLoop, kNodeKorupt, kNodeDissolve, kNodeRings, kNodeFilter, kNodeDelay, kNodeReverb, kNodeMixer, kNodeMaster,
-                  kNodeDissolveB, kNodeReference, kNodeVoiceWet, kNodeSh, kNumNodes };      // the sample-and-hold: control only, no audio step
+                  kNodeDissolveB, kNodeReference, kNodeVoiceWet, kNodeSh,      // the sample-and-hold: control only, no audio step
+                  kNodeDrift, kNodeDriftA, kNodeDriftB, kNumNodes };           // DRIFT's outputs, and A's and B's inputs, apart: so A and B may read
+                                                                               // their own outputs and each other's (C3.7). Control only
 
 enum Port : int
 {
@@ -107,8 +110,10 @@ enum Port : int
     kRadioLevelOut, kRadioActivityOut, kRoomLevelOut, kRoomActivityOut, kRoomBrightnessOut,
     kKoruptLockOut, kKoruptTrackingOut, kKoruptGlitchOut,
     kShHoldOut,      // the sample-and-hold's HOLD OUT, bipolar (C4.1, A67)
+    kDriftAOut, kDriftBOut, kDriftCOut,      // DRIFT's A, B and C, bipolar (C3.4, A68)
     // trigger outputs (D9, A67): an event is one control interval at 1 (C5.1)
     kRadioHitsTrigOut, kRoomHitsTrigOut, kShTrigOut,
+    kDriftATrigOut, kDriftBTrigOut,          // DRIFT's events, one at each new segment (C5.2, D10, A68)
     // inputs, control first
     kResAudioIn, kResPitchIn, kResShapeIn, kResDampIn, kResExciteIn, kResDriftIn, kResFeedbackIn,
     // ROOM's nine, in SpaceParam's order (Room.h): a cable adds its depth times its source to the control
@@ -119,6 +124,8 @@ enum Port : int
     kMasterAudioIn,      // MASTER IN (section 13, S7), appended: the master hears only its cables (A51)
     kDissolveBAudioIn, kReferenceAudioIn, kVoiceWetEngineIn, kVoiceWetReferenceIn, kVoiceBlendWetIn,      // Stage 2 (A51), appended
     kShSignalIn, kShTriggerIn,      // the sample-and-hold's SIGNAL IN (CV) and TRIGGER IN (A67), appended
+    kDriftAIn, kDriftASpeedIn, kDriftARangeIn, kDriftAOffsetIn, kDriftAMixIn,      // DRIFT A's IN and its four controls (C3.2, C3.3, A68), appended
+    kDriftBIn, kDriftBSpeedIn, kDriftBRangeIn, kDriftBOffsetIn, kDriftBMixIn,      // and B's
     kNumPorts
 };
 constexpr int kFirstInput = kResAudioIn, kNumInputs = kNumPorts - kFirstInput;
@@ -126,6 +133,7 @@ constexpr int kResInputsEnd = kResFeedbackIn + 1, kFirstSpaceIn = kSpaceCutoffIn
 constexpr int kFirstCvOut = kRadioLevelOut, kFirstTrigOut = kRadioHitsTrigOut, kNumCvOuts = kFirstTrigOut - kFirstCvOut, kNumTrigOuts = kFirstInput - kFirstTrigOut;
 constexpr int kCvInputsEnd = kSpaceReverbIn + 1;                                        // the control inputs: kResPitchIn up to here
 constexpr int kMaxFanIn = 4;                                                            // cables summed into one audio input (RD7)
+constexpr int kNumDriftInputs = kDriftBIn - kDriftAIn;                                  // a generator's IN, SPEED, RANGE, OFFSET and MIX
 
 inline constexpr PortSpec ports[kNumPorts] = {
     { "radio.audio_out", "AUDIO", kModRadio, PortDirection::Output, PortType::Audio, PortSpec::kUnlimited, kNodeRadio },
@@ -157,9 +165,14 @@ inline constexpr PortSpec ports[kNumPorts] = {
     { "korupt.tracking_out", "TRACK", kModKorupt, PortDirection::Output, PortType::CV, PortSpec::kUnlimited, kNodeKorupt },
     { "korupt.glitch_out", "GLITCH", kModKorupt, PortDirection::Output, PortType::CV, PortSpec::kUnlimited, kNodeKorupt },
     { "sh.hold_out", "HOLD", kModSh, PortDirection::Output, PortType::CV, PortSpec::kUnlimited, kNodeSh, true },
+    { "drift.a_out", "A", kModDrift, PortDirection::Output, PortType::CV, PortSpec::kUnlimited, kNodeDrift, true },
+    { "drift.b_out", "B", kModDrift, PortDirection::Output, PortType::CV, PortSpec::kUnlimited, kNodeDrift, true },
+    { "drift.c_out", "C", kModDrift, PortDirection::Output, PortType::CV, PortSpec::kUnlimited, kNodeDrift, true },
     { "radio.hits_trig_out", "HIT>", kModRadio, PortDirection::Output, PortType::Trigger, PortSpec::kUnlimited, kNodeRadio },
     { "room.hits_trig_out", "HIT>", kModRoom, PortDirection::Output, PortType::Trigger, PortSpec::kUnlimited, kNodeMic },
     { "sh.trig_out", "TRIG", kModSh, PortDirection::Output, PortType::Trigger, PortSpec::kUnlimited, kNodeSh },
+    { "drift.a_trig_out", "A>", kModDrift, PortDirection::Output, PortType::Trigger, PortSpec::kUnlimited, kNodeDrift },
+    { "drift.b_trig_out", "B>", kModDrift, PortDirection::Output, PortType::Trigger, PortSpec::kUnlimited, kNodeDrift },
     { "resonator.audio_in", "IN", kModResonator, PortDirection::Input, PortType::Audio, kMaxFanIn, kNodeVoice },
     { "resonator.pitch_cv_in", "PITCH", kModResonator, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeVoice },
     { "resonator.shape_cv_in", "SHAPE", kModResonator, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeVoice },
@@ -194,10 +207,20 @@ inline constexpr PortSpec ports[kNumPorts] = {
     { "voice_wet.reference_in", "REF", kModVoiceWet, PortDirection::Input, PortType::Audio, kMaxFanIn, kNodeVoiceWet },
     { "resonator.wet_in", "WET", kModResonator, PortDirection::Input, PortType::Audio, kMaxFanIn, kNodeVoice },
     { "sh.signal_in", "SIGNAL", kModSh, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeSh },
-    { "sh.trigger_in", "TRIG", kModSh, PortDirection::Input, PortType::Trigger, 1, kNodeSh } };
+    { "sh.trigger_in", "TRIG", kModSh, PortDirection::Input, PortType::Trigger, 1, kNodeSh },
+    { "drift_a.in", "IN", kModDriftA, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeDriftA },
+    { "drift_a.speed_in", "SPEED", kModDriftA, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeDriftA },
+    { "drift_a.range_in", "RANGE", kModDriftA, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeDriftA },
+    { "drift_a.offset_in", "OFFSET", kModDriftA, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeDriftA },
+    { "drift_a.mix_in", "MIX", kModDriftA, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeDriftA },
+    { "drift_b.in", "IN", kModDriftB, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeDriftB },
+    { "drift_b.speed_in", "SPEED", kModDriftB, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeDriftB },
+    { "drift_b.range_in", "RANGE", kModDriftB, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeDriftB },
+    { "drift_b.offset_in", "OFFSET", kModDriftB, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeDriftB },
+    { "drift_b.mix_in", "MIX", kModDriftB, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeDriftB } };
 
 /** The layout every index above relies on: outputs before inputs; audio outputs, then control outputs, then trigger
-    outputs; the resonator's and ROOM's control inputs together from PITCH to REVERB, the sample-and-hold's two inputs last.
+    outputs; the resonator's and ROOM's control inputs together from PITCH to REVERB, then the sample-and-hold's two inputs, DRIFT's ten last.
     Every port is of its section's type; an input takes four cables, a trigger input one (D12) */
 constexpr PortType laidOutType (int i) noexcept
 {
@@ -205,6 +228,7 @@ constexpr PortType laidOutType (int i) noexcept
     if (i < kFirstTrigOut) return PortType::CV;
     if (i < kFirstInput) return PortType::Trigger;
     if (i == kShTriggerIn) return PortType::Trigger;
+    if (i >= kDriftAIn) return PortType::CV;
     return (i >= kResPitchIn && i < kCvInputsEnd) || i == kShSignalIn ? PortType::CV : PortType::Audio;
 }
 constexpr bool registryLaidOut() noexcept
@@ -383,7 +407,7 @@ static_assert (kNumSteps <= 64 && kNumNodes <= 64);      // each fits a Mask (RT
 inline int stepOf (int port) noexcept
 {
     static constexpr int8_t byNode[kNumNodes] = { kStepRadio, kStepLocal, kStepMic, kStepVoiceBlend, kStepLoop, kStepKorupt, kStepDissolve, kStepRings,
-                                                  kStepFilter, kStepDelay, kStepReverb, kStepMixer, -1, kStepDissolveB, kStepReference, kStepVoiceWet, -1 };      // MASTER and the S&H: no step
+                                                  kStepFilter, kStepDelay, kStepReverb, kStepMixer, -1, kStepDissolveB, kStepReference, kStepVoiceWet, -1, -1, -1, -1 };      // MASTER, the S&H and DRIFT: no step
     if (port < 0 || port >= kNumPorts || ports[port].type != PortType::Audio) return -1;
     return byNode[ports[port].node];
 }

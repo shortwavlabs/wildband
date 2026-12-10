@@ -83,6 +83,8 @@ The decisions the owner is asked for are numbered **D1 to D20** and gathered in 
 | **C3.10 The name clash:** the resonator's DRIFT knob and the generators share a name | Owner: open since 2026-12-01. **D7** |
 | **C3.11 Labelled as internal:** DRIFT is the instrument's own randomness, shown as such beside the world's inputs | Owner (2026-12-01) |
 
+**Built in A68** ([DRIFT-AUDIT.md](DRIFT-AUDIT.md); DQ-01 to DQ-13, PT-05 and PT-06's DRIFT forms): C3.1 to C3.9 as stated. The knobs keep the original's ranges (MIX −1 to +1, the others 0 to 1); a cable reaches a control through COUPLE, as ROOM's nine do. C3.10 (D7) and C3.11 wait for the panel: no production UI in this step.
+
 ## 4. The sample-and-hold
 
 **The owner:** "one sample-and-hold utility with SIGNAL IN, TRIGGER IN and HOLD OUT, which accepts HITS (RADIO's and MIC's) as a trigger source" (2026-12-07); "Support trigger-driven sample-and-hold modulation" (2026-12-09).
@@ -217,8 +219,8 @@ So every source of sound is held, and each is released only by **the user's own 
 | PT-02 | The user's PLAY after PANIC starts LOOP (IR8) and rearms the trigger: the next event retriggers the slice |
 | PT-03 | Events while held are dropped: after the rearming PLAY, none of them acts |
 | PT-04 | A state load, a preset, undo, redo, a cable made or moved and host automation each leave the trigger held |
-| PT-05 | Through PANIC, DRIFT keeps moving and the sample-and-hold keeps its value; the instrument's output stays exactly silent while every source is held (the sample-and-hold's half in A67, HOLD OUT into STRIKE among its cables) |
-| PT-06 | STRIKE fed by DRIFT after PANIC: no pluck, and silence, until the user restarts a source (D21) (its sample-and-hold form written and passing in A67; DRIFT's with DRIFT) |
+| PT-05 | Through PANIC, DRIFT keeps moving and the sample-and-hold keeps its value; the instrument's output stays exactly silent while every source is held (the sample-and-hold's half in A67, HOLD OUT into STRIKE among its cables; DRIFT's in A68, A into STRIKE and B into CUTOFF) |
+| PT-06 | STRIKE fed by DRIFT after PANIC: no pluck, and silence, until the user restarts a source (D21) (its sample-and-hold form written and passing in A67; DRIFT's in A68: five rises through 0.35 in 2.8 s of PANIC, no pluck; plucks again after LOCAL's gesture; 3 plucks with the hold removed) |
 | PT-07 | No event (NEXT, PREV, the sample-and-hold's, DRIFT's, LOOP's) turns RECEIVE or MIC on; after PANIC, with RECEIVE revoked, triggered NEXT and PREV make no sound |
 | PT-08 | PANIC during a capture or an overdub, then events: what was captured is kept (IR8), and no event acts until PLAY |
 
@@ -271,7 +273,7 @@ Each step's tests are written and seen failing before its code. Each step ends w
 | D7 | The name clash: the generators "DRIFT A" and "DRIFT B" and the resonator's knob renamed, or the generators renamed | **For the control-contract review**; no rename now |
 | D8 | The sample-and-hold: 0 before its first trigger and after a load; PANIC keeps the held value; an unplugged SIGNAL IN samples 0 | **As stated** |
 | D9 | How HITS and DRIFT reach a trigger input: (a) trigger inputs accept CV through the detector, or (b) trigger outputs, across types still refused. **Under (b), TG-12 as registered does not hold:** it has the sample-and-hold driving NEXT and PREV, and HOLD OUT is CV. Choosing (b) means either amending TG-12 (the owner's) or giving the sample-and-hold a trigger output (an event each time it samples) | **(b), with a trigger output on the sample-and-hold**, so TG-12 stands as registered |
-| D10 | DRIFT's trigger: an event at each new random segment | **Yes**, confirmed by the audit of step 3 |
+| D10 | DRIFT's trigger: an event at each new random segment | **Yes**, confirmed by the audit of step 3: a new segment begins at each phase wrap and only there, `speed_hz` times a second ([DRIFT-AUDIT.md](DRIFT-AUDIT.md) §2) |
 | D11 | Minimum intervals: the sample-and-hold 10 ms, LOOP's slice trigger 20 ms | **As stated** |
 | D12 | One cable per trigger input (as now), or several joined | **One**, as now |
 | D13 | NEXT and PREV: one event per 150 ms per input; per receiver one request per second, twenty per minute | **As stated**, revisable after use |
