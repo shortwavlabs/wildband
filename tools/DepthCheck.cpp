@@ -530,9 +530,10 @@ int main (int argc, char** argv)
                     // select the badge's cable (A61: "a badge belongs to its own cable"). The first run pressed the badge of
                     // the cable already selected, which a press on the socket beneath also leaves selected: it showed nothing
                     empty();
+                    g.connect (firstFrom, firstTo, 0.5f); pb.onChange(); pump (5);      // its badge exists once its cable does
                     const int under = pb.hit (pb.badge (firstFrom, firstTo).getCentre()).socket;
                     const int other = U2 != under && U2 != firstTo ? U2 : U;
-                    g.connect (firstFrom, firstTo, 0.5f); g.connect (cv, other); pb.onChange(); pb.select (cv, other); pump (30);
+                    g.connect (cv, other); pb.onChange(); pb.select (cv, other); pump (30);
                     const Graph had = g;
                     snap (size.x == kMinWidth ? "4f-badge-smallest.png" : "4f-badge-default.png");
                     clickMain (inMain (pb.badge (firstFrom, firstTo).getCentre()));
