@@ -7636,6 +7636,139 @@ static void strikeClear()
     }
 }
 
+// ---- A72, step 6 (D20, OD-21): DRIFT A's and B's RESEED, two trigger inputs. A rise gives that generator the seed
+// fract(seed + 0.61803398875) and restarts it from it, from the next control interval: as a restore does (C3.8), the
+// output back to 0 and the trajectory a fresh generator's from the new seed. PANIC holds nothing here: a reseed starts no sound
+static void reseed()
+{
+    std::printf ("MD DRIFT's RESEED inputs (A72, step 6)\n");
+    auto bits = [] (float a, float b) { return std::bit_cast<uint32_t> (a) == std::bit_cast<uint32_t> (b); };
+    {
+        const int ins[2] = { kDriftAReseedIn, kDriftBReseedIn };
+        const char* const ids[2] = { "drift_a.reseed_in", "drift_b.reseed_in" };
+        const int nodes[2] = { kNodeDriftA, kNodeDriftB };
+        bool declared = true;
+        for (int i = 0; i < 2; ++i)
+        {
+            const auto& p = ports[ins[i]];
+            Graph g;
+            declared = declared && std::string (p.id) == ids[i] && p.direction == PortDirection::Input && p.type == PortType::Trigger && p.node == nodes[i]
+                       && p.maxConnections == 1 && findPort (ids[i]) == ins[i] && g.connect (kDriftAOut, ins[i]) != ConnectError::None
+                       && g.connect (kDriftATrigOut + i, ins[i]) == ConnectError::None && g.connect (kRoomHitsTrigOut, ins[i]) != ConnectError::None
+                       && loadPatch (savePatch (g, true)).size() == 1;
+        }
+        check (declared && kNumInputs <= 128, "MD-34 two trigger inputs declared, appended: drift_a.reseed_in and drift_b.reseed_in (RESEED, on A's and B's input nodes); one cable each, "
+                                              "from a trigger output only; a generator's own event output accepted (its outputs are on DRIFT's node); saved and read back ("
+                                              + std::to_string (kNumInputs) + " inputs)");
+    }
+    struct Rig
+    {
+        Engine e;
+        Controls c;
+        float zero[16] = {}, l[16], r[16];
+        explicit Rig (const Graph& g)
+        {
+            e.prepare (48000.0);
+            for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+            c.dp = driftDefaults();
+            c.dp[kDriftASpeed] = 0.9f; c.dp[kDriftBSpeed] = 0.8f;
+            PatchState s;
+            s.graph = g;
+            apply (s, c);
+        }
+        void step() { e.process (zero, zero, zero, l, r, 16, c); }
+        float out (int port) const { return e.output (port, 0); }
+    };
+    auto knobsOf = [] (const Controls& c, int g) { drift::Controls k; const auto* d = &c.dp[(size_t) (4 * g)]; k.speed = d[0]; k.range = d[1]; k.offset = d[2]; k.mix = d[3]; return k; };
+    constexpr float rate = 48000.0f / 16.0f;
+    // MD-35: one edge into A's RESEED at interval 3000: from the next interval A is a fresh generator from fract(seed A + 0.618...),
+    // bit for bit; B exactly as without the edge; the seed the engine reports is the new one
+    {
+        Rig w ({}), quiet ({});
+        drift::Generator a (drift::kSeedA);
+        int differ = 0, bDiffer = 0;
+        float jumpFrom = 0.0f, jumpTo = 1.0f;
+        const float wantSeed = drift::reseeded (drift::kSeedA);
+        for (int k = 0; k < 12000; ++k)
+        {
+            w.e.reseedPush[0] = k == 3000 ? 1.0f : 0.0f;
+            w.step(); quiet.step();
+            if (k == 2999) jumpFrom = w.out (kDriftAOut);
+            if (k == 3000) a.restart (wantSeed);
+            a.process (knobsOf (w.c, 0), 0.0f, false, rate);
+            if (k == 3000) jumpTo = w.out (kDriftAOut);
+            if (k >= 3000) differ += ! bits (w.out (kDriftAOut), a.out);
+            bDiffer += ! bits (w.out (kDriftBOut), quiet.out (kDriftBOut));
+        }
+        check (differ == 0 && bDiffer == 0 && bits (w.e.driftSeed (0), wantSeed) && bits (w.e.driftSeed (1), drift::kSeedB) && ! bits (wantSeed, drift::kSeedA),
+               "MD-35 an edge into A's RESEED: from that interval A is a fresh generator from seed " + decimals (wantSeed, 6) + " (fract(" + decimals (drift::kSeedA, 6) + " + 0.618...)), bit for bit over 9000 "
+               "intervals (" + std::to_string (differ) + " differ); its output jumps from " + decimals (jumpFrom, 4) + " to " + decimals (jumpTo, 4) + " (a restart, C3.8); B untouched ("
+               + std::to_string (bDiffer) + " differ); the engine reports the new seed");
+    }
+    // MD-36: edges 10 ms apart: the second dropped (20 ms apart at least); a level held high reseeds once; B's input reseeds B alone
+    {
+        Rig w ({});
+        auto push = [&w] (int g, int intervals, float v) { for (int k = 0; k < intervals; ++k) { w.e.reseedPush[g] = v; w.step(); } };
+        push (0, 1, 1.0f); push (0, 29, 0.0f); push (0, 1, 1.0f); push (0, 200, 0.0f);      // 30 intervals = 10 ms
+        const float afterTwo = w.e.driftSeed (0);
+        push (0, 3000, 1.0f); push (0, 1, 0.0f);
+        const float afterHeld = w.e.driftSeed (0);
+        push (1, 1, 1.0f); push (1, 10, 0.0f);
+        const float one = drift::reseeded (drift::kSeedA), two = drift::reseeded (one);
+        check (bits (afterTwo, one) && bits (afterHeld, two) && bits (w.e.driftSeed (0), two) && bits (w.e.driftSeed (1), drift::reseeded (drift::kSeedB)),
+               "MD-36 two edges 10 ms apart reseed A once (" + decimals (afterTwo, 6) + "); a level held high for a second, once more (" + decimals (afterHeld, 6) + "); an edge into B's reseeds B alone");
+    }
+    // MD-37: the self-patch, A's event into A's RESEED: each event reseeds A one control interval later (never in the same
+    // interval: no loop without a delay); 60 s stay finite, inside +-2, the seed new at every reseed, the events counted
+    {
+        Graph g;
+        g.connect (kDriftATrigOut, kDriftAReseedIn);
+        Rig w (g);
+        int reseeds = 0, sameInterval = 0, bad = 0, repeated = 0;
+        float seed = w.e.driftSeed (0), lo = 0.0f, hi = 0.0f;
+        bool eventBefore = false;
+        auto events = w.e.trigCount (kDriftATrigOut);
+        for (int k = 0; k < (int) (60.0f * rate); ++k)
+        {
+            w.step();
+            const float now = w.e.driftSeed (0), v = w.out (kDriftAOut);
+            const bool event = w.e.trigCount (kDriftATrigOut) != events;
+            events = w.e.trigCount (kDriftATrigOut);
+            if (! bits (now, seed)) { ++reseeds; sameInterval += event; repeated += ! eventBefore; seed = now; }
+            bad += ! std::isfinite (v) || std::abs (v) > 2.0f;
+            lo = std::min (lo, v); hi = std::max (hi, v);
+            eventBefore = event;
+        }
+        check (reseeds > 10 && sameInterval == 0 && repeated == 0 && bad == 0,
+               "MD-37 A's event into its own RESEED, 60 s: " + std::to_string (reseeds) + " reseeds, each the interval after an event (" + std::to_string (repeated) + " otherwise), none in an event's "
+               "own interval; the output finite and inside +-2 (" + decimals (lo, 3) + " .. " + decimals (hi, 3) + "). With every reseed a restart, A plays its first segment again and again");
+    }
+    // MD-38: PANIC neither reseeds nor holds RESEED: an edge after PANIC reseeds; no allocation with both cabled, edges pushed, PANIC
+    {
+        Graph g;
+        g.connect (kDriftATrigOut, kDriftAReseedIn);
+        g.connect (kDriftBTrigOut, kDriftBReseedIn);
+        auto w = std::make_unique<Rig> (g);
+        w->e.panic();
+        const float held = w->e.driftSeed (0);
+        w->e.reseedPush[0] = 1.0f; w->step(); w->e.reseedPush[0] = -1.0f;
+        const bool reseeds = bits (held, drift::kSeedA) && bits (w->e.driftSeed (0), drift::reseeded (drift::kSeedA));
+        int during = -1;
+        std::thread t ([&] {
+            watched = pthread_self(); allocs = 0; malloc_logger = countAllocs;
+            for (int b = 0; b < 20000; ++b)
+            {
+                w->e.reseedPush[1] = b % 97 == 0 ? 1.0f : 0.0f;
+                if (b % 3000 == 2999) w->e.panic();
+                w->step();
+            }
+            malloc_logger = nullptr; during = allocs.load(); });
+        t.join();
+        check (reseeds && during == 0, "MD-38 PANIC keeps the seed and holds no RESEED: an edge after it reseeds; no allocation in process() or panic() with both cabled, edges pushed, PANIC every 3000 blocks ("
+                                       + std::to_string (during) + " allocations)");
+    }
+}
+
 int main (int argc, char** argv)
 {
     if (argc > 4 && std::string (argv[1]) == "--rt0110-exp") return rt0110Experiment (argv[2], argv[3], argv[4], argc > 5 ? std::atoi (argv[5]) : (int) kMoves);      // A57: rt01-10's experiments (section 16.10)
@@ -7644,6 +7777,7 @@ int main (int argc, char** argv)
     if (argc > 1 && std::string (argv[1]) == "--cost") { cost(); return 0; }
     if (argc > 1 && std::string (argv[1]) == "--drift") { sampleAndHold(); drifts(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--strike-clear") { strikeClear(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: MD-26 to MD-31 alone
+    if (argc > 1 && std::string (argv[1]) == "--reseed") { reseed(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: MD-34 to MD-38 alone
     if (argc > 1 && std::string (argv[1]) == "--main-cv") { mainCv(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: MD-16 to MD-25 alone
     if (argc > 1 && std::string (argv[1]) == "--loop-cv") { loopCv(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: MD-08 to MD-15 alone
     if (argc > 1 && std::string (argv[1]) == "--korupt-cv") { koruptCv(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: MD-01 to MD-07 alone
@@ -7782,6 +7916,7 @@ int main (int argc, char** argv)
     loopCv();
     mainCv();
     strikeClear();
+    reseed();
     strikeHeldByPanic();
     adoption();
     portsCarry();

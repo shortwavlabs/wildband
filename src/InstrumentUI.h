@@ -829,7 +829,7 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
         kReverbAudioIn, kSpaceSizeIn, kSpaceDecayIn, kSpaceReverbIn, kSpaceClearIn, kVoiceBlendWetIn, kMixerIn1, kMixerIn2, kMixerIn3, kMixerIn4,
         kMixerLevel1CvIn, kMixerLevel2CvIn, kMixerLevel3CvIn, kMixerLevel4CvIn, kMixerPan1CvIn, kMixerPan2CvIn, kMixerPan3CvIn, kMixerPan4CvIn,
         kMasterAudioIn, kMasterLevelCvIn, kShSignalIn, kShTriggerIn,
-        kDriftAIn, kDriftASpeedIn, kDriftARangeIn, kDriftAOffsetIn, kDriftAMixIn, kDriftBIn, kDriftBSpeedIn, kDriftBRangeIn, kDriftBOffsetIn, kDriftBMixIn };
+        kDriftAIn, kDriftASpeedIn, kDriftARangeIn, kDriftAOffsetIn, kDriftAMixIn, kDriftAReseedIn, kDriftBIn, kDriftBSpeedIn, kDriftBRangeIn, kDriftBOffsetIn, kDriftBMixIn, kDriftBReseedIn };
     static constexpr bool everySocketOnce() noexcept
     {
         for (int port = 0; port < kNumPorts; ++port)

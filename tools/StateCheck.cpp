@@ -1269,6 +1269,47 @@ int main()
         const float after = playedOf (q.heldPatch()).wetA;
         check (juce::exactlyEqual (after, 0.0f), "MD-32 a move of DISSOLVE A's WET to 0, then PANIC (CC 120) before the timer: the move is still written, as a knob's is (" + juce::String (after, 4) + ")");
     }
+    // ---- MD-39 (A72, step 6; D20, OD-21): a seed RESEED changed is the one the state saves, and a restore wins over a reseed
+    std::printf ("MD-39 DRIFT's reseeded seeds, saved (A72, step 6)\n");
+    {
+        auto xmlOf = [] (WildbandProcessor& p) { juce::MemoryBlock mb; p.getStateInformation (mb); return juce::AudioProcessor::getXmlFromBinary (mb.getData(), (int) mb.getSize()); };
+        auto restoreXml = [] (WildbandProcessor& p, const juce::XmlElement& x) { juce::MemoryBlock mb; juce::AudioProcessor::copyXmlToBinary (x, mb); p.setStateInformation (mb.getData(), (int) mb.getSize()); };
+        auto bits = [] (float a, float b) { return std::bit_cast<uint32_t> (a) == std::bit_cast<uint32_t> (b); };
+        {   // the exchange alone: written when nothing else wrote; not while a restore's restart waits; not over a restore's seed
+            std::array<std::atomic<float>, 2> saved { 0.1f, 0.2f };
+            std::atomic<bool> waiting { false };
+            Instrument::keepReseeds (saved, { 0.1f, 0.2f }, { 0.7f, 0.2f }, waiting);
+            const bool written = bits (saved[0].load(), 0.7f) && bits (saved[1].load(), 0.2f);
+            waiting = true;
+            Instrument::keepReseeds (saved, { 0.7f, 0.2f }, { 0.3f, 0.2f }, waiting);
+            const bool held = bits (saved[0].load(), 0.7f);
+            waiting = false;
+            saved[0] = 0.25f;      // a restore wrote it during the callback, its restart not yet asked for
+            Instrument::keepReseeds (saved, { 0.7f, 0.2f }, { 0.3f, 0.2f }, waiting);
+            check (written && held && bits (saved[0].load(), 0.25f), "MD-39 a seed RESEED changed is written to the saved seed; not while a restore's restart waits; not over a seed a restore wrote");
+        }
+        // a processor with A's event cabled into A's RESEED, SPEED high: three seconds reseed A; the state holds the engine's seed, bit for bit
+        WildbandProcessor p;
+        p.edit ([] (PatchState& s) { s.graph.connect (kDriftATrigOut, kDriftAReseedIn); });
+        p.driftParameter (kDriftASpeed).setValueNotifyingHost (p.driftParameter (kDriftASpeed).convertTo0to1 (0.9f));
+        for (int b = 0; b < 3 * 48000 / 256; ++b) block (p, juce::MidiBuffer {});
+        const float engineSeed = p.instrument.engine.driftSeed (0), savedSeed = p.instrument.driftSeed[0].load();
+        const auto x = xmlOf (p);
+        WildbandProcessor q;
+        restoreXml (q, *x);
+        block (q, juce::MidiBuffer {});
+        const bool round = bits (q.instrument.driftSeed[0].load(), engineSeed) && bits (q.instrument.engine.driftSeed (0), engineSeed);
+        check (! bits (engineSeed, drift::kSeedA) && bits (savedSeed, engineSeed) && bits (p.instrument.driftSeed[1].load(), drift::kSeedB) && round,
+               "MD-39 A's event into its RESEED, 3 s: the saved seed is the engine's (" + juce::String (savedSeed, 9) + ", not " + juce::String (drift::kSeedA, 6) + "), B's untouched; restored, both bit for bit");
+        // a restore over a reseeding instance: the restore's seeds stand, and A restarts from them
+        x->setAttribute ("drift_a.seed", 0.25);
+        x->setAttribute ("drift_b.seed", 0.625);
+        restoreXml (p, *x);
+        block (p, juce::MidiBuffer {});
+        check (bits (p.instrument.driftSeed[0].load(), 0.25f) && bits (p.instrument.engine.driftSeed (0), 0.25f) && bits (p.instrument.driftSeed[1].load(), 0.625f),
+               "MD-39 a restore into an instance that was reseeding: its seeds stand (" + juce::String (p.instrument.driftSeed[0].load(), 6) + ", " + juce::String (p.instrument.driftSeed[1].load(), 6)
+               + ") and the next block restarts A from 0.25");
+    }
     // ---- RT-20e (docs/p2/ROUTING.md, section 12, S1 and S3): disconnected normals and KORUPT's IN VOICE in the plug-in's state
     std::printf ("RT-20e normals and KORUPT's IN VOICE in the plug-in's state (A42)\n");
     {
@@ -1639,9 +1680,9 @@ int main()
             check (plugs.isEmpty() && lineEnds == 2 * ui::PatchBay::linesOf (false), "UI-11a, PG-11 the plug of a cable into the first and the last input of each of the field's "
                                                      + juce::String (ui::PatchBay::linesOf (false)) + " input line(s), 16 to 30 px from its socket: that cable's end, no socket (A72; by the field's own hit test)"
                                                      + (plugs.isEmpty() ? juce::String() : " (not:" + plugs + ")"));
-            check (reachable && triggers == 11 && shapes, "UI-11a every port of the registry has its socket on the field, reachable by the mouse (" + juce::String (kNumPorts)
-                                                     + "); audio sockets drawn square, control round; the eleven trigger ports among them (A67, A68: DRIFT's two, A69: LOOP's PLAY, A72: its NEXT and MARK, "
-                                                       "STRIKE IN and CLEAR IN)");
+            check (reachable && triggers == 13 && shapes, "UI-11a every port of the registry has its socket on the field, reachable by the mouse (" + juce::String (kNumPorts)
+                                                     + "); audio sockets drawn square, control round; the thirteen trigger ports among them (A67, A68: DRIFT's two, A69: LOOP's PLAY, A72: its NEXT and MARK, "
+                                                       "STRIKE IN, CLEAR IN and DRIFT's two RESEEDs)");
             // (b) between the rows, with no cable, the field is bare: no normal (dashed, dotted or crossed), no IN THE VOICE line
             int marks = 0;
             const int top = (int) f.socket (ui::PatchBay::kRow[kFirstInput - 1]).y + 18, bottom = (int) f.socket (ui::PatchBay::kRow[kFirstInput]).y - 14;      // 68 and the height less 64 with one line each (A72)

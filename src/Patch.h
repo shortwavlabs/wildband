@@ -136,6 +136,7 @@ enum Port : int
     kMixerLevel1CvIn, kMixerLevel2CvIn, kMixerLevel3CvIn, kMixerLevel4CvIn, kMixerPan1CvIn, kMixerPan2CvIn, kMixerPan3CvIn, kMixerPan4CvIn,
     kMasterLevelCvIn,      // the master's LEVEL, attenuating only (OD-4)
     kResStrikeIn, kSpaceClearIn,      // STRIKE's trigger input (OD-11) and ROOM's CLEAR IN (D20) (A72, step 6), appended
+    kDriftAReseedIn, kDriftBReseedIn,      // DRIFT A's and B's RESEED (D20, after OD-21) (A72, step 6), appended
     kNumPorts
 };
 constexpr int kFirstInput = kResAudioIn, kNumInputs = kNumPorts - kFirstInput;
@@ -269,12 +270,15 @@ inline constexpr PortSpec ports[kNumPorts] = {
     // A72, step 6: STRIKE as a trigger, a pluck of one strength under STRIKE's PANIC hold (OD-11, D21); ROOM's CLEAR as a
     // trigger, a press of CLEAR (D20, OD-23). One cable each, from a trigger output
     { "resonator.strike_in", "STRIKE", kModResonator, PortDirection::Input, PortType::Trigger, 1, kNodeVoice },
-    { "space.clear_in", "CLEAR", kModSpace, PortDirection::Input, PortType::Trigger, 1, kNodeDelay } };
+    { "space.clear_in", "CLEAR", kModSpace, PortDirection::Input, PortType::Trigger, 1, kNodeDelay },
+    // A72, step 6: a new seed for DRIFT A or B, which restarts from it (D20; its seeds saved by both shells first, OD-21)
+    { "drift_a.reseed_in", "RESEED", kModDriftA, PortDirection::Input, PortType::Trigger, 1, kNodeDriftA },
+    { "drift_b.reseed_in", "RESEED", kModDriftB, PortDirection::Input, PortType::Trigger, 1, kNodeDriftB } };
 
 /** The layout every index above relies on: outputs before inputs; audio outputs, then control outputs, then trigger
     outputs; the resonator's and ROOM's control inputs together from PITCH to REVERB, then the sample-and-hold's two inputs, DRIFT's ten,
     LOOP's PLAY, NEXT and MARK, then the control inputs A72 appends (KORUPT's seven, LOOP's five, step 5's sixteen: kFirstAddedCvIn on),
-    then its trigger inputs (STRIKE's and ROOM's CLEAR, step 6).
+    then its trigger inputs (STRIKE's, ROOM's CLEAR and DRIFT A's and B's RESEED, step 6).
     Every port is of its section's type; an input takes four cables, a trigger input one (D12) */
 constexpr PortType laidOutType (int i) noexcept
 {

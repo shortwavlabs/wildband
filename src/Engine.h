@@ -460,6 +460,8 @@ public:
     void clearHold() noexcept { shHeld = 0.0f; cvNow[kShHoldOut - kFirstCvOut] = 0.0f; }
     /** A restore: DRIFT A and B start again from the seeds it gives (C3.8, D6); nothing else restarts them. Audio thread */
     void restartDrift (float seedA, float seedB) noexcept { driftGen[0].restart (seedA); driftGen[1].restart (seedB); showDrift(); }
+    /** The seed generator `g` (0, 1) last restarted from: a restore's, or a RESEED's (A72). Audio thread */
+    float driftSeed (int g) const noexcept { return driftGen[g].seed; }
     /** Clears all audio state; controls keep their values. Safe on the audio thread. */
     void reset() noexcept
     {
@@ -699,6 +701,7 @@ public:
     /** Tests only (A72): read in place of NEXT IN's and MARK IN's cables when not negative */
     float nextPush = -1.0f, markPush = -1.0f;
     float strikePush = -1.0f, clearPush = -1.0f;      // A72, step 6: STRIKE IN's and CLEAR IN's signal, when >= 0
+    float reseedPush[2] = { -1.0f, -1.0f };           // and DRIFT A's and B's RESEED
     /** Tests only (A72): KORUPT's five targets, and its two programs as the engine set them */
     const float* koruptTargets() const noexcept { return koruptTo; }
     const float* loopTargets() const noexcept { return loopTo; }
@@ -732,6 +735,7 @@ private:
     TriggerInput loopTrigger { 0.020f };              // LOOP's PLAY IN: 20 ms, two N3 fades (C7.7, D11)
     TriggerInput loopNextTrigger { 0.020f }, loopMarkTrigger { 0.020f };      // LOOP's NEXT IN and MARK IN: 20 ms (A72)
     TriggerInput strikeTrigger { 0.080f }, spaceClearTrigger { 0.020f };      // STRIKE IN: STRIKE's own 80 ms; CLEAR IN: 20 ms (A72, step 6)
+    TriggerInput reseedTrigger[2] { TriggerInput { 0.020f }, TriggerInput { 0.020f } };      // DRIFT A's and B's RESEED: 20 ms
     bool sliceHeld = false;                           // PR-2: set by PANIC, cleared only by a PLAY that restarts LOOP or a CAPTURE that completes a new loop (PR-3)
     float shHeld = 0.0f;                              // its value (C4.2): not saved (C4.6), kept through PANIC (C4.4)
     drift::Generator driftGen[2] { drift::Generator { drift::kSeedA }, drift::Generator { drift::kSeedB } };      // DRIFT A and B (C3.1)
@@ -1266,6 +1270,15 @@ private:
         bool driftEvent[2] = {};
         for (int g = 0; g < 2 && advance; ++g)
         {
+            {   // RESEED (A72, step 6; D20): a rise, 20 ms apart, gives this generator the next seed and restarts it from it, as a
+                // restore does (C3.8). Its own event reaches it an interval late (trigNow is set below): no loop without a delay
+                const int from = live.source[kDriftAReseedIn + g - kFirstInput][0];
+                float x = from >= kFirstTrigOut && from < kFirstInput ? trigNow[from - kFirstTrigOut] : 0.0f;
+#ifdef WILDBAND_ENGINE_PROBE
+                if (reseedPush[g] >= 0.0f) x = reseedPush[g];
+#endif
+                if (reseedTrigger[g].process (x, step)) driftGen[g].restart (drift::reseeded (driftGen[g].seed));
+            }
             const int base = kDriftAIn + g * kNumDriftInputs;
             float heard[kNumDriftInputs];
             for (int i = 0; i < kNumDriftInputs; ++i) heard[i] = cvSum (base + i);

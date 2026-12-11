@@ -96,6 +96,20 @@ public:
     std::array<std::atomic<float>, kNumDriftParams> driftKnobs;
     std::array<std::atomic<float>, 2> driftSeed { drift::kSeedA, drift::kSeedB };
     std::atomic<bool> driftRestart { false };
+    /** After a callback (A72, D20): a seed RESEED changed becomes the saved seed, so both shells save it (no save is asked
+        for: the standalone saves on quit and with any other change, a host whenever it takes the state). A restore wins: none
+        is written while its restart waits, nor over a seed it has already written (the exchange compares with the seed the
+        engine had before the callback). Left: a restore writing exactly the seed RESEED left, between this check and the
+        exchange, is replaced by RESEED's next. Audio thread */
+    static void keepReseeds (std::array<std::atomic<float>, 2>& saved, const std::array<float, 2>& before, const std::array<float, 2>& now, const std::atomic<bool>& restartWaiting) noexcept
+    {
+        for (size_t g = 0; g < 2; ++g)
+            if (std::bit_cast<uint32_t> (now[g]) != std::bit_cast<uint32_t> (before[g]) && ! restartWaiting.load())
+            {
+                float expected = before[g];
+                saved[g].compare_exchange_strong (expected, now[g]);
+            }
+    }
     // Station navigation can be mapped too. Targets from kNumParams up to kSpaceTarget are actions, not knobs: PREVIOUS,
     // NEXT, then one per station slot. A controller fires an action when it rises through half way; a mapped note fires
     // it on note-on (and then no longer sets PITCH). The UI thread performs the action (navSteps / presetRequest).
@@ -194,6 +208,7 @@ public:
         if (panic.exchange (false)) engine.panic();      // also silences tuner static for the rest of the current retune
         if (loopEmpty.exchange (false)) { engine.clearLoop(); engine.clearHold(); }      // a restore: LOOP empties (LI-06), before the counts below are read (LP-04); the S&H's value is 0 (C4.3)
         if (driftRestart.exchange (false)) engine.restartDrift (driftSeed[0].load(), driftSeed[1].load());      // a restore: DRIFT from its seeds (C3.8)
+        const std::array<float, 2> seedsBefore { engine.driftSeed (0), engine.driftSeed (1) };
         if (localState.load() == kLocalRestart)          // LOCAL's gesture: from its initial state, as a new instance plays it
         {
             local.prepare (sampleRate.load());
@@ -272,6 +287,7 @@ public:
             engine.process (radioL, radioR, localBuf, l, r, m, c);
         }
         for (int ch = 2; ch < numOut; ++ch) if (out[ch] != nullptr) juce::FloatVectorOperations::clear (out[ch], n);
+        keepReseeds (driftSeed, seedsBefore, { engine.driftSeed (0), engine.driftSeed (1) }, driftRestart);
         roomLevel = c.room.level; roomActivity = c.room.activity; roomBrightness = c.room.brightness;
 
         if (stallOnce.exchange (false))   // --measure positive control: overrun this callback by three periods, on purpose

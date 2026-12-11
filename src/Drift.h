@@ -23,6 +23,8 @@ namespace drift
 {
 inline constexpr float kSeedA = 0.374151f;      // the original's seed
 inline constexpr float kSeedB = 0.731937f;      // WILDBAND's, for the second generator (C3.1): any other value would do
+/** RESEED's next seed (A72): the golden ratio's step, in 0 .. 1, never the same seed twice in a row */
+inline float reseeded (float s) noexcept { const float n = s + 0.61803398875f; return n - std::floor (n); }
 
 namespace detail
 {

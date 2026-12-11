@@ -106,3 +106,53 @@ Checks, written first:
 The callback's restart on loading is not checked in the settings check: its instance runs an audio device, whose
 callback may take the request first. The plug-in's restart from restored seeds is DQ-13's (C3.8).
 Build: every target. ctest runs on 6c's second part, which contains this.
+
+6c, second part. DRIFT A's and B's RESEED (D20, after OD-21)
+-------------------------------------------------------------
+Tree: baa9d00 plus this (src/Patch.h, src/Engine.h, src/Drift.h, src/Instrument.h, src/InstrumentUI.h,
+tests/RoutingTests.cpp, tools/StateCheck.cpp, the docs).
+
+What was built: drift_a.reseed_in and drift_b.reseed_in, trigger inputs, one cable, on A's and B's input nodes. A rise
+(20 ms apart) gives that generator the next seed, fract(seed + 0.61803398875), and restarts it from it in that control
+interval, as a restore does (C3.8): the output jumps to a fresh trajectory's start. PANIC holds nothing here and keeps
+the seed. 117 ports, 80 inputs (8 trigger).
+The seed: the engine's generator holds it (drift::Generator::seed). After each callback the instrument writes a seed
+RESEED changed into the saved seed (Instrument::keepReseeds): not while a restore's restart waits, and by an exchange
+against the seed from before the callback, so a restore that wrote meanwhile stands. Left: a restore that writes exactly
+the seed RESEED left, in the instant between the check and the exchange, is replaced by RESEED's next. No save is asked
+for: the standalone saves on quitting and with any other change, a host whenever it takes the state. A self-patch
+reseeding five times a second would otherwise rewrite the settings every 2 s, or tell the host its project changed five
+times a second. A crash loses the reseeds since the last save.
+
+Checks, written first and seen failing:
+  routing suite (--reseed; also in its full run): RED 5 checks, 4 failed (MD-34, the declaration, passed: the ports
+  existed, nothing read them). GREEN 5 of 5.
+    MD-34 two trigger inputs, one cable from a trigger output; a generator's own event output accepted; saved and read.
+    MD-35 an edge into A's: A is a fresh generator from 0.992185 bit for bit over 9000 intervals; the output jumps from
+          -0.4077 to -0.1064; B untouched; the engine reports the new seed.
+    MD-36 two edges 10 ms apart reseed once; a level held a second, once more; B's input reseeds B alone.
+    MD-37 A's event into A's RESEED, 60 s: 300 reseeds, each the interval after an event, none in an event's interval;
+          finite, -0.106 .. 0.385. Every restart replays the first segment: a repeating shape, whatever the seed.
+    MD-38 PANIC keeps the seed and holds no RESEED; no allocation (20000 blocks, edges pushed, PANIC every 3000).
+  MD-37 first counted events by the trigger port's output sample, which shows none; it counts them by trigCount, as
+  DQ-09 does. The reseeds were there either way (300).
+  state check, MD-39: RED (the write-back taken out): the 3 s self-patch left the saved seed at 0.374151. GREEN:
+    the exchange alone (written; not while a restart waits; not over a restore's seed); the 3 s self-patch's saved
+    seed is the engine's (0.644661069), restored bit for bit; a restore into a reseeding instance: its seeds stand and
+    A restarts from 0.25. UI-11a now counts thirteen trigger ports. 155 of 155. Field: inputs on 2 lines of 40.
+  settings check: 134 of 134.
+Unmodulated sound: RT-01's digests byte-identical to step 1's.
+Full suite on this tree (6c(1)'s deferred too): ctest 16 of 19, the same three failing lines as step 2's run (loop
+integration 65 checks, 15 failed, LI-01; rings 568, 1, RP-05; routing now 599, 1, RT-01 row 10).
+
+Step 6's checks outside ctest, once, on this tree:
+  tools/run_panic_check.sh: 304 checks, 0 failed; RT-12 4 cases, 0 not silent, 0 inconclusive.
+  tools/run_plugin_lifecycle_check.sh --built: 41 of 41 and 52 of 52 (no host parameter was added in step 6).
+  tools/run_tuner_check.sh: 28 of 28.
+  wildband_routing_tests --cost (96 kHz, 32-sample blocks, one run, this machine): models 0, 1 and 2 at 16.30, 16.26
+  and 15.74 us mean per block (4.9 % of the period), worst 45.1 us; every CV slot cabled (128 cables) 16.59 us mean.
+  Step 5's run: 16.28, 16.21, 15.64. The same within one run's spread (inferred: four trigger inputs read per interval).
+
+For the owner: no save is asked for after a reseed (an earlier plan had the standalone mark its settings changed).
+The reason is above: a self-patch would rewrite the settings every 2 s, or mark a host project changed five times a
+second. The cost: a crash loses the seeds reseeded since the last save.
