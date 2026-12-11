@@ -139,3 +139,43 @@ written: p2-modulation-1 and p2-routing-3 were only read, their SHA256SUMS as in
   are the known ones: loop integration (LI-01), rings (RP-05), routing (RT-01 row 10). Their 17 failing lines are
   identical by text to the reference run. None re-baselined. build/ now holds 2ba01a3's binaries, not 8b948cb's,
   whose instrument source is the same.
+
+6. The complete window checks, with the owner present, 22:29 to 22:39 (owner: "Full control allowed")
+-----------------------------------------------------------------------------------------------------
+Binaries: everything rebuilt at 2ccf16a under the storage guard, the window checks by name (the three bundles'
+BUILD.txt: 2ccf16a; the instrument's source A72's). Full-screen control held throughout; WILDBAND granted to quit the
+older standalone from its menu. tools/run_window_checks.sh build, then the hosted editor:
+  EditorCheck: 33 of 33.
+  DepthCheck (check code bf0318a, conclusive): 107 checks, 1 failed, the same line as section 2:
+    FAIL  default window: 131 of 363 pairs whole, 131 with the centre on a line-1 socket; LOOP ENV > MIXER PAN 3's
+          badge, drawn over LOOP SCAN, pressed at its centre while the cable into RADIO STATIC is selected: the cable
+          into RADIO STATIC stays selected.
+    Every other line of 4b to 4f passes at both sizes, as in section 2.
+  SettingsCheck: 134 of 134.
+  RT-41's standalone part: p2-routing-3's sealed standalone opened this build's test profile (a54-older) and was quit
+  from its menu (WILDBAND > Quit WILDBAND, the only WILDBAND running); 3 of 3: the profile written, re-saved by the
+  older build, and reopened here with explicitPatch kept and the explicit patch restored exactly.
+  The script: exit 1, from DepthCheck's line alone.
+  The hosted editor (wildband_plugin_check editor=1 expect=1290x1274, VST3 and AU): exit 0, 34 of 34, including A73's
+  wrapped lines in both formats: cables made from each end between the lines, a plug carried from line 2 to line 1,
+  the ends of line 1 and line 2 pressed and released 1 px inside their reach, and the state saved and restored with
+  every cable between the lines as made; Escape (also with the host's view taking the keyboard), Shift before the
+  press and Shift during the movement.
+  auditions/: find -newer this session's first claim prints nothing; p2-routing-3's SHA256SUMS: 138 OK, as before.
+
+The owner's patching contract on the wrapped field, as checked:
+  cable creation from either end ................ pass (DepthCheck 4b, 4c, 4f; EditorCheck; hosted VST3 and AU)
+  fan-out and fan-in ............................ pass (4e, 4f; hosted Shift)
+  moving and disconnecting either plug .......... pass (4b, 4f; hosted)
+  overlapping cable selection ................... pass (4b, 4f)
+  Shift-patching, including Shift during movement  pass (4d, 4f; hosted)
+  Escape cancellation ........................... pass (4d, 4f; hosted)
+  positive, negative and zero CV depth .......... pass (3, 4d, 4f)
+  invalid connections refused without loss ..... pass (4f)
+  save and restore .............................. pass (SettingsCheck; EditorCheck's second instance; hosted, across
+                                                  the lines, VST3 and AU)
+  connections between wrapped rows .............. pass (4f; hosted)
+  hit-testing near row boundaries, minimum size . lines' ends pass at both sizes; the badges FAIL at the default size
+                                                  (the plug-ins' only size); pass at the smallest
+  standalone, AU and VST3 editors ............... pass, but for the badge line
+The candidate stays unsealed: the badge regression waits for the owner's decision (section 2; DISPOSITIONS, A73).
