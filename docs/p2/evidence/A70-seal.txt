@@ -44,13 +44,26 @@ the final committed revision" (A70.txt section 1). The corrections and their reg
     owner. A69.txt section 15 ran them on 9758648's build, the hosted check's rerun with e057872's correction; those
     files have not changed since (git diff e057872 29a1a5c -- src/InstrumentUI.h src/Main.cpp src/Plugin.cpp
     tools/EditorCheck.cpp tools/DepthCheck.cpp tools/SettingsCheck.cpp tools/PluginCheck.cpp: no file), but the engine
-    they host has. That is not a run on these bytes.
+    they host has. That is not a run on these bytes. Run afterwards, on these bytes: section 5.
   - auval, the hosted PANIC check (PX-07, PI-06) and the installed-identity check: nothing is installed.
   The folder's own copy of the guide (29a1a5c) does not say the window checks are pending: that line was added after
-  the seal (2b4beed), in the repository's copy only.
+  the seal (2b4beed), in the repository's copy only; it now says they ran (section 5).
 
 4. Storage
 ----------
   The seal: allocated +0.144 GB, apparent +0.115 GB (the folder, 110 MB). The checks after it: +0.000 GB each.
   The project after everything: 3.27 GB allocated (3.20 GB apparent) of its 10 GB budget. build/ reused; nothing
   rendered; no build tree added.
+
+5. The window checks on the candidate (the owner: "Yes, run them", 2026-12-11)
+------------------------------------------------------------------------------
+  From inside auditions/p2-modulation-1, its own programs, scripts, fixtures and bundles, each under the storage guard.
+  The screen unlocked (probed); full screen control held from 03:45 to 03:50 UTC, released after.
+  SHA256SUMS before (exit 0) and after (exit 0).
+    EditorCheck (tools/run_editor_check.sh build)                  33 checks, 0 failed   03:45:50-03:46:39
+    DepthCheck                                                     79 checks, 0 failed   03:46:39-03:48:53
+    SettingsCheck (tests/fixtures/pre-rings-state)                129 checks, 0 failed   03:48:53-03:49:21
+    The hosted editor (expect=1290x1198, the folder's VST3 and AU)  28 checks, 0 failed   03:49:21-03:50:13
+  The same counts as A69.txt section 15; no FAIL, INCONCLUSIVE or SKIP line. Storage: +0.000 GB each.
+  So every check the owner asked for has now run on the candidate's own binaries; what has not (auval, the hosted
+  PANIC check, the installed identity) needs the plug-ins installed (section 3).

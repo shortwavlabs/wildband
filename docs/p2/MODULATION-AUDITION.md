@@ -172,7 +172,7 @@ A capture ended any other way (PANIC, CLEAR, a retune) does not rearm it, and PA
 
 ## Known limitations
 
-- **The window checks have not been run on this candidate's build** (EditorCheck, DepthCheck, SettingsCheck, the hosted editor): full screen control was not answered ([evidence](evidence/A70-seal.txt) §3). Everything else ran on its own binaries.
+- **The window checks ran on this candidate's own build** after its seal, from inside its folder: EditorCheck 33, DepthCheck 79, SettingsCheck 129, the hosted editor 28, each 0 failed ([evidence](evidence/A70-seal.txt) §5). The folder's own copy of this guide predates that run.
 
 - **Open, and red in the tests (none re-baselined):** RT-01 row 10, RP-05 at 88.2 kHz, LI-01's 15 comparisons with PANIC and from PANIC on, and the suite's other lines as at A63 (17 in all).
 - **Not run:** RT-13, and A47's held-out qualification.
