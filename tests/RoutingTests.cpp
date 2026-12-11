@@ -3742,7 +3742,7 @@ static void sampleAndHold()
 // DQ-08 to DQ-12 (C2.8, C3, D5, D6, D10; A68): DRIFT A and B in the engine. Blocks of 16 samples: one control interval each
 static void drifts()
 {
-    std::printf ("DQ-08 to DQ-12 DRIFT A and B in the engine (A68)\n");
+    std::printf ("DQ-08 to DQ-12 DRIFT A and B in the engine (A68), DQ-15 to DQ-17 their range (A69)\n");
     // ---- DQ-08 the registry, and the cables C3.7 asks for
     {
         struct Want { int port; const char* id; PortType type; bool out, bipolar; };
@@ -3848,12 +3848,14 @@ static void drifts()
         drift::Generator a (drift::kSeedA), b (drift::kSeedB);
         const float aMod = onePoleCoeff (0.02, 48000.0 / 16.0), couple = w.c.p[kCouple], rate = 3000.0f;
         float pa = 0, pb = 0, pc = 0, mAs = 0, mAr = 0, mAo = 0, mBs = 0, mBo = 0, mBm = 0;
-        int differ = 0, first = -1;
+        int differ = 0, first = -1, wide = 0;
         for (int k = 0; k < 60000; ++k)
         {
             w.step();
-            mAs += aMod * (-0.5f * pb - mAs); mAr += aMod * (0.5f * pa - mAr); mAo += aMod * (1.0f * pc - mAo);
-            mBs += aMod * (1.0f * pa - mBs); mBo += aMod * (-1.0f * pc - mBo);
+            wide += std::abs (pa) > 1.0f || std::abs (pb) > 1.0f;
+            auto one = [] (float v) { return std::min (1.0f, std::max (-1.0f, v)); };      // one cable's depth x source, clamped too (C2.2; A and B reach 2, A69)
+            mAs += aMod * (one (-0.5f * pb) - mAs); mAr += aMod * (one (0.5f * pa) - mAr); mAo += aMod * (one (1.0f * pc) - mAo);
+            mBs += aMod * (one (1.0f * pa) - mBs); mBo += aMod * (one (-1.0f * pc) - mBo);
             float bSum = 0.0f;      // the engine's sum, in the graph's order (D4)
             bSum += 0.6f * pa;
             bSum += 0.6f * pc;
@@ -3872,8 +3874,9 @@ static void drifts()
             differ += d;
             if (d && first < 0) first = k;
         }
-        check (differ == 0, "DQ-11 A and B modulating each other, themselves and through C (nine cables, two into one input), COUPLE 0.8, 20 s: the engine equals a model that reads the interval "
-               "before through a 20 ms smoother and COUPLE, and IN unsmoothed, bit for bit (" + std::to_string (differ) + " differ" + (first >= 0 ? ", the first at interval " + std::to_string (first) : std::string()) + ")");
+        check (differ == 0 && wide > 0, "DQ-11 A and B modulating each other, themselves and through C (nine cables, two into one input), COUPLE 0.8, 20 s: the engine equals a model that reads the interval "
+               "before through a 20 ms smoother and COUPLE, each cable's or sum's value clamped (C2.2), and IN unsmoothed, bit for bit (" + std::to_string (differ) + " differ"
+               + (first >= 0 ? ", the first at interval " + std::to_string (first) : std::string()) + "); A or B past 1 in " + std::to_string (wide) + " intervals (A69)");
         // the delay itself: B takes A whole through IN (MIX 1, RANGE 1, OFFSET centred), so B is A one interval late, exactly
         Graph y;
         y.connect (kDriftAOut, kDriftBIn);
@@ -3948,6 +3951,114 @@ static void drifts()
             restored += same (w.out (kDriftAOut), a.out) && same (w.out (kDriftBOut), b.out);
         }
         check (restored == 3000, "DQ-12 a restore restarts each generator from the seed it gives (C3.8): A from 0.25 and B from A's seed, then as fresh generators from those seeds, bit for bit, 1 s");
+    }
+    // ---- DQ-15 to DQ-17, the original's range (the owner, A68's review; A69): A and B reach the original's +-10 V (+-2), C is
+    // D5's from them before any destination's clamp, and every input that hears them clamps what its cables bring to
+    // -1 .. +1, one cable as several (C2.2): nothing past 1 reaches a destination
+    {
+        auto wide = [] (Controls& c) { c.dp[kDriftASpeed] = 0.9f; c.dp[kDriftARange] = 1.0f; c.dp[kDriftAOffset] = 0.85f; c.dp[kDriftBSpeed] = 0.7f; c.dp[kDriftBRange] = 1.0f; c.dp[kDriftBOffset] = 0.15f; };
+        Rig w ({});
+        wide (w.c);
+        drift::Generator a (drift::kSeedA), b (drift::kSeedB);
+        int differ = 0, aBeyond = 0, bBeyond = 0, cOwn = 0, n = (int) (120.0 * 48000.0 / 16.0);
+        for (int k = 0; k < n; ++k)
+        {
+            w.step();
+            a.process (knobsOf (w.c, 0), 0.0f, false, 3000.0f); b.process (knobsOf (w.c, 1), 0.0f, false, 3000.0f);
+            differ += ! same (w.out (kDriftAOut), a.out) || ! same (w.out (kDriftBOut), b.out) || ! same (w.out (kDriftCOut), drift::normalizedSum (a.out, b.out));
+            aBeyond += w.out (kDriftAOut) > 1.0f; bBeyond += w.out (kDriftBOut) < -1.0f;
+            cOwn += ! same (w.out (kDriftCOut), drift::normalizedSum (std::clamp (a.out, -1.0f, 1.0f), std::clamp (b.out, -1.0f, 1.0f)));
+        }
+        check (differ == 0 && aBeyond > 0 && bBeyond > 0 && cOwn > 0,
+               "DQ-15 A at OFFSET 0.85 and B at 0.15, RANGE 1, 120 s: A and B are the generator, C (A + B) / sqrt 2 clamped, bit for bit (" + std::to_string (differ) + " differ); A past +1 in "
+               + std::to_string (aBeyond) + " intervals, B past -1 in " + std::to_string (bBeyond) + "; C differs from one made of A and B clipped first in " + std::to_string (cOwn));
+        for (const float depth : { 1.0f, 0.5f, -0.5f, -1.0f })
+        {
+            Graph one, two;
+            one.connect (kDriftAOut, kResPitchIn, depth);
+            two.connect (kDriftAOut, kResPitchIn, depth); two.connect (kShHoldOut, kResPitchIn);      // HOLD OUT, never sampled: 0
+            Rig x (one), y (two);
+            wide (x.c); wide (y.c);
+            int unlike = 0, over = 0;
+            float most = 0.0f, mostA = 0.0f;
+            for (int k = 0; k < n; ++k)
+            {
+                x.step(); y.step();
+                const float m = x.e.modOf (kResPitchIn);
+                unlike += ! same (m, y.e.modOf (kResPitchIn));
+                over += std::abs (m) > 1.0f;
+                most = std::max (most, std::abs (m)); mostA = std::max (mostA, std::abs (x.out (kDriftAOut)));
+            }
+            const bool reach = std::abs (depth) < 1.0f ? most > std::abs (depth) : most > 0.9f;      // at depth 0.5, past what A clipped to 1 could bring
+            check (unlike == 0 && over == 0 && reach && mostA > 1.0f,
+                   "DQ-16 one cable from A at depth " + decimals (depth, 1) + " into PITCH (no clamp of its own), 120 s: what the input hears equals the same cable beside a second reading 0, "
+                   "the clamped sum (C2.2), at each interval (" + std::to_string (unlike) + " differ); past 1 in " + std::to_string (over) + "; it reaches " + decimals (most, 3)
+                   + " while |A| reaches " + decimals (mostA, 3));
+        }
+        // correlated (D5): B takes A whole through IN (MIX 1, RANGE 1, OFFSET centred). Where A is within 1, B is A one interval
+        // late; where A passed 1, B is held at 1 there: IN hears its cables' sum clamped to -1 .. +1 (C3.3), where the original's
+        // Signal B takes up to 1.4 (7 V). C is then at its clamp
+        {
+            Graph y;
+            y.connect (kDriftAOut, kDriftBIn);
+            Rig v (y);
+            wide (v.c);
+            v.c.dp[kDriftBMix] = 1.0f; v.c.dp[kDriftBRange] = 1.0f; v.c.dp[kDriftBOffset] = 0.5f;
+            float before = 0.0f;
+            int within = 0, held = 0, past = 0, cAt = 0;
+            for (int k = 0; k < n; ++k)
+            {
+                v.step();
+                const float b = v.out (kDriftBOut);
+                if (std::abs (before) <= 1.0f) within += same (b, before);
+                else { ++past; held += same (b, before > 0.0f ? 1.0f : -1.0f); cAt += std::abs (v.out (kDriftCOut)) == 1.0f && (before > 0.0f) == (b > 0.0f); }
+                before = v.out (kDriftAOut);
+            }
+            check (past > 0 && within + held == n && cAt == past,
+                   "DQ-15 correlated, A (OFFSET 0.85, RANGE 1) into B's IN, B's MIX 1 and RANGE 1, 120 s: B is A one interval late wherever |A| was within 1, and held at 1 by IN's clamp (C3.3; the original's "
+                   "takes 1.4) in the " + std::to_string (past) + " intervals where A had passed it (" + std::to_string (n - within - held) + " otherwise); C at its clamp in " + std::to_string (cAt) + " of them");
+        }
+        Graph strike;
+        strike.connect (kDriftAOut, kResExciteIn, 0.5f);
+        Rig s (strike);
+        wide (s.c);
+        s.c.dp[kDriftAOffset] = 0.95f;      // A near 2 much of the time
+        float lo = 1.0f, hi = 0.0f, mostA = 0.0f;
+        for (int k = 0; k < n; ++k)
+        {
+            if (k % 300 == 0) s.c.strikeResponse = (k / 300) % 2 == 0 ? 1 : 2;      // Fast and Organic in turn, 0.1 s each
+            s.step();
+            lo = std::min (lo, s.e.strikeBackoff()); hi = std::max (hi, s.e.strikeBackoff()); mostA = std::max (mostA, s.out (kDriftAOut));
+        }
+        check (lo >= 0.0f && hi <= 1.0f && mostA > 1.5f,
+               "DQ-17 STRIKE fed by A at depth 0.5 (OFFSET 0.95), Fast and Organic in turn every 0.1 s, 120 s: its back-off stays within 0 .. 1 (" + decimals (lo, 3) + " to " + decimals (hi, 3) + ") while A reaches "
+               + decimals (mostA, 3));
+        // A pluck's velocity (strum 2) is COUPLE x what the input hears at the hit's peak (its first 4 ms): at most COUPLE, as
+        // from any source within 1, however far past 1 A has risen (C2.2). For A to pass 1 within 4 ms of rising through
+        // 0.35, it is stepped: its IN, at MIX 1 and RANGE 1, is ROOM's ACTIVITY and LEVEL less its BRIGHTNESS (held at 1),
+        // the first two stepped together between 0 and 1 every 0.5 s, so A steps between -0.1 and 1.9 (OFFSET 0.95)
+        Graph pluck;
+        pluck.connect (kRoomActivityOut, kDriftAIn, 1.0f);
+        pluck.connect (kRoomLevelOut, kDriftAIn, 1.0f);
+        pluck.connect (kRoomBrightnessOut, kDriftAIn, -1.0f);
+        pluck.connect (kDriftAOut, kResExciteIn, 1.0f);
+        Rig v (pluck);
+        v.c.dp[kDriftARange] = 1.0f; v.c.dp[kDriftAOffset] = 0.95f; v.c.dp[kDriftAMix] = 1.0f;
+        v.c.p[kCouple] = 0.5f;
+        v.c.strum = 2;
+        v.c.room.brightness = 1.0f;
+        int plucks = 0, at = v.e.pluckCount(), atCouple = 0;
+        float most = 0.0f, peakA = 0.0f;
+        for (int k = 0; k < 20 * 3000; ++k)
+        {
+            v.c.room.activity = v.c.room.level = (k / 1500) % 2 == 1 ? 1.0f : 0.0f;
+            v.step();
+            peakA = std::max (peakA, v.out (kDriftAOut));
+            if (v.e.pluckCount() != at) { at = v.e.pluckCount(); ++plucks; most = std::max (most, v.e.pluckVelocity()); atCouple += v.e.pluckVelocity() == 0.5f; }
+        }
+        check (plucks >= 15 && peakA > 1.8f && most <= 0.5f && atCouple == plucks,
+               "DQ-17 STRIKE plucks (strum 2) from A at depth 1, COUPLE 0.5, A stepped from -0.1 to " + decimals (peakA, 3) + " every second, 20 s: " + std::to_string (plucks) + " plucks, the hardest "
+               + decimals (most, 3) + " (at most COUPLE, 0.5: the input hears at most 1), " + std::to_string (atCouple) + " of them at it");
     }
 }
 

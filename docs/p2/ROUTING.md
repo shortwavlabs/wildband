@@ -293,6 +293,7 @@ No paid service and nothing installed. **Stopping points:**
 | A66 | A65, §16.18; MODULATION-DESIGN-REVIEW.md D1 to D20 (the owner's decisions and implementation authorization, 2026-12-10); RT-06, PG-04, DepthCheck 4e, EditorCheck, PluginCheck | **§16.19.** The decisions recorded (review §11); PANIC's re-arming policy and tests registered before trigger code (§7.4; D21 for the owner); the hosted check requires explicit bundles and reports interrupted runs inconclusive ([A66-harness.txt](evidence/A66-harness.txt)); step 1, CV polarity and four cables per control input, test-first ([A66-step1.txt](evidence/A66-step1.txt)): the 17 FAIL lines of A63, unchanged |
 | A67 | A66, §16.19; MODULATION-DESIGN-REVIEW.md C4, C5, PR-1, PR-4, PR-6 (D8, D9, D11, D12, D21); TG-01 to TG-03, PT-05, PT-06, CV-01, UI-11a, RT-26, PG-11 | **§16.20.** The trigger type's first ports (HITS's trigger outputs) and the sample-and-hold, test-first in two cycles ([A67-step2.txt](evidence/A67-step2.txt)): A63's 17 FAIL lines unchanged, and PG-11 new and left red (the denser field; the owner's call) |
 | A68 | A67, §16.20; the owner's review of A67 (dispositions 1 to 5); MODULATION-DESIGN-REVIEW.md C3, C5.2, PR-4 (D5, D6, D10, D21); DQ-01 to DQ-13, TG-02, PT-05, PT-06, PG-11 | **§16.21.** A67's review: RADIO's HITS trigger broadcast-only, PLAY's release only when it restarts LOOP, RECEIVE against CC 120 in a fixed order (a8c1b61); then step 3, DRIFT A and B, audited and ported ([DRIFT-AUDIT.md](DRIFT-AUDIT.md), [A68-step3.txt](evidence/A68-step3.txt)). A63's 17 FAIL lines unchanged; PG-11 and TG-02 pass |
+| A69 | A68, §16.21; the owner's review of step 3 (DRIFT's range, controls and MIDI); MODULATION-DESIGN-REVIEW.md C2.2, C3 (D5); DQ-11, DQ-14 to DQ-19 | **§16.22.** DRIFT's A and B in the original's ±2, every input clamping what its cables bring to ±1, one cable as several; DRIFT's eight knobs in both editors and as MIDI targets ([A69.txt](evidence/A69.txt)). A63's 17 FAIL lines unchanged |
 
 ## 12. The routing's semantics after the owner's audition of `4c68d34` (2026-12-07; registered before the code, A42)
 
@@ -2052,3 +2053,16 @@ The owner's five dispositions of A67's review, then step 3 ([A68-step3.txt](evid
   - Evaluated once a control interval, each reading the interval before (C2.8). Seeds saved; a restore restarts both; nothing else does. DRIFT moves through PANIC, and STRIKE fed by DRIFT is held by it (PT-05, PT-06).
   - 82 ports, 45 inputs; saved IDs and existing parameters unchanged.
 - **Tests:** DQ-01 to DQ-13 and PT-05, PT-06's DRIFT forms. Which were seen red, and how the others were shown sensitive, is in the evidence.
+
+### 16.22 A68's review: DRIFT's range, controls and MIDI (2026-12-10/11, A69)
+
+The owner: "preserve the original DRIFT A and B output range of ±2 ... expose SPEED, RANGE, OFFSET and MIX for both
+DRIFT generators ... Register DRIFT's controls for MIDI mapping" ([A69.txt](evidence/A69.txt), [DRIFT-AUDIT.md](DRIFT-AUDIT.md)):
+
+- **The range:** A and B are the original's, ±2 (1 = 5 V), not clipped; C = clamp ((A + B) / √2, −1, +1) of them.
+- **C2.2 for one cable:** every control input now clamps what one cable brings to ±1, as it did several cables' sum;
+  within ±1 the expression is the one it was (rewritten, its rounding changed: RT-01 failed). STRIKE's back-off and
+  its pluck velocity read their source at most at 1. So nothing past 1 reaches a destination.
+- **Controls:** a row of eight ordinary knobs in the plug-in's editor (1260 x 1198) and the standalone's window; the
+  patch field unchanged. MIDI targets 54 to 61, saved by ID.
+- **Tests:** DQ-14 to DQ-19, each seen red but where the evidence says otherwise.

@@ -895,6 +895,20 @@ int main (int argc, char** argv)
                            "RT-11 the mixer's LEVEL and MUTE act on the instrument and mark the settings for saving");
                     m.settingsDirty = m.settingsDirty || was;
                 }
+                {   // DQ-19 (A69): DRIFT's knobs, A's MIX to -0.6 and B's RANGE to 0.75; a controller on B's OFFSET, which a CC then moves
+                    const bool was = m.settingsDirty;
+                    m.settingsDirty = false;
+                    m.drift.knobs[kDriftAMix].setValue (-0.6, juce::sendNotificationSync);
+                    m.drift.knobs[kDriftBRange].setValue (0.75, juce::sendNotificationSync);      // exact in a float: the file holds it as written
+                    const bool knobs = m.settingsDirty && juce::exactlyEqual (m.instrument.driftKnobs[kDriftAMix].load(), -0.6f) && juce::exactlyEqual (m.instrument.driftKnobs[kDriftBRange].load(), 0.75f);
+                    m.settingsDirty = false;
+                    m.instrument.ccMap[49] = (int8_t) (Instrument::kDriftTarget + kDriftBOffset);
+                    m.instrument.driftKnobs[kDriftBOffset] = 0.25f;      // as CC 49 at 32 leaves it, on the audio thread
+                    m.timerCallback();
+                    check (knobs && m.settingsDirty && std::abs (m.drift.knobs[kDriftBOffset].getValue() - 0.25) < 1.0e-6 && m.drift.names[kDriftBOffset].getText().contains ("cc 49"),
+                           "DQ-19 DRIFT's knobs act on the instrument and mark the settings for saving; a controller's move shows on its knob, and marks them too; its CC is shown");
+                    m.settingsDirty = m.settingsDirty || was;
+                }
                 check (m.settingsDirty && m.instrument.koruptOn.load() == 1 && juce::exactlyEqual (m.instrument.korupt[kKoruptRate].load(), 0.9f) && m.instrument.koruptChoices[kKoruptOscProgram].load() == 3
                        && m.instrument.koruptChoices[kKoruptMode].load() == 1 && m.instrument.koruptOriginal.load(), "KR-07 KORUPT's switch, knobs and choices act on the instrument and mark the settings for saving; VINTAGE acts");
                 const_cast<bool&> (m.transient) = false;
@@ -909,6 +923,9 @@ int main (int argc, char** argv)
                 check (saved.contains ("name=\"loopOverdub\" val=\"1\""), "LI-12 the settings name LOOP's OVERDUB switch");
                 check (saved.contains ("name=\"parammixer.level_2\" val=\"0.4") && saved.contains ("name=\"parammixer.mute_3\" val=\"1") && saved.contains ("name=\"ccmixer.pan_4\" val=\"48\"")
                        && saved.contains ("name=\"loop.voice\" val=\"0\""), "RT-11 the settings name the mixer's twelve and their controllers by ID, and LOOP's IN VOICE");
+                check (saved.contains ("name=\"paramdrift_a.mix\" val=\"-0.6") && saved.contains ("name=\"paramdrift_b.range\" val=\"0.75\"") && saved.contains ("name=\"paramdrift_b.offset\" val=\"0.25\"")
+                       && saved.contains ("name=\"ccdrift_b.offset\" val=\"49\"") && saved.contains ("name=\"ccdrift_a.speed\" val=\"-1\""),
+                       "DQ-19 the settings name DRIFT's eight and their controllers by ID");
                 juce::MemoryBlock bytes;
                 path.loadFileAsData (bytes);
                 const auto* data = static_cast<const char*> (bytes.getData());
@@ -940,6 +957,11 @@ int main (int argc, char** argv)
                 check (juce::exactlyEqual (m.instrument.mixer[kMixLevel2].load(), 0.4f) && std::abs (m.mixer.knobs[kMixLevel2].getValue() - 0.4) < 1.0e-6 && juce::exactlyEqual (m.instrument.mixer[kMixMute3].load(), 1.0f)
                        && m.mixer.mutes[2].getToggleState() && m.instrument.ccMap[48].load() == Instrument::kMixerTarget + kMixPan4,
                        "RT-11 and the mixer's LEVEL 2 at 0.4, MUTE 3 on and CC 48 on PAN 4 are there again, as the panels show");
+            if (round == 1)
+                check (juce::exactlyEqual (m.instrument.driftKnobs[kDriftAMix].load(), -0.6f) && std::abs (m.drift.knobs[kDriftAMix].getValue() + 0.6) < 1.0e-6
+                       && juce::exactlyEqual (m.instrument.driftKnobs[kDriftBRange].load(), 0.75f) && juce::exactlyEqual (m.instrument.driftKnobs[kDriftBOffset].load(), 0.25f)
+                       && juce::exactlyEqual (m.instrument.driftKnobs[kDriftASpeed].load(), driftParamDefaults[kDriftASpeed]) && m.instrument.ccMap[49].load() == Instrument::kDriftTarget + kDriftBOffset,
+                       "DQ-19 and DRIFT's A MIX at -0.6, B RANGE at 0.75, B OFFSET at 0.25 and CC 49 on it are there again, as the panel shows; the others at their defaults");
         }
         path.deleteFile();
     }
@@ -948,7 +970,8 @@ int main (int argc, char** argv)
         for (const auto& [key, value] : { std::pair<const char*, const char*> { "korupt", "2" }, { "paramkorupt.level", "-3" }, { "paramkorupt.rate", "nan" }, { "korupt.oscProgram", "8" },
                                           { "korupt.oscRoot", "01" }, { "korupt.subProgram", "x" }, { "korupt.mode", "-1" }, { "cckorupt.rate", "120" }, { "cckorupt.sub", "7" },
                                           { "paramloop.level", "-3" }, { "paramloop.speed", "nan" }, { "ccloop.capture", "120" }, { "ccloop.play", "07" }, { "noteloop.level", "60" }, { "noteloop.mark", "x" },
-                                          { "parammixer.level_1", "-3" }, { "parammixer.pan_2", "nan" }, { "parammixer.mute_1", "0.4" }, { "ccmixer.level_3", "07" }, { "loop.voice", "2" } })
+                                          { "parammixer.level_1", "-3" }, { "parammixer.pan_2", "nan" }, { "parammixer.mute_1", "0.4" }, { "ccmixer.level_3", "07" }, { "loop.voice", "2" },
+                                          { "paramdrift_a.mix", "-3" }, { "paramdrift_a.speed", "nan" }, { "paramdrift_b.range", "5" }, { "ccdrift_b.mix", "120" }, { "ccdrift_a.offset", "07" } })
             text = text.replace ("</PROPERTIES>", juce::String ("  <VALUE name=\"") + key + "\" val=\"" + value + "\"/>\n</PROPERTIES>");
         path.replaceWithText (text);
         {
@@ -964,6 +987,8 @@ int main (int argc, char** argv)
             for (int q = 0; q < 128; ++q) wrong += i.noteMap[(size_t) q].load() >= 0;
             wrong += ! juce::exactlyEqual (i.mixer[kMixLevel1].load(), 0.0f) || ! std::isfinite (i.mixer[kMixPan2].load()) || i.mixer[kMixPan2].load() < 0.0f || i.mixer[kMixPan2].load() > 1.0f
                      || ! juce::exactlyEqual (i.mixer[kMixMute1].load(), 0.0f) || i.loopVoice.load() != 1;
+            wrong += ! juce::exactlyEqual (i.driftKnobs[kDriftAMix].load(), -1.0f) || ! juce::exactlyEqual (i.driftKnobs[kDriftASpeed].load(), driftParamDefaults[kDriftASpeed])
+                     || ! juce::exactlyEqual (i.driftKnobs[kDriftBRange].load(), 1.0f);      // DQ-19: DRIFT's inside their ranges (MIX from -1), nan at its default
             check (wrong == 0, "KR-07, LI-06, LI-08, RT-11 nonsense settings (korupt 2, level -3, rate nan, choices 8, 01, x, -1, CC 120 on RATE and on CAPTURE, \"07\", a note on a LOOP knob, a name that is no ID): KORUPT off, inside 0..1, every choice the first, nothing mapped ("
                                    + juce::String (wrong) + " wrong)");
         }

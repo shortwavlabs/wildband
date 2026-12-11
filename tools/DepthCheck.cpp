@@ -192,7 +192,7 @@ int main (int argc, char** argv)
         }
     }
     std::printf ("4c. every cable of WILDBAND from each end, nothing selected, at three window sizes (A61: the owner's report after p2-routing-5)\n");
-    for (auto size : { juce::Point<int> (kMinWidth, kMinHeight), juce::Point<int> (kDefaultWidth, kDefaultHeight), juce::Point<int> (1600, 1200) })      // the smallest, the first and the largest the window takes
+    for (auto size : { juce::Point<int> (kMinWidth, kMinHeight), juce::Point<int> (kDefaultWidth, kDefaultHeight), juce::Point<int> (1600, 1272) })      // the smallest, the first and the largest the window takes (A69: 1272)
     {
         w.setContentComponentSize (size.x, size.y); pump (100);
         auto& pb = m->patch;

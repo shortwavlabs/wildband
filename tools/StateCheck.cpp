@@ -1010,7 +1010,7 @@ int main()
             block (q, m);
             pump (200);
             check (on && juce::exactlyEqual (q.instrument.mixer[kMixMute3].load(), 0.0f), "RT-11 restored, CC 80 at 127 moves LEVEL 2 to 1 and its host parameter follows; CC 81 mutes from 64, unmutes below");
-            int changed = Instrument::kNumTargets != 54;
+            int changed = Instrument::kMixerTarget + kNumMixerParams != 54;      // DRIFT's eight follow (A69)
             for (int i = 0; i < kNumMixerParams; ++i) changed += WildbandProcessor::targetName (Instrument::kMixerTarget + i) != mixerParamIds[i] || Instrument::isAction (Instrument::kMixerTarget + i);
             check (changed == 0, "RT-11 the mixer's twelve are MIDI targets 42 to 53, named mixer.*, not actions (" + juce::String (changed) + " changed)");
         }
@@ -1130,6 +1130,62 @@ int main()
             check (kept && juce::exactlyEqual (hold(), 0.0f), "A67's review, 3, in the plug-in: HOLD OUT, sampled from DRIFT A (" + juce::String (held, 4) + "), is kept through NEW, CLEAR, \"WILDBAND\" and PANIC ("
                    + path.trim() + "), and a restore makes it 0 (" + juce::String (hold(), 4) + ")");
         }
+    }
+    // ---- DQ-18 (the owner, A68's review; A69): DRIFT's eight are MIDI targets, after the mixer's, saved by their IDs; a
+    // controller sweeps each over its range (MIX -1 .. +1), and the host parameter follows
+    std::printf ("DQ-18 DRIFT's eight as MIDI targets (A69)\n");
+    {
+        auto xmlOf = [] (WildbandProcessor& p) { juce::MemoryBlock mb; p.getStateInformation (mb); return juce::AudioProcessor::getXmlFromBinary (mb.getData(), (int) mb.getSize()); };
+        auto restoreXml = [] (WildbandProcessor& p, const juce::XmlElement& x) { juce::MemoryBlock mb; juce::AudioProcessor::copyXmlToBinary (x, mb); p.setStateInformation (mb.getData(), (int) mb.getSize()); };
+        int changed = Instrument::kDriftTarget != 54 || Instrument::kNumTargets != 62;
+        for (int i = 0; i < kNumDriftParams; ++i) changed += WildbandProcessor::targetName (Instrument::kDriftTarget + i) != driftParamIds[i] || Instrument::isAction (Instrument::kDriftTarget + i);
+        for (int t = 0; t < Instrument::kDriftTarget; ++t) changed += WildbandProcessor::targetName (t).startsWith ("drift_");
+        check (changed == 0, "DQ-18 DRIFT's eight are MIDI targets 54 to 61, after the mixer's, named drift_a.* and drift_b.*, not actions; every target before keeps its number (" + juce::String (changed) + " changed)");
+        WildbandProcessor p;
+        juce::MidiBuffer m;
+        p.instrument.learnTarget = Instrument::kDriftTarget + kDriftAMix;
+        m.addEvent (juce::MidiMessage::controllerEvent (1, 82, 10), 0);
+        block (p, m);
+        p.instrument.learnTarget = Instrument::kDriftTarget + kDriftBSpeed;
+        m.clear();
+        m.addEvent (juce::MidiMessage::controllerEvent (1, 83, 10), 0);
+        block (p, m);
+        pump (200);
+        const auto x = xmlOf (p);
+        const juce::String targets = x->getStringAttribute ("midiTargets");
+        WildbandProcessor q;
+        restoreXml (q, *x);
+        auto sendCc = [&] (int cc, int value) { juce::MidiBuffer n; n.addEvent (juce::MidiMessage::controllerEvent (1, cc, value), 0); block (q, n); pump (200); block (q, juce::MidiBuffer {}); };
+        juce::String path;
+        bool swept = true;
+        for (const int v : { 0, 127, 64 })
+        {
+            sendCc (82, v);
+            sendCc (83, v);
+            const float mix = q.instrument.driftKnobs[kDriftAMix].load(), speed = q.instrument.driftKnobs[kDriftBSpeed].load();
+            const float wantMix = -1.0f + 2.0f * (float) v / 127.0f, wantSpeed = (float) v / 127.0f;
+            swept = swept && std::abs (mix - wantMix) < 1.0e-5f && std::abs (speed - wantSpeed) < 1.0e-5f
+                    && std::abs (q.driftParameter (kDriftAMix).get() - mix) < 1.0e-4f && std::abs (q.driftParameter (kDriftBSpeed).get() - speed) < 1.0e-4f;
+            path << " " << v << ": MIX " << juce::String (mix, 3) << " (host " << juce::String (q.driftParameter (kDriftAMix).get(), 3) << "), SPEED " << juce::String (speed, 3)
+                 << " (host " << juce::String (q.driftParameter (kDriftBSpeed).get(), 3) << ");";
+        }
+        check (targets.contains ("c82=drift_a.mix") && targets.contains ("c83=drift_b.speed") && swept,
+               "DQ-18 MIDI learn on A MIX and B SPEED: saved by their IDs (midiTargets=\"" + targets + "\"); restored, CC 82 sweeps MIX -1 .. +1 and CC 83 SPEED 0 .. 1, "
+               "each host parameter following, and not undone by the next block:" + path);
+        // the block straight after the controller's, before the message thread has passed its value to the host parameter:
+        // the instrument keeps the controller's value (the processor takes a host parameter only when it has moved, as the mixer's)
+        WildbandProcessor r;
+        restoreXml (r, *x);
+        block (r, juce::MidiBuffer {});
+        pump (200);
+        juce::MidiBuffer n;
+        n.addEvent (juce::MidiMessage::controllerEvent (1, 82, 127), 0);
+        block (r, n);
+        const float moved = r.instrument.driftKnobs[kDriftAMix].load();
+        block (r, juce::MidiBuffer {});
+        const float kept = r.instrument.driftKnobs[kDriftAMix].load();
+        check (juce::exactlyEqual (moved, 1.0f) && juce::exactlyEqual (kept, 1.0f),
+               "DQ-18 CC 82 at 127 moves A MIX to +1, and the next block, before the host parameter has followed, keeps it there (" + juce::String (moved, 3) + ", then " + juce::String (kept, 3) + ")");
     }
     // ---- RT-20e (docs/p2/ROUTING.md, section 12, S1 and S3): disconnected normals and KORUPT's IN VOICE in the plug-in's state
     std::printf ("RT-20e normals and KORUPT's IN VOICE in the plug-in's state (A42)\n");

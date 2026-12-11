@@ -711,3 +711,24 @@ The owner: "Approved: seal p2-routing-7 for the next patching audition." No DSP 
 - **For the owner:** DRIFT's outputs are clamped to ±1 (the original's 5 V); the original reaches ±2 with RANGE high or OFFSET off-centre, where WILDBAND's flatten ([DRIFT-AUDIT.md](DRIFT-AUDIT.md) §6).
 - **Not done:** DRIFT's panel and MIDI learn (no production UI in this step); cross-format qualification; RT-13 and A47's held-out qualification; no seal, install, merge or release.
 - **Next:** step 4, LOOP's slice trigger.
+
+
+## 16. A68's review: DRIFT's range, controls and MIDI; then step 4 (2026-12-10/11, A69)
+
+| Asked | Done |
+|---|---|
+| "preserve the original DRIFT A and B output range of ±2, corresponding to ±10 V in Tapestry. Preserve 1 = 5 V; do not halve all values to fit ±1. Do not prematurely clip A and B." | A and B are the core's output, unclipped (DQ-14: red against A68's clamp, then green). Nothing halved |
+| "Retain the approved C = clamp((A+B)/√2, −1, +1), calculated from A and B before destination clamping." | C from the unclipped A and B (DQ-05 over ±2, DQ-15) |
+| "Preserve existing CV source ranges, attenuverter ranges, destination combination laws and destination clamping." | Unchanged. One cable into a control input is now clamped to ±1 as several cables already were (C2.2): an identity for every source within 1, the original expression kept there |
+| "Audit the complete signal path for assumptions that every bipolar source is bounded to ±1." | Every reader of a control output ([A69.txt](evidence/A69.txt) §2). Three paths read one cable unclamped: a control input (DQ-16), STRIKE's back-off (DQ-17, it went to −0.323) and STRIKE's pluck velocity (DQ-17, 0.95 at COUPLE 0.5); each red, then green |
+| "Verify high RANGE, non-centered OFFSET, positive and negative attenuation, correlated generators and cross-modulation." | DQ-14, DQ-15, DQ-16 (depths ±1, ±0.5), DQ-15 correlated, DQ-11 |
+| "Document and test the intentional differences from the original." | [DRIFT-AUDIT.md](DRIFT-AUDIT.md) §3 (4, 5): nothing past 1 reaches a destination; DRIFT's IN takes 1 where the original's takes 1.4 (DQ-15, DQ-16) |
+| "expose SPEED, RANGE, OFFSET and MIX for both DRIFT generators in the standalone and plug-in development editors" | Eight ordinary knobs in a row of their own in both; each window 72 px taller; the patch field and its sockets unchanged (EditorCheck, SettingsCheck, DepthCheck, the hosted editor check) |
+| "Register DRIFT's controls for MIDI mapping." | MIDI targets 54 to 61 after the mixer's, saved by ID; every earlier number unchanged (DQ-18, DQ-19, each seen red) |
+
+### Readiness at A69's corrections
+
+- **Still red, none re-baselined:** A63's 17 lines.
+- **A finding:** rewriting an existing expression changed its rounding (RT-01, arm64's fused multiply-add); kept as it was where the values are within 1 ([A69.txt](evidence/A69.txt) §3).
+- **Not done:** cross-format qualification; RT-13 and A47's held-out qualification; auval (nothing installed); no seal, install, merge or release.
+- **Next:** step 4, LOOP's slice trigger.

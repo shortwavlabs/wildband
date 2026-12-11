@@ -1,0 +1,125 @@
+A69, A68's review: DRIFT's original range, its controls and MIDI targets; then step 4, LOOP's slice trigger
+============================================================================================================
+2026-12-10/11 UTC, on p2/explicit-patching from c9bd48a. No candidate sealed, nothing installed, no audio rendered.
+The owner: "Step 3 reviewed and provisionally accepted. DRIFT range decision: preserve the original DRIFT A and B
+output range of +-2, corresponding to +-10 V in Tapestry ... Development controls: expose SPEED, RANGE, OFFSET and MIX
+for both DRIFT generators in the standalone and plug-in development editors ... Register DRIFT's controls for MIDI
+mapping. After these corrections, proceed with step 4, LOOP's slice-playback trigger, including the previously
+approved PANIC rearming policy." The corrections are committed first, alone; step 4 after them.
+
+1. DRIFT's range: A and B are the original's, +-2 (1 = 5 V), never clipped short of it
+--------------------------------------------------------------------------------------
+  src/Drift.h: the generator's output is the core's (A68 clamped it to +-1). C stays clamp ((A + B) / sqrt 2, -1, +1),
+  now of the unclipped A and B, before any destination's clamp. Nothing halved; SPEED, RANGE, OFFSET, MIX, the
+  attenuverters (-1 .. +1), the combination laws (D2, D3, D4) and every destination's own clamp unchanged.
+  Red, then green:
+    DQ-14 (DriftTests.cpp)  RANGE 1, OFFSET 0.85 and 0.15, 120 s: the output is the core's at every interval and passes
+                            1. Red against A68's clamp: 71038 and 57871 intervals differ, none past 1. Green: none differ.
+    DQ-03, DQ-05            their bounds follow the original's: +-10.001 V (+-2.0002); C at 1089 pairs over +-2.
+    DQ-15 (RoutingTests)    in the engine, A (OFFSET 0.85) and B (0.15) at RANGE 1: bit for bit the generator, past 1
+                            on their sides; C D5's of them. Red against the clamp (A past 1 in 0 intervals).
+
+2. The audit: every place a control output's value is read, for an assumption that it is within +-1
+----------------------------------------------------------------------------------------------------
+  Before A69 no CV output passed 1 (the radio's, the room's, KORUPT's and HOLD within 0 .. 1 or +-1), so nothing
+  enforced it where one cable is read alone. Each reader, src/Engine.h:
+  a. A control input with one cable read depth x source unclamped (several cables: their clamped sum, D4). Now one
+     cable is clamped to +-1 as several are (C2.2). DQ-16: one cable from A at depths +-1 and +-0.5 into PITCH (no
+     clamp of its own) hears what the same cable hears beside a second one reading 0, the clamped sum. Red: all four
+     failed. Within +-1 the expression is the one it always was (see 3).
+  b. The sum of an input's cables (cvSum: the sample-and-hold's SIGNAL, DRIFT's IN), clamped to +-1 already. DRIFT's
+     IN so takes A past 1 as 1, where the original's input takes 1.4 (+-7 V): DQ-15 correlated, B fed A through IN at
+     MIX 1 is A one interval late wherever |A| was within 1, and 1 where A had passed it. Recorded as a difference.
+  c. STRIKE's back-off read its source's peak unclamped: with A at depth 0.5 past 1 it went to -0.323 (DQ-17, red).
+     Its source is now read at most at 1; the back-off stays within 0 .. 1.
+  d. STRIKE's hits: the detector's thresholds (0.2, 0.35) are crossed alike by a value clamped at 1 and one past it;
+     unchanged.
+  e. STRIKE's pluck velocity (strum 2) read the hit's peak from one cable unclamped: COUPLE x depth x peak, so A at 2
+     plucked twice as hard as any source within 1. Found by this audit after the first three; see 4.
+  f. The trigger outputs (A>, B>, HITS) do not read a CV's value; a CV cable's read limit is 4 (RD12), so A's 2 passes.
+     The patch field's glow (PatchBay::valueOf, InstrumentUI.h) is the one display of an output's value: both shells
+     give DRIFT's outputs 0 there (only RADIO's and ROOM's are shown), and both its readers clamp what they show to 1.
+     No host output carries a CV (the engine's output() is the tests'). This reader was missed in the first pass and
+     found on review.
+  So within the instrument nothing past 1 reaches a destination, and every source within 1 is as before.
+
+3. A finding: rewriting an expression changed its rounding (RT-01)
+------------------------------------------------------------------
+  The first form of 2a rewrote `m += aMod * (depth * source - m)` as one clamped expression. The full routing suite
+  then failed RT-01's "other control cables" line (every sample as at its re-baseline) beside A63's known line, though
+  no source passed 1: clang contracts `a * b - c` into a fused multiply-add on arm64 by default, and the rewritten
+  expression rounded differently. The fix: the clamp only where |depth x source| > 1, the original expression
+  otherwise. Then 527 checks, A63's RT-01 line alone failed. The lesson, kept for step 4: add code beside an existing
+  expression; do not rewrite it.
+
+4. STRIKE's pluck velocity (2e)
+-------------------------------
+  DQ-17's second check: STRIKE plucked (strum 2) from A at depth 1, COUPLE 0.5, A rising past 1.5, 120 s: every pluck
+  at most COUPLE (the input hears at most 1), and every one at it. Its first form fed STRIKE from A moving freely
+  (OFFSET 0.75): it failed, but not for this reason: A rose past 1 too slowly for the pluck's peak, read over the 4 ms
+  after the rise through 0.35 (hardest 0.244, A reaching 1.456), so it could not reach the path. Rewritten so that it
+  can: A's IN at MIX 1 and RANGE 1 is ROOM's ACTIVITY and LEVEL less its BRIGHTNESS (held at 1), the first two stepped
+  together every 0.5 s, so A steps from -0.1 to 1.9 (OFFSET 0.95). Red: 20 plucks, every one at 0.950 (0.5 x 1.9).
+  The fix (src/Engine.h, hit()): where depth x peak passes 1 the velocity is COUPLE (at most 1); otherwise the
+  expression as it was. Green: 20 plucks, every one at 0.500. `--drift`: 32 checks, 0 failed. A probe (tests only):
+  the pluck's count and velocity.
+
+5. DRIFT's eight controls in both development editors (the owner: "Eight ordinary functional controls")
+------------------------------------------------------------------------------------------------------
+  src/InstrumentUI.h, DriftPanel: a row of eight ordinary rotary knobs, A's SPEED, RANGE, OFFSET and MIX, then B's,
+  their names under them and a title; no assets, no production design. In the plug-in each is attached to its host
+  parameter (the gesture and the host's undo as the mixer's); in the standalone each sets the instrument's knob and
+  marks the settings to be saved, by ID. The row is 64 px under the mixer's, so each window is 72 px taller: the
+  plug-in's editor 1260 x 1198 (1126), the standalone's default 1260 x 1198, its minimum 1100 x 1158, its largest
+  1600 x 1272. The patch field's width is unchanged, so every socket's reach is A68's (PG-11); its gestures unchanged.
+  Checks: EditorCheck pins 1260 x 1198 and drags each of the eight, each one gesture moving its host parameter, the
+  instrument following at the next block (33 checks). Written after the panel; never seen red. DepthCheck's largest
+  window follows (79). The hosted editor check (PluginCheck editor=1) failed 6 of 28 on the first run: its DEPTH
+  strip's height was the old layout's (892 + 13), and its patch field constant had been the 980 editor's since A68
+  (956 wide); both corrected (964 + 13; 1236 wide), then 28 checks, 0 failed.
+
+6. DRIFT's eight as MIDI targets
+--------------------------------
+  src/Instrument.h: targets 54 to 61 after the mixer's 42 to 53 (62 in all); every earlier number unchanged (RT-11's
+  pin now checks the mixer ends at 54). A controller sets a knob over its range (MIX -1 to +1, the others 0 to 1).
+  Saved by name (drift_a.speed ... drift_b.mix), as every target. Learned in the plug-in by moving the knob with
+  learn on; in the standalone by its knob, as the mixer's. In the plug-in a controller's move reaches the host
+  parameter through the editor's timer; until then the next block passes on only a host value that has changed
+  (lastDrift), so the controller's value is not undone by the host's stale one.
+    DQ-18 (StateCheck)   the targets, their names and that none is an action; learn on A MIX and B SPEED, saved by ID
+                         and restored; sweeps 0, 127, 64 with the host following; and CC 82 at 127 then an empty block
+                         before the host has followed: A MIX stays 1. Red with the DRIFT branch and its names removed
+                         (5 failed, PU-08's three among them); the next-block check red with the hand-off made
+                         unconditional ("1.000, then 0.000"); restored, 144 checks, 0 failed.
+    DQ-19 (SettingsCheck) the standalone: knobs act and mark the settings; a controller's move shows on its knob and
+                         its label; saved by ID; restored; nonsense values clamped or defaulted. Red with Main.cpp's
+                         save and load removed (3 failed); restored, 129 checks, 0 failed. Its first line (the knobs
+                         act and mark the settings) was written after the code and never seen red.
+
+7. The owner's list, and where each is
+--------------------------------------
+  High RANGE and off-centre OFFSET: DQ-14, DQ-15. Positive and negative attenuation: DQ-16 (depths +1, -1, +0.5,
+  -0.5). Correlated generators: DQ-15 (A into B's IN, MIX 1). Cross-modulation: DQ-11, its model clamping each input
+  as C2.2 says, A and B past 1. The differences from the original, documented in DRIFT-AUDIT.md section 3 (4, 5):
+  nothing past 1 reaches a destination; DRIFT's IN takes 1 where the original's takes 1.4.
+
+8. The suite, and the checks outside it
+---------------------------------------
+  Run 1, on binaries built before section 4's fix and DQ-18's next-block check (00:21-00:38 UTC): the suite 16 of 19
+  passed; its FAIL lines are A63's 17, by text. PANIC 298, lifecycle 41 and 52, the plug-in's full mode (the built
+  VST3 and AU, local test server) 86, tuner 28: each 0 failed. The window checks before them: SettingsCheck 129,
+  DepthCheck 79, EditorCheck 33, the hosted editor (VST3 and AU) 28, each 0 failed (00:20:25-00:21:16 UTC for the
+  hosted one, the screen unlocked, full screen control held).
+  Run 2, on this commit's tree (src/Loop.h and tests/LoopTests.cpp as at c9bd48a; every target rebuilt from it):
+  the suite 16 of 19 passed (00:42:47-00:49:07 UTC); its FAIL lines are A63's 17, by text. PANIC 298 (00:49-00:54),
+  lifecycle 41 and 52 (00:54-00:58), the plug-in's full mode 86, the tuner 28 (00:58-01:00): each 0 failed. Then, on
+  the same binaries, the window checks (the screen unlocked, full screen control held, 01:13:48-01:18:55 UTC):
+  SettingsCheck 129, DepthCheck 79, EditorCheck 33 (through tools/run_editor_check.sh; run directly, without its
+  server, UI-06 reports INCONCLUSIVE, as it says it will), the hosted editor (VST3 and AU, expect=1260x1198) 28, each
+  0 failed. Run 1's window checks are superseded by these.
+
+9. Storage
+----------
+  The storage guard: the project 3.11 GB allocated of the audio-plugin profile's 10 GB; build/ 1.2 GB, reused.
+  Scratch: this session's registered folder in .agent-state/ (1.7 MB: logs, the step-4 drafts), private, removed at
+  the session's end. No render, listening pack or binary is kept as evidence; nothing was copied into auditions/.

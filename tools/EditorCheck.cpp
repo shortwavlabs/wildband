@@ -129,7 +129,7 @@ int main (int argc, char** argv)
 
     // ---- UI-01: size, every control there, nothing on top of anything, and rendered
     std::printf ("UI-01 the interface\n");
-    check (e->getWidth() == 1260 && e->getHeight() == 1126, "the editor is " + juce::String (e->getWidth()) + " x " + juce::String (e->getHeight()) + " (1260 x 1126, the standalone's, with LOOP's editor, the mixer and UI-12's row: LE-D1, P2, A56; 1260 wide for DRIFT's sockets, A68)");
+    check (e->getWidth() == 1260 && e->getHeight() == 1198, "the editor is " + juce::String (e->getWidth()) + " x " + juce::String (e->getHeight()) + " (1260 x 1198, the standalone's, with LOOP's editor, the mixer and UI-12's row: LE-D1, P2, A56; 1260 wide for DRIFT's sockets, A68; DRIFT's knobs, A69)");
     std::vector<std::pair<juce::String, juce::Component*>> controls = {
         { "title", &e->title }, { "status", &e->status }, { "MODEL", &e->models }, { "PANIC", &e->panicButton }, { "LOCAL", &e->localButton }, { "DISSOLVE A", &e->dissolveA }, { "DISSOLVE B", &e->dissolveB }, { "CLEAR", &e->clearButton }, { "NEW", &e->newButton }, { "WILDBAND", &e->wildbandButton }, { "FEEDBACK mode", &e->feedbackModes },
         { "DRIFT mode", &e->driftModes }, { "<", &e->nav[0] }, { "dial", &e->dialView }, { ">", &e->nav[1] }, { "RECEIVE", &e->receive }, { "RECEIVE LEARN", &e->receiveLearn },
@@ -153,6 +153,8 @@ int main (int argc, char** argv)
     controls.push_back ({ "mixer section", &e->mixer });      // P2 (docs/p2/ROUTING.md, section 5): four channels' LEVEL, PAN and MUTE
     for (int i = 0; i < 2 * kNumChannels; ++i) { controls.push_back ({ juce::String ("mixer ") + mixerParamNames[i] + " knob", &e->mixer.knobs[(size_t) i] }); controls.push_back ({ juce::String ("mixer ") + mixerParamNames[i] + " name", &e->mixer.names[(size_t) i] }); }
     for (int ch = 0; ch < kNumChannels; ++ch) controls.push_back ({ juce::String ("mixer ") + mixerParamNames[kMixMute1 + ch], &e->mixer.mutes[(size_t) ch] });
+    controls.push_back ({ "DRIFT section", &e->drift });      // A69: DRIFT A and B's SPEED, RANGE, OFFSET and MIX
+    for (int i = 0; i < kNumDriftParams; ++i) { controls.push_back ({ juce::String ("DRIFT ") + driftParamNames[i] + " knob", &e->drift.knobs[(size_t) i] }); controls.push_back ({ juce::String ("DRIFT ") + driftParamNames[i] + " name", &e->drift.names[(size_t) i] }); }
     auto area = [&] (juce::Component* c) { return e->getLocalArea (c->getParentComponent(), c->getBounds()); };     // in the editor's coordinates
     int missing = 0, outside = 0, overlaps = 0;
     juce::String which;
@@ -411,6 +413,31 @@ int main (int argc, char** argv)
             knobs << mixerParamIds[i] << " " << juce::String (before, 2) << " to " << juce::String (prm.getValue(), 2) << " (" << g.begun << "/" << g.ended << ") ";
         }
         check (turned, "the mixer's LEVEL and PAN by mouse move their host parameters, each as one gesture: " + knobs.trim());
+        juce::String driftKnobs;
+        bool driftTurned = true;
+        std::array<float, kNumDriftParams> driftBefore {};
+        for (int i = 0; i < kNumDriftParams; ++i)      // A69: each of DRIFT's eight, up or down from where it is
+        {
+            auto& prm = p.driftParameter (i);
+            Gestures g;
+            prm.addListener (&g);
+            driftBefore[(size_t) i] = prm.get();
+            mouse.stroke (mouse.at (e->drift.knobs[(size_t) i]), mouse.at (e->drift.knobs[(size_t) i]) + juce::Point<float> (0, i % 2 == 0 ? -30.0f : 30.0f));
+            prm.removeListener (&g);
+            const bool moved = std::abs (prm.get() - driftBefore[(size_t) i]) > 0.05f && g.begun == 1 && g.ended == 1;
+            driftTurned = driftTurned && moved;
+            driftKnobs << driftParamIds[i] << " " << juce::String (driftBefore[(size_t) i], 2) << " to " << juce::String (prm.get(), 2) << (moved ? "" : " (NOT)") << " ";
+        }
+        {   // the processor's next block: the instrument follows its host parameters
+            juce::AudioBuffer<float> b (2, 512);
+            juce::MidiBuffer none;
+            p.prepareToPlay (48000.0, 512);
+            p.processBlock (b, none);
+        }
+        bool follows = true;
+        for (int i = 0; i < kNumDriftParams; ++i) follows = follows && std::abs (p.instrument.driftKnobs[(size_t) i].load() - p.driftParameter (i).get()) < 1.0e-5f;
+        for (int i = 0; i < kNumDriftParams; ++i) p.driftParameter (i).setValueNotifyingHost (p.driftParameter (i).convertTo0to1 (driftBefore[(size_t) i]));      // left as found
+        check (driftTurned && follows, "DRIFT's eight by mouse move their host parameters, each as one gesture, and the instrument follows at the next block: " + driftKnobs.trim());
         mouse.click (mouse.at (e->mixer.mutes[1]));
         const bool on = p.mixerParameter (kMixMute2).getValue() >= 0.5f && e->mixer.mutes[1].getToggleState();
         mouse.click (mouse.at (e->mixer.mutes[1]));

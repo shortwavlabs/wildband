@@ -102,9 +102,10 @@ public:
     // From kSpaceTarget, ROOM's nine knobs, then KORUPT's five, then LOOP's five: a controller moves them as it moves the ten.
     // Then LOOP's five actions (CAPTURE, PLAY, MARK, NEXT, CLEAR), which the audio thread carries out (loopActions).
     // Then the mixer's twelve (MixerParam): a controller moves LEVEL and PAN as a knob, and MUTE is on from 64.
+    // Then DRIFT's eight (DriftParam; A69): a controller sweeps each over its range (MIX -1 .. +1, the others 0 .. 1).
     enum Action : int { kActionPrev = kNumParams, kActionNext, kActionPreset, kSpaceTarget = kActionPreset + kNumStations, kKoruptTarget = kSpaceTarget + kNumSpaceParams,
                         kLoopTarget = kKoruptTarget + kNumKoruptParams, kLoopActionTarget = kLoopTarget + kNumLoopParams, kMixerTarget = kLoopActionTarget + kNumLoopActions,
-                        kNumTargets = kMixerTarget + kNumMixerParams };
+                        kDriftTarget = kMixerTarget + kNumMixerParams, kNumTargets = kDriftTarget + kNumDriftParams };
     static_assert (kNumTargets <= 127, "a target is kept in an int8_t (ccMap, noteMap)");
     static constexpr bool isAction (int target) noexcept { return (target >= kActionPrev && target < kSpaceTarget) || (target >= kLoopActionTarget && target < kMixerTarget); }
     std::array<std::atomic<int8_t>, 128> noteMap;           // note number -> Action, -1 = unmapped
@@ -326,8 +327,13 @@ public:
             else if (target >= kSpaceTarget && target < kKoruptTarget) space[(size_t) (target - kSpaceTarget)] = (float) value / 127.0f;
             else if (target >= kKoruptTarget && target < kLoopTarget) korupt[(size_t) (target - kKoruptTarget)] = (float) value / 127.0f;
             else if (target >= kLoopTarget && target < kLoopActionTarget) loopKnobs[(size_t) (target - kLoopTarget)] = (float) value / 127.0f;
-            else if (target >= kMixerTarget && target < kNumTargets)
+            else if (target >= kMixerTarget && target < kDriftTarget)
                 mixer[(size_t) (target - kMixerTarget)] = target - kMixerTarget >= kMixMute1 ? (value >= 64 ? 1.0f : 0.0f) : (float) value / 127.0f;
+            else if (target >= kDriftTarget && target < kNumTargets)
+            {
+                const int i = target - kDriftTarget;
+                driftKnobs[(size_t) i] = driftParamMin (i) + (1.0f - driftParamMin (i)) * (float) value / 127.0f;
+            }
             else if (target >= 0 && target < kNumParams) params[(size_t) target] = (float) value / 127.0f;
             lastCc[cc] = (uint8_t) value;
             midiEvents.fetch_add (1);

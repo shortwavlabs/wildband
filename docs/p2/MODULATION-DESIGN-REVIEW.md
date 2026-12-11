@@ -83,7 +83,7 @@ The decisions the owner is asked for are numbered **D1 to D20** and gathered in 
 | **C3.10 The name clash:** the resonator's DRIFT knob and the generators share a name | Owner: open since 2026-12-01. **D7** |
 | **C3.11 Labelled as internal:** DRIFT is the instrument's own randomness, shown as such beside the world's inputs | Owner (2026-12-01) |
 
-**Built in A68** ([DRIFT-AUDIT.md](DRIFT-AUDIT.md); DQ-01 to DQ-13, PT-05 and PT-06's DRIFT forms): C3.1 to C3.9 as stated. The knobs keep the original's ranges (MIX −1 to +1, the others 0 to 1); a cable reaches a control through COUPLE, as ROOM's nine do. C3.10 (D7) and C3.11 wait for the panel: no production UI in this step.
+**Built in A68** ([DRIFT-AUDIT.md](DRIFT-AUDIT.md); DQ-01 to DQ-13, PT-05 and PT-06's DRIFT forms): C3.1 to C3.9 as stated. The knobs keep the original's ranges (MIX −1 to +1, the others 0 to 1); a cable reaches a control through COUPLE, as ROOM's nine do. C3.10 (D7) and C3.11 wait for the panel: no production UI in this step. **A69** (the owner's review of A68): A and B in the original's ±2 (1 = 5 V), unclipped, C from them; every input clamps one cable to ±1 as it clamps several (C2.2), so nothing past 1 reaches a destination (DQ-14 to DQ-17). Eight ordinary knobs in both development editors and MIDI targets 54 to 61 (DQ-18, DQ-19); C3.10 and C3.11 still wait for the production panel ([A69.txt](evidence/A69.txt)).
 
 ## 4. The sample-and-hold
 

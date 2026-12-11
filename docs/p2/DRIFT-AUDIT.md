@@ -67,11 +67,16 @@ What differs from the original, and why:
    rate (C3.6). The laws are in seconds and hertz, so SPEED, the smoothers and the segment rate are as the original's
    at any rate (DQ-04, DQ-09: the same event counts at 44.1, 48 and 96 kHz). The values between are not the original's
    at 48 kHz sample for sample, nor the same from one sample rate to another.
-4. **The unit is 1 = the original's 5 V, and the output is clamped to ±1**, the instrument's bipolar range. The
-   original's output reaches ±2 (±10 V): it passes ±1 when RANGE is high (its generated value reaches ±1.25) or OFFSET
-   is away from its centre. There WILDBAND's output stays at ±1.
+4. **The unit is 1 = the original's 5 V, and the output is the original's, ±2 (±10 V), not clipped short of it**
+   (the owner, A68's review; A69). It passes ±1 when RANGE is high (the generated value reaches ±1.25) or OFFSET is away
+   from its centre (DQ-14, DQ-15). A68 clamped it to ±1; that was undone. **Where it arrives is WILDBAND's:** every CV
+   input clamps what its cables bring to ±1, one cable as several (C2.2), so a destination hears at most 1 (5 V) of A
+   at depth 1, and 0.8 of A at 1.6 through depth 0.5 (DQ-16). Before A69 one cable was not clamped, as no source then
+   passed 1; for every other source the clamp changes nothing. STRIKE's back-off reads its source at most at 1, and a
+   pluck's velocity (strum 2) is COUPLE times at most 1 (DQ-17).
 5. **Signal B is the sum of IN's cables, clamped to ±1, unsmoothed** (C3.3), as the sample-and-hold's SIGNAL IN reads
-   it. The original's input reaches ±1.4 (±7 V); a WILDBAND cable reaches ±1.
+   it. The original's input takes up to ±1.4 (±7 V). So A past 1 into B's IN flattens at 1 there, where the original's
+   would follow to 1.4 (DQ-15, correlated). C is (A + B) / √2 of the unclipped A and B, then clamped to ±1 (D5).
 6. **Not ported:** the module, its lights, and the random, mixed and activity results as outputs. The owner's A, B and
    C supersede them (C3.4).
 7. **The C library's `sinf` and `expf`.** Bit equality is established against the original compiled on the same
@@ -84,7 +89,8 @@ What differs from the original, and why:
 | C3.1 two instances | `driftGen[2]` in the engine, nothing shared | DQ-10: B's knobs moving and three cables into B's five inputs leave A bit for bit as it was |
 | C3.2 controls | SPEED, RANGE, OFFSET, MIX for each: host parameters `drift_a.speed` … `drift_b.mix` (version hint 7, after the mixer's), in the original's ranges (MIX −1 to +1) and defaults; and CV inputs `drift_a.speed_in` … Each control is its knob + COUPLE × its cables' smoothed, clamped sum (C2.2 to C2.4), as ROOM's nine | DQ-08, DQ-11, DQ-13 |
 | C3.3 IN | `drift_a.in`, `drift_b.in`: Signal B | DQ-11 |
-| C3.4, C3.5 outputs | `drift.a_out`, `drift.b_out`, `drift.c_out`, bipolar; C = clamp ((A + B) / √2, −1, +1) | DQ-05 (uncorrelated, correlated, cross-modulated), DQ-09 |
+| C3.4, C3.5 outputs | `drift.a_out`, `drift.b_out`, `drift.c_out`, bipolar; A and B in the original's ±2, C = clamp ((A + B) / √2, −1, +1) of them (A69) | DQ-05 (uncorrelated, correlated, cross-modulated), DQ-09, DQ-14, DQ-15; DQ-11 with A and B past 1 |
+| C2.2 at A and B's range | Every CV input clamps its cables' value to ±1, one cable as several (A69) | DQ-16 (depths ±1, ±0.5 into PITCH, which has no clamp of its own), DQ-17 (STRIKE) |
 | D10 events | `drift.a_trig_out`, `drift.b_trig_out`: one control interval at 1 at each new segment (C5.1) | DQ-04, DQ-09 |
 | C3.6 rate | Once a control interval; not again when controls snap after a reset | DQ-09, DQ-12 |
 | C2.8, C3.7 order | Each generator, and the sample-and-hold, reads DRIFT's and HOLD's values of the interval before; every other source as before | DQ-11: nine cables among A, B and C, two into one input, equal to a model bit for bit; B fed A whole is A one interval late |
@@ -101,23 +107,23 @@ its seeds. Without such modulation, a restore at the same sample rate replays th
 |---|---|---|
 | DQ-01 | `tests/DriftReference.cpp` (with `TAPESTRY_DIR`) | The core against the original, bit for bit, six rates |
 | DQ-02 | `tests/korupt_no_rack_check.sh` | No Tapestry, Vult or Rack header or file reaches the instrument |
-| DQ-03 | `tests/DriftTests.cpp` | The original's five tests, re-typed |
+| DQ-03 | `tests/DriftTests.cpp` | The original's five tests, re-typed (bounds the original's ±10.001 V from A69; ±1 in A68) |
 | DQ-04 | `tests/DriftTests.cpp` | Events at new segments only, at the SPEED law's rate |
 | DQ-05 to DQ-07 | `tests/DriftTests.cpp` | C, correlated and cross-modulated generators; restart; what is not finite |
 | DQ-08 to DQ-12 | `tests/RoutingTests.cpp`, `drifts()` | The ports, the engine against the generator, isolation, the order, PANIC, NEW, CLEAR, "WILDBAND", restore |
+| DQ-14 | `tests/DriftTests.cpp` | The original's range: the output is the core's, past 1 with RANGE 1 and OFFSET off-centre (A69) |
+| DQ-15 to DQ-17 | `tests/RoutingTests.cpp`, `drifts()` | The range in the engine: C from unclipped A and B; correlated through IN; one cable clamped as several; STRIKE's back-off and pluck velocity (A69) |
+| DQ-18, DQ-19 | `tools/StateCheck.cpp`; `tools/SettingsCheck.cpp` | DRIFT's eight as MIDI targets 54 to 61, learned, saved and restored by ID, in the plug-in and the standalone (A69) |
 | DQ-13 | `tools/StateCheck.cpp`; `tools/PluginCheck.cpp` | Host parameters, seeds and state; the parameters' order as hosted |
 | PT-05, PT-06 (DRIFT) | `tools/PanicCheck.cpp` | Through PANIC in the real-time instrument |
 
 ## 6. Open
 
-- **The output's range, the owner's call.** WILDBAND's unit is the original's 5 V and its outputs are clamped to ±1
-  (section 3, 4). The original reaches ±2 (±10 V) where RANGE is high or OFFSET away from its centre, and there
-  WILDBAND's A and B flatten at ±1: of the changes in section 3, the one most likely to be heard. The alternatives (1 = 10 V,
-  halving every value, or a wider range for DRIFT's outputs alone) were not built.
+- **The output's range: decided** (the owner, A68's review): the original's ±2, 1 = 5 V kept, nothing halved; built in
+  A69 (section 3, 4).
 - **D7, the name.** The resonator's DRIFT knob and DRIFT A and B share a name; the host shows "DRIFT A SPEED" beside
   "DRIFT". For the control-contract review; nothing renamed.
 - **No reseed.** The source has none (`drift_X.reseed_in` was proposed only). Every new instance starts from seeds A
   and B, so two new instances drift alike until something modulates one of them.
-- **The standalone has no DRIFT knobs.** It has no panel for them (no production UI in this step) and no host: its
-  eight stay at their defaults and move only by cables. They are not MIDI targets yet, as no control there could
-  learn one.
+- **DRIFT's knobs** (the owner, A68's review): eight ordinary knobs in both development editors, MIDI targets, built in
+  A69 (`docs/p2/evidence/A69.txt`).

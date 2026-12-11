@@ -679,6 +679,9 @@ public:
     /** Tests only (A67): the sample-and-hold's value, and the events each trigger output has sent */
     float holdOf() const noexcept { return shHeld; }
     int trigCount (int port) const noexcept { return fired[port - kFirstTrigOut]; }
+    /** Tests only (A69): STRIKE's last pluck (strum 2), its count and velocity */
+    int pluckCount() const noexcept { return ringsP.hits; }
+    float pluckVelocity() const noexcept { return ringsP.velocity; }
     /** Tests only: what RADIO's HITS trigger output heard at the last control interval (the broadcast, without the static) */
     float broadcastOf() const noexcept { return broadcastNow; }
     float broadcastNow = 0.0f;
@@ -1157,7 +1160,7 @@ private:
         if (hitScan > 0.0f)
         {
             hitPeak = std::max (hitPeak, signal);
-            if ((hitScan -= step) <= 0.0f && kind == 2 && depth > 0.0f && pt[kCouple] >= 0.01f) { ringsP.velocity = std::min (1.0f, pt[kCouple] * depth * hitPeak); ++ringsP.hits; }
+            if ((hitScan -= step) <= 0.0f && kind == 2 && depth > 0.0f && pt[kCouple] >= 0.01f) { ringsP.velocity = depth * hitPeak > 1.0f ? std::min (1.0f, pt[kCouple]) : std::min (1.0f, pt[kCouple] * depth * hitPeak); ++ringsP.hits; }      // the input hears at most 1 (C2.2, A69); within it, as always
         }
         if (! strikeHits.process (signal, step, ! (kind != 2 && pt[kCouple] < 0.01f))) return;
         if (strikeHeld) return;      // PR-4: PANIC's hold; the edge is consumed, never queued
@@ -1251,7 +1254,8 @@ private:
             const bool plugged = cabled (from[0]), several = plugged && cabled (from[1]);
             auto& m = mod[(size_t) (in - kFirstInput)];
             // One cable: depth and source as they always were, so every value is today's to the bit (I1). Several (D2,
-            // A66): one cable of depth 1 whose source is the sum of depth x source, clamped to -1 .. +1 (D4)
+            // A66): one cable of depth 1 whose source is the sum of depth x source, clamped to -1 .. +1 (D4). DRIFT's A and
+            // B reach 2 (A69), so one cable's depth x source is clamped there too (C2.2): an identity for every other source
             float depth = plugged ? validDepth (live.depthOf (in)) : 0.0f, source = plugged ? cv[from[0] - kFirstCvOut] : 0.0f;
             if (several)
             {
@@ -1260,7 +1264,11 @@ private:
                 depth = 1.0f;
                 source = std::min (1.0f, std::max (-1.0f, sum));
             }
-            m += aMod * (depth * source - m);     // signed; glides when a cable or its depth moves
+            if (const float reach = depth * source; reach > 1.0f || reach < -1.0f)
+                m += aMod * (std::min (1.0f, std::max (-1.0f, reach)) - m);     // only DRIFT's A and B get here (A69)
+            else
+                m += aMod * (depth * source - m);     // signed; glides when a cable or its depth moves. This expression as it
+                                                      // always was: rewritten, the compiler fuses it otherwise (A69: RT-01)
             if (in == kResExciteIn)
             {
                 hit (depth, source, c.strum);      // several cables: hits on their clamped sum (D3)
@@ -1268,7 +1276,7 @@ private:
                 // source producing nothing, so a dead source dimmed the instrument. Now the back-off needs a source
                 // that has actually been active lately: `strikeSeen` follows the source's recent peak (instant up,
                 // about 2 s down) and counts as fully present from 0.1. A source that reads zero has no influence.
-                const float seen = several ? std::max (0.0f, source) : source;      // several: the sum's positive part (D3)
+                const float seen = std::min (1.0f, several ? std::max (0.0f, source) : source);      // several: the sum's positive part (D3); at most 1 (A69)
                 float presence;
                 if (c.strikeResponse == 1)            // B, Fast: short memory, gentle knee - the steady excitation breathes back between hits
                 {

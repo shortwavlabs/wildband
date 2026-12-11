@@ -8,8 +8,9 @@
 // it starts from is given (the original's 0.374151 is generator A's), and a new segment is reported (`wrapped`, D10's
 // event). Floating-point contraction is off in this file, so that the core equals the original bit for bit (DQ-01).
 // Generator: WILDBAND's, after the original's wrapper: what is not finite is read as the wrapper reads it, the output is
-// the core's in its own unit (1 = the original's 5 V) clamped to the instrument's bipolar range, and it runs at the rate
-// it is given (the instrument's control rate). normalizedSum(): output C (D5), WILDBAND's.
+// the core's in its own unit (1 = the original's 5 V), so within the original's +-10 V (+-2) and never clipped short of it
+// (the owner, A68's review), and it runs at the rate it is given (the instrument's control rate). normalizedSum(): output
+// C (D5), WILDBAND's.
 #pragma once
 
 #include <algorithm>
@@ -151,13 +152,13 @@ struct Core
 /** DRIFT's controls, each the original's, at its defaults (Drift.hpp: OFFSET 0.5, SPEED 0.38, RANGE 0.72, MIX 0) */
 struct Controls { float speed = 0.38f, range = 0.72f, offset = 0.5f, mix = 0.0f; };
 
-/** One generator, as the instrument plays it (C3.1): the core at the rate it is given, its output in the instrument's
-    bipolar range, its event at each new segment (D10) */
+/** One generator, as the instrument plays it (C3.1): the core at the rate it is given, its output in the original's range,
+    its event at each new segment (D10) */
 struct Generator
 {
     Core core;
     float seed = kSeedA;      // where its trajectory starts (C3.8): saved, never its position
-    float out = 0.0f;         // -1 .. +1: the core's output, 1 being the original's 5 V, clamped (the original reaches 10 V)
+    float out = 0.0f;         // -2 .. +2: the core's output, 1 being the original's 5 V (it reaches the original's 10 V)
     bool event = false;       // a new segment began at the last process()
 
     explicit Generator (float s = kSeedA) noexcept { restart (s); }
@@ -176,7 +177,7 @@ struct Generator
             event = false;
             return;
         }
-        out = detail::clip (core.output, -1.f, 1.f);
+        out = core.output;
         event = core.wrapped;
     }
 };

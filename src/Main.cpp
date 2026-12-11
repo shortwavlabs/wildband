@@ -38,7 +38,7 @@ juce::String statusLogPath; // --log=FILE (test aid): one status line every 5 s
 #endif
 juce::String settingsProfile = WILDBAND_PROFILE;
 constexpr int kDefaultWidth = 1260, kMinWidth = 1100;      // A68: with DRIFT's ten inputs, a socket's reach is as accepted with 35 (13.7 px default, 11.9 at the smallest)
-constexpr int kDefaultHeight = 1126, kMinHeight = 1086;     // of the window's content (LOOP's editor: LE-D1; the mixer, 84 more; UI-12's row, 28)
+constexpr int kDefaultHeight = 1198, kMinHeight = 1158;     // of the window's content (LOOP's editor: LE-D1; the mixer, 84 more; UI-12's row, 28; DRIFT's row, 72: A69)
 bool navTest = false;       // --nav-test (test aid): NEXT at 12 s, five quick NEXTs at 22 s, PREVIOUS at 32 s
 bool switchTest = false;    // --switch-test (test aid): move the output to the built-in speakers and back while playing
 
@@ -187,6 +187,14 @@ public:
             settingsDirty = true;
         };
         for (int ch = 0; ch < kNumChannels; ++ch) mixer.showMute (ch, instrument.mixer[(size_t) (kMixMute1 + ch)].load() >= 0.5f);      // as loaded
+        // DRIFT's eight (A69): the plug-ins' panel, bound to the instrument
+        for (int i = 0; i < kNumDriftParams; ++i)
+        {
+            auto& k = drift.knobs[(size_t) i];
+            k.setValue (instrument.driftKnobs[(size_t) i].load(), juce::dontSendNotification);
+            k.onValueChange = [this, i] { instrument.driftKnobs[(size_t) i] = (float) drift.knobs[(size_t) i].getValue(); settingsDirty = true; };
+            k.onDragStart = [this, i] { if (learn.getToggleState()) instrument.learnTarget = Instrument::kDriftTarget + i; };
+        }
         roomButton.onClick = [this] { setRoom (roomButton.getToggleState()); };
         learn.setButtonText ("MIDI LEARN");
         learn.onClick = [this] { if (! learn.getToggleState()) instrument.learnTarget = -1; };
@@ -234,7 +242,7 @@ public:
         setUrl.onClick = [this] { applyUrl(); };
         urlEditor.onReturnKey = [this] { applyUrl(); };
         urlEditor.setTextToShowWhenEmpty ("stream address (http/https, MP3 or AAC)", kText.withAlpha (0.4f));
-        for (auto* c : std::initializer_list<juce::Component*> { &roomButton, &learn, &audioButton, &panicButton, &localButton, &receiveButton, &receiveLearn, &receiveMapping, &setUrl, &urlEditor, &dialView, &status, &hint, &patch, &title, &loop, &korupt, &room, &mixer })
+        for (auto* c : std::initializer_list<juce::Component*> { &roomButton, &learn, &audioButton, &panicButton, &localButton, &receiveButton, &receiveLearn, &receiveMapping, &setUrl, &urlEditor, &dialView, &status, &hint, &patch, &title, &loop, &korupt, &room, &mixer, &drift })
             addAndMakeVisible (c);
         title.setText ("WILDBAND  P0", juce::dontSendNotification);
         title.setTooltip ("Build " WILDBAND_BUILD_COMMIT "\nSettings profile: " + settingsProfile + "  (WILDBAND-" + settingsProfile + ".settings)");
@@ -417,6 +425,8 @@ public:
         room.setBounds (area.removeFromTop (110));
         area.removeFromTop (8);
         mixer.setBounds (area.removeFromTop (MixerPanel::kHeight));
+        area.removeFromTop (8);
+        drift.setBounds (area.removeFromTop (DriftPanel::kHeight));      // A69: DRIFT's eight, a row of their own
 
         area.removeFromTop (6);
         auto line = area.removeFromTop (26);            // the hint, or the DEPTH strip in its place while a cable is selected: a row of its own, beside the cables
@@ -540,6 +550,16 @@ private:
             }
         }
         mixer.show (instrument);
+        for (int i = 0; i < kNumDriftParams; ++i)      // DRIFT's eight: MIDI moves them too
+        {
+            const int target = Instrument::kDriftTarget + i;
+            const float v = instrument.driftKnobs[(size_t) i].load();
+            int cc = -1;
+            for (int n = 0; n < 128; ++n) if (instrument.ccMap[(size_t) n].load() == target) cc = n;
+            auto& k = drift.knobs[(size_t) i];
+            if (! k.isMouseButtonDown() && std::abs ((float) k.getValue() - v) > 1.0e-4f) { k.setValue (v, juce::dontSendNotification); settingsDirty = true; }
+            drift.label (i, cc, instrument.learnTarget.load() == target);
+        }
 
         // TUNE: the knob lands in a station's arc; once it has rested there for a moment, that station is fetched.
         const auto d = dial (instrument.params[kTune].load(), kNumStations);
@@ -950,6 +970,14 @@ private:
             instrument.mixer[(size_t) i] = i >= kMixMute1 ? (v >= 0.5f ? 1.0f : 0.0f) : v;
             if (const int cc = savedMidiNumber (p.getValue (juce::String ("cc") + mixerParamIds[i]), 127, true); cc >= 0) instrument.ccMap[(size_t) cc] = (int8_t) (Instrument::kMixerTarget + i);
         }
+        // DRIFT's eight (A69), as the mixer's: `param` and `cc` + their IDs, absent (older settings) or not finite at their defaults,
+        // inside their ranges
+        for (int i = 0; i < kNumDriftParams; ++i)
+        {
+            const double d = p.getDoubleValue (juce::String ("param") + driftParamIds[i], driftParamDefaults[i]);
+            instrument.driftKnobs[(size_t) i] = std::isfinite (d) ? std::clamp ((float) d, driftParamMin (i), 1.0f) : driftParamDefaults[i];
+            if (const int cc = savedMidiNumber (p.getValue (juce::String ("cc") + driftParamIds[i]), 127, true); cc >= 0) instrument.ccMap[(size_t) cc] = (int8_t) (Instrument::kDriftTarget + i);
+        }
         for (int target = kNumParams; target < Instrument::kSpaceTarget; ++target)
         {
             if (const int cc = savedMidiNumber (p.getValue ("ccAction" + juce::String (target - kNumParams)), 127, true); cc >= 0) instrument.ccMap[(size_t) cc] = (int8_t) target;
@@ -1038,6 +1066,13 @@ private:
             int cc = -1;
             for (int n = 0; n < 128; ++n) if (instrument.ccMap[(size_t) n].load() == Instrument::kMixerTarget + i) cc = n;
             p.setValue (juce::String ("cc") + mixerParamIds[i], cc);
+        }
+        for (int i = 0; i < kNumDriftParams; ++i)
+        {
+            p.setValue (juce::String ("param") + driftParamIds[i], (double) instrument.driftKnobs[(size_t) i].load());
+            int cc = -1;
+            for (int n = 0; n < 128; ++n) if (instrument.ccMap[(size_t) n].load() == Instrument::kDriftTarget + i) cc = n;
+            p.setValue (juce::String ("cc") + driftParamIds[i], cc);
         }
         for (int target = kNumParams; target < Instrument::kSpaceTarget; ++target)
         {
@@ -1201,6 +1236,7 @@ private:
     VoiceRow voice;      // UI-12 (A56)
     juce::Label voiceMode;
     MixerPanel mixer;
+    DriftPanel drift;      // A69
     PatchBay patch;
     HeldPatch held { Legacy { legacyDefault() } };      // the message thread's (Migrate.h): an older form's four settings are the instrument's atomics
 
@@ -1278,7 +1314,7 @@ private:
             setUsingNativeTitleBar (true);
             setContentOwned (new MainComponent (measure, muted, station, output), true);
             setResizable (true, false);
-            setResizeLimits (kMinWidth, kMinHeight, 1600, 1200);
+            setResizeLimits (kMinWidth, kMinHeight, 1600, 1272);
             centreWithSize (getWidth(), getHeight());
             setVisible (true);
         }

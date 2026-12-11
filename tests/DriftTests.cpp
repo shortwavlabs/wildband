@@ -4,7 +4,7 @@
 // DRIFT (docs/p2/DRIFT-AUDIT.md): the generator as the instrument plays it, with no engine. DQ-03, the original's five
 // tests (src/tests/test_drift.cpp at 48517c8) re-typed: the same settings and durations, at the instrument's control rate
 // at 48 kHz (3000 Hz), in the instrument's units (1 = the original's 5 V). DQ-04 to DQ-07: its event, C, the seed, and
-// what its wrapper does with what is not finite. ctest: wildband_drift_tests
+// what its wrapper does with what is not finite. DQ-14: the original's range, +-10 V (A69). ctest: wildband_drift_tests
 #include "../src/Drift.h"
 
 #include <algorithm>
@@ -26,7 +26,7 @@ drift::Controls centred() { drift::Controls k; k.offset = 0.5f; k.speed = 0.5f; 
 
 int main()
 {
-    std::printf ("DRIFT: the generator (DQ-03 to DQ-07)\n");
+    std::printf ("DRIFT: the generator (DQ-03 to DQ-07, DQ-14)\n");
     // ---- DQ-03, the original's five tests
     {
         drift::Controls up = centred(), down = centred();
@@ -53,9 +53,9 @@ int main()
         {
             g.process (k, 0.0f, false, kRate);
             lo = std::min (lo, g.out); hi = std::max (hi, g.out);
-            bounded = bounded && std::isfinite (g.out) && g.out >= -1.0f && g.out <= 1.0f;
+            bounded = bounded && std::isfinite (g.out) && g.out >= -2.0002f && g.out <= 2.0002f;
         }
-        check (bounded && hi - lo > 0.6f, "DQ-03 (3, moves and stays bounded) SPEED 1, RANGE 1, 2 s: within -1 .. +1, every value finite; it spans " + f3 (hi - lo) + " (the original's more than 3 V: 0.6)");
+        check (bounded && hi - lo > 0.6f, "DQ-03 (3, moves and stays bounded) SPEED 1, RANGE 1, 2 s: within the original's +-10.001 V (+-2.0002), every value finite; it spans " + f3 (hi - lo) + " (the original's more than 3 V: 0.6)");
     }
     {
         drift::Controls k = centred();
@@ -77,9 +77,9 @@ int main()
             k.range = 0.5f + 0.5f * std::sin (t * 3.1f + 0.7f);
             k.mix = std::sin (t * 4.9f);
             g.process (k, 2.0f * std::sin (t * 8.0f), true, kRate);      // the original's 10 V: 2
-            ok = ok && std::isfinite (g.out) && std::isfinite (g.core.random) && std::isfinite (g.core.mixed) && g.out >= -1.0f && g.out <= 1.0f;
+            ok = ok && std::isfinite (g.out) && std::isfinite (g.core.random) && std::isfinite (g.core.mixed) && g.out >= -2.0002f && g.out <= 2.0002f;
         }
-        check (ok, "DQ-03 (5, extreme controls) every control and Signal B swept, 1.25 s: every value finite, the output within -1 .. +1");
+        check (ok, "DQ-03 (5, extreme controls) every control and Signal B swept, 1.25 s: every value finite, the output within the original's +-10.001 V (+-2.0002)");
     }
 
     // ---- DQ-04, the event (D10): one control interval at each new segment, as often as SPEED's law says
@@ -106,13 +106,33 @@ int main()
                + f3 (expected) + " Hz by the original's law: " + std::to_string (floorCount) + " or one fewer), each one interval long");
     }
 
+    // ---- DQ-14, the original's range (the owner, A68's review): A and B are the core's output, 1 = 5 V, never clipped
+    // short of the original's +-10 V. RANGE 1 with OFFSET off-centre takes it past 5 V on that side
+    for (const float offset : { 0.85f, 0.15f })
+    {
+        drift::Controls k = centred();
+        k.speed = 0.9f; k.range = 1.0f; k.offset = offset;
+        drift::Generator g;
+        int differ = 0, beyond = 0, n = 0;
+        float most = 0.0f;
+        for (int i = 0; i < (int) (120.0f * kRate); ++i, ++n)
+        {
+            g.process (k, 0.0f, false, kRate);
+            differ += g.out != g.core.output;
+            beyond += std::abs (g.out) > 1.0f;
+            most = std::max (most, std::abs (g.out));
+        }
+        check (differ == 0 && beyond > 0 && most <= 2.0f, "DQ-14 RANGE 1, OFFSET " + f3 (offset) + ", 120 s: the output is the core's at every interval (" + std::to_string (differ) + " differ), past 5 V (1) in "
+                                                             + std::to_string (beyond) + " of " + std::to_string (n) + " intervals, |out| at most " + f3 (most) + " (the original's 10 V: 2)");
+    }
+
     // ---- DQ-05, C (D5): (A + B) / sqrt 2, clamped to -1 .. +1; uncorrelated, correlated and cross-modulated
     {
         bool formula = true;
-        for (float a = -1.0f; a <= 1.0f; a += 0.125f)
-            for (float b = -1.0f; b <= 1.0f; b += 0.125f)
+        for (float a = -2.0f; a <= 2.0f; a += 0.125f)
+            for (float b = -2.0f; b <= 2.0f; b += 0.125f)
                 formula = formula && drift::normalizedSum (a, b) == std::clamp ((a + b) / std::sqrt (2.0f), -1.0f, 1.0f);
-        check (formula, "DQ-05 C is (A + B) / sqrt 2, clamped to -1 .. +1, at each of 289 pairs");
+        check (formula, "DQ-05 C is (A + B) / sqrt 2, clamped to -1 .. +1, at each of 1089 pairs over the original's +-2");
         auto rms = [] (const std::vector<float>& v) { double s = 0; for (float x : v) s += (double) x * x; return std::sqrt (s / (double) v.size()); };
         drift::Controls k = centred();
         k.speed = 0.9f; k.range = 0.8f;

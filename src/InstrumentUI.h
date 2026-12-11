@@ -715,6 +715,68 @@ private:
     std::array<juce::Rectangle<int>, kNumChannels> number, meter;
 };
 
+/** DRIFT A and B's knobs (C3.2; the owner, A68's review: eight ordinary development controls, no production design):
+    each generator's SPEED, RANGE, OFFSET and MIX (DriftParam's order), MIX bipolar. Each shell binds them: the plug-ins'
+    to their host parameters, the standalone's to the instrument. Nothing here acts by itself. Prototype, not the design. */
+struct DriftPanel final : juce::Component
+{
+    std::array<juce::Slider, kNumDriftParams> knobs;
+    std::array<juce::Label, kNumDriftParams> names;
+    static constexpr int kHeight = 64;
+
+    DriftPanel()
+    {
+        for (int i = 0; i < kNumDriftParams; ++i)
+        {
+            auto& k = knobs[(size_t) i];
+            k.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+            k.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+            k.setTitle (juce::String ("DRIFT ") + driftParamNames[i]);
+            k.setRange (driftParamMin (i), 1.0);
+            k.setValue (driftParamDefaults[i], juce::dontSendNotification);
+            k.setDoubleClickReturnValue (true, (double) driftParamDefaults[i]);
+            if (driftParamMin (i) < 0.0f) k.getProperties().set ("bipolar", true);
+            addAndMakeVisible (k);
+            names[(size_t) i].setJustificationType (juce::Justification::centredTop);
+            names[(size_t) i].setFont (juce::FontOptions (11.0f, juce::Font::bold));
+            addAndMakeVisible (names[(size_t) i]);
+            label (i, -1, false);
+        }
+    }
+    /** A knob's name, with its controller or the LEARN prompt, as the mixer's have. */
+    void label (int i, int cc, bool waiting)
+    {
+        names[(size_t) i].setText (juce::String (driftParamNames[i]) + "\n" + (waiting ? "move a control" : cc >= 0 ? "cc " + juce::String (cc) : ""), juce::dontSendNotification);
+        waiting ? (void) knobs[(size_t) i].getProperties().set ("learn", true) : (void) knobs[(size_t) i].getProperties().remove ("learn");
+    }
+    void paint (juce::Graphics& g) override
+    {
+        g.setColour (kPanel);
+        g.fillRoundedRectangle (getLocalBounds().toFloat(), 6.0f);
+        g.setColour (kText.withAlpha (0.3f));
+        g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 6.0f, 1.0f);
+        g.setColour (kText.withAlpha (0.8f));
+        g.setFont (juce::FontOptions (13.0f, juce::Font::bold));
+        g.drawText ("DRIFT", title, juce::Justification::centredLeft);
+    }
+    void resized() override
+    {
+        auto area = getLocalBounds().reduced (8, 4);
+        title = area.removeFromLeft (54);
+        const int w = area.getWidth() / kNumDriftParams;
+        for (int i = 0; i < kNumDriftParams; ++i)
+        {
+            auto cell = area.removeFromLeft (w);
+            if (i == 4) cell.removeFromLeft (8);      // A, then B
+            names[(size_t) i].setBounds (cell.removeFromBottom (26));
+            knobs[(size_t) i].setBounds (cell);
+        }
+    }
+
+private:
+    juce::Rectangle<int> title;
+};
+
 /** The patch field (Stage 2, step 2c; docs/p2/ROUTING.md, section 16.6, A53): outputs along the top, inputs along the
     bottom, and between them exactly the cables of the patch the engine plays. No normals. The gestures are PatchGestures'
     (src/PatchEdit.h, sections 16.12 to 16.14): a cable is made from either end; a drag from an output's socket is always

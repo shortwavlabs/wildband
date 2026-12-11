@@ -942,7 +942,7 @@ void editorHosted (juce::AudioPluginFormatManager& fm, const juce::String& forma
 }
 // ---- A63 (the owner's audition of p2-routing-6): Shift, Escape and DEPTH in the hosted editor, by AppKit events posted to
 // this process's queue, as the hardware's are. The plug-in is another binary: its patch field and DEPTH strip are found from
-// the editor's layout (src/Plugin.cpp, resized(): 1260 x 1126), checked by control drags; the patch is read from its state.
+// the editor's layout (src/Plugin.cpp, resized(): 1260 x 1198), checked by control drags; the patch is read from its state.
 juce::MemoryBlock saved (juce::AudioPluginInstance& p);
 wildband::Graph graphOf (const juce::String& format, juce::AudioPluginInstance& p)
 {
@@ -968,7 +968,7 @@ void editorGestures (juce::AudioPluginFormatManager& fm, const juce::String& for
         void* view = w.getPeer()->getNativeHandle();
         native::watch();
         const long foreign0 = native::foreign();
-        const juce::Rectangle<float> field (12, 926, 956, 188);
+        const juce::Rectangle<float> field (12, 998, 1236, 188);      // the patch field in the 1260 x 1198 editor (A69; A68 left 956 wide, the 980 editor's)
         ui::PatchBay geometry;
         geometry.setSize ((int) field.getWidth(), (int) field.getHeight());
         auto inWindow = [&] (juce::Point<float> q) { return w.getLocalPoint (editor, q); };
@@ -1045,10 +1045,11 @@ void editorGestures (juce::AudioPluginFormatManager& fm, const juce::String& for
                format + " hosted editor: from MIXER IN 4's own socket, Shift pressed after 3 moves (its cable already picked up), up to LOOP OUT: a third source summed, the two kept");
         ok = reset();
 
-        // DEPTH (G7): the strip is laid out above the field (1260 wide, A68: the slider from x 266, 702 wide, its value box the last 58)
+        // DEPTH (G7): the strip is laid out above the field (1260 wide, A68: the slider from x 266, 702 wide, its value box the last 58;
+        // its row from y 964, below DRIFT's knobs, A69)
         auto is = [] (float a, float b) { return std::abs (a - b) < 1.0e-4f; };
         auto depthOf = [&] (int from, int to) { const Graph h = graphOf (format, *p); for (int i = 0; i < h.size(); ++i) if (h[i].from == from && h[i].to == to) return h[i].depth; return 99.0f; };
-        const float sy = 892.0f + 13.0f;
+        const float sy = 964.0f + 13.0f;
         stroke (at (kRadioActivityOut), at (kResExciteIn));
         const bool made = is (depthOf (kRadioActivityOut, kResExciteIn), 1.0f);
         click (inWindow ({ 588.0f, sy }));

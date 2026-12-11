@@ -253,7 +253,15 @@ public:
                 instrument.mixer[(size_t) i].store (v, std::memory_order_relaxed);
             }
         }
-        for (int i = 0; i < kNumDriftParams; ++i) instrument.driftKnobs[(size_t) i].store (hostDrift[(size_t) i]->get(), std::memory_order_relaxed);      // only the host moves them
+        for (int i = 0; i < kNumDriftParams; ++i)      // DRIFT's eight: as the mixer's, so a move by MIDI is not overwritten (A69)
+        {
+            const float v = hostDrift[(size_t) i]->get();
+            if (! juce::exactlyEqual (v, lastDrift[(size_t) i].load (std::memory_order_relaxed)))
+            {
+                lastDrift[(size_t) i].store (v, std::memory_order_relaxed);
+                instrument.driftKnobs[(size_t) i].store (v, std::memory_order_relaxed);
+            }
+        }
         const bool offline = isNonRealtime();
         uint32_t toggles = 0;
         bool panicSeen = false;
@@ -413,6 +421,7 @@ public:
             const double d = xml->getDoubleAttribute (driftParamIds[i], driftParamDefaults[i]);
             const float v = std::isfinite (d) ? std::clamp ((float) d, driftParamMin (i), 1.0f) : driftParamDefaults[i];
             instrument.driftKnobs[(size_t) i] = v;
+            lastDrift[(size_t) i] = v;
             hostDrift[(size_t) i]->setValueNotifyingHost (hostDrift[(size_t) i]->convertTo0to1 (v));
         }
         for (int g = 0; g < 2; ++g)
@@ -488,7 +497,8 @@ private:
         if (target >= Instrument::kKoruptTarget && target < Instrument::kLoopTarget) return koruptParamIds[target - Instrument::kKoruptTarget];
         if (target >= Instrument::kLoopTarget && target < Instrument::kLoopActionTarget) return loopParamIds[target - Instrument::kLoopTarget];
         if (target >= Instrument::kLoopActionTarget && target < Instrument::kMixerTarget) return loopActionIds[target - Instrument::kLoopActionTarget];
-        if (target >= Instrument::kMixerTarget && target < Instrument::kNumTargets) return mixerParamIds[target - Instrument::kMixerTarget];
+        if (target >= Instrument::kMixerTarget && target < Instrument::kDriftTarget) return mixerParamIds[target - Instrument::kMixerTarget];
+        if (target >= Instrument::kDriftTarget && target < Instrument::kNumTargets) return driftParamIds[target - Instrument::kDriftTarget];
         return {};
     }
     static int targetNamed (const juce::String& name)
@@ -618,6 +628,15 @@ private:
                 hostMixer[(size_t) i]->setValueNotifyingHost (mine);
             }
         }
+        for (int i = 0; i < kNumDriftParams; ++i)      // and DRIFT's eight (MIX is -1 .. +1: plain values, normalised for the host)
+        {
+            const float mine = instrument.driftKnobs[(size_t) i].load(), host = hostDrift[(size_t) i]->get();
+            if (std::abs (mine - host) > 1.0e-5f && juce::exactlyEqual (host, lastDrift[(size_t) i].load()))
+            {
+                lastDrift[(size_t) i] = mine;
+                hostDrift[(size_t) i]->setValueNotifyingHost (hostDrift[(size_t) i]->convertTo0to1 (mine));
+            }
+        }
 
         // MIDI mapped to a station or to PREVIOUS / NEXT (Instrument::fire) moves TUNE; a learnt mapping is something to save
         if (const int steps = instrument.navSteps.exchange (0); steps != 0) tuneToStation (dial (hostParams[kTune]->get(), kNumStations).station + steps);
@@ -706,6 +725,7 @@ private:
     std::array<juce::RangedAudioParameter*, kNumMixerParams> hostMixer {};
     std::array<std::atomic<float>, kNumMixerParams> lastMixer {};
     std::array<juce::AudioParameterFloat*, kNumDriftParams> hostDrift {};
+    std::array<std::atomic<float>, kNumDriftParams> lastDrift {};
     std::array<Station, kNumStations> stations;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (WildbandProcessor)
@@ -718,7 +738,7 @@ private:
 class WildbandEditor final : public juce::AudioProcessorEditor, private juce::Timer
 {
 public:
-    static constexpr int kWidth = 1260, kHeight = 1126;     // the standalone's default window (LOOP's editor: LE-D1; the mixer, 84 more; UI-12's row, 28). 1260 wide
+    static constexpr int kWidth = 1260, kHeight = 1198;     // the standalone's default window (LOOP's editor: LE-D1; the mixer, 84 more; UI-12's row, 28; DRIFT's row, 72: A69). 1260 wide
                                                             // since DRIFT's ten inputs (A68): each input socket's reach, 13.7 px, as accepted with 35 (13.7 at 980)
 
     explicit WildbandEditor (WildbandProcessor& p) : AudioProcessorEditor (p), owner (p)
@@ -860,8 +880,14 @@ public:
             owner.setMute (ch, mixer.mutes[(size_t) ch].getToggleState());
         };
         for (int ch = 0; ch < kNumChannels; ++ch) mixer.showMute (ch, owner.mixerParameter (kMixMute1 + ch).getValue() >= 0.5f);      // as the host has them
+        // DRIFT's eight (A69): through their host parameters; in MIDI LEARN a drag arms the knob
+        for (int i = 0; i < kNumDriftParams; ++i)
+        {
+            drift.knobs[(size_t) i].onDragStart = [this, i] { if (learn.getToggleState()) owner.instrument.learnTarget = Instrument::kDriftTarget + i; };
+            driftAttachments[(size_t) i] = std::make_unique<juce::SliderParameterAttachment> (owner.driftParameter (i), drift.knobs[(size_t) i]);
+        }
 
-        for (auto* c : std::initializer_list<juce::Component*> { &learn, &models, &panicButton, &localButton, &dialView, &status, &hint, &patch, &title, &receive, &receiveLearn, &receiveMapping, &absent, &loop, &korupt, &room, &mixer })
+        for (auto* c : std::initializer_list<juce::Component*> { &learn, &models, &panicButton, &localButton, &dialView, &status, &hint, &patch, &title, &receive, &receiveLearn, &receiveMapping, &absent, &loop, &korupt, &room, &mixer, &drift })
             addAndMakeVisible (c);
         title.setText ("WILDBAND  " WILDBAND_BUILD_SHORT, juce::dontSendNotification);
         title.setTooltip ("Build " WILDBAND_BUILD_COMMIT ". Prototype interface (docs/p1/PLUGIN-UI.md), not the instrument's design.");
@@ -1018,6 +1044,8 @@ private:
         room.setBounds (area.removeFromTop (110));
         area.removeFromTop (8);
         mixer.setBounds (area.removeFromTop (ui::MixerPanel::kHeight));
+        area.removeFromTop (8);
+        drift.setBounds (area.removeFromTop (ui::DriftPanel::kHeight));      // A69: DRIFT's eight, a row of their own
 
         area.removeFromTop (6);
         auto line = area.removeFromTop (26);
@@ -1131,6 +1159,13 @@ private:
             else { mixer.labelMute (i - kMixMute1, cc, waiting); mixer.showMute (i - kMixMute1, owner.mixerParameter (i).getValue() >= 0.5f); }
         }
         mixer.show (in);
+        for (int i = 0; i < kNumDriftParams; ++i)
+        {
+            const int target = Instrument::kDriftTarget + i;
+            int cc = -1;
+            for (int n = 0; n < 128; ++n) if (in.ccMap[(size_t) n].load() == target) cc = n;
+            drift.label (i, cc, in.learnTarget.load() == target);
+        }
         if (const int v = owner.midiMapVersion(); v != mapSeen) { mapSeen = v; learn.setToggleState (false, juce::dontSendNotification); }   // a mapping was learnt, or a state restored
 
         const int tuned = owner.tunedStation(), under = currentStation();
@@ -1189,6 +1224,8 @@ private:
     std::array<std::unique_ptr<juce::SliderParameterAttachment>, kNumSpaceParams> spaceAttachments;      // after the panel: destroyed first
     ui::MixerPanel mixer;
     std::array<std::unique_ptr<juce::SliderParameterAttachment>, 2 * kNumChannels> mixerAttachments;      // after the panel: destroyed first
+    ui::DriftPanel drift;
+    std::array<std::unique_ptr<juce::SliderParameterAttachment>, kNumDriftParams> driftAttachments;      // after the panel: destroyed first
     std::array<juce::TextButton, 3> modes;
     juce::ToggleButton learn;
     juce::TextButton panicButton, localButton, receive, receiveLearn;

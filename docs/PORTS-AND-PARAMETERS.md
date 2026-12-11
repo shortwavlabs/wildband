@@ -109,7 +109,7 @@ Two instances of one port of Tapestry's Drift, sharing nothing. The resonator's 
 
 | ID | Label | Direction, type | Meaning |
 |---|---|---|---|
-| `drift.a_out`, `drift.b_out` | A, B | out, CV, bipolar −1 to +1 | Each generator's output, after RANGE and OFFSET, in units of the original's 5 V, clamped to ±1 |
+| `drift.a_out`, `drift.b_out` | A, B | out, CV, bipolar −2 to +2 | Each generator's output, after RANGE and OFFSET, in units of the original's 5 V: the original's ±10 V, not clipped (A69). An input clamps what its cables bring to ±1 (C2.2) |
 | `drift.c_out` | C | out, CV, bipolar −1 to +1 | clamp ((A + B) / √2, −1, +1) (D5) |
 | `drift.a_trig_out`, `drift.b_trig_out` | A>, B> | out, trigger | An event at each new random segment, at the rate SPEED sets (D10) |
 | `drift_X.in` | IN | in, CV, up to four cables | What MIX blends in (the original's "Signal B"): the clamped sum, unsmoothed. Unplugged, MIX does nothing |
