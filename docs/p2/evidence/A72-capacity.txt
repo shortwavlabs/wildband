@@ -32,9 +32,10 @@ p2-modulation-1 candidate's VST3 and AU, read only; its SHA256SUMS verified befo
         3 s at 48 kHz, every sample finite, peak 0.0000 under the ceiling
   pass  RT-45f AudioUnit, the same
   Reopened here after the older build re-saved it, the patch is those 64: a rollback past 64 cables loses the rest.
-  In the same run, RT-41's "exact zeros" lines for explicit patches (New, New with KORUPT, one off every grid) fail
-  against this older build: its rule is for builds that cannot read an explicit patch, and p2-modulation-1 reads it and
-  plays New (peak 0.147). Not caused by this change; not judged here.
+  In the same run (exit 6, 28 checks, 6 failed), RT-41's "exact zeros" lines for explicit patches (New, New with
+  KORUPT, one off every grid; VST3 and AU) fail against this older build: it played them (peak 0.147 and 0.191).
+  INFERRED, not established: RT-41's rule is for a build that cannot read an explicit patch, and p2-modulation-1 can.
+  No run at 8910e88 against the same older build was made to show it. Carried as an open item, not judged here.
 
 PU-08 (the state check), its section 16.5 rule at the new limit (amended, dated, in ROUTING.md): the three largest
 configurations at 128 cables restore exactly, re-save byte for byte, and stay within the bound (8433, 13764 and 13622
@@ -44,8 +45,13 @@ Real time (wildband_routing_tests --cost, best of 3, 96 kHz / 32, model 0, mean 
   at 8910e88:                                  15.64 us (4.7 % of the period), worst 44.2 us
   after:                                       15.79 us (4.7 %), worst 43.4 us
   after, WILDBAND with every free CV slot cabled (120 cables): 16.04 us (4.8 %), worst 44.0 us
+  after, the 128-cable fixture (fullGraph, in place of WILDBAND's patch; one run, model 0): 4.88 us (1.5 %), worst 27.2 us.
+    Lower because it is not WILDBAND's voice: INFERRED, the modules its cables do not reach sleep (A9), so it measures
+    less work. Kept as a note; the 120-cable row is the one comparable with the baseline.
   RT-13 stays open; these are a pilot's numbers on one machine, not a qualification.
 
-ctest after the change: 15 of 19, then the state check's PU-08 rule applied (above). The three known failures stand:
+ctest after the change: 15 of 19 with the state check's PU-08 failing, then PU-08's rule applied and the state check
+run alone (144 of 144). One complete run of ctest, the PANIC check and the lifecycle and tuner scripts on the engine of
+this commit: recorded with the patch field's commit that follows it (A72-patch-field.txt). The three known failures stand:
 LI-01, RP-05 at 88.2 kHz, RT-01 row 10. Routing suite: RT-01 row 10 only. wildband_tests 1172 of 1172 (its garbage
 plans now draw source indices from the whole 16-bit range).
