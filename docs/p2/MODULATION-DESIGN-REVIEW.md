@@ -191,6 +191,8 @@ The decisions the owner is asked for are numbered **D1 to D20** and gathered in 
 | LT-08 | From RADIO's HITS, MIC's HITS and DRIFT's events (as D9 decides), each retriggers the splice |
 | LT-09 | The splice editor, MARK, NEXT, CLEAR, OVERDUB and PANIC behave as their existing tests say, with events arriving between them |
 
+**Built in A69** ([A69.txt](evidence/A69.txt) §10 to §13): D14 (B), the splice once to the end of its gene; D11's 20 ms; D15's ID. After review, an event in a one-shot's own closing fade plays the splice again at that fade's end, rather than being dropped. LT-01 to LT-09 written and seen failing before the code, then passing.
+
 ### 7.4 PANIC and autonomous triggers (owner, 2026-12-10, A66; registered before any trigger code)
 
 **The owner:** "Review the interaction between PANIC, continuously running DRIFT generators, sample-and-hold and LOOP's new trigger input. Autonomous triggers must not defeat emergency silence by immediately restarting LOOP after PANIC. Register an explicit rearming policy and regression tests before implementing this behavior. Preserve RECEIVE and MIC authorization boundaries."
@@ -223,6 +225,8 @@ So every source of sound is held, and each is released only by **the user's own 
 | PT-06 | STRIKE fed by DRIFT after PANIC: no pluck, and silence, until the user restarts a source (D21) (its sample-and-hold form written and passing in A67; DRIFT's in A68: four rises through 0.35 in 2.85 s of PANIC, no pluck; plucks again after LOCAL's gesture; 3 plucks with the hold removed) |
 | PT-07 | No event (NEXT, PREV, the sample-and-hold's, DRIFT's, LOOP's) turns RECEIVE or MIC on; after PANIC, with RECEIVE revoked, triggered NEXT and PREV make no sound |
 | PT-08 | PANIC during a capture or an overdub, then events: what was captured is kept (IR8), and no event acts until PLAY |
+
+**PT-01 to PT-04 and PT-08 built in A69**, red before the code, then green. PR-2's gesture is read conservatively: only a PLAY that restarts LOOP rearms the trigger. A new capture, PLAY on an empty LOOP and a PLAY that stops LOOP do not (the owner may widen it; [MODULATION-AUDITION.md](MODULATION-AUDITION.md) row H). A PLAY made before PANIC in its block does not rearm it either.
 
 ## 8. The instrument state, transactions, and undo and redo
 

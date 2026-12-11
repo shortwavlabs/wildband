@@ -448,6 +448,7 @@ public:
         micHeld = true;          // MIC stays off until its control has been seen off and then on again (A18)
         for (auto& m : meterChannel) m = 0.0f;      // MX-04
         loop.panic();      // LOOP: exact silence, the loop kept, STOPPED until PLAY (IR8); reset() leaves it as it is (LD8)
+        sliceHeld = true;      // PR-2: its slice trigger held until the user's PLAY restarts it
         loopRuns = loopRanBefore = false;
     }
 
@@ -478,7 +479,7 @@ public:
         std::fill (drain, drain + kNumAligned, 0);
         waitAt = 0;
         tick = 0; ringPhase = 0.0f; rFast = rSlow = bFast = bSlow = 0.0f;      // TUNE's ring modulator and the radio's two followers, as before Stage 2
-        static_assert (kDriftBMixIn + 1 == kNumPorts);      // DRIFT's inputs last: what they hear is kept (C3.9), with DRIFT and HOLD's outputs
+        static_assert (kDriftBMixIn + 1 == kLoopPlayIn && kLoopPlayIn + 1 == kNumPorts);      // DRIFT's inputs, then LOOP's PLAY (a trigger, nothing in mod) last: what DRIFT's hear is kept (C3.9), with DRIFT and HOLD's outputs
         std::fill (mod.begin(), mod.begin() + (kDriftAIn - kFirstInput), 0.0f);
         strikeSeen = strikeEase = strikePlugged = 0.0f;
         wire = {};
@@ -686,6 +687,10 @@ public:
     float broadcastOf() const noexcept { return broadcastNow; }
     float broadcastNow = 0.0f;
     int fired[kNumTrigOuts] {};
+    /** Tests only (A69): LOOP's slice trigger. Events past its 20 ms, held or not, and those past the hold too, whatever LOOP
+        then does; and a value read in place of its cable when not negative */
+    int sliceHeard = 0, slicePassed = 0;
+    float slicePush = -1.0f;
 #else
     static constexpr float cableLimit = kAudioCableLimit;
 #endif
@@ -708,6 +713,8 @@ private:
     float trigNow[kNumTrigOuts] {};  // the trigger outputs, this control interval: 1 for an event (C5.1)
     TriggerDetector radioHitsTrig, roomHitsTrig;      // HITS's trigger outputs (C5.2)
     TriggerInput shTrigger { 0.010f };                // the sample-and-hold's TRIGGER IN: 10 ms (C5.4)
+    TriggerInput loopTrigger { 0.020f };              // LOOP's PLAY IN: 20 ms, two N3 fades (C7.7, D11)
+    bool sliceHeld = false;                           // PR-2: set by PANIC, cleared only by a PLAY that restarts LOOP (PR-3)
     float shHeld = 0.0f;                              // its value (C4.2): not saved (C4.6), kept through PANIC (C4.4)
     drift::Generator driftGen[2] { drift::Generator { drift::kSeedA }, drift::Generator { drift::kSeedB } };      // DRIFT A and B (C3.1)
     float driftRate = 3000.0f;                        // the control rate (C3.6)
@@ -1357,9 +1364,35 @@ private:
             {
                 const bool was = loop.state() == ::loop::State::playing;
                 loop.play();
-                if (! was && loop.state() == ::loop::State::playing) loopStarts.fetch_add (1, std::memory_order_relaxed);
+                if (! was && loop.state() == ::loop::State::playing) { loopStarts.fetch_add (1, std::memory_order_relaxed); sliceHeld = false; }      // PR-2: rearms the slice trigger
             }
             loopRuns = loop.capturing() || loop.sounding();
+        }
+        // ---- LOOP's slice trigger (loop.play_in; MODULATION-DESIGN-REVIEW.md, section 7; D14 (B), A69): an event plays the
+        // current splice from its start to the end of its gene. It reads every trigger output of this interval (it feeds
+        // none), once per rising edge, 20 ms apart at least (D11). PANIC holds it until the user's PLAY restarts LOOP (PR-2,
+        // PR-3): an event while held is dropped, never queued. It counts in no PLAY: loopStarts is the user's (PR-4). Once a
+        // control interval, not again when controls snap
+        if (advance)
+        {
+            const int s = live.source[kLoopPlayIn - kFirstInput][0];
+            float x = s >= kFirstTrigOut && s < kFirstInput ? trigNow[s - kFirstTrigOut] : 0.0f;
+#ifdef WILDBAND_ENGINE_PROBE
+            if (slicePush >= 0.0f) x = slicePush;
+#endif
+            if (loopTrigger.process (x, step))
+            {
+#ifdef WILDBAND_ENGINE_PROBE
+                ++sliceHeard;
+                slicePassed += sliceHeld ? 0 : 1;
+#endif
+                if (! sliceHeld)
+                {
+                    if (! loopRuns) { std::copy (loopTo, loopTo + kNumLoopParams, loopNow); setLoopKnobs(); }
+                    loop.trigger();
+                    loopRuns = loop.capturing() || loop.sounding();
+                }
+            }
         }
         for (int i = 0; i < 2 * kNumChannels; ++i) mixT[i] = clamp01 (c.mx[(size_t) i]);
         for (int ch = 0; ch < kNumChannels; ++ch) muteT[ch] = c.mx[(size_t) (kMixMute1 + ch)] >= 0.5f ? 0.0f : 1.0f;

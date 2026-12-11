@@ -468,6 +468,7 @@ public:
         grainPhase_ = 0.0f;
         grainStart_ = lastAbsolute_ = plainPos_ = 0.0;
         playing_ = true;
+        oneShot_ = false;
         stopFade();
     }
 
@@ -488,6 +489,7 @@ public:
         frame 0). N5: from the frame heard in its first sample; from STOPPED the splice plays from its start. */
     void capture() noexcept
     {
+        oneShot_ = false;      // the player's (LT-09)
         if (recording_)
         {
             stopCapture();
@@ -517,6 +519,7 @@ public:
         toggle; from STOPPED the splice plays from its start; while playing, STOP (after N3's fade, which PLAY cancels). */
     void play() noexcept
     {
+        oneShot_ = endingShot_ = false;      // the player's: a stop, or a start that loops (LT-09)
         if (! corrections.stopPlay)
         {
             playing_ = true;
@@ -545,6 +548,35 @@ public:
             playing_ = false;
     }
 
+    /** The slice trigger (`loop.play_in`; MODULATION-DESIGN-REVIEW.md, section 7, D14 (B), A69). The current splice from its
+        start, as PLAY's restart (SCAN's offset in the grains, N3's fade in), played to the end of the current gene, and then
+        it stops with N3's fade (the original's Play Gate with a short trigger). From STOPPED at once; while PLAYING, after
+        N3's fade out. EMPTY, CAPTURING, OVERDUBBING, or a gesture waiting for its fade: nothing, never queued; but an event
+        in a one-shot's closing fade plays the splice again at the fade's end. The gene is the
+        splice in the plain loop (N1), one grain's length otherwise; measured by the distance played, so in reverse too.
+        PLAY, NEXT, CAPTURE, CLEAR and PANIC are the player's and end a one-shot (LT-09) */
+    void trigger() noexcept
+    {
+        if (endingShot_ && pendingStop_ && ! (pendingClear_ || pendingMark_ || pendingNext_ || pendingEdit_ || pendingRetrigger_))
+        {
+            // An event in a one-shot's closing fade is not dropped: at the fade's silent end, the splice again. So events
+            // at the gene's own rate play every gene, none falling into the fade and lost
+            pendingStop_ = endingShot_ = false;
+            pendingRetrigger_ = true;
+            return;
+        }
+        if (recording_ || reel_.used() == 0 || busy())
+            return;
+        if (playing_ && fadesGestures())
+        {
+            pendingRetrigger_ = true;
+            fadeDir_ = -1;
+            return;
+        }
+        restart();
+        oneShot_ = true;
+    }
+
     /** MARK at the playhead. Under N1 with N3, after the fade. */
     void mark() noexcept { markAt ((size_t) lastAbsolute_); }
     void markAt (size_t frame) noexcept
@@ -564,6 +596,7 @@ public:
     /** NEXT: the following splice, from its start. Under N1 with N3, after the fade. */
     void next() noexcept
     {
+        oneShot_ = false;      // the player's (LT-09)
         if (corrections.layer && layering_)
             endCapture();
         if (fadesGestures() && plainMode())
@@ -582,6 +615,7 @@ public:
     /** CLEAR, as written (the original's clearReel): a capture stops, the loop empties, the grains stop. N3: after the fade. */
     void clear() noexcept
     {
+        oneShot_ = false;
         if (corrections.layer && layering_)
             endCapture();
         if (fadesGestures())
@@ -604,6 +638,7 @@ public:
             endCapture();
         applyPending();
         playing_ = false;
+        oneShot_ = false;
         stopFade();
     }
 
@@ -635,12 +670,16 @@ public:
                     setAbsolutePosition ((double) start);
                 }
             }
+            geneEnded_ = false;
+            const bool oneShot = oneShot_;      // one started in this sample (at a fade's end) counts from the next
             if (plain)
                 plainLoop (start, end, l, r);
             else
                 grains (start, end, l, r);
             if (corrections.declick)
                 fade (l, r);
+            if (oneShot && oneShot_ && playing_)
+                endOfGene (start, end);
         }
         if (recording_)
             record (inL, inR);
@@ -734,7 +773,7 @@ public:
     }
 
     /** A gesture or an edit waits for N3's fade. */
-    bool busy() const noexcept { return pendingClear_ || pendingMark_ || pendingNext_ || pendingStop_ || pendingEdit_; }
+    bool busy() const noexcept { return pendingClear_ || pendingMark_ || pendingNext_ || pendingStop_ || pendingEdit_ || pendingRetrigger_; }
 
 private:
     struct Voice
@@ -851,6 +890,7 @@ private:
             v = Voice {};
         currentVoice_ = 0;
         grainPhase_ = 0.0f;
+        oneShot_ = false;
         stopFade();
     }
 
@@ -869,6 +909,8 @@ private:
         plainPos_ = 0.0;
         plain_ = plainMode();
         playing_ = true;
+        oneShot_ = false;
+        played_ = 0.0;
         stopFade();
         if (corrections.declick)
         {
@@ -877,12 +919,37 @@ private:
         }
     }
 
+    /** A one-shot's end (D14 (B)): in the grains, a gene's (a voice's window) ended this sample; in the plain loop, the
+        splice's period has been played, counted by distance, so a stopped dead zone waits and reverse plays it too, less
+        N3's fade, so that the fade ends at the period's end and nothing of the splice's start is heard again. Then it stops
+        as PLAY's stop does: after N3's fade, or at once without it (the original) */
+    void endOfGene (size_t start, size_t end) noexcept
+    {
+        bool ended = geneEnded_;
+        if (plainMode() && end > start)
+        {
+            const size_t length = end - start;
+            played_ += speedState_.stopped ? 0.0 : std::fabs (static_cast<double> (speedState_.ratio));
+            ended = played_ + static_cast<double> (fadesGestures() ? fiveMs_ : 0) >= static_cast<double> (length - std::min (fiveMs_, length / 4));
+        }
+        if (! ended || pendingStop_)
+            return;
+        oneShot_ = false;
+        if (fadesGestures())
+        {
+            pendingStop_ = endingShot_ = true;
+            fadeDir_ = -1;
+        }
+        else
+            playing_ = false;
+    }
+
     // N3: a raised cosine over 5 ms, by an integer count, exactly 1 at its end; the gestures it delays act at its silent end
     void stopFade() noexcept
     {
         fade_ = fiveMs_;
         fadeDir_ = 0;
-        pendingClear_ = pendingMark_ = pendingNext_ = pendingStop_ = pendingEdit_ = false;
+        pendingClear_ = pendingMark_ = pendingNext_ = pendingStop_ = pendingEdit_ = pendingRetrigger_ = endingShot_ = false;
     }
 
     void fade (float& l, float& r) noexcept
@@ -924,14 +991,20 @@ private:
     {
         if (layering_)      // a layer started while a gesture waited for its fade
             endCapture();
-        const bool stop = pendingStop_;
+        const bool stop = pendingStop_, retrigger = pendingRetrigger_;
         if (applyPending())
             return;
-        pendingMark_ = pendingNext_ = pendingStop_ = pendingEdit_ = false;
+        pendingMark_ = pendingNext_ = pendingStop_ = pendingEdit_ = pendingRetrigger_ = endingShot_ = false;
         if (stop)
         {
             playing_ = false;
             fadeDir_ = 0;
+            return;
+        }
+        if (retrigger)      // the slice trigger, at the fade's silent end
+        {
+            restart();
+            oneShot_ = true;
             return;
         }
         const Splice* s = splices_.currentSplice();
@@ -1065,7 +1138,10 @@ private:
             v.phase += std::fabs (speed) / gene;
             v.position = wrapRelative (v.position, len);
             if (v.phase >= 1.0f)
+            {
                 v.active = false;
+                geneEnded_ = true;      // the original's endOfGene
+            }
         }
         triggers (gene, speed);
     }
@@ -1133,6 +1209,9 @@ private:
     size_t fiveMs_ = 240, fade_ = 240, markFrame_ = 0;
     int fadeDir_ = 0;
     bool pendingClear_ = false, pendingMark_ = false, pendingNext_ = false, pendingStop_ = false, pendingEdit_ = false;
+    // The slice trigger (A69): one waiting for its fade out; a one-shot playing, and how far it has played; a gene's end
+    bool pendingRetrigger_ = false, oneShot_ = false, geneEnded_ = false, endingShot_ = false;      // endingShot_: the pending stop is a one-shot's end
+    double played_ = 0.0;
     Edit pending_;
 };
 using Loop = LoopT<Reel>;

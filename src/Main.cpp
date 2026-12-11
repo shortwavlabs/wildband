@@ -37,7 +37,7 @@ juce::String statusLogPath; // --log=FILE (test aid): one status line every 5 s
  #define WILDBAND_PROFILE "integration"
 #endif
 juce::String settingsProfile = WILDBAND_PROFILE;
-constexpr int kDefaultWidth = 1260, kMinWidth = 1100;      // A68: with DRIFT's ten inputs, a socket's reach is as accepted with 35 (13.7 px default, 11.9 at the smallest)
+constexpr int kDefaultWidth = 1290, kMinWidth = 1130;      // A68: with DRIFT's ten inputs, a socket's reach as accepted with 35 (13.7 px default, 11.9 at the smallest); A69, LOOP's PLAY, 46 inputs: 13.76 and 12.02
 constexpr int kDefaultHeight = 1198, kMinHeight = 1158;     // of the window's content (LOOP's editor: LE-D1; the mixer, 84 more; UI-12's row, 28; DRIFT's row, 72: A69)
 bool navTest = false;       // --nav-test (test aid): NEXT at 12 s, five quick NEXTs at 22 s, PREVIOUS at 32 s
 bool switchTest = false;    // --switch-test (test aid): move the output to the built-in speakers and back while playing

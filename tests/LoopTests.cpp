@@ -1424,6 +1424,204 @@ static const char* const kOmitted[] = {
     "splice_count_* (3): the module's splice-count setting is not ported",
 };
 
+// ---- LT-02 to LT-06 and LT-09's LOOP part (MODULATION-DESIGN-REVIEW.md, section 7; D14 (B), A69): the slice trigger,
+// trigger(), on the corrected port. The engine's input (its 20 ms, PANIC's hold) is the routing suite's
+static float energy (const Out& o, size_t from, size_t n) { float e = 0.0f; for (size_t i = from; i < from + n && i < o.l.size(); ++i) e += o.l[i] * o.l[i] + o.r[i] * o.r[i]; return e; }
+static size_t lastSound (const Out& o) { size_t k = 0; for (size_t i = 0; i < o.l.size(); ++i) if (o.l[i] != 0.0f || o.r[i] != 0.0f) k = i; return k; }
+static bool silentFrom (const Out& o, size_t from) { for (size_t i = from; i < o.l.size(); ++i) if (o.l[i] != 0.0f || o.r[i] != 0.0f) return false; return true; }
+static bool sameAs (const Out& a, size_t ao, const Out& b, size_t bo, size_t n)
+{
+    for (size_t i = 0; i < n; ++i) if (a.l[ao + i] != b.l[bo + i] || a.r[ao + i] != b.r[bo + i]) return false;
+    return true;
+}
+
+static void ltSliceTrigger()
+{
+    const double fs = 48000.0;
+    const size_t frames = 24000, fade = fadeLen (fs), period = periodOf (frames, fs), tail = 24000;
+    auto fresh = [&] (float speed, float size)      // PLAYING from the splice's start (N2)
+    {
+        auto lp = corrected (fs);
+        lp->setSpeed (speedFor (speed));
+        lp->setSize (size);
+        captureWith (*lp, frames, [fs] (size_t i, float& l, float& r) { sineIn (i, l, r, fs, 440.0, 0.5f); });
+        return lp;
+    };
+    auto stopped = [&] (float speed, float size) { auto lp = fresh (speed, size); run (*lp, 3000); lp->play(); run (*lp, 2 * fade); return lp; };
+
+    // LT-02: from STOPPED, PLAY's start sample for sample (N4's restart, N3's fade in), for the whole gene
+    auto t = stopped (1.0f, 0.0f);
+    const bool wasStopped = t->state() == State::stopped;
+    t->trigger();
+    const Out ot = run (*t, period + 2 * fade + tail);
+    auto p = stopped (1.0f, 0.0f);
+    p->play();
+    const Out op = run (*p, period + 2 * fade + tail);
+    bool envelope = true;
+    for (size_t i = 0; i < fade; ++i)
+    {
+        const float g = 0.5f - 0.5f * std::cos (3.14159265359f * (float) (i + 1) / (float) fade);
+        envelope = envelope && std::fabs (ot.l[i]) <= g * 0.5f + 1.0e-6f && std::fabs (ot.r[i]) <= g * 0.4f + 1.0e-6f;
+    }
+    check (wasStopped && sameAs (ot, 0, op, 0, period - fade) && envelope,
+           "LT-02 from STOPPED, an event starts the current splice at its start with N3's fade in: PLAY's start sample for sample until the gene's closing fade (" + std::to_string (period - fade)
+               + " samples), no sample above the fade's envelope");
+
+    // LT-04 (D14 (B)): to the end of the gene (the splice, in the plain loop: N1), N3's fade closing it, then STOPPED; PLAY's
+    // loop goes on. The closing fade is PLAY's start under N3's falling envelope, and nothing of the splice's start again
+    const size_t last = lastSound (ot);
+    bool closing = true;
+    for (size_t i = period - fade; i < period; ++i) closing = closing && std::fabs (ot.l[i]) <= std::fabs (op.l[i]) + 1.0e-6f && std::fabs (ot.r[i]) <= std::fabs (op.r[i]) + 1.0e-6f;
+    check (t->state() == State::stopped && last + fade >= period && last < period && closing && silentFrom (ot, period) && p->state() == State::playing && energy (op, period + fade, tail) > 1.0f,
+           "LT-04 the plain loop: it plays the splice once (" + std::to_string (period) + " samples, the seam's period), N3's fade closing it within the period (its last sound "
+               + std::to_string (last) + ", within PLAY's start's envelope), silent from the period's end, STOPPED. PLAY's start, the same until then, loops on");
+    auto rv = stopped (-1.0f, 0.0f);
+    rv->trigger();
+    const Out orv = run (*rv, period + 2 * fade + tail);
+    const size_t lastRv = lastSound (orv);
+    check (rv->state() == State::stopped && lastRv + fade >= period && lastRv < period && silentFrom (orv, period) && energy (orv, period / 2, 1000) > 1.0f,
+           "LT-04 in reverse (SPEED for -1): the same length, the gene measured by the distance played, not by the head's wrap (its last sound " + std::to_string (lastRv) + ")");
+    const float gene = std::min (geneSizeSamples (0.5f, (float) frames), (float) frames);
+    auto gt = stopped (1.0f, 0.5f);
+    gt->trigger();
+    const Out ogt = run (*gt, frames + 2 * fade + tail);
+    auto gp = stopped (1.0f, 0.5f);
+    gp->play();
+    const Out ogp = run (*gp, frames + 2 * fade + tail);
+    const size_t lastGene = lastSound (ogt);
+    check (gt->state() == State::stopped && (float) lastGene + 2.0f >= gene && (float) lastGene < gene + (float) fade + 1.0f && silentFrom (ogt, (size_t) gene + fade + 1)
+               && sameAs (ogt, 0, ogp, 0, (size_t) gene - 1) && gp->state() == State::playing && energy (ogp, (size_t) gene + fade + 100, tail) > 1.0f,      // DENSITY 0.3: genes apart
+           "LT-04 the grains (SIZE 0.5): PLAY's start until its first gene (" + std::to_string ((int) gene) + " samples) ends, then N3's fade and STOPPED (its last sound "
+               + std::to_string (lastGene) + "); PLAY's start plays on");
+
+    // LT-03: while PLAYING, N3's fade out from where it is, the event at the fade's silent end, then PLAY's start sample for sample
+    auto a = fresh (1.0f, 0.0f);
+    run (*a, 10000);
+    auto c = fresh (1.0f, 0.0f);
+    run (*c, 10000);
+    a->trigger();
+    const Out oa = run (*a, fade + period);
+    const Out oc = run (*c, fade);
+    bool falling = true;
+    for (size_t i = 0; i < fade; ++i)
+    {
+        const float g = 0.5f - 0.5f * std::cos (3.14159265359f * (float) (fade - 1 - i) / (float) fade);
+        falling = falling && near (oa.l[i], oc.l[i] * g, 1.0e-6f) && near (oa.r[i], oc.r[i] * g, 1.0e-6f);
+    }
+    const float step = maxStep (oa.l, 0, 3 * fade), own = maxStep (op.l, 2 * fade, period + 2 * fade + tail);      // the loop's own, its seam included
+    check (falling && oa.l[fade - 1] == 0.0f && sameAs (oa, fade, op, 0, period - fade) && step <= own * 1.01f,
+           "LT-03 while PLAYING: N3's fade out from the playhead (" + std::to_string (fade) + " samples, to exact silence), then PLAY's start sample for sample until the gene's closing fade; no step at the junction (at most "
+               + std::to_string (step) + ", the loop's own " + std::to_string (own) + ")");
+
+    // LT-05: EMPTY, CAPTURING and OVERDUBBING: nothing; the same calls on a PLAYING loop act (their control)
+    auto e = corrected (fs);
+    e->trigger();
+    const Out oe = run (*e, 2 * fade);
+    const bool empty = e->state() == State::empty && silentFrom (oe, 0);
+    auto capture = [&] (bool events)
+    {
+        auto lp = corrected (fs);
+        lp->capture();
+        Out o;
+        o.l.resize (frames); o.r.resize (frames);
+        for (size_t i = 0; i < frames; ++i)
+        {
+            if (events && i % 997 == 0) lp->trigger();
+            float x, y;
+            sineIn (i, x, y, fs, 440.0, 0.5f);
+            lp->process (x, y, o.l[i], o.r[i]);
+        }
+        const bool capturing = lp->state() == State::capturing;
+        lp->capture();
+        return std::make_pair (std::move (lp), capturing);
+    };
+    auto [cw, cwOn] = capture (true);
+    auto [cn, cnOn] = capture (false);
+    bool reels = cw->capturedFrames() == cn->capturedFrames();
+    for (size_t i = 0; i < frames && reels; ++i) reels = frameL (*cw, i) == frameL (*cn, i) && frameR (*cw, i) == frameR (*cn, i);
+    auto layer = [&] (bool events)
+    {
+        auto lp = fresh (1.0f, 0.0f);
+        run (*lp, 5000);
+        lp->setOverdub (true);
+        lp->capture();
+        Out o;
+        o.l.resize (6000); o.r.resize (6000);
+        for (size_t i = 0; i < 6000; ++i)
+        {
+            if (events && i % 997 == 0) lp->trigger();
+            lp->process (0.3f, -0.3f, o.l[i], o.r[i]);
+        }
+        return std::make_pair (std::move (lp), o);
+    };
+    auto [lw, low] = layer (true);
+    auto [ln, lon] = layer (false);
+    bool layers = lw->state() == State::overdubbing && sameAs (low, 0, lon, 0, 6000);
+    for (size_t i = 0; i < frames && layers; ++i) layers = frameL (*lw, i) == frameL (*ln, i) && frameR (*lw, i) == frameR (*ln, i);
+    auto pc = fresh (1.0f, 0.0f), pn = fresh (1.0f, 0.0f);
+    Out opc, opn;
+    opc.l.resize (6000); opc.r.resize (6000); opn.l.resize (6000); opn.r.resize (6000);
+    for (size_t i = 0; i < 6000; ++i) { if (i % 997 == 0) pc->trigger(); pc->process (0.0f, 0.0f, opc.l[i], opc.r[i]); pn->process (0.0f, 0.0f, opn.l[i], opn.r[i]); }
+    check (empty && cwOn && cnOn && reels && layers && ! sameAs (opc, 0, opn, 0, 6000),
+           "LT-05 EMPTY: an event changes nothing, silent; CAPTURING and OVERDUBBING: events every 997 samples leave the capture's frames, the layer's frames and the output identical to none. "
+           "Control: the same events on a PLAYING loop change its output");
+
+    // LT-06: an event during another's fade is dropped (no fades stacked); events 20 ms apart never step beyond the signal's own
+    auto d1 = fresh (1.0f, 0.0f), d2 = fresh (1.0f, 0.0f), d3 = fresh (1.0f, 0.0f), d4 = fresh (1.0f, 0.0f);
+    run (*d1, 10000); run (*d2, 10000); run (*d3, 10000); run (*d4, 10000);
+    d1->trigger(); d2->trigger(); d3->trigger(); d4->trigger();
+    run (*d1, fade / 2);
+    run (*d2, fade / 2);
+    d2->trigger();      // during the first's fade out
+    run (*d3, fade + fade / 2);
+    run (*d4, fade + fade / 2);
+    d3->trigger();      // after the first acted: during its fade in
+    const Out o1b = run (*d1, 3 * fade), o2b = run (*d2, 3 * fade), o3b = run (*d3, 3 * fade), o4b = run (*d4, 3 * fade);
+    auto b = fresh (1.0f, 0.0f);
+    run (*b, 10000);
+    float burst = 0.0f;
+    for (int k = 0; k < 50; ++k) { b->trigger(); const Out o = run (*b, 960); burst = std::max (burst, maxStep (o.l, 0, 960)); }
+    check (sameAs (o1b, 0, o2b, 0, 3 * fade) && ! sameAs (o3b, 0, o4b, 0, 3 * fade) && burst <= own * 1.01f,
+           "LT-06 an event while another waits for its fade is dropped: the output as with one event; one after it acted (in its fade in) acts; 50 events 20 ms apart: no step above the loop's own (at most "
+               + std::to_string (burst) + ")");
+
+    // LT-06: an event in a one-shot's closing fade is not dropped: at the fade's silent end, the splice again, PLAY's start
+    auto e1 = stopped (1.0f, 0.0f);
+    e1->trigger();
+    run (*e1, period - fade / 2);
+    const bool inFade = e1->busy();
+    e1->trigger();
+    const Out oe1 = run (*e1, fade + 10000);
+    const size_t restartAt = fade / 2;      // the closing fade's silent end, from here
+    check (inFade && e1->state() == State::playing && sameAs (oe1, restartAt, op, 0, 10000),
+           "LT-06 an event in a one-shot's closing fade (" + std::to_string (fade / 2) + " samples before its end): at the fade's silent end the splice again, PLAY's start sample for sample (10000 samples); "
+           "so events at the gene's own rate play every gene");
+
+    // LT-09, LOOP's part: what ends a one-shot. PLAY (a stop while it plays; a loop from STOPPED), NEXT, a layer, CAPTURE, CLEAR and PANIC
+    auto after = [&] (auto gesture) { auto lp = stopped (1.0f, 0.0f); lp->trigger(); run (*lp, 1000); gesture (*lp); const Out o = run (*lp, period + 2 * fade + 4000); return std::make_pair (std::move (lp), o); };
+    auto [q1, o1q] = after ([] (Loop& lp) { lp.play(); });
+    auto [q2, o2q] = after ([] (Loop& lp) { lp.next(); });
+    auto [q3, o3q] = after ([] (Loop& lp) { lp.setOverdub (true); lp.capture(); });
+    auto [q4, o4q] = after ([] (Loop& lp) { lp.clear(); });
+    auto [q5, o5q] = after ([] (Loop& lp) { lp.panic(); });
+    q5->play();
+    const Out o5p = run (*q5, period + 2 * fade + 4000);
+    auto q6 = stopped (1.0f, 0.0f);
+    q6->trigger();
+    run (*q6, period + 2 * fade);
+    const bool ended = q6->state() == State::stopped;
+    q6->play();
+    run (*q6, period + 2 * fade + 4000);
+    auto [q7, o7q] = after ([fs] (Loop& lp) { captureWith (lp, 12000, [fs] (size_t i, float& l, float& r) { sineIn (i, l, r, fs, 220.0, 0.5f); }); });
+    check (q1->state() == State::stopped && silentFrom (o1q, 2 * fade), "LT-09 PLAY during a one-shot stops it, after N3's fade (N4's toggle)");
+    check (q2->state() == State::playing && energy (o2q, period + fade, 4000) > 1.0f, "LT-09 NEXT during a one-shot: the next splice (here the same) from its start, looping: NEXT is the player's, it ends the one-shot");
+    check (q3->state() == State::overdubbing && energy (o3q, period + fade, 4000) > 1.0f, "LT-09 a layer started during a one-shot plays on past the gene's end, written where the loop is heard (C7.5)");
+    check (q4->state() == State::empty && silentFrom (o4q, fade), "LT-09 CLEAR during a one-shot empties the loop, after N3's fade");
+    check (q5->state() == State::playing && silentFrom (o5q, 0) && energy (o5p, period + fade, 4000) > 1.0f, "LT-09 PANIC during a one-shot: exact silence, STOPPED; the PLAY after it loops, the one-shot forgotten");
+    check (ended && q6->state() == State::playing, "LT-09 after a one-shot has stopped by itself, PLAY starts the loop again, looping");
+    check (q7->state() == State::playing && energy (o7q, period + fade, 4000) > 1.0f, "LT-09 CAPTURE during a one-shot replaces the loop, which then loops (N2)");
+}
+
 int main()
 {
     std::printf ("LOOP LQ-03: upstream's tests (vcv-tapestry 48517c8, src/tests/test_tapestry.cpp) re-typed against the port, corrections off\n");
@@ -1480,6 +1678,7 @@ int main()
     testLP ("LP-15 OVERDUB: the splice's bounds; from STOPPED", lp15Bounds);
     testLP ("LP-15 OVERDUB: PANIC and the transport", lp15Transport);
     testLP ("LP-15 OVERDUB: accumulation, S3 and real time", lp15Accumulation);
+    testLP ("LT-02 to LT-06, LT-09: the slice trigger (A69)", ltSliceTrigger);
     std::printf ("%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;
 }

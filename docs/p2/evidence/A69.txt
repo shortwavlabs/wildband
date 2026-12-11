@@ -117,9 +117,93 @@ approved PANIC rearming policy." The corrections are committed first, alone; ste
   SettingsCheck 129, DepthCheck 79, EditorCheck 33 (through tools/run_editor_check.sh; run directly, without its
   server, UI-06 reports INCONCLUSIVE, as it says it will), the hosted editor (VST3 and AU, expect=1260x1198) 28, each
   0 failed. Run 1's window checks are superseded by these.
+  Correction (found before step 4's commit, from the binaries' times): the sentence above is wrong for two of the
+  four. wildband_settings_check and wildband_depth_check are built only by name (EXCLUDE_FROM_ALL), and run 2's
+  rebuild did not name them: SettingsCheck's binary dated from 00:14:45 UTC, before section 4's fix, and
+  DepthCheck's from 21:49 UTC the day before, before any of A69. So run 2's SettingsCheck 129 and DepthCheck 79 do
+  not establish the corrections' tree. EditorCheck and the hosted editor check are built by the plain build; theirs
+  stand. Section 13 says what step 4's tree has of them.
 
 9. Storage
 ----------
   The storage guard: the project 3.11 GB allocated of the audio-plugin profile's 10 GB; build/ 1.2 GB, reused.
   Scratch: this session's registered folder in .agent-state/ (1.7 MB: logs, the step-4 drafts), private, removed at
   the session's end. No render, listening pack or binary is kept as evidence; nothing was copied into auditions/.
+
+10. Step 4: LOOP's slice trigger, loop.play_in (MODULATION-DESIGN-REVIEW.md section 7; D9 (b), D11, D14 (B), D15)
+---------------------------------------------------------------------------------------------------------------------
+  On 5add1ff (the corrections above). The port: loop.play_in, PLAY, LOOP's trigger input of one cable, appended after
+  DRIFT's inputs (the 46th input, 83 ports); the planned ID (D15). The PLAY button and its MIDI action are the toggles
+  they were. In the field its socket sits after LOOP's IN.
+  src/Loop.h, trigger(): an event plays the current splice from its start (SCAN's offset in the grains), with N3's fade
+  in; while PLAYING, after N3's fade out. It plays to the end of the current gene, then LOOP stops after N3's fade
+  (D14 (B), the original's Play Gate with a short trigger). The plain loop's gene is the whole splice, counted by the
+  distance played (a stopped dead zone waits; reverse plays it too), less N3's fade, so the closing fade ends at the
+  period's end and nothing of the splice's start sounds again. With SIZE up, a gene is one grain. EMPTY, CAPTURING,
+  OVERDUBBING, or a gesture waiting for its fade: nothing, never queued. One exception, after review: an event in a
+  one-shot's own closing fade plays the splice again at that fade's end, so events at the gene's own rate (a trigger
+  as fast as the splice) play every gene rather than every other.
+  src/Engine.h: the input reads every trigger output of its own control interval (it feeds none of them; the
+  sample-and-hold reads DRIFT's one interval late, as before), once per rising edge through 0.5, at least 20 ms apart
+  (D11), and only at a control interval proper, not again when controls snap at a reset's first block. An event that
+  passes acts on LOOP at once, as PLAY's gestures do.
+  PANIC (PR-2, PR-3): panic() sets the hold; only a PLAY that restarts LOOP, the press loopStarts counts, clears it.
+  So these do not rearm: another event, a cable made or moved, host automation, a host's reset, a restore (LOOP
+  emptied), PLAY on an empty LOOP, a PLAY that stops LOOP, a new capture. The reading is the conservative one; its
+  consequence: after PANIC a new capture plays, yet the trigger stays held until the player stops LOOP and presses
+  PLAY again. A PLAY made before PANIC in its block does not rearm either: PANIC resets the engine, whose next block
+  takes LOOP's action counts as they stand (LP-04), the order A67 established for STRIKE's hold.
+  PR-4: the trigger's starts count in no PLAY, so they never release STRIKE's hold.
+
+11. Step 4's tests, each written and seen failing before its code
+----------------------------------------------------------------
+  LOOP's (tests/LoopTests.cpp, LT-02 to LT-06, LT-09, written and red before trigger(); then green):
+    The closing fade within the gene and the event in that fade, added after review: red with both disabled (LT-04:
+    the last sound at 23998, past the period's 23760; in reverse the same; LT-06: the event in the fade dropped),
+    then green. wildband_loop_tests: 611 checks, 0 failed.
+  The engine's (tests/RoutingTests.cpp, sliceTrigger(); `--slice` alone, and in the full run): LT-01, LT-06, LT-08,
+  PT-01 to PT-04, PT-08.
+    Red before the port: LT-01 (1 of 1; the rest wait for it). Red with the port and no logic: 7 of 10. Green: 10 of 10.
+    PT-04's steps: a PLAY made before PANIC in its block, a cable moved and put back, host automation, a host's reset
+    (LOOP kept), a restore (LOOP emptied), PLAY on the empty LOOP, a new capture and a PLAY that stops LOOP: each
+    leaves it held (three events after each, none past the gate); a PLAY that restarts LOOP rearms it.
+    Mutation: panic()'s hold removed, PT-01 to PT-04 and PT-08 red (6 of 10); restored.
+  Two corrections to the tests themselves, before green:
+    - The rig's first block took LOOP's action counts as its baseline (LP-04, as every reset does), so its first CAPTURE
+      was absorbed and LOOP recorded nothing: LT-08, LT-06 and PT-08 failed for that, not for the trigger. A first
+      block in the rig's constructor; then they passed.
+    - LT-06 asked that the probe hear 1400 of the 1500 edges pushed, but the probe counts events past the 20 ms (it was
+      50: every one the gate let through). The condition asked what the probe does not measure and was removed; the
+      1500 edges are the test's own. Its criteria stand: 45 to 50 events in 1 s, never two within 60 intervals
+      (20 ms), no step in the output beyond the loop's own.
+  LT-05 (EMPTY, CAPTURING, OVERDUBBING: nothing changes) and LT-09 (the editor, MARK, NEXT, CLEAR, OVERDUB, PANIC with
+  events between) are LOOP's tests above. LT-07 (nothing patched, nothing changes) is the suites: see section 13.
+  Not written: a PANIC case for the slice trigger in tools/PanicCheck.cpp (the shells). The hold is the engine's, set
+  in panic() and cleared only by the PLAY action within a block; the shells' order (PANIC taken before the block) is
+  the one PT-05 and PT-06 check there for STRIKE's hold (A67).
+
+12. The 46th input: each window 30 px wider (PG-11; the owner's authorization of simple enlargement)
+----------------------------------------------------------------------------------------------------
+  A socket's reach is the smaller of 15 px and half the field's width over the inputs. With 46 inputs in the old
+  widths it would fall to 13.4 px (default) and 11.7 (smallest). The plug-in's editor is 1290 x 1198 (from 1260), the
+  standalone's default 1290 wide and its smallest 1130 (from 1260 and 1100): 13.76 and 12.02 px, as accepted with
+  DRIFT's (13.7 and 11.9). Nothing else moved: the checks' pinned widths, the field's rectangle, the DEPTH strip's
+  middle (603, from 588) and UI-11a's trigger count (7) follow. No host parameter added (UI-12g: 50).
+
+13. Step 4's suite and checks
+-----------------------------
+  On step 4's tree (5add1ff and this commit's changes), every target built (01:23 UTC):
+  - wildband_routing_tests --slice: 10 checks, 0 failed. wildband_loop_tests: 611 checks, 0 failed.
+  - The state check: 144 checks, 0 failed (UI-11a: 83 ports, each socket on the field and reachable, seven trigger
+    ports; UI-12g: 50 host parameters, none added).
+  - The suite (01:24:06-01:30:31): 16 of 19 passed; its FAIL lines are A63's 17, by text, the same three binaries.
+    LT-07: wildband_loop_tests, wildband_loop_editor_tests and wildband_loop_reference (LQ-01) pass; LI-01's 15 lines
+    are unchanged by text. None re-baselined.
+  - PANIC 298 (01:30-01:35), lifecycle 41 and 52 (01:35-01:39), the plug-in's full mode 86, the tuner 28 (01:39-01:41):
+    each 0 failed.
+  - Not run on this tree: the window checks (SettingsCheck, DepthCheck, EditorCheck, the hosted editor with
+    expect=1290x1198). Their binaries were built from it, the two EXCLUDE_FROM_ALL targets by name (01:41 UTC), and
+    the screen was unlocked, but full screen control was asked for and not answered within its time limit; they are
+    not run without it. So the wider windows (section 12) are checked here only by the state check's UI-11a and
+    UI-12g, and the corrections' SettingsCheck and DepthCheck (section 8's correction) wait for the same run.
+

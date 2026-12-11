@@ -738,7 +738,7 @@ private:
 class WildbandEditor final : public juce::AudioProcessorEditor, private juce::Timer
 {
 public:
-    static constexpr int kWidth = 1260, kHeight = 1198;     // the standalone's default window (LOOP's editor: LE-D1; the mixer, 84 more; UI-12's row, 28; DRIFT's row, 72: A69). 1260 wide
+    static constexpr int kWidth = 1290, kHeight = 1198;     // the standalone's default window (LOOP's editor: LE-D1; the mixer, 84 more; UI-12's row, 28; DRIFT's row, 72: A69). 1260 wide
                                                             // since DRIFT's ten inputs (A68): each input socket's reach, 13.7 px, as accepted with 35 (13.7 at 980)
 
     explicit WildbandEditor (WildbandProcessor& p) : AudioProcessorEditor (p), owner (p)

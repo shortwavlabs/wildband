@@ -732,3 +732,15 @@ The owner: "Approved: seal p2-routing-7 for the next patching audition." No DSP 
 - **A finding:** rewriting an existing expression changed its rounding (RT-01, arm64's fused multiply-add); kept as it was where the values are within 1 ([A69.txt](evidence/A69.txt) §3).
 - **Not done:** cross-format qualification; RT-13 and A47's held-out qualification; auval (nothing installed); no seal, install, merge or release.
 - **Next:** step 4, LOOP's slice trigger.
+
+### Step 4 and the audition (A69)
+
+| Asked | Done |
+|---|---|
+| "After these corrections, proceed with step 4, LOOP's slice-playback trigger, including the previously approved PANIC rearming policy." | `loop.play_in` (PLAY): the splice once to the end of its gene, then STOPPED (D14 (B)); 20 ms (D11); any trigger output (D9 (b)). PANIC holds it until a PLAY that restarts LOOP (PR-2, PR-3); it counts in no PLAY (PR-4). LT-01 to LT-09, PT-01 to PT-04, PT-08, each red before its code ([A69.txt](evidence/A69.txt) §10, §11). The 46th input: each window 30 px wider (§12) |
+| "Prepare a focused combined modulation audition covering DRIFT, sample-and-hold, bipolar CV, multi-source modulation, trigger routing and LOOP's slice trigger." | [MODULATION-AUDITION.md](MODULATION-AUDITION.md): nine rows, each a cable list (A to I), the intended differences and the limitations. Nothing rendered; no candidate sealed: awaiting your authorization |
+| "Preserve the accepted audio DSP and patching behavior." | With nothing patched into PLAY, LOOP and the suites as before (LT-07, §13); the gestures unchanged |
+
+**Not yet run:** the window checks on step 4's tree (SettingsCheck, DepthCheck, EditorCheck, the hosted editor): full screen control was not answered ([A69.txt](evidence/A69.txt) §13). Everything else: the suite as at A63 (17 lines, none re-baselined), PANIC 298, lifecycle 41 and 52, the plug-in's full mode 86, tuner 28, the state check 144, each 0 failed.
+
+**For the owner:** PR-2's rearming gesture is read conservatively. Only a PLAY that restarts LOOP rearms the trigger; a new capture after PANIC plays, but the trigger stays held until PLAY stops LOOP and starts it again (the guide's row H).

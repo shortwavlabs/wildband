@@ -126,6 +126,7 @@ enum Port : int
     kShSignalIn, kShTriggerIn,      // the sample-and-hold's SIGNAL IN (CV) and TRIGGER IN (A67), appended
     kDriftAIn, kDriftASpeedIn, kDriftARangeIn, kDriftAOffsetIn, kDriftAMixIn,      // DRIFT A's IN and its four controls (C3.2, C3.3, A68), appended
     kDriftBIn, kDriftBSpeedIn, kDriftBRangeIn, kDriftBOffsetIn, kDriftBMixIn,      // and B's
+    kLoopPlayIn,      // LOOP's slice trigger, PLAY (C7.1, D15, A69), appended
     kNumPorts
 };
 constexpr int kFirstInput = kResAudioIn, kNumInputs = kNumPorts - kFirstInput;
@@ -217,17 +218,19 @@ inline constexpr PortSpec ports[kNumPorts] = {
     { "drift_b.speed_in", "SPEED", kModDriftB, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeDriftB },
     { "drift_b.range_in", "RANGE", kModDriftB, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeDriftB },
     { "drift_b.offset_in", "OFFSET", kModDriftB, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeDriftB },
-    { "drift_b.mix_in", "MIX", kModDriftB, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeDriftB } };
+    { "drift_b.mix_in", "MIX", kModDriftB, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeDriftB },
+    { "loop.play_in", "PLAY", kModLoop, PortDirection::Input, PortType::Trigger, 1, kNodeLoop } };
 
 /** The layout every index above relies on: outputs before inputs; audio outputs, then control outputs, then trigger
-    outputs; the resonator's and ROOM's control inputs together from PITCH to REVERB, then the sample-and-hold's two inputs, DRIFT's ten last.
+    outputs; the resonator's and ROOM's control inputs together from PITCH to REVERB, then the sample-and-hold's two inputs, DRIFT's ten,
+    and LOOP's PLAY last.
     Every port is of its section's type; an input takes four cables, a trigger input one (D12) */
 constexpr PortType laidOutType (int i) noexcept
 {
     if (i < kFirstCvOut) return PortType::Audio;
     if (i < kFirstTrigOut) return PortType::CV;
     if (i < kFirstInput) return PortType::Trigger;
-    if (i == kShTriggerIn) return PortType::Trigger;
+    if (i == kShTriggerIn || i == kLoopPlayIn) return PortType::Trigger;
     if (i >= kDriftAIn) return PortType::CV;
     return (i >= kResPitchIn && i < kCvInputsEnd) || i == kShSignalIn ? PortType::CV : PortType::Audio;
 }

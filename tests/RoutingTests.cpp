@@ -4062,6 +4062,228 @@ static void drifts()
     }
 }
 
+// LT-01, LT-06 to LT-08, PT-01 to PT-04 and PT-08 (MODULATION-DESIGN-REVIEW.md, sections 7.3 and 7.4; D9 (b), D11,
+// D14 (B), D15, PR-2 to PR-4; A69): LOOP's slice trigger in the engine. LOOP's own part (LT-02 to LT-06, LT-09) is
+// LoopTests.cpp's; LT-07 is the suites' (LI-01 and the loop suites as before). PR-2's rearming gesture is a PLAY that
+// restarts LOOP (the one PR-4 counts): a PLAY on an empty LOOP, or one that stops it, does not rearm. The input reads
+// every trigger output of its own interval (it feeds none of them). The probe counts the events that pass its gate (the
+// hold and the 20 ms), whatever LOOP then does with them. By the port's ID, so this compiles, and fails, before it exists
+static void sliceTrigger()
+{
+    std::printf ("LT and PT: LOOP's slice trigger, loop.play_in (D14 (B), PR-2 to PR-4; A69)\n");
+    const int pi = findPort ("loop.play_in");
+    const bool declared = pi >= kFirstInput && ports[pi].direction == PortDirection::Input && ports[pi].type == PortType::Trigger && ports[pi].maxConnections == 1
+                          && ports[pi].module == ports[kLoopAudioIn].module;
+    check (declared, "LT-01 loop.play_in is LOOP's trigger input, of one cable (C7.1, D15)");
+    if (! declared) return;
+    bool each = true;
+    for (const int o : { kRadioHitsTrigOut, kRoomHitsTrigOut, kShTrigOut, kDriftATrigOut, kDriftBTrigOut })
+    {
+        Graph h;
+        each = each && h.connect (o, pi) == ConnectError::None && loadPatch (savePatch (h, true)) == h && RoutingPlan::fromGraph (h).valid();
+    }
+    Graph x;
+    const bool refused = x.connect (kRadioActivityOut, pi) == ConnectError::TypeMismatch && x.connect (kDriftAOut, pi) == ConnectError::TypeMismatch
+                         && x.connect (kShHoldOut, pi) == ConnectError::TypeMismatch && x.connect (kRadioAudioOut, pi) == ConnectError::TypeMismatch
+                         && x.connect (kLoopAudioOut, pi) == ConnectError::TypeMismatch;
+    const bool one = x.connect (kDriftATrigOut, pi) == ConnectError::None && x.connect (kRoomHitsTrigOut, pi) == ConnectError::FanIn;
+    check (each && refused && one, "LT-01 every trigger output connects to it (RADIO's and MIC's HITS, the sample-and-hold's TRIG, DRIFT's A> and B>: D9 (b)), saved and loaded by ID, "
+                                   "its plan valid; a CV or audio output refused; one cable");
+
+    // A LOOP of LOCAL's 440 Hz, heard at MASTER IN, played as the plain loop (SIZE 0: the gene is the splice, N1)
+    struct Rig
+    {
+        Engine e;
+        Controls c;
+        float zero[16] = {}, in[16], l[16], r[16];
+        long at = 0;
+        bool silent = true;
+        explicit Rig (Graph g)
+        {
+            g.connect (kLocalAudioOut, kLoopAudioIn);
+            g.connect (kLoopAudioOut, kMasterAudioIn);
+            e.prepare (48000.0);
+            for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+            c.lp[kLoopSize] = 0.0f;
+            c.lp[kLoopSpeed] = 0.75f;      // M1: forward at 1, so the splice's 1 s is the gene's
+            PatchState s;
+            s.graph = g;
+            apply (s, c);
+            step();      // the first block takes LOOP's action counts as they stand (LP-04): a press counts from here on
+        }
+        void step (const float* radio = nullptr)
+        {
+            for (int i = 0; i < 16; ++i, ++at) in[i] = 0.25f * std::sin (2.0f * 3.14159265f * 440.0f * (float) (at % 48000) / 48000.0f);
+            e.process (radio != nullptr ? radio : zero, radio != nullptr ? radio : zero, in, l, r, 16, c);
+            for (int i = 0; i < 16; ++i) silent = silent && l[i] == 0.0f && r[i] == 0.0f;
+        }
+        void run (float seconds) { for (int k = 0; k < (int) (seconds * 3000.0f); ++k) step(); }
+        void capture (float seconds) { ++c.la[kLoopCapture]; run (seconds); ++c.la[kLoopCapture]; run (0.05f); }      // then it plays (N2)
+        void play() { ++c.la[kLoopPlay]; step(); }
+        void push (int edges) { for (int k = 0; k < edges; ++k) { e.slicePush = 1.0f; run (0.03f); e.slicePush = 0.0f; run (0.03f); } }      // 60 ms apart
+        bool until (int port) { const int n = e.trigCount (port); for (int k = 0; k < 30000 && e.trigCount (port) == n; ++k) step(); return e.trigCount (port) != n; }      // at most 10 s
+        loop::State state() const { return e.looper().state(); }
+        int starts() const { return e.loopStarts.load(); }
+    };
+    using loop::State;
+
+    // ---- LT-08: from each source D9 (b) allows, an event plays the splice once from its start and LOOP stops (D14 (B)); no
+    // PLAY is counted (PR-4)
+    {
+        auto oneShot = [] (Rig& r, auto fire)      // LOOP playing; one event; still sounding 0.5 s on; STOPPED 1.2 s on
+        {
+            r.capture (1.0f);
+            r.run (0.3f);
+            const int taken = r.e.slicePassed, starts = r.starts();
+            const bool playing = r.state() == State::playing;
+            fire();
+            const bool took = r.e.slicePassed == taken + 1;
+            r.run (0.5f);
+            const bool sounding = r.state() == State::playing;
+            r.run (0.7f);
+            return playing && took && sounding && r.state() == State::stopped && r.starts() == starts;
+        };
+        Graph m;
+        m.connect (kRoomHitsTrigOut, pi);
+        Rig mic (m);
+        const bool fromMic = oneShot (mic, [&] { mic.c.room.activity = 0.5f; mic.run (0.02f); mic.c.room.activity = 0.0f; });
+        Graph rh;
+        rh.connect (kRadioHitsTrigOut, pi);
+        Rig radio (rh);
+        float burst[16];
+        const bool fromRadio = oneShot (radio, [&] { for (int k = 0; k < 240; ++k) { for (int i = 0; i < 16; ++i) burst[i] = 0.5f * std::sin (0.3f * (float) (16 * k + i)); radio.step (burst); if (radio.e.trigCount (kRadioHitsTrigOut) > 0) break; } });
+        Graph d;
+        d.connect (kDriftATrigOut, pi);
+        Rig drift (d);
+        drift.c.dp[kDriftASpeed] = 0.0f;      // no event until asked
+        const bool fromDrift = oneShot (drift, [&] { drift.c.dp[kDriftASpeed] = 1.0f; drift.until (kDriftATrigOut); drift.c.dp[kDriftASpeed] = 0.0f; });
+        check (fromMic && fromRadio && fromDrift, "LT-08 MIC's HITS, RADIO's HITS and DRIFT A's events each play the splice once from its start: one event taken, LOOP still sounding 0.5 s on, "
+                                                  "STOPPED at 1.2 s (the splice, 1 s, and N3's fade); no PLAY counted (PR-4)");
+    }
+
+    // ---- LT-06 in the engine: edges every 0.67 ms into the input for 1 s: at most one taken every 20 ms (D11), and no step
+    // in the output beyond the loop's own
+    {
+        Graph m;
+        m.connect (kRoomHitsTrigOut, pi);
+        Rig b (m), q (m);
+        b.capture (1.0f); q.capture (1.0f);
+        float own = 0.0f, burst = 0.0f, lastL = 0.0f, lastQ = 0.0f;
+        int taken = b.e.slicePassed, gap = 1000, since = 1000;
+        for (int k = 0; k < 3000; ++k)
+        {
+            b.e.slicePush = k % 2 == 0 ? 1.0f : 0.0f;
+            b.step(); q.step();
+            ++since;
+            if (b.e.slicePassed != taken) { taken = b.e.slicePassed; gap = std::min (gap, since); since = 0; }
+            for (int i = 0; i < 16; ++i) { burst = std::max (burst, std::abs (b.l[i] - lastL)); lastL = b.l[i]; own = std::max (own, std::abs (q.l[i] - lastQ)); lastQ = q.l[i]; }
+        }
+        check (b.e.slicePassed >= 45 && b.e.slicePassed <= 50 && gap >= 60 && burst <= own * 1.01f,
+               "LT-06 1500 rising edges in 1 s: " + std::to_string (b.e.slicePassed) + " taken, never two within 20 ms (" + std::to_string (gap) + " intervals at least, 60 are 20 ms); "
+               "the output's largest step " + decimals (burst, 4) + ", the loop's own " + decimals (own, 4));
+    }
+
+    // ---- PT-01 to PT-03 (PR-2): after PANIC, DRIFT A's events (DRIFT runs through PANIC) leave LOOP STOPPED and silent for
+    // 10 s; the user's PLAY restarts it and rearms; what arrived while held never acts
+    {
+        Graph d;
+        d.connect (kDriftATrigOut, pi);
+        Rig p (d);
+        p.c.dp[kDriftASpeed] = 1.0f;
+        p.capture (1.0f);
+        p.e.panic();
+        const int events = p.e.trigCount (kDriftATrigOut), heard = p.e.sliceHeard, taken = p.e.slicePassed;
+        p.silent = true;
+        p.run (10.0f);
+        check (p.e.trigCount (kDriftATrigOut) - events >= 20 && p.e.sliceHeard - heard >= 20 && p.e.slicePassed == taken && p.state() == State::stopped && p.silent,
+               "PT-01 after PANIC, " + std::to_string (p.e.trigCount (kDriftATrigOut) - events) + " events of DRIFT A over 10 s reach loop.play_in: none taken, LOOP STOPPED, every sample 0.0");
+        const int starts = p.starts();
+        p.c.dp[kDriftASpeed] = 0.0f;
+        p.run (0.5f);
+        p.play();
+        const bool restarted = p.state() == State::playing && p.starts() == starts + 1;
+        p.run (2.5f);
+        const bool queued = p.e.slicePassed != taken || p.state() != State::playing;      // a one-shot would have stopped it within 1.2 s
+        p.c.dp[kDriftASpeed] = 1.0f;
+        p.until (kDriftATrigOut);
+        check (restarted && p.e.slicePassed == taken + 1, "PT-02 the user's PLAY restarts LOOP (IR8, counted) and rearms it: DRIFT A's next event is taken");
+        check (! queued, "PT-03 none of the events while held acted after the rearming PLAY: 2.5 s, nothing taken, LOOP looping");
+    }
+
+    // ---- PT-03, a level held high through the rearming PLAY is not an event; PT-04 (PR-3): nothing else rearms
+    {
+        Graph m;
+        m.connect (kRoomHitsTrigOut, pi);
+        Rig h (m);
+        h.capture (1.0f);
+        h.e.panic();
+        h.e.slicePush = 1.0f;
+        h.run (0.1f);
+        h.play();
+        h.run (0.5f);
+        const bool level = h.e.slicePassed == 0 && h.state() == State::playing;
+        h.e.slicePush = 0.0f;
+        h.run (0.03f);
+        h.e.slicePush = 1.0f;
+        h.run (0.03f);
+        check (level && h.e.slicePassed == 1, "PT-03 a level held high while held, and through the rearming PLAY, passes nothing; its next rise passes");
+
+        Rig k (m);
+        k.capture (1.0f);
+        const int before = k.starts();
+        ++k.c.la[kLoopPlay];      // a PLAY made before PANIC, in its block: PANIC outranks it (the next block takes it as the baseline)
+        k.e.panic();
+        auto held = [&] (const char* what, auto act) { act(); k.push (3); const bool ok = k.e.slicePassed == 0; if (! ok) std::printf ("  (passed after %s)\n", what); return ok; };
+        bool still = held ("a PLAY made before PANIC", [&] { k.step(); }) && k.starts() == before && k.state() == State::stopped;
+        still = held ("a cable moved", [&] { Graph g2; g2.connect (kDriftBTrigOut, pi); g2.connect (kRoomLevelOut, kSpaceCutoffIn, 0.5f); g2.connect (kLocalAudioOut, kLoopAudioIn); g2.connect (kLoopAudioOut, kMasterAudioIn);
+                                             PatchState s; s.graph = g2; apply (s, k.c); k.run (0.1f); }) && still;
+        still = held ("a cable put back", [&] { Graph g3 = m; g3.connect (kLocalAudioOut, kLoopAudioIn); g3.connect (kLoopAudioOut, kMasterAudioIn); PatchState s; s.graph = g3; apply (s, k.c); k.run (0.1f); }) && still;
+        still = held ("host automation", [&] { k.c.lp[kLoopSpeed] = 0.7f; k.c.p[kCouple] = 0.3f; k.c.dp[kDriftAMix] = 0.5f; k.run (0.1f); }) && still;
+        still = held ("a host's reset", [&] { k.e.prepare (48000.0); k.run (0.1f); }) && still;
+        const bool kept = k.e.looper().capturedFrames() > 0;
+        still = held ("a restore", [&] { k.e.clearLoop(); k.e.clearHold(); k.run (0.1f); }) && still;
+        still = held ("PLAY on an empty LOOP", [&] { k.play(); k.run (0.1f); }) && still;
+        still = held ("a new capture (it plays, N2)", [&] { k.capture (1.0f); }) && still;
+        const bool capturedPlays = k.state() == State::playing;
+        still = held ("PLAY that stops LOOP", [&] { k.play(); k.run (0.1f); }) && still;
+        const int starts = k.starts();
+        k.play();
+        k.run (0.1f);
+        k.push (1);
+        check (still && kept && capturedPlays && k.starts() == starts + 1 && k.e.slicePassed == 1,
+               "PT-04 after PANIC, each of these leaves the trigger held (three events after each, none passed): a PLAY made before PANIC in its block, a cable moved and put back, host automation, a host's reset (LOOP kept), "
+               "a restore (LOOP emptied), PLAY on the empty LOOP, a new capture that plays, PLAY that stops it; then PLAY that restarts LOOP rearms it");
+    }
+
+    // ---- PT-08: PANIC during a capture or a layer keeps what was written (IR8); no event acts until PLAY
+    {
+        Graph m;
+        m.connect (kRoomHitsTrigOut, pi);
+        Rig c (m);
+        ++c.c.la[kLoopCapture];
+        c.run (0.5f);
+        c.e.panic();
+        const size_t frames = c.e.looper().capturedFrames();
+        c.silent = true;
+        c.push (3);
+        const bool capture = frames > 0 && c.e.looper().capturedFrames() == frames && c.state() == State::stopped && c.e.slicePassed == 0 && c.silent;
+        Rig o (m);
+        o.capture (1.0f);
+        o.c.loopOverdub = 1;
+        ++o.c.la[kLoopCapture];
+        o.run (0.3f);
+        const bool layering = o.state() == State::overdubbing;
+        o.e.panic();
+        o.silent = true;
+        o.push (3);
+        const bool layer = layering && o.state() == State::stopped && o.e.slicePassed == 0 && o.silent;
+        c.play(); o.play();
+        c.push (1); o.push (1);
+        check (capture && layer && c.e.slicePassed == 1 && o.e.slicePassed == 1,
+               "PT-08 PANIC during a capture (" + std::to_string (frames) + " frames kept) and during a layer: STOPPED, silent, three events taken by neither; after PLAY, the next is taken");
+    }
+}
+
 // PT-06, the sample-and-hold's form (PR-4, D21, A67; DRIFT's form comes with DRIFT): STRIKE fed by the S&H. PANIC holds
 // STRIKE's plucks: the S&H's value, kept through PANIC, rises again into STRIKE as its input recovers, and new samples
 // rise into it, and neither plucks. Not queued: the user's restart of a source (here, Controls::strikeHeld, which the
@@ -6208,7 +6430,8 @@ int main (int argc, char** argv)
     if (argc > 2 && std::string (argv[1]) == "--rt0110-probe") return rt0110Probe (argv[2], argc > 3 ? std::atoi (argv[3]) : (int) kMoves);      // A57: rt01-10's probes (section 16.10)
     const bool print = argc > 1 && std::string (argv[1]) == "--print-digests";
     if (argc > 1 && std::string (argv[1]) == "--cost") { cost(); return 0; }
-    if (argc > 1 && std::string (argv[1]) == "--drift") { sampleAndHold(); drifts(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A68: TG-02 and DQ-08 to DQ-12 alone
+    if (argc > 1 && std::string (argv[1]) == "--drift") { sampleAndHold(); drifts(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
+    if (argc > 1 && std::string (argv[1]) == "--slice") { sliceTrigger(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A69: LOOP's slice trigger alone      // A68: TG-02 and DQ-08 to DQ-12 alone
     if (argc > 2 && std::string (argv[1]) == "--rd12")      // A57, RD12's census at one limit (a number, or "none"); "renders", "feedback" or "all"
         return rd12Report (std::string (argv[2]) == "none" ? std::numeric_limits<float>::infinity() : std::stof (argv[2]), argc > 3 ? argv[3] : "all");
     if (argc > 1 && std::string (argv[1]) == "--clamps") { clampReport (argc > 2 ? argv[2] : ""); return 0; }      // A56's matrix: RD12's clamp in LI-01's renders (report only; with a folder, 48 kHz's pairs that differ)
@@ -6334,6 +6557,7 @@ int main (int argc, char** argv)
     triggerInput();
     sampleAndHold();
     drifts();
+    sliceTrigger();
     strikeHeldByPanic();
     adoption();
     portsCarry();

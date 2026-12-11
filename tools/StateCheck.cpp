@@ -1526,8 +1526,8 @@ int main()
             const auto image = f.createComponentSnapshot (f.getLocalBounds(), true, 1.0f);
             auto panel = [&image] (juce::Point<float> c) { return image.getPixelAt (juce::roundToInt (c.x + 10.0f), juce::roundToInt (c.y + 10.0f)).getARGB() == ui::kPanel.getARGB(); };
             const bool shapes = ! panel (f.socket (kResAudioIn)) && ! panel (f.socket (kMixerIn1)) && panel (f.socket (kResPitchIn)) && panel (f.socket (kSpaceCutoffIn));
-            check (reachable && triggers == 6 && shapes, "UI-11a every port of the registry has its socket on the field, reachable by the mouse (" + juce::String (kNumPorts)
-                                                     + "); audio sockets drawn square, control round; the six trigger ports among them (A67, A68: DRIFT's two)");
+            check (reachable && triggers == 7 && shapes, "UI-11a every port of the registry has its socket on the field, reachable by the mouse (" + juce::String (kNumPorts)
+                                                     + "); audio sockets drawn square, control round; the seven trigger ports among them (A67, A68: DRIFT's two, A69: LOOP's PLAY)");
             // (b) between the rows, with no cable, the field is bare: no normal (dashed, dotted or crossed), no IN THE VOICE line
             int marks = 0;
             const int rows = image.getHeight() - 64 - 68;

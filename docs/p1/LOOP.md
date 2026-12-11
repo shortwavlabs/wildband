@@ -595,7 +595,7 @@ The window check's three LI-12 lines were written after the panel's code and wer
 
 Nothing else of this list is introduced.
 
-## 12. The slice trigger (2026-12-10; registered, not built)
+## 12. The slice trigger (2026-12-10; built in A69, 2026-12-11)
 
 **The owner:** "Preserve the slice-playback trigger functionality from the original Tapestry VCV Rack module." A dedicated trigger input for playing or retriggering a slice; the original audited before porting; triggers from RADIO's and MIC's HITS, DRIFT and other compatible trigger sources; "Preserve existing playback, splice editing, overwrite and overdub behavior." "Implement this alongside P2 trigger routing, not as a separate development cycle now."
 
@@ -625,3 +625,11 @@ Nothing else of this list is introduced.
 | LT-07 | Nothing patched: LOOP's reference and suites unchanged |
 | LT-08 | RADIO's HITS, MIC's HITS and DRIFT each retrigger it |
 | LT-09 | The splice editor, MARK, NEXT, CLEAR, OVERDUB and PANIC as their existing tests say, with events between them |
+
+**As built (A69;** [evidence](../p2/evidence/A69.txt) §10**):** D14 (B), the original's with a short trigger.
+- **An event** plays the current splice from its start (plus SCAN's offset in the grains), with N3's fade in. While PLAYING, it comes after N3's fade out.
+- **It plays to the end of the current gene, then LOOP stops.** In the plain loop (N1) the gene is the whole splice, counted by the distance played, so a stopped dead zone waits and reverse plays it too. N3's closing fade ends at the period's end, so nothing of the splice's start is heard again. With SIZE up, the gene is one grain.
+- **Never queued:** EMPTY, CAPTURING, OVERDUBBING, or a gesture waiting for its fade, and the event does nothing. One exception: an event in a one-shot's own closing fade plays the splice again at that fade's end, so events at the gene's own rate play every gene.
+- **Events at least 20 ms apart** (D11), from any trigger output (D9 (b)).
+- **PANIC holds it** until the user's PLAY restarts LOOP (PR-2, PR-3). It counts in no PLAY, so it never releases STRIKE's hold (PR-4).
+- **Nothing patched:** LOOP plays as before. LT-07 is checked by the loop suites and LI-01, both unchanged.
