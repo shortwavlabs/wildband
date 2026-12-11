@@ -8114,7 +8114,9 @@ static void coverage()
         refused += x->refused;
         return x->h;
     };
-    // MD-49: each input moves what is heard, against the same patch without it; a cable at depth 0 moves nothing. Three
+    // MD-49: each input changes the digest (the master's every sample and every output port's value at each block's end),
+    // against the same patch without it; a cable at depth 0 changes nothing. A changed digest is not an audible change
+    // established control by control (the owner's review, A73). Three
     // act only with what they act on, in both: COUPLE scales cables (one, DRIFT C into CUTOFF); DRIFT's MIX blends its
     // IN (RADIO's LEVEL in it), as the original's; STATIC is the receiver's static, heard while it fetches (the gap)
     {
@@ -8143,7 +8145,7 @@ static void coverage()
         }
         check (controls == 51 && signalCount == 3 && moved == controls && zeroMoved == 0 && refused == 0,
                "MD-49 every CV input that moves a control (" + std::to_string (controls) + " of the registry's CV inputs; the other "
-               + std::to_string (signalCount) + " carry a signal) moves what is heard, cabled alone at +0.3 (-0.3 into COUPLE and the master's LEVEL), COUPLE 1: "
+               + std::to_string (signalCount) + " carry a signal) changes the digest of the master's samples and every output port's value, cabled alone at +0.3 (-0.3 into COUPLE and the master's LEVEL), COUPLE 1: "
                + std::to_string (moved) + " moved" + (still.empty() ? "" : "; not:" + still) + "; at depth 0, " + std::to_string (zeroMoved)
                + " moved" + (zero.empty() ? "" : ":" + zero) + "; " + std::to_string (refused) + " cables refused");
     }
@@ -8236,7 +8238,8 @@ static void coverage()
         for (int i = 0; i < kNumLoopParams; ++i) compare ("loop", i, x->e->loopTargets()[i], c.lp[(size_t) i]);
         if (x->e->koruptPrograms()[0] == c.kc[kKoruptOscProgram] && x->e->koruptPrograms()[1] == c.kc[kKoruptSubProgram]) ++same; else off += " programs";
         check (same == 27, "MD-52 every cable unplugged after 3 s: 0.5 s later, each exposed target its knob again, bit for bit (the sixteen of step 5, KORUPT's five and its programs, LOOP's five): "
-                           + std::to_string (same) + " of 27" + (off.empty() ? "" : "; off:" + off));
+                           + std::to_string (same) + " of 27" + (off.empty() ? "" : "; off:" + off)
+                           + ". Not exhaustive: the 23 other control inputs' targets (the resonator's six, ROOM's nine, DRIFT A's and B's eight) are not exposed to it (A73)");
     }
 }
 

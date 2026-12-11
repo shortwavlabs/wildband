@@ -36,6 +36,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <random>
 #include <tuple>
 #include <vector>
@@ -950,6 +951,13 @@ wildband::Graph graphOf (const juce::String& format, juce::AudioPluginInstance& 
     const std::string t = x != nullptr ? x->getStringAttribute ("explicitPatch").toStdString() : std::string();
     return wildband::playedOf (wildband::restorePatch (&t, wildband::Legacy {}, false)).graph;
 }
+/** A72 (A73): the first control input on the field's first input line other than `u` */
+int U2Of (int u, int per)
+{
+    using namespace wildband;
+    for (int i = 0; i < per && i < kNumInputs; ++i) { const int in = ui::PatchBay::kRow[kFirstInput + i]; if (ports[in].type == PortType::CV && in != u) return in; }
+    return -1;
+}
 void editorGestures (juce::AudioPluginFormatManager& fm, const juce::String& format, const juce::String& id)
 {
     using namespace wildband;
@@ -1077,6 +1085,47 @@ void editorGestures (juce::AudioPluginFormatManager& fm, const juce::String& for
         pump (0.6);
         check (made && graphOf (format, *p) == moved, format + " hosted editor: the state saved and restored: LEVEL > STRIKE at -100 %, LEVEL > SHAPE at +100 %");
         ok = reset() && ok;
+
+        // A72's wrapped lines (the owner's review, A73): cables between the outputs and both input lines, made from each end;
+        // one carried by its plug from the second line to the first; the last input of the first line and the first of the
+        // second pressed and released 1 px inside their reach, toward the other line; then the state saved and restored
+        if (ui::PatchBay::linesOf (false) < 2) check (false, format + " hosted editor: INCONCLUSIVE, the inputs are on one line");
+        else
+        {
+            const int per = ui::PatchBay::perLineOf (false);
+            auto inputAt = [] (int index) { return ui::PatchBay::kRow[kFirstInput + index]; };
+            int U = -1, L = -1;
+            for (int i = 0; i + per < kNumInputs && U < 0; ++i)
+                if (ports[inputAt (i)].type == PortType::CV && ports[inputAt (i + per)].type == PortType::CV) { U = inputAt (i); L = inputAt (i + per); }
+            const int last1 = inputAt (per - 1), first2 = inputAt (per);
+            auto outputFor = [] (int in) { const Graph e; for (int i = 0; i < kFirstInput; ++i) if (e.check (ui::PatchBay::kRow[i], in) == ConnectError::None) return ui::PatchBay::kRow[i]; return -1; };
+            auto reachOf = [&] (int port, float dy) { float r = 0; while (r < 40.0f && geometry.socketAt (geometry.socket (port) + juce::Point<float> (0, dy * (r + 0.05f))) == port) r += 0.05f; return r; };
+            auto near = [&] (int port, float dy) { return inWindow (geometry.socket (port) + juce::Point<float> (0, dy * (reachOf (port, dy) - 1.0f)) + field.getPosition()); };
+            const int o1 = outputFor (last1), o2 = outputFor (first2);
+            if (U < 0 || U2Of (U, per) < 0 || o1 < 0 || o2 < 0 || g0.cablesInto (last1) > 0 || g0.cablesInto (first2) > 0 || g0.cablesInto (U2Of (U, per)) > 0)
+                check (false, format + " hosted editor: INCONCLUSIVE, the wrapped lines' inputs are not free in the instance's patch");
+            else {
+            stroke (at (kDriftAOut), at (L));
+            stroke (at (U), at (kDriftBOut));
+            const Graph a = graphOf (format, *p);
+            stroke (plugAt (kDriftAOut, L, L), at (U2Of (U, per)));
+            const Graph b = graphOf (format, *p);
+            stroke (near (last1, 1.0f), at (o1));      // pressed toward the second line
+            stroke (at (o2), near (first2, -1.0f));      // released toward the first
+            const Graph made = graphOf (format, *p);
+            const bool cross = a.contains (kDriftAOut, L) && a.contains (kDriftBOut, U) && b.contains (kDriftAOut, U2Of (U, per)) && ! b.contains (kDriftAOut, L)
+                               && made.contains (o1, last1) && made.contains (o2, first2);
+            check (cross, format + " hosted editor, the wrapped lines: DRIFT A onto " + ports[L].id + " (line 2) and " + ports[U].id
+                          + " (line 1) onto DRIFT B, made; the first carried by its plug at line 2 onto " + ports[U2Of (U, per)].id + " (line 1); "
+                          + ports[last1].id + " (the end of line 1) pressed and " + ports[first2].id + " (the start of line 2) released, 1 px inside their reach toward the other line: each cable made");
+            const juce::MemoryBlock wrapped = saved (*p);
+            ok = reset() && ok;
+            p->setStateInformation (wrapped.getData(), (int) wrapped.getSize());
+            pump (0.6);
+            check (cross && graphOf (format, *p) == made, format + " hosted editor, the wrapped lines: the state saved and restored, every cable between the lines as made");
+            ok = reset() && ok;
+            }
+        }
 
         // A66, the controlled reproduction of A65's interference: one mouse-moved event posted inside a drag (recorded, not
         // judged: it is about the harness's precondition, not the product). A real hand cannot send one while it holds the button.
@@ -1756,7 +1805,7 @@ void rollbackHosted (juce::AudioPluginFormatManager& fm, const juce::String& for
             check (false, rt + " " + k.name + ": this build keeps no patch; it plays its own instrument whatever the state says (reported to the owner)");
             continue;
         }
-        auto play = [] (juce::AudioPluginInstance& p, bool& finite) {      // 3 s at 48 kHz: the peak of what is finite
+        auto play = [] (juce::AudioPluginInstance& p, bool& finite, std::vector<float>* keep = nullptr) {      // 3 s at 48 kHz: the peak of what is finite
             p.prepareToPlay (48000.0, 512);
             juce::AudioBuffer<float> buffer (2, 512);
             juce::MidiBuffer midi;
@@ -1768,7 +1817,7 @@ void rollbackHosted (juce::AudioPluginFormatManager& fm, const juce::String& for
                 midi.clear();
                 p.processBlock (buffer, midi);
                 for (int c = 0; c < 2; ++c)
-                    for (int i = 0; i < 512; ++i) { const float v = buffer.getSample (c, i); finite = finite && std::isfinite (v); if (std::isfinite (v)) peak = std::max (peak, std::abs (v)); }
+                    for (int i = 0; i < 512; ++i) { const float v = buffer.getSample (c, i); finite = finite && std::isfinite (v); if (std::isfinite (v)) peak = std::max (peak, std::abs (v)); if (keep != nullptr) keep->push_back (v); }
             }
             p.releaseResources();
             return peak;
@@ -1792,6 +1841,29 @@ void rollbackHosted (juce::AudioPluginFormatManager& fm, const juce::String& for
                                                + juce::String (peak, 6) + "; it read patch=\"" + ox->getStringAttribute ("patch") + "\")");
         else
             check (finite && peak > 1.0e-3f && peak <= Engine::kCeiling, rt + " " + k.name + " (its older form) in the older build: it plays it, 3 s at 48 kHz: sound, every sample finite, peak " + juce::String (peak, 4));
+        // A73 (the owner: "inferred expected behaviour is not verified behaviour"): where the older build keeps the explicit patch
+        // exactly, does it play it as this build does? Two fresh instances, the same state, 3 s at 48 kHz, the test input in the
+        // radio's place, every sample compared. An addition beside RT-41's line above, which stays as it is
+        if (k.h.isExplicit && k.h.state.graph.size() <= 64 && ox->getStringAttribute ("explicitPatch") == nx->getStringAttribute ("explicitPatch"))
+        {
+            setenv ("WILDBAND_TEST_INPUT", "1", 1);
+            auto fresh = load (fm, format, newer, 48000.0, 512), freshOlder = load (fm, format, older, 48000.0, 512);
+            if (! given) unsetenv ("WILDBAND_TEST_INPUT");
+            if (fresh == nullptr || freshOlder == nullptr) check (false, rt + " " + k.name + ": two fresh instances load");
+            else
+            {
+                const auto forNewer = format == "VST3" ? s1 : withState (format, n0, *nx);
+                fresh->setStateInformation (forNewer.getData(), (int) forNewer.getSize());
+                freshOlder->setStateInformation (toOlder.getData(), (int) toOlder.getSize());
+                std::vector<float> here, there;
+                bool f1 = true, f2 = true;
+                const float p1 = play (*fresh, f1, &here), p2 = play (*freshOlder, f2, &there);
+                size_t differ = here.size() == there.size() ? 0 : std::max (here.size(), there.size());
+                if (differ == 0) for (size_t i = 0; i < here.size(); ++i) differ += std::memcmp (&here[i], &there[i], sizeof (float)) != 0;
+                check (f1 && f2 && differ == 0, rt + " " + k.name + " (A73): the older build keeps the explicit patch exactly, and plays it as this build does: "
+                                                + juce::String ((int64_t) differ) + " of " + juce::String ((int64_t) here.size()) + " samples differ (peaks " + juce::String (p1, 6) + " here, " + juce::String (p2, 6) + " there)");
+            }
+        }
         // the record: what the older build kept on re-saving, and what this build restores from that
         const auto back = format == "VST3" ? s2 : withState (format, n0, *ox);
         n->setStateInformation (back.getData(), (int) back.getSize());

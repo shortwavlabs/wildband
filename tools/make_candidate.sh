@@ -15,7 +15,7 @@ cmake --build build --clean-first > /dev/null      # everything anew: make compa
 cmake --build build --target WILDBAND WILDBAND_Plugin_AU WILDBAND_Plugin_VST3 wildband_room wildband_plugin_check wildband_receive_check wildband_state_check \
     wildband_tuner_check wildband_settings_check wildband_depth_check wildband_panic_check wildband_editor_check wildband_tests wildband_rings_tests \
     wildband_room_section_tests wildband_korupt_tests wildband_korupt_integration_tests wildband_loop_tests wildband_loop_integration_tests \
-    wildband_routing_tests wildband_drift_tests wildband_patch_edit_tests > /dev/null      # every program the folder carries, by name: three are not in all (A70)
+    wildband_routing_tests wildband_drift_tests wildband_patch_edit_tests > /dev/null      # every program the folder carries, by name: two are not in all, the settings and depth checks (A70; corrected A73)
 R=Release
 for b in build/WILDBAND_artefacts/$R/WILDBAND.app build/WILDBAND_Plugin_artefacts/$R/AU/WILDBAND.component build/WILDBAND_Plugin_artefacts/$R/VST3/WILDBAND.vst3; do
     [ "$(sed -n 's/^commit //p' "$b/Contents/Resources/BUILD.txt")" = "$COMMIT" ] && grep -aqF "$COMMIT" "$b/Contents/MacOS/WILDBAND" || { echo "$b is not from $COMMIT"; exit 1; }
@@ -42,6 +42,7 @@ cp docs/p1/LOGIC-OWNER-CHECKLIST.md docs/p1/PANIC-HOST-TEST.md docs/p1/PLUGIN-UI
 [ -f docs/p2/evidence/RT-16-GAIN.md ] && mkdir -p "$DEST/evidence" && cp docs/p2/evidence/RT-16-GAIN.md "$DEST/evidence/"      # the gain report both link to
 [ -f docs/p2/evidence/RT-16-TRIM.md ] && cp docs/p2/evidence/RT-16-TRIM.md "$DEST/evidence/"      # KORUPT's trim and the DC blockers, measured (ROUTING.md, A31)
 [ -f docs/p2/MODULATION-AUDITION.md ] && cp docs/p2/MODULATION-AUDITION.md docs/p2/DRIFT-AUDIT.md "$DEST/" && cp docs/p2/evidence/A69.txt docs/p2/evidence/A70.txt "$DEST/evidence/"      # P2 modulation's candidate (A70)
+[ -f docs/p2/MODULATION-AUDITION-2.md ] && cp docs/p2/MODULATION-AUDITION-2.md docs/p2/CONTROL-COVERAGE-AUDIT.md "$DEST/" && cp docs/p2/evidence/A72-step8.txt docs/p2/evidence/A73.txt "$DEST/evidence/"      # its second, A72's (A73)
 # No renders in a candidate (the owner, 2026-12-08: no listening packs or persistent audio renders; the owner auditions by hand).
 # The three render sets it wrote before (KORUPT's port, LOOP's A/B, the routing's gain) stay available from wildband_voice_lab.
 echo "$COMMIT" > "$DEST/COMMIT"

@@ -391,6 +391,192 @@ int main (int argc, char** argv)
         check (two && shownFirst == 100 && shownSecond == -50, "each selected in turn, the strip shows its own value (" + juce::String (shownFirst) + " %, then " + juce::String (shownSecond) + " %)");
         reset();
     }
+    {   // A72's wrapped field (the owner's review of A72, A73): the accepted patching contract between its lines, at their ends
+        // and between them, by AppKit events, at the smallest window and the default. A socket's reach is the field's own hit
+        // test's, found by stepping out from the socket; at least A69's smallest accepted, 12.02 px
+        std::printf ("4f. the wrapped field (A72): between its lines, at their ends and between them, by AppKit events (A73)\n");
+        void* view = w.getPeer()->getNativeHandle();
+        auto& pb = m->patch;
+        auto& g = pb.graph;
+        auto send = [&] (native::Mouse what, juce::Point<float> p, bool shift) { const auto q = w.getPeer()->getComponent().getLocalPoint (m, p); native::mouse (view, what, q.x, q.y, shift); pump (15); };
+        auto stroke = [&] (juce::Point<float> a, juce::Point<float> b, bool shift = false, bool escape = false)      // the field's coordinates
+        {
+            a = inMain (a); b = inMain (b);
+            if (shift) { native::shift (view, true); pump (15); }
+            send (native::move, a, false);
+            send (native::down, a, shift);
+            for (int i = 1; i <= 12; ++i) { send (native::drag, a + (b - a) * ((float) i / 12.0f), shift); if (escape && i == 9) { native::escape (view, shift); pump (15); } }
+            send (native::up, b, shift);
+            if (shift) { native::shift (view, false); pump (15); }
+            pump (520);
+        };
+        auto clickMain = [&] (juce::Point<float> a) { send (native::move, a, false); send (native::down, a, false); send (native::up, a, false); pump (520); };
+        const int per = PatchBay::perLineOf (false), lines = PatchBay::linesOf (false);
+        auto inputAt = [&] (int index) { return PatchBay::kRow[kFirstInput + index]; };
+        auto lineOf = [&] (int in) { return (PatchBay::placeOf (in) - kFirstInput) / per; };
+        auto played = [&] { return playedOf (m->instrument.cables.read()).graph; };
+        auto reachOf = [&] (int port, juce::Point<float> d) { float r = 0; while (r < 40.0f && pb.socketAt (pb.socket (port) + d * (r + 0.05f)) == port) r += 0.05f; return r; };
+        auto empty = [&] { pb.graph = Graph(); pb.onChange(); pb.select (-1, -1); pump (30); };
+        auto outputFor = [&] (int in) { const Graph e; for (int i = 0; i < kFirstInput; ++i) if (e.check (PatchBay::kRow[i], in) == ConnectError::None) return PatchBay::kRow[i]; return -1; };
+        auto id = [] (int port) { return juce::String (ports[port].id); };
+        const juce::Point<float> up (0, -1), down (0, 1), left (-1, 0), right (1, 0);
+        if (lines < 2) check (false, "INCONCLUSIVE: the inputs are on one line; nothing wraps");
+        for (auto size : { juce::Point<int> (kMinWidth, kMinHeight), juce::Point<int> (kDefaultWidth, kDefaultHeight) })
+        {
+            if (lines < 2) break;
+            w.setContentComponentSize (size.x, size.y); pump (200);
+            const juce::String sz = "   " + juce::String (m->getWidth()) + " x " + juce::String (m->getHeight()) + ": ";
+            const float band = 0.5f * (pb.socket (inputAt (0)).y + pb.socket (inputAt (per)).y);      // between the input lines
+            note (sz + "field " + juce::String (pb.getWidth()) + " x " + juce::String (pb.getHeight()) + "; inputs on " + juce::String (lines) + " lines of " + juce::String (per) + ", at y "
+                  + juce::String (pb.socket (inputAt (0)).y, 0) + " and " + juce::String (pb.socket (inputAt (per)).y, 0) + "; outputs at y " + juce::String (pb.socket (PatchBay::kRow[0]).y, 0));
+            // (a) the first and the last input of each line: pressed and released inside the reach, toward their neighbours,
+            // the other line and the field's edges; and, the control, pressed just outside it, into the band between the lines
+            std::vector<int> ends;
+            for (int l = 0; l < lines; ++l) { ends.push_back (inputAt (l * per)); ends.push_back (inputAt (std::min ((l + 1) * per, kNumInputs) - 1)); }
+            float least = 99.0f;
+            int pressed = 0, released = 0, outside = 0;
+            juce::String bad;
+            for (const int in : ends)
+            {
+                const int o = outputFor (in);
+                float r = 99.0f;
+                for (auto d : { up, down, left, right }) r = std::min (r, reachOf (in, d));
+                least = std::min (least, r);
+                for (auto d : { up, down, left, right })
+                {
+                    empty();
+                    stroke (pb.socket (in) + d * (r - 1.0f), pb.socket (o));
+                    const bool ok = g.size() == 1 && g.contains (o, in);
+                    pressed += ok;
+                    if (! ok) bad << " pressed by " << id (in) << ": " << juce::String (savePatch (g, true));
+                }
+                const auto toward = lineOf (in) == 0 ? down : up;      // into the band between the input lines
+                empty();
+                stroke (pb.socket (o), pb.socket (in) + toward * (r - 1.0f));
+                const bool ok = g.size() == 1 && g.contains (o, in);
+                released += ok;
+                if (! ok) bad << " released by " << id (in) << ": " << juce::String (savePatch (g, true));
+                empty();
+                const auto off = pb.socket (in) + toward * (r + 1.5f);
+                stroke (off, pb.socket (o));
+                outside += pb.socketAt (off) < 0 && g.size() == 0;
+            }
+            const int k = (int) ends.size();
+            check (least >= 12.02f, sz + "a socket's reach at the lines' ends, by the field's hit test: " + juce::String (least, 2) + " px at least (A69's smallest accepted, 12.02)");
+            check (pressed == 4 * k && released == k, sz + "the first and the last input of each line, pressed 1 px inside the reach toward each side and dragged to an output: that cable ("
+                                                      + juce::String (pressed) + " of " + juce::String (4 * k) + "); a cable released 1 px inside the reach, toward the other line ("
+                                                      + juce::String (released) + " of " + juce::String (k) + ")" + bad);
+            check (outside == k, sz + "control: pressed 1.5 px outside the reach, into the band between the lines, and dragged to the same output: no cable (" + juce::String (outside) + " of " + juce::String (k) + ")");
+            // (b) the contract between the lines: two control inputs one above the other (U on line 1, L on line 2), and others
+            int U = -1, L = -1, U2 = -1, L2 = -1, audio2 = -1;
+            for (int i = 0; i + per < kNumInputs && U < 0; ++i)
+                if (ports[inputAt (i)].type == PortType::CV && ports[inputAt (i + per)].type == PortType::CV) { U = inputAt (i); L = inputAt (i + per); }
+            for (int i = 0; i < kNumInputs; ++i)
+            {
+                const int in = inputAt (i);
+                if (ports[in].type == PortType::CV && lineOf (in) == 0 && in != U && U2 < 0) U2 = in;
+                if (ports[in].type == PortType::CV && lineOf (in) == 1 && in != L && L2 < 0) L2 = in;
+                if (ports[in].type == PortType::Audio && lineOf (in) == 1 && audio2 < 0) audio2 = in;
+            }
+            if (U < 0 || U2 < 0 || L2 < 0 || audio2 < 0) { check (false, sz + "INCONCLUSIVE: no two control inputs one above the other"); continue; }
+            const int cv = kDriftAOut, cv2 = kDriftBOut, cv3 = kDriftCOut;
+            note (sz + "U " + id (U) + " and L " + id (L) + " one above the other; U2 " + id (U2) + ", L2 " + id (L2) + ", an audio input on line 2 " + id (audio2));
+            m->load (Factory::New); pb.select (-1, -1); pump (30);
+            const Graph base = g;
+            stroke (pb.socket (cv), pb.socket (U));
+            stroke (pb.socket (L), pb.socket (cv));
+            const bool fan = g.contains (cv, U) && g.contains (cv, L) && g.size() == base.size() + 2;
+            check (fan, sz + "from DRIFT A's socket onto U (line 1), and from L's socket (line 2) onto DRIFT A: both made, one output fanned out to both lines");
+            clickMain (inMain (pb.socket (L)));
+            const bool selected = pb.selected == L && pb.selectedFrom == cv && m->depth.isShowing();
+            // a hand's click at each end lands 1 px inside the track (the first run clicked the end's own pixel: at the smallest window
+            // the right end's is the value box's, A73; noted below, not part of the wrap)
+            auto stripAt = [&] (double v, float inside) { return juce::Point<float> ((float) m->depth.getX() + (float) m->depth.getPositionOfValue (v) + inside, (float) m->depth.getBounds().getCentreY()); };
+            note (sz + "the DEPTH track's own end pixels: the left one is on the " + what (m->getComponentAt (stripAt (-100.0, 0.0f).toInt()), *m) + ", the right one on the "
+                  + what (m->getComponentAt (stripAt (100.0, 0.0f).toInt()), *m));
+            auto strip = [&] (double v, float inside) { clickMain (stripAt (v, inside)); return g.depthOf (cv, L); };
+            const float zero = strip (0.0, 0.0f), minus = strip (-100.0, 1.0f), plus = strip (100.0, -1.0f);
+            const bool handed = std::abs (played().depthOf (cv, L) - g.depthOf (cv, L)) < 1.0e-6f;
+            check (fan && selected && std::abs (zero) <= 0.02f && std::abs (minus + 1.0f) <= 0.02f && std::abs (plus - 1.0f) <= 0.02f && handed && std::abs (g.depthOf (cv, U) - 1.0f) < 1.0e-6f,
+                   sz + "L's cable selected by its socket; its DEPTH clicked at the middle, the left end and the right end: " + juce::String (juce::roundToInt (zero * 100)) + ", "
+                   + juce::String (juce::roundToInt (minus * 100)) + ", " + juce::String (juce::roundToInt (plus * 100)) + " %; the engine handed the last; U's cable kept at 100 %");
+            {   // the badge of a line-2 cable is drawn on its path at 0.55, which may lie across line 1's sockets: by the field's
+                // hit test, over every control output into every line-2 control input, and then by a press on one
+                int pairs = 0, lost = 0, centres = 0, firstFrom = -1, firstTo = -1;
+                PatchBay probe;
+                probe.setSize (pb.getWidth(), pb.getHeight());
+                for (int o = 0; o < kFirstInput; ++o)
+                    for (int k2 = per; k2 < kNumInputs; ++k2)
+                    {
+                        const int in = inputAt (k2);
+                        if (ports[o].type != PortType::CV || ports[in].type != PortType::CV) continue;
+                        probe.graph = Graph();
+                        if (probe.graph.connect (o, in, 0.5f) != ConnectError::None) continue;
+                        ++pairs;
+                        const auto b = probe.badge (o, in);
+                        bool all = true;
+                        for (auto q : { b.getCentre(), b.reduced (3.0f).getTopLeft(), b.reduced (3.0f).getTopRight(), b.reduced (3.0f).getBottomLeft(), b.reduced (3.0f).getBottomRight() })
+                            all = all && probe.hit (q).socket < 0 && probe.badgeAt (q) == 0;      // the press finds the badge, not a socket
+                        const bool centre = probe.hit (b.getCentre()).socket >= 0;
+                        centres += centre;
+                        if (! all) ++lost;
+                        if ((centre && (firstFrom < 0 || probe.hit (probe.badge (firstFrom, firstTo).getCentre()).socket < 0)) || (! all && firstFrom < 0)) { firstFrom = o; firstTo = in; }
+                    }
+                juce::String pressedOne = "none to press";
+                bool kept = true;
+                if (firstFrom >= 0)
+                {
+                    empty();
+                    g.connect (firstFrom, firstTo, 0.5f); pb.onChange(); pb.select (firstFrom, firstTo); pump (30);
+                    const Graph had = g;
+                    snap (size.x == kMinWidth ? "4f-badge-smallest.png" : "4f-badge-default.png");
+                    clickMain (inMain (pb.badge (firstFrom, firstTo).getCentre()));
+                    kept = pb.selected == firstTo && pb.selectedFrom == firstFrom && g == had;
+                    pressedOne = id (firstFrom) + ">" + id (firstTo) + "'s badge pressed at its centre: " + (kept ? "kept selected" : "lands on " + (pb.selected < 0 ? juce::String ("nothing selected") : "the cable into " + id (pb.selected))
+                                                                                                  + (g == had ? "" : ", the patch changed"));
+                }
+                check (lost == 0 && kept, sz + "every badge of a line-2 control cable is pressable where it is drawn (a press there keeps its cable selected, A61): "
+                                          + juce::String (pairs - lost) + " of " + juce::String (pairs) + " output and input pairs whole (its centre and four points 3 px inside its corners find it, not a socket); "
+                                          + juce::String (centres) + " with the centre on a line-1 socket; " + pressedOne);
+                m->load (Factory::New); pb.select (-1, -1); pump (30);
+                stroke (pb.socket (cv), pb.socket (U));
+                stroke (pb.socket (L), pb.socket (cv));
+            }
+            // where both plugs are, at DRIFT A: with U's cable selected, the drag carries U's
+            const auto both = plugPoint (cv, L, cv);
+            pb.select (cv, U); pump (30);
+            const auto hu = pb.hit (both);
+            pb.select (cv, L); pump (30);
+            const auto hl = pb.hit (both);
+            const bool overlap = hu.cable >= 0 && hl.cable >= 0 && g[hu.cable].to == U && g[hl.cable].to == L;
+            pb.select (cv, U); pump (30);
+            stroke (both, pb.socket (cv2));
+            check (overlap && g.contains (cv2, U) && g.contains (cv, L) && ! g.contains (cv, U),
+                   sz + "where the plugs of DRIFT A's two cables overlap (" + juce::String (overlap ? "both found there" : "NOT both there") + "), U's selected: the drag carries U's to DRIFT B, L's stays");
+            stroke (plugPoint (cv, L, L), pb.socket (U2));
+            check (g.contains (cv, U2) && ! g.contains (cv, L), sz + "L's cable carried by its plug at L (line 2) onto U2 (line 1): it moves there");
+            stroke (plugPoint (cv, U2, cv), pb.socket (cv3));
+            check (g.contains (cv3, U2) && ! g.contains (cv, U2), sz + "the same cable carried by its plug at DRIFT A onto DRIFT C: it comes from DRIFT C");
+            Graph held = g;
+            stroke (plugPoint (cv3, U2, U2), pb.socket (audio2));
+            const bool plugRefused = g == held;
+            stroke (pb.socket (kLocalAudioOut), pb.socket (L));
+            check (plugRefused && g == held, sz + "refused, and nothing lost: that plug dropped on " + id (audio2) + " (audio, line 2), and LOCAL OUT dragged onto L (control, line 2)");
+            stroke (pb.socket (cv), pb.socket (L2), false, true);
+            check (g == held, sz + "Escape during a drag from DRIFT A onto L2 (line 2): no cable made");
+            stroke (pb.socket (cv), pb.socket (L2));
+            stroke (pb.socket (cv2), pb.socket (L2), true);
+            check (g.cablesInto (L2) == 2 && g.contains (cv, L2) && g.contains (cv2, L2), sz + "DRIFT A onto L2, then DRIFT B onto it with Shift: two cables into one line-2 input");
+            held = g;
+            stroke (plugPoint (cv3, U2, U2), { 1.0f, band });
+            Graph less = held;
+            less.disconnect (cv3, U2);
+            check (g == less, sz + "the cable into U2 carried by its plug into the band between the lines: pulled out, and only it");
+            check (played() == g, sz + "after all of it, the patch the engine plays is the field's");
+        }
+        w.setContentComponentSize (kDefaultWidth, kDefaultHeight); pump (100);
+        reset();
+    }
     std::printf ("5. at other window sizes\n");
     for (auto size : { juce::Point<int> (kMinWidth, kMinHeight), juce::Point<int> (kDefaultWidth, kDefaultHeight), juce::Point<int> (1600, 1000) })
     {
