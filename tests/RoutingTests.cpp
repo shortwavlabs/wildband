@@ -4124,7 +4124,7 @@ static void sliceTrigger()
     check (declared, "LT-01 loop.play_in is LOOP's trigger input, of one cable (C7.1, D15)");
     if (! declared) return;
     bool each = true;
-    for (const int o : { kRadioHitsTrigOut, kRoomHitsTrigOut, kShTrigOut, kDriftATrigOut, kDriftBTrigOut })
+    for (int o = kFirstTrigOut; o < kFirstInput; ++o)      // every trigger output (LOOP's END> since A72, step 7)
     {
         Graph h;
         each = each && h.connect (o, pi) == ConnectError::None && loadPatch (savePatch (h, true)) == h && RoutingPlan::fromGraph (h).valid();
@@ -6648,7 +6648,7 @@ static void loopTriggers()
     bool each = true, refused = true, one = true;
     for (const int in : { ni, mi })
     {
-        for (const int o : { kRadioHitsTrigOut, kRoomHitsTrigOut, kShTrigOut, kDriftATrigOut, kDriftBTrigOut })
+        for (int o = kFirstTrigOut; o < kFirstInput; ++o)      // every trigger output (LOOP's END> since A72, step 7)
         {
             Graph h;
             each = each && h.connect (o, in) == ConnectError::None && loadPatch (savePatch (h, true)) == h && RoutingPlan::fromGraph (h).valid();
@@ -7769,6 +7769,234 @@ static void reseed()
     }
 }
 
+// ---- A72, step 7 (OD-17; LOOP.md, section 11.6): LOOP's ENV, a CV output, and END>, a trigger output: the original's CV
+// OUTPUT (an envelope of its playback, 1 ms attack, 100 ms release, 0 to 8 V) and EOSG (a pulse at each gene's end). On a
+// node of their own, as DRIFT's outputs are (C3.7), so they may reach LOOP's own inputs, as the original's reach its SHIFT,
+// PLAY and CV inputs. END>: LOOP counts its ends (a voice's gene in the grains; the splice's period in the plain loop, or a
+// one-shot's end there); an interval in which the count moved is an event in the next. ENV: LOOP's playback before LEVEL
+static void loopOutputs()
+{
+    std::printf ("MD LOOP's ENV and END> outputs (A72, step 7)\n");
+    auto bits = [] (float a, float b) { return std::bit_cast<uint32_t> (a) == std::bit_cast<uint32_t> (b); };
+    {
+        const auto& env = ports[kLoopEnvOut];
+        const auto& end = ports[kLoopEndTrigOut];
+        const bool declared = std::string (env.id) == "loop.env_out" && std::string (env.label) == "ENV" && env.module == kModLoop && env.node == kNodeLoopOut
+                              && env.direction == PortDirection::Output && env.type == PortType::CV && ! env.bipolar && env.maxConnections == PortSpec::kUnlimited
+                              && std::string (end.id) == "loop.end_trig_out" && std::string (end.label) == "END>" && end.module == kModLoop && end.node == kNodeLoopOut
+                              && end.direction == PortDirection::Output && end.type == PortType::Trigger && end.maxConnections == PortSpec::kUnlimited
+                              && findPort ("loop.env_out") == kLoopEnvOut && findPort ("loop.end_trig_out") == kLoopEndTrigOut;
+        Graph g;
+        const bool own = g.connect (kLoopEndTrigOut, kLoopNextIn) == ConnectError::None && g.connect (kLoopEndTrigOut, kLoopPlayIn) == ConnectError::None
+                         && g.connect (kLoopEndTrigOut, kLoopMarkIn) == ConnectError::None && g.connect (kLoopEnvOut, kLoopSpeedCvIn, 0.5f) == ConnectError::None
+                         && g.connect (kLoopEndTrigOut, kShTriggerIn) == ConnectError::None && g.connect (kLoopEnvOut, kShSignalIn) == ConnectError::None;
+        Graph x;
+        const bool refused = x.connect (kLoopEndTrigOut, kLoopSpeedCvIn) == ConnectError::TypeMismatch && x.connect (kLoopEnvOut, kLoopNextIn) == ConnectError::TypeMismatch
+                             && x.connect (kLoopEnvOut, kLoopAudioIn) == ConnectError::TypeMismatch;
+        check (declared && own && refused && loadPatch (savePatch (g, true)) == g && RoutingPlan::fromGraph (g).valid(),
+               "MD-40 two outputs declared: loop.env_out (ENV, CV, unipolar) and loop.end_trig_out (END>, trigger), LOOP's, on a node of their own; into LOOP's own NEXT, "
+               "PLAY, MARK and SPEED and into the S&H accepted; END> into a CV input, ENV into a trigger or an audio input refused; saved and read back by ID ("
+               + std::to_string (kNumPorts) + " ports, " + std::to_string (kFirstInput) + " outputs)");
+    }
+    {   // the build before this one knows neither ID: what it reads of a patch that names one (here, an ID no build knows)
+        Graph g;
+        g.connect (kLoopEnvOut, kLoopSpeedCvIn, 0.5f);
+        g.connect (kDriftATrigOut, kLoopNextIn);
+        const std::string text = savePatch (g, true);
+        std::string older = text;
+        const size_t at = older.find ("loop.env_out");
+        if (at != std::string::npos) older.replace (at, 12, "loop.xyz_out");
+        const Graph h = loadPatch (older);
+        check (at != std::string::npos && h.size() == 1 && h.contains (kDriftATrigOut, kLoopNextIn),
+               "MD-41 a patch naming an output a build does not know: that cable dropped, the others kept (the rollback to the build before step 7)");
+    }
+    auto ends = [] (const LoopRig& r) { return r.e.looper().ends(); };
+    auto fired = [] (const LoopRig& r) { return r.e.trigCount (kLoopEndTrigOut); };
+    struct Seen { int events = 0, mismatched = 0; std::vector<long> at; };
+    // `steps` intervals: END> in an interval exactly when LOOP's count of ends moved in the one before (from the second on)
+    auto watch = [&] (LoopRig& r, int steps)
+    {
+        Seen s;
+        bool before = false;
+        for (int k = 0; k < steps; ++k)
+        {
+            const auto n = ends (r);
+            const int t = fired (r);
+            r.step();
+            const bool f = fired (r) != t;
+            if (k > 0) s.mismatched += f != before;
+            if (f) { ++s.events; s.at.push_back (r.at - 16); }
+            before = ends (r) != n;
+        }
+        return s;
+    };
+    auto lengthOf = [] (const LoopRig& r) { const auto* s = r.e.looper().splices().currentSplice(); return s != nullptr ? (long) (s->end - s->start) : 0L; };
+    // MD-42: the plain loop (SIZE 0): an event at each wrap of the splice, forward and reverse; none in SPEED's stop band, STOPPED or EMPTY
+    {
+        LoopRig p;
+        p.capture (1.0f);
+        const long length = lengthOf (p), period = length - std::min (240L, length / 4);
+        auto spaced = [period] (const Seen& w) { int bad = 0; for (size_t i = 1; i < w.at.size(); ++i) bad += std::abs (w.at[i] - w.at[i - 1] - period) > 16; return bad; };
+        const Seen fwd = watch (p, 15000);
+        p.c.lp[kLoopSpeed] = 0.25f; p.run (0.1f);
+        const Seen rev = watch (p, 15000);
+        p.c.lp[kLoopSpeed] = 0.5f; p.run (0.2f);
+        const Seen band = watch (p, 6000);
+        p.c.lp[kLoopSpeed] = 0.75f; p.run (0.5f); p.play(); p.run (0.1f);
+        const Seen stopped = watch (p, 6000);
+        LoopRig empty;
+        const Seen none = watch (empty, 6000);
+        check (length > 0 && fwd.events >= 4 && fwd.mismatched == 0 && spaced (fwd) == 0 && rev.events >= 4 && rev.mismatched == 0 && spaced (rev) == 0
+               && std::abs (loop::variSpeedM1 (0.25f).ratio + 1.0f) < 1.0e-6f && loop::variSpeedM1 (0.5f).stopped && band.events == 0 && stopped.events == 0
+               && p.state() == loop::State::stopped && none.events == 0,
+               "MD-42 the plain loop: END> at each wrap of its " + std::to_string (period) + "-sample period, forward (" + std::to_string (fwd.events) + " in 5 s) and reverse ("
+               + std::to_string (rev.events) + "), each within an interval of it, each in the interval after LOOP counted the end (" + std::to_string (fwd.mismatched + rev.mismatched)
+               + " otherwise); none in SPEED's stop band, STOPPED or EMPTY (" + std::to_string (band.events + stopped.events + none.events) + ")");
+    }
+    // MD-43: one-shots (PLAY IN from STOPPED, D14 (B)): one event, at the one-shot's end: in the plain loop its period less N3's
+    // fade (it stops before it wraps); in the grains (SIZE 0.5, DENSITY 0, one voice) its gene. The grains, playing: as MD-42
+    {
+        auto oneShot = [&] (LoopRig& r, long& after)
+        {
+            r.play(); r.run (0.1f);
+            const int t0 = fired (r);
+            const long from = r.at;
+            r.e.slicePush = 1.0f; r.step(); r.e.slicePush = -1.0f;
+            long at = -1;
+            for (int k = 0; k < 9000 && at < 0; ++k) { const int t = fired (r); r.step(); if (fired (r) != t) at = r.at - 16; }
+            r.run (2.0f);
+            after = at < 0 ? -1 : at - from;
+            return fired (r) - t0;
+        };
+        LoopRig p;
+        p.capture (1.0f);
+        const long length = lengthOf (p), period = length - std::min (240L, length / 4);
+        long plainAfter = 0;
+        const int plainEvents = oneShot (p, plainAfter);
+        LoopRig g;
+        g.c.lp[kLoopSize] = 0.5f; g.c.lp[kLoopDensity] = 0.0f;
+        g.capture (1.0f); g.run (0.5f);
+        const float gene = loop::geneSizeSamples (0.5f, (float) lengthOf (g));
+        long grainAfter = 0;
+        const int grainEvents = oneShot (g, grainAfter);
+        g.c.lp[kLoopDensity] = 0.6f; g.play(); g.run (0.2f);
+        const Seen playing = watch (g, 9000);
+        check (plainEvents == 1 && std::abs (plainAfter - (period - 240)) <= 32 && p.state() == loop::State::stopped
+               && grainEvents == 1 && std::abs ((float) grainAfter - gene) <= 32.0f && playing.events >= 9 && playing.mismatched == 0,
+               "MD-43 a one-shot: one END>, " + std::to_string (plainAfter) + " samples after PLAY IN in the plain loop (its period less the 5 ms fade, "
+               + std::to_string (period - 240) + "), " + std::to_string (grainAfter) + " in the grains (its gene, " + decimals (gene, 1) + "); the grains playing (DENSITY 0.6): "
+               + std::to_string (playing.events) + " in 3 s, each in the interval after LOOP counted the end");
+    }
+    // MD-44: ENV follows LOOP's playback before LEVEL; its release is 100 ms (e^-1 over 4800 samples), its attack fast
+    {
+        LoopRig a, b;
+        b.c.lp[kLoopLevel] = 0.25f;
+        a.capture (1.0f); b.capture (1.0f);
+        int differ = 0;
+        bool quieter = true;
+        float lo = 1.0f, hi = 0.0f;
+        for (int k = 0; k < 6000; ++k)
+        {
+            a.step(); b.step();
+            const float ea = a.e.output (kLoopEnvOut, 0);
+            differ += ! bits (ea, b.e.output (kLoopEnvOut, 0));
+            if (k >= 3000)
+            {
+                lo = std::min (lo, ea); hi = std::max (hi, ea);
+                quieter = quieter && std::abs (b.e.output (kLoopAudioOut, 0)) <= 0.3f * std::abs (a.e.output (kLoopAudioOut, 0)) + 1.0e-9f;
+            }
+        }
+        a.play(); a.run (0.1f);
+        const float e0 = a.e.output (kLoopEnvOut, 0);
+        a.run (0.1f);
+        const float e1 = a.e.output (kLoopEnvOut, 0), ratio = e0 > 0.0f ? e1 / e0 : 0.0f;
+        a.e.panic();
+        bool zero = true;
+        for (int k = 0; k < 300; ++k) { a.step(); zero = zero && a.e.output (kLoopEnvOut, 0) == 0.0f; }
+        a.play();
+        std::vector<float> rose;      // every 2 ms
+        std::string rising;
+        for (int k = 1; k <= 60; ++k) { a.step(); if (k % 6 == 0) { rose.push_back (a.e.output (kLoopEnvOut, 0)); rising += " " + decimals (rose.back(), 3); } }
+        a.run (0.5f);
+        float steady = 0.0f;
+        for (int k = 0; k < 600; ++k) { a.step(); steady = std::max (steady, a.e.output (kLoopEnvOut, 0)); }
+        check (differ == 0 && quieter && hi >= 0.2f && hi <= 0.2501f && lo > 0.0f && ratio > 0.366f && ratio < 0.3698f && zero && rose.size() == 10 && rose[2] >= 0.6f * steady && rose[9] >= 0.95f * steady && steady > 0.2f,
+               "MD-44 ENV, LOOP's playback before LEVEL: the same bit for bit at LEVEL 1 and 0.25 over 2 s (" + std::to_string (differ) + " differ), OUT a quarter; playing a 0.25 sine, "
+               + decimals (lo, 3) + " .. " + decimals (hi, 4) + "; STOPPED, it falls to " + decimals (ratio, 4) + " of itself in 100 ms (e^-1, the original's release); PANIC: 0 at once, "
+               "and 0 while STOPPED; after PLAY, every 2 ms:" + rising + ", of a steady " + decimals (steady, 3) + " (at 6 ms 0.6 of it at least, at 20 ms 0.95)");
+    }
+    // MD-45: PANIC drops an end LOOP counted in the interval before it: no END> after PANIC until PLAY restarts LOOP; then again
+    {
+        LoopRig p;
+        p.capture (1.0f);
+        bool caught = false;
+        for (int k = 0; k < 9000 && ! caught; ++k) { const auto n = ends (p); p.step(); caught = ends (p) != n; }
+        const int t0 = fired (p);
+        p.e.panic();
+        const Seen held = watch (p, 6000);
+        p.play();
+        p.run (1.5f);
+        check (caught && held.events == 0 && fired (p) - t0 >= 1,
+               "MD-45 an end counted in the interval before PANIC: no END> after it (" + std::to_string (held.events) + " in 2 s), LOOP STOPPED; after the user's PLAY, END> again");
+    }
+    // MD-46: the self-patches. END> into NEXT IN, three splices: each END> moves to the next splice, one each. END> into PLAY IN
+    // and ENV into SPEED (depth 0.5, COUPLE 1): 10 s finite, ENV inside 0 .. 1. No allocation with both, and PANIC every 3000 blocks
+    {
+        LoopRig r;      // a MARK in the plain loop restarts the splice it shortens (N3): the second, 0.15 s on, inside it
+        r.capture (1.0f); r.run (0.25f); ++r.c.la[kLoopMark]; r.run (0.15f); ++r.c.la[kLoopMark]; r.run (0.05f);
+        const bool three = r.e.looper().splices().count() == 3;
+        {   // then the cable (marking with END> into NEXT IN moves the splices under the marks)
+            Graph g;
+            g.connect (kLocalAudioOut, kLoopAudioIn); g.connect (kLoopAudioOut, kMasterAudioIn); g.connect (kLoopEndTrigOut, kLoopNextIn);
+            PatchState ps;
+            ps.graph = g;
+            apply (ps, r.c);
+            r.run (0.01f);
+        }
+        int moves = 0, wrong = 0, was = r.e.looper().splices().current();
+        const int e0 = fired (r);
+        for (int k = 0; k < 15000; ++k)
+        {
+            r.step();
+            const int now = r.e.looper().splices().current();
+            if (now != was) { ++moves; wrong += now != (was + 1) % 3; was = now; }
+        }
+        const int events = fired (r) - e0;
+        Graph h;
+        h.connect (kLoopEndTrigOut, kLoopPlayIn);
+        h.connect (kLoopEnvOut, kLoopSpeedCvIn, 0.5f);
+        auto w = std::make_unique<LoopRig> (h);
+        w->c.p[kCouple] = 1.0f;
+        w->capture (1.0f);
+        bool finite = true;
+        float envMax = 0.0f;
+        const int f0 = fired (*w);
+        for (int k = 0; k < 30000; ++k)
+        {
+            w->step();
+            for (int i = 0; i < 16; ++i) finite = finite && std::isfinite (w->l[i]) && std::isfinite (w->r[i]);
+            const float e = w->e.output (kLoopEnvOut, 0);
+            finite = finite && e >= 0.0f && e <= 1.0f;
+            envMax = std::max (envMax, e);
+        }
+        const int played = fired (*w) - f0;
+        int during = -1;
+        std::thread t ([&] {
+            watched = pthread_self(); allocs = 0; malloc_logger = countAllocs;
+            for (int b = 0; b < 20000; ++b)
+            {
+                if (b % 3000 == 2999) { w->e.panic(); ++w->c.la[kLoopPlay]; }
+                w->step();
+            }
+            malloc_logger = nullptr; during = allocs.load(); });
+        t.join();
+        check (three && moves >= 9 && wrong == 0 && std::abs (moves - events) <= 1 && finite && played >= 2 && envMax > 0.0f && during == 0,
+               "MD-46 END> into LOOP's own NEXT IN, " + std::to_string (r.e.looper().splices().count()) + " splices: " + std::to_string (moves) + " moves in 5 s, each to the next, one per END> (" + std::to_string (events)
+               + "); END> into PLAY IN and ENV into SPEED: 10 s finite, ENV inside 0 .. 1 (at most " + decimals (envMax, 3) + "), " + std::to_string (played)
+               + " ends; no allocation in process() or panic() (" + std::to_string (during) + ")");
+    }
+}
+
 int main (int argc, char** argv)
 {
     if (argc > 4 && std::string (argv[1]) == "--rt0110-exp") return rt0110Experiment (argv[2], argv[3], argv[4], argc > 5 ? std::atoi (argv[5]) : (int) kMoves);      // A57: rt01-10's experiments (section 16.10)
@@ -7778,6 +8006,7 @@ int main (int argc, char** argv)
     if (argc > 1 && std::string (argv[1]) == "--drift") { sampleAndHold(); drifts(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--strike-clear") { strikeClear(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: MD-26 to MD-31 alone
     if (argc > 1 && std::string (argv[1]) == "--reseed") { reseed(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: MD-34 to MD-38 alone
+    if (argc > 1 && std::string (argv[1]) == "--loop-outputs") { loopOutputs(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: MD-40 to MD-46 alone
     if (argc > 1 && std::string (argv[1]) == "--main-cv") { mainCv(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: MD-16 to MD-25 alone
     if (argc > 1 && std::string (argv[1]) == "--loop-cv") { loopCv(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: MD-08 to MD-15 alone
     if (argc > 1 && std::string (argv[1]) == "--korupt-cv") { koruptCv(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: MD-01 to MD-07 alone
@@ -7917,6 +8146,7 @@ int main (int argc, char** argv)
     mainCv();
     strikeClear();
     reseed();
+    loopOutputs();
     strikeHeldByPanic();
     adoption();
     portsCarry();

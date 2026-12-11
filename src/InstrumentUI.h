@@ -818,7 +818,7 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
         output after every audio output) */
     static constexpr int kRow[kNumPorts] = {
         kRadioAudioOut, kRadioLevelOut, kRadioActivityOut, kRadioHitsTrigOut, kLocalAudioOut, kRoomAudioOut, kRoomLevelOut, kRoomActivityOut, kRoomBrightnessOut, kRoomHitsTrigOut,
-        kLoopAudioOut, kKoruptMixedOut, kKoruptSquareOut, kKoruptOscillatorOut, kKoruptSubharmonicOut, kKoruptLockOut, kKoruptTrackingOut,
+        kLoopAudioOut, kLoopEnvOut, kLoopEndTrigOut, kKoruptMixedOut, kKoruptSquareOut, kKoruptOscillatorOut, kKoruptSubharmonicOut, kKoruptLockOut, kKoruptTrackingOut,
         kKoruptGlitchOut, kDissolveAudioOut, kRingsOddOut, kRingsEvenOut, kRingsAudioOut, kDissolveBAudioOut, kReferenceAudioOut, kVoiceWetAudioOut, kFilterAudioOut, kDelayAudioOut, kReverbAudioOut, kResAudioOut, kMixerMixOut, kShHoldOut, kShTrigOut,      // the sample-and-hold (A67)
         kDriftAOut, kDriftBOut, kDriftCOut, kDriftATrigOut, kDriftBTrigOut,      // DRIFT last (A68)
         kRadioTuneCvIn, kRadioStaticCvIn,      // A72

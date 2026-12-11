@@ -579,19 +579,20 @@ The window check's three LI-12 lines were written after the panel's code and wer
 | OVERDUB switch | OVERDUB | By value as written; N5 on top (§11.2) |
 | Sound-on-sound: the Mix (S.O.S.) knob and its CV, in the output and in a recording | No | Mix is fixed at 1: LOOP outputs its playback only |
 | Recording into a new splice at the reel's end | No | |
-| SPLICE, SHIFT | MARK, NEXT | By value |
-| ORGANIZE (a splice chosen by knob or CV) | No | Inert at 0. The editor selects a splice by click instead (LOOP-EDITOR.md) |
-| Marker deletion, splice-audio deletion, clear all markers | Partly | The editor removes and moves markers; no audio is deleted but by CLEAR |
+| SPLICE, SHIFT | MARK, NEXT | By value; and as trigger inputs, MARK IN and NEXT IN, since A72 (OD-9, OD-10) |
+| ORGANIZE (a splice chosen by knob or CV) | No | Inert at 0. The editor selects a splice by click instead (LOOP-EDITOR.md). Its CV deferred by the owner (A72, OD-17): an omission decided, not a gap |
+| Marker deletion, splice-audio deletion, clear all markers | Partly | The editor removes and moves markers; no audio is deleted but by CLEAR. CLEAR SPLICES deferred by the owner (A72, OD-17) |
 | Vari-Speed, Gene Size, Morph, Slide | SPEED, SIZE, DENSITY, SCAN | C1 and M1 corrected |
-| CV inputs for the five | No | LOOP has an audio input and an audio output |
+| CV inputs for the five | Yes, since A72 (step 4; OD-1, OD-6, OD-7) | LEVEL, SPEED, SIZE, DENSITY and SCAN, each its knob + COUPLE × its cables (L0); SPEED's stop band kept, SIZE with a hysteresis at N1's boundary ([PORTS-AND-PARAMETERS.md](../PORTS-AND-PARAMETERS.md)) |
 | PLAY gate | PLAY | N4: a toggle |
-| Clock sync, time stretch | No | |
+| Clock sync, time stretch | No | Deferred by the owner (A72, OD-17) |
 | Auto-level | No | |
-| Envelope follower and end-of-splice outputs | No | |
+| Envelope follower and end-of-splice outputs | Yes, since A72 (step 7; OD-17) | ENV (`loop.env_out`): the original's follower, 1 ms and 100 ms, on the playback before LEVEL, 1 for its 8 V. END> (`loop.end_trig_out`): an event at each gene's end in the grains, as the original's EOSG; in the plain loop (N1, WILDBAND's) at each end of the splice's period, or a one-shot's end ([PORTS-AND-PARAMETERS.md](../PORTS-AND-PARAMETERS.md)) |
 | Bitcrusher and filter | No | |
 | Reel load and save, 32 reels, the modes and colours | No | Nothing of LOOP's audio is saved (LP-13) |
 | Splice-count setting; up to 300 splices | No | 16, fixed (S2) |
 | About 2.9 minutes of reel | 8 s (S1, LD2) | |
+| The expander (TapestryExpander) | No | Deferred by the owner (A72, OD-17) |
 
 Nothing else of this list is introduced.
 

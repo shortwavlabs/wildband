@@ -1680,9 +1680,9 @@ int main()
             check (plugs.isEmpty() && lineEnds == 2 * ui::PatchBay::linesOf (false), "UI-11a, PG-11 the plug of a cable into the first and the last input of each of the field's "
                                                      + juce::String (ui::PatchBay::linesOf (false)) + " input line(s), 16 to 30 px from its socket: that cable's end, no socket (A72; by the field's own hit test)"
                                                      + (plugs.isEmpty() ? juce::String() : " (not:" + plugs + ")"));
-            check (reachable && triggers == 13 && shapes, "UI-11a every port of the registry has its socket on the field, reachable by the mouse (" + juce::String (kNumPorts)
-                                                     + "); audio sockets drawn square, control round; the thirteen trigger ports among them (A67, A68: DRIFT's two, A69: LOOP's PLAY, A72: its NEXT and MARK, "
-                                                       "STRIKE IN, CLEAR IN and DRIFT's two RESEEDs)");
+            check (reachable && triggers == 14 && shapes, "UI-11a every port of the registry has its socket on the field, reachable by the mouse (" + juce::String (kNumPorts)
+                                                     + "); audio sockets drawn square, control round; the fourteen trigger ports among them (A67, A68: DRIFT's two, A69: LOOP's PLAY, A72: its NEXT and MARK, "
+                                                       "STRIKE IN, CLEAR IN, DRIFT's two RESEEDs and LOOP's END>)");
             // (b) between the rows, with no cable, the field is bare: no normal (dashed, dotted or crossed), no IN THE VOICE line
             int marks = 0;
             const int top = (int) f.socket (ui::PatchBay::kRow[kFirstInput - 1]).y + 18, bottom = (int) f.socket (ui::PatchBay::kRow[kFirstInput]).y - 14;      // 68 and the height less 64 with one line each (A72)

@@ -440,6 +440,7 @@ public:
         aEaseUp = onePoleCoeff (0.35, fs / kControlInterval);
         aEaseDown = onePoleCoeff (1.2, fs / kControlInterval);
         aFast = onePoleCoeff (0.002, fs); aFastRel = onePoleCoeff (0.06, fs); aSlow = onePoleCoeff (0.3, fs);
+        aLoopAttack = onePoleCoeff (0.001, fs); aLoopRelease = onePoleCoeff (0.1, fs);      // LOOP's ENV: the original's 1 ms and 100 ms (A72)
         reset();
     }
 
@@ -489,6 +490,7 @@ public:
         std::fill (mod.begin(), mod.begin() + (kDriftAIn - kFirstInput), 0.0f);
         std::fill (mod.begin() + (kDriftBMixIn + 1 - kFirstInput), mod.end(), 0.0f);      // and every input after them
         strikeSeen = strikeEase = strikePlugged = 0.0f;
+        loopEnv = 0.0f; loopEndsSeen = loop.ends();      // LOOP's ENV at 0 and no END> for an end before (A72): PANIC drops it
         wire = {};
         std::fill (cvNow, cvNow + kNumCvOuts, 0.0f);
         showDrift();
@@ -794,7 +796,7 @@ private:
     void loopNode() noexcept
     {
         put (kLoopAudioOut, 0.0f, 0.0f);
-        if (! loopRuns) return;
+        if (! loopRuns) { followLoop (0.0f); return; }
         for (int i = 0; i < kNumLoopParams; ++i) loopNow[i] += aParam * (loopTo[i] - loopNow[i]);
         setLoopKnobs();
         if (loop.capturing() && staticGain > 1.0e-3f && live.has (kLoopAudioIn, kRadioAudioOut)) loopHasStatic = true;      // LI-03
@@ -806,8 +808,12 @@ private:
         if (loop.capturedFrames() > loopFolded) foldOverview();      // LOOP's editor: the overview, from the reel
         else if (loop.layering()) foldFrame (loop.layerFrame());     // a layer (LD12): the frame it wrote
         if (sounding) put (kLoopAudioOut, loopNow[kLoopLevel] * ll, loopNow[kLoopLevel] * lr);
+        followLoop (sounding ? std::max (std::abs (ll), std::abs (lr)) : 0.0f);
         loopRuns = loop.capturing() || loop.sounding();
     }
+    /** ENV (A72, step 7; OD-17): the original's envelope follower, on LOOP's playback before LEVEL (the original has no level
+        after it, and so ENV into LEVEL's CV closes no loop). Every sample, LOOP running or not: STOPPED, it falls */
+    void followLoop (float peak) noexcept { loopEnv += (peak > loopEnv ? aLoopAttack : aLoopRelease) * (peak - loopEnv); }
     /** KORUPT, where a cable hears it. Its switch is a bypass (A42, S1; D3): on, MIXED is `in + e (y - in)`, `e` its 20 ms
         switch, at every `e`, 1 included, VINTAGE's trim in `y` and not A31's (Q5); bypassed and faded, MIXED is its input,
         exactly, SQUARE, OSC, SUB and its control outputs nothing, and its DSP does not run. Mono in, the same out on both channels */
@@ -1254,6 +1260,7 @@ private:
         cvNow[kRadioLevelOut - kFirstCvOut] = radioLevel(); cvNow[kRadioActivityOut - kFirstCvOut] = radioActivity();
         cvNow[kRoomLevelOut - kFirstCvOut] = clamp01 (c.room.level); cvNow[kRoomActivityOut - kFirstCvOut] = clamp01 (c.room.activity);
         cvNow[kRoomBrightnessOut - kFirstCvOut] = clamp01 (c.room.brightness);
+        cvNow[kLoopEnvOut - kFirstCvOut] = std::min (loopEnv, 1.0f);      // ENV: 1 is full scale, the original's 8 V (A72)
         // ---- the trigger outputs and the sample-and-hold (C4, C5; A67). HITS's events through STRIKE's detector; on an
         // event at TRIGGER IN, HOLD OUT takes SIGNAL IN's sum, clamped to -1 .. +1, and keeps it. Neither reset() nor
         // panic() touches them: PANIC keeps the value (C4.4), and a level held high is no new edge (C5.3)
@@ -1264,6 +1271,12 @@ private:
 #endif
         trigNow[kRadioHitsTrigOut - kFirstTrigOut] = radioHitsTrig.process (broadcast, step) ? 1.0f : 0.0f;
         trigNow[kRoomHitsTrigOut - kFirstTrigOut] = roomHitsTrig.process (cvNow[kRoomActivityOut - kFirstCvOut], step) ? 1.0f : 0.0f;
+        if (advance)      // END> (A72, step 7; OD-17): an event when LOOP ended a gene or its splice in the interval before. Set before
+        {                 // every reader: LOOP's own NEXT, MARK and PLAY hear it an interval after the end
+            const uint32_t n = loop.ends();
+            trigNow[kLoopEndTrigOut - kFirstTrigOut] = n != loopEndsSeen ? 1.0f : 0.0f;
+            loopEndsSeen = n;
+        }
         // ---- DRIFT A and B (C3; A68), from inputs formed of the previous interval's DRIFT and HOLD values (C2.8, C3.7): each
         // control as ROOM's nine, its knob + COUPLE x the smoothed, clamped sum of its cables (C2.2 to C2.4); IN, Signal B, as
         // SIGNAL IN, the clamped sum, unsmoothed (C3.3). Once a control interval only, not again when controls snap (C3.6)
@@ -1430,8 +1443,8 @@ private:
             loopRuns = loop.capturing() || loop.sounding();
         }
         // ---- LOOP's slice trigger (loop.play_in; MODULATION-DESIGN-REVIEW.md, section 7; D14 (B), A69): an event plays the
-        // current splice from its start to the end of its gene. It reads every trigger output of this interval (it feeds
-        // none), once per rising edge, 20 ms apart at least (D11). PANIC holds it until the user's PLAY restarts LOOP or CAPTURE completes a new loop (PR-2, A70;
+        // current splice from its start to the end of its gene. It reads every trigger output of this interval (LOOP's own END>
+        // an end of the interval before: A72, step 7), once per rising edge, 20 ms apart at least (D11). PANIC holds it until the user's PLAY restarts LOOP or CAPTURE completes a new loop (PR-2, A70;
         // PR-3): an event while held is dropped, never queued. It counts in no PLAY: loopStarts is the user's (PR-4). Once a
         // control interval, not again when controls snap
         // ---- LOOP's MARK IN and NEXT IN (A72; OD-9, OD-10): after the user's actions, before the slice trigger, so a NEXT
@@ -1711,6 +1724,8 @@ private:
     bool koruptRuns = false;      // its DSP: where it is heard, on or fading off
     loop::Loop loop;              // LOOP (docs/p1/LOOP.md)
     float loopNow[kNumLoopParams] = {}, loopTo[kNumLoopParams] = {};
+    float loopEnv = 0.0f, aLoopAttack = 0.0f, aLoopRelease = 0.0f;      // ENV's follower (A72)
+    uint32_t loopEndsSeen = 0;                                           // LOOP's ends() at the last interval: END> (A72)
     bool loopSizeMoved = false, loopPlain = true;      // a cable into SIZE, and the side of N1's boundary LOOP is on (A72, OD-6)
     int lastLoopAction[kNumLoopActions] = {};
     bool loopRuns = false, loopHasStatic = false, loopSnap = false;

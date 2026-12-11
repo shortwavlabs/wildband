@@ -583,6 +583,8 @@ Nothing is ported in this audit.
 | The expander's bitcrusher and filter (7 parameters, 6 CV inputs) | none | **omitted, no reason** | LOOP.md §11.6 |
 | Reels: save, load, 32 reels | none | **omitted** | LP-13: nothing of LOOP's audio is saved |
 
+**Amended 2026-12-11 (A72, step 7):** CV OUTPUT and EOSG are built, as `loop.env_out` (ENV) and `loop.end_trig_out` (END>). The CLK input, CLEAR SPLICES, ORGANIZE's CV and the expander are deferred by the owner (OD-17): decided omissions, not gaps ([LOOP.md](../p1/LOOP.md), §11.6).
+
 ### 7.3 DRIFT (the original's Drift)
 
 | The original | WILDBAND | Class | Basis |
@@ -673,6 +675,7 @@ The tiers are cumulative.
   - **Found:** step 1's two inputs (48) lowered an input socket's reach below the accepted 13.76 px (A69, 46 inputs, `src/Main.cpp`) to 13.19 px at the default width, and from 12.02 to 11.52 px at the smallest. It was not reported at step 1.
   - **Built, provisional and revertible:** a row of more than 46 sockets wraps onto further lines, in the same order, 62 px apart, each line carrying its modules' names. 46 is the most accepted on one line. The line count comes from the port counts, never the width, so a resize moves no socket to another line. The windows grow by 62 px per extra line: 1290 × 1260 today (inputs on 2 lines of 24, outputs on 1 line of 37). Not production visual design.
   - **Reach now:** set by the longest line, the outputs' 37: 15 px (the ring's cap) at the default width, 14.9 at the smallest. At 92 inputs, 2 lines of 46 give 13.76 and 12.02 again; past 92, a third line.
+  - **Amended 2026-12-11 (A72, step 7):** 39 outputs, still on 1 line (LOOP's ENV and END> beside its OUT).
   - **Amended 2026-12-11 (A72, step 6, RESEED):** 80 inputs, on 2 lines of 40.
   - **Amended 2026-12-11 (A72, step 6):** 78 inputs, on 2 lines of 39. With an odd count a line, a socket sits at the field's centre, which UI-11d had taken for empty space; the check now takes the first free point above it.
   - **Amended 2026-12-11 (A72, step 5):** 76 inputs, on 2 lines of 38. The inputs' line now sets the reach: still 15 px (the ring's cap) at the default width, 14.6 px at the smallest (14.9 before). PG-11's headless check passes on both lines.

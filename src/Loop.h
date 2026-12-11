@@ -16,6 +16,8 @@
 // own correction of where and how a layer is written.
 // Added (2026-12-06, docs/p1/LOOP-EDITOR.md): the editor's operations (Edit, the splice list's revision, Splices' indexOf to
 // apply, LoopT's edit and busy), WILDBAND's own, under this file's licence. Bookkeeping on the splice list, not DSP.
+// Added (2026-12-11, A72 step 7, OD-17): ends(), a count of the ends the original's EOSG marks (a gene's in the grains; in the
+// plain loop, N1's, the period's or a one-shot's), WILDBAND's own. The envelope (ENV) is the engine's, on this file's output.
 #pragma once
 
 #include <algorithm>
@@ -712,6 +714,9 @@ public:
     bool emptiedByRate() const noexcept { return emptiedByRate_; }
 
     bool capturing() const noexcept { return recording_; }
+    /** How many ends LOOP has played (A72, step 7; OD-17): a voice's gene ending in the grains (the original's endOfGene),
+        the splice's period in the plain loop, or a plain one-shot's end. It only grows: END> is an interval in which it moved */
+    uint32_t ends() const noexcept { return ends_; }
     /** A layer is being written (State::overdubbing), and the frame its last sample went to (for the overview). */
     bool layering() const noexcept { return layering_; }
     size_t layerFrame() const noexcept { return layerFrame_; }
@@ -950,6 +955,8 @@ private:
         }
         if (! ended || pendingStop_)
             return;
+        if (plainMode())
+            ++ends_;      // A72: a plain one-shot stops before its period wraps; its end is here (a gene's was counted in grains())
         oneShot_ = false;
         if (fadesGestures())
         {
@@ -1056,7 +1063,10 @@ private:
         }
         outL = l;
         outR = r;
-        plainPos_ = wrapRelative (p + static_cast<double> (speedState_.ratio), period);
+        const double next = p + static_cast<double> (speedState_.ratio);
+        if ((next >= period || next < 0.0) && ! endingShot_)      // the period played, forward or back (A72): an end, unless a one-shot's
+            ++ends_;                                               // own end was counted (endOfGene()) and its fade runs on
+        plainPos_ = wrapRelative (next, period);
     }
 
     // The grains (the original's GrainEngine), as written
@@ -1159,6 +1169,7 @@ private:
             {
                 v.active = false;
                 geneEnded_ = true;      // the original's endOfGene
+                ++ends_;                // and its EOSG (A72)
             }
         }
         triggers (gene, speed);
@@ -1228,6 +1239,7 @@ private:
     int fadeDir_ = 0;
     bool pendingClear_ = false, pendingMark_ = false, pendingNext_ = false, pendingStop_ = false, pendingEdit_ = false;
     // The slice trigger (A69): one waiting for its fade out; a one-shot playing, and how far it has played; a gene's end
+    uint32_t ends_ = 0;      // ends() (A72)
     bool pendingRetrigger_ = false, oneShot_ = false, geneEnded_ = false, endingShot_ = false;      // endingShot_: the pending stop is a one-shot's end
     double played_ = 0.0;
     Edit pending_;

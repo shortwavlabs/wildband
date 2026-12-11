@@ -1,0 +1,67 @@
+A72 step 7: LOOP's envelope CV output and end-of-splice trigger output (OD-17)
+=============================================================================
+Tree: 86821d2 plus this (src/Patch.h, src/Engine.h, src/Loop.h, src/InstrumentUI.h, tests/RoutingTests.cpp,
+tools/StateCheck.cpp, docs/PORTS-AND-PARAMETERS.md, docs/p1/LOOP.md, docs/p2/CONTROL-COVERAGE-AUDIT.md).
+
+The original, read in place (shortwavlabs/vcv-tapestry at 48517c8):
+  src/dsp/tapestry-dsp.h: an envelope follower on the module's output (its playback, S.O.S. at 1 in WILDBAND), the
+  larger of |L| and |R|, attack 1 ms and release 100 ms (1 - exp(-1 / (rate x time))), times 8 V (kCvOutMax,
+  tapestry-core.h). result.endOfSpliceGene is set when the grain engine reports a gene's end (tapestry-grain.h: a voice's
+  phase reaching 1); src/Tapestry.cpp turns it into a 1 ms 10 V pulse on EOSG ("End of Marker/Grain").
+
+What was built:
+  loop.env_out (ENV, CV, unipolar): that follower, every sample, on LOOP's playback before LEVEL (the original has no
+  level after it, and ENV into LEVEL's CV then closes no loop); 1 is full scale (the original's 8 V), clamped there.
+  It runs whether LOOP runs or not, so STOPPED it falls by its release. reset() (so PANIC) sets it to 0.
+  loop.end_trig_out (END>, trigger): LOOP counts its ends (Loop::ends()): a voice's gene ending in the grains, where
+  the original sets endOfGene; in the plain loop (N1, WILDBAND's own), each end of the splice's period, forward or back,
+  and a one-shot's end, decided before the period wraps (the wrap during its fade is then not counted). The engine
+  compares the count once a control interval: an event in the interval after an end. reset() takes the count as seen,
+  so PANIC drops an end counted before it.
+  Both on a new node, kNodeLoopOut (control only, no step), as DRIFT's outputs are (C3.7): the graph refuses a cable
+  within one node, and the original's classic patches are EOSG into SHIFT or PLAY, and its CV into its own CV inputs.
+  The field shows them beside LOOP's OUT. 119 ports: 39 outputs (20 audio, 13 CV, 6 trigger), 80 inputs.
+  The two outputs are inserted among the outputs (the registry keeps outputs, then inputs, by type), so every input's
+  index moved by 2: the first such shift in A72. Nothing is saved or hosted by number: patches and normals by ID,
+  the normals' mask counted from the first input, which moved with them.
+
+Checks, written first and seen failing (routing suite, --loop-outputs; also in its full run):
+  RED: 7 checks, 5 failed. MD-40 (the declaration) and MD-41 (a rollback by ID) passed: the ports existed, nothing
+  drove them. GREEN: 7 of 7.
+    MD-40 declared; END> into LOOP's own NEXT, PLAY and MARK and ENV into its SPEED accepted; type mismatches refused.
+    MD-41 a patch naming an output a build does not know: that cable dropped, the others kept. The build before this
+          step reads a patch with ENV or END> so.
+    MD-42 the plain loop: END> at each wrap of a 47760-sample period, forward (5 in 5 s) and reverse (6), each within
+          one interval of it and in the interval after LOOP counted the end; none in SPEED's stop band, STOPPED or EMPTY.
+    MD-43 one-shots from STOPPED (PLAY IN): one END> each; 47520 samples after the event in the plain loop (its period
+          less the 5 ms fade, exactly), 3056 in the grains (SIZE 0.5, DENSITY 0: its gene, 3045). The grains playing at
+          DENSITY 0.6: 118 events in 3 s, each in the interval after the end.
+    MD-44 ENV: bit for bit the same at LEVEL 1 and 0.25 (before LEVEL); a 0.25 sine reads 0.238 .. 0.2426; STOPPED it
+          falls to 0.3679 of itself in 100 ms (e^-1, the release); PANIC 0 at once and while STOPPED; after PLAY, every
+          2 ms: 0.026 0.110 0.182 0.204 0.222 0.230 0.235 0.236 0.238 0.240 of a steady 0.243. On a sine the 1 ms
+          attack acts only near the peaks, hence the tail.
+    MD-45 an end counted in the interval before PANIC: no END> after it, LOOP STOPPED; after the user's PLAY, again.
+    MD-46 END> into NEXT IN, three splices: 15 moves in 5 s, each to the next, one per END> (15). END> into PLAY IN
+          and ENV into SPEED (depth 0.5, COUPLE 1): 10 s finite, ENV at most 0.243, 27 ends. No allocation with both
+          cabled and PANIC every 3000 blocks.
+  Two test corrections, before GREEN: MD-46 first made its second MARK 0.3 s after the first, where a plain MARK
+  restarts the splice it shortens, so the mark fell on a wrap and made no third splice (now 0.15 s); MD-44 first
+  checked the rise at 10 ms only (0.914 of steady against 0.9), now at 6 ms (0.6) and 20 ms (0.95).
+  LT-01 and LT-16 now take every trigger output by range, not by a list that had to grow.
+  State check: UI-11a counts fourteen trigger ports; 155 of 155. Field: outputs on 1 line of 39, inputs 2 of 40.
+  Settings check: 134 of 134. --capacity 9 of 9.
+Unmodulated sound: RT-01's digests byte-identical to step 1's.
+Full suite: ctest 16 of 19, the same three failing lines as step 2's run (loop integration 65, 15 failed, LI-01;
+rings 568, 1, RP-05; routing now 606, 1, RT-01 row 10). The build's warnings as before step 7.
+
+Audition items: ENV's level (a 0.25 playback reads 0.24; a full-scale one, 1); END> in the grains at high DENSITY
+fires every overlap (118 in 3 s at 0.6), as the original's EOSG does; END> into NEXT IN.
+
+Checks outside ctest, on this tree (step 7 touches reset(), so PANIC):
+  tools/run_panic_check.sh: 304 checks, 0 failed; RT-12 4 cases, 0 not silent, 0 inconclusive.
+  wildband_routing_tests --cost (96 kHz, 32-sample blocks, one run, this machine): models 0, 1 and 2 at 16.68, 16.62
+  and 16.07 us mean per block (5.0 % of the period), worst 48.1 us; every CV slot cabled 16.85 us. Step 6's run: 16.30,
+  16.26, 15.74. The follower runs every sample; how much of the 0.4 us is it and how much one run's spread is unknown.
+  Lifecycle and tuner checks not run: no host parameter, no tuner change.
+After these, one comment in Engine.h changed (the slice trigger's: LOOP's END> now among what it reads); rebuilt,
+--loop-outputs 7 of 7 and the digests identical again.

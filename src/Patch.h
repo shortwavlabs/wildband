@@ -97,8 +97,10 @@ inline constexpr const char* moduleNames[kNumModules] = { "RADIO", "LOCAL", "MIC
     so no cable into it closes a loop (S7) */
 enum Node : int { kNodeRadio, kNodeLocal, kNodeMic, kNodeVoice, kNodeLoop, kNodeKorupt, kNodeDissolve, kNodeRings, kNodeFilter, kNodeDelay, kNodeReverb, kNodeMixer, kNodeMaster,
                   kNodeDissolveB, kNodeReference, kNodeVoiceWet, kNodeSh,      // the sample-and-hold: control only, no audio step
-                  kNodeDrift, kNodeDriftA, kNodeDriftB, kNumNodes };           // DRIFT's outputs, and A's and B's inputs, apart: so A and B may read
+                  kNodeDrift, kNodeDriftA, kNodeDriftB,                        // DRIFT's outputs, and A's and B's inputs, apart: so A and B may read
                                                                                // their own outputs and each other's (C3.7). Control only
+                  kNodeLoopOut, kNumNodes };      // LOOP's ENV and END> (A72, step 7), apart from LOOP: so they may reach LOOP's own inputs, as the
+                                                  // original's CV and EOSG reach its knobs' CV, SHIFT and PLAY. Control only
 
 enum Port : int
 {
@@ -111,9 +113,11 @@ enum Port : int
     kKoruptLockOut, kKoruptTrackingOut, kKoruptGlitchOut,
     kShHoldOut,      // the sample-and-hold's HOLD OUT, bipolar (C4.1, A67)
     kDriftAOut, kDriftBOut, kDriftCOut,      // DRIFT's A, B and C, bipolar (C3.4, A68)
+    kLoopEnvOut,      // LOOP's ENV, an envelope of its playback (A72, step 7; OD-17)
     // trigger outputs (D9, A67): an event is one control interval at 1 (C5.1)
     kRadioHitsTrigOut, kRoomHitsTrigOut, kShTrigOut,
     kDriftATrigOut, kDriftBTrigOut,          // DRIFT's events, one at each new segment (C5.2, D10, A68)
+    kLoopEndTrigOut,      // LOOP's END>, one at each end of a gene or of the splice (A72, step 7; OD-17)
     // inputs, control first
     kResAudioIn, kResPitchIn, kResShapeIn, kResDampIn, kResExciteIn, kResDriftIn, kResFeedbackIn,
     // ROOM's nine, in SpaceParam's order (Room.h): a cable adds its depth times its source to the control
@@ -181,11 +185,13 @@ inline constexpr PortSpec ports[kNumPorts] = {
     { "drift.a_out", "A", kModDrift, PortDirection::Output, PortType::CV, PortSpec::kUnlimited, kNodeDrift, true },
     { "drift.b_out", "B", kModDrift, PortDirection::Output, PortType::CV, PortSpec::kUnlimited, kNodeDrift, true },
     { "drift.c_out", "C", kModDrift, PortDirection::Output, PortType::CV, PortSpec::kUnlimited, kNodeDrift, true },
+    { "loop.env_out", "ENV", kModLoop, PortDirection::Output, PortType::CV, PortSpec::kUnlimited, kNodeLoopOut },
     { "radio.hits_trig_out", "HIT>", kModRadio, PortDirection::Output, PortType::Trigger, PortSpec::kUnlimited, kNodeRadio },
     { "room.hits_trig_out", "HIT>", kModRoom, PortDirection::Output, PortType::Trigger, PortSpec::kUnlimited, kNodeMic },
     { "sh.trig_out", "TRIG", kModSh, PortDirection::Output, PortType::Trigger, PortSpec::kUnlimited, kNodeSh },
     { "drift.a_trig_out", "A>", kModDrift, PortDirection::Output, PortType::Trigger, PortSpec::kUnlimited, kNodeDrift },
     { "drift.b_trig_out", "B>", kModDrift, PortDirection::Output, PortType::Trigger, PortSpec::kUnlimited, kNodeDrift },
+    { "loop.end_trig_out", "END>", kModLoop, PortDirection::Output, PortType::Trigger, PortSpec::kUnlimited, kNodeLoopOut },
     { "resonator.audio_in", "IN", kModResonator, PortDirection::Input, PortType::Audio, kMaxFanIn, kNodeVoice },
     { "resonator.pitch_cv_in", "PITCH", kModResonator, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeVoice },
     { "resonator.shape_cv_in", "SHAPE", kModResonator, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeVoice },
@@ -469,7 +475,7 @@ static_assert (kNumSteps <= 64 && kNumNodes <= 64);      // each fits a Mask (RT
 inline int stepOf (int port) noexcept
 {
     static constexpr int8_t byNode[kNumNodes] = { kStepRadio, kStepLocal, kStepMic, kStepVoiceBlend, kStepLoop, kStepKorupt, kStepDissolve, kStepRings,
-                                                  kStepFilter, kStepDelay, kStepReverb, kStepMixer, -1, kStepDissolveB, kStepReference, kStepVoiceWet, -1, -1, -1, -1 };      // MASTER, the S&H and DRIFT: no step
+                                                  kStepFilter, kStepDelay, kStepReverb, kStepMixer, -1, kStepDissolveB, kStepReference, kStepVoiceWet, -1, -1, -1, -1, -1 };      // MASTER, the S&H, DRIFT and LOOP's ENV and END>: no step
     if (port < 0 || port >= kNumPorts || ports[port].type != PortType::Audio) return -1;
     return byNode[ports[port].node];
 }
