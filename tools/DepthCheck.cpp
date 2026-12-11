@@ -526,16 +526,22 @@ int main (int argc, char** argv)
                 bool kept = true;
                 if (firstFrom >= 0)
                 {
+                    // A73: its cable at 50 % (so its badge stays drawn) and another cable selected; a press on the badge must
+                    // select the badge's cable (A61: "a badge belongs to its own cable"). The first run pressed the badge of
+                    // the cable already selected, which a press on the socket beneath also leaves selected: it showed nothing
                     empty();
-                    g.connect (firstFrom, firstTo, 0.5f); pb.onChange(); pb.select (firstFrom, firstTo); pump (30);
+                    const int under = pb.hit (pb.badge (firstFrom, firstTo).getCentre()).socket;
+                    const int other = U2 != under && U2 != firstTo ? U2 : U;
+                    g.connect (firstFrom, firstTo, 0.5f); g.connect (cv, other); pb.onChange(); pb.select (cv, other); pump (30);
                     const Graph had = g;
                     snap (size.x == kMinWidth ? "4f-badge-smallest.png" : "4f-badge-default.png");
                     clickMain (inMain (pb.badge (firstFrom, firstTo).getCentre()));
                     kept = pb.selected == firstTo && pb.selectedFrom == firstFrom && g == had;
-                    pressedOne = id (firstFrom) + ">" + id (firstTo) + "'s badge pressed at its centre: " + (kept ? "kept selected" : "lands on " + (pb.selected < 0 ? juce::String ("nothing selected") : "the cable into " + id (pb.selected))
-                                                                                                  + (g == had ? "" : ", the patch changed"));
+                    pressedOne = id (firstFrom) + ">" + id (firstTo) + "'s badge (drawn over " + (under >= 0 ? id (under) : juce::String ("no socket"))
+                                 + "), pressed at its centre while the cable into " + id (other) + " is selected: "
+                                 + (kept ? "its cable selected" : (pb.selected < 0 ? juce::String ("nothing selected") : "the cable into " + id (pb.selected) + " selected") + (g == had ? "" : ", the patch changed"));
                 }
-                check (lost == 0 && kept, sz + "every badge of a line-2 control cable is pressable where it is drawn (a press there keeps its cable selected, A61): "
+                check (lost == 0 && kept, sz + "every badge of a line-2 control cable is pressable where it is drawn (a press there selects its cable, A61): "
                                           + juce::String (pairs - lost) + " of " + juce::String (pairs) + " output and input pairs whole (its centre and four points 3 px inside its corners find it, not a socket); "
                                           + juce::String (centres) + " with the centre on a line-1 socket; " + pressedOne);
                 m->load (Factory::New); pb.select (-1, -1); pump (30);
