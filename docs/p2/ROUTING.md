@@ -2083,5 +2083,5 @@ approved PANIC rearming policy" ([A69.txt](evidence/A69.txt) §10 to §13; [LOOP
 - **The field:** each window 30 px wider (the editor 1290 x 1198; the standalone 1290 by default, 1130 at the
   smallest), so a socket's reach stays as accepted.
 - **Tests:** LOOP's LT-02 to LT-06 and LT-09; the engine's LT-01, LT-06, LT-08, PT-01 to PT-04 and PT-08; each seen red
-  before its code. LT-07 is the suites, unchanged. The window checks on this tree are not yet run (A69.txt §13).
+  before its code. LT-07 is the suites, unchanged. The window checks pass on it (A69.txt §15).
 

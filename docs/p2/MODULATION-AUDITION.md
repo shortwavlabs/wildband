@@ -171,7 +171,6 @@ Also try MIC **HIT>** (standalone) or RADIO **HIT>** (with RECEIVE on) into S&H 
 - **Open, and red in the tests (none re-baselined):** RT-01 row 10, RP-05 at 88.2 kHz, LI-01's 15 comparisons with PANIC and from PANIC on, and the suite's other lines as at A63 (17 in all).
 - **Not run:** RT-13, and A47's held-out qualification.
 - **The gap with RECEIVE and MIDI CC 120** (registered, not excluded): a RECEIVE turned on in the same 30 Hz step as a MIDI PANIC.
-- **The window checks have not been run on this build yet** (SettingsCheck, DepthCheck, EditorCheck, the hosted editor): they wait for full screen control ([evidence](evidence/A69.txt) §13). Before sealing, they are run.
 - **The slice trigger's PANIC hold is tested in the engine only.** The shells take PANIC before each block, as tested for STRIKE's hold; there is no shell-level check of the slice trigger's own.
 - **In the plug-ins,** the editor was driven by JUCE's own hosting code, not in Logic or Live; auval and the installed checks are your step.
 - **The knobs and their places are the development UI's.** Their layout, and whether DRIFT shows its movement, are for the production UI.

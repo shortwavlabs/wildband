@@ -233,3 +233,18 @@ approved PANIC rearming policy." The corrections are committed first, alone; ste
      15 lines unchanged), PANIC 298, lifecycle 41 and 52, the plug-in's full mode 86, the tuner 28: each 0 failed but
      the suite's 17. The window checks are not run: full screen control has not been answered (not asked again).
 
+15. The window checks on 9758648 (the owner: "Yes, run them", 2026-12-11)
+--------------------------------------------------------------------------
+  Every binary newer than every source it builds from (the window checks built by name at 01:53 UTC); the tree clean
+  at 9758648; the screen unlocked; full screen control held from 02:12 to 02:17 UTC, released after.
+  - SettingsCheck 129, 0 failed (02:12:26-02:12:54). DepthCheck 79, 0 failed (02:12:54-02:15:06): its first run on
+    A68's and A69's code (section 14 d). EditorCheck 33, 0 failed (through tools/run_editor_check.sh).
+  - The hosted editor (expect=1290x1198), first run: 28 checks, 2 failed, the same line in both formats: "a second
+    control cable, RADIO LEVEL > SHAPE, its DEPTH clicked at the right end (+100 %)". The cause is the check's: the
+    right-end click was pinned at x 909, the track's end at 1260 wide (266 + 702 - 58), and section 12's width change
+    moved the middle click (603) but not this one; at 1290 the track ends at 940. tools/PluginCheck.cpp: 939. Rebuilt
+    (the check only), rerun: 28 checks, 0 failed (02:16-02:17), VST3 and AU. The plug-in check's full mode with the
+    rebuilt binary: 86, 0 failed. Its other modes do not reach the changed line; lifecycle was not rerun for it.
+  So every check named in this file has now run on step 4's tree, and the corrections' window evidence (section 8's
+  correction) is this run's: their tree is contained in it.
+

@@ -1059,7 +1059,7 @@ void editorGestures (juce::AudioPluginFormatManager& fm, const juce::String& for
         check (made && std::abs (zero) <= 0.02f && is (minus, -1.0f), format + " hosted editor, G7: RADIO HITS > STRIKE made and selected; its DEPTH strip, clicked at its middle and at its left end: "
                                                                    + juce::String (juce::roundToInt (zero * 100)) + " %, then " + juce::String (juce::roundToInt (minus * 100)) + " %");
         stroke (at (kRadioLevelOut), at (kResShapeIn));
-        click (inWindow ({ 909.0f, sy }));
+        click (inWindow ({ 939.0f, sy }));      // the track's right end: 266 + 732 - 58 (A69; 909 at 1260 wide)
         const float plus = depthOf (kRadioLevelOut, kResShapeIn);
         check (made && is (plus, 1.0f) && is (depthOf (kRadioActivityOut, kResExciteIn), -1.0f) && graphOf (format, *p).contains (kRadioLevelOut, kResShapeIn),
                format + " hosted editor: a second control cable, RADIO LEVEL > SHAPE, its DEPTH clicked at the right end (+100 %): each keeps its own");
