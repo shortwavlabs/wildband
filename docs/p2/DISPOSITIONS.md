@@ -757,3 +757,17 @@ The owner: "Approved: seal p2-routing-7 for the next patching audition." No DSP 
 | "Once the corrections and regression checks pass, seal auditions/p2-modulation-1 from the final committed revision." | Sealed from `29a1a5c` (documents only after `48b7c95`), 145 files, its checksums verified before and after its checks; the other candidates unchanged. On its own binaries: the suite's A63 lines only, PANIC 304, lifecycle 41 and 52, tuner 28, full mode 86, state 144, each 0 failed. The window checks, after your yes, from inside the folder: EditorCheck 33, DepthCheck 79, SettingsCheck 129, the hosted editor 28, each 0 failed ([A70-seal.txt](evidence/A70-seal.txt) §5) |
 
 **Readings, for the owner:** a layer completed after PANIC (OVERDUB on) is not a new capture and does not rearm; "empty" is read as LOOP EMPTY after the capture, so a capture of silence (LOCAL still held) is a playable, silent loop and rearms ([A70.txt](evidence/A70.txt) §2).
+
+### The complete modulation and control coverage audit (A71)
+
+| Asked | Done |
+|---|---|
+| "Perform a read-only, source-level audit of the current instrument." (every module and utility; the planned ones apart) | [CONTROL-COVERAGE-AUDIT.md](CONTROL-COVERAGE-AUDIT.md), read against `285b8f8`, whose code is the candidate's (`29a1a5c`). Nothing built, run, sealed, installed or merged |
+| "Create a table with one row per parameter, control, switch or musical action." | §2: one table per module, with every column asked, and the registry by module (§2.14) |
+| "Identify every continuous musical control lacking a CV input." | §3: 26 of 49, none excluded; a law for each proposed destination, with the exceptions (TUNE, COUPLE, the master LEVEL, KORUPT's programs, LOOP's SIZE and SPEED, VOICE WET LEVEL) |
+| "Register LOOP NEXT as a mandatory trigger input." | `loop.next_in`, registered as mandatory here and in [PORTS-AND-PARAMETERS.md](../PORTS-AND-PARAMETERS.md). Its proposed contract: the audit's §5.1 (read in the source; untested) |
+| "RECEIVE, MIC authorization and PANIC must not become autonomous modulation destinations." | Recorded as never destinations, with the other user-only actions (§5) |
+| "Compare KORUPT, LOOP and DRIFT against their original Tapestry VCV Rack implementations." | §7, classified. Not recorded anywhere until now: the original's CLEAR SPLICES gate |
+| "Using the complete proposed inventory, calculate…" | §8: 79 to 92 inputs (the mask holds 64), 116 to 154 ports (the index holds 127); 64 cables enough for today's patches, not for the inventory |
+| "Update PORTS-AND-PARAMETERS.md to accurately reflect the implementation" | Corrected against the source: 83 ports, the fifty host parameters, KORUPT's and LOOP's ports built, DRIFT's MIDI targets, the patch's settings, the standalone's unsaved DRIFT seeds |
+| "Stop for owner review of the complete inventory." | Stopped. Twenty-four decisions (OD-1 to OD-24) and a sequence are in the audit's §9 and §10 |

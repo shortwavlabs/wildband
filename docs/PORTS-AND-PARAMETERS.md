@@ -1,6 +1,6 @@
 # WILDBAND — Ports and parameters: the inventory
 
-One list, kept through development (owner, 2026-12-01): a change that adds, removes or re-ranges a port, a parameter, a trigger or a saved choice changes this file too. [Requirements](MODULATION-AND-PATCH-FIELD.md). As of `p1/r8-convergence` (P1-R, not merged); checked against the source on 2026-12-01. ROOM's entries ([ROOM.md](p1/ROOM.md)): as of `p1/room`, checked against the source on 2026-12-04. KORUPT's ([KORUPT.md](p1/KORUPT.md)): as of `p1/korupt` (not merged), checked against the source on 2026-12-04.
+One list, kept through development (owner, 2026-12-01): a change that adds, removes or re-ranges a port, a parameter, a trigger or a saved choice changes this file too. [Requirements](MODULATION-AND-PATCH-FIELD.md). **Checked against the source of `p2/explicit-patching` at `285b8f8`, whose code is the candidate p2-modulation-1's (`29a1a5c`), on 2026-12-11 (A71).** The complete control matrix, the coverage counts and the proposals: [p2/CONTROL-COVERAGE-AUDIT.md](p2/CONTROL-COVERAGE-AUDIT.md). Earlier checks: `p1/r8-convergence` (2026-12-01); ROOM's entries on `p1/room` and KORUPT's on `p1/korupt` (2026-12-04).
 
 ## What every entry records (owner, 2026-12-01)
 
@@ -8,7 +8,7 @@ Existing and future modules alike. An entry is complete when it states: a **stab
 
 ## Ports (`src/Patch.h`)
 
-IDs are what saved patches store: never renamed. Types: audio, CV, trigger. Each CV output declares its range; every one is unipolar, 0 to 1, bounded and smoothed by its source (D1, A66), but the sample-and-hold's HOLD OUT, bipolar (C4.1, A67). An audio or CV input takes up to four cables, a CV input hearing the sum of depth times source clamped to −1 to +1 (D2, D4, A66; one cable until A66); outputs fan out. **The trigger type (`PortType::Trigger`, A48) has its first ports since A67:** HITS's two trigger outputs (below) and the sample-and-hold's. A trigger is one control interval at 1 (C5.1); a trigger input takes one cable, with no depth (D12), acts once per rising edge and drops, never queues, an edge sooner than its minimum interval (C5.3, C5.4); a cable never crosses types (D9). Since #43 the plug-ins have the patch bay too (MIC's sockets neutral there; [PLUGIN-UI.md](p1/PLUGIN-UI.md)).
+IDs are what saved patches store: never renamed. Types: audio, CV, trigger. Each CV output declares its range; every one is unipolar, 0 to 1, bounded and smoothed by its source (D1, A66), but the sample-and-hold's HOLD OUT, bipolar (C4.1, A67). An audio or CV input takes up to four cables, a CV input hearing the sum of depth times source clamped to −1 to +1 (D2, D4, A66; one cable until A66); outputs fan out. **The trigger type (`PortType::Trigger`, A48) has ports since A67:** HITS's two trigger outputs (below), the sample-and-hold's, DRIFT's two (A68) and LOOP's slice trigger (A69). A trigger is one control interval at 1 (C5.1); a trigger input takes one cable, with no depth (D12), acts once per rising edge and drops, never queues, an edge sooner than its minimum interval (C5.3, C5.4); a cable never crosses types (D9). Since #43 the plug-ins have the patch bay too (MIC's sockets neutral there; [PLUGIN-UI.md](p1/PLUGIN-UI.md)).
 
 | ID | Label | Direction, type | Meaning | Default cable |
 |---|---|---|---|---|
@@ -26,6 +26,12 @@ IDs are what saved patches store: never renamed. Types: audio, CV, trigger. Each
 | `resonator.drift_cv_in` | DRIFT | in, CV | | |
 | `resonator.feedback_cv_in` | FEEDBACK | in, CV | | |
 | `space.cutoff_cv_in`, `space.resonance_cv_in`, `space.time_cv_in`, `space.repeats_cv_in`, `space.age_cv_in`, `space.delay_cv_in`, `space.size_cv_in`, `space.decay_cv_in`, `space.reverb_cv_in` | ROOM CUTOFF, RES, TIME, REPEATS, AGE, DELAY, SIZE, DECAY, REVERB | in, CV | One per ROOM control (RM-15): the knob plus COUPLE × depth × source, clamped to 0–1 once, then smoothed by ROOM (RM-05). Heard only while ROOM is on | — |
+| `resonator.wet_in` | WET | in, audio | VOICE BLEND's wet side: MIX blends the voice's dry signal and what this input hears (A51) | the factory patches ([p2/ROUTING.md](p2/ROUTING.md)) |
+| `dissolve_b.audio_in`, `dissolve_b.audio_out` | DISSOLVE B IN, OUT | in, out, audio | A second DISSOLVE, on its own switch: DISSOLVE A's controls, its drive fixed at 1 (STRIKE acts on A only) | the factory patches |
+| `reference.audio_in`, `reference.audio_out` | REFERENCE IN, OUT | in, out, audio | An ordinary resonant filter into a feedback delay, for A/B listening | the factory patches |
+| `voice_wet.engine_in`, `voice_wet.reference_in`, `voice_wet.audio_out` | VOICE WET ENGINE, REF, OUT | in, in, out, audio | The engine, and REFERENCE while its switch is on, × VOICE WET LEVEL | the factory patches |
+
+**The registry today: 83 ports.** 37 outputs (20 audio, 12 CV, 5 trigger) and 46 inputs (18 audio, 26 CV, 2 trigger). Of the 26 CV inputs, 23 move a control and three carry a signal (`sh.signal_in`, `drift_a.in`, `drift_b.in`). KORUPT's, LOOP's, the S&H's, DRIFT's and the routing's ports are in their sections below; the whole registry by module is in [the audit](p2/CONTROL-COVERAGE-AUDIT.md), §2.14. Limits in the source: 64 inputs (the input mask), 127 ports (an `int8_t` index), 64 cables; the proposed inventory needs more ([the audit](p2/CONTROL-COVERAGE-AUDIT.md), §8).
 
 ## What a full-scale source does (`Engine::updateTargets`)
 
@@ -40,13 +46,15 @@ Depth × COUPLE × source, depth −1 to +1 per cable, smoothed over 20 ms; eval
 | DRIFT | Position +0.5, or movement up to 4 times faster (slower when negative) | Spray +0.5 | 0 to 1 |
 | FEEDBACK | Damping +0.3 | Regeneration +0.3 | 0 to 1; 0.95 |
 
-## Parameters (the host's twenty-five; IDs and order frozen)
+## Parameters (the host's fifty; IDs and order frozen)
 
 **Adding a host parameter (owner, 2026-12-03; [GLUE.md](p2/GLUE.md), GC-1 to GC-4).** These apply to every module, ROOM first:
 - **Saved MIDI targets are stable first (GC-2).** The plug-in's `midiMap` stores target numbers, and PREVIOUS, NEXT and the stations are numbered after the parameters, so any new parameter would re-point them. They are replaced by stable semantic identifiers, or an explicitly versioned migration, before any parameter is added. Existing knob, navigation and station mappings keep their meaning, and an older build never reinterprets a newer mapping as an unrelated action.
 - **Appended last (GC-1):** after every parameter established at the time, with a version hint above every hint shipped. No position or hint is reserved in advance.
 - **An explicit migration default (GC-3):** restoring a state saved without the parameter sets it to that default, even in an instance set otherwise.
 - **Both directions between versions (GC-4):** an older build ignores what it does not know.
+
+**The fifty, by version hint:** 1, the ten (`tune` to `static`); 2, `model`; 3, ROOM's nine; 4, KORUPT's five; 5, LOOP's five; 6, the mixer's twelve; 7, DRIFT's eight. The table lists the first twenty-five; LOOP's, the mixer's and DRIFT's are in their sections. All but `model` are MIDI targets (62 targets with PREVIOUS, NEXT, the six stations and LOOP's five actions). No CV input moves TUNE, COUPLE, MIX, LEVEL, STATIC, KORUPT's five, LOOP's five or the mixer's: A71 proposes them ([the audit](p2/CONTROL-COVERAGE-AUDIT.md), §3).
 
 
 | ID | Range, default | What it is | Modulation input |
@@ -79,7 +87,7 @@ Depth × COUPLE × source, depth −1 to +1 per cable, smoothed over 20 ms; eval
 
 **ROOM's nine** (docs/p1/ROOM.md, RM-14): version hint 3, after `model`; their defaults are also their migration defaults (a state or settings file without them restores these, ROOM off), provisional until the audition. Hosted order: the VST3 as declared above; the AU in JUCE's order (hint, then hashed ID), frozen in `tools/PluginCheck.cpp`: SIZE, TIME, CUTOFF, RESONANCE, REVERB, AGE, DECAY, DELAY, REPEATS. MIDI-learnable, saved by ID (`midiTargets`, `space.cutoff` …); format 1 (`midiMap`) cannot name them, so an older build never sees them.
 
-**KORUPT's five** (docs/p1/KORUPT.md, KR-06): version hint 4, after ROOM's; upstream's defaults, which are also their migration defaults (KORUPT off). Hosted order: the VST3 as declared above; the AU in JUCE's order, frozen in `tools/PluginCheck.cpp`: LEVEL, RATE, SQUARE, SUB, OSC (names `KORUPT LEVEL` …). MIDI-learnable after ROOM's, saved by ID (`korupt.level` …, KR-09). No modulation inputs until P2 (its ports: below).
+**KORUPT's five** (docs/p1/KORUPT.md, KR-06): version hint 4, after ROOM's; upstream's defaults, which are also their migration defaults (KORUPT off). Hosted order: the VST3 as declared above; the AU in JUCE's order, frozen in `tools/PluginCheck.cpp`: LEVEL, RATE, SQUARE, SUB, OSC (names `KORUPT LEVEL` …). MIDI-learnable after ROOM's, saved by ID (`korupt.level` …, KR-09). No CV inputs yet: P2 built KORUPT's audio and CV outputs, not its control inputs. A71 proposes them, with the two program CVs of the original ([the audit](p2/CONTROL-COVERAGE-AUDIT.md), §3).
 
 ## Saved choices (not parameters: not automated, not modulated)
 
@@ -94,6 +102,8 @@ Depth × COUPLE × source, depth −1 to +1 per cable, smoothed over 20 ms; eval
 | KORUPT's oscillator: ×n, and the input cycles it locks to | **×1** to ×8 (`korupt.oscProgram` 0–7); **every cycle**, every 2nd, every 4th (`korupt.oscRoot` 0–2) | the same IDs | the same IDs |
 | KORUPT's subharmonic: ÷n, and what it divides | **÷2** to ÷9 (`korupt.subProgram` 0–7); **the input**, the oscillator (`korupt.subSource` 0–1) | the same IDs | the same IDs |
 | KORUPT's loop | **glide**, vibrato (`korupt.mode` 0–1) | the same ID | the same ID |
+| The patch's settings (`PatchState`, `src/Migrate.h`) | DISSOLVE A and B on (per patch); their WET, 0–1, **1**; VOICE WET LEVEL, 0–4, **1**; REFERENCE heard in VOICE WET, **on**; ROOM's FILTER, DELAY and REVERB switches | with the patch | with the patch |
+| DRIFT's seeds | A **0.374151**, B **0.731937** | **not saved** (A71: harmless while nothing changes a seed) | `drift_a.seed`, `drift_b.seed` |
 
 KORUPT's choices are read strictly (decimal digits as written, within range); anything else is the default. ORIGINAL, KORUPT as written (the audition's comparison, KD1), is never saved and never a parameter: off at start-up and after a restore, and PANIC turns it off (KR-08).
 
@@ -101,7 +111,7 @@ Fixed, not choices: STRIKE plucks beside the broadcast, response Organic; the mo
 
 ## Not for modulation
 
-RECEIVE, LEARN, PANIC, MIC's enable and permission, KORUPT on/off, its choices and VINTAGE (formerly ORIGINAL), ROOM on/off and CLEAR (a panel button; `space.clear_in` waits for its port, P2), the station addresses, the audio device, ENGINE / DRY / REFERENCE (a listening comparison).
+**Never a modulation or trigger destination (owner, 2026-12-11):** RECEIVE, MIC's enable and permission, PANIC. Nor: LEARN, LOCAL's restart (the gesture that brings LOCAL back after PANIC), the patches' CLEAR, NEW and WILDBAND, the station addresses, the audio device, VINTAGE (formerly ORIGINAL), ENGINE / DRY / REFERENCE and the REFERENCE switch (listening comparisons), the output's protections. **Proposed to stay the user's** (A71, OD-14, OD-15): KORUPT on/off, ROOM on/off and its three sections, DISSOLVE A and B, the voicing modes, LOOP's CAPTURE and CLEAR. ROOM's CLEAR is a panel button; `space.clear_in` is registered (D20). KORUPT's two programs are proposed as stepped CV destinations (A71, OD-5).
 
 ## DRIFT A and DRIFT B (the owner's, 2026-12-07; built in A68, contract C3 of [MODULATION-DESIGN-REVIEW.md](p2/MODULATION-DESIGN-REVIEW.md), D5, D6, D10; audit [p2/DRIFT-AUDIT.md](p2/DRIFT-AUDIT.md))
 
@@ -115,7 +125,7 @@ Two instances of one port of Tapestry's Drift, sharing nothing. The resonator's 
 | `drift_X.in` | IN | in, CV, up to four cables | What MIX blends in (the original's "Signal B"): the clamped sum, unsmoothed. Unplugged, MIX does nothing |
 | `drift_X.speed_in`, `range_in`, `offset_in`, `mix_in` | SPEED, RANGE, OFFSET, MIX | in, CV, up to four cables | Each control is its knob + COUPLE × its cables' smoothed, clamped sum, within the knob's range (as ROOM's nine) |
 
-**Parameters** (version hint 7, after the mixer's; the 43rd to the 50th in the VST3's order; the AU's order JUCE's, frozen in `tools/PluginCheck.cpp`). The original's ranges and defaults, which are also their migration defaults (GC-3). Not MIDI targets yet, so no saved MIDI target moves (GC-2).
+**Parameters** (version hint 7, after the mixer's; the 43rd to the 50th in the VST3's order; the AU's order JUCE's, frozen in `tools/PluginCheck.cpp`). The original's ranges and defaults, which are also their migration defaults (GC-3). MIDI targets since A69 (DQ-18): appended after the mixer's and saved by ID, so no saved MIDI target moves (GC-2).
 
 | ID | Host name | Range | Default | Law (the original's) |
 |---|---|---|---|---|
@@ -124,7 +134,7 @@ Two instances of one port of Tapestry's Drift, sharing nothing. The resonator's 
 | `drift_X.offset` | … OFFSET | 0 to 1 | 0.5 | 2 × (offset − 0.5) added after RANGE; 12 ms |
 | `drift_X.mix` | … MIX | −1 to +1 | 0 | \|mix\| crossfades to IN, sign (mix) its polarity; 10 ms |
 
-**Saved, not parameters:** `drift_a.seed`, `drift_b.seed` (0 ≤ seed < 1; A 0.374151, the original's, and B 0.731937 by default). A restore restarts both generators from them; nothing else does: not PANIC, a host's reset, NEW, CLEAR or "WILDBAND" (C3.8, C3.9, D6). No reseed: the source has none.
+**Saved, not parameters:** `drift_a.seed`, `drift_b.seed` (0 ≤ seed < 1; A 0.374151, the original's, and B 0.731937 by default). Saved by the plug-ins only: the standalone does not save them (A71). A restore restarts both generators from them; nothing else does: not PANIC, a host's reset, NEW, CLEAR or "WILDBAND" (C3.8, C3.9, D6). No reseed: the source has none.
 
 ## The sample-and-hold (S&H; the owner's, 2026-12-07; built in A67, contracts C4 and C5 of [MODULATION-DESIGN-REVIEW.md](p2/MODULATION-DESIGN-REVIEW.md), D8, D9, D12)
 
@@ -166,9 +176,9 @@ The master bus compressor after the four-channel mixer ([requirements](p2/GLUE.m
 | Indicator | Gain reduction, read-only; not a modulation source (not requested) |
 | Not for modulation | Its bypass at 0 % stays exact; it never replaces or moves the output's protections |
 
-## Planned: KORUPT (owner, 2026-12-04; P2's ports; *proposed IDs*, final when P2 builds them)
+## KORUPT's ports (owner, 2026-12-04; built in P2's routing, the IDs final)
 
-The port of Tapestry's Korupt ([KORUPT.md](p1/KORUPT.md)), one mono channel. For its audition it sits in a fixed, temporary place (the excitation, before the resonator; KD2) with **no sockets**: these entries register what P2 must expose so that KORUPT is an independent module (before or after other processors, in parallel, straight to the mixer). Its controls, host parameters and saved choices are listed above, with the others.
+The port of Tapestry's Korupt ([KORUPT.md](p1/KORUPT.md)), one mono channel. For its audition it sat in a fixed, temporary place (the excitation, before the resonator; KD2) with no sockets. P2's routing built the ports below, so KORUPT is an independent module (before or after other processors, in parallel, straight to the mixer). **It has no CV input yet** (A71). Its controls, host parameters and saved choices are listed above, with the others.
 
 **Confirmed by the owner (2026-12-05; [KORUPT.md](p1/KORUPT.md) KP-1):** the square, oscillator, subharmonic and mixed outputs are each independently patchable, into other processors and straight into the mixer. The three voices are raw: they carry DC and bypass the mix's clip, DC block, low-passes and LEVEL. Their level and DC are part of P2's gain staging, and every place they can reach is in KQ-11's scope (KP-2).
 
@@ -183,13 +193,13 @@ The port of Tapestry's Korupt ([KORUPT.md](p1/KORUPT.md)), one mono channel. For
 | `korupt.tracking_out` | out, CV, unipolar 0–1 | The input's envelope gate (C2: zero on silence) |
 | `korupt.glitch_out` | out, CV, unipolar 0–1 | Derived from LOCK: how much the loop is slipping |
 
-Open, for P2: whether LOCK, TRACKING and GLITCH need more smoothing for use as CV (they are computed every sample: LOCK through its own filter, TRACKING from an envelope, GLITCH from LOCK and the detector's latest activity) and whether GLITCH also needs a trigger form; destinations for KORUPT's continuous controls; how a polyphonic or stereo version would be offered. Excluded: nothing of it reaches RECEIVE, permissions or the output protections.
+Open, for P2: whether LOCK, TRACKING and GLITCH need more smoothing for use as CV (they are computed every sample: LOCK through its own filter, TRACKING from an envelope, GLITCH from LOCK and the detector's latest activity) and whether GLITCH also needs a trigger form; destinations for KORUPT's continuous controls (proposed in A71, [the audit](p2/CONTROL-COVERAGE-AUDIT.md) §3); how a polyphonic or stereo version would be offered. Excluded: nothing of it reaches RECEIVE, permissions or the output protections.
 
-## LOOP (2026-12-05; the parameters and actions final from the audition candidate `p1-loop`; the ports *proposed*, final when P2 builds them)
+## LOOP (2026-12-05; the parameters and actions final from the audition candidate `p1-loop`; its ports built in P2, but MARK's and NEXT's trigger inputs)
 
-The port of Tapestry's DSP ([LOOP.md](p1/LOOP.md)): an independent module with its own stereo input and output. For its audition it sits in a fixed, provisional place, the excitation after the cable and before KORUPT (LD3), with **no sockets**. Its captured audio, splices and state are never saved; a restore gives EMPTY.
+The port of Tapestry's DSP ([LOOP.md](p1/LOOP.md)): an independent module with its own stereo input and output. For its audition it sat in a fixed, provisional place, the excitation after the cable and before KORUPT (LD3), with no sockets; P2's routing built its ports. Its captured audio, splices and state are never saved; a restore gives EMPTY.
 
-**Parameters** (host parameters, appended after KORUPT's with version hint 5; their defaults are also their migration defaults; smoothed as KORUPT's; no modulation inputs until P2). They are the 26th to the 30th host parameters in both formats; the first 25 are unchanged (LI-05). In the AU, JUCE orders them LOOP DENSITY, LOOP SCAN, LOOP SIZE, LOOP LEVEL, LOOP SPEED. That order is frozen from the first LOOP build, as ROOM's and KORUPT's are, since Logic addresses AU parameters by index:
+**Parameters** (host parameters, appended after KORUPT's with version hint 5; their defaults are also their migration defaults; smoothed as KORUPT's; no CV inputs yet, proposed in A71). They are the 26th to the 30th host parameters in both formats; the first 25 are unchanged (LI-05). In the AU, JUCE orders them LOOP DENSITY, LOOP SCAN, LOOP SIZE, LOOP LEVEL, LOOP SPEED. That order is frozen from the first LOOP build, as ROOM's and KORUPT's are, since Logic addresses AU parameters by index:
 
 | ID | Range, default | Meaning |
 |---|---|---|
@@ -203,14 +213,14 @@ The port of Tapestry's DSP ([LOOP.md](p1/LOOP.md)): an independent module with i
 
 **A setting** (2026-12-09; [LOOP.md](p1/LOOP.md), §11): OVERDUB, off or on, off by default. It says how CAPTURE records into a loop that is there: on, it adds to the loop, which keeps playing; off, CAPTURE replaces the loop. It is saved (`loop.overdub` in the plug-ins' state, `loopOverdub` in the standalone's settings), is not a host parameter, and has no MIDI target today. The switch alone starts, stops and clears nothing. **Registered (the owner, 2026-12-09; LD16):** OVERDUB is a future MIDI-mappable control. Not built.
 
-**P2's ports:**
+**Its ports:**
 
 | Port | Direction, type | Meaning |
 |---|---|---|
 | `loop.audio_in` | in, audio, stereo | What CAPTURE records. Normalled to the instrument's excitation, as in the provisional place |
 | `loop.audio_out` | out, audio, stereo | The playback × LEVEL. Never fed back into `loop.audio_in` without an explicit, bounded, delayed route |
 | `loop.play_in` | in, trigger | **The slice trigger** (owner, 2026-12-10): plays or retriggers the current slice from its start, the original Tapestry's Play Gate preserved; never while capturing or overdubbing; the PLAY button stays a toggle. Contract C7.1 to C7.10 and tests LT-01 to LT-09: [the P2 design review](p2/MODULATION-DESIGN-REVIEW.md), §7; [LOOP.md](p1/LOOP.md), §12. **Built in A69** (label PLAY, one cable, the 46th input, appended): an event plays the current splice once from its start to the end of its gene, then LOOP stops (D14 (B)); at least 20 ms apart (D11); from any trigger output (D9 (b)); held by PANIC until the user's PLAY restarts LOOP or CAPTURE completes a new loop (PR-2, A70; PR-3); it counts in no PLAY (PR-4) |
-| `loop.mark_in`, `loop.next_in` | in, trigger | MARK and NEXT, edge-triggered and rate-limited, when P2 has the trigger type |
+| `loop.mark_in`, `loop.next_in` | in, trigger | MARK and NEXT, edge-triggered and rate-limited. Not built. **`loop.next_in` is mandatory** (owner, 2026-12-11); its proposed contract: [the audit](p2/CONTROL-COVERAGE-AUDIT.md), §5.1 |
 
 ## P2's audio routing (registered 2026-12-06, before the code; [p2/ROUTING.md](p2/ROUTING.md))
 
@@ -223,17 +233,18 @@ Brought forward by the owner after LOOP's audition. The new ports, their normals
 - **DRIFT's eight host parameters** (hint 7): `drift_a.speed` to `drift_b.mix` (the DRIFT section above).
 - **One saved choice:** `loop.voice`, LOOP in the voice (on).
 - **LEVEL** acts on the master, after MASTER IN (A45).
-- **Registered here and built later in P2:** the trigger ports (`loop.play_in`, `loop.mark_in`, `loop.next_in`, `space.clear_in`) and the destinations of the requirements table.
+- **Registered here, to be built later in P2:** the trigger ports `loop.play_in` (built in A69), `loop.mark_in`, `loop.next_in` (mandatory, A71) and `space.clear_in`, and the destinations of the requirements table (the CV inputs proposed in A71).
 
 ## Against the requirements, today
 
 | Requirement | Today | Gap |
 |---|---|---|
-| A destination for every musically meaningful continuous control | PITCH, SHAPE, TONE, STRIKE, DRIFT, FEEDBACK; ROOM's nine | TUNE, MIX, LEVEL, STATIC; DISSOLVE's own controls (it borrows six knobs); the place's blend |
-| Two DRIFT generators | Both, with their ports and parameters (A68) | Their panel; MIDI learn for their knobs |
-| Gate/trigger ports | The trigger type, with HITS's two trigger outputs and the sample-and-hold's ports (A67), and DRIFT's two (A68); STRIKE still takes a CV and finds hits in it | LOOP's slice (step 4), RADIO's NEXT and PREV (step 5); triggers for the model and what is to come |
+| A destination for every musically meaningful continuous control | 23 of 49: PITCH, SHAPE, TONE, STRIKE, DRIFT, FEEDBACK; ROOM's nine; DRIFT A's and B's four | 26: KORUPT's five, LOOP's five, the mixer's LEVEL and PAN, TUNE, STATIC, COUPLE, MIX, LEVEL, DISSOLVE A and B WET, VOICE WET LEVEL; DISSOLVE's own controls (it borrows six knobs). A71, §3 |
+| Two DRIFT generators | Both, with their ports, parameters and panel (A68), and MIDI targets (A69) | A reseed (D20), and the standalone saving the seeds |
+| Gate/trigger ports | The trigger type, with HITS's two trigger outputs and the sample-and-hold's ports (A67), DRIFT's two (A68) and LOOP's slice trigger (A69); STRIKE still takes a CV and finds hits in it | LOOP's NEXT (mandatory) and MARK; RADIO's NEXT and PREV; ROOM's CLEAR; DRIFT's reseeds; STRIKE as a trigger; the model and what is to come. A71, §5 |
 | Several sources per destination | Four cables per audio or CV input (A66): audio summed; CV the sum of depth × source, clamped to −1 to +1 (D2, D4) | — (trigger inputs take one, D12) |
 | Bipolar depth per connection | Yes | MIDI control of a cable's depth |
 | Fan-out | Yes | — |
 | Normalled configuration | Yes (the default patch) | What replaces each normal when it is broken |
-| Protection | Typed connections, whole plans, clamps, 80 ms between hits; a minimum interval per trigger input, events dropped, never queued (the S&H's 10 ms, C5.4) | The later trigger inputs' intervals; feedback points |
+| Protection | Typed connections, whole plans, clamps, 80 ms between hits; a minimum interval per trigger input, events dropped, never queued (the S&H's 10 ms, C5.4; the slice trigger's 20 ms, D11) | The later trigger inputs' intervals; feedback points |
+| Capacity | 46 of 64 inputs, 83 of 127 ports, 64 cables | The proposed inventory needs 79 to 92 inputs and 116 to 154 ports: the input mask and the port index widen first. A71, §8 |
