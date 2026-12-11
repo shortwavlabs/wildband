@@ -294,6 +294,7 @@ No paid service and nothing installed. **Stopping points:**
 | A67 | A66, §16.19; MODULATION-DESIGN-REVIEW.md C4, C5, PR-1, PR-4, PR-6 (D8, D9, D11, D12, D21); TG-01 to TG-03, PT-05, PT-06, CV-01, UI-11a, RT-26, PG-11 | **§16.20.** The trigger type's first ports (HITS's trigger outputs) and the sample-and-hold, test-first in two cycles ([A67-step2.txt](evidence/A67-step2.txt)): A63's 17 FAIL lines unchanged, and PG-11 new and left red (the denser field; the owner's call) |
 | A68 | A67, §16.20; the owner's review of A67 (dispositions 1 to 5); MODULATION-DESIGN-REVIEW.md C3, C5.2, PR-4 (D5, D6, D10, D21); DQ-01 to DQ-13, TG-02, PT-05, PT-06, PG-11 | **§16.21.** A67's review: RADIO's HITS trigger broadcast-only, PLAY's release only when it restarts LOOP, RECEIVE against CC 120 in a fixed order (a8c1b61); then step 3, DRIFT A and B, audited and ported ([DRIFT-AUDIT.md](DRIFT-AUDIT.md), [A68-step3.txt](evidence/A68-step3.txt)). A63's 17 FAIL lines unchanged; PG-11 and TG-02 pass |
 | A69 | A68, §16.21; the owner's review of step 3 (DRIFT's range, controls and MIDI); MODULATION-DESIGN-REVIEW.md C2.2, C3 (D5); DQ-11, DQ-14 to DQ-19 | **§16.22.** DRIFT's A and B in the original's ±2, every input clamping what its cables bring to ±1, one cable as several; DRIFT's eight knobs in both editors and as MIDI targets ([A69.txt](evidence/A69.txt)). A63's 17 FAIL lines unchanged |
+| A70 | A69, §16.23; the owner's review of A69: the capture rearm, a shell-level PANIC check, row B, the scratch folder, the candidate; PR-2, PR-3; PT-04, PT-09, PT-10, DQ-16 | **§16.24.** A completed new capture rearms LOOP's slice trigger after PANIC; PT-10 checks it in the plug-in's processor. The candidate `p2-modulation-1` ([A70.txt](evidence/A70.txt), [A70-seal.txt](evidence/A70-seal.txt)) |
 | A69, step 4 | §16.22; the owner: "proceed with step 4, LOOP's slice-playback trigger, including the previously approved PANIC rearming policy"; MODULATION-DESIGN-REVIEW.md C7 (D9 (b), D11, D14 (B), D15), PR-2 to PR-4; LT-01 to LT-09, PT-01 to PT-04, PT-08 | **§16.23.** `loop.play_in`, LOOP's slice trigger: the splice once to the end of its gene, then STOPPED; held by PANIC until the user's PLAY restarts LOOP. The 46th input; each window 30 px wider ([A69.txt](evidence/A69.txt) §10 to §13) |
 
 ## 12. The routing's semantics after the owner's audition of `4c68d34` (2026-12-07; registered before the code, A42)
@@ -2078,10 +2079,22 @@ approved PANIC rearming policy" ([A69.txt](evidence/A69.txt) §10 to §13; [LOOP
 - **An event** plays the current splice from its start, faded in (after a fade out while PLAYING), to the end of the
   current gene, then LOOP stops (D14 (B)); at least 20 ms apart (D11); never queued, but for an event in a one-shot's
   own closing fade, which plays the splice again at that fade's end.
-- **PANIC** holds it until a PLAY that restarts LOOP (PR-2, PR-3, the conservative reading); its starts count in no
-  PLAY (PR-4).
+- **PANIC** holds it until a PLAY that restarts LOOP (PR-2, PR-3, the conservative reading; widened by the owner in
+  A70, §16.24); its starts count in no PLAY (PR-4).
 - **The field:** each window 30 px wider (the editor 1290 x 1198; the standalone 1290 by default, 1130 at the
   smallest), so a socket's reach stays as accepted.
 - **Tests:** LOOP's LT-02 to LT-06 and LT-09; the engine's LT-01, LT-06, LT-08, PT-01 to PT-04 and PT-08; each seen red
   before its code. LT-07 is the suites, unchanged. The window checks pass on it (A69.txt §15).
+
+### 16.24 A69's review: the capture rearm and the candidate (2026-12-11, A70)
+
+The owner approved one more rearming gesture for LOOP's slice trigger after PANIC: "successfully completing a
+deliberate new capture that produces a playable loop" ([A70.txt](evidence/A70.txt)):
+
+- **Built:** the user's CAPTURE that completes a new loop's capture, leaving LOOP PLAYING, rearms it. No PLAY is
+  counted, so STRIKE's hold is not released by it (PR-4). A capture's start, a capture ended by PANIC, CLEAR, a retune
+  or the reel's end, and a layer's end do not; a CAPTURE in PANIC's block is absorbed by PANIC.
+- **Tests:** PT-04 loses its new-capture item (the owner's change); PT-09 in the engine and PT-10 in the PANIC check,
+  the plug-in's processor in real time, both seen red; DQ-16 counts the input's clamp (row B).
+- **The candidate:** `auditions/p2-modulation-1` ([A70-seal.txt](evidence/A70-seal.txt)).
 

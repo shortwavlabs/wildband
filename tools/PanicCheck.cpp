@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Stephane P. Pericat
 //
 // PANIC in the plug-in (docs/p1/PANIC-FIX.md, PX-01..PX-06, PX-09) and for the whole instrument (docs/p1/PANIC-INSTRUMENT.md,
-// PI-01..PI-05, PI-07, PI-08; PX-10 is retired into PI-07; and KR-05, KORUPT on in either version: docs/p1/KORUPT.md): the real WildbandProcessor in this process, prepared as a host
+// PI-01..PI-05, PI-07, PI-08; PX-10 is retired into PI-07; KR-05, KORUPT on in either version: docs/p1/KORUPT.md; and PT-05, PT-06, PT-10: docs/p2/MODULATION-DESIGN-REVIEW.md): the real WildbandProcessor in this process, prepared as a host
 // prepares it and called back in real time on an audio thread of its own, playing the local test stations; for PI-07, the
 // bare instrument and the standalone's receiver (src/StandaloneReceiver.h), as its window drives them. Run through tools/run_panic_check.sh, which starts the server and sets
 // WILDBAND_TEST_STATIONS. This thread is the message thread: the plug-in's timer runs only while it pumps, so a busy
@@ -945,6 +945,90 @@ void receiveAgainstCc120()
 }
 } // namespace
 
+/** PT-10 (docs/p2/MODULATION-DESIGN-REVIEW.md, PR-2 as the owner widened it in A70): LOOP's slice trigger in the plug-in.
+    DRIFT A's events (DRIFT runs through PANIC) into LOOP's PLAY, LOOP playing a 0.15 s loop of LOCAL; SPEED 0.75, about two
+    events a second, so a one-shot is STOPPED before the next. The positive control: before PANIC, they retrigger it. After
+    PANIC from the editor's path or CC 120: exact silence for 4 s, LOOP STOPPED throughout (the shipping engine counts no
+    events: that they go on is shown by DRIFT's PT-05 and by the one-shots right after the rearming PLAY). The
+    user's PLAY restarts LOOP (counted) and rearms it. PANIC again holds it; LOCAL's gesture and a capture completed by
+    CAPTURE rearm it, no PLAY counted. LOOP's state is read every 20 ms. */
+void slicePanic (bool midi)
+{
+    auto& t = tally["PT-10"];
+    ++t.cases;
+    const juce::String what = juce::String ("PT-10 DRIFT A's events into LOOP's PLAY, ") + how (midi);
+    Host h (48000.0, 64);
+    Graph g = localIntoIn (false);
+    const bool patched = g.connect (kLocalAudioOut, kLoopAudioIn) == ConnectError::None && g.connect (kLoopAudioOut, kMixerIn2) == ConnectError::None
+                         && g.connect (kDriftATrigOut, kLoopPlayIn) == ConnectError::None;
+    h.p.setPatch (g);
+    int found = 0;
+    for (auto* q : h.p.getParameters()) if (q->getName (16) == "DRIFT A SPEED") { q->setValueNotifyingHost (0.75f); ++found; }
+    if (! patched || found != 1 || ! h.sounding (3.0))
+    {
+        ++t.inconclusive;
+        check (false, what + ": INCONCLUSIVE, " + (! patched ? "the patch refused" : found != 1 ? "no DRIFT A SPEED parameter" : "LOCAL not heard within 3 s"));
+        return;
+    }
+    auto& e = h.p.instrument.engine;
+    auto state = [&] { return (loop::State) e.loopState.load(); };
+    auto named = [&] { static const char* names[] = { "EMPTY", "CAPTURING", "PLAYING", "STOPPED", "OVERDUBBING" }; const int k = (int) state(); return juce::String (k >= 0 && k < 5 ? names[k] : "?"); };
+    auto press = [&] (int a) { h.p.instrument.loopActions[(size_t) a].fetch_add (1); pump (0.1); };
+    struct Seen { bool oneShots = false, moved = false; };      // STOPPED, then PLAYING again; anything but STOPPED
+    auto watch = [&] (double seconds)
+    {
+        Seen s;
+        bool stopped = false;
+        const double until = nowMs() + seconds * 1000.0;
+        while (nowMs() < until)
+        {
+            pump (0.02);
+            const auto st = state();
+            s.moved = s.moved || st != loop::State::stopped;
+            if (st == loop::State::stopped) stopped = true;
+            else if (stopped && st == loop::State::playing) s.oneShots = true;
+        }
+        return s;
+    };
+    press (kLoopCapture);
+    pump (0.05);
+    press (kLoopCapture);
+    const int starts = e.loopStarts.load();
+    const auto control = watch (3.0);
+    if (! control.oneShots || e.loopStarts.load() != starts)
+    {
+        ++t.inconclusive;
+        check (false, what + ": INCONCLUSIVE, before PANIC DRIFT A's events did not retrigger LOOP within 3 s (LOOP " + named() + ")");
+        return;
+    }
+    const int64_t origin = h.panic (midi);
+    const auto held = watch (4.0);
+    h.until (origin + h.samples (4.0));
+    const auto s = h.span (origin, origin + h.samples (4.0));
+    t.sounded += ! s.silent();
+    check (s.silent() && ! held.moved && e.loopStarts.load() == starts,      // the events go on: the rearming PLAY below meets them at once
+           what + ": before PANIC they retrigger LOOP; for 4 s from PANIC: " + s.str() + "; LOOP " + (held.moved ? juce::String ("MOVED") : "STOPPED throughout"));
+    press (kLoopPlay);
+    const bool counted = e.loopStarts.load() == starts + 1;
+    const auto played = watch (3.0);
+    check (counted && played.oneShots, what + ": the user's PLAY restarts LOOP (" + (counted ? "counted" : "NOT COUNTED") + ") and rearms it: " + (played.oneShots ? "one-shots again within 3 s" : "NO ONE-SHOT in 3 s"));
+    const int64_t again = h.panic (midi);
+    const auto held2 = watch (2.0);
+    h.until (again + h.samples (2.0));
+    const auto s2 = h.span (again, again + h.samples (2.0));
+    t.sounded += ! s2.silent();
+    if (! pressLocal (h.p.instrument)) { check (false, what + ": this build has no LOCAL gesture to press"); return; }
+    pump (0.3);
+    const int before = e.loopStarts.load();
+    press (kLoopCapture);
+    pump (0.05);
+    press (kLoopCapture);
+    const auto captured = watch (3.0);
+    check (s2.silent() && ! held2.moved && captured.oneShots && e.loopStarts.load() == before,
+           what + ": PANIC again, 2 s: " + s2.str() + ", LOOP " + (held2.moved ? juce::String ("MOVED") : "STOPPED") + "; then LOCAL's gesture and a capture completed by CAPTURE rearm it: "
+               + (captured.oneShots ? "one-shots within 3 s" : "NO ONE-SHOT in 3 s") + ", " + juce::String (e.loopStarts.load() - before) + " PLAY counted");
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
@@ -968,6 +1052,7 @@ int main (int argc, char** argv)
     if (wanted ("KR-05")) for (const bool original : { false, true }) for (const bool midi : { false, true }) koruptPanic (original, midi);
     if (wanted ("LI-04")) for (const bool capturing : { false, true }) for (const bool midi : { false, true }) loopPanic (capturing, midi);
     if (wanted ("RT-12")) for (const int dp : { 8, 9 }) for (const bool midi : { false, true }) demoPanic (dp, midi);
+    if (wanted ("PT-10")) for (const bool midi : { false, true }) slicePanic (midi);
     {
         Host h (48000.0, 64);
         h.p.setReceive (true);

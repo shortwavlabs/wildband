@@ -631,5 +631,5 @@ Nothing else of this list is introduced.
 - **It plays to the end of the current gene, then LOOP stops.** In the plain loop (N1) the gene is the whole splice, counted by the distance played, so a stopped dead zone waits and reverse plays it too. N3's closing fade ends at the period's end at any SPEED (it starts 5 ms of output before it), so nothing of the splice's start is heard again; a splice shorter than two fades plays half its period, then fades. With SIZE up, the gene is one grain.
 - **Never queued:** EMPTY, CAPTURING, OVERDUBBING, or a gesture waiting for its fade, and the event does nothing. One exception: an event in a one-shot's own closing fade plays the splice again at that fade's end, so events at the gene's own rate play every gene.
 - **Events at least 20 ms apart** (D11), from any trigger output (D9 (b)).
-- **PANIC holds it** until the user's PLAY restarts LOOP (PR-2, PR-3). It counts in no PLAY, so it never releases STRIKE's hold (PR-4).
+- **PANIC holds it** until the user's PLAY restarts LOOP, or the user's CAPTURE completes a new loop (PR-2, the capture added by the owner in A70; PR-3). It counts in no PLAY, so it never releases STRIKE's hold (PR-4).
 - **Nothing patched:** LOOP plays as before. LT-07 is checked by the loop suites and LI-01, both unchanged.

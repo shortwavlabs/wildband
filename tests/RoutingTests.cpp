@@ -3979,7 +3979,7 @@ static void drifts()
             two.connect (kDriftAOut, kResPitchIn, depth); two.connect (kShHoldOut, kResPitchIn);      // HOLD OUT, never sampled: 0
             Rig x (one), y (two);
             wide (x.c); wide (y.c);
-            int unlike = 0, over = 0;
+            int unlike = 0, over = 0, pinned = 0;
             float most = 0.0f, mostA = 0.0f;
             for (int k = 0; k < n; ++k)
             {
@@ -3987,12 +3987,14 @@ static void drifts()
                 const float m = x.e.modOf (kResPitchIn);
                 unlike += ! same (m, y.e.modOf (kResPitchIn));
                 over += std::abs (m) > 1.0f;
+                pinned += std::abs (m) >= 0.999f;      // at the input's clamp: flattened
                 most = std::max (most, std::abs (m)); mostA = std::max (mostA, std::abs (x.out (kDriftAOut)));
             }
             const bool reach = std::abs (depth) < 1.0f ? most > std::abs (depth) : most > 0.9f;      // at depth 0.5, past what A clipped to 1 could bring
-            check (unlike == 0 && over == 0 && reach && mostA > 1.0f,
+            const bool flat = std::abs (depth) < 1.0f ? pinned == 0 : pinned > 0;      // A's +-2 at half depth fits the input whole (MODULATION-AUDITION row B, A70)
+            check (unlike == 0 && over == 0 && reach && flat && mostA > 1.0f,
                    "DQ-16 one cable from A at depth " + decimals (depth, 1) + " into PITCH (no clamp of its own), 120 s: what the input hears equals the same cable beside a second reading 0, "
-                   "the clamped sum (C2.2), at each interval (" + std::to_string (unlike) + " differ); past 1 in " + std::to_string (over) + "; it reaches " + decimals (most, 3)
+                   "the clamped sum (C2.2), at each interval (" + std::to_string (unlike) + " differ); past 1 in " + std::to_string (over) + "; at its clamp in " + std::to_string (pinned) + "; it reaches " + decimals (most, 3)
                    + " while |A| reaches " + decimals (mostA, 3));
         }
         // correlated (D5): B takes A whole through IN (MIX 1, RANGE 1, OFFSET centred). Where A is within 1, B is A one interval
@@ -4243,16 +4245,81 @@ static void sliceTrigger()
         const bool kept = k.e.looper().capturedFrames() > 0;
         still = held ("a restore", [&] { k.e.clearLoop(); k.e.clearHold(); k.run (0.1f); }) && still;
         still = held ("PLAY on an empty LOOP", [&] { k.play(); k.run (0.1f); }) && still;
-        still = held ("a new capture (it plays, N2)", [&] { k.capture (1.0f); }) && still;
-        const bool capturedPlays = k.state() == State::playing;
-        still = held ("PLAY that stops LOOP", [&] { k.play(); k.run (0.1f); }) && still;
-        const int starts = k.starts();
-        k.play();
-        k.run (0.1f);
-        k.push (1);
-        check (still && kept && capturedPlays && k.starts() == starts + 1 && k.e.slicePassed == 1,
+        check (still && kept && k.starts() == before,
                "PT-04 after PANIC, each of these leaves the trigger held (three events after each, none passed): a PLAY made before PANIC in its block, a cable moved and put back, host automation, a host's reset (LOOP kept), "
-               "a restore (LOOP emptied), PLAY on the empty LOOP, a new capture that plays, PLAY that stops it; then PLAY that restarts LOOP rearms it");
+               "a restore (LOOP emptied), PLAY on the empty LOOP (a new capture rearms since A70: PT-09)");
+    }
+
+    // ---- PT-09 (PR-2 as the owner widened it, A70): a deliberate new capture, completed by the user's CAPTURE and leaving a loop
+    // playing, rearms the trigger. Starting it does not; events while it records are ignored and never act later; one ended
+    // otherwise (CLEAR, PANIC, a retune: LD7, which automation can make) or a layer's end does not; PANIC outranks a CAPTURE
+    // in its block, and holds again after a rearm. No PLAY is counted (PR-4's restart is the user's PLAY alone)
+    {
+        Graph m;
+        m.connect (kRoomHitsTrigOut, pi);
+        Rig a (m);
+        a.capture (1.0f);
+        a.e.panic();
+        a.run (0.1f);
+        const int starts = a.starts();
+        ++a.c.la[kLoopCapture];      // a new capture starts
+        a.run (0.2f);
+        a.push (3);
+        const bool startHeld = a.state() == State::capturing && a.e.slicePassed == 0;
+        ++a.c.la[kLoopCapture];      // the user's CAPTURE completes it: LOOP plays it (N2)
+        a.step();
+        const bool plays = a.state() == State::playing && a.e.looper().capturedFrames() > 0;
+        a.run (1.5f);
+        const bool none = a.e.slicePassed == 0 && a.state() == State::playing;      // nothing queued: a one-shot would have stopped it
+        a.push (1);
+        const bool rearmed = a.e.slicePassed == 1 && a.starts() == starts;
+        check (startHeld && plays && none && rearmed,
+               "PT-09 after PANIC: a new capture started holds (three events while it records, none passed); the user's CAPTURE completing it leaves LOOP PLAYING, nothing queued for 1.5 s, "
+               "then the next event is taken; no PLAY counted");
+        a.e.panic();
+        a.push (3);
+        check (a.e.slicePassed == 1 && a.state() == State::stopped, "PT-09 PANIC after a capture rearmed it: held again (three events, none passed), LOOP STOPPED");
+
+        auto after = [&] (const char* what, auto act)      // a loop, PANIC, a new capture started, then `act`; three events
+        {
+            Rig r (m);
+            r.capture (1.0f);
+            r.e.panic();
+            r.run (0.1f);
+            ++r.c.la[kLoopCapture];
+            r.run (0.3f);
+            act (r);
+            r.run (0.1f);
+            r.push (3);
+            const bool ok = r.e.slicePassed == 0 && r.starts() == 0;
+            if (! ok) std::printf ("  (passed after %s: LOOP %d)\n", what, (int) r.state());
+            return ok;
+        };
+        bool held = after ("CLEAR", [] (Rig& r) { ++r.c.la[kLoopClear]; r.step(); });
+        held = after ("PANIC", [] (Rig& r) { r.e.panic(); }) && held;
+        held = after ("CAPTURE in PANIC's block", [] (Rig& r) { ++r.c.la[kLoopCapture]; r.e.panic(); r.step(); }) && held;
+        held = after ("a retune (LD7: it plays)", [] (Rig& r) { ++r.c.request; r.step(); }) && held;
+        Rig y (m);
+        y.capture (1.0f);
+        y.e.panic();
+        y.run (0.1f);
+        y.c.loopOverdub = 1;
+        ++y.c.la[kLoopCapture];      // a layer over the kept loop: it plays while it records
+        y.run (0.3f);
+        const bool layering = y.state() == State::overdubbing;
+        ++y.c.la[kLoopCapture];
+        y.run (0.1f);
+        y.push (3);
+        const bool layered = layering && y.state() == State::playing && y.e.slicePassed == 0;
+        y.play();      // PLAY that stops LOOP
+        y.push (3);
+        const bool stopped = y.state() == State::stopped && y.e.slicePassed == 0;
+        y.play();
+        y.run (0.1f);
+        y.push (1);
+        check (held && layered && stopped && y.e.slicePassed == 1 && y.starts() == 1,
+               "PT-09 these leave it held: a capture after PANIC ended by CLEAR (EMPTY), by PANIC (kept, STOPPED), by a CAPTURE in PANIC's block (PANIC outranks it), by a retune (LD7: it plays); "
+               "a layer completed after PANIC (OVERDUB on: it plays), then PLAY that stops LOOP; then PLAY that restarts it rearms");
     }
 
     // ---- PT-08: PANIC during a capture or a layer keeps what was written (IR8); no event acts until PLAY

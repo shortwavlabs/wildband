@@ -1,0 +1,97 @@
+A70: A69's review: LOOP's slice trigger rearmed by a completed capture, its shell-level PANIC check, row B's reduced
+DEPTH, the old scratch folder, and the candidate's preparation (docs/p2/ROUTING.md, section 16.24)
+=====================================================================================================================
+2026-12-11, times UTC. Branch p2/explicit-patching from e057872. Every build and check below ran under the storage
+guard; the commit under the coordination guard. The seal and its checks: A70-seal.txt.
+
+1. The owner's review of A69
+----------------------------
+  "A69 reviewed and provisionally accepted." LOOP PANIC rearming: "Approve one additional rearming gesture: successfully
+  completing a deliberate new capture that produces a playable loop", with seven rules: starting capture alone does not
+  rearm; events during capture or overdub stay ignored; empty or aborted captures do not rearm; a successful capture
+  rearms; PLAY's rearming unchanged; PANIC takes precedence over earlier gestures and pending events; autonomous events,
+  state restoration, automation and cable edits never rearm. Also: PR-2, its tests and the guide's row H updated; a
+  shell-level PANIC check of the slice trigger; a row B step with DEPTH reduced; the old scratch folder deleted after
+  checking it; auditions/p2-modulation-1 sealed once the corrections and regression checks pass; a stop for the
+  audition before step 5.
+
+2. How the gesture is read (src/Engine.h, LOOP's CAPTURE action)
+-----------------------------------------------------------------
+  The trigger is rearmed only in the CAPTURE action: when LOOP was CAPTURING before the user's CAPTURE (a new loop's
+  capture; a layer is OVERDUBBING) and is PLAYING with frames after it. So:
+  - a capture's start does not rearm. An event while it records is dropped by the hold; LOOP's trigger() would also
+    ignore it while recording (C7.5);
+  - a capture ended by PANIC (kept, STOPPED), by CLEAR (EMPTY), by a retune (LD7: it plays; TUNE can be automated) or by
+    the reel's end does not: none is the user's CAPTURE completing it;
+  - a CAPTURE pressed in PANIC's block is absorbed by the engine's reset (LP-04): PANIC outranks it;
+  - a layer's end (OVERDUB on) does not: it is not a new capture. A reading, for the owner;
+  - "empty" is read as LOOP EMPTY after the capture. A capture the user's CAPTURE completes always holds at least one
+    control interval of frames, so the frames condition is a guard no test reaches. A capture of silence (LOCAL still
+    held after PANIC, the radio off) is a playable, silent loop and rearms. A reading, for the owner;
+  - no PLAY is counted (loopStarts): PR-4's restart, which releases STRIKE's hold, stays the user's PLAY alone.
+
+3. In the engine: PT-04 amended, PT-09 (tests/RoutingTests.cpp; wildband_routing_tests --slice)
+-------------------------------------------------------------------------------------------------
+  PT-04 loses two items of its held list: "a new capture (it plays, N2)", now PT-09's rearm (the owner's change, not a
+  re-baseline), and "PLAY that stops LOOP", which needed LOOP playing while held, moved to PT-09 where a layer does it.
+  PT-09, new:
+  (a) after PANIC, a capture started: three events while it records, none passed; the user's CAPTURE completing it:
+      LOOP PLAYING, nothing queued for 1.5 s, the next event taken, no PLAY counted;
+  (b) PANIC after that: held again, LOOP STOPPED;
+  (c) held after a capture ended by CLEAR, by PANIC, by a CAPTURE in PANIC's block and by a retune; after a layer
+      completed (it plays), then PLAY that stops LOOP; then PLAY that restarts it rearms.
+  First run, on the engine without the change: 13 checks, 3 failed. (c) failed for the test: its layer's CAPTURE was
+  pressed in PANIC's first block and absorbed (LP-04); a block added between them, as in the other cases. Then: 13
+  checks, 2 failed, (a) and (b), the missing rearm. With the change: 13 checks, 0 failed.
+  Mutations, each restored and rebuilt afterwards (13 checks, 0 failed after each): the rearm also on a retune-ended
+  capture: (c) failed ("passed after a retune"); the rearm without the CAPTURING condition, so a layer's end rearms:
+  (c) failed.
+
+4. In the plug-in's processor: PT-10 (tools/PanicCheck.cpp; tools/run_panic_check.sh build PT-10)
+-------------------------------------------------------------------------------------------------
+  The real WildbandProcessor called in real time on an audio thread of its own, as LI-04: DRIFT A> into LOOP's PLAY,
+  LOCAL into LOOP's IN, LOOP's OUT into MIXER IN 2, DRIFT A SPEED 0.75 (about 2.2 events a second; 1.0 gave 60 in
+  10 s in PT-01), a loop of about 0.15 s, so that a one-shot is STOPPED before the next event. LOOP's state read every
+  20 ms. For the editor's path and for CC 120:
+  - the positive control: before PANIC the events retrigger LOOP (STOPPED, then PLAYING again), or INCONCLUSIVE;
+  - 4 s from PANIC: every sample 0.0, LOOP STOPPED throughout, no PLAY counted;
+  - PLAY: counted, one-shots again within 3 s;
+  - PANIC again, 2 s: silence, STOPPED; then LOCAL's gesture and a capture completed by CAPTURE: one-shots within 3 s,
+    no PLAY counted.
+  The shipping engine counts no events (the counter is the probe build's); that they go on through PANIC is shown by
+  DRIFT's PT-05 and by the one-shots that follow the rearming PLAY at once.
+  On the engine without the change: 7 checks, 2 failed, the capture's line in both paths (the positive control, the
+  hold and PLAY's rearm passed). With it: 7 checks, 0 failed (PI-08's allocation line among the 7).
+
+5. Row B (MODULATION-AUDITION.md) and DQ-16
+-------------------------------------------
+  Row B's new step: the cable's DEPTH at +50 %. A's +-2 then arrives at PITCH as +-1, all PITCH's input takes, so the
+  pitch moves without the flat top. PITCH adds COUPLE x what its input hears to its knob with no limit of its own
+  (src/Engine.h, ringsP.note), so the knob's position does not matter; the input's clamp (C2.2) is the only one.
+  DQ-16 now counts the intervals at that clamp (|m| >= 0.999), 360000 intervals, A reaching 1.573: depth +-1.0, 42267;
+  depth +-0.5, 0. Written after the code: it describes the existing law and passed at once (routing tests 541 checks,
+  1 failed: RT-01 row 10, A63's).
+  Row H rewritten for the capture's rearm and for the layer.
+
+6. The old scratch folder (the owner: "after verifying that nothing unique or required remains")
+-------------------------------------------------------------------------------------------------
+  .agent-state/scratch/session-ca854a346f34, 2.7 MB, private and ignored. In it: eight copies of tracked files, each
+  found in git history (6fe53e2, 5add1ff or 208469d); three edit scripts and a draft of the slice tests, their changes
+  committed in 5add1ff and 6fe53e2; run logs and message drafts, whose results A69.txt records; no committed file names
+  the folder. Required and moved to a new session's scratch: the checks script (its path updated), the plug-in check's
+  full-mode script and A63's 17 FAIL lines. The twelve source files deleted by name; the storage guard's clean of that
+  session then removed the folder (dry run first; exit 0, nothing refused).
+
+7. tools/make_candidate.sh
+--------------------------
+  Every program the folder carries is now built by name after the clean build (three are not in all: the settings,
+  depth and editor checks), not only the window checks. wildband_drift_tests and wildband_patch_edit_tests are carried
+  too. The modulation guide, DRIFT-AUDIT.md, A69.txt and A70.txt are copied when present.
+
+8. Results on the tree committed with this file
+-----------------------------------------------
+  Every target rebuilt (02:3x), then: the state check 144, DRIFT's tests 16, each 0 failed. The suite (02:44:38 to
+  02:50:44): 19 tests, the same 3 failing, their FAIL lines A63's 17 by text (LI-01's 15, RP-05, RT-01 row 10), none
+  re-baselined; the routing tests' PT-09 and DQ-16 among the passes. PANIC 304 (298 at A69, and PT-10's six), PT-10 two
+  cases, none inconclusive; lifecycle 41 and 52; the plug-in check's full mode 86; the tuner 28: each 0 failed.
+  The window checks are run on the candidate's own build (A70-seal.txt), not here.

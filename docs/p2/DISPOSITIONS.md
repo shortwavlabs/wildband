@@ -743,4 +743,17 @@ The owner: "Approved: seal p2-routing-7 for the next patching audition." No DSP 
 
 **The window checks** on step 4's tree, after the owner's "Yes, run them": SettingsCheck 129, DepthCheck 79, EditorCheck 33, the hosted editor 28 (after a correction to one of its click positions), each 0 failed ([A69.txt](evidence/A69.txt) §15). Everything else: the suite as at A63 (17 lines, none re-baselined), PANIC 298, lifecycle 41 and 52, the plug-in's full mode 86, tuner 28, the state check 144, each 0 failed.
 
-**For the owner:** PR-2's rearming gesture is read conservatively. Only a PLAY that restarts LOOP rearms the trigger; a new capture after PANIC plays, but the trigger stays held until PLAY stops LOOP and starts it again (the guide's row H).
+**For the owner:** PR-2's rearming gesture is read conservatively. Only a PLAY that restarts LOOP rearms the trigger; a new capture after PANIC plays, but the trigger stays held until PLAY stops LOOP and starts it again (the guide's row H). **Answered in A69's review:** a completed new capture rearms it too (A70, below).
+
+### A69's review: the capture rearm, the shell check, row B and the candidate (A70)
+
+| Asked | Done |
+|---|---|
+| "Approve one additional rearming gesture: successfully completing a deliberate new capture that produces a playable loop." (and its seven rules) | The user's CAPTURE that completes a new loop's capture, leaving LOOP PLAYING, rearms the trigger; no PLAY counted, so STRIKE's hold is untouched. A start, CLEAR, PANIC, a retune, the reel's end and a layer's end do not; PANIC outranks a CAPTURE in its block. PT-04 amended, PT-09 new ([A70.txt](evidence/A70.txt) §2, §3) |
+| "Update PR-2, the associated regression tests and audition guide row H." | PR-2, PR-3 and C7.10 in the design review; LOOP.md §12; the ports table; row H rewritten |
+| "Add focused shell-level PANIC coverage for LOOP's slice trigger" | PT-10 in the PANIC check, the editor's path and CC 120, with a positive control; red against the engine without the rearm, then green (§4) |
+| "Include an additional test in row B demonstrating that reducing DEPTH allows DRIFT's extended ±2 output range to modulate a destination without prematurely flattening." | Row B's second step, DEPTH +50 %; DQ-16 counts the intervals at the input's clamp: 42267 at depth ±1, 0 at ±0.5 (§5) |
+| "Authorize deletion of this session's 2.7 MB scratch folder after verifying that nothing unique or required remains." | Checked, three helpers moved, then removed by the storage guard (§6) |
+| "Once the corrections and regression checks pass, seal auditions/p2-modulation-1 from the final committed revision." | See [A70-seal.txt](evidence/A70-seal.txt) |
+
+**Readings, for the owner:** a layer completed after PANIC (OVERDUB on) is not a new capture and does not rearm; "empty" is read as LOOP EMPTY after the capture, so a capture of silence (LOCAL still held) is a playable, silent loop and rearms ([A70.txt](evidence/A70.txt) §2).

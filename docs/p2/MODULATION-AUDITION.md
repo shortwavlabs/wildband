@@ -18,7 +18,7 @@ It is an audition build, **not qualification**. The open items are listed under 
 - **DRIFT, the sample-and-hold and the trigger outputs** (A67, A68): new modules and ports in the patch field.
 - **DRIFT A and B keep the original's range, ±2 (±10 V in Tapestry, 1 = 5 V)**, your decision of A68's review. Each input still hears at most 1 from its cables (see "Intended differences").
 - **DRIFT's eight knobs** (A and B: SPEED, RANGE, OFFSET, MIX), in a row of their own in both editors, and as MIDI targets.
-- **LOOP's slice trigger**, `loop.play_in` (PLAY, in LOOP's group of sockets).
+- **LOOP's slice trigger**, `loop.play_in` (PLAY, in LOOP's group of sockets). After PANIC it is held until PLAY restarts LOOP or, your decision of A69's review, CAPTURE completes a new loop.
 - **Each window is wider:** 72 px taller for DRIFT's row; 30 px wider for the new socket, so every socket keeps the reach you accepted.
 - **No other sound is changed.** LOOP, VOICE, KORUPT, the mixer and the resonator play as you auditioned them, and with nothing patched into LOOP's PLAY input LOOP plays as before.
 
@@ -75,7 +75,11 @@ For each row: pass or not, and for anything wrong, what you did and what you hea
 
 **Expect:** with OFFSET right, A reaches past +1 towards +2, and PITCH hears at most 1. The pitch sits at the top of its travel much of the time and leaves it only when the movement swings down. With OFFSET left, the same at the bottom. **This flattening is intended** (see "Intended differences").
 
-Put A RANGE and A OFFSET back to their defaults (double-click each knob).
+**Then, the same with DEPTH reduced:** A RANGE and A OFFSET still fully right, select the cable and set its **DEPTH to +50 %**; then OFFSET fully left again.
+
+**Expect:** the flat top is gone. A's ±2 now arrives at PITCH as ±1, the whole of what PITCH takes, so the pitch keeps moving through the upper half of its travel and touches the top only at the movement's highest peaks; with OFFSET left, the same through the lower half. Compare with +100 %: the same span, no longer held flat. PITCH adds the cable to its knob without a limit of its own, so the knob's position does not matter here. (In the tests: DQ-16, A at depth ±0.5 into PITCH for 120 s, reaches past 0.5 and never sits at 1.)
+
+Put A RANGE and A OFFSET back to their defaults (double-click each knob) and the DEPTH back to +100 %.
 
 ### C. Bipolar CV: negative attenuation
 
@@ -139,16 +143,16 @@ Also try MIC **HIT>** (standalone) or RADIO **HIT>** (with RECEIVE on) into S&H 
 **Do:**
 1. Press **PANIC**. Wait ten seconds.
 2. Press **PLAY**.
-3. Press PANIC again, then **LOCAL** (PANIC holds it, and LOOP records LOCAL), then **CAPTURE**, wait, **CAPTURE** (a new loop), and wait.
-4. Press **PLAY** (it stops), then **PLAY** again.
+3. Press PANIC again, then **LOCAL** (PANIC holds it, and LOOP records LOCAL), then **CAPTURE**; wait a few seconds while it records; then **CAPTURE** again (a new loop), and wait.
+4. Press PANIC again, then **OVERDUB** on, **CAPTURE**, wait, **CAPTURE** (a layer over the kept loop), and wait. Then **PLAY** (it stops), then **PLAY** again. Put **OVERDUB** off.
 
 **Expect:**
 1. LOOP stops and stays exactly silent, though DRIFT keeps moving and its events keep arriving.
 2. LOOP starts looping (and LOCAL needs its own press, as before). From the next event on, the slice trigger acts again (one-shot, as in G).
-3. The new loop plays, but the events still do nothing: the trigger stays held.
-4. After the restart, the events act again.
+3. While it records, the events do nothing. When CAPTURE completes the new loop, it plays and the trigger is rearmed: from the next event on, one-shots again (your decision of A69's review). No PLAY is counted, so STRIKE's hold is not released by it.
+4. The layer plays, but the events still do nothing: a layer is not a new capture. PLAY stops LOOP, still held; PLAY restarts it and rearms it.
 
-**A decision for you:** step 3 is the conservative reading of PR-2. Only a PLAY that restarts LOOP rearms the trigger; a new capture, PLAY on an empty LOOP and a PLAY that stops LOOP do not. Say whether a new capture after PANIC should rearm it too.
+A capture ended any other way (PANIC, CLEAR, a retune) does not rearm it, and PANIC outranks a CAPTURE pressed just before it.
 
 ### I. DRIFT's knobs by MIDI
 
@@ -171,7 +175,7 @@ Also try MIC **HIT>** (standalone) or RADIO **HIT>** (with RECEIVE on) into S&H 
 - **Open, and red in the tests (none re-baselined):** RT-01 row 10, RP-05 at 88.2 kHz, LI-01's 15 comparisons with PANIC and from PANIC on, and the suite's other lines as at A63 (17 in all).
 - **Not run:** RT-13, and A47's held-out qualification.
 - **The gap with RECEIVE and MIDI CC 120** (registered, not excluded): a RECEIVE turned on in the same 30 Hz step as a MIDI PANIC.
-- **The slice trigger's PANIC hold is tested in the engine only.** The shells take PANIC before each block, as tested for STRIKE's hold; there is no shell-level check of the slice trigger's own.
+- **The slice trigger's PANIC hold** is tested in the engine (PT-01 to PT-04, PT-08, PT-09) and in the plug-in's processor running in real time (PT-10, the PANIC check, from the editor's path and by CC 120). Not in a host: nothing is installed.
 - **In the plug-ins,** the editor was driven by JUCE's own hosting code, not in Logic or Live; auval and the installed checks are your step.
 - **The knobs and their places are the development UI's.** Their layout, and whether DRIFT shows its movement, are for the production UI.
 - **DRIFT's same seed gives the same movement** on this machine; on another platform it is not claimed.

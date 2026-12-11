@@ -448,7 +448,7 @@ public:
         micHeld = true;          // MIC stays off until its control has been seen off and then on again (A18)
         for (auto& m : meterChannel) m = 0.0f;      // MX-04
         loop.panic();      // LOOP: exact silence, the loop kept, STOPPED until PLAY (IR8); reset() leaves it as it is (LD8)
-        sliceHeld = true;      // PR-2: its slice trigger held until the user's PLAY restarts it
+        sliceHeld = true;      // PR-2: its slice trigger held until the user's PLAY restarts LOOP, or CAPTURE completes a new loop
         loopRuns = loopRanBefore = false;
     }
 
@@ -714,7 +714,7 @@ private:
     TriggerDetector radioHitsTrig, roomHitsTrig;      // HITS's trigger outputs (C5.2)
     TriggerInput shTrigger { 0.010f };                // the sample-and-hold's TRIGGER IN: 10 ms (C5.4)
     TriggerInput loopTrigger { 0.020f };              // LOOP's PLAY IN: 20 ms, two N3 fades (C7.7, D11)
-    bool sliceHeld = false;                           // PR-2: set by PANIC, cleared only by a PLAY that restarts LOOP (PR-3)
+    bool sliceHeld = false;                           // PR-2: set by PANIC, cleared only by a PLAY that restarts LOOP or a CAPTURE that completes a new loop (PR-3)
     float shHeld = 0.0f;                              // its value (C4.2): not saved (C4.6), kept through PANIC (C4.4)
     drift::Generator driftGen[2] { drift::Generator { drift::kSeedA }, drift::Generator { drift::kSeedB } };      // DRIFT A and B (C3.1)
     float driftRate = 3000.0f;                        // the control rate (C3.6)
@@ -1356,7 +1356,9 @@ private:
             {
                 const bool replaces = ! loop.capturing() && ! (loop.overdub() && loop.capturedFrames() != 0);      // not a stop, and not a layer over the loop (LD12)
                 if (replaces) { loopHasStatic = false; loopFolded = 0; }
+                const bool completes = loop.state() == ::loop::State::capturing;      // a new loop's capture, not a layer's
                 loop.capture();
+                if (completes && loop.state() == ::loop::State::playing && loop.capturedFrames() != 0) sliceHeld = false;      // PR-2 (A70): it rearms the slice trigger
             }
             if (pressed[kLoopMark]) loop.mark();
             if (pressed[kLoopNext]) loop.next();
@@ -1370,7 +1372,7 @@ private:
         }
         // ---- LOOP's slice trigger (loop.play_in; MODULATION-DESIGN-REVIEW.md, section 7; D14 (B), A69): an event plays the
         // current splice from its start to the end of its gene. It reads every trigger output of this interval (it feeds
-        // none), once per rising edge, 20 ms apart at least (D11). PANIC holds it until the user's PLAY restarts LOOP (PR-2,
+        // none), once per rising edge, 20 ms apart at least (D11). PANIC holds it until the user's PLAY restarts LOOP or CAPTURE completes a new loop (PR-2, A70;
         // PR-3): an event while held is dropped, never queued. It counts in no PLAY: loopStarts is the user's (PR-4). Once a
         // control interval, not again when controls snap
         if (advance)
