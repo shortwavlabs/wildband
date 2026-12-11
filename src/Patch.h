@@ -131,6 +131,10 @@ enum Port : int
     kKoruptLevelCvIn, kKoruptSquareCvIn, kKoruptOscillatorCvIn, kKoruptSubharmonicCvIn, kKoruptRateCvIn,      // KORUPT's five knobs, L0 (A72, OD-1), appended
     kKoruptOscProgramCvIn, kKoruptSubProgramCvIn,      // and its two programs, stepped (OD-5)
     kLoopLevelCvIn, kLoopSpeedCvIn, kLoopSizeCvIn, kLoopDensityCvIn, kLoopScanCvIn,      // LOOP's five knobs, L0 (A72, OD-1, OD-6, OD-7), appended
+    kRadioTuneCvIn, kRadioStaticCvIn, kResMixCvIn, kResCoupleCvIn,      // TUNE (within its slot, OD-2), STATIC, MIX, COUPLE (OD-3) (A72, step 5)
+    kDissolveWetCvIn, kDissolveBWetCvIn, kVoiceWetLevelCvIn,            // DISSOLVE A's and B's WET, VOICE WET's LEVEL (native units, OD-8)
+    kMixerLevel1CvIn, kMixerLevel2CvIn, kMixerLevel3CvIn, kMixerLevel4CvIn, kMixerPan1CvIn, kMixerPan2CvIn, kMixerPan3CvIn, kMixerPan4CvIn,
+    kMasterLevelCvIn,      // the master's LEVEL, attenuating only (OD-4)
     kNumPorts
 };
 constexpr int kFirstInput = kResAudioIn, kNumInputs = kNumPorts - kFirstInput;
@@ -139,7 +143,7 @@ constexpr int kFirstCvOut = kRadioLevelOut, kFirstTrigOut = kRadioHitsTrigOut, k
 constexpr int kCvInputsEnd = kSpaceReverbIn + 1;                                        // the control inputs: kResPitchIn up to here
 constexpr int kMaxFanIn = 4;                                                            // cables summed into one audio input (RD7)
 constexpr int kNumDriftInputs = kDriftBIn - kDriftAIn;                                  // a generator's IN, SPEED, RANGE, OFFSET and MIX
-constexpr int kFirstAddedCvIn = kKoruptLevelCvIn, kAddedCvInputsEnd = kLoopScanCvIn + 1;      // A72's control inputs: each the
+constexpr int kFirstAddedCvIn = kKoruptLevelCvIn, kAddedCvInputsEnd = kMasterLevelCvIn + 1;      // A72's control inputs: each the
                                                                                         // smoothed, clamped sum of its cables, as DRIFT's (C2.2 to C2.4)
 
 inline constexpr PortSpec ports[kNumPorts] = {
@@ -242,11 +246,29 @@ inline constexpr PortSpec ports[kNumPorts] = {
     { "loop.speed_cv_in", "SPEED", kModLoop, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeLoop },
     { "loop.size_cv_in", "SIZE", kModLoop, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeLoop },
     { "loop.density_cv_in", "DENSITY", kModLoop, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeLoop },
-    { "loop.scan_cv_in", "SCAN", kModLoop, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeLoop } };
+    { "loop.scan_cv_in", "SCAN", kModLoop, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeLoop },
+    // A72, step 5 (OD-1 to OD-4, OD-8, OD-20): the rest of the continuous controls. TUNE moves the detune within the station's
+    // slot and never changes the station (OD-2); COUPLE's own input is not scaled by COUPLE (OD-3); LEVEL only attenuates (OD-4)
+    { "radio.tune_cv_in", "TUNE", kModRadio, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeRadio },
+    { "radio.static_cv_in", "STATIC", kModRadio, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeRadio },
+    { "resonator.mix_cv_in", "MIX", kModResonator, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeVoice },
+    { "resonator.couple_cv_in", "COUPLE", kModResonator, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeVoice },
+    { "dissolve.wet_cv_in", "WET", kModDissolve, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeDissolve },
+    { "dissolve_b.wet_cv_in", "WET", kModDissolveB, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeDissolveB },
+    { "voice_wet.level_cv_in", "LEVEL", kModVoiceWet, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeVoiceWet },
+    { "mixer.level_1_cv_in", "LEVEL 1", kModMixer, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeMixer },
+    { "mixer.level_2_cv_in", "LEVEL 2", kModMixer, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeMixer },
+    { "mixer.level_3_cv_in", "LEVEL 3", kModMixer, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeMixer },
+    { "mixer.level_4_cv_in", "LEVEL 4", kModMixer, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeMixer },
+    { "mixer.pan_1_cv_in", "PAN 1", kModMixer, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeMixer },
+    { "mixer.pan_2_cv_in", "PAN 2", kModMixer, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeMixer },
+    { "mixer.pan_3_cv_in", "PAN 3", kModMixer, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeMixer },
+    { "mixer.pan_4_cv_in", "PAN 4", kModMixer, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeMixer },
+    { "master.level_cv_in", "LEVEL", kModMaster, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeMaster } };
 
 /** The layout every index above relies on: outputs before inputs; audio outputs, then control outputs, then trigger
     outputs; the resonator's and ROOM's control inputs together from PITCH to REVERB, then the sample-and-hold's two inputs, DRIFT's ten,
-    LOOP's PLAY, NEXT and MARK, then the control inputs A72 appends (KORUPT's seven, LOOP's five: kFirstAddedCvIn on).
+    LOOP's PLAY, NEXT and MARK, then the control inputs A72 appends (KORUPT's seven, LOOP's five, step 5's sixteen: kFirstAddedCvIn on).
     Every port is of its section's type; an input takes four cables, a trigger input one (D12) */
 constexpr PortType laidOutType (int i) noexcept
 {

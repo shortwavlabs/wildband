@@ -208,7 +208,9 @@ public:
         Controls c;
         for (int i = 0; i < kNumParams; ++i) c.p[i] = params[(size_t) i].load (std::memory_order_relaxed);
         c.mode = (Mode) mode.load (std::memory_order_relaxed);
-        c.detune = dial (c.p[kTune], kNumStations).offCentre;
+        const auto tuned = dial (c.p[kTune], kNumStations);
+        c.detune = tuned.offCentre;
+        c.tuneWithin = tuned.within;
         c.gap = radio.tuneGap.load (std::memory_order_relaxed);   // written by radio.read in the previous block
         c.request = radio.request();
         c.strikeResponse = Controls::kPlayedStrikeResponse;

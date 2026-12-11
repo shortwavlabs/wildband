@@ -45,14 +45,14 @@ inline float onePoleCoeff (double seconds, double fs) noexcept { return (float) 
 // ---------------------------------------------------------------------------------------------------------------------
 // TUNE is a dial over station slots, not an RF frequency. Each slot owns an equal arc; the middle 40 % of an arc is
 // clean reception, and toward the edges `offCentre` rises to 1, which the engine turns into ring modulation.
-struct Dial { int station; float offCentre; };
+struct Dial { int station; float offCentre; float within = 0.5f; };      // within: where in its slot, 0..1 (A72)
 inline Dial dial (float tune, int numStations) noexcept
 {
     if (numStations <= 1) return { 0, 0.0f };
     const float pos = clamp01 (tune) * (float) numStations;
     const int i = std::min (numStations - 1, (int) pos);
     const float d = std::abs (pos - (float) i - 0.5f) * 2.0f;
-    return { i, clamp01 ((d - 0.4f) / 0.6f) };
+    return { i, clamp01 ((d - 0.4f) / 0.6f), pos - (float) i };
 }
 inline float dialCentre (int station, int numStations) noexcept { return ((float) station + 0.5f) / (float) std::max (1, numStations); }
 
@@ -294,6 +294,7 @@ struct Controls
     float p[kNumParams] = {};
     Mode mode = Mode::Engine;
     float detune = 0.0f;   // Dial::offCentre
+    float tuneWithin = 0.5f;      // Dial::within: where TUNE sits in its station's slot, 0..1 (A72: TUNE's input moves it there)
     float gap = 0.0f;      // Radio::tuneGap: 0 = the station is playing, 1 = the receiver is fetching the one just asked for
     int request = 0;       // Radio::request: changes with every station request, so each one gets its own static
     int model = 0;         // the resonator: 0 = modal, 1 = sympathetic strings, 2 = inharmonic string (RingsVoice::Model)
@@ -697,6 +698,10 @@ public:
     /** Tests only (A72): KORUPT's five targets, and its two programs as the engine set them */
     const float* koruptTargets() const noexcept { return koruptTo; }
     const float* loopTargets() const noexcept { return loopTo; }
+    /** Step 5's sixteen targets, in their ports' order: the detune, STATIC, MIX, COUPLE, DISSOLVE A's and B's WET, VOICE WET's
+        LEVEL, the mixer's LEVEL 1 to 4 and PAN 1 to 4, the master's LEVEL */
+    std::array<float, 16> mainTargets() const noexcept
+    { return { detuneT, pt[kStatic], pt[kMix], pt[kCouple], wetAT, wetBT, levelT, mixT[0], mixT[1], mixT[2], mixT[3], mixT[4], mixT[5], mixT[6], mixT[7], pt[kLevel] }; }
     std::array<int, 2> koruptPrograms() const noexcept { return { korupt.params.oscillatorProgram, korupt.params.subharmonicProgram }; }
 #else
     static constexpr float cableLimit = kAudioCableLimit;
@@ -1204,9 +1209,20 @@ private:
     void updateTargets (const Controls& c, bool advance = true) noexcept
     {
         for (int i = 0; i < kNumParams; ++i) pt[i] = clamp01 (c.p[i]);
+        // Four of these knobs' inputs (A72, step 5), from what their cables brought by the last interval (16 samples), as
+        // DRIFT's inputs are (C2.8): COUPLE first, its own input not scaled by COUPLE (OD-3); STATIC and MIX by L0; the
+        // master's LEVEL attenuating only, the knob its ceiling (OD-4). No cable: each its knob, bit for bit
+        auto held = [this] (int in) { return mod[(size_t) (in - kFirstInput)]; };
+        pt[kCouple] = clamp01 (c.p[kCouple] + held (kResCoupleCvIn));
+        pt[kStatic] = clamp01 (c.p[kStatic] + pt[kCouple] * held (kRadioStaticCvIn));
+        pt[kMix] = clamp01 (c.p[kMix] + pt[kCouple] * held (kResMixCvIn));
+        pt[kLevel] = clamp01 (c.p[kLevel]) * std::clamp (1.0f + pt[kCouple] * held (kMasterLevelCvIn), 0.0f, 1.0f);
         if (c.mic != 1) micHeld = false;
         micT = c.mic == 1 && micFed && ! micHeld ? 1.0f : 0.0f;
-        detuneT = clamp01 (c.detune);
+        // TUNE's input (A72, OD-2) moves the detune within the station's slot, by up to half a slot either way, and never
+        // past its edges: the station stays the one chosen. No cable plugged in: the dial's own detune
+        if (live.source[kRadioTuneCvIn - kFirstInput][0] < kFirstCvOut) detuneT = clamp01 (c.detune);
+        else detuneT = clamp01 ((std::abs (std::clamp (c.tuneWithin + pt[kCouple] * held (kRadioTuneCvIn) * 0.5f, 0.0f, 1.0f) - 0.5f) * 2.0f - 0.4f) / 0.6f);
         for (int m = 0; m < 3; ++m) modeT[m] = (int) c.mode == m ? 1.0f : 0.0f;
 
         // ---- tuner static: only while the receiver reports a gap, and never for longer than 8 s (full for 4 s, then
@@ -1344,8 +1360,9 @@ private:
         eAT = c.dissolveA == 1 ? 1.0f : 0.0f;
         eBT = c.dissolveB == 1 ? 1.0f : 0.0f;
         eRT = c.reference == 1 ? 1.0f : 0.0f;
-        wetAT = clamp01 (c.wetA); wetBT = clamp01 (c.wetB);
-        levelT = std::isfinite (c.voiceLevel) ? std::min (4.0f, std::max (0.0f, c.voiceLevel)) : 1.0f;
+        // DISSOLVE A's and B's WET by L0; VOICE WET's LEVEL in its own units, 1 of its 0..4 a full-scale cable at COUPLE 1 (OD-8)
+        wetAT = clamp01 (c.wetA + pt[kCouple] * cvIn (kDissolveWetCvIn)); wetBT = clamp01 (c.wetB + pt[kCouple] * cvIn (kDissolveBWetCvIn));
+        levelT = std::isfinite (c.voiceLevel) ? std::min (4.0f, std::max (0.0f, c.voiceLevel + pt[kCouple] * cvIn (kVoiceWetLevelCvIn))) : 1.0f;
         // ---- KORUPT (docs/p1/KORUPT.md): on and off fade over 20 ms (KR-03); each time it is turned on it starts empty, its
         // knobs where they are (KR-04). The corrected version unless the audition asks for the original (KD1)
         // Its five knobs' inputs (A72, OD-1): L0, the knob plus COUPLE x the input, in the knob's units, before KORUPT's laws
@@ -1440,7 +1457,8 @@ private:
                 }
             }
         }
-        for (int i = 0; i < 2 * kNumChannels; ++i) mixT[i] = clamp01 (c.mx[(size_t) i]);
+        // the mixer's LEVEL and PAN by L0, LEVEL in the knob's units, before its (x / 0.75)^2 (A72, step 5)
+        for (int i = 0; i < 2 * kNumChannels; ++i) mixT[i] = clamp01 (c.mx[(size_t) i] + pt[kCouple] * cvIn (kMixerLevel1CvIn + i));
         for (int ch = 0; ch < kNumChannels; ++ch) muteT[ch] = c.mx[(size_t) (kMixMute1 + ch)] >= 0.5f ? 0.0f : 1.0f;
         hearing();
         alignment();

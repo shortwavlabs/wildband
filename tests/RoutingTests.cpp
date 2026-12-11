@@ -7206,6 +7206,255 @@ static void loopCv()
     }
 }
 
+// ---- MD-16 to MD-24 (A72, step 5; OD-1 to OD-4, OD-8, OD-20; CONTROL-COVERAGE-AUDIT.md, section 3.2): TUNE, STATIC, MIX,
+// COUPLE, DISSOLVE A's and B's WET, VOICE WET's LEVEL, the mixer's LEVEL and PAN, the master's LEVEL. The source is ROOM's
+// LEVEL OUT (its control exactly); the targets are read through the probe, in the ports' order
+static void mainCv()
+{
+    std::printf ("MD the rest of the continuous controls: TUNE (within its slot), STATIC, MIX, COUPLE, the wets, VOICE WET LEVEL, the mixer, the master's LEVEL (A72, step 5)\n");
+    const int ins[16] = { kRadioTuneCvIn, kRadioStaticCvIn, kResMixCvIn, kResCoupleCvIn, kDissolveWetCvIn, kDissolveBWetCvIn, kVoiceWetLevelCvIn,
+                          kMixerLevel1CvIn, kMixerLevel2CvIn, kMixerLevel3CvIn, kMixerLevel4CvIn, kMixerPan1CvIn, kMixerPan2CvIn, kMixerPan3CvIn, kMixerPan4CvIn, kMasterLevelCvIn };
+    const char* const ids[16] = { "radio.tune_cv_in", "radio.static_cv_in", "resonator.mix_cv_in", "resonator.couple_cv_in", "dissolve.wet_cv_in", "dissolve_b.wet_cv_in",
+                                  "voice_wet.level_cv_in", "mixer.level_1_cv_in", "mixer.level_2_cv_in", "mixer.level_3_cv_in", "mixer.level_4_cv_in", "mixer.pan_1_cv_in",
+                                  "mixer.pan_2_cv_in", "mixer.pan_3_cv_in", "mixer.pan_4_cv_in", "master.level_cv_in" };
+    const int nodes[16] = { kNodeRadio, kNodeRadio, kNodeVoice, kNodeVoice, kNodeDissolve, kNodeDissolveB, kNodeVoiceWet, kNodeMixer, kNodeMixer, kNodeMixer, kNodeMixer,
+                            kNodeMixer, kNodeMixer, kNodeMixer, kNodeMixer, kNodeMaster };
+    {
+        bool declared = true;
+        Graph g;
+        for (int i = 0; i < 16; ++i)
+        {
+            const auto& p = ports[ins[i]];
+            declared = declared && std::string (p.id) == ids[i] && p.direction == PortDirection::Input && p.type == PortType::CV && p.node == nodes[i]
+                       && p.maxConnections == kMaxFanIn && findPort (ids[i]) == ins[i] && g.connect (i % 2 ? kDriftBOut : kDriftAOut, ins[i], 0.5f) == ConnectError::None;
+        }
+        declared = declared && loadPatch (savePatch (g, true)).size() == 16;
+        check (declared, "MD-16 sixteen CV inputs declared, appended: TUNE, STATIC, MIX, COUPLE, DISSOLVE A's and B's WET, VOICE WET's LEVEL, the mixer's LEVEL 1 to 4 and PAN 1 to 4, the master's LEVEL (CV, four cables each, each its module's node; found by their IDs; cabled, saved and read back)");
+    }
+    constexpr double fs = 48000.0;
+    constexpr int m = 256;
+    // the knobs: TUNE off-centre in its slot (within 0.3, so the dial's own detune is 0); the rest away from their ends
+    auto knobs = [] (Controls& c)
+    {
+        for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+        c.p[kStatic] = 0.4f; c.p[kMix] = 0.45f; c.p[kCouple] = 0.6f; c.p[kLevel] = 0.7f;
+        c.tuneWithin = 0.3f; c.detune = 0.0f;
+        c.wetA = 0.35f; c.wetB = 0.55f; c.voiceLevel = 1.5f;
+        for (int i = 0; i < 2 * kNumChannels; ++i) c.mx[(size_t) i] = 0.2f + 0.07f * (float) i;
+    };
+    struct Rig { std::unique_ptr<Engine> e = std::make_unique<Engine>(); Controls c; Buf zero = Buf (m), l = Buf (m), r = Buf (m); void run (float seconds) { for (int k = 0; k < (int) (seconds * fs / m); ++k) e->process (zero.data(), zero.data(), zero.data(), l.data(), r.data(), m, c); } };
+    auto rig = [&] (const std::vector<std::pair<int, float>>& cables, float source)
+    {
+        auto x = std::make_unique<Rig>();
+        x->e->prepare (fs);
+        knobs (x->c);
+        x->c.room.level = source;
+        PatchState s = legacyInstrument (Controls::kPlayedDissolve, 1);
+        for (const auto& [in, depth] : cables) s.graph.connect (kRoomLevelOut, in, depth);
+        apply (s, x->c);
+        x->run (0.5f);
+        return x;
+    };
+    // what each target is with no cable: the knob, in the probe's order
+    auto plain = [&] (const Controls& c) -> std::array<float, 16>
+    { return { 0.0f, c.p[kStatic], c.p[kMix], c.p[kCouple], c.wetA, c.wetB, c.voiceLevel, c.mx[0], c.mx[1], c.mx[2], c.mx[3], c.mx[4], c.mx[5], c.mx[6], c.mx[7], c.p[kLevel] }; };
+    // MD-17: no cable into them, each target its knob, bit for bit (a cable elsewhere)
+    {
+        auto x = rig ({ { kSpaceCutoffIn, 0.8f } }, 0.7f);
+        const auto got = x->e->mainTargets(), want = plain (x->c);
+        int same = 0;
+        for (int i = 0; i < 16; ++i) same += got[(size_t) i] == want[(size_t) i];
+        check (same == 16, "MD-17 no cable into the sixteen: each target is its knob, bit for bit (a cable elsewhere, COUPLE 0.6): " + std::to_string (same) + " of 16");
+    }
+    // MD-18: L0 for STATIC, MIX, the wets and the mixer's eight: knob + COUPLE x depth x source, clamped to 0..1; VOICE WET's
+    // LEVEL the same in its 0..4 (OD-8); each moves its own target and nothing else (COUPLE's own input apart: MD-19)
+    {
+        int moved = 0, cases = 0;
+        for (const float depth : { 0.6f, -0.45f })
+            for (int i = 1; i < 15; ++i)
+            {
+                if (i == 3) continue;
+                auto x = rig ({ { ins[i], depth } }, 0.5f);
+                auto want = plain (x->c);
+                const float k = want[(size_t) i];
+                want[(size_t) i] = std::clamp (k + 0.6f * depth * 0.5f, 0.0f, i == 6 ? 4.0f : 1.0f);
+                const auto got = x->e->mainTargets();
+                bool ok = true;
+                for (int j = 0; j < 16; ++j) ok = ok && std::abs (got[(size_t) j] - want[(size_t) j]) < 1.0e-4f;
+                moved += ok; ++cases;
+            }
+        check (moved == cases, "MD-18 STATIC, MIX, the wets, VOICE WET's LEVEL (its own units) and the mixer's LEVEL and PAN: each its knob plus COUPLE x depth x source (COUPLE 0.6; depths 0.6 and -0.45; the source 0.5), nothing else moved: "
+                                   + std::to_string (moved) + " of " + std::to_string (cases));
+    }
+    // MD-19 (OD-3): COUPLE's input adds to the knob, not scaled by COUPLE; and the COUPLE it makes scales every other cable
+    {
+        auto a = rig ({ { kResCoupleCvIn, 0.5f } }, 0.5f);       // 0.6 + 0.25
+        auto b = rig ({ { kResCoupleCvIn, -1.0f } }, 1.0f);      // 0.6 - 1, clamped to 0
+        auto c = rig ({ { kResCoupleCvIn, 0.5f }, { kResMixCvIn, 1.0f } }, 0.5f);      // MIX: 0.45 + 0.85 x 0.5
+        auto d = rig ({ { kResCoupleCvIn, 1.0f } }, 1.0f);       // 0.6 + 1, clamped to 1
+        auto z = rig ({ { kResCoupleCvIn, 0.5f } }, 0.5f);       // the knob at 0: 0 + 0.25. COUPLE's knob at 0 no longer silences every cable
+        z->c.p[kCouple] = 0.0f;                                  // when a cable is in COUPLE's own input (OD-3; RM-15's rule otherwise)
+        z->run (0.5f);
+        const float ga = a->e->mainTargets()[3], gb = b->e->mainTargets()[3], gc = c->e->mainTargets()[2], gd = d->e->mainTargets()[3], gz = z->e->mainTargets()[3];
+        check (std::abs (ga - 0.85f) < 1.0e-4f && gb == 0.0f && std::abs (gc - (0.45f + 0.85f * 0.5f)) < 1.0e-4f && gd == 1.0f && std::abs (gz - 0.25f) < 1.0e-4f,
+               "MD-19 COUPLE's input is the knob plus the input (0.6 + 0.25 = " + std::to_string (ga) + "; 0.6 - 1 clamped to " + std::to_string (gb) + "; 0.6 + 1 clamped to "
+               + std::to_string (gd) + "; the knob at 0, + 0.25 = " + std::to_string (gz) + "), not x COUPLE; the COUPLE it makes scales MIX's cable (" + std::to_string (gc) + ")");
+    }
+    // MD-20 (OD-4): the master's LEVEL only attenuates: knob x clamp (1 + COUPLE x s, 0, 1). The knob 0.7 is its ceiling
+    {
+        std::string got;
+        bool ok = true;
+        for (const auto& [depth, source, want] : { std::tuple { 1.0f, 1.0f, 0.7f }, { 0.4f, 0.5f, 0.7f }, { -0.5f, 1.0f, 0.7f * 0.7f }, { -1.0f, 1.0f, 0.7f * 0.4f } })
+        {
+            auto x = rig ({ { kMasterLevelCvIn, depth } }, source);
+            const float g = x->e->mainTargets()[15];
+            ok = ok && std::abs (g - want) < 1.0e-4f && g <= 0.7f;
+            got += (got.empty() ? "" : ", ") + std::to_string (g);
+        }
+        check (ok, "MD-20 the master's LEVEL attenuates only: the knob 0.7 under +1 and +0.2 stays 0.7, under -0.5 is 0.49, under -1 is 0.28, COUPLE 0.6 (" + got + "); never above the knob");
+    }
+    // MD-21: full scale reaches the clamp exactly and no further (the 0..1 ones at 1 and 0, VOICE WET's LEVEL at 4 and 0)
+    {
+        bool ends = true;
+        for (int i = 1; i < 15; ++i)
+        {
+            if (i == 3) continue;
+            auto up = rig ({ { ins[i], 1.0f } }, 1.0f), down = rig ({ { ins[i], -1.0f } }, 1.0f);
+            // COUPLE 0.6 moves a knob by at most 0.6: these knobs are within 0.6 of each end but VOICE WET's LEVEL; COUPLE 1 for the ends
+            up->c.p[kCouple] = 1.0f; down->c.p[kCouple] = 1.0f;
+            if (i == 6) { up->c.voiceLevel = 3.5f; down->c.voiceLevel = 0.5f; }
+            up->run (0.5f); down->run (0.5f);
+            ends = ends && up->e->mainTargets()[(size_t) i] == (i == 6 ? 4.0f : 1.0f) && down->e->mainTargets()[(size_t) i] == 0.0f;
+        }
+        check (ends, "MD-21 a full-scale cable at COUPLE 1 takes STATIC, MIX, the wets, the mixer's eight to 1 and to 0, and VOICE WET's LEVEL to 4 and to 0, exactly, and no further");
+    }
+    // MD-22 (OD-2): TUNE's input moves the detune within the slot, half a slot at full scale, and never past its edge. TUNE
+    // at 0.3 of its slot (the dial's detune 0): +0.4 x COUPLE 0.6 x 0.5 / 2 keeps it in the clean middle; full scale at
+    // COUPLE 1 reaches the slot's edge (detune 1) and stays there
+    {
+        auto a = rig ({ { kRadioTuneCvIn, 0.4f } }, 0.5f);       // within 0.3 + 0.06 = 0.36: d 0.28, clean
+        auto b = rig ({ { kRadioTuneCvIn, -1.0f } }, 1.0f);      // within 0.3 - 0.3 = 0: the edge, d 1
+        auto c = rig ({ { kRadioTuneCvIn, -0.5f } }, 1.0f);      // within 0.3 - 0.15 = 0.15: d 0.7, (0.7 - 0.4) / 0.6 = 0.5
+        b->c.p[kCouple] = 1.0f;      // and at COUPLE 1, the same edge: never past it
+        b->run (0.5f);
+        auto u = rig ({ { kRadioTuneCvIn, -0.5f } }, 1.0f);      // then unplugged: the dial's own detune, exactly, 1 s later
+        u->c.detune = 0.25f;
+        {
+            PatchState s = legacyInstrument (Controls::kPlayedDissolve, 1);
+            apply (s, u->c);
+        }
+        u->run (1.0f);
+        const float ga = a->e->mainTargets()[0], gb = b->e->mainTargets()[0], gc = c->e->mainTargets()[0], gu = u->e->mainTargets()[0];
+        check (ga == 0.0f && gb == 1.0f && std::abs (gc - 0.5f) < 1.0e-4f && gu == 0.25f,
+               "MD-22 TUNE's input moves the detune within the slot: clean at 0.36 of it (" + std::to_string (ga) + "), 0.5 at 0.15 (" + std::to_string (gc)
+               + "), the edge's full detune at full scale and no further (" + std::to_string (gb) + "); unplugged, the dial's own detune exactly (" + std::to_string (gu)
+               + "); the station is the dial's (the engine asks for none)");
+    }
+    // MD-23: PANIC. All sixteen cabled from DRIFT A and B at full depth, COUPLE 1, the tuner fetching (its static heard):
+    // after PANIC, 3 s of exact silence (STATIC's input does not lift PANIC's mute; LEVEL's input cannot raise the master)
+    {
+        auto x = std::make_unique<Rig>();
+        x->e->prepare (fs);
+        knobs (x->c);
+        x->c.p[kCouple] = 1.0f;
+        x->c.gap = 1.0f;
+        x->c.dp = { 1.0f, 1.0f, 0.0f, 1.0f, 1.0f, 1.0f, 0.0f, 1.0f };
+        PatchState s = legacyInstrument (Controls::kPlayedDissolve, 1);
+        for (int k = 0; k < 16; ++k) s.graph.connect (k % 2 ? kDriftBOut : kDriftAOut, ins[k], k == 3 || k == 15 || k % 3 ? 1.0f : -1.0f);      // COUPLE and the master's LEVEL up: heard before PANIC
+        apply (s, x->c);
+        float before = 0.0f, peak = 0.0f;
+        for (int k = 0; k < (int) (1.0 * fs / m); ++k) { x->e->process (x->zero.data(), x->zero.data(), x->zero.data(), x->l.data(), x->r.data(), m, x->c); for (int i = 0; i < m; ++i) before = std::max (before, std::abs (x->l[(size_t) i])); }
+        x->e->panic();
+        for (int k = 0; k < (int) (3.0 * fs / m); ++k) { x->e->process (x->zero.data(), x->zero.data(), x->zero.data(), x->l.data(), x->r.data(), m, x->c); for (int i = 0; i < m; ++i) peak = std::max ({ peak, std::abs (x->l[(size_t) i]), std::abs (x->r[(size_t) i]) }); }
+        check (before > 1.0e-3f && peak == 0.0f, "MD-23 PANIC: the sixteen cabled from DRIFT A and B at full depth, COUPLE 1, the tuner's static heard: 3 s after PANIC, exact silence (peak "
+                                                  + std::to_string (peak) + "; " + std::to_string (before) + " before)");
+    }
+    // MD-25 (D21; PT-06's form): COUPLE's knob at 0, so STRIKE's cable plucks nothing, until a cable into COUPLE opens it. The
+    // S&H feeds both. PANIC holds STRIKE: COUPLE's input recovers from PANIC by itself and the S&H's value rises into STRIKE
+    // again, and neither plucks; the user's restart plucks nothing by itself; the next rise plucks
+    {
+        auto strike = [&] (bool coupled, int& before, int& held, int& restarted, int& after)
+        {
+            Graph g;
+            g.connect (kRoomHitsTrigOut, kShTriggerIn);
+            g.connect (kRoomLevelOut, kShSignalIn);
+            g.connect (kShHoldOut, kResExciteIn);
+            if (coupled) g.connect (kShHoldOut, kResCoupleCvIn);
+            Engine e;
+            e.prepare (48000.0);
+            Controls c;
+            for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+            c.p[kCouple] = 0.0f;
+            c.strum = Controls::kPlayedStrum; c.stereo = Controls::kPlayedStereo; c.strikeResponse = Controls::kPlayedStrikeResponse;
+            PatchState s;
+            s.graph = g;
+            apply (s, c);
+            float zero[64] = {}, l[64], r[64];
+            auto run = [&] (float seconds, float level, float activity)
+            {
+                c.room.level = level; c.room.activity = activity;
+                for (int b = 0; b < (int) (seconds * 48000.0f / 64.0f); ++b) e.process (zero, zero, zero, l, r, 64, c);
+            };
+            auto sample = [&] (float level) { run (0.15f, level, 0.0f); run (0.15f, level, 0.5f); };
+            sample (0.1f);
+            sample (0.8f);
+            before = e.resonator().hits;
+            e.panic();
+            c.strikeHeld = true;
+            run (0.5f, 0.8f, 0.5f);
+            sample (0.1f);
+            sample (0.8f);
+            held = e.resonator().hits;
+            c.strikeHeld = false;
+            run (0.3f, 0.8f, 0.5f);
+            restarted = e.resonator().hits;
+            sample (0.1f);
+            sample (0.8f);
+            after = e.resonator().hits;
+        };
+        int b0, h0, r0, a0, b1, h1, r1, a1;
+        strike (false, b0, h0, r0, a0);
+        strike (true, b1, h1, r1, a1);
+        check (b0 == 0 && a0 == 0 && b1 == 1 && h1 == b1 && r1 == h1 && a1 == h1 + 1,
+               "MD-25 COUPLE's knob at 0: STRIKE's cable plucks nothing (" + std::to_string (a0) + "); a cable into COUPLE opens it, a rise plucks (" + std::to_string (b1)
+               + "); after PANIC, COUPLE back by itself and a new rise pluck nothing (" + std::to_string (h1 - b1) + "); a restart nothing by itself (" + std::to_string (r1 - h1)
+               + "); the next rise plucks (" + std::to_string (a1 - r1) + ")");
+    }
+    // MD-24: no allocation in process() or panic() with the sixteen cabled from DRIFT A and B, knobs moving, PANIC every 500
+    // blocks, on a thread that never ran the engine (RT-13's counter)
+    {
+        auto x = std::make_unique<Rig>();
+        x->e->prepare (fs);
+        knobs (x->c);
+        x->c.p[kCouple] = 1.0f;
+        x->c.dp = { 1.0f, 1.0f, 0.0f, 1.0f, 1.0f, 1.0f, 0.0f, 1.0f };
+        PatchState s = legacyInstrument (Controls::kPlayedDissolve, 1);
+        for (int k = 0; k < 16; ++k) s.graph.connect (k % 2 ? kDriftBOut : kDriftAOut, ins[k], k % 3 ? 1.0f : -1.0f);
+        apply (s, x->c);
+        TestSource a;
+        a.prepare (fs * 0.73);
+        Buf radio (m);
+        int during = -1;
+        float loudest = 0.0f;
+        std::thread t ([&] {
+            watched = pthread_self(); allocs = 0; malloc_logger = countAllocs;
+            for (int b = 0; b < 3000; ++b)
+            {
+                for (auto& v : radio) v = 1.6f * a.next();
+                x->c.p[kStatic] = (float) (b % 11) / 10.0f;
+                x->c.mx[(size_t) (b % 8)] = (float) (b % 13) / 12.0f;
+                x->c.gap = b % 700 < 100 ? 1.0f : 0.0f;
+                if (b % 500 == 499) x->e->panic();
+                x->e->process (radio.data(), radio.data(), radio.data(), x->l.data(), x->r.data(), m, x->c);
+                for (int i = 0; i < m; ++i) loudest = std::max (loudest, std::abs (x->l[(size_t) i]));
+            }
+            malloc_logger = nullptr; during = allocs.load(); });
+        t.join();
+        check (during == 0 && loudest > 0.01f, "MD-24 no allocation in process() or panic() with the sixteen cabled from DRIFT A and B, knobs moving, the tuner fetching, PANIC every 500 blocks ("
+                                               + std::to_string (during) + " allocations; peak " + std::to_string (loudest) + ")");
+    }
+}
+
 int main (int argc, char** argv)
 {
     if (argc > 4 && std::string (argv[1]) == "--rt0110-exp") return rt0110Experiment (argv[2], argv[3], argv[4], argc > 5 ? std::atoi (argv[5]) : (int) kMoves);      // A57: rt01-10's experiments (section 16.10)
@@ -7213,6 +7462,7 @@ int main (int argc, char** argv)
     const bool print = argc > 1 && std::string (argv[1]) == "--print-digests";
     if (argc > 1 && std::string (argv[1]) == "--cost") { cost(); return 0; }
     if (argc > 1 && std::string (argv[1]) == "--drift") { sampleAndHold(); drifts(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
+    if (argc > 1 && std::string (argv[1]) == "--main-cv") { mainCv(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: MD-16 to MD-25 alone
     if (argc > 1 && std::string (argv[1]) == "--loop-cv") { loopCv(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: MD-08 to MD-15 alone
     if (argc > 1 && std::string (argv[1]) == "--korupt-cv") { koruptCv(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: MD-01 to MD-07 alone
     if (argc > 1 && std::string (argv[1]) == "--capacity") { capacity(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: RT-45 alone
@@ -7348,6 +7598,7 @@ int main (int argc, char** argv)
     capacity();
     koruptCv();
     loopCv();
+    mainCv();
     strikeHeldByPanic();
     adoption();
     portsCarry();

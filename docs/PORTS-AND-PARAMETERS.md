@@ -30,8 +30,15 @@ IDs are what saved patches store: never renamed. Types: audio, CV, trigger. Each
 | `dissolve_b.audio_in`, `dissolve_b.audio_out` | DISSOLVE B IN, OUT | in, out, audio | A second DISSOLVE, on its own switch: DISSOLVE A's controls, its drive fixed at 1 (STRIKE acts on A only) | the factory patches |
 | `reference.audio_in`, `reference.audio_out` | REFERENCE IN, OUT | in, out, audio | An ordinary resonant filter into a feedback delay, for A/B listening | the factory patches |
 | `voice_wet.engine_in`, `voice_wet.reference_in`, `voice_wet.audio_out` | VOICE WET ENGINE, REF, OUT | in, in, out, audio | The engine, and REFERENCE while its switch is on, × VOICE WET LEVEL | the factory patches |
+| `radio.tune_cv_in`, `radio.static_cv_in` | RADIO TUNE, STATIC | in, CV | **Built in A72 (step 5).** **TUNE** (OD-2): moves the detune within the station's slot, by up to half a slot either way at full scale and COUPLE 1, and never past the slot's edge; the station stays the one the dial chose (NEXT and PREV will select stations). No cable: the dial's own detune. **STATIC**: L0, the knob plus COUPLE × the cables' sum, 0–1; PANIC's mute of the static still holds until the gap closes (MD-22, MD-23) | |
+| `resonator.mix_cv_in`, `resonator.couple_cv_in` | MIX, COUPLE | in, CV | **Built in A72 (step 5).** **MIX** (VOICE BLEND): L0, 0–1. **COUPLE** (OD-3): the knob plus the cables' sum, **not** × COUPLE, 0–1; the COUPLE it makes scales every other cabl. So with a cable in COUPLE's own input, its knob at 0 no longer silences every other cable; RM-15's rule holds while that input is empty. PANIC: COUPLE's input recovers by itself, and STRIKE stays held until the user restarts a source (D21; MD-19, MD-25) | |
+| `dissolve.wet_cv_in`, `dissolve_b.wet_cv_in`, `voice_wet.level_cv_in` | DISSOLVE A WET, DISSOLVE B WET, VOICE WET LEVEL | in, CV | **Built in A72 (step 5; OD-20: CV now, host parameters once their production status is settled).** The wets: L0, 0–1, glided as the settings. **VOICE WET LEVEL** (OD-8): in its own units, the setting plus COUPLE × the sum, 0–4: a full-scale cable at COUPLE 1 moves it by 1 (MD-18, MD-21) | |
+| `mixer.level_1_cv_in` to `mixer.level_4_cv_in`, `mixer.pan_1_cv_in` to `mixer.pan_4_cv_in` | LEVEL 1–4, PAN 1–4 | in, CV | **Built in A72 (step 5).** L0 in the knobs' units, LEVEL before its (x / 0.75)² law, PAN about the knob; 0–1 (MD-18, MD-21) | |
+| `master.level_cv_in` | MASTER LEVEL | in, CV | **Built in A72 (step 5; OD-4).** Attenuating only: the knob × clamp (1 + COUPLE × the sum, 0, 1). The knob stays the loudness ceiling, before the fixed protections (MD-20) | |
 
-**The registry today: 97 ports.** 37 outputs (20 audio, 12 CV, 5 trigger) and 60 inputs (18 audio, 38 CV, 4 trigger). Of the 38 CV inputs, 35 move a control and three carry a signal (`sh.signal_in`, `drift_a.in`, `drift_b.in`). KORUPT's, LOOP's, the S&H's, DRIFT's and the routing's ports are in their sections below; the whole registry by module is in [the audit](p2/CONTROL-COVERAGE-AUDIT.md), §2.14. Limits in the source since A72 (OD-19): 128 inputs (the input mask), 32767 ports (a 16-bit index), 128 cables ([the audit](p2/CONTROL-COVERAGE-AUDIT.md), §8).
+TUNE, STATIC, MIX, COUPLE and the master's LEVEL read their inputs as they stood at the end of the previous control interval (16 samples), as DRIFT's inputs do (C2.8): these knobs are taken before the patch's sources run. The rest read the interval's own.
+
+**The registry today: 113 ports.** 37 outputs (20 audio, 12 CV, 5 trigger) and 76 inputs (18 audio, 54 CV, 4 trigger). Of the 54 CV inputs, 51 move a control and three carry a signal (`sh.signal_in`, `drift_a.in`, `drift_b.in`). KORUPT's, LOOP's, the S&H's, DRIFT's and the routing's ports are in their sections below; the whole registry by module is in [the audit](p2/CONTROL-COVERAGE-AUDIT.md), §2.14. Limits in the source since A72 (OD-19): 128 inputs (the input mask), 32767 ports (a 16-bit index), 128 cables ([the audit](p2/CONTROL-COVERAGE-AUDIT.md), §8).
 
 ## What a full-scale source does (`Engine::updateTargets`)
 
@@ -59,16 +66,16 @@ Depth × COUPLE × source, depth −1 to +1 per cable, smoothed over 20 ms; eval
 
 | ID | Range, default | What it is | Modulation input |
 |---|---|---|---|
-| `tune` | 0–1, 0.083 | Dial over six station slots; off-centre detunes | none |
+| `tune` | 0–1, 0.083 | Dial over six station slots; off-centre detunes | TUNE (A72: the detune within the slot) |
 | `pitch` | 0–1, 0.33 | Note 36 to 84; DISSOLVE's time | PITCH |
 | `shape` | 0–1, 0.40 | Rings' structure; echo to cloud | SHAPE |
 | `tone` | 0–1, 0.60 | Rings' brightness; damping | TONE |
-| `couple` | 0–1, 0.40 | Master depth of all CV cables | none |
+| `couple` | 0–1, 0.40 | Master depth of all CV cables | COUPLE (A72: the knob plus its input, not × COUPLE) |
 | `drift` | 0–1, 0.20 | Position, or movement; spray | DRIFT |
 | `feedback` | 0–1, 0.55 | Rings' damping (decay); regeneration | FEEDBACK |
-| `mix` | 0–1, 0.70 | Dry to wet | none |
-| `level` | 0–1, 0.50 | Output | none |
-| `static` | 0–1, 0.50 | Tuner static | none |
+| `mix` | 0–1, 0.70 | Dry to wet | MIX (A72) |
+| `level` | 0–1, 0.50 | Output | MASTER LEVEL (A72: attenuating only) |
+| `static` | 0–1, 0.50 | Tuner static | STATIC (A72) |
 | `model` | 3 steps, modal | Rings' model (version hint 2) | none |
 | `space.cutoff` | 0–1, 1.0 | ROOM's low-pass, 20 Hz × 1000^x | CUTOFF |
 | `space.resonance` | 0–1, 0.2 | Its Q, 0.5 × 24^x; above Q 1.9 the output is scaled by 1.9/Q | RES |
@@ -249,13 +256,13 @@ Brought forward by the owner after LOOP's audition. The new ports, their normals
 - **DRIFT's eight host parameters** (hint 7): `drift_a.speed` to `drift_b.mix` (the DRIFT section above).
 - **One saved choice:** `loop.voice`, LOOP's IN VOICE (on). Like KORUPT's `korupt.voice` and DISSOLVE's place, the older form of a patch since A51: read once into cables, written for older builds (RT-41, RT-11); no control sets it.
 - **LEVEL** acts on the master, after MASTER IN (A45).
-- **Registered here, to be built later in P2:** the trigger ports `loop.play_in` (built in A69), `loop.mark_in` and `loop.next_in` (built in A72) and `space.clear_in`, and the destinations of the requirements table (the CV inputs proposed in A71; KORUPT's and LOOP's built in A72).
+- **Registered here, to be built later in P2:** the trigger ports `loop.play_in` (built in A69), `loop.mark_in` and `loop.next_in` (built in A72) and `space.clear_in`, and the destinations of the requirements table (the CV inputs proposed in A71; built in A72).
 
 ## Against the requirements, today
 
 | Requirement | Today | Gap |
 |---|---|---|
-| A destination for every musically meaningful continuous control | 33 of 49: PITCH, SHAPE, TONE, STRIKE, DRIFT, FEEDBACK; ROOM's nine; DRIFT A's and B's four; KORUPT's five (A72), and its two programs, stepped; LOOP's five (A72) | 16: the mixer's LEVEL and PAN, TUNE, STATIC, COUPLE, MIX, LEVEL, DISSOLVE A and B WET, VOICE WET LEVEL; DISSOLVE's own controls (it borrows six knobs). A71, §3 |
+| A destination for every musically meaningful continuous control | 49 of 49: PITCH, SHAPE, TONE, STRIKE, DRIFT, FEEDBACK; ROOM's nine; DRIFT A's and B's four; in A72: KORUPT's five (and its two programs, stepped), LOOP's five, TUNE (within its slot), STATIC, MIX, COUPLE, the master's LEVEL (attenuating), DISSOLVE A's and B's WET, VOICE WET LEVEL, the mixer's LEVEL and PAN | DISSOLVE's own controls: it borrows six knobs, kept so (OD-16, to be revisited at the control-contract review). A71, §3 |
 | Two DRIFT generators | Both, with their ports, parameters and panel (A68), and MIDI targets (A69) | A reseed (D20), and the standalone saving the seeds |
 | Gate/trigger ports | The trigger type, with HITS's two trigger outputs and the sample-and-hold's ports (A67), DRIFT's two (A68) LOOP's slice trigger (A69), LOOP's NEXT and MARK (A72); STRIKE still takes a CV and finds hits in it | RADIO's NEXT and PREV; ROOM's CLEAR; DRIFT's reseeds; STRIKE as a trigger; the model and what is to come. A71, §5 |
 | Several sources per destination | Four cables per audio or CV input (A66): audio summed; CV the sum of depth × source, clamped to −1 to +1 (D2, D4) | — (trigger inputs take one, D12) |
@@ -263,4 +270,4 @@ Brought forward by the owner after LOOP's audition. The new ports, their normals
 | Fan-out | Yes | — |
 | Normalled configuration | Yes (the default patch) | What replaces each normal when it is broken |
 | Protection | Typed connections, whole plans, clamps, 80 ms between hits; a minimum interval per trigger input, events dropped, never queued (the S&H's 10 ms, C5.4; LOOP's PLAY, NEXT and MARK, 20 ms, D11) | The later trigger inputs' intervals; feedback points |
-| Capacity | **Widened in A72 (OD-19), behaviour unchanged:** a set of inputs holds 128 (60 used since step 4), a port index is 16 bits (97 ports), a patch takes 128 cables. Saved forms unchanged (by name); an older build keeps a patch's first 64 cables made (RT-45f, in the sealed p2-modulation-1). [Evidence](p2/evidence/A72-capacity.txt) | The planned inventory (79 inputs, 118 ports at A71's count) fits. To be reassessed against RADIO B, WORLD, ATMOSPHERE, GLUE and the rest before feature freeze (the owner, A72) |
+| Capacity | **Widened in A72 (OD-19), behaviour unchanged:** a set of inputs holds 128 (76 used since step 5), a port index is 16 bits (113 ports), a patch takes 128 cables. Saved forms unchanged (by name); an older build keeps a patch's first 64 cables made (RT-45f, in the sealed p2-modulation-1). [Evidence](p2/evidence/A72-capacity.txt) | The planned inventory (79 inputs, 118 ports at A71's count) fits. To be reassessed against RADIO B, WORLD, ATMOSPHERE, GLUE and the rest before feature freeze (the owner, A72) |

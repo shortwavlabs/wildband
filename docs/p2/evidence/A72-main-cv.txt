@@ -1,0 +1,63 @@
+A72 step 5: TUNE, STATIC, MIX, COUPLE, the wets, VOICE WET LEVEL, the mixer and the master's LEVEL as CV, recorded 2026-12-11
+================================================================================================================================
+Tree: 5793f17 plus step 5 (src/Patch.h, src/Engine.h, src/Instrument.h, src/InstrumentUI.h, tests/RoutingTests.cpp, the
+docs). Builds report 5793f17...-dirty.
+
+What was built (OD-1 to OD-4, OD-8, OD-20): sixteen CV inputs appended, four cables each, each on its module's node.
+  TUNE (OD-2)        the detune within the station's slot: the dial's place in the slot plus COUPLE x s x 0.5, clamped
+                     to the slot, through the dial's own detune curve. The station is always the dial's. No cable
+                     plugged in: the dial's detune, exactly (unplugged included).
+  STATIC, MIX        L0: the knob plus COUPLE x the cables' clamped sum, 0..1.
+  COUPLE (OD-3)      the knob plus the input, 0..1, not x COUPLE. The COUPLE it makes scales every other cable.
+  the master's LEVEL the knob x clamp (1 + COUPLE x s, 0, 1): attenuating only; the knob stays the ceiling (OD-4); the
+  (OD-4)             output's protections after it are unchanged.
+  DISSOLVE A, B WET  L0, 0..1 (OD-20: CV now; MIDI in step 6; host parameters wait for their production status).
+  VOICE WET LEVEL    L0 in its own units, 0..4 (OD-8).
+  the mixer's eight  L0 in the knobs' units; LEVEL before its (x / 0.75)^2.
+TUNE, STATIC, MIX, COUPLE and LEVEL are taken at the top of the control interval, before the patch's sources run, so
+they read their inputs as the previous interval left them: 16 samples late, as DRIFT's inputs are (C2.8). The others
+read the interval's own. The registry: 113 ports, 76 inputs (18 audio, 54 CV, 4 trigger); 76 of the 128 input slots.
+
+The routing suite's new checks (--main-cv; also in its full run). RED first, on the tree with the ports and tests but
+not the law: 10 checks, 6 failed (MD-18 0 of 26; MD-19, MD-20, MD-21, MD-22, MD-25 at the knobs). Then 10 of 10:
+  MD-16 the sixteen declared, found by ID, each on its node; cabled, saved and read back
+  MD-17 no cable into them (a cable elsewhere, COUPLE 0.6): each target its knob, bit for bit, 16 of 16
+  MD-18 STATIC, MIX, the wets, VOICE WET LEVEL and the mixer's eight: knob + COUPLE x depth x source, within 1e-4,
+        nothing else moved, 26 of 26
+  MD-19 COUPLE: 0.6 + 0.25 = 0.85; 0.6 - 1 clamped to 0; 0.6 + 1 clamped to 1; the knob at 0, + 0.25 = 0.25; the COUPLE
+        it makes scales MIX's cable (0.875)
+  MD-20 the master's LEVEL at 0.7, COUPLE 0.6: under +1 and +0.2, 0.7; under -0.5, 0.49; under -1, 0.28; never above
+  MD-21 full scale at COUPLE 1: STATIC, MIX, the wets and the mixer's eight to exactly 1 and 0; VOICE WET LEVEL to 4 and 0
+  MD-22 TUNE: clean at 0.36 of the slot (0), 0.5 at 0.15, the edge's full detune at full scale and no further (1);
+        unplugged, the dial's own detune exactly (0.25, set apart from the place on purpose)
+  MD-23 PANIC with the sixteen cabled from DRIFT A and B at full depth, COUPLE 1, the tuner's static heard (0.011557
+        before): 3 s after PANIC, exact silence
+  MD-24 no allocation in process() or panic() with the sixteen cabled, knobs moving, PANIC every 500 blocks (0)
+  MD-25 COUPLE's knob at 0: STRIKE's cable plucks nothing (0); a cable into COUPLE opens it and a rise plucks (1); after
+        PANIC, COUPLE back by itself and a new rise plucks nothing (0, D21's hold); a restart alone nothing (0); the next
+        rise plucks (1)
+MD-23's first run failed with exact silence after PANIC but 0.000780 before it: its COUPLE cable took COUPLE to 0 and
+silenced the tuner's static, which the check needs heard. The test was corrected (COUPLE's cable at +1), not the law.
+
+A consequence stated here (and in PORTS-AND-PARAMETERS.md): RM-15's rule that COUPLE's knob at 0 silences every cable
+holds while COUPLE's own input is empty. A cable there opens COUPLE (MD-19, MD-25), as OD-3 asks.
+
+Unmodulated sound: RT-01's oracle digests (--print-digests) byte-identical to step 1's. The state check: 145 of 145
+(PU-08 8433 bytes for 128 cables, the bound 20123). The field: outputs on 1 line of 37, inputs on 2 lines of 38; the
+reach of a socket set by the longest line: 15 px at the default width (the ring's cap), 14.6 at the smallest (computed
+from the hit test's formula, not measured); UI-11a/PG-11 reach the first and last input of each line by the field's own
+hit test.
+
+ctest, one run of the whole suite (-j 4): 16 of 19 passed, the three known failures, their failing lines identical to
+step 2's run (LI-01: 65 checks, 15 failed; RP-05: 568 checks, 1 failed; RT-01 row 10: 588 checks, 1 failed).
+
+Checks outside ctest, on this tree:
+  tools/run_panic_check.sh build                     304 checks, 0 failed (exit 0)
+  tools/run_plugin_lifecycle_check.sh --built build  41 checks, 0 failed; 52 checks, 0 failed (exit 0)
+  tools/run_tuner_check.sh build                     28 checks, 0 failed (exit 0)
+
+Cost (--cost, 96 kHz, 32-sample blocks, one run, this machine): models 0, 1 and 2 at 16.28, 16.21 and 15.64 us mean
+per block (worst 42.5, 44.3, 42.7); every free CV slot cabled, 16.47 us (worst 43.3). About 0.4 us above step 4's run
+(inferred, one run each): sixteen more inputs read each interval. 4.9 % of the period.
+
+Not run: the window checks that drive the real mouse (step 8, with the owner's approval).
