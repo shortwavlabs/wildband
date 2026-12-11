@@ -895,6 +895,9 @@ int main (int argc, char** argv)
                            "RT-11 the mixer's LEVEL and MUTE act on the instrument and mark the settings for saving");
                     m.settingsDirty = m.settingsDirty || was;
                 }
+                // OD-21 (A72, step 6): DRIFT's seeds, any float in 0 .. 1 (a reseed makes them so), saved and read back bit for bit
+                m.instrument.driftSeed[0] = std::nextafter (0.3f, 1.0f);
+                m.instrument.driftSeed[1] = std::nextafter (0.9921875f, 0.0f);
                 {   // DQ-19 (A69): DRIFT's knobs, A's MIX to -0.6 and B's RANGE to 0.75; a controller on B's OFFSET, which a CC then moves
                     const bool was = m.settingsDirty;
                     m.settingsDirty = false;
@@ -962,6 +965,7 @@ int main (int argc, char** argv)
                 check (saved.contains ("name=\"paramdrift_a.mix\" val=\"-0.6") && saved.contains ("name=\"paramdrift_b.range\" val=\"0.75\"") && saved.contains ("name=\"paramdrift_b.offset\" val=\"0.25\"")
                        && saved.contains ("name=\"ccdrift_b.offset\" val=\"49\"") && saved.contains ("name=\"ccdrift_a.speed\" val=\"-1\""),
                        "DQ-19 the settings name DRIFT's eight and their controllers by ID");
+                check (saved.contains ("name=\"drift_a.seed\"") && saved.contains ("name=\"drift_b.seed\""), "OD-21 the settings name DRIFT's two seeds (drift_a.seed, drift_b.seed)");
                 check (saved.contains ("name=\"ccmodel\" val=\"50\"") && saved.contains ("name=\"notespace.clear\" val=\"74\"") && saved.contains ("name=\"ccloop.overdub\" val=\"51\"")
                        && saved.contains ("name=\"ccvoice_wet.level\" val=\"52\"") && saved.contains ("name=\"ccdissolve.wet\" val=\"-1\"") && ! saved.contains ("notemodel"),
                        "MD-33 the settings name the six's controllers by name, and a note only for CLEAR, the action");
@@ -1002,6 +1006,12 @@ int main (int argc, char** argv)
                        && juce::exactlyEqual (m.instrument.driftKnobs[kDriftASpeed].load(), driftParamDefaults[kDriftASpeed]) && m.instrument.ccMap[49].load() == Instrument::kDriftTarget + kDriftBOffset,
                        "DQ-19 and DRIFT's A MIX at -0.6, B RANGE at 0.75, B OFFSET at 0.25 and CC 49 on it are there again, as the panel shows; the others at their defaults");
             if (round == 1)
+            {
+                const float a = m.instrument.driftSeed[0].load(), b = m.instrument.driftSeed[1].load();      // (the restart they ask for is the callback's: it runs here)
+                check (juce::exactlyEqual (a, std::nextafter (0.3f, 1.0f)) && juce::exactlyEqual (b, std::nextafter (0.9921875f, 0.0f)),
+                       "OD-21 and DRIFT's seeds are there again bit for bit (" + juce::String (a, 9) + ", " + juce::String (b, 9) + ")");
+            }
+            if (round == 1)
                 check (m.instrument.ccMap[50].load() == Instrument::kModelTarget && m.instrument.noteMap[74].load() == Instrument::kSpaceClearTarget
                        && m.instrument.ccMap[51].load() == Instrument::kOverdubTarget && m.instrument.ccMap[52].load() == Instrument::kPatchTarget + 2 && m.instrument.model.load() == 2
                        && juce::exactlyEqual (playedOf (m.heldNow()).voiceLevel, 4.0f),
@@ -1015,7 +1025,8 @@ int main (int argc, char** argv)
                                           { "korupt.oscRoot", "01" }, { "korupt.subProgram", "x" }, { "korupt.mode", "-1" }, { "cckorupt.rate", "120" }, { "cckorupt.sub", "7" },
                                           { "paramloop.level", "-3" }, { "paramloop.speed", "nan" }, { "ccloop.capture", "120" }, { "ccloop.play", "07" }, { "noteloop.level", "60" }, { "noteloop.mark", "x" },
                                           { "parammixer.level_1", "-3" }, { "parammixer.pan_2", "nan" }, { "parammixer.mute_1", "0.4" }, { "ccmixer.level_3", "07" }, { "loop.voice", "2" },
-                                          { "paramdrift_a.mix", "-3" }, { "paramdrift_a.speed", "nan" }, { "paramdrift_b.range", "5" }, { "ccdrift_b.mix", "120" }, { "ccdrift_a.offset", "07" } })
+                                          { "paramdrift_a.mix", "-3" }, { "paramdrift_a.speed", "nan" }, { "paramdrift_b.range", "5" }, { "ccdrift_b.mix", "120" }, { "ccdrift_a.offset", "07" },
+                                          { "drift_a.seed", "nan" }, { "drift_b.seed", "1.5" } })
             text = text.replace ("</PROPERTIES>", juce::String ("  <VALUE name=\"") + key + "\" val=\"" + value + "\"/>\n</PROPERTIES>");
         path.replaceWithText (text);
         {
@@ -1033,6 +1044,7 @@ int main (int argc, char** argv)
                      || ! juce::exactlyEqual (i.mixer[kMixMute1].load(), 0.0f) || i.loopVoice.load() != 1;
             wrong += ! juce::exactlyEqual (i.driftKnobs[kDriftAMix].load(), -1.0f) || ! juce::exactlyEqual (i.driftKnobs[kDriftASpeed].load(), driftParamDefaults[kDriftASpeed])
                      || ! juce::exactlyEqual (i.driftKnobs[kDriftBRange].load(), 1.0f);      // DQ-19: DRIFT's inside their ranges (MIX from -1), nan at its default
+            wrong += ! juce::exactlyEqual (i.driftSeed[0].load(), drift::kSeedA) || ! juce::exactlyEqual (i.driftSeed[1].load(), drift::kSeedB);      // OD-21: a seed outside 0 .. 1, its default
             check (wrong == 0, "KR-07, LI-06, LI-08, RT-11 nonsense settings (korupt 2, level -3, rate nan, choices 8, 01, x, -1, CC 120 on RATE and on CAPTURE, \"07\", a note on a LOOP knob, a name that is no ID): KORUPT off, inside 0..1, every choice the first, nothing mapped ("
                                    + juce::String (wrong) + " wrong)");
         }

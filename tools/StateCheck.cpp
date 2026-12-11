@@ -1055,6 +1055,16 @@ int main()
             check (written && values (q) == configured && hosted (q) == configured && juce::exactlyEqual (q.instrument.driftSeed[0].load(), 0.25f) && juce::exactlyEqual (q.instrument.driftSeed[1].load(), 0.625f)
                        && std::abs (y->getDoubleAttribute ("drift_a.seed") - 0.25) < 1.0e-9 && std::abs (y->getDoubleAttribute ("drift_b.seed") - 0.625) < 1.0e-9,
                    "DQ-13 the eight and both seeds are saved (drift_a.seed, drift_b.seed) and come back with the state, in the host's parameters too, and are saved again (" + values (q) + ")");
+            {   // OD-21 (A72): any float seed (a reseed makes them so) comes back bit for bit, and is saved again so
+                WildbandProcessor r, t;
+                r.instrument.driftSeed[0] = std::nextafter (0.3f, 1.0f);
+                r.instrument.driftSeed[1] = std::nextafter (0.9921875f, 0.0f);
+                restoreXml (t, *xmlOf (r));
+                const auto z = xmlOf (t);
+                check (juce::exactlyEqual (t.instrument.driftSeed[0].load(), std::nextafter (0.3f, 1.0f)) && juce::exactlyEqual (t.instrument.driftSeed[1].load(), std::nextafter (0.9921875f, 0.0f))
+                           && z->getStringAttribute ("drift_a.seed") == xmlOf (r)->getStringAttribute ("drift_a.seed"),
+                       "OD-21 DRIFT's seeds at any float come back from the state bit for bit (" + z->getStringAttribute ("drift_a.seed") + ", " + z->getStringAttribute ("drift_b.seed") + ") and are saved again the same");
+            }
             // the restore restarts both generators from those seeds: after one block (16 control intervals), A and B are fresh
             // generators' from 0.25 and 0.625 with the knobs restored; restored a second time, the same again (C3.8)
             auto fresh = [&] (int g, float seed)

@@ -89,3 +89,20 @@ PU-08 (every target mapped, state round trip) passes: 8533, 13864 and 13722 byte
 
 Unmodulated sound: RT-01's digests byte-identical to step 1's. ctest (-j 4): the three known failures, failing lines
 identical to step 2's run.
+
+6c, first part. The standalone saves DRIFT's seeds (OD-21), before any reseed input
+------------------------------------------------------------------------------------
+Tree: 1981535 plus this (src/Main.cpp, tools/SettingsCheck.cpp, tools/StateCheck.cpp, the docs).
+The standalone's settings now hold drift_a.seed and drift_b.seed, as the plug-ins' state has since A68: a value outside
+0 .. 1, not a number, or absent (older settings) reads as the default seed. On loading them the standalone asks the
+callback to restart both generators from them (C3.8), as a plug-in restore does.
+Checks, written first:
+  settings check: RED 134 checks, 2 failed (the seeds not named in the file; not there again). GREEN 134 of 134. The
+    seeds are float values with every mantissa bit in use (the float after 0.3; the float before 127/128), read back
+    bit for bit. Nonsense ("nan", "1.5") reads as the defaults (in KR-07's nonsense check).
+  state check: the same two seeds through the plug-ins' XML, bit for bit, and saved again identically. This passed
+    before any change: JUCE writes a double with 16 significant digits ("0.3000000417232513"). It now guards that.
+  The round trip at first used 0.99218752f, which a float holds as exactly 127/128: not an arbitrary value. Replaced.
+The callback's restart on loading is not checked in the settings check: its instance runs an audio device, whose
+callback may take the request first. The plug-in's restart from restored seeds is DQ-13's (C3.8).
+Build: every target. ctest runs on 6c's second part, which contains this.

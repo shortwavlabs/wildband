@@ -1005,6 +1005,12 @@ private:
             instrument.driftKnobs[(size_t) i] = std::isfinite (d) ? std::clamp ((float) d, driftParamMin (i), 1.0f) : driftParamDefaults[i];
             if (const int cc = savedMidiNumber (p.getValue (juce::String ("cc") + driftParamIds[i]), 127, true); cc >= 0) instrument.ccMap[(size_t) cc] = (int8_t) (Instrument::kDriftTarget + i);
         }
+        for (int g = 0; g < 2; ++g)      // DRIFT's seeds (OD-21, A72), as the plug-ins' state: outside 0 .. 1 or absent, the default; then both restart from them (C3.8)
+        {
+            const double d = p.getDoubleValue (driftSeedIds[g], -1.0);
+            instrument.driftSeed[(size_t) g] = d >= 0.0 && d < 1.0 ? (float) d : (g == 0 ? drift::kSeedA : drift::kSeedB);
+        }
+        instrument.driftRestart = true;
         for (int target = Instrument::kModelTarget; target < Instrument::kNumTargets; ++target)      // A72's six: `cc` (and an action's `note`) + their names
         {
             const juce::String id = Instrument::kAddedTargetIds[target - Instrument::kModelTarget];
@@ -1107,6 +1113,7 @@ private:
             for (int n = 0; n < 128; ++n) if (instrument.ccMap[(size_t) n].load() == Instrument::kDriftTarget + i) cc = n;
             p.setValue (juce::String ("cc") + driftParamIds[i], cc);
         }
+        for (int g = 0; g < 2; ++g) p.setValue (driftSeedIds[g], (double) instrument.driftSeed[(size_t) g].load());
         for (int target = Instrument::kModelTarget; target < Instrument::kNumTargets; ++target)
         {
             int cc = -1, note = -1;

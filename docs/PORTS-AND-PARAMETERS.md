@@ -123,7 +123,7 @@ OD-20's host parameters for the three wait for the owner to establish whether th
 | KORUPT's subharmonic: ÷n, and what it divides | **÷2** to ÷9 (`korupt.subProgram` 0–7); **the input**, the oscillator (`korupt.subSource` 0–1) | the same IDs | the same IDs |
 | KORUPT's loop | **glide**, vibrato (`korupt.mode` 0–1) | the same ID | the same ID |
 | The patch's settings (`PatchState`, `src/Migrate.h`) | DISSOLVE A and B on (per patch); their WET, 0–1, **1**; VOICE WET LEVEL, 0–4, **1**; REFERENCE heard in VOICE WET, **on**; ROOM's FILTER, DELAY and REVERB switches | with the patch | with the patch |
-| DRIFT's seeds | A **0.374151**, B **0.731937** | **not saved** (A71: harmless while nothing changes a seed) | `drift_a.seed`, `drift_b.seed` |
+| DRIFT's seeds | A **0.374151**, B **0.731937** | `drift_a.seed`, `drift_b.seed` (since A72, OD-21) | `drift_a.seed`, `drift_b.seed` |
 
 KORUPT's choices are read strictly (decimal digits as written, within range); anything else is the default. ORIGINAL, KORUPT as written (the audition's comparison, KD1), is never saved and never a parameter: off at start-up and after a restore, and PANIC turns it off (KR-08).
 
@@ -166,7 +166,7 @@ Two instances of one port of Tapestry's Drift, sharing nothing. The resonator's 
 | `drift_X.offset` | … OFFSET | 0 to 1 | 0.5 | 2 × (offset − 0.5) added after RANGE; 12 ms |
 | `drift_X.mix` | … MIX | −1 to +1 | 0 | \|mix\| crossfades to IN, sign (mix) its polarity; 10 ms |
 
-**Saved, not parameters:** `drift_a.seed`, `drift_b.seed` (0 ≤ seed < 1; A 0.374151, the original's, and B 0.731937 by default). Saved by the plug-ins only: the standalone does not save them (A71). A restore restarts both generators from them; nothing else does: not PANIC, a host's reset, NEW, CLEAR or "WILDBAND" (C3.8, C3.9, D6). No reseed: the source has none.
+**Saved, not parameters:** `drift_a.seed`, `drift_b.seed` (0 ≤ seed < 1; A 0.374151, the original's, and B 0.731937 by default). Saved by the plug-ins and, since A72 (OD-21), by the standalone, bit for bit; outside that range, or absent, the default. A restore, or the standalone opening its settings, restarts both generators from them; nothing else does: not PANIC, a host's reset, NEW, CLEAR or "WILDBAND" (C3.8, C3.9, D6). No reseed: the source has none.
 
 ## The sample-and-hold (S&H; the owner's, 2026-12-07; built in A67, contracts C4 and C5 of [MODULATION-DESIGN-REVIEW.md](p2/MODULATION-DESIGN-REVIEW.md), D8, D9, D12)
 
@@ -276,7 +276,7 @@ Brought forward by the owner after LOOP's audition. The new ports, their normals
 | Requirement | Today | Gap |
 |---|---|---|
 | A destination for every musically meaningful continuous control | 49 of 49: PITCH, SHAPE, TONE, STRIKE, DRIFT, FEEDBACK; ROOM's nine; DRIFT A's and B's four; in A72: KORUPT's five (and its two programs, stepped), LOOP's five, TUNE (within its slot), STATIC, MIX, COUPLE, the master's LEVEL (attenuating), DISSOLVE A's and B's WET, VOICE WET LEVEL, the mixer's LEVEL and PAN | DISSOLVE's own controls: it borrows six knobs, kept so (OD-16, to be revisited at the control-contract review). A71, §3 |
-| Two DRIFT generators | Both, with their ports, parameters and panel (A68), and MIDI targets (A69) | A reseed (D20), and the standalone saving the seeds |
+| Two DRIFT generators | Both, with their ports, parameters and panel (A68), MIDI targets (A69), and their seeds saved by the standalone too (A72, OD-21) | A reseed (D20) |
 | Gate/trigger ports | The trigger type, with HITS's two trigger outputs and the sample-and-hold's ports (A67), DRIFT's two (A68) LOOP's slice trigger (A69), LOOP's NEXT and MARK, STRIKE IN and ROOM's CLEAR IN (A72); STRIKE's CV still finds hits in its signal | RADIO's NEXT and PREV; DRIFT's reseeds; the model and what is to come. A71, §5 |
 | Several sources per destination | Four cables per audio or CV input (A66): audio summed; CV the sum of depth × source, clamped to −1 to +1 (D2, D4) | — (trigger inputs take one, D12) |
 | Bipolar depth per connection | Yes | MIDI control of a cable's depth |
