@@ -98,3 +98,32 @@ Not run on this tree
   RT-13 in full, and A47's held-out qualification.
 Not changed: LI-01, RP-05, RT-01 row 10 and the RECEIVE/CC 120 gap stay open. p2-modulation-1 stays inconclusive.
 No candidate sealed, nothing installed, merged or released.
+
+Correction, 2026-12-11, after 4c9259a (the advisor's review; the statements above are kept as first written)
+  MD-50's "every CV and trigger input cabled at once ... from DRIFT A, B and C, the S&H, ENV, ROOM's and RADIO's LEVEL
+  and KORUPT's LOCK at +-0.8; 8 trigger from the HITS, the S&H, DRIFT's events and END>" was not what ran.
+    The test picked sources in turn, but its `break` on a successful cable skipped the counter's step. So the counter
+    moved only on a refused cable.
+    What ran in 4c9259a: every CV input from DRIFT A at -0.8, every trigger input from RADIO's HITS. Its peak, 0.842,
+    is that patch's.
+  MD-51's "LOOP not restarted, STRIKE's plucks held" proved nothing in 4c9259a.
+    With the inputs silent after PANIC, RADIO's HITS fired nothing, so no event arrived to be held.
+    STRIKE's hold is also the shell's (Controls::strikeHeld), which the test did not set.
+  The commit message of 4c9259a carries the same overstatement.
+  Corrected in the next commit:
+    The sources advance on every attempt, separately for CV and for triggers. MD-50 now requires each of the 8 CV and
+    6 trigger sources used at least once. Written first, this requirement failed on 4c9259a's test ("1 of 8 CV and
+    1 of 6 trigger sources"), then passed.
+    LOOP's PLAY and STRIKE are both cabled from DRIFT's A>, which goes on firing after PANIC. At PANIC the test sets
+    strikeHeld, as the instrument does (MD-29).
+    MD-51 now requires events to arrive after PANIC. The first corrected run cabled STRIKE from B>, which fired
+    nothing in those 3 s, so the check failed on its own terms; hence A> for both.
+  The corrected results:
+    MD-50: 62 of 62, from 8 of 8 CV and 6 of 6 trigger sources; finite, heard (peak 0.608), the master's LEVEL never
+      above its knob, no allocation.
+    MD-51: 3 s of exact silence (peak 0), ENV at 0; 10 events past PLAY's interval and 10 A> events into PLAY and
+      STRIKE after PANIC, with LOOP not restarted (0) and nothing plucked (0).
+    MD-48, MD-49 and MD-52 unchanged. --coverage 5 of 5.
+  The audition guide: rows A and H now turn KORUPT and ROOM's DELAY on, which their sound needs. Row G says that
+  DRIFT, being bipolar, dips the master at either sign. The "plays as p2-modulation-1" claim is now stated as what was
+  checked.

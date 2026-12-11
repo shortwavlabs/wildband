@@ -8147,32 +8147,43 @@ static void coverage()
                + std::to_string (moved) + " moved" + (still.empty() ? "" : "; not:" + still) + "; at depth 0, " + std::to_string (zeroMoved)
                + " moved" + (zero.empty() ? "" : ":" + zero) + "; " + std::to_string (refused) + " cables refused");
     }
-    // MD-50 to MD-52: everything at once. Every CV and trigger input cabled, from DRIFT, the S&H, ENV, the environment, the
-    // HITS, DRIFT's and END>'s events; COUPLE 1. 6 s, PANIC, 3 s; then every cable unplugged
+    // MD-50 to MD-52: everything at once. Every CV and trigger input cabled, in turn from DRIFT, the S&H, ENV, the
+    // environment, the HITS, DRIFT's and END>'s events (a source a cable cannot take, within one module, gives way to the
+    // next); LOOP's PLAY and STRIKE both from DRIFT's A>, which goes on firing after PANIC, so that their holds are tested;
+    // COUPLE 1. 6 s, PANIC, 3 s; then every cable unplugged
     {
         const int cv[] = { kDriftAOut, kDriftBOut, kDriftCOut, kShHoldOut, kLoopEnvOut, kRoomLevelOut, kRadioLevelOut, kKoruptLockOut };
         const int trig[] = { kRadioHitsTrigOut, kRoomHitsTrigOut, kShTrigOut, kDriftATrigOut, kDriftBTrigOut, kLoopEndTrigOut };
         std::vector<std::tuple<int, int, float>> all;
-        int inputs = 0, k = 0;
+        int inputs = 0, nextCv = 0, nextTrig = 0;
         Graph g = patch().graph;
         for (int in = kFirstInput; in < kNumPorts; ++in)
         {
             const bool isCv = ports[in].type == PortType::CV, isTrig = ports[in].type == PortType::Trigger;
             if (! isCv && ! isTrig) continue;
             ++inputs;
-            for (int j = 0; j < 8; ++j, ++k)
+            if (in == kLoopPlayIn || in == kResStrikeIn)
             {
-                const int from = isCv ? cv[k % 8] : trig[k % 6];
-                const float depth = isCv ? (k % 3 == 0 ? -0.8f : 0.8f) : 1.0f;
+                if (g.connect (kDriftATrigOut, in) == ConnectError::None) all.emplace_back (kDriftATrigOut, in, 1.0f);
+                continue;
+            }
+            for (int j = 0; j < 8; ++j)
+            {
+                const int from = isCv ? cv[nextCv % 8] : trig[nextTrig % 6];
+                const float depth = isCv ? (nextCv % 3 == 0 ? -0.8f : 0.8f) : 1.0f;
+                (isCv ? nextCv : nextTrig) += 1;
                 if (g.connect (from, in, depth) == ConnectError::None) { all.emplace_back (from, in, depth); break; }
             }
         }
         const std::vector<float> none ((size_t) m);
         auto x = make (all);
-        const bool everyOne = (int) all.size() == inputs && inputs == 54 + 8;
+        int cvUsed = 0, trigUsed = 0;      // each source cabled at least once
+        for (const int o : cv) cvUsed += std::any_of (all.begin(), all.end(), [o] (const auto& a) { return std::get<0> (a) == o; });
+        for (const int o : trig) trigUsed += std::any_of (all.begin(), all.end(), [o] (const auto& a) { return std::get<0> (a) == o; });
+        const bool everyOne = (int) all.size() == inputs && inputs == 54 + 8 && cvUsed == 8 && trigUsed == 6;
         bool finite = true, ceiling = true, envZero = true;
         float before = 0.0f, after = 0.0f;
-        int startsAtPanic = 0, plucksAtPanic = 0, during = -1;
+        int startsAtPanic = 0, plucksAtPanic = 0, heardAtPanic = 0, strikesAtPanic = 0, during = -1;
         std::thread t ([&] {
             watched = pthread_self(); allocs = 0; malloc_logger = countAllocs;
             for (; x->b < (int) (9.0 * fs / m); )
@@ -8180,7 +8191,9 @@ static void coverage()
                 if (x->b == (int) (6.0 * fs / m))
                 {
                     x->e->panic();
+                    x->c.strikeHeld = true;      // as the instrument's PANIC sets it (MD-29)
                     startsAtPanic = x->e->loopStarts.load(); plucksAtPanic = x->e->pluckCount();
+                    heardAtPanic = x->e->sliceHeard; strikesAtPanic = x->e->trigCount (kDriftATrigOut);
                     envZero = x->e->output (kLoopEnvOut, 0) == 0.0f;
                 }
                 const bool panicked = x->b >= (int) (6.0 * fs / m);
@@ -8197,10 +8210,13 @@ static void coverage()
         t.join();
         check (everyOne && finite && ceiling && before > 1.0e-3f && during == 0,
                "MD-50 every CV and trigger input cabled at once (" + std::to_string (all.size()) + " of " + std::to_string (inputs)
-               + "), COUPLE 1, 6 s: finite, heard (peak " + decimals (before, 3) + "), the master's LEVEL never above its knob; no allocation in process() or panic() ("
+               + "; from " + std::to_string (cvUsed) + " of 8 CV and " + std::to_string (trigUsed) + " of 6 trigger sources), COUPLE 1, 6 s: finite, heard (peak " + decimals (before, 3) + "), the master's LEVEL never above its knob; no allocation in process() or panic() ("
                + std::to_string (during) + ")");
-        check (after == 0.0f && envZero && x->e->loopStarts.load() == startsAtPanic && x->e->pluckCount() == plucksAtPanic,
-               "MD-51 PANIC with all of them cabled: 3 s of exact silence (peak " + decimals (after, 6) + "), ENV at 0, LOOP not restarted and STRIKE held by its triggers");
+        const int heard = x->e->sliceHeard - heardAtPanic, strikes = x->e->trigCount (kDriftATrigOut) - strikesAtPanic;
+        check (after == 0.0f && envZero && heard > 0 && strikes > 0 && x->e->loopStarts.load() == startsAtPanic && x->e->pluckCount() == plucksAtPanic,
+               "MD-51 PANIC with all of them cabled: 3 s of exact silence (peak " + decimals (after, 6) + "), ENV at 0; " + std::to_string (heard)
+               + " events past PLAY's interval and " + std::to_string (strikes) + " A> events into it and STRIKE after it, and LOOP was not restarted (" + std::to_string (x->e->loopStarts.load() - startsAtPanic)
+               + ") nor the resonator plucked (" + std::to_string (x->e->pluckCount() - plucksAtPanic) + ")");
         // MD-52: 3 s with every cable, then every cable unplugged: each target the engine exposes is its knob again, bit for
         // bit, once its input has glided out (20 ms, A66's; 0.5 s is 25 of them, past half a step of any knob)
         x = make (all);

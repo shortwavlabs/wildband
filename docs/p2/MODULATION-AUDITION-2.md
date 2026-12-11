@@ -23,7 +23,9 @@ It is an audition build, **not qualification**. The earlier candidate, `p2-modul
 - **Six new MIDI targets:** MODEL, ROOM's CLEAR, OVERDUB, DISSOLVE A's and B's WET, and VOICE WET's LEVEL.
 - **The standalone saves DRIFT's seeds,** as the plug-ins do.
 - **The patch field wraps its sockets** onto more lines (46 a line at most). This is provisional and not the production layout.
-- **No other sound is changed.** With nothing patched into the new sockets, the instrument plays as `p2-modulation-1` (RT-01's digests are unchanged).
+- **No other sound is changed.** With nothing patched into the new sockets, the instrument plays as before:
+  - RT-01's oracle digests stayed byte-identical through A72's steps;
+  - RT-01 fails only its known row 10, as it did for `p2-modulation-1`.
 
 ## 1. Before, installing, and rollback
 
@@ -47,7 +49,7 @@ For each row: pass or not, and for anything wrong, what you did and what you hea
 
 ### A. KORUPT's CV inputs
 
-**Patch:** LOCAL **AUDIO** → KORUPT's audio **IN**; KORUPT **MIXED** → **MIXER IN 2**. DRIFT **A** → KORUPT **OSC**, +100 %, with A SPEED about halfway.
+**Patch:** turn **KORUPT** on. LOCAL **AUDIO** → KORUPT's audio **IN**; KORUPT **MIXED** → **MIXER IN 2**. DRIFT **A** → KORUPT **OSC**, +100 %, with A SPEED about halfway.
 
 **Do:**
 1. Move the cable's end in turn to **SUB**, **RATE**, **LEVEL** and **SQUARE**.
@@ -142,7 +144,7 @@ ENV and END> sit on a node of their own, so LOOP may modulate and trigger itself
 
 **Expect:**
 1. LOCAL moves across the stereo field, then rises and falls.
-2. At +100 % the master never gets louder than its knob. At −100 % it dips below it and comes back (OD-4). The output's protections are unchanged.
+2. At either sign the master only dips below its knob and comes back: DRIFT swings both ways, so at +100 % it dips when A is negative, and at −100 % when A is positive. It never gets louder than its knob (OD-4), and the output's protections are unchanged.
 
 ### H. STRIKE's trigger and ROOM's CLEAR
 
@@ -151,7 +153,7 @@ ENV and END> sit on a node of their own, so LOOP may modulate and trigger itself
 **Do:**
 1. DRIFT **A>** → RESONATOR **STRIKE**. Use the second STRIKE socket, after COUPLE; the first is STRIKE's CV input.
 2. Press **PANIC**, then turn LOCAL on again.
-3. LOCAL **AUDIO** → ROOM's **DELAY** input, and ROOM's **DELAY** output → **MIXER IN 2**, with long repeats; then DRIFT **B>** → ROOM **CLEAR**.
+3. Turn ROOM's **DELAY** on. LOCAL **AUDIO** → ROOM's **DELAY** input, and ROOM's **DELAY** output → **MIXER IN 2**, with long repeats; then DRIFT **B>** → ROOM **CLEAR**.
 
 **Expect:**
 1. Each event plucks the resonator once, at one strength, 0.4, at least 80 ms apart. **Question:** 0.4 is provisional, what a full-scale hit into STRIKE's CV gives at COUPLE's default. Too soft, too loud, or right?
