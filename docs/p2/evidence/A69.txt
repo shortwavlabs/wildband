@@ -74,7 +74,7 @@ approved PANIC rearming policy." The corrections are committed first, alone; ste
   1600 x 1272. The patch field's width is unchanged, so every socket's reach is A68's (PG-11); its gestures unchanged.
   Checks: EditorCheck pins 1260 x 1198 and drags each of the eight, each one gesture moving its host parameter, the
   instrument following at the next block (33 checks). Written after the panel; never seen red. DepthCheck's largest
-  window follows (79). The hosted editor check (PluginCheck editor=1) failed 6 of 28 on the first run: its DEPTH
+  window follows (79; corrected in section 14: that DepthCheck binary predates A69). The hosted editor check (PluginCheck editor=1) failed 6 of 28 on the first run: its DEPTH
   strip's height was the old layout's (892 + 13), and its patch field constant had been the 980 editor's since A68
   (956 wide); both corrected (964 + 13; 1236 wide), then 28 checks, 0 failed.
 
@@ -139,7 +139,8 @@ approved PANIC rearming policy." The corrections are committed first, alone; ste
   in; while PLAYING, after N3's fade out. It plays to the end of the current gene, then LOOP stops after N3's fade
   (D14 (B), the original's Play Gate with a short trigger). The plain loop's gene is the whole splice, counted by the
   distance played (a stopped dead zone waits; reverse plays it too), less N3's fade, so the closing fade ends at the
-  period's end and nothing of the splice's start sounds again. With SIZE up, a gene is one grain. EMPTY, CAPTURING,
+  period's end and nothing of the splice's start sounds again (true at unity only; corrected in section 14). With SIZE
+  up, a gene is one grain. EMPTY, CAPTURING,
   OVERDUBBING, or a gesture waiting for its fade: nothing, never queued. One exception, after review: an event in a
   one-shot's own closing fade plays the splice again at that fade's end, so events at the gene's own rate (a trigger
   as fast as the splice) play every gene rather than every other.
@@ -206,4 +207,29 @@ approved PANIC rearming policy." The corrections are committed first, alone; ste
     the screen was unlocked, but full screen control was asked for and not answered within its time limit; they are
     not run without it. So the wider windows (section 12) are checked here only by the state check's UI-11a and
     UI-12g, and the corrections' SettingsCheck and DepthCheck (section 8's correction) wait for the same run.
+
+14. After review of step 4 (6fe53e2): three corrections, each red, then green, and the window evidence
+--------------------------------------------------------------------------------------------------------
+  a. The closing fade at other speeds. Section 10 said the closing fade ends at the period's end. It did only at
+     unity: the lead was 5 ms of frames, but the fade lasts 5 ms of samples, so fiveMs_ x the speed of the splice.
+     At SPEED's top (2) it ran 118 samples past the period and played the splice's start again. And a splice shorter
+     than two fades ended at its first sample: the shot was silent. New in LT-04: at SPEED's top, red (the last sound
+     11998, the period 11880 samples); a 320-frame splice, red (its last sound 0). src/Loop.h, endOfGene(): the lead
+     is the fade's length times the current speed, at most half the period. Green: 613 checks, 0 failed. A splice
+     shorter than two fades (under about 10 ms of it) plays half its period, then the fade runs on past it.
+  b. An event in a closing fade while a layer records. trigger()'s closing-fade branch came before its guard for
+     CAPTURING and OVERDUBBING, and a layer can start in a one-shot's closing fade (OVERDUB on): an event then turned
+     the pending stop into a restart (C7.5 says nothing changes). New LT-05 case: the same sequence with and without
+     the event; red, then green with the guard first. 614 checks, 0 failed.
+  c. The guide's row H, step 3: after PANIC, LOCAL is held, so CAPTURE recorded silence; LOCAL's press added.
+  d. DepthCheck. Its binary (21:49:29 UTC, 2026-12-10) predates 325d81b (22:10 UTC) and so A68's code. So DepthCheck
+     79 in this file's sections 5 and 8 (runs 1 and 2) and in A68-step3.txt section 7 (23:39-23:43 UTC) did not run
+     the code they were cited for. A68's record is kept as written and corrected here. Its tools/DepthCheck.cpp
+     changes in 5add1ff have never run. Which SettingsCheck binary A68's run used cannot be established now (it was
+     rebuilt since). The pending window run (section 13) is DepthCheck's first on A68's and A69's code, and the first
+     run of the hosted check's new geometry (the field 1266 wide, the DEPTH strip's middle at 603).
+  e. On this tree, every target rebuilt, the two window checks by name (01:4x UTC): routing --slice 10, the state
+     check 144, the suite (01:53:32-01:59:57 UTC) A63's 17 FAIL lines by text (the loop suites and LQ-01 pass; LI-01's
+     15 lines unchanged), PANIC 298, lifecycle 41 and 52, the plug-in's full mode 86, the tuner 28: each 0 failed but
+     the suite's 17. The window checks are not run: full screen control has not been answered (not asked again).
 

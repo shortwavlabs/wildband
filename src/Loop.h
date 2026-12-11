@@ -557,6 +557,8 @@ public:
         PLAY, NEXT, CAPTURE, CLEAR and PANIC are the player's and end a one-shot (LT-09) */
     void trigger() noexcept
     {
+        if (recording_ || reel_.used() == 0)      // CAPTURING, OVERDUBBING (a layer is recording_ too), EMPTY: nothing (C7.5)
+            return;
         if (endingShot_ && pendingStop_ && ! (pendingClear_ || pendingMark_ || pendingNext_ || pendingEdit_ || pendingRetrigger_))
         {
             // An event in a one-shot's closing fade is not dropped: at the fade's silent end, the splice again. So events
@@ -565,7 +567,7 @@ public:
             pendingRetrigger_ = true;
             return;
         }
-        if (recording_ || reel_.used() == 0 || busy())
+        if (busy())
             return;
         if (playing_ && fadesGestures())
         {
@@ -921,16 +923,22 @@ private:
 
     /** A one-shot's end (D14 (B)): in the grains, a gene's (a voice's window) ended this sample; in the plain loop, the
         splice's period has been played, counted by distance, so a stopped dead zone waits and reverse plays it too, less
-        N3's fade, so that the fade ends at the period's end and nothing of the splice's start is heard again. Then it stops
-        as PLAY's stop does: after N3's fade, or at once without it (the original) */
+        N3's fade at the current speed, so that the fade ends at the period's end and nothing of the splice's start is heard
+        again (a splice shorter than two fades excepted: half its period, then the fade). Then it stops as PLAY's stop does:
+        after N3's fade, or at once without it (the original) */
     void endOfGene (size_t start, size_t end) noexcept
     {
         bool ended = geneEnded_;
         if (plainMode() && end > start)
         {
             const size_t length = end - start;
-            played_ += speedState_.stopped ? 0.0 : std::fabs (static_cast<double> (speedState_.ratio));
-            ended = played_ + static_cast<double> (fadesGestures() ? fiveMs_ : 0) >= static_cast<double> (length - std::min (fiveMs_, length / 4));
+            const double ratio = speedState_.stopped ? 0.0 : std::fabs (static_cast<double> (speedState_.ratio));
+            const double period = static_cast<double> (length - std::min (fiveMs_, length / 4));
+            played_ += ratio;
+            // N3's closing fade lasts fiveMs_ samples, so fiveMs_ x the speed of the splice: it starts that far before the
+            // period's end. At most half the period: a splice shorter than two fades still sounds, its fade then running on
+            const double lead = fadesGestures() ? std::min (static_cast<double> (fiveMs_) * ratio, 0.5 * period) : 0.0;
+            ended = played_ + lead >= period;
         }
         if (! ended || pendingStop_)
             return;

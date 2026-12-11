@@ -723,7 +723,7 @@ The owner: "Approved: seal p2-routing-7 for the next patching audition." No DSP 
 | "Audit the complete signal path for assumptions that every bipolar source is bounded to ±1." | Every reader of a control output ([A69.txt](evidence/A69.txt) §2). Three paths read one cable unclamped: a control input (DQ-16), STRIKE's back-off (DQ-17, it went to −0.323) and STRIKE's pluck velocity (DQ-17, 0.95 at COUPLE 0.5); each red, then green |
 | "Verify high RANGE, non-centered OFFSET, positive and negative attenuation, correlated generators and cross-modulation." | DQ-14, DQ-15, DQ-16 (depths ±1, ±0.5), DQ-15 correlated, DQ-11 |
 | "Document and test the intentional differences from the original." | [DRIFT-AUDIT.md](DRIFT-AUDIT.md) §3 (4, 5): nothing past 1 reaches a destination; DRIFT's IN takes 1 where the original's takes 1.4 (DQ-15, DQ-16) |
-| "expose SPEED, RANGE, OFFSET and MIX for both DRIFT generators in the standalone and plug-in development editors" | Eight ordinary knobs in a row of their own in both; each window 72 px taller; the patch field and its sockets unchanged (EditorCheck, SettingsCheck, DepthCheck, the hosted editor check) |
+| "expose SPEED, RANGE, OFFSET and MIX for both DRIFT generators in the standalone and plug-in development editors" | Eight ordinary knobs in a row of their own in both; each window 72 px taller; the patch field and its sockets unchanged (EditorCheck and the hosted editor check; SettingsCheck and DepthCheck were cited on older binaries and wait for the window run: [A69.txt](evidence/A69.txt) §8, §14) |
 | "Register DRIFT's controls for MIDI mapping." | MIDI targets 54 to 61 after the mixer's, saved by ID; every earlier number unchanged (DQ-18, DQ-19, each seen red) |
 
 ### Readiness at A69's corrections

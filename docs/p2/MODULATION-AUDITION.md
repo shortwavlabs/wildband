@@ -139,7 +139,7 @@ Also try MIC **HIT>** (standalone) or RADIO **HIT>** (with RECEIVE on) into S&H 
 **Do:**
 1. Press **PANIC**. Wait ten seconds.
 2. Press **PLAY**.
-3. Press PANIC again, then **CAPTURE**, wait, **CAPTURE** (a new loop), and wait.
+3. Press PANIC again, then **LOCAL** (PANIC holds it, and LOOP records LOCAL), then **CAPTURE**, wait, **CAPTURE** (a new loop), and wait.
 4. Press **PLAY** (it stops), then **PLAY** again.
 
 **Expect:**
@@ -162,7 +162,7 @@ Also try MIC **HIT>** (standalone) or RADIO **HIT>** (with RECEIVE on) into S&H 
 - **DRIFT's IN takes at most 1**; the original's takes 1.4 (7 V). A past 1 into B's IN flattens there (row D).
 - **C is new:** (A + B) / √2, clamped to ±1.
 - **DRIFT moves at the control rate** (3 kHz at 48 kHz): the same movement in time as the original's, but not its values sample for sample.
-- **The slice trigger is the original's Play Gate with a short trigger** (the splice once, to the end of its gene), with WILDBAND's 5 ms fades at each start and stop, at least 20 ms between events, and an event in the closing fade starting the splice again at its end.
+- **The slice trigger is the original's Play Gate with a short trigger** (the splice once, to the end of its gene), with WILDBAND's 5 ms fades at each start and stop, at least 20 ms between events, and an event in the closing fade starting the splice again at its end. The closing fade ends with the splice at any SPEED; a splice shorter than two fades (under about 10 ms) plays half of itself, then fades.
 - **PANIC holds the slice trigger** until your PLAY; the original has no PANIC.
 - [DRIFT-AUDIT.md](DRIFT-AUDIT.md) §3 has the full list for DRIFT.
 

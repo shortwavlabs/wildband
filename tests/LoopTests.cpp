@@ -1481,6 +1481,33 @@ static void ltSliceTrigger()
     const size_t lastRv = lastSound (orv);
     check (rv->state() == State::stopped && lastRv + fade >= period && lastRv < period && silentFrom (orv, period) && energy (orv, period / 2, 1000) > 1.0f,
            "LT-04 in reverse (SPEED for -1): the same length, the gene measured by the distance played, not by the head's wrap (its last sound " + std::to_string (lastRv) + ")");
+    // At SPEED's top (2) the period is played in half the samples, and N3's closing fade (5 ms of output, so 10 ms of the
+    // splice) still ends within it: nothing of the splice's start again
+    auto fw = stopped (2.0f, 0.0f);
+    fw->trigger();
+    const Out ofw = run (*fw, period + 2 * fade + tail);
+    auto pw = stopped (2.0f, 0.0f);
+    pw->play();
+    const Out opw = run (*pw, period + 2 * fade + tail);
+    const size_t half = (period + 1) / 2, lastFw = lastSound (ofw);
+    bool under = true;
+    for (size_t i = 0; i < half; ++i) under = under && std::fabs (ofw.l[i]) <= std::fabs (opw.l[i]) + 1.0e-6f && std::fabs (ofw.r[i]) <= std::fabs (opw.r[i]) + 1.0e-6f;
+    check (fw->state() == State::stopped && lastFw + fade >= half && lastFw <= half && silentFrom (ofw, half + 1) && under,
+           "LT-04 at SPEED's top (2): the period in " + std::to_string (half) + " samples, N3's closing fade within it (its last sound " + std::to_string (lastFw)
+               + "), under PLAY's start's envelope, silent after");
+    // A splice shorter than two fades' worth of it: the one-shot still sounds (at least half its period before the closing
+    // fade), then STOPPED
+    auto sp = corrected (fs);
+    sp->setSpeed (speedFor (1.0f));
+    sp->setSize (0.0f);
+    captureWith (*sp, 320, [fs] (size_t i, float& l, float& r) { sineIn (i, l, r, fs, 440.0, 0.5f); });
+    run (*sp, 3000);
+    sp->play();
+    run (*sp, 2 * fade);
+    sp->trigger();
+    const Out osp = run (*sp, 4000);
+    check (sp->state() == State::stopped && energy (osp, 0, 400) > 1.0f && lastSound (osp) >= 120 && silentFrom (osp, 1000),
+           "LT-04 a splice of 320 frames (its period 240, shorter than two fades): the one-shot sounds (its last sound " + std::to_string (lastSound (osp)) + "), then STOPPED");
     const float gene = std::min (geneSizeSamples (0.5f, (float) frames), (float) frames);
     auto gt = stopped (1.0f, 0.5f);
     gt->trigger();
@@ -1596,6 +1623,24 @@ static void ltSliceTrigger()
     check (inFade && e1->state() == State::playing && sameAs (oe1, restartAt, op, 0, 10000),
            "LT-06 an event in a one-shot's closing fade (" + std::to_string (fade / 2) + " samples before its end): at the fade's silent end the splice again, PLAY's start sample for sample (10000 samples); "
            "so events at the gene's own rate play every gene");
+    // LT-05 there too: a layer started in a one-shot's closing fade (OVERDUB on) is OVERDUBBING, and an event then changes
+    // nothing: the samples and the state as without it
+    auto layered = [&] (bool event)
+    {
+        auto o = stopped (1.0f, 0.0f);
+        o->setOverdub (true);
+        o->trigger();
+        run (*o, period - fade / 2);
+        o->capture();
+        const bool over = o->state() == State::overdubbing;
+        if (event) o->trigger();
+        Out out = run (*o, fade + 10000);
+        return std::make_tuple (over, o->state(), out);
+    };
+    const auto [overA, stA, oA] = layered (false);
+    const auto [overB, stB, oB] = layered (true);
+    check (overA && overB && stA == stB && sameAs (oB, 0, oA, 0, fade + 10000),
+           "LT-05 a layer started in a one-shot's closing fade (OVERDUB on): OVERDUBBING, and an event then changes nothing (the samples and the state as without it)");
 
     // LT-09, LOOP's part: what ends a one-shot. PLAY (a stop while it plays; a loop from STOPPED), NEXT, a layer, CAPTURE, CLEAR and PANIC
     auto after = [&] (auto gesture) { auto lp = stopped (1.0f, 0.0f); lp->trigger(); run (*lp, 1000); gesture (*lp); const Out o = run (*lp, period + 2 * fade + 4000); return std::make_pair (std::move (lp), o); };
