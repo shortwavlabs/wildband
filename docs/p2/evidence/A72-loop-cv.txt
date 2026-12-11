@@ -44,3 +44,6 @@ per block (worst 42.5, 43.2, 41.8); every free CV slot cabled, 16.08 us (worst 4
 and 3 (inferred, one run each).
 
 Not run: the window checks that drive the real mouse (step 8, with the owner's approval).
+
+Correction, 2026-12-11 (A73): "Unmodulated sound" above means RT-01's twelve configurations at three rates, whose digests are unchanged;
+not universal DSP equivalence. See A72-step8.txt, Corrections.

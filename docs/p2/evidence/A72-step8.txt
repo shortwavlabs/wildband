@@ -127,3 +127,18 @@ Correction, 2026-12-11, after 4c9259a (the advisor's review; the statements abov
   The audition guide: rows A and H now turn KORUPT and ROOM's DELAY on, which their sound needs. Row G says that
   DRIFT, being bipolar, dips the master at either sign. The "plays as p2-modulation-1" claim is now stated as what was
   checked.
+
+Corrections, 2026-12-11 (A73, the owner's review of A72). The text above stays as written; these replace its claims.
+  MD-49 does not establish that each input moves what is heard. It establishes that each input changes a combined
+    digest: the master's every sample and every output port's value at each block's end. A change of that digest is
+    not an audible change established control by control. Its message now says so (8b948cb); its assertion is as it was.
+  MD-52 establishes an exact return to the knob for the 27 targets the engine exposes to it: the sixteen of step 5,
+    KORUPT's five and its programs, LOOP's five. It is not exhaustive coverage of the 49 continuous controls. It does
+    not reach the other 23 control inputs' targets: the resonator's six, ROOM's nine, DRIFT A's and B's eight. Its
+    message now names them (8b948cb).
+  RT-01's unchanged digests, here and in each "Unmodulated sound" line of A72's records (A72-korupt-cv.txt,
+    A72-loop-cv.txt, A72-main-cv.txt, A72-step6.txt), establish equivalence for RT-01's twelve configurations at 44.1,
+    48 and 96 kHz, not universal DSP equivalence.
+  `unsigned __int128` (the Mask, above): registered by the owner as a mandatory item before Windows qualification
+    (DISPOSITIONS.md, A73).
+  RT-41's six failing lines against p2-modulation-1 (A72-capacity.txt, INFERRED there): established in A73.txt §1.

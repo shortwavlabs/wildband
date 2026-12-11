@@ -757,9 +757,9 @@ A gate differs: what it does lasts as long as its level.
 |---|---|---|
 | G1 | **A port type of its own, `Gate`,** beside audio, CV and trigger. A gate input acts for as long as its level is high, and stops acting when it falls | D9's strict distinction between cable types; a trigger's once-per-edge rule (C5.3) must not change |
 | G2 | **Its sources: CV outputs** (DRIFT A, B and C; the S&H's HOLD; LOOP's ENV; the environment's levels). **Trigger outputs are refused** | A trigger is one control interval at 1 (C5.1), so as a gate it would mute for 16 samples: inaudible, and misleading. Accepting them is decision GD-1 |
-| G3 | **The level:** depth × source, read once a control interval. It is high from 0.5 and stays high until it falls below 0.4. Negative depth inverts it. COUPLE does not scale it, as it scales no trigger input | 0.5 is the trigger's threshold. The 0.1 hysteresis stops a slow or noisy source (DRIFT near 0.5, ENV) from chattering |
+| G3 | **The level:** depth × source, read once a control interval. It is high from 0.5 and stays high until it falls below 0.4. Negative depth inverts it. *(Corrected by A73: negative depth inverts the signal's polarity, which is not the same as inverting the gate's logic. A unipolar source, 0 to 1, at a negative depth gives 0 to −1, which never reaches 0.5: that gate is never high, and never mutes. A bipolar source, −1 to 1, at a negative depth is high where the source is below −0.5.)* COUPLE does not scale it, as it scales no trigger input | 0.5 is the trigger's threshold. The 0.1 hysteresis stops a slow or noisy source (DRIFT near 0.5, ENV) from chattering |
 | G4 | **With the switch:** the channel is muted while the switch is on **or** the gate is high. The gate never writes the switch: not its saved state, host parameter, MIDI mapping or display | "Preserve manual mute behavior and state" (OD-13). With no cable, MUTE is exactly today's |
-| G5 | **Gate high means muted** | Matches the socket's name. The inverse, open while high, is the same with negative depth (G3) |
+| G5 | **Gate high means muted** | Matches the socket's name. The inverse, open while high, is the same with negative depth (G3). *(Corrected by A73: not for a unipolar source, which at a negative depth never goes high; see G3. No logical inverse is proposed.)* |
 | G6 | **How fast:** the existing 5 ms mute glide applies to the gate too, so no edge clicks. There is no minimum interval: a level cannot pile up events, and G3's hysteresis bounds chatter | MX-01's glide is the mute's own |
 | G7 | **One cable per gate input** | As for triggers (C5.5, D12). Up to four, joined as "any high", is decision GD-3 |
 | G8 | **PANIC holds nothing:** muting starts no sound (PR-6). Unplugging releases the gate through the same glide | — |
@@ -783,3 +783,9 @@ A gate differs: what it does lasts as long as its level.
 | GD-2 | The thresholds: high from 0.5, low below 0.4 | Yes (G3) |
 | GD-3 | One cable per gate input, or up to four joined as "any high"? | One (G7) |
 | GD-4 | Switch and gate combined by OR, the gate never touching the switch | Yes (G4) |
+
+### The owner's decisions (2026-12-11, A73)
+
+The owner accepted the proposed sustained-gate architecture: **GD-1** CV sources only; **GD-2** high from 0.5, low below 0.4; **GD-3** one cable per gate input; **GD-4** the manual mute and the gate combined by OR. Manual mute state, MIDI mappings and host automation are preserved, and a gate never overwrites the underlying parameter. Negative depth changes the signal's polarity; it is not necessarily a logical inversion for a unipolar source (G3, corrected).
+
+**Registered, not built.** The MUTE gates are not implemented before the A72 audition, so that the candidate's scope stays stable. The checks above are still to be written first, red before the code.

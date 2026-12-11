@@ -156,3 +156,6 @@ Step 6's checks outside ctest, once, on this tree:
 For the owner: no save is asked for after a reseed (an earlier plan had the standalone mark its settings changed).
 The reason is above: a self-patch would rewrite the settings every 2 s, or mark a host project changed five times a
 second. The cost: a crash loses the seeds reseeded since the last save.
+
+Correction, 2026-12-11 (A73): "Unmodulated sound" above means RT-01's twelve configurations at three rates, whose digests are unchanged;
+not universal DSP equivalence. See A72-step8.txt, Corrections.

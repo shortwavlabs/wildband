@@ -43,3 +43,6 @@ per block (worst 43.6, 41.5, 42.3); every free CV slot cabled, KORUPT's seven in
 measured 15.79 and 16.04: within this machine's run-to-run spread (inferred, one run each).
 
 Not run: the window checks that drive the real mouse (step 8, with the owner's approval).
+
+Correction, 2026-12-11 (A73): "Unmodulated sound" above means RT-01's twelve configurations at three rates, whose digests are unchanged;
+not universal DSP equivalence. See A72-step8.txt, Corrections.

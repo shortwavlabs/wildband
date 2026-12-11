@@ -812,3 +812,50 @@ The owner accepted the audit and gave OD-1 to OD-25 and an eight-step sequence. 
 - LI-01, RT-13, A47 and the RECEIVE/CC 120 gap.
 - p2-modulation-1 stays inconclusive, not formally accepted.
 - RADIO NEXT and PREV are the next milestone.
+
+### A72's review: dispositions, corrections and the window regression (A73)
+
+The owner accepted A72 **provisionally, for audition, not qualification** (2026-12-11), and asked that the unmodulated DSP, the accepted patching behaviour and state compatibility be preserved. Evidence: [A73.txt](evidence/A73.txt).
+
+**The owner's dispositions:**
+
+| Item | Disposition |
+|---|---|
+| MARK's spacing | The original's behaviour, no spacing beyond one frame, is kept for this audition. Whether a minimum splice spacing is musically desirable is assessed at the audition |
+| ENV | Stays before LOOP's LEVEL: LOOP must remain usable as a modulation source whatever its audible level |
+| STRIKE's trigger | 0.4, provisional, pending the audition |
+| RESEED | Saved with the ordinary state. No continuous disk writes |
+| OD-20 | The production host-parameter decision is deferred to the control-contract review |
+| Wet parameters changed during PANIC | Kept as they are, consistent with any other knob change |
+| MUTE gates | GD-1 (CV sources only), GD-2 (high from 0.5, low below 0.4), GD-3 (one cable per gate input) and GD-4 (OR with the manual mute) accepted. Manual mute state, MIDI mappings and host automation are preserved, and a gate never overwrites the underlying parameter. Registered in [CONTROL-COVERAGE-AUDIT.md](CONTROL-COVERAGE-AUDIT.md) §11, **not built before the A72 audition**. Its G3 and G5 corrected: a negative depth changes the signal's polarity, which for a unipolar source is not a logical inversion (the gate is then never high) |
+
+**Corrections of A72's claims** (the original text stays; dated corrections in [A72-step8.txt](evidence/A72-step8.txt) and the other A72 records):
+- **MD-49** measures that each of the 51 control inputs changes a combined digest of the master's every sample and every output port's value at each block's end. It does not establish an audible change control by control. The row "OD-1" above says "still moves what is heard": read it as this. The test's message now says what it measures; its assertion is unchanged (`8b948cb`).
+- **MD-52** establishes an exact return to the knob for the 27 targets the engine exposes to it. It is not exhaustive coverage of the 49 continuous controls: the resonator's six, ROOM's nine and DRIFT A's and B's eight are not reached. Its message now names them (`8b948cb`).
+- **RT-01's unchanged digests** establish equivalence for RT-01's twelve configurations at three rates, not universal DSP equivalence. The row "At every checkpoint" above is read as this.
+- **Mandatory before Windows qualification:** the 128-bit input set (`Mask`, `src/Patch.h`) is `unsigned __int128`, which Clang and GCC have and MSVC does not. A portable form (two 64-bit words, or `std::bitset<128>`) must replace it, with RT-45's capacity checks re-run, before any Windows qualification.
+- **RT-41's six failing lines against `p2-modulation-1`:** established, no longer inferred (A73.txt §1). That build reads the explicit patch, keeps it exactly, and plays it sample for sample as this build does (0 of 288768 samples differ, in all eight explicit cases). `p2-modulation-1`'s own plug-in check, run against its own bundles, fails the same six lines, so no A72 code causes them. RT-41's "exact zeros" assertion is for builds that cannot read the patch (obligation D). For this build, obligation C applies, and it is met. **Proposed to the owner, not made:** limit RT-41's exact-zeros assertion to older builds that drop the explicit patch, and keep A73's sample comparison for those that keep it. Until then the six lines stay red, as recorded.
+
+**The window regression and the candidate (A73.txt §2 and §3):**
+- **Checks passed on fresh binaries (`8b948cb`):** EditorCheck 33 of 33, SettingsCheck 134 of 134, DepthCheck 106 of 107. DepthCheck's new section 4f covers the owner's patching contract on the wrapped field, at the smallest and the default window, by AppKit events:
+  - either end;
+  - fan-out and fan-in;
+  - moving and pulling out either plug;
+  - overlapping plugs;
+  - Shift and Escape;
+  - DEPTH at 0, −100 and +100 %;
+  - refusals without loss;
+  - cables between the lines;
+  - presses at the lines' ends inside and outside a socket's reach.
+- **Its one failure is a product regression of the wrap.** At the default size, which is also the plug-ins' fixed size, the amount box (badge) of a cable into the lower input line can sit on an upper-line socket: 131 of 363 pairs have its centre there. The box hides the socket. A press on the box goes to the socket, not to the cable: A61's "a badge belongs to its own cable" is lost. It was measured with another cable selected, which stayed selected.
+- **Not run:**
+  - the hosted editor (AU and VST3);
+  - RT-41's standalone part;
+  - two further DepthCheck runs, which were INCONCLUSIVE because AppKit events stopped being delivered while no one was at the computer.
+- **`auditions/p2-modulation-2` is not sealed:** the owner's condition, "if the window checks pass and no new product regressions are identified", is not met. No UI was changed (no production UI is authorized).
+
+**For the owner:**
+- **The badge.** Either authorize a minimal fix of the provisional field, written test-first against 4f's failing line, and then the seal: a lower-line cable's badge placed clear of the upper line's sockets, nothing else changed. Or accept it as a known limitation for this audition and seal as it is. Either way, the hosted editor, RT-41's standalone part and DepthCheck run again at the seal, from the candidate's binaries.
+- **RT-41's scope**, as proposed above.
+
+**Not decided here, and still open:** LI-01, RT-13, A47 and the RECEIVE/CC 120 gap. p2-modulation-1 stays inconclusive, not formally accepted. RADIO NEXT/PREV and the second receiver wait for the modulation audition.

@@ -55,3 +55,5 @@ run alone (144 of 144). One complete run of ctest, the PANIC check and the lifec
 this commit: recorded with the patch field's commit that follows it (A72-patch-field.txt). The three known failures stand:
 LI-01, RP-05 at 88.2 kHz, RT-01 row 10. Routing suite: RT-01 row 10 only. wildband_tests 1172 of 1172 (its garbage
 plans now draw source indices from the whole 16-bit range).
+
+Correction, 2026-12-11 (A73): the INFERRED line above is established in A73.txt section 1, by running both builds.
