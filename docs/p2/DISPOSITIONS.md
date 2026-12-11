@@ -859,3 +859,5 @@ The owner accepted A72 **provisionally, for audition, not qualification** (2026-
 - **RT-41's scope**, as proposed above.
 
 **Not decided here, and still open:** LI-01, RT-13, A47 and the RECEIVE/CC 120 gap. p2-modulation-1 stays inconclusive, not formally accepted. RADIO NEXT/PREV and the second receiver wait for the modulation audition.
+
+*(Corrected the same day, A73.txt §4: the checks above ran on product binaries built at `8b948cb`. DepthCheck's 106 of 107 is the run of check code `c9937e7`. That run observed only that the other cable stayed selected. That the press reached the socket beneath, LOOP SCAN, is inferred from the hit order, the snapshot and an inconclusive run's geometry line. The final check code, `bf0318a`, has no conclusive run. That badges were clear before the wrap, and that only lower-line cables are affected, is reasoned from the geometry, not measured.)*

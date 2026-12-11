@@ -77,7 +77,7 @@ For each item: pass or not, and for anything wrong, what you did and what you he
 6. Drag that cable's other plug, at DRIFT A, onto DRIFT **C**.
 7. Drag the plug at VOICE PITCH onto MIXER **IN 2** (a square, audio input).
 8. Start a drag from DRIFT **A** towards MIXER **PAN 2**, and press **Escape** before letting go.
-9. Click DRIFT C's cable (its line, away from the sockets) to select it. Then drag its plug at LEVEL 1 into the empty band between the two input lines, and let go. Where two plugs overlap, the selected cable's is the one carried.
+9. Click the cable from DRIFT C into LEVEL 1 (its line, away from the sockets) to select it. Then drag its plug at LEVEL 1 into the empty band between the two input lines, and let go. Where two plugs overlap, the selected cable's is the one carried.
 10. Two cables from one output: DRIFT A → MIXER PAN 2, and DRIFT A → VOICE TONE. Their plugs overlap at DRIFT A. Click VOICE TONE's socket to select that cable, then drag from DRIFT A's plug onto DRIFT B.
 11. Make the standalone's window as small as it goes. Repeat 1 and 8 at the lines' ends: ROOM **CUTOFF** (the upper line's last socket) and ROOM **RES** (the lower line's first).
 
@@ -179,13 +179,13 @@ Press **CAPTURE**, wait about two seconds, press **CAPTURE**: the loop plays.
 
 ### 6. LOOP's ENV and END>, and LOOP patched into itself
 
-**Start:** item 5's loop and splices, no cables but item 4's.
+**Start:** item 5's loop and splices. Of the cables, keep only NEW's and item 4's start: LOCAL **AUDIO** → LOOP **IN** and LOOP **OUT** → MIXER **IN 2**.
 
 **Do:**
 1. LOOP **END>** → LOOP **NEXT**. Listen with SIZE fully left (the plain loop), then with SIZE about halfway and DENSITY low, then DENSITY high. Then remove it.
 2. LOOP **ENV** → VOICE **TONE**, +100 %, and MUTE 1 off, so that you hear VOICE again.
 3. Turn LOOP's **LEVEL** knob down.
-4. Add LOOP **ENV** → LOOP **SCAN**, +100 %.
+4. Turn LOOP's LEVEL back up, and MUTE 1 on. Add LOOP **ENV** → LOOP **SCAN**, +100 %, with SIZE about halfway.
 
 **Expect:**
 1. The original's EOSG into SHIFT: in the plain loop, the splices in turn, one play of each. In the grains, END> fires at the end of each grain: a few a second at low DENSITY, many at high DENSITY, as the original's.
@@ -212,7 +212,7 @@ Press **CAPTURE**, wait about two seconds, press **CAPTURE**: the loop plays.
 **Do:**
 1. DRIFT **A** → VOICE **MIX**, +100 %.
 2. **COUPLE, with MIX's cable kept:** set COUPLE's knob to 0. Then DRIFT **B** → VOICE **COUPLE**, +100 %.
-3. **DISSOLVE:** make sure **DISSOLVE A** and **DISSOLVE B** (top left) are lit. Then cable:
+3. **DISSOLVE:** remove the cable into VOICE COUPLE, and set COUPLE's knob back to 0.8. Make sure **DISSOLVE A** and **DISSOLVE B** (top left) are lit. Then cable:
    - VOICE **OUT** → DISSOLVE **IN**;
    - DISSOLVE **OUT** → MIXER **IN 2**;
    - MUTE 1 on;

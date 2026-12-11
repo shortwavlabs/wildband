@@ -108,3 +108,27 @@ INCONCLUSIVE. Full-screen control was not held: its approval was not answered (n
 auditions/p2-modulation-2 was not made. tools/make_candidate.sh now also carries MODULATION-AUDITION-2.md,
 CONTROL-COVERAGE-AUDIT.md, A72-step8.txt and A73.txt (8b948cb), ready for a seal. Nothing under auditions/ was
 written: p2-modulation-1 and p2-routing-3 were only read, their SHA256SUMS as in section 1.
+
+4. Corrections to sections 2 and 3, the same day (an independent review of f5ca86e; the text above stays)
+--------------------------------------------------------------------------------------------------------
+  Which run showed what:
+    - The conclusive DepthCheck run with the informative press is the 21:43 one: check code c9937e7, product 8b948cb.
+      It observed only this: with the cable into RADIO STATIC selected, a press at the centre of LOOP ENV > MIXER
+      PAN 3's badge left that cable selected. Its line printed "drawn over no socket", which was the check's own bug:
+      it looked the socket up before the cable existed. bf0318a fixed that.
+    - The earlier 21:37 run (8b948cb) pressed the badge of the cable already selected, which showed nothing about
+      the press. Its snapshot is the one that shows the +50 % badge over LOOP SCAN. It was viewed at the time and not
+      kept; later runs overwrote it in scratch.
+    - That the socket beneath is LOOP SCAN comes from bf0318a's geometry line, printed in a run that was INCONCLUSIVE
+      as a whole, and from that snapshot. bf0318a, the final check code, has no conclusive run.
+    - Labelled as inference: that the press went to that socket. It is the hit order (sockets first, A61) applied to
+      the observed result.
+  The finding's scope:
+    - INFERRED from the geometry, not measured: that badges were clear of sockets before the wrap, and that only
+      cables into the lower input line are affected. Cables into the upper line were not probed.
+  Section 4f's 363 pairs: 13 control outputs x 28 lower-line control inputs is 364. The one refused is S&H HOLD into
+  S&H SIGNAL, on one node (a self-connection). The guide does not use it. Item 2's DRIFT-into-DRIFT cables are among
+  the 363 that connect.
+  "Nothing under auditions/ was written" (section 3) rested on SHA256SUMS, which cannot see new files. Run (c)
+  executed inside p2-modulation-1. Checked since: find auditions -newer <this session's claim, 20:37 UTC> prints
+  nothing.
