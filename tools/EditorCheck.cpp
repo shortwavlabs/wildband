@@ -129,7 +129,7 @@ int main (int argc, char** argv)
 
     // ---- UI-01: size, every control there, nothing on top of anything, and rendered
     std::printf ("UI-01 the interface\n");
-    check (e->getWidth() == 1290 && e->getHeight() == 1198, "the editor is " + juce::String (e->getWidth()) + " x " + juce::String (e->getHeight()) + " (1290 x 1198, the standalone's, with LOOP's editor, the mixer and UI-12's row: LE-D1, P2, A56; 1260 wide for DRIFT's sockets, A68; DRIFT's knobs, A69)");
+    check (e->getWidth() == 1290 && e->getHeight() == 1198 + ui::PatchBay::extraHeight(), "the editor is " + juce::String (e->getWidth()) + " x " + juce::String (e->getHeight()) + " (1290 x 1198, the standalone's, with LOOP's editor, the mixer and UI-12's row: LE-D1, P2, A56; 1260 wide for DRIFT's sockets, A68; DRIFT's knobs, A69)");
     std::vector<std::pair<juce::String, juce::Component*>> controls = {
         { "title", &e->title }, { "status", &e->status }, { "MODEL", &e->models }, { "PANIC", &e->panicButton }, { "LOCAL", &e->localButton }, { "DISSOLVE A", &e->dissolveA }, { "DISSOLVE B", &e->dissolveB }, { "CLEAR", &e->clearButton }, { "NEW", &e->newButton }, { "WILDBAND", &e->wildbandButton }, { "FEEDBACK mode", &e->feedbackModes },
         { "DRIFT mode", &e->driftModes }, { "<", &e->nav[0] }, { "dial", &e->dialView }, { ">", &e->nav[1] }, { "RECEIVE", &e->receive }, { "RECEIVE LEARN", &e->receiveLearn },
@@ -466,7 +466,7 @@ int main (int argc, char** argv)
 
         mouse.stroke (socket (kMixerIn2), socket (kMixerIn4), 16);      // the cable picked up by its input end
         const bool moved = played (p).cableInto (kMixerIn2) < 0 && played (p).cableInto (kMixerIn4) == kKoruptSubharmonicOut && plays();
-        mouse.stroke (socket (kMixerIn4), mouse.at (e->patch, { e->patch.getWidth() * 0.5f, e->patch.getHeight() * 0.5f }), 16);
+        mouse.stroke (socket (kMixerIn4), mouse.at (e->patch, { e->patch.getWidth() * 0.5f, 0.5f * (e->patch.socket (ui::PatchBay::kRow[kFirstInput - 1]).y + e->patch.socket (ui::PatchBay::kRow[kFirstInput]).y) }), 16);      // between the rows (A72: the height's half with one line each)
         const bool pulled = played (p).cableInto (kMixerIn4) < 0 && into (played (p), kMixerIn3) == 2 && plays();
         check (moved && pulled, "a cable moved by mouse from channel 2 to channel 4, then dropped in space: pulled out, the others kept (" + patchText (played (p)) + ")");
 

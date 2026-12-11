@@ -819,15 +819,26 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
         return true;
     }
     static int placeOf (int port) noexcept { for (int i = 0; i < kNumPorts; ++i) if (kRow[i] == port) return i; return 0; }
+    /** A72, provisional (the owner: the field must limit nothing; grouping, resizing or scrolling may be proposed): a row of
+        more than kPerLine sockets wraps onto further lines, in the same order, kLineGap apart, each line with its modules'
+        names. 46 a line: the most accepted on one (A69: an input's reach 13.76 px at the default width, 12.02 at the
+        smallest). By the counts, never the width, so a resize moves no socket to another line; the windows are
+        extraHeight() taller. One line each: as before A72 */
+    static constexpr int kPerLine = 46;
+    static constexpr float kLineGap = 62.0f;
+    static constexpr int linesOf (bool out) noexcept { return ((out ? kFirstInput : kNumInputs) + kPerLine - 1) / kPerLine; }
+    static constexpr int perLineOf (bool out) noexcept { return ((out ? kFirstInput : kNumInputs) + linesOf (out) - 1) / linesOf (out); }
+    static constexpr int extraHeight() noexcept { return (linesOf (true) - 1 + linesOf (false) - 1) * (int) kLineGap; }
     juce::Point<float> socket (int port) const
     {
         const bool out = port < kFirstInput;
-        const int at = placeOf (port), index = out ? at : at - kFirstInput, count = out ? kFirstInput : kNumInputs;
-        return { (float) getWidth() * ((float) index + 0.5f) / (float) count, out ? 50.0f : (float) getHeight() - 50.0f };
+        const int at = placeOf (port), index = out ? at : at - kFirstInput, per = perLineOf (out), line = index / per, lines = linesOf (out);
+        return { (float) getWidth() * ((float) (index % per) + 0.5f) / (float) per,
+                 out ? 50.0f + (float) line * kLineGap : (float) getHeight() - 50.0f - (float) (lines - 1 - line) * kLineGap };
     }
     int socketAt (juce::Point<float> p) const
     {
-        const float reach = std::min (0.5f * kRing + 4.0f, 0.5f * (float) getWidth() / (float) kNumInputs);      // the ring and its glow, at most: beyond it is the plug (A61; 22 px before)
+        const float reach = std::min (0.5f * kRing + 4.0f, 0.5f * (float) getWidth() / (float) std::max (perLineOf (true), perLineOf (false)));      // the ring and its glow, at most: beyond it is the plug (A61; 22 px before)
         for (int i = 0; i < kNumPorts; ++i) if (socket (i).getDistanceFrom (p) < reach) return i;
         return -1;
     }
@@ -941,19 +952,20 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
             g.setFont (10.0f);
             const float line = (at % 2 == 0 ? 0.0f : 11.0f) * (out ? -1.0f : 1.0f);         // neighbours' labels on two lines
             g.drawText (spec.label, juce::Rectangle<float> (64.0f, 11.0f).withCentre ({ p.x, (out ? p.y - 20.0f : p.y + 20.0f) + line }), juce::Justification::centred);
-            if (at == 0 || at == kFirstInput || ports[kRow[at - 1]].module != spec.module)
+            const int base = out ? 0 : kFirstInput, per = perLineOf (out), lineOf = (at - base) / per;      // A72: the module names line by line
+            if (at == 0 || at == kFirstInput || ports[kRow[at - 1]].module != spec.module || (at - base) % per == 0)
             {
                 g.setColour (colour);
                 g.setFont (11.0f);
                 const bool neutral = roomNeutral && spec.module == kModRoom;
                 int next = at + 1;                                                   // the name stays within its module's sockets
-                while (next < (out ? kFirstInput : kNumPorts) && ports[kRow[next]].module == spec.module) ++next;
-                const bool last = next == (out ? kFirstInput : kNumPorts);
+                while (next < (out ? kFirstInput : kNumPorts) && ports[kRow[next]].module == spec.module && (next - base) / per == lineOf) ++next;
+                const bool last = next == (out ? kFirstInput : kNumPorts) || (next - base) / per != lineOf;
                 const float end = last ? (float) getWidth() : socket (kRow[next]).x - 12.0f;
                 const auto name = neutral ? juce::String ("MIC: not in the plug-in, neutral") : juce::String (moduleNames[spec.module]);
                 float left = p.x - 10.0f;
                 if (last) left = std::min (left, end - juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), name) - 2.0f);      // the row's last name ends at the edge (MASTER's lone socket, A45)
-                g.drawText (name, juce::Rectangle<float> (end - left, 12.0f).withPosition (left, out ? 1.0f : (float) getHeight() - 13.0f), juce::Justification::left, true);
+                g.drawText (name, juce::Rectangle<float> (end - left, 12.0f).withPosition (left, out ? p.y - 49.0f : p.y + 37.0f), juce::Justification::left, true);
             }
         }
         for (int i = 0; i < graph.size(); ++i)

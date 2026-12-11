@@ -968,7 +968,7 @@ void editorGestures (juce::AudioPluginFormatManager& fm, const juce::String& for
         void* view = w.getPeer()->getNativeHandle();
         native::watch();
         const long foreign0 = native::foreign();
-        const juce::Rectangle<float> field (12, 998, 1266, 188);      // the patch field in the 1290 x 1198 editor (A69; A68 left 956 wide, the 980 editor's)
+        const juce::Rectangle<float> field (12, 998, 1266, 188 + ui::PatchBay::extraHeight());      // A72: and the wrapped lines;      // the patch field in the 1290 x 1198 editor (A69; A68 left 956 wide, the 980 editor's)
         ui::PatchBay geometry;
         geometry.setSize ((int) field.getWidth(), (int) field.getHeight());
         auto inWindow = [&] (juce::Point<float> q) { return w.getLocalPoint (editor, q); };
@@ -978,7 +978,7 @@ void editorGestures (juce::AudioPluginFormatManager& fm, const juce::String& for
             auto along = [&] (float d) { return path.getPointAlongPath (end == from ? d : path.getLength() - d); };
             for (float d = 16.0f; d <= 30.0f; d += 1.0f) if (geometry.socketAt (along (d)) < 0) return inWindow (along (d) + field.getPosition());
             return inWindow (along (22.0f) + field.getPosition()); };
-        const auto space = inWindow ({ field.getX() + 1.0f, field.getCentreY() });
+        const auto space = inWindow ({ field.getX() + 1.0f, field.getY() + 0.5f * (geometry.socket (ui::PatchBay::kRow[kFirstInput - 1]).y + geometry.socket (ui::PatchBay::kRow[kFirstInput]).y) });      // between the rows (A72)
         auto send = [&] (native::Mouse m, juce::Point<float> q, bool shift) { native::mouse (view, m, q.x, q.y, shift); pump (0.015); };
         bool hostKeys = false;      // the host takes the keyboard back during the drag (its own view first), as a DAW may
         int strokes = 0;

@@ -1,0 +1,29 @@
+A72: the patch field's provisional wrap, and the checks run on its tree, recorded 2026-12-11
+===========================================================================================
+Tree: 80a2ac5 (step 2, the capacity) plus the wrap (src/InstrumentUI.h, the windows' sizes, the checks' geometry).
+The engine is 80a2ac5's: nothing under the engine changed. Builds report 80a2ac5...-dirty.
+
+The wrap (CONTROL-COVERAGE-AUDIT.md, section 8.5): more than 46 sockets in a row wrap onto further lines, 62 px
+apart, by the port counts. Today: the field 1266 x 250 in the 1290 x 1260 editor; outputs on 1 line of 37, inputs
+on 2 lines of 24.
+
+Neutrality (the state check, wildband_state_check):
+  the wrap off (46 -> 99 a line, a build for this run only): 145 checks, 0 failed; every UI-11 line of step 2's run
+  byte-identical; the two new lines are UI-11a's note and its PG-11 plug line (1 input line).
+  the wrap on (46): 145 checks, 0 failed. UI-11a: the field 1266 x 250, outputs on 1 line of 37, inputs on 2 of 24;
+  PG-11's plug found 16 to 30 px from the first and last input of both lines; UI-11b's band between the rows 56 px,
+  nothing drawn (0 pixels); UI-11d and RT-28 unchanged and passing.
+
+ctest, one run of the whole suite on this tree (-j 4): 16 of 19 passed. The three failures are the known ones:
+  wildband_loop_integration_tests  LI-01 "30 of 68" (open, unmeasured, A58)
+  wildband_rings_tests             RP-05 "88.2 kHz ... -58.9 dB" (open)
+  wildband_routing_tests           RT-01 row 10 "DISSOLVE's places, the mode, KORUPT and ROOM switched ... 0 of 3 rates" (open)
+  wildband_state_check passed (145 of 145).
+
+Checks outside ctest, on this tree:
+  tools/run_panic_check.sh build                     304 checks, 0 failed (exit 0)
+  tools/run_plugin_lifecycle_check.sh --built build  41 checks, 0 failed; 52 checks, 0 failed (exit 0)
+  tools/run_tuner_check.sh build                     28 checks, 0 failed (exit 0)
+
+Not run: the window checks that drive the real mouse (tools/run_editor_check.sh, wildband_depth_check,
+wildband_settings_check). They belong to step 8, with the owner's approval. PluginCheck's full mode runs by hand.

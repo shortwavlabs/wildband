@@ -1366,7 +1366,7 @@ int main()
         PatchState big;
         big.graph = fullGraph (false);
         big.dissolveA = 1; big.dissolveB = 1; big.reference = 0; big.wetA = 1.0f / 3.0f; big.wetB = 0.123456789f; big.voiceLevel = 1.39f; big.spaceOn = { 1, 1, 1 };
-        const Legacy allOff { fullGraph (true, maskBit (kResAudioIn - kFirstInput)), normals, 4, 1, 1, 1 };      // no VOICE IN cable, so migration keeps them all (the graph's limit: 128 since A72)
+        const Legacy allOff { fullGraph (true, maskBit (kResAudioIn - kFirstInput)), normals, 4, 1, 1, 1 };      // no VOICE IN cable: both attributes at the graph's limit (128 since A72)
         Mask fixedNormals = 0;      // the old normals whose source is one output (VOICE WET, FILTER, DELAY, the resonator, the mixer): left empty, so they connect
         for (const int in : { kFilterAudioIn, kDelayAudioIn, kReverbAudioIn, kMixerIn1, kMasterAudioIn }) fixedNormals |= maskBit (in - kFirstInput);
         const Legacy overflowing { fullGraph (true, fixedNormals), 0, 3, 0, 1, 1 };                              // every old normal connected: more than the graph's limit once migrated
@@ -1528,12 +1528,42 @@ int main()
             const auto image = f.createComponentSnapshot (f.getLocalBounds(), true, 1.0f);
             auto panel = [&image] (juce::Point<float> c) { return image.getPixelAt (juce::roundToInt (c.x + 10.0f), juce::roundToInt (c.y + 10.0f)).getARGB() == ui::kPanel.getARGB(); };
             const bool shapes = ! panel (f.socket (kResAudioIn)) && ! panel (f.socket (kMixerIn1)) && panel (f.socket (kResPitchIn)) && panel (f.socket (kSpaceCutoffIn));
+            std::printf ("  note  UI-11a the field %d x %d: outputs on %d line(s) of %d, inputs on %d of %d (A72's provisional wrap: 46 a line at most)\n",
+                         f.getWidth(), f.getHeight(), f.linesOf (true), f.perLineOf (true), f.linesOf (false), f.perLineOf (false));
+            // A72: PG-11's plug on every line of the wrapped field. A cable from the first compatible output into the first and
+            // the last input of each line: 16 to 30 px along it from the input, the field reports that cable's input end, and no socket
+            juce::String plugs;
+            int lineEnds = 0;
+            for (int line = 0; line < ui::PatchBay::linesOf (false); ++line)
+                for (const int at : { kFirstInput + line * ui::PatchBay::perLineOf (false), std::min<int> (kNumPorts, kFirstInput + (line + 1) * ui::PatchBay::perLineOf (false)) - 1 })
+                {
+                    const int in = ui::PatchBay::kRow[at];
+                    ui::PatchBay g;
+                    g.setSize (f.getWidth(), f.getHeight());
+                    for (int out = 0; out < kFirstInput && g.graph.size() == 0; ++out) g.graph.connect (ui::PatchBay::kRow[out], in);
+                    bool found = false;
+                    if (g.graph.size() == 1)
+                    {
+                        const auto path = ui::PatchBay::cable (g.socket (g.graph[0].from), g.socket (in));
+                        for (float d = 16.0f; d <= 30.0f && ! found; d += 1.0f)
+                        {
+                            const auto h = g.hit (path.getPointAlongPath (path.getLength() - d));
+                            found = h.socket < 0 && h.cable == 0 && h.end == in;
+                        }
+                    }
+                    ++lineEnds;
+                    if (! found) plugs << " " << ports[in].id;
+                }
+            check (plugs.isEmpty() && lineEnds == 2 * ui::PatchBay::linesOf (false), "UI-11a, PG-11 the plug of a cable into the first and the last input of each of the field's "
+                                                     + juce::String (ui::PatchBay::linesOf (false)) + " input line(s), 16 to 30 px from its socket: that cable's end, no socket (A72; by the field's own hit test)"
+                                                     + (plugs.isEmpty() ? juce::String() : " (not:" + plugs + ")"));
             check (reachable && triggers == 9 && shapes, "UI-11a every port of the registry has its socket on the field, reachable by the mouse (" + juce::String (kNumPorts)
                                                      + "); audio sockets drawn square, control round; the nine trigger ports among them (A67, A68: DRIFT's two, A69: LOOP's PLAY, A72: its NEXT and MARK)");
             // (b) between the rows, with no cable, the field is bare: no normal (dashed, dotted or crossed), no IN THE VOICE line
             int marks = 0;
-            const int rows = image.getHeight() - 64 - 68;
-            for (int y = 68; y < image.getHeight() - 64; ++y)
+            const int top = (int) f.socket (ui::PatchBay::kRow[kFirstInput - 1]).y + 18, bottom = (int) f.socket (ui::PatchBay::kRow[kFirstInput]).y - 14;      // 68 and the height less 64 with one line each (A72)
+            const int rows = bottom - top;
+            for (int y = top; y < bottom; ++y)
                 for (int x = 2; x < image.getWidth() - 2; ++x) marks += image.getPixelAt (x, y).getARGB() != ui::kPanel.getARGB();
             const int told = o.listener.state;
             doubleClickOn (o.field, f.socket (kMasterAudioIn));      // the old normals' gesture
@@ -1546,6 +1576,9 @@ int main()
             n.p.load (Factory::New);
             n.settle();
             const auto drawn = n.field.createComponentSnapshot (n.field.getLocalBounds(), true, 1.0f);
+            if (const auto dir = juce::SystemStats::getEnvironmentVariable ("WILDBAND_FIELD_PNG", {}); dir.isNotEmpty())      // test aid (A72): the field, Clear and New, as images
+                for (const auto& [name, im] : { std::pair<const char*, const juce::Image*> { "field-clear.png", &image }, { "field-new.png", &drawn } })
+                    if (juce::FileOutputStream out (juce::File (dir).getChildFile (name)); out.openedOk()) { out.setPosition (0); out.truncate(); juce::PNGImageFormat().writeImageToStream (*im, out); }
             int cablePixels = 0;
             for (int y = 68; y < drawn.getHeight() - 64; ++y)
                 for (int x = 2; x < drawn.getWidth() - 2; ++x) cablePixels += drawn.getPixelAt (x, y).getARGB() != ui::kPanel.getARGB();

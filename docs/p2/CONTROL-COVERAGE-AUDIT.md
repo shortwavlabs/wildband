@@ -669,6 +669,11 @@ The tiers are cumulative.
 
 - The patch bay shows the 83 sockets today. The tiers take it to 116–154.
 - That is a layout question for the patch field (grouping, paging or collapsing per module). **It is not a limit on the inventory** (the owner's rule), and **no UI redesign is proposed here.**
+- **Added 2026-12-11 (A72; the owner: the field must limit nothing, and grouping, resizing or scrolling may be proposed):**
+  - **Found:** step 1's two inputs (48) lowered an input socket's reach below the accepted 13.76 px (A69, 46 inputs, `src/Main.cpp`) to 13.19 px at the default width, and from 12.02 to 11.52 px at the smallest. It was not reported at step 1.
+  - **Built, provisional and revertible:** a row of more than 46 sockets wraps onto further lines, in the same order, 62 px apart, each line carrying its modules' names. 46 is the most accepted on one line. The line count comes from the port counts, never the width, so a resize moves no socket to another line. The windows grow by 62 px per extra line: 1290 × 1260 today (inputs on 2 lines of 24, outputs on 1 line of 37). Not production visual design.
+  - **Reach now:** set by the longest line, the outputs' 37: 15 px (the ring's cap) at the default width, 14.9 at the smallest. At 92 inputs, 2 lines of 46 give 13.76 and 12.02 again; past 92, a third line.
+  - **Checks:** with the wrap set off, the state check's UI-11 lines are byte-identical to step 2's. With it on, every accepted interaction passes headless (UI-11a–d, PG-11, RT-28). A new UI-11a line checks PG-11's plug on the first and last input of each line. The real-mouse window checks (editor, depth) have not run on the wrapped field; they belong to step 8, with the owner's approval.
 
 ## 9. Proposed implementation sequence
 

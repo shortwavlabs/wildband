@@ -135,7 +135,7 @@ int main (int argc, char** argv)
         for (float d = 16.0f; d <= 30.0f; d += 1.0f) if (m->patch.socketAt (at (d)) < 0) return at (d);
         return at (22.0f); };
     // Empty space in the field: left of every socket (no cable reaches there), halfway between the rows, at any window size
-    auto spaceIn = [&] { return inMain ({ 1.0f, 0.5f * (float) m->patch.getHeight() }); };
+    auto spaceIn = [&] { return inMain ({ 1.0f, 0.5f * (m->patch.socket (PatchBay::kRow[kFirstInput - 1]).y + m->patch.socket (PatchBay::kRow[kFirstInput]).y) }); };      // the height's half with one line each (A72)
     // What a press at `p` (the field's coordinates) lands on, by the field's own hit test, for the notes
     auto landed = [&] (juce::Point<float> p) { const auto h = m->patch.hit (p); return h.socket >= 0 ? juce::String ("socket ") + ports[h.socket].id : h.cable < 0 ? juce::String ("nothing")
                                                  : (h.end >= 0 ? "plug at " + juce::String (ports[h.end].id) + " of " : juce::String ("the cable ")) + ports[m->patch.graph[h.cable].from].id + ">" + ports[m->patch.graph[h.cable].to].id; };
@@ -192,7 +192,7 @@ int main (int argc, char** argv)
         }
     }
     std::printf ("4c. every cable of WILDBAND from each end, nothing selected, at three window sizes (A61: the owner's report after p2-routing-5)\n");
-    for (auto size : { juce::Point<int> (kMinWidth, kMinHeight), juce::Point<int> (kDefaultWidth, kDefaultHeight), juce::Point<int> (1600, 1272) })      // the smallest, the first and the largest the window takes (A69: 1272)
+    for (auto size : { juce::Point<int> (kMinWidth, kMinHeight), juce::Point<int> (kDefaultWidth, kDefaultHeight), juce::Point<int> (1600, kMaxHeight) })      // the smallest, the first and the largest the window takes (A69: 1272)
     {
         w.setContentComponentSize (size.x, size.y); pump (100);
         auto& pb = m->patch;
