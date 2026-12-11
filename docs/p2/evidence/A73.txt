@@ -132,3 +132,10 @@ written: p2-modulation-1 and p2-routing-3 were only read, their SHA256SUMS as in
   "Nothing under auditions/ was written" (section 3) rested on SHA256SUMS, which cannot see new files. Run (c)
   executed inside p2-modulation-1. Checked since: find auditions -newer <this session's claim, 20:37 UTC> prints
   nothing.
+
+5. The headless suite at 2ba01a3 (RoutingTests.cpp's messages changed in A73), 21:58 to 22:05
+--------------------------------------------------------------------------------------------
+  Rebuilt at 2ba01a3 under the storage guard (BUILD.txt: 2ba01a3); ctest -j 4: 16 of 19 passed. The three that fail
+  are the known ones: loop integration (LI-01), rings (RP-05), routing (RT-01 row 10). Their 17 failing lines are
+  identical by text to the reference run. None re-baselined. build/ now holds 2ba01a3's binaries, not 8b948cb's,
+  whose instrument source is the same.
