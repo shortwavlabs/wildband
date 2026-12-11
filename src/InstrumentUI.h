@@ -805,11 +805,11 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
         kKoruptGlitchOut, kDissolveAudioOut, kRingsOddOut, kRingsEvenOut, kRingsAudioOut, kDissolveBAudioOut, kReferenceAudioOut, kVoiceWetAudioOut, kFilterAudioOut, kDelayAudioOut, kReverbAudioOut, kResAudioOut, kMixerMixOut, kShHoldOut, kShTrigOut,      // the sample-and-hold (A67)
         kDriftAOut, kDriftBOut, kDriftCOut, kDriftATrigOut, kDriftBTrigOut,      // DRIFT last (A68)
         kRadioTuneCvIn, kRadioStaticCvIn,      // A72
-        kResAudioIn, kResPitchIn, kResShapeIn, kResDampIn, kResExciteIn, kResDriftIn, kResFeedbackIn, kResMixCvIn, kResCoupleCvIn, kLoopAudioIn, kLoopLevelCvIn, kLoopSpeedCvIn, kLoopSizeCvIn, kLoopDensityCvIn, kLoopScanCvIn, kLoopPlayIn, kLoopNextIn, kLoopMarkIn, kKoruptAudioIn,
+        kResAudioIn, kResPitchIn, kResShapeIn, kResDampIn, kResExciteIn, kResDriftIn, kResFeedbackIn, kResMixCvIn, kResCoupleCvIn, kResStrikeIn, kLoopAudioIn, kLoopLevelCvIn, kLoopSpeedCvIn, kLoopSizeCvIn, kLoopDensityCvIn, kLoopScanCvIn, kLoopPlayIn, kLoopNextIn, kLoopMarkIn, kKoruptAudioIn,
         kKoruptLevelCvIn, kKoruptSquareCvIn, kKoruptOscillatorCvIn, kKoruptSubharmonicCvIn, kKoruptRateCvIn, kKoruptOscProgramCvIn, kKoruptSubProgramCvIn,      // A72
         kDissolveAudioIn, kDissolveWetCvIn,
         kRingsAudioIn, kDissolveBAudioIn, kDissolveBWetCvIn, kReferenceAudioIn, kVoiceWetEngineIn, kVoiceWetReferenceIn, kVoiceWetLevelCvIn, kFilterAudioIn, kSpaceCutoffIn, kSpaceResonanceIn, kDelayAudioIn, kSpaceTimeIn, kSpaceRepeatsIn, kSpaceAgeIn, kSpaceDelayIn,
-        kReverbAudioIn, kSpaceSizeIn, kSpaceDecayIn, kSpaceReverbIn, kVoiceBlendWetIn, kMixerIn1, kMixerIn2, kMixerIn3, kMixerIn4,
+        kReverbAudioIn, kSpaceSizeIn, kSpaceDecayIn, kSpaceReverbIn, kSpaceClearIn, kVoiceBlendWetIn, kMixerIn1, kMixerIn2, kMixerIn3, kMixerIn4,
         kMixerLevel1CvIn, kMixerLevel2CvIn, kMixerLevel3CvIn, kMixerLevel4CvIn, kMixerPan1CvIn, kMixerPan2CvIn, kMixerPan3CvIn, kMixerPan4CvIn,
         kMasterAudioIn, kMasterLevelCvIn, kShSignalIn, kShTriggerIn,
         kDriftAIn, kDriftASpeedIn, kDriftARangeIn, kDriftAOffsetIn, kDriftAMixIn, kDriftBIn, kDriftBSpeedIn, kDriftBRangeIn, kDriftBOffsetIn, kDriftBMixIn };

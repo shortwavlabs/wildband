@@ -7455,6 +7455,187 @@ static void mainCv()
     }
 }
 
+// ---- A72, step 6 (OD-11; D20, OD-23): STRIKE's trigger input, a pluck of one strength under STRIKE's PANIC hold, and ROOM's
+// CLEAR IN, a press of CLEAR. MD-26 to MD-31
+static void strikeClear()
+{
+    std::printf ("MD STRIKE's trigger input and ROOM's CLEAR IN (A72, step 6)\n");
+    {
+        const int ins[2] = { kResStrikeIn, kSpaceClearIn };
+        const char* const ids[2] = { "resonator.strike_in", "space.clear_in" };
+        const int nodes[2] = { kNodeVoice, kNodeDelay };
+        bool declared = true;
+        for (int i = 0; i < 2; ++i)
+        {
+            const auto& p = ports[ins[i]];
+            Graph g;
+            declared = declared && std::string (p.id) == ids[i] && p.direction == PortDirection::Input && p.type == PortType::Trigger && p.node == nodes[i]
+                       && p.maxConnections == 1 && findPort (ids[i]) == ins[i]
+                       && g.connect (kDriftAOut, ins[i]) != ConnectError::None && g.connect (kLocalAudioOut, ins[i]) != ConnectError::None
+                       && g.connect (kRoomHitsTrigOut, ins[i]) == ConnectError::None && g.connect (kDriftATrigOut, ins[i]) != ConnectError::None
+                       && loadPatch (savePatch (g, true)).size() == 1;
+        }
+        check (declared, "MD-26 two trigger inputs declared, appended: resonator.strike_in (STRIKE, the voice's node) and space.clear_in (CLEAR, DELAY's node); one cable each, "
+                         "from a trigger output only (a CV or an audio output refused, a second cable refused); found by their IDs, saved and read back");
+    }
+    // STRIKE IN fed by the MIC's HITS trigger output: a rise of the activity through 0.35 after it was below 0.2 is one event
+    struct Strike
+    {
+        Engine e;
+        Controls c;
+        float zero[64] = {}, l[64] = {}, r[64] = {};
+        float peak = 0.0f;
+        void run (float seconds) { for (int b = 0; b < (int) (seconds * 48000.0f / 64.0f); ++b) { e.process (zero, zero, zero, l, r, 64, c); for (int i = 0; i < 64; ++i) peak = std::max ({ peak, std::abs (l[i]), std::abs (r[i]) }); } }
+        void rise() { c.room.activity = 0.0f; run (0.15f); c.room.activity = 0.5f; run (0.15f); }
+        int plucks() const { return e.resonator().hits; }
+    };
+    auto strikeRig = [] (bool cabled, float couple)
+    {
+        auto x = std::make_unique<Strike>();
+        x->e.prepare (48000.0);
+        for (int i = 0; i < kNumParams; ++i) x->c.p[i] = paramDefaults[i];
+        x->c.p[kCouple] = couple;
+        x->c.strum = Controls::kPlayedStrum; x->c.stereo = Controls::kPlayedStereo; x->c.strikeResponse = Controls::kPlayedStrikeResponse;
+        PatchState s;
+        s.graph.connect (kRingsAudioOut, kMasterAudioIn);      // the resonator heard: a pluck is in the output
+        if (cabled) s.graph.connect (kRoomHitsTrigOut, kResStrikeIn);
+        apply (s, x->c);
+        return x;
+    };
+    // MD-27: a pluck per rising edge, of one strength, whatever COUPLE (no trigger input is scaled by COUPLE); a level held high
+    // plucks nothing more; no cable, nothing
+    {
+        const float couples[3] = { 0.0f, 0.4f, 1.0f };
+        int counts[3] = {};
+        float velocity[3] = {};
+        for (int k = 0; k < 3; ++k)
+        {
+            auto x = strikeRig (true, couples[k]);
+            x->rise(); x->rise(); x->rise();
+            x->run (0.5f);
+            counts[k] = x->plucks();
+            velocity[k] = x->e.resonator().velocity;
+        }
+        auto none = strikeRig (false, 1.0f);
+        none->rise(); none->rise();
+        check (counts[0] == 3 && counts[1] == 3 && counts[2] == 3 && velocity[0] == Engine::kStrikeTriggerVelocity && velocity[1] == velocity[0] && velocity[2] == velocity[0]
+               && none->plucks() == 0,
+               "MD-27 STRIKE IN: three rises, three plucks at COUPLE 0, 0.4 and 1 (" + std::to_string (counts[0]) + ", " + std::to_string (counts[1]) + ", " + std::to_string (counts[2])
+               + "), each of one strength (" + std::to_string (velocity[0]) + ", " + std::to_string (velocity[1]) + ", " + std::to_string (velocity[2]) + "; the constant "
+               + std::to_string (Engine::kStrikeTriggerVelocity) + "); held high, nothing more; no cable, nothing (" + std::to_string (none->plucks()) + ")");
+    }
+    // MD-28: STRIKE's own 80 ms: an edge sooner after the last one acted on is dropped, never queued
+    {
+        auto x = strikeRig (false, 0.4f);
+        auto pulse = [&] (float after) { x->e.strikePush = 1.0f; x->run (64.0f / 48000.0f); x->e.strikePush = 0.0f; x->run (after); };
+        pulse (0.040f); pulse (0.120f); pulse (0.085f); pulse (0.5f);
+        check (x->plucks() == 3, "MD-28 STRIKE IN, four edges, the second 41 ms after the first, the others 121 and 86 ms after the one before: the second dropped, 3 plucks ("
+                                 + std::to_string (x->plucks()) + ")");
+    }
+    // MD-29 (D21, PR-6; PT-06's form): PANIC holds STRIKE IN as it holds STRIKE's cable: edges after it pluck nothing and the
+    // output stays exactly silent; the user's restart plucks nothing by itself; the next edge plucks
+    {
+        auto x = strikeRig (true, 0.4f);
+        x->rise();
+        const int before = x->plucks();
+        const float heard = x->peak;
+        x->e.panic();
+        x->c.strikeHeld = true;
+        x->peak = 0.0f;
+        x->rise(); x->rise(); x->rise();
+        const int held = x->plucks();
+        const float silent = x->peak;
+        x->c.strikeHeld = false;
+        x->c.room.activity = 0.0f;
+        x->run (0.3f);
+        const int restarted = x->plucks();
+        x->peak = 0.0f;
+        x->rise();
+        const int after = x->plucks();
+        check (before == 1 && heard > 1.0e-3f && held == before && silent == 0.0f && restarted == held && after == held + 1 && x->peak > 1.0e-3f,
+               "MD-29 STRIKE IN and PANIC (D21), RINGS OUT into MASTER: a pluck before (" + std::to_string (before) + ", peak " + std::to_string (heard) + "); three edges after PANIC pluck nothing (" + std::to_string (held - before)
+               + ") and the output is exactly silent (peak " + std::to_string (silent) + "); the restart nothing by itself (" + std::to_string (restarted - held)
+               + "); the next edge plucks (" + std::to_string (after - restarted) + ", peak " + std::to_string (x->peak) + ")");
+    }
+    // MD-30: CLEAR IN is a press of CLEAR. LOCAL into DELAY, DELAY into MASTER: a tail rings; the button, and an edge pushed in
+    // the same block, leave the same samples, exactly zero from 60 ms on; one from the MIC's HITS empties it too; none rings on
+    {
+        struct Room
+        {
+            Engine e;
+            Controls c;
+            float zero[64] = {}, local[64] = {}, l[64] = {}, r[64] = {};
+            std::vector<float> out;
+            uint32_t noise = 12345u;
+            void run (float seconds, bool sound)
+            {
+                for (int b = 0; b < (int) (seconds * 48000.0f / 64.0f); ++b)
+                {
+                    for (auto& v : local) { noise = noise * 1664525u + 1013904223u; v = sound ? 0.5f * (float) (int32_t) noise / 2147483648.0f : 0.0f; }
+                    e.process (zero, zero, local, l, r, 64, c);
+                    out.insert (out.end(), l, l + 64);
+                }
+            }
+        };
+        auto roomRun = [] (int how)      // 0 nothing; 1 the button; 2 an edge pushed into CLEAR IN; 3 an edge from the MIC's HITS by a cable
+        {
+            auto x = std::make_unique<Room>();
+            x->e.prepare (48000.0);
+            for (int i = 0; i < kNumParams; ++i) x->c.p[i] = paramDefaults[i];
+            PatchState s;
+            s.graph.connect (kLocalAudioOut, kDelayAudioIn);
+            s.graph.connect (kDelayAudioOut, kMasterAudioIn);
+            if (how == 3) s.graph.connect (kRoomHitsTrigOut, kSpaceClearIn);
+            s.spaceOn = { 0, 1, 0 };
+            apply (s, x->c);
+            x->run (0.5f, true);
+            x->run (0.1f, false);
+            const size_t at = x->out.size();
+            if (how == 1) ++x->c.spaceClear;
+            if (how == 2) x->e.clearPush = 1.0f;
+            if (how == 3) x->c.room.activity = 0.5f;
+            x->run (64.0f / 48000.0f, false);
+            x->e.clearPush = 0.0f;
+            x->run (1.0f, false);
+            return std::make_pair (std::move (x->out), at);
+        };
+        const auto none = roomRun (0), button = roomRun (1), pushed = roomRun (2), cabled = roomRun (3);
+        auto peakFrom = [] (const std::vector<float>& y, size_t from) { float p = 0.0f; for (size_t i = from; i < y.size(); ++i) p = std::max (p, std::abs (y[i])); return p; };
+        const size_t later = none.second + (size_t) (0.06 * 48000.0);
+        const float ringing = peakFrom (none.first, later), cleared = peakFrom (button.first, later), viaCable = peakFrom (cabled.first, later + (size_t) (0.02 * 48000.0));
+        check (ringing > 1.0e-3f && button.first == pushed.first && cleared == 0.0f && viaCable == 0.0f,
+               "MD-30 CLEAR IN: LOCAL into DELAY, a tail ringing without CLEAR (peak " + std::to_string (ringing) + " from 60 ms on); the button and an edge in the same block leave the same samples ("
+               + std::string (button.first == pushed.first ? "identical" : "different") + "), exactly zero from 60 ms on (" + std::to_string (cleared) + "); an edge from the MIC's HITS likewise ("
+               + std::to_string (viaCable) + ")");
+    }
+    // MD-31: no allocation in process() or panic() with both cabled from DRIFT's trigger outputs, edges pushed, PANIC every 500 blocks
+    {
+        auto x = std::make_unique<Strike>();
+        x->e.prepare (48000.0);
+        for (int i = 0; i < kNumParams; ++i) x->c.p[i] = paramDefaults[i];
+        x->c.strum = Controls::kPlayedStrum;
+        PatchState s = legacyInstrument (Controls::kPlayedDissolve, 1);
+        s.graph.connect (kDriftATrigOut, kResStrikeIn);
+        s.graph.connect (kDriftBTrigOut, kSpaceClearIn);
+        x->c.dp = { 1.0f, 1.0f, 0.0f, 1.0f, 1.0f, 1.0f, 0.0f, 1.0f };
+        apply (s, x->c);
+        int during = -1;
+        std::thread t ([&] {
+            watched = pthread_self(); allocs = 0; malloc_logger = countAllocs;
+            for (int b = 0; b < 3000; ++b)
+            {
+                x->e.strikePush = b % 7 == 0 ? 1.0f : 0.0f;
+                x->e.clearPush = b % 11 == 0 ? 1.0f : 0.0f;
+                if (b % 500 == 499) x->e.panic();
+                x->e.process (x->zero, x->zero, x->zero, x->l, x->r, 64, x->c);
+            }
+            malloc_logger = nullptr; during = allocs.load(); });
+        t.join();
+        check (during == 0 && x->plucks() > 0, "MD-31 no allocation in process() or panic() with STRIKE IN and CLEAR IN cabled from DRIFT's triggers, edges pushed, PANIC every 500 blocks ("
+                                               + std::to_string (during) + " allocations; " + std::to_string (x->plucks()) + " plucks)");
+    }
+}
+
 int main (int argc, char** argv)
 {
     if (argc > 4 && std::string (argv[1]) == "--rt0110-exp") return rt0110Experiment (argv[2], argv[3], argv[4], argc > 5 ? std::atoi (argv[5]) : (int) kMoves);      // A57: rt01-10's experiments (section 16.10)
@@ -7462,6 +7643,7 @@ int main (int argc, char** argv)
     const bool print = argc > 1 && std::string (argv[1]) == "--print-digests";
     if (argc > 1 && std::string (argv[1]) == "--cost") { cost(); return 0; }
     if (argc > 1 && std::string (argv[1]) == "--drift") { sampleAndHold(); drifts(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
+    if (argc > 1 && std::string (argv[1]) == "--strike-clear") { strikeClear(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: MD-26 to MD-31 alone
     if (argc > 1 && std::string (argv[1]) == "--main-cv") { mainCv(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: MD-16 to MD-25 alone
     if (argc > 1 && std::string (argv[1]) == "--loop-cv") { loopCv(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: MD-08 to MD-15 alone
     if (argc > 1 && std::string (argv[1]) == "--korupt-cv") { koruptCv(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: MD-01 to MD-07 alone
@@ -7599,6 +7781,7 @@ int main (int argc, char** argv)
     koruptCv();
     loopCv();
     mainCv();
+    strikeClear();
     strikeHeldByPanic();
     adoption();
     portsCarry();

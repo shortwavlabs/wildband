@@ -397,6 +397,9 @@ class Engine
 public:
     static constexpr float kCeiling = 0.89f;   // about -1 dBFS; the output never exceeds it
     static constexpr int kControlInterval = 16;
+    /** A pluck from STRIKE IN (A72, OD-11): one strength, whatever its source or COUPLE (no trigger input is scaled by COUPLE).
+        0.4 is what a full-scale hit into STRIKE's CV gives at COUPLE's default (0.40). Provisional: the owner's audition decides */
+    static constexpr float kStrikeTriggerVelocity = 0.4f;
     /** VOICE WET's level by DISSOLVE's old place (Migrate.h) */
     static constexpr const auto& kTrim = kVoiceTrim;
     /** The one thing R8 changed of those levels (docs/p1/RINGS-R8.md): after the resonator, whose output is some 10 dB lower than a broadcast, DISSOLVE's loop
@@ -695,6 +698,7 @@ public:
     float slicePush = -1.0f;
     /** Tests only (A72): read in place of NEXT IN's and MARK IN's cables when not negative */
     float nextPush = -1.0f, markPush = -1.0f;
+    float strikePush = -1.0f, clearPush = -1.0f;      // A72, step 6: STRIKE IN's and CLEAR IN's signal, when >= 0
     /** Tests only (A72): KORUPT's five targets, and its two programs as the engine set them */
     const float* koruptTargets() const noexcept { return koruptTo; }
     const float* loopTargets() const noexcept { return loopTo; }
@@ -727,6 +731,7 @@ private:
     TriggerInput shTrigger { 0.010f };                // the sample-and-hold's TRIGGER IN: 10 ms (C5.4)
     TriggerInput loopTrigger { 0.020f };              // LOOP's PLAY IN: 20 ms, two N3 fades (C7.7, D11)
     TriggerInput loopNextTrigger { 0.020f }, loopMarkTrigger { 0.020f };      // LOOP's NEXT IN and MARK IN: 20 ms (A72)
+    TriggerInput strikeTrigger { 0.080f }, spaceClearTrigger { 0.020f };      // STRIKE IN: STRIKE's own 80 ms; CLEAR IN: 20 ms (A72, step 6)
     bool sliceHeld = false;                           // PR-2: set by PANIC, cleared only by a PLAY that restarts LOOP or a CAPTURE that completes a new loop (PR-3)
     float shHeld = 0.0f;                              // its value (C4.2): not saved (C4.6), kept through PANIC (C4.4)
     drift::Generator driftGen[2] { drift::Generator { drift::kSeedA }, drift::Generator { drift::kSeedB } };      // DRIFT A and B (C3.1)
@@ -1457,6 +1462,17 @@ private:
                 }
             }
         }
+        // ---- STRIKE IN (A72, OD-11): a pluck on each rising edge, of one strength (kStrikeTriggerVelocity), STRIKE's own 80 ms
+        // apart. COUPLE scales no trigger input, this one included. PANIC's hold (D21, PR-6) consumes an edge, never queues it.
+        // Once a control interval, not again when controls snap
+        if (advance)
+        {
+            float x = heardAt (kResStrikeIn);
+#ifdef WILDBAND_ENGINE_PROBE
+            if (strikePush >= 0.0f) x = strikePush;
+#endif
+            if (strikeTrigger.process (x, step) && ! strikeHeld) { ringsP.velocity = kStrikeTriggerVelocity; ++ringsP.hits; }
+        }
         // the mixer's LEVEL and PAN by L0, LEVEL in the knob's units, before its (x / 0.75)^2 (A72, step 5)
         for (int i = 0; i < 2 * kNumChannels; ++i) mixT[i] = clamp01 (c.mx[(size_t) i] + pt[kCouple] * cvIn (kMixerLevel1CvIn + i));
         for (int ch = 0; ch < kNumChannels; ++ch) muteT[ch] = c.mx[(size_t) (kMixMute1 + ch)] >= 0.5f ? 0.0f : 1.0f;
@@ -1482,6 +1498,16 @@ private:
         if (! roomNow && roomWas) roomSection.clear();
         if (roomNow) roomSection.set (roomSp.data());
         if (c.spaceClear != lastSpaceClear) { lastSpaceClear = c.spaceClear; if (roomNow) roomSection.startClear(); }
+        // ROOM's CLEAR IN (A72; D20, OD-23): a rising edge is a press of CLEAR, 20 ms apart. It starts no sound, so PANIC holds
+        // nothing here (PR-6). Once a control interval
+        if (advance)
+        {
+            float x = heardAt (kSpaceClearIn);
+#ifdef WILDBAND_ENGINE_PROBE
+            if (clearPush >= 0.0f) x = clearPush;
+#endif
+            if (spaceClearTrigger.process (x, step) && roomNow) roomSection.startClear();
+        }
 
         const float cpl = pt[kCouple], drift = pt[kDrift];
 

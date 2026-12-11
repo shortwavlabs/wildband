@@ -135,6 +135,7 @@ enum Port : int
     kDissolveWetCvIn, kDissolveBWetCvIn, kVoiceWetLevelCvIn,            // DISSOLVE A's and B's WET, VOICE WET's LEVEL (native units, OD-8)
     kMixerLevel1CvIn, kMixerLevel2CvIn, kMixerLevel3CvIn, kMixerLevel4CvIn, kMixerPan1CvIn, kMixerPan2CvIn, kMixerPan3CvIn, kMixerPan4CvIn,
     kMasterLevelCvIn,      // the master's LEVEL, attenuating only (OD-4)
+    kResStrikeIn, kSpaceClearIn,      // STRIKE's trigger input (OD-11) and ROOM's CLEAR IN (D20) (A72, step 6), appended
     kNumPorts
 };
 constexpr int kFirstInput = kResAudioIn, kNumInputs = kNumPorts - kFirstInput;
@@ -264,18 +265,23 @@ inline constexpr PortSpec ports[kNumPorts] = {
     { "mixer.pan_2_cv_in", "PAN 2", kModMixer, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeMixer },
     { "mixer.pan_3_cv_in", "PAN 3", kModMixer, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeMixer },
     { "mixer.pan_4_cv_in", "PAN 4", kModMixer, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeMixer },
-    { "master.level_cv_in", "LEVEL", kModMaster, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeMaster } };
+    { "master.level_cv_in", "LEVEL", kModMaster, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeMaster },
+    // A72, step 6: STRIKE as a trigger, a pluck of one strength under STRIKE's PANIC hold (OD-11, D21); ROOM's CLEAR as a
+    // trigger, a press of CLEAR (D20, OD-23). One cable each, from a trigger output
+    { "resonator.strike_in", "STRIKE", kModResonator, PortDirection::Input, PortType::Trigger, 1, kNodeVoice },
+    { "space.clear_in", "CLEAR", kModSpace, PortDirection::Input, PortType::Trigger, 1, kNodeDelay } };
 
 /** The layout every index above relies on: outputs before inputs; audio outputs, then control outputs, then trigger
     outputs; the resonator's and ROOM's control inputs together from PITCH to REVERB, then the sample-and-hold's two inputs, DRIFT's ten,
-    LOOP's PLAY, NEXT and MARK, then the control inputs A72 appends (KORUPT's seven, LOOP's five, step 5's sixteen: kFirstAddedCvIn on).
+    LOOP's PLAY, NEXT and MARK, then the control inputs A72 appends (KORUPT's seven, LOOP's five, step 5's sixteen: kFirstAddedCvIn on),
+    then its trigger inputs (STRIKE's and ROOM's CLEAR, step 6).
     Every port is of its section's type; an input takes four cables, a trigger input one (D12) */
 constexpr PortType laidOutType (int i) noexcept
 {
     if (i < kFirstCvOut) return PortType::Audio;
     if (i < kFirstTrigOut) return PortType::CV;
     if (i < kFirstInput) return PortType::Trigger;
-    if (i == kShTriggerIn || i == kLoopPlayIn || i == kLoopNextIn || i == kLoopMarkIn) return PortType::Trigger;
+    if (i == kShTriggerIn || i == kLoopPlayIn || i == kLoopNextIn || i == kLoopMarkIn || i >= kResStrikeIn) return PortType::Trigger;
     if (i >= kDriftAIn) return PortType::CV;
     return (i >= kResPitchIn && i < kCvInputsEnd) || i == kShSignalIn ? PortType::CV : PortType::Audio;
 }

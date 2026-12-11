@@ -1,0 +1,47 @@
+A72 step 6: STRIKE IN, ROOM's CLEAR IN, the MIDI additions, DRIFT's seeds saved and reseeded, recorded 2026-12-11
+================================================================================================================
+
+6a. STRIKE IN and CLEAR IN (OD-11; D20, OD-23)
+----------------------------------------------
+Tree: 29930c1 plus 6a (src/Patch.h, src/Engine.h, src/InstrumentUI.h, tests/RoutingTests.cpp, tools/StateCheck.cpp, the
+docs). Builds report 29930c1...-dirty.
+
+What was built: two trigger inputs appended, one cable each, from a trigger output only.
+  resonator.strike_in  STRIKE, the voice's node. A rising edge plucks the resonator once, at one strength, 0.4
+                       (Engine::kStrikeTriggerVelocity), at least 80 ms apart (STRIKE's own interval). COUPLE does not
+                       scale it: no trigger input is scaled by COUPLE (the S&H's and LOOP's are not), and since step 5
+                       a cable can move COUPLE, which would have made a COUPLE-scaled strength vary. 0.4 is what a
+                       full-scale hit into STRIKE's CV gives at COUPLE's default; it is provisional, for the owner's
+                       audition. PANIC holds it with STRIKE's cable until the user restarts a source (D21, PR-6): an
+                       edge while held is dropped, never queued.
+  space.clear_in       CLEAR, DELAY's node. A rising edge is a press of CLEAR (it empties the delay and the reverb
+                       while ROOM runs), 20 ms apart. It starts no sound: PANIC holds nothing here (PR-6).
+Trigger inputs are read once a control interval, as LOOP's are. The registry: 115 ports, 78 inputs (18 audio, 54 CV,
+6 trigger).
+
+The routing suite's new checks (--strike-clear; also in its full run). RED first, the ports and tests without the
+engine's reading of them: 6 checks, 5 failed (no plucks; CLEAR IN changed nothing). Then 6 of 6:
+  MD-26 the two declared, typed, one cable each; a CV or audio output refused, a second cable refused; saved and read
+  MD-27 three rises from the MIC's HITS, three plucks at COUPLE 0, 0.4 and 1, each at 0.4; held high, nothing more; no
+        cable, nothing
+  MD-28 four edges pushed, the second 41 ms after the first: dropped; 3 plucks
+  MD-29 RINGS OUT into MASTER: a pluck heard (peak 0.050116); after PANIC three edges pluck nothing and the output is
+        exactly silent; the restart alone plucks nothing; the next edge plucks (peak 0.050116)
+  MD-30 LOCAL into DELAY: a tail ringing without CLEAR (peak 0.093 from 60 ms on); the button and an edge pushed in the
+        same block leave identical samples, exactly zero from 60 ms on; an edge from the MIC's HITS by a cable likewise
+  MD-31 no allocation in process() or panic() with both cabled from DRIFT's triggers, edges pushed, PANIC every 500
+        blocks (0 allocations; 48 plucks)
+MD-29 was first written with the voice's OUT into MASTER, which does not carry the resonator's pluck: it passed with
+a peak of 0 throughout, which proved nothing. It now takes RINGS OUT and requires the pluck heard before PANIC.
+
+The state check: two of its checks failed on this tree and were corrected, not the code.
+  UI-11a counted nine trigger ports; there are eleven.
+  UI-11d dropped a cable at the field's centre as "space". With 78 inputs, 39 to a line, socket 19's centre falls on
+  the field's centre (x = 633, 6 px above it; the reach is 15 px), so the drop landed on LOOP's PLAY and was refused.
+  With 38 to a line the nearest socket was 16.6 px away (computed from the layout). The check now takes the first point
+  above the centre on no socket, badge, plug or cable. Then 145 of 145.
+
+Unmodulated sound: RT-01's oracle digests byte-identical to step 1's. ctest, one run (-j 4): 16 of 19 passed, the three
+known failures, their failing lines identical to step 2's run (LI-01: 65 checks, 15 failed; RP-05: 568, 1 failed;
+RT-01 row 10: 594, 1 failed). The checks outside ctest (PANIC, lifecycle, tuner, cost) run once on step 6's last tree,
+which contains this one.
