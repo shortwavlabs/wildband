@@ -46,6 +46,8 @@ the final committed revision" (A70.txt section 1). The corrections and their reg
     tools/EditorCheck.cpp tools/DepthCheck.cpp tools/SettingsCheck.cpp tools/PluginCheck.cpp: no file), but the engine
     they host has. That is not a run on these bytes.
   - auval, the hosted PANIC check (PX-07, PI-06) and the installed-identity check: nothing is installed.
+  The folder's own copy of the guide (29a1a5c) does not say the window checks are pending: that line was added after
+  the seal (2b4beed), in the repository's copy only.
 
 4. Storage
 ----------

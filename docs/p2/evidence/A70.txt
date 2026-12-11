@@ -28,7 +28,11 @@ guard; the commit under the coordination guard. The seal and its checks: A70-sea
   - "empty" is read as LOOP EMPTY after the capture. A capture the user's CAPTURE completes always holds at least one
     control interval of frames, so the frames condition is a guard no test reaches. A capture of silence (LOCAL still
     held after PANIC, the radio off) is a playable, silent loop and rearms. A reading, for the owner;
-  - no PLAY is counted (loopStarts): PR-4's restart, which releases STRIKE's hold, stays the user's PLAY alone.
+  - no PLAY is counted (loopStarts): PR-4's restart, which releases STRIKE's hold, stays the user's PLAY alone;
+  - PANIC outranks a pending event too: an event taken before PANIC whose retrigger waits for its 5 ms fade is dropped.
+    Loop::panic() calls applyPending(), which never acts on a retrigger, then stopFade(), which clears pendingRetrigger_
+    and endingShot_ (src/Loop.h). Read in the code, not tested: LT-09 puts PANIC in a one-shot, not in a retrigger's
+    fade, and PT-10 lands there only by chance. An engine case for it is tests only; left for after the audition.
 
 3. In the engine: PT-04 amended, PT-09 (tests/RoutingTests.cpp; wildband_routing_tests --slice)
 -------------------------------------------------------------------------------------------------
@@ -84,8 +88,9 @@ guard; the commit under the coordination guard. The seal and its checks: A70-sea
 
 7. tools/make_candidate.sh
 --------------------------
-  Every program the folder carries is now built by name after the clean build (three are not in all: the settings,
-  depth and editor checks), not only the window checks. wildband_drift_tests and wildband_patch_edit_tests are carried
+  Every program the folder carries is now built by name after the clean build, not only the window checks. Correction
+  (after the seal): two of them are not in all, the settings and depth checks (EXCLUDE_FROM_ALL); the editor check is.
+  The script's comment says three; it is corrected with the next change to tools/, so the sealed tools stay as sealed. wildband_drift_tests and wildband_patch_edit_tests are carried
   too. The modulation guide, DRIFT-AUDIT.md, A69.txt and A70.txt are copied when present.
 
 8. Results on the tree committed with this file
