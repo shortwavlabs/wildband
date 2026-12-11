@@ -220,3 +220,10 @@ band between the output line and line 1 is narrower than a box clear of both). C
 its cable: a design change.
 The candidate stays unsealed: the owner's contract names hit-testing at the minimum supported editor size, and the
 "Fix it, then seal" answer rested on a statement now shown wrong.
+
+8. The owner's decision on the upper line (2026-12-11)
+-----------------------------------------------------
+"Don't sweat it too much for now because we're gonna change that ui anyway. As long as it's functional, you can just
+document it as UX limitation for now." The upper input line's amount boxes stay as A72 draws them, a UX limitation in
+the guide's "Known limitations"; patching stays functional (DepthCheck 4b to 4f, section 7). The seal follows; its
+record, docs/p2/evidence/A73-seal.txt, is written after it, in the repository only.

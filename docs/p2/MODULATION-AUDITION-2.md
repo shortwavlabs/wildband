@@ -1,6 +1,6 @@
 # WILDBAND — P2, modulation 2: every continuous control as CV, LOOP's triggers and outputs (audition guide)
 
-**For the second modulation candidate, built from A72. Not sealed.** A73 fixed the regression its window checks found: the amount box of a cable into the lower input line now sits clear of every socket. Measured since: a cable into the upper input line can have its box on that line's sockets, as A72 drew it ("Known limitations"). Sealing waits for your decision on it. Once sealed, the candidate will be `auditions/p2-modulation-2`, with its commit in `COMMIT` and its files in `SHA256SUMS`, and this line will name it.
+**The second modulation candidate, `auditions/p2-modulation-2`, built from A72 with A73's corrections.** Its commit is in `COMMIT` and its files are in `SHA256SUMS`. It is for audition, not formal qualification. The amount boxes of cables into the upper input line can cover sockets: a UX limitation you accepted for this audition, as the patch field's UI will change ("Known limitations").
 
 **This audition is about A72's modulation:**
 - every continuous control as a CV input: KORUPT's, LOOP's, the voice's, the mixer's and the master's;
@@ -340,7 +340,7 @@ Play your own patches for a while, in the standalone and in a host.
 
 - **The wrapped field's amount boxes (A73):** a cable's amount box is shown on the selected cable and on any cable away from +100 %.
   - **Into the lower input line:** A73 places it clear of every socket, at the place nearest 0.55 of the cable where it covers none.
-  - **Into the upper input line:** it stays where A72 draws it, and there it can sit on that line's sockets: at the standalone's smallest size almost always (299 of 313 output and input pairs), at the default size, and so always in the plug-ins, sometimes (76 of 313). It hides them, and a press on such a point reaches the socket, not the cable. To select such a cable, click its line away from the box, or its input socket. Whether this is older than A72's wrap was not measured.
+  - **Into the upper input line (a UX limitation, accepted by you for this audition: the field's UI will change):** it stays where A72 draws it, and there it can sit on that line's sockets: at the standalone's smallest size almost always (299 of 313 output and input pairs), at the default size, and so always in the plug-ins, sometimes (76 of 313). It hides them, and a press on such a point reaches the socket, not the cable. Patching still works: to select such a cable, click its line away from the box, or its input socket. Whether this is older than A72's wrap was not measured.
 
 - **Open, and red in the tests (none re-baselined):** RT-01 row 10, RP-05 at 88.2 kHz, LI-01's 15 comparisons, as for the first candidate.
 - **RT-41 against `p2-modulation-1`:** six "exact zeros" lines fail, because that build reads the explicit patch. A73 established this by running the builds: it keeps the patch exactly, and plays it sample for sample as this build does. RT-41's assertion stays as it is until you decide its scope.
