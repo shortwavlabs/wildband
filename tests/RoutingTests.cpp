@@ -7024,6 +7024,188 @@ static void koruptCv()
     }
 }
 
+// ---- MD-08 to MD-15 (A72, step 4; OD-1, OD-6, OD-7; CONTROL-COVERAGE-AUDIT.md, section 3.2): LOOP's five knobs as CV
+// destinations. The source is ROOM's LEVEL OUT (its control exactly); LOOP runs in LoopRig, read through the probe
+static void loopCv()
+{
+    std::printf ("MD LOOP's CV inputs: LEVEL, SPEED (its stop band kept), SIZE (a hysteresis at N1's boundary), DENSITY, SCAN (A72, step 4)\n");
+    const int ins[] = { kLoopLevelCvIn, kLoopSpeedCvIn, kLoopSizeCvIn, kLoopDensityCvIn, kLoopScanCvIn };
+    const char* const ids[] = { "loop.level_cv_in", "loop.speed_cv_in", "loop.size_cv_in", "loop.density_cv_in", "loop.scan_cv_in" };
+    {
+        bool declared = true;
+        Graph g;
+        for (int i = 0; i < kNumLoopParams; ++i)
+        {
+            const auto& p = ports[ins[i]];
+            declared = declared && std::string (p.id) == ids[i] && p.direction == PortDirection::Input && p.type == PortType::CV && p.module == kModLoop
+                       && p.node == kNodeLoop && p.maxConnections == kMaxFanIn && findPort (ids[i]) == ins[i] && g.connect (kDriftAOut, ins[i], -0.3f) == ConnectError::None;
+        }
+        declared = declared && loadPatch (savePatch (g, true)).size() == kNumLoopParams;
+        check (declared, "MD-08 LOOP's five CV inputs declared, appended: LEVEL, SPEED, SIZE, DENSITY, SCAN (CV, four cables each, LOOP's node; found by their IDs; cabled, saved and read back)");
+    }
+    const float knobs[kNumLoopParams] = { 0.7f, 0.75f, 0.3f, 0.45f, 0.2f };
+    auto rig = [&] (const std::vector<std::pair<int, float>>& cables, float couple, float level)
+    {
+        Graph g;
+        for (const auto& [in, depth] : cables) g.connect (kRoomLevelOut, in, depth);
+        auto r = std::make_unique<LoopRig> (g);
+        r->c.p[kCouple] = couple;
+        r->c.room.level = level;
+        for (int i = 0; i < kNumLoopParams; ++i) r->c.lp[(size_t) i] = knobs[i];
+        r->capture (1.0f);
+        r->run (0.3f);
+        return r;
+    };
+    // MD-09: no cable into them, LOOP's targets are its knobs, bit for bit (a cable elsewhere)
+    {
+        Graph g;
+        g.connect (kDriftAOut, kSpaceCutoffIn, 0.8f);
+        LoopRig r (g);
+        r.c.p[kCouple] = 0.7f;
+        for (int i = 0; i < kNumLoopParams; ++i) r.c.lp[(size_t) i] = knobs[i];
+        r.capture (1.0f);
+        r.run (0.3f);
+        bool exact = r.state() == loop::State::playing;
+        for (int i = 0; i < kNumLoopParams; ++i) exact = exact && r.e.loopTargets()[i] == knobs[i];
+        check (exact, "MD-09 no cable into LOOP's inputs: its five targets are its knobs, bit for bit, LOOP playing (a cable elsewhere, COUPLE 0.7)");
+    }
+    // MD-10: L0, knob + COUPLE x depth x source, in the knob's units, clamped to 0..1; each input moves its knob and only it
+    {
+        int moved = 0, cases = 0;
+        for (const float couple : { 0.5f, 1.0f })
+            for (const float depth : { 0.6f, -0.45f })
+                for (int i = 0; i < kNumLoopParams; ++i)
+                {
+                    auto r = rig ({ { ins[i], depth } }, couple, 0.5f);
+                    bool ok = true;
+                    for (int j = 0; j < kNumLoopParams; ++j)
+                        ok = ok && std::abs (r->e.loopTargets()[j] - (j == i ? std::clamp (knobs[j] + couple * depth * 0.5f, 0.0f, 1.0f) : knobs[j])) < 1.0e-4f;
+                    moved += ok; ++cases;
+                }
+        check (moved == cases, "MD-10 each input is its knob plus COUPLE x depth x source (COUPLE 0.5 and 1; depths 0.6 and -0.45; the source 0.5), and moves nothing else: "
+                                   + std::to_string (moved) + " of " + std::to_string (cases));
+    }
+    // MD-11: a full-scale cable at COUPLE 1 reaches each end exactly and no further
+    {
+        bool ends = true;
+        for (int i = 0; i < kNumLoopParams; ++i)
+        {
+            auto up = rig ({ { ins[i], 1.0f } }, 1.0f, 1.0f), down = rig ({ { ins[i], -1.0f } }, 1.0f, 1.0f);
+            ends = ends && up->e.loopTargets()[i] == 1.0f && down->e.loopTargets()[i] == 0.0f;
+        }
+        check (ends, "MD-11 a full-scale cable (depth 1 and -1, the source 1, COUPLE 1) takes each of the five to 1 and to 0, exactly, and no further");
+    }
+    // MD-12 (OD-7): SPEED's stop band is where the sum lands. The knob at 0.75 (forward at 1), a cable at depth -0.5, COUPLE 1:
+    // the source 0.5 lands on 0.5 and 0.49 on 0.505, inside the band (|b| < 0.02): LOOP stopped there, as the knob would be;
+    // 0.47 lands on 0.515, outside it: LOOP moves
+    {
+        std::string got;
+        bool ok = true;
+        for (const auto& [source, stopped] : { std::pair { 0.5f, true }, { 0.49f, true }, { 0.47f, false }, { 0.0f, false } })
+        {
+            auto r = rig ({ { kLoopSpeedCvIn, -0.5f } }, 1.0f, source);
+            const float ratio = r->e.looper().ratio();
+            ok = ok && (ratio == 0.0f) == stopped;
+            got += (got.empty() ? "" : ", ") + std::to_string (ratio);
+        }
+        LoopRig knob;      // the control: the knob alone at 0.505 stops it too
+        knob.c.lp = { 0.7f, 0.505f, 0.3f, 0.45f, 0.2f };
+        knob.capture (1.0f);
+        knob.run (0.3f);
+        ok = ok && knob.e.looper().ratio() == 0.0f;
+        check (ok, "MD-12 SPEED's stop band kept under a cable: summed to 0.5 and 0.505, LOOP stopped there; to 0.515 and 0.75, moving (ratios " + got + "); the knob alone at 0.505 stopped too");
+    }
+    // MD-13 (OD-6): SIZE's boundary. The knob at 0 and a cable at depth 1, COUPLE 1, so SIZE is the source. Moved by the cable,
+    // the plain loop is left above 0.015 and entered below 0.005; at 0.012 and 0.008, it stays where it was. The knob alone
+    // switches at 0.01, as ever
+    {
+        auto r = rig ({ { kLoopSizeCvIn, 1.0f } }, 1.0f, 0.0f);
+        r->c.lp[kLoopSize] = 0.0f;
+        std::string got;
+        bool ok = true;
+        for (const auto& [source, plain] : { std::pair { 0.0f, true }, { 0.012f, true }, { 0.016f, false }, { 0.008f, false }, { 0.012f, false }, { 0.004f, true }, { 0.008f, true } })
+        {
+            r->c.room.level = source;
+            r->run (0.3f);
+            const bool now = r->e.looper().plain();
+            ok = ok && now == plain;
+            got += std::string (got.empty() ? "" : ", ") + (now ? "plain" : "grains");
+        }
+        bool knobAlone = true;
+        for (const auto& [size, plain] : { std::pair { 0.0098f, true }, { 0.0102f, false }, { 0.0098f, true } })
+        {
+            LoopRig k;
+            k.c.lp[kLoopSize] = size;
+            k.capture (1.0f);
+            k.run (0.3f);
+            knobAlone = knobAlone && k.e.looper().plain() == plain;
+        }
+        check (ok && knobAlone, "MD-13 SIZE under a cable: plain at 0 and 0.012, grains at 0.016, 0.008 and 0.012, plain at 0.004 and 0.008 (" + got + "); the knob alone: plain at 0.0098, grains at 0.0102 (N1's 0.01)");
+    }
+    // MD-13b: a cable into SIZE, then unplugged: once its input has glided back to 0 (1 s), the knob alone switches at
+    // N1's 0.01 again, as if no cable had ever been plugged in
+    {
+        auto r = rig ({ { kLoopSizeCvIn, 1.0f } }, 1.0f, 0.3f);
+        Graph g;
+        g.connect (kLocalAudioOut, kLoopAudioIn);
+        g.connect (kLoopAudioOut, kMasterAudioIn);
+        PatchState s;
+        s.graph = g;
+        apply (s, r->c);
+        r->run (1.0f);
+        bool ok = true;
+        std::string got;
+        for (const auto& [size, plain] : { std::pair { 0.0098f, true }, { 0.0102f, false }, { 0.0098f, true } })
+        {
+            r->c.lp[kLoopSize] = size;
+            r->run (0.3f);
+            ok = ok && r->e.looper().plain() == plain;
+            got += std::string (got.empty() ? "" : ", ") + (r->e.looper().plain() ? "plain" : "grains");
+        }
+        check (ok && r->e.loopTargets()[kLoopSize] == 0.0098f, "MD-13 a cable into SIZE unplugged: 1 s later the knob alone switches at 0.01 again (" + got + "), its target the knob exactly");
+    }
+    // MD-14: PANIC. LOOP's five cabled from DRIFT A and B, which run through PANIC, at full depth, COUPLE 1: after PANIC LOOP
+    // is STOPPED and the master, which hears only LOOP, exact silence for 3 s
+    {
+        Graph g;
+        for (int k = 0; k < kNumLoopParams; ++k) g.connect (k % 2 ? kDriftBOut : kDriftAOut, ins[k], k % 3 ? 1.0f : -1.0f);
+        LoopRig r (g);
+        r.c.p[kCouple] = 1.0f;
+        r.c.dp = { 1.0f, 1.0f, 0.0f, 1.0f, 1.0f, 1.0f, 0.0f, 1.0f };
+        r.capture (1.0f);
+        r.run (1.0f);
+        const bool heard = ! r.silent;
+        r.e.panic();
+        r.silent = true;
+        r.run (3.0f);
+        check (heard && r.silent && r.state() == loop::State::stopped, "MD-14 PANIC: LOOP's five inputs cabled from DRIFT A and B at full depth, COUPLE 1: after PANIC, LOOP STOPPED and 3 s of exact silence");
+    }
+    // MD-15: no allocation in process() or panic(), LOOP's five cabled from DRIFT A and B, captures and plays, PANIC every 500
+    // blocks, on a thread that never ran the engine (RT-13's counter)
+    {
+        Graph g;
+        for (int k = 0; k < kNumLoopParams; ++k) g.connect (k % 2 ? kDriftBOut : kDriftAOut, ins[k], k % 3 ? 1.0f : -1.0f);
+        auto r = std::make_unique<LoopRig> (g);
+        r->c.p[kCouple] = 1.0f;
+        r->c.dp = { 1.0f, 1.0f, 0.0f, 1.0f, 1.0f, 1.0f, 0.0f, 1.0f };
+        int during = -1, plays = 0;
+        std::thread t ([&] {
+            watched = pthread_self(); allocs = 0; malloc_logger = countAllocs;
+            for (int b = 0; b < 12000; ++b)
+            {
+                if (b % 3000 == 10 || b % 3000 == 1500) ++r->c.la[kLoopCapture];      // a new loop, then it plays (N2)
+                if (b % 3000 == 2600) r->e.panic();                                      // STOPPED, the loop kept
+                if (b % 3000 == 2800) ++r->c.la[kLoopPlay];                               // PLAY restarts it
+                r->step();
+                plays += r->state() == loop::State::playing;
+            }
+            malloc_logger = nullptr; during = allocs.load(); });
+        t.join();
+        check (during == 0 && plays > 1000, "MD-15 no allocation in process() or panic() with LOOP's five cabled from DRIFT A and B, captures, plays and PANIC (" + std::to_string (during)
+                                               + " allocations; " + std::to_string (plays) + " blocks playing)");
+    }
+}
+
 int main (int argc, char** argv)
 {
     if (argc > 4 && std::string (argv[1]) == "--rt0110-exp") return rt0110Experiment (argv[2], argv[3], argv[4], argc > 5 ? std::atoi (argv[5]) : (int) kMoves);      // A57: rt01-10's experiments (section 16.10)
@@ -7031,6 +7213,7 @@ int main (int argc, char** argv)
     const bool print = argc > 1 && std::string (argv[1]) == "--print-digests";
     if (argc > 1 && std::string (argv[1]) == "--cost") { cost(); return 0; }
     if (argc > 1 && std::string (argv[1]) == "--drift") { sampleAndHold(); drifts(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
+    if (argc > 1 && std::string (argv[1]) == "--loop-cv") { loopCv(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: MD-08 to MD-15 alone
     if (argc > 1 && std::string (argv[1]) == "--korupt-cv") { koruptCv(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: MD-01 to MD-07 alone
     if (argc > 1 && std::string (argv[1]) == "--capacity") { capacity(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: RT-45 alone
     if (argc > 1 && std::string (argv[1]) == "--loop-triggers") { loopTriggers(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: LOOP's NEXT and MARK inputs alone
@@ -7164,6 +7347,7 @@ int main (int argc, char** argv)
     loopTriggers();
     capacity();
     koruptCv();
+    loopCv();
     strikeHeldByPanic();
     adoption();
     portsCarry();

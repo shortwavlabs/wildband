@@ -696,6 +696,7 @@ public:
     float nextPush = -1.0f, markPush = -1.0f;
     /** Tests only (A72): KORUPT's five targets, and its two programs as the engine set them */
     const float* koruptTargets() const noexcept { return koruptTo; }
+    const float* loopTargets() const noexcept { return loopTo; }
     std::array<int, 2> koruptPrograms() const noexcept { return { korupt.params.oscillatorProgram, korupt.params.subharmonicProgram }; }
 #else
     static constexpr float cableLimit = kAudioCableLimit;
@@ -1360,7 +1361,10 @@ private:
         koruptGain = c.koruptOriginal ? kKoruptOriginalTrim : 1.0f;
         // ---- LOOP (docs/p1/LOOP.md): a retune stops a capture in progress, which then plays (LD7). Each action counts once
         // per tick, in this order: CLEAR, CAPTURE, MARK, NEXT, PLAY. Its knobs snap where they are when it starts running
-        for (int i = 0; i < kNumLoopParams; ++i) loopTo[i] = clamp01 (c.lp[(size_t) i]);
+        // Its five knobs' inputs (A72, OD-1): L0, the knob plus COUPLE x the input, in the knob's units; SPEED's stop band is
+        // where the sum lands, as the knob's (OD-7); SIZE's boundary has its hysteresis while a cable is plugged into its input (OD-6)
+        for (int i = 0; i < kNumLoopParams; ++i) loopTo[i] = clamp01 (c.lp[(size_t) i] + pt[kCouple] * cvIn (kLoopLevelCvIn + i));
+        loopSizeMoved = live.source[kLoopSizeCvIn - kFirstInput][0] >= kFirstCvOut;      // a cable; one just unplugged glides back as the knob
         loop.setOverdub (c.loopOverdub != 0);      // LD12: a setting; it starts, stops and clears nothing
         bool pressed[kNumLoopActions], any = retuned && loop.capturing();
         for (int a = 0; a < kNumLoopActions; ++a) { pressed[a] = c.la[(size_t) a] != lastLoopAction[a]; lastLoopAction[a] = c.la[(size_t) a]; any = any || pressed[a]; }
@@ -1539,7 +1543,17 @@ private:
     }
     void setLoopKnobs() noexcept
     {
-        loop.setSpeed (loopNow[kLoopSpeed]); loop.setSize (loopNow[kLoopSize]); loop.setDensity (loopNow[kLoopDensity]); loop.setScan (loopNow[kLoopScan]);
+        loop.setSpeed (loopNow[kLoopSpeed]); loop.setSize (plainOrGrains (loopNow[kLoopSize])); loop.setDensity (loopNow[kLoopDensity]); loop.setScan (loopNow[kLoopScan]);
+    }
+    /** SIZE as LOOP is given it (A72, OD-6). No cable plugged into its input: the value itself, so N1's boundary is SIZE
+        0.01, as ever. A cable: the plain loop is entered below 0.005 and left above 0.015; between, the value is held on the
+        side of 0.01 the loop is on, so a cable resting near the boundary does not switch the two every interval */
+    float plainOrGrains (float size) noexcept
+    {
+        if (! loopSizeMoved) { loopPlain = size < 0.01f; return size; }
+        if (loopPlain && size > 0.015f) loopPlain = false;
+        else if (! loopPlain && size < 0.005f) loopPlain = true;
+        return loopPlain ? std::min (size, std::nextafter (0.01f, 0.0f)) : std::max (size, 0.01f);
     }
 
     void smooth() noexcept
@@ -1640,6 +1654,7 @@ private:
     bool koruptRuns = false;      // its DSP: where it is heard, on or fading off
     loop::Loop loop;              // LOOP (docs/p1/LOOP.md)
     float loopNow[kNumLoopParams] = {}, loopTo[kNumLoopParams] = {};
+    bool loopSizeMoved = false, loopPlain = true;      // a cable into SIZE, and the side of N1's boundary LOOP is on (A72, OD-6)
     int lastLoopAction[kNumLoopActions] = {};
     bool loopRuns = false, loopHasStatic = false, loopSnap = false;
     LoopEdits loopEdits;          // the editor's, from the UI thread
