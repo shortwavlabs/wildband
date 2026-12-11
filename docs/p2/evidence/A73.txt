@@ -179,3 +179,44 @@ The owner's patching contract on the wrapped field, as checked:
                                                   (the plug-ins' only size); pass at the smallest
   standalone, AU and VST3 editors ............... pass, but for the badge line
 The candidate stays unsealed: the badge regression waits for the owner's decision (section 2; DISPOSITIONS, A73).
+
+7. The owner: "Fix it, then seal" (2026-12-11). The lower line's amount boxes fixed; the upper line's measured
+---------------------------------------------------------------------------------------------------------------
+The test first: DepthCheck 4f's badge line, red at 2ccf16a (section 6). The fix, src/InstrumentUI.h, PatchBay::badge:
+for a cable into a lower input line, the box goes to the place nearest 0.55 of the cable, toward the output first, in
+steps of 0.025 from 0.1 to 0.9, where it meets no socket's reach (the reach the hit test uses); if there is none, 0.55.
+A cable into the first input line keeps A72's 0.55. Every DepthCheck run below: full-screen control held, AppKit
+events, uncommitted builds on 2ccf16a, under the storage guard.
+  22:52  rule toward the output only (0.55 to 0.2), every cable: 106 of 107. FAIL default: 342 of 363 line-2 pairs
+         whole, 0 with the centre on a socket. The 21 have no clear place between 0.2 and 0.55 (long cables, whose sag
+         runs along line 1).
+  22:56  rule both ways (0.1 to 0.9), every cable: 107 of 107. 363 of 363 at both sizes. The press ran on no badge:
+         4f pressed only a failing pair.
+  23:00  4f now presses a moved badge when none fails (it did press one in every earlier run): 107 of 107; RADIO LEVEL >
+         ROOM RESONANCE's badge, moved, pressed at its centre with the cable into RADIO STATIC selected: its cable
+         selected, at both sizes.
+  23:04  a note for line-1 cables too (three points of the box, not five): 133 of 313 moved at the smallest size,
+         180 still with a point on a socket or not its badge; at the default size 123 moved, 9 still.
+  23:13  the rule restricted to cables into a lower input line, as offered to the owner ("nothing else changed"),
+         and the sockets read once per call (each socket() scans the row): 107 of 107. Notes, by five points of the
+         box (its centre and four points 3 px inside its corners) on a socket, and by the box meeting a socket's reach:
+                                          A72's badge (0.55)           now
+                                          a point    meets reach       a point   meets reach   moved
+           1130 x 1234, line 1, 313 pairs     299        313              299        313           0
+           1130 x 1234, line 2, 363 pairs       0         48                0          0          48
+           1290 x 1274, line 1, 313 pairs      76        132               76        132           0
+           1290 x 1274, line 2, 363 pairs     232        278                0          0         278
+         (232 at the default size, line 2, is the 363 less the 131 "whole" of sections 2 and 6.)
+Corrections to sections 4 and 6:
+  - Section 4 labelled "only cables into the lower input line are affected" as inferred. The upper line is now
+    probed, and the inference was wrong: at A72's placement, 299 of 313 line-1 control cables at the smallest size, and
+    76 of 313 at the default size, have a point of their box on a socket.
+  - Section 6's "the badges ... pass at the smallest" holds for line-2 cables only.
+  - The report to the owner ("at the smallest window none do") was about line-2 cables only, and so was wrong as a
+    statement about the field.
+Not caused by this fix: measured (line 1 is unchanged, 0 moved). Older than A72's wrap: not measured.
+The limit of the rule: at the smallest size, 180 line-1 cables have no clear place anywhere on their own cable (the
+band between the output line and line 1 is narrower than a box clear of both). Clearing them needs the box drawn off
+its cable: a design change.
+The candidate stays unsealed: the owner's contract names hit-testing at the minimum supported editor size, and the
+"Fix it, then seal" answer rested on a statement now shown wrong.

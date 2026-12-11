@@ -858,10 +858,11 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
         return { (float) getWidth() * ((float) (index % per) + 0.5f) / (float) per,
                  out ? 50.0f + (float) line * kLineGap : (float) getHeight() - 50.0f - (float) (lines - 1 - line) * kLineGap };
     }
+    float socketReach() const noexcept { return std::min (0.5f * kRing + 4.0f, 0.5f * (float) getWidth() / (float) std::max (perLineOf (true), perLineOf (false))); }      // the ring and its glow, at most: beyond it is the plug (A61; 22 px before)
     int socketAt (juce::Point<float> p) const
     {
-        const float reach = std::min (0.5f * kRing + 4.0f, 0.5f * (float) getWidth() / (float) std::max (perLineOf (true), perLineOf (false)));      // the ring and its glow, at most: beyond it is the plug (A61; 22 px before)
-        for (int i = 0; i < kNumPorts; ++i) if (socket (i).getDistanceFrom (p) < reach) return i;
+        const float r = socketReach();
+        for (int i = 0; i < kNumPorts; ++i) if (socket (i).getDistanceFrom (p) < r) return i;
         return -1;
     }
     /** Where a cable's signed amount is drawn, if it is: on the selected control cable, and on any not at the default.
@@ -871,7 +872,23 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
         if (from < 0 || input < 0 || ! graph.contains (from, input) || ports[from].type != PortType::CV
             || (! (input == selected && from == selectedFrom) && std::abs (graph.depthOf (from, input) - 1.0f) <= 0.005f)) return {};
         const auto path = cable (socket (from), socket (input));
-        return juce::Rectangle<float> (46.0f, 16.0f).withCentre (path.getPointAlongPath (path.getLength() * 0.55f));
+        const float len = path.getLength(), r = socketReach();
+        const auto at = [&] (float f) { return juce::Rectangle<float> (46.0f, 16.0f).withCentre (path.getPointAlongPath (len * f)); };
+        if ((placeOf (input) - kFirstInput) / perLineOf (false) == 0) return at (0.55f);      // into the first input line: as A72
+        // A73: at 0.55, the badge of a cable into a lower input line may lie on an upper line's socket, which hides it and
+        // takes its press (A61). The place nearest 0.55 (toward the output first) clear of every socket's reach; else 0.55.
+        juce::Point<float> s[kNumPorts];
+        for (int i = 0; i < kNumPorts; ++i) s[i] = socket (i);
+        for (int k = 0; k <= 36; ++k)
+        {
+            const float f = 0.55f + 0.025f * (float) ((k + 1) / 2) * (k % 2 == 1 ? -1.0f : 1.0f);
+            if (f < 0.1f || f > 0.9f) continue;
+            const auto box = at (f);
+            bool clear = true;
+            for (int i = 0; i < kNumPorts && clear; ++i) clear = s[i].getDistanceFrom (box.getConstrainedPoint (s[i])) >= r;
+            if (clear) return box;
+        }
+        return at (0.55f);
     }
     int indexOf (int from, int to) const noexcept { for (int i = 0; i < graph.size(); ++i) if (graph[i].from == from && graph[i].to == to) return i; return -1; }
     /** The cable whose badge is under `p` (a control cable's: one to an input), or -1 */

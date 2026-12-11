@@ -502,7 +502,7 @@ int main (int argc, char** argv)
                    + juce::String (juce::roundToInt (minus * 100)) + ", " + juce::String (juce::roundToInt (plus * 100)) + " %; the engine handed the last; U's cable kept at 100 %");
             {   // the badge of a line-2 cable is drawn on its path at 0.55, which may lie across line 1's sockets: by the field's
                 // hit test, over every control output into every line-2 control input, and then by a press on one
-                int pairs = 0, lost = 0, centres = 0, firstFrom = -1, firstTo = -1;
+                int pairs = 0, lost = 0, centres = 0, firstFrom = -1, firstTo = -1, moved = 0, movedFrom = -1, movedTo = -1;
                 PatchBay probe;
                 probe.setSize (pb.getWidth(), pb.getHeight());
                 for (int o = 0; o < kFirstInput; ++o)
@@ -521,7 +521,49 @@ int main (int argc, char** argv)
                         centres += centre;
                         if (! all) ++lost;
                         if ((centre && (firstFrom < 0 || probe.hit (probe.badge (firstFrom, firstTo).getCentre()).socket < 0)) || (! all && firstFrom < 0)) { firstFrom = o; firstTo = in; }
+                        const auto path = PatchBay::cable (probe.socket (o), probe.socket (in));      // A73: a badge moved off 0.55, clear of the sockets
+                        if (b.getCentre().getDistanceFrom (path.getPointAlongPath (path.getLength() * 0.55f)) > 1.0f && moved++ == 0) { movedFrom = o; movedTo = in; }
                     }
+                if (firstFrom < 0 && movedFrom >= 0) { firstFrom = movedFrom; firstTo = movedTo; }      // none lost: press a moved one
+                {   // A73: A72's placement (0.55 of the cable) and this one, for each input line, by two measures: a point of the box
+                    // (its centre and four points 3 px inside its corners) on a socket, which takes the press (A61); the box meeting
+                    // a socket's reach, which hides part of its ring. Notes, not checks: the check is the one below
+                    const float r = probe.socketReach();
+                    const auto onSocket = [&] (juce::Rectangle<float> b, bool now)
+                    {
+                        const auto c = b.reduced (3.0f);
+                        for (auto q : { b.getCentre(), c.getTopLeft(), c.getTopRight(), c.getBottomLeft(), c.getBottomRight() })
+                            if (probe.socketAt (q) >= 0 || (now && probe.badgeAt (q) != 0)) return true;
+                        return false;
+                    };
+                    const auto meets = [&] (juce::Rectangle<float> b)
+                    {
+                        for (int i = 0; i < kNumPorts; ++i) { const auto s2 = probe.socket (i); if (s2.getDistanceFrom (b.getConstrainedPoint (s2)) < r) return true; }
+                        return false;
+                    };
+                    for (int row = 0; row < 2; ++row)
+                    {
+                        int n = 0, pointThen = 0, meetThen = 0, pointNow = 0, meetNow = 0, movedNow = 0;
+                        for (int o = 0; o < kFirstInput; ++o)
+                            for (int k = row == 0 ? 0 : per; k < (row == 0 ? per : kNumInputs); ++k)
+                            {
+                                const int in = inputAt (k);
+                                if (ports[o].type != PortType::CV || ports[in].type != PortType::CV) continue;
+                                probe.graph = Graph();
+                                if (probe.graph.connect (o, in, 0.5f) != ConnectError::None) continue;
+                                ++n;
+                                const auto path = PatchBay::cable (probe.socket (o), probe.socket (in));
+                                const auto then = juce::Rectangle<float> (46.0f, 16.0f).withCentre (path.getPointAlongPath (path.getLength() * 0.55f));
+                                const auto now = probe.badge (o, in);
+                                movedNow += now.getCentre().getDistanceFrom (then.getCentre()) > 1.0f;
+                                pointThen += onSocket (then, false); pointNow += onSocket (now, true);
+                                meetThen += meets (then); meetNow += meets (now);
+                            }
+                        note (sz + "line-" + juce::String (row + 1) + " control cables, " + juce::String (n) + " pairs. A72's badge (0.55): " + juce::String (pointThen)
+                              + " with a point on a socket, " + juce::String (meetThen) + " meeting a socket's reach. Now: " + juce::String (pointNow) + " and "
+                              + juce::String (meetNow) + "; " + juce::String (movedNow) + " moved");
+                    }
+                }
                 juce::String pressedOne = "none to press";
                 bool kept = true;
                 if (firstFrom >= 0)
@@ -544,7 +586,7 @@ int main (int argc, char** argv)
                 }
                 check (lost == 0 && kept, sz + "every badge of a line-2 control cable is pressable where it is drawn (a press there selects its cable, A61): "
                                           + juce::String (pairs - lost) + " of " + juce::String (pairs) + " output and input pairs whole (its centre and four points 3 px inside its corners find it, not a socket); "
-                                          + juce::String (centres) + " with the centre on a line-1 socket; " + pressedOne);
+                                          + juce::String (centres) + " with the centre on a line-1 socket; " + juce::String (moved) + " moved off 0.55 of the cable; " + pressedOne);
                 m->load (Factory::New); pb.select (-1, -1); pump (30);
                 stroke (pb.socket (cv), pb.socket (U));
                 stroke (pb.socket (L), pb.socket (cv));
