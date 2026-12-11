@@ -804,7 +804,7 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
         kLoopAudioOut, kKoruptMixedOut, kKoruptSquareOut, kKoruptOscillatorOut, kKoruptSubharmonicOut, kKoruptLockOut, kKoruptTrackingOut,
         kKoruptGlitchOut, kDissolveAudioOut, kRingsOddOut, kRingsEvenOut, kRingsAudioOut, kDissolveBAudioOut, kReferenceAudioOut, kVoiceWetAudioOut, kFilterAudioOut, kDelayAudioOut, kReverbAudioOut, kResAudioOut, kMixerMixOut, kShHoldOut, kShTrigOut,      // the sample-and-hold (A67)
         kDriftAOut, kDriftBOut, kDriftCOut, kDriftATrigOut, kDriftBTrigOut,      // DRIFT last (A68)
-        kResAudioIn, kResPitchIn, kResShapeIn, kResDampIn, kResExciteIn, kResDriftIn, kResFeedbackIn, kLoopAudioIn, kLoopPlayIn, kKoruptAudioIn, kDissolveAudioIn,
+        kResAudioIn, kResPitchIn, kResShapeIn, kResDampIn, kResExciteIn, kResDriftIn, kResFeedbackIn, kLoopAudioIn, kLoopPlayIn, kLoopNextIn, kLoopMarkIn, kKoruptAudioIn, kDissolveAudioIn,
         kRingsAudioIn, kDissolveBAudioIn, kReferenceAudioIn, kVoiceWetEngineIn, kVoiceWetReferenceIn, kFilterAudioIn, kSpaceCutoffIn, kSpaceResonanceIn, kDelayAudioIn, kSpaceTimeIn, kSpaceRepeatsIn, kSpaceAgeIn, kSpaceDelayIn,
         kReverbAudioIn, kSpaceSizeIn, kSpaceDecayIn, kSpaceReverbIn, kVoiceBlendWetIn, kMixerIn1, kMixerIn2, kMixerIn3, kMixerIn4, kMasterAudioIn, kShSignalIn, kShTriggerIn,
         kDriftAIn, kDriftASpeedIn, kDriftARangeIn, kDriftAOffsetIn, kDriftAMixIn, kDriftBIn, kDriftBSpeedIn, kDriftBRangeIn, kDriftBOffsetIn, kDriftBMixIn };

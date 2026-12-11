@@ -4064,6 +4064,42 @@ static void drifts()
     }
 }
 
+// LOOP's engine rig (LT, PT): a LOOP of LOCAL's 440 Hz, heard at MASTER IN, played as the plain loop (SIZE 0: the gene is the splice, N1)
+struct LoopRig
+{
+    Engine e;
+    Controls c;
+    float zero[16] = {}, in[16], l[16], r[16];
+    long at = 0;
+    bool silent = true;
+    explicit LoopRig (Graph g = Graph {})
+    {
+        g.connect (kLocalAudioOut, kLoopAudioIn);
+        g.connect (kLoopAudioOut, kMasterAudioIn);
+        e.prepare (48000.0);
+        for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+        c.lp[kLoopSize] = 0.0f;
+        c.lp[kLoopSpeed] = 0.75f;      // M1: forward at 1, so the splice's 1 s is the gene's
+        PatchState s;
+        s.graph = g;
+        apply (s, c);
+        step();      // the first block takes LOOP's action counts as they stand (LP-04): a press counts from here on
+    }
+    void step (const float* radio = nullptr)
+    {
+        for (int i = 0; i < 16; ++i, ++at) in[i] = 0.25f * std::sin (2.0f * 3.14159265f * 440.0f * (float) (at % 48000) / 48000.0f);
+        e.process (radio != nullptr ? radio : zero, radio != nullptr ? radio : zero, in, l, r, 16, c);
+        for (int i = 0; i < 16; ++i) silent = silent && l[i] == 0.0f && r[i] == 0.0f;
+    }
+    void run (float seconds) { for (int k = 0; k < (int) (seconds * 3000.0f); ++k) step(); }
+    void capture (float seconds) { ++c.la[kLoopCapture]; run (seconds); ++c.la[kLoopCapture]; run (0.05f); }      // then it plays (N2)
+    void play() { ++c.la[kLoopPlay]; step(); }
+    void push (int edges) { for (int k = 0; k < edges; ++k) { e.slicePush = 1.0f; run (0.03f); e.slicePush = 0.0f; run (0.03f); } }      // 60 ms apart
+    bool until (int port) { const int n = e.trigCount (port); for (int k = 0; k < 30000 && e.trigCount (port) == n; ++k) step(); return e.trigCount (port) != n; }      // at most 10 s
+    loop::State state() const { return e.looper().state(); }
+    int starts() const { return e.loopStarts.load(); }
+};
+
 // LT-01, LT-06 to LT-08, PT-01 to PT-04 and PT-08 (MODULATION-DESIGN-REVIEW.md, sections 7.3 and 7.4; D9 (b), D11,
 // D14 (B), D15, PR-2 to PR-4; A69): LOOP's slice trigger in the engine. LOOP's own part (LT-02 to LT-06, LT-09) is
 // LoopTests.cpp's; LT-07 is the suites' (LI-01 and the loop suites as before). PR-2's rearming gesture is a PLAY that
@@ -4092,41 +4128,7 @@ static void sliceTrigger()
     check (each && refused && one, "LT-01 every trigger output connects to it (RADIO's and MIC's HITS, the sample-and-hold's TRIG, DRIFT's A> and B>: D9 (b)), saved and loaded by ID, "
                                    "its plan valid; a CV or audio output refused; one cable");
 
-    // A LOOP of LOCAL's 440 Hz, heard at MASTER IN, played as the plain loop (SIZE 0: the gene is the splice, N1)
-    struct Rig
-    {
-        Engine e;
-        Controls c;
-        float zero[16] = {}, in[16], l[16], r[16];
-        long at = 0;
-        bool silent = true;
-        explicit Rig (Graph g)
-        {
-            g.connect (kLocalAudioOut, kLoopAudioIn);
-            g.connect (kLoopAudioOut, kMasterAudioIn);
-            e.prepare (48000.0);
-            for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
-            c.lp[kLoopSize] = 0.0f;
-            c.lp[kLoopSpeed] = 0.75f;      // M1: forward at 1, so the splice's 1 s is the gene's
-            PatchState s;
-            s.graph = g;
-            apply (s, c);
-            step();      // the first block takes LOOP's action counts as they stand (LP-04): a press counts from here on
-        }
-        void step (const float* radio = nullptr)
-        {
-            for (int i = 0; i < 16; ++i, ++at) in[i] = 0.25f * std::sin (2.0f * 3.14159265f * 440.0f * (float) (at % 48000) / 48000.0f);
-            e.process (radio != nullptr ? radio : zero, radio != nullptr ? radio : zero, in, l, r, 16, c);
-            for (int i = 0; i < 16; ++i) silent = silent && l[i] == 0.0f && r[i] == 0.0f;
-        }
-        void run (float seconds) { for (int k = 0; k < (int) (seconds * 3000.0f); ++k) step(); }
-        void capture (float seconds) { ++c.la[kLoopCapture]; run (seconds); ++c.la[kLoopCapture]; run (0.05f); }      // then it plays (N2)
-        void play() { ++c.la[kLoopPlay]; step(); }
-        void push (int edges) { for (int k = 0; k < edges; ++k) { e.slicePush = 1.0f; run (0.03f); e.slicePush = 0.0f; run (0.03f); } }      // 60 ms apart
-        bool until (int port) { const int n = e.trigCount (port); for (int k = 0; k < 30000 && e.trigCount (port) == n; ++k) step(); return e.trigCount (port) != n; }      // at most 10 s
-        loop::State state() const { return e.looper().state(); }
-        int starts() const { return e.loopStarts.load(); }
-    };
+    using Rig = LoopRig;
     using loop::State;
 
     // ---- LT-08: from each source D9 (b) allows, an event plays the splice once from its start and LOOP stops (D14 (B)); no
@@ -6491,6 +6493,204 @@ static void koruptLevels()
     std::printf ("MIXED is %.1f to %.1f dB above the loudest single voice output. Its largest peak here: %.1f dBFS (a cable's limit, RD12, is %.1f dBFS)\n", least, most, db (top), db (12.0));
 }
 
+// LT-10 to LT-12, LT-14 to LT-16, PT-11 and PT-12 (A72; OD-9, OD-10, the owner's 2026-12-11): LOOP's NEXT and MARK trigger inputs in the engine.
+// Each takes a rising edge, 20 ms apart (D11); dropped while CAPTURING or OVERDUBBING; not held by PANIC (they start no
+// sound); read after the user's actions and before the slice trigger, so a NEXT and a slice event in one interval play the
+// new splice. LOOP's own part is LoopTests.cpp's (LT-11 to LT-15). The probe's pushes stand for a cable's edge. By the
+// ports' IDs, so this compiles, and fails, before they exist
+static void loopTriggers()
+{
+    std::printf ("LT-10 to LT-16, PT-11 and PT-12: LOOP's NEXT and MARK trigger inputs (A72)\n");
+    const int ni = findPort ("loop.next_in"), mi = findPort ("loop.mark_in"), pi = findPort ("loop.play_in");
+    auto loopTrigger = [] (int p) { return p >= kFirstInput && ports[p].direction == PortDirection::Input && ports[p].type == PortType::Trigger && ports[p].maxConnections == 1 && ports[p].module == kModLoop; };
+    const bool declared = loopTrigger (ni) && loopTrigger (mi);
+    check (declared, "LT-10 loop.next_in and loop.mark_in are LOOP's trigger inputs, of one cable each");
+    if (! declared) return;
+    bool each = true, refused = true, one = true;
+    for (const int in : { ni, mi })
+    {
+        for (const int o : { kRadioHitsTrigOut, kRoomHitsTrigOut, kShTrigOut, kDriftATrigOut, kDriftBTrigOut })
+        {
+            Graph h;
+            each = each && h.connect (o, in) == ConnectError::None && loadPatch (savePatch (h, true)) == h && RoutingPlan::fromGraph (h).valid();
+        }
+        Graph x;
+        refused = refused && x.connect (kRadioActivityOut, in) == ConnectError::TypeMismatch && x.connect (kDriftAOut, in) == ConnectError::TypeMismatch
+                  && x.connect (kShHoldOut, in) == ConnectError::TypeMismatch && x.connect (kRadioAudioOut, in) == ConnectError::TypeMismatch;
+        one = one && x.connect (kDriftATrigOut, in) == ConnectError::None && x.connect (kRoomHitsTrigOut, in) == ConnectError::FanIn;
+    }
+    Graph all;
+    all.connect (kRoomHitsTrigOut, ni); all.connect (kRoomHitsTrigOut, mi); all.connect (kRoomHitsTrigOut, pi);
+    check (each && refused && one && all.size() == 3 && loadPatch (savePatch (all, true)) == all,
+           "LT-16 every trigger output connects to each (D9 (b)), saved and loaded by ID, its plan valid; a CV or audio output refused; one cable each; one output into NEXT, MARK and PLAY at once");
+
+    using loop::State;
+    auto edge = [] (LoopRig& r, float& push) { push = 1.0f; r.step(); push = 0.0f; r.step(); };      // one rising edge, then low
+    auto twoSplices = [] (LoopRig& r) { r.capture (1.0f); r.run (0.45f); ++r.c.la[kLoopMark]; r.run (0.05f); return r.e.looper().splices().count() == 2; };      // the user's MARK, mid-loop
+    auto splice = [] (const LoopRig& r) { return r.e.looper().splices().current(); };
+
+    // ---- LT-11: from STOPPED, NEXT moves to the next splice, silent; EMPTY, nothing; edges 10 ms apart move once, 30 ms twice
+    {
+        LoopRig s;
+        const bool made = twoSplices (s);
+        s.play(); s.run (0.05f);
+        const int was = splice (s);
+        s.silent = true;
+        edge (s, s.e.nextPush);
+        s.run (1.0f);
+        const bool moves = made && s.state() == State::stopped && splice (s) == (was + 1) % 2 && s.silent;
+        LoopRig em;
+        em.silent = true;
+        edge (em, em.e.nextPush); edge (em, em.e.markPush);
+        em.run (0.2f);
+        LoopRig t;
+        twoSplices (t); t.play(); t.run (0.05f);
+        const int t0 = splice (t);
+        edge (t, t.e.nextPush); t.run (0.008f); edge (t, t.e.nextPush);
+        const bool once = splice (t) == (t0 + 1) % 2;
+        t.run (0.02f); edge (t, t.e.nextPush);
+        check (moves && em.state() == State::empty && em.silent && once && splice (t) == t0,
+               "LT-11 from STOPPED a NEXT event moves to the next splice and LOOP stays STOPPED, every sample 0.0 for 1 s; EMPTY: NEXT and MARK change nothing; two edges 10 ms apart move once, a third 30 ms on moves again (20 ms, D11)");
+    }
+
+    // ---- LT-12: CAPTURING and OVERDUBBING drop NEXT and MARK events
+    {
+        LoopRig c;
+        twoSplices (c);
+        ++c.c.la[kLoopCapture]; c.run (0.1f);      // a new loop's capture
+        const size_t f0 = c.e.looper().capturedFrames();
+        edge (c, c.e.nextPush); edge (c, c.e.markPush); c.run (0.1f);
+        LoopRig o;
+        twoSplices (o);
+        o.c.loopOverdub = 1; ++o.c.la[kLoopCapture]; o.run (0.1f);      // a layer
+        const int cur = splice (o);
+        edge (o, o.e.nextPush); edge (o, o.e.markPush); o.run (0.1f);
+        check (c.state() == State::capturing && c.e.looper().splices().count() == 1 && c.e.looper().capturedFrames() > f0
+               && o.state() == State::overdubbing && splice (o) == cur && o.e.looper().splices().count() == 2,
+               "LT-12 CAPTURING and OVERDUBBING drop NEXT and MARK events: the capture goes on, one splice; the layer goes on, its splice and the two splices kept");
+    }
+
+    // ---- LT-14 (OD-9): one event into NEXT and PLAY (MIC's HITS, both cables): the new splice, from its start, as a one-shot.
+    // PLAYING and STOPPED, the plain loop (where NEXT waits for N3's fade) and the grains
+    {
+        Graph m;
+        m.connect (kRoomHitsTrigOut, ni); m.connect (kRoomHitsTrigOut, pi);
+        int good = 0, tried = 0;
+        for (const bool fromStopped : { false, true })
+            for (const float size : { 0.0f, 0.5f })
+            {
+                LoopRig r (m);
+                r.c.lp[kLoopSize] = size;
+                const bool made = twoSplices (r);
+                if (fromStopped) { r.play(); r.run (0.05f); }
+                const int cur = splice (r), taken = r.e.slicePassed;
+                r.c.room.activity = 0.5f; r.step(); r.c.room.activity = 0.0f;      // one MIC hit: an event at NEXT and PLAY in one interval
+                r.run (0.05f);
+                const bool moved = made && splice (r) == (cur + 1) % 2 && r.e.slicePassed == taken + 1 && r.state() == State::playing;
+                r.run (2.0f);      // the splice is under 1 s
+                ++tried;
+                if (moved && r.state() == State::stopped && splice (r) == (cur + 1) % 2) ++good;
+                else std::printf ("  (%s, SIZE %.1f: moved %d, LOOP %d)\n", fromStopped ? "STOPPED" : "PLAYING", (double) size, (int) moved, (int) r.state());
+            }
+        check (good == tried, "LT-14 one event into NEXT and PLAY: the next splice from its start, one gene, then STOPPED: " + std::to_string (good) + " of " + std::to_string (tried)
+                              + " (PLAYING and STOPPED; the plain loop, where NEXT waits for N3's fade, and the grains)");
+    }
+
+    // ---- PT-12: PANIC holds neither: after it, MARK and NEXT events act and LOOP stays STOPPED and silent
+    {
+        LoopRig p;
+        twoSplices (p);
+        p.run (0.2f);
+        p.e.panic();
+        p.silent = true;
+        const int cur = splice (p);
+        edge (p, p.e.markPush); p.run (0.5f);
+        const bool marked = p.e.looper().splices().count() == 3;
+        edge (p, p.e.nextPush); p.run (1.0f);
+        check (marked && splice (p) == (cur + 1) % 3 && p.state() == State::stopped && p.silent,
+               "PT-12 after PANIC a MARK event adds a marker and a NEXT event moves to the next splice; LOOP STOPPED, every sample 0.0 for 1.5 s");
+    }
+
+    // ---- LT-15 (OD-10): a MARK event marks the playhead. LOOP's MARK as it stands keeps the shortened splice current and
+    // its playhead restarts there, so MARK events alone cut ever nearer its start: no spacing is kept beyond a frame (the
+    // reference's addMarker likewise), reported, not changed. One output into MARK and NEXT cuts and moves on: 40 such
+    // events 25 ms apart fill the 16 splices and no more. The plain loop and the grains; finite, under the ceiling, playing
+    {
+        LoopRig k;
+        k.capture (1.0f); k.run (0.25f);
+        const double head = k.e.looper().playhead();
+        edge (k, k.e.markPush); k.run (0.05f);
+        const auto* second = k.e.looper().splices().at (1);
+        const bool marked = k.e.looper().splices().count() == 2 && second != nullptr && std::abs ((double) second->start - head) < 0.01 * 48000.0;
+        int alone[2] = {}, paired[2] = {};
+        size_t shortest[2] = { SIZE_MAX, SIZE_MAX };
+        bool bounded = true;
+        for (const int grains : { 0, 1 })
+            for (const bool withNext : { false, true })
+            {
+                LoopRig f;
+                f.c.lp[kLoopSize] = grains ? 0.5f : 0.0f;
+                f.capture (1.0f);
+                for (int n = 0; n < 40; ++n)
+                {
+                    f.e.markPush = 1.0f; if (withNext) f.e.nextPush = 1.0f;
+                    f.step();
+                    f.e.markPush = f.e.nextPush = 0.0f;
+                    f.run (0.025f);
+                    for (const float y : f.l) bounded = bounded && std::isfinite (y) && std::abs (y) <= Engine::kCeiling;
+                }
+                const auto& sp = f.e.looper().splices();
+                (withNext ? paired : alone)[grains] = sp.count();
+                if (! withNext) for (int i = 0; i < sp.count(); ++i) shortest[grains] = std::min (shortest[grains], sp.at (i)->end - sp.at (i)->start);
+                bounded = bounded && f.state() == State::playing;
+            }
+        std::printf ("  (40 MARK events 25 ms apart: %d splices in the plain loop, the shortest %zu frames; %d in the grains, the shortest %zu; with NEXT: %d and %d)\n",
+                     alone[0], shortest[0], alone[1], shortest[1], paired[0], paired[1]);
+        check (marked && paired[0] == loop::Splices::kMax && paired[1] == loop::Splices::kMax && alone[0] <= loop::Splices::kMax && alone[1] <= loop::Splices::kMax
+               && shortest[0] >= 1 && shortest[1] >= 1 && bounded,
+               "LT-15 a MARK event marks the playhead (within 10 ms); 40 events 25 ms apart into MARK and NEXT: 16 splices, no more (the plain loop and the grains); "
+               "into MARK alone at most 16, each at least a frame (no wider spacing: reported); LOOP plays on, finite and under the ceiling");
+    }
+
+    // ---- PT-11 (the owner, 2026-12-11): PANIC during the fade of a slice event waiting to act cancels it; a NEXT waiting for
+    // its fade still acts (LOOP's panic: a gesture whose fade it cuts short acts) and nothing sounds
+    {
+        LoopRig q;
+        q.capture (1.0f); q.run (0.3f);
+        const int taken = q.e.slicePassed, starts = q.starts();
+        q.e.slicePush = 1.0f; q.step(); q.e.slicePush = 0.0f;
+        const bool waiting = q.e.slicePassed == taken + 1 && q.e.looper().busy();
+        q.step();
+        q.e.panic();
+        q.silent = true;
+        q.run (2.0f);
+        LoopRig n;
+        twoSplices (n);
+        n.run (0.1f);
+        const int cur = splice (n);
+        edge (n, n.e.nextPush);
+        const bool pending = n.e.looper().busy();
+        n.e.panic();
+        n.silent = true;
+        n.run (1.0f);
+        LoopRig b;      // a NEXT and a slice event in one interval, both waiting for the fade; PANIC in it
+        twoSplices (b);
+        b.run (0.1f);
+        const int bc = splice (b), bt = b.e.slicePassed, bs = b.starts();
+        b.e.nextPush = b.e.slicePush = 1.0f; b.step(); b.e.nextPush = b.e.slicePush = 0.0f;
+        const bool both = b.e.looper().busy() && b.e.slicePassed == bt + 1;
+        b.step();
+        b.e.panic();
+        b.silent = true;
+        b.run (2.0f);
+        const bool bothCancelled = both && b.silent && b.state() == State::stopped && b.starts() == bs && splice (b) == (bc + 1) % 2;
+        check (bothCancelled, "PT-11 a NEXT and a slice event in one interval, PANIC in their fade: the splice moves, the slice never plays (every sample 0.0 for 2 s, STOPPED, no PLAY counted)");
+        check (waiting && q.silent && q.state() == State::stopped && q.starts() == starts && pending && n.silent && n.state() == State::stopped && splice (n) == (cur + 1) % 2,
+               "PT-11 PANIC in the fade of a slice event waiting to act: it never acts (every sample 0.0 for 2 s, STOPPED, no PLAY counted); a NEXT event waiting for its fade: "
+               "the splice moves, every sample 0.0 for 1 s, STOPPED");
+    }
+}
+
 int main (int argc, char** argv)
 {
     if (argc > 4 && std::string (argv[1]) == "--rt0110-exp") return rt0110Experiment (argv[2], argv[3], argv[4], argc > 5 ? std::atoi (argv[5]) : (int) kMoves);      // A57: rt01-10's experiments (section 16.10)
@@ -6498,6 +6698,7 @@ int main (int argc, char** argv)
     const bool print = argc > 1 && std::string (argv[1]) == "--print-digests";
     if (argc > 1 && std::string (argv[1]) == "--cost") { cost(); return 0; }
     if (argc > 1 && std::string (argv[1]) == "--drift") { sampleAndHold(); drifts(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
+    if (argc > 1 && std::string (argv[1]) == "--loop-triggers") { loopTriggers(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: LOOP's NEXT and MARK inputs alone
     if (argc > 1 && std::string (argv[1]) == "--slice") { sliceTrigger(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A69: LOOP's slice trigger alone      // A68: TG-02 and DQ-08 to DQ-12 alone
     if (argc > 2 && std::string (argv[1]) == "--rd12")      // A57, RD12's census at one limit (a number, or "none"); "renders", "feedback" or "all"
         return rd12Report (std::string (argv[2]) == "none" ? std::numeric_limits<float>::infinity() : std::stof (argv[2]), argc > 3 ? argv[3] : "all");
@@ -6625,6 +6826,7 @@ int main (int argc, char** argv)
     sampleAndHold();
     drifts();
     sliceTrigger();
+    loopTriggers();
     strikeHeldByPanic();
     adoption();
     portsCarry();

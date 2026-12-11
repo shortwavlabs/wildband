@@ -31,7 +31,7 @@ IDs are what saved patches store: never renamed. Types: audio, CV, trigger. Each
 | `reference.audio_in`, `reference.audio_out` | REFERENCE IN, OUT | in, out, audio | An ordinary resonant filter into a feedback delay, for A/B listening | the factory patches |
 | `voice_wet.engine_in`, `voice_wet.reference_in`, `voice_wet.audio_out` | VOICE WET ENGINE, REF, OUT | in, in, out, audio | The engine, and REFERENCE while its switch is on, × VOICE WET LEVEL | the factory patches |
 
-**The registry today: 83 ports.** 37 outputs (20 audio, 12 CV, 5 trigger) and 46 inputs (18 audio, 26 CV, 2 trigger). Of the 26 CV inputs, 23 move a control and three carry a signal (`sh.signal_in`, `drift_a.in`, `drift_b.in`). KORUPT's, LOOP's, the S&H's, DRIFT's and the routing's ports are in their sections below; the whole registry by module is in [the audit](p2/CONTROL-COVERAGE-AUDIT.md), §2.14. Limits in the source: 64 inputs (the input mask), 127 ports (an `int8_t` index), 64 cables; the proposed inventory needs more ([the audit](p2/CONTROL-COVERAGE-AUDIT.md), §8).
+**The registry today: 85 ports.** 37 outputs (20 audio, 12 CV, 5 trigger) and 48 inputs (18 audio, 26 CV, 4 trigger). Of the 26 CV inputs, 23 move a control and three carry a signal (`sh.signal_in`, `drift_a.in`, `drift_b.in`). KORUPT's, LOOP's, the S&H's, DRIFT's and the routing's ports are in their sections below; the whole registry by module is in [the audit](p2/CONTROL-COVERAGE-AUDIT.md), §2.14. Limits in the source: 64 inputs (the input mask), 127 ports (an `int8_t` index), 64 cables; the proposed inventory needs more ([the audit](p2/CONTROL-COVERAGE-AUDIT.md), §8).
 
 ## What a full-scale source does (`Engine::updateTargets`)
 
@@ -207,7 +207,7 @@ The port of Tapestry's Korupt ([KORUPT.md](p1/KORUPT.md)), one mono channel. For
 
 Open, for P2: whether LOCK, TRACKING and GLITCH need more smoothing for use as CV (they are computed every sample: LOCK through its own filter, TRACKING from an envelope, GLITCH from LOCK and the detector's latest activity) and whether GLITCH also needs a trigger form; destinations for KORUPT's continuous controls (proposed in A71, [the audit](p2/CONTROL-COVERAGE-AUDIT.md) §3); how a polyphonic or stereo version would be offered. Excluded: nothing of it reaches RECEIVE, permissions or the output protections.
 
-## LOOP (2026-12-05; the parameters and actions final from the audition candidate `p1-loop`; its ports built in P2, but MARK's and NEXT's trigger inputs)
+## LOOP (2026-12-05; the parameters and actions final from the audition candidate `p1-loop`; its ports built in P2, MARK's and NEXT's trigger inputs in A72)
 
 The port of Tapestry's DSP ([LOOP.md](p1/LOOP.md)): an independent module with its own stereo input and output. For its audition it sat in a fixed, provisional place, the excitation after the cable and before KORUPT (LD3), with no sockets; P2's routing built its ports. Its captured audio, splices and state are never saved; a restore gives EMPTY.
 
@@ -232,7 +232,8 @@ The port of Tapestry's DSP ([LOOP.md](p1/LOOP.md)): an independent module with i
 | `loop.audio_in` | in, audio, stereo | What CAPTURE records. Normalled to the instrument's excitation, as in the provisional place |
 | `loop.audio_out` | out, audio, stereo | The playback × LEVEL. Never fed back into `loop.audio_in` without an explicit, bounded, delayed route |
 | `loop.play_in` | in, trigger | **The slice trigger** (owner, 2026-12-10): plays or retriggers the current slice from its start, the original Tapestry's Play Gate preserved; never while capturing or overdubbing; the PLAY button stays a toggle. Contract C7.1 to C7.10 and tests LT-01 to LT-09: [the P2 design review](p2/MODULATION-DESIGN-REVIEW.md), §7; [LOOP.md](p1/LOOP.md), §12. **Built in A69** (label PLAY, one cable, the 46th input, appended): an event plays the current splice once from its start to the end of its gene, then LOOP stops (D14 (B)); at least 20 ms apart (D11); from any trigger output (D9 (b)); held by PANIC until the user's PLAY restarts LOOP or CAPTURE completes a new loop (PR-2, A70; PR-3); it counts in no PLAY (PR-4) |
-| `loop.mark_in`, `loop.next_in` | in, trigger | MARK and NEXT, edge-triggered and rate-limited. Not built. **`loop.next_in` is mandatory** (owner, 2026-12-11); its proposed contract: [the audit](p2/CONTROL-COVERAGE-AUDIT.md), §5.1 |
+| `loop.next_in` | in, trigger | **NEXT** (mandatory, the owner, 2026-12-11; OD-9). **Built in A72** (label NEXT, one cable, the 47th input, appended). An event moves to the next splice, wrapping, from its start: at once in the grains and when STOPPED, after N3's fade while the plain loop plays (events in that fade make the one shift). From STOPPED it moves and stays silent, so PANIC does not hold it. EMPTY: nothing. Dropped while CAPTURING or OVERDUBBING (the user's NEXT still ends a layer). In a one-shot of the slice trigger it moves the splice and the one-shot goes on there, one gene from the new splice's start, then STOPPED (the user's NEXT ends a one-shot, LT-09). Read after the user's actions and before the slice trigger: an event into NEXT and one into PLAY in one control interval play the new splice, and so does a slice event while a NEXT or a MARK waits for N3's fade (its fade's end, then the new splice). At least 20 ms apart (D11); from any trigger output (D9 (b)); counts in no PLAY. Tests LT-10 to LT-16 (`RoutingTests.cpp`, `LoopTests.cpp`) |
+| `loop.mark_in` | in, trigger | **MARK** (OD-10). **Built in A72** (label MARK, one cable, the 48th input, appended). An event marks the playhead, as the MARK action does: at once in the grains and when STOPPED, after N3's fade while the plain loop plays (the shortened splice then restarts). Refused while CAPTURING or OVERDUBBING, and when EMPTY; at 16 splices, refused (S2); on a boundary or a frame already marked, nothing. Not held by PANIC (it starts no sound). At least 20 ms apart. Read before NEXT: one output into MARK and NEXT cuts the splice and moves on. **No spacing beyond one frame** (as the reference's `addMarker`): MARK keeps the shortened splice current, so repeated events alone cut ever nearer its start (40 events 25 ms apart: splices down to 6 frames in the plain loop, 1 in the grains). Reported to the owner, not changed |
 
 ## P2's audio routing (registered 2026-12-06, before the code; [p2/ROUTING.md](p2/ROUTING.md))
 
@@ -245,7 +246,7 @@ Brought forward by the owner after LOOP's audition. The new ports, their normals
 - **DRIFT's eight host parameters** (hint 7): `drift_a.speed` to `drift_b.mix` (the DRIFT section above).
 - **One saved choice:** `loop.voice`, LOOP's IN VOICE (on). Like KORUPT's `korupt.voice` and DISSOLVE's place, the older form of a patch since A51: read once into cables, written for older builds (RT-41, RT-11); no control sets it.
 - **LEVEL** acts on the master, after MASTER IN (A45).
-- **Registered here, to be built later in P2:** the trigger ports `loop.play_in` (built in A69), `loop.mark_in`, `loop.next_in` (mandatory, A71) and `space.clear_in`, and the destinations of the requirements table (the CV inputs proposed in A71).
+- **Registered here, to be built later in P2:** the trigger ports `loop.play_in` (built in A69), `loop.mark_in` and `loop.next_in` (built in A72) and `space.clear_in`, and the destinations of the requirements table (the CV inputs proposed in A71).
 
 ## Against the requirements, today
 
@@ -253,10 +254,10 @@ Brought forward by the owner after LOOP's audition. The new ports, their normals
 |---|---|---|
 | A destination for every musically meaningful continuous control | 23 of 49: PITCH, SHAPE, TONE, STRIKE, DRIFT, FEEDBACK; ROOM's nine; DRIFT A's and B's four | 26: KORUPT's five, LOOP's five, the mixer's LEVEL and PAN, TUNE, STATIC, COUPLE, MIX, LEVEL, DISSOLVE A and B WET, VOICE WET LEVEL; DISSOLVE's own controls (it borrows six knobs). A71, §3 |
 | Two DRIFT generators | Both, with their ports, parameters and panel (A68), and MIDI targets (A69) | A reseed (D20), and the standalone saving the seeds |
-| Gate/trigger ports | The trigger type, with HITS's two trigger outputs and the sample-and-hold's ports (A67), DRIFT's two (A68) and LOOP's slice trigger (A69); STRIKE still takes a CV and finds hits in it | LOOP's NEXT (mandatory) and MARK; RADIO's NEXT and PREV; ROOM's CLEAR; DRIFT's reseeds; STRIKE as a trigger; the model and what is to come. A71, §5 |
+| Gate/trigger ports | The trigger type, with HITS's two trigger outputs and the sample-and-hold's ports (A67), DRIFT's two (A68) LOOP's slice trigger (A69), LOOP's NEXT and MARK (A72); STRIKE still takes a CV and finds hits in it | RADIO's NEXT and PREV; ROOM's CLEAR; DRIFT's reseeds; STRIKE as a trigger; the model and what is to come. A71, §5 |
 | Several sources per destination | Four cables per audio or CV input (A66): audio summed; CV the sum of depth × source, clamped to −1 to +1 (D2, D4) | — (trigger inputs take one, D12) |
 | Bipolar depth per connection | Yes | MIDI control of a cable's depth |
 | Fan-out | Yes | — |
 | Normalled configuration | Yes (the default patch) | What replaces each normal when it is broken |
-| Protection | Typed connections, whole plans, clamps, 80 ms between hits; a minimum interval per trigger input, events dropped, never queued (the S&H's 10 ms, C5.4; the slice trigger's 20 ms, D11) | The later trigger inputs' intervals; feedback points |
-| Capacity | 46 of 64 inputs, 83 of 127 ports, 64 cables | The proposed inventory needs 79 to 92 inputs and 116 to 154 ports: the input mask and the port index widen first. A71, §8 |
+| Protection | Typed connections, whole plans, clamps, 80 ms between hits; a minimum interval per trigger input, events dropped, never queued (the S&H's 10 ms, C5.4; LOOP's PLAY, NEXT and MARK, 20 ms, D11) | The later trigger inputs' intervals; feedback points |
+| Capacity | 48 of 64 inputs, 85 of 127 ports, 64 cables | The proposed inventory needs 79 to 92 inputs and 116 to 154 ports: the input mask and the port index widen first. A71, §8 |

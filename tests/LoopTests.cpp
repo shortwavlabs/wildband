@@ -1667,6 +1667,114 @@ static void ltSliceTrigger()
     check (q7->state() == State::playing && energy (o7q, period + fade, 4000) > 1.0f, "LT-09 CAPTURE during a one-shot replaces the loop, which then loops (N2)");
 }
 
+// ---- LT-11 to LT-15, LOOP's part (A72; OD-9, OD-10): NEXT and MARK from their trigger inputs (next (false), mark()), and
+// the slice trigger with them, in one interval or while they wait for N3's fade. Two splices told apart by their level:
+// 0.25 in the first, 0.5 in the second (the plain loop plays a constant exactly; the grains are told by the playhead)
+static bool near (float x, float want) { return std::fabs (x - want) < 1.0e-4f; }
+static void ltNextMarkTriggers()
+{
+    const double fs = 48000.0;
+    const size_t half = 12000, fade = fadeLen (fs), period = periodOf (half, fs);
+    auto two = [&] (float size, bool stopped)      // two splices, the first current; PLAYING it from its start, or STOPPED
+    {
+        auto lp = corrected (fs);
+        lp->setSpeed (speedFor (1.0));
+        lp->setSize (size);
+        captureWith (*lp, 2 * half, [] (size_t i, float& l, float& r) { l = r = i < half ? 0.25f : 0.5f; });
+        lp->play();
+        run (*lp, 2 * fade);      // STOPPED: a marker acts at once
+        lp->markAt (half);
+        if (! stopped) { lp->play(); run (*lp, 2 * fade); }
+        return lp;
+    };
+
+    // LT-11: from STOPPED, a NEXT from the input moves to the next splice and stays silent; on an EMPTY LOOP, nothing
+    auto s = two (0.0f, true);
+    s->next (false);
+    const Out os = run (*s, 10000);
+    auto e = corrected (fs);
+    e->next (false);
+    const Out oe = run (*e, 1000);
+    check (s->splices().count() == 2 && s->splices().current() == 1 && s->state() == State::stopped && silentFrom (os, 0) && e->state() == State::empty && silentFrom (oe, 0),
+           "LT-11 from STOPPED, NEXT from its input: the next splice, still STOPPED, every sample 0.0 (no PANIC hold needed: it starts nothing); EMPTY: nothing");
+
+    // LT-12: CAPTURING and OVERDUBBING drop it; the user's NEXT ends a layer (the control)
+    auto c = two (0.0f, false);
+    c->capture();      // a new loop's capture
+    run (*c, 1000);
+    c->next (false);
+    run (*c, 1000);
+    auto o = two (0.0f, false), u = two (0.0f, false);
+    o->setOverdub (true); u->setOverdub (true);
+    o->capture(); u->capture();      // a layer each
+    run (*o, 1000); run (*u, 1000);
+    o->next (false); u->next();
+    run (*o, 1000); run (*u, 1000);
+    check (c->state() == State::capturing && c->capturedFrames() == 2000 && o->state() == State::overdubbing && o->splices().current() == 0 && u->state() == State::playing,
+           "LT-12 CAPTURING and OVERDUBBING: a NEXT from its input changes nothing (the capture goes on, 2000 frames; the layer goes on, the splice kept); the user's NEXT ends the layer (control)");
+
+    // LT-13 (OD-9): in a one-shot, a NEXT from its input moves to the next splice after N3's fade and the one-shot goes on
+    // there: one gene of the new splice from its start, then STOPPED. The user's NEXT ends the one-shot (LT-09)
+    auto q = two (0.0f, true), qu = two (0.0f, true);
+    q->trigger(); qu->trigger();
+    run (*q, 2000); run (*qu, 2000);
+    q->next (false); qu->next();
+    const Out oq = run (*q, fade + 2 * fade + 100);      // its fade out, the shift, its fade in
+    const bool moved = q->splices().current() == 1 && near (oq.l.back(), 0.5f) && q->state() == State::playing;
+    run (*q, period - 3 * fade - 1200);
+    const bool still = q->state() == State::playing;      // the new splice's gene, not what was left of the old one's
+    run (*q, 3 * fade + 2000);
+    const Out oqu = run (*qu, 3 * fade + period + 2000);
+    check (moved && still && q->state() == State::stopped && qu->state() == State::playing && energy (oqu, oqu.l.size() - 2000, 2000) > 1.0f,
+           "LT-13 in a one-shot, a NEXT from its input: after N3's fade the next splice from its start (0.5), playing its gene (still PLAYING "
+           + std::to_string (period - 1100) + " samples on), then STOPPED; the user's NEXT ends the one-shot, LOOP looping (LT-09)");
+
+    // LT-14 (OD-9): a slice event in the interval of a NEXT, or while a NEXT or MARK waits for N3's fade: at the fade's
+    // silent end the new splice from its start, as a one-shot. The plain loop (where NEXT and MARK wait) and the grains
+    auto p = two (0.0f, false), pu = two (0.0f, false), pm = two (0.0f, false);
+    run (*p, 3000); run (*pu, 3000); run (*pm, 3000);
+    p->next (false); p->trigger();      // one interval
+    pu->next(); run (*pu, fade / 2); pu->trigger();      // the user's NEXT, the event in its fade
+    pm->markAt (6000); pm->trigger();
+    const Out op = run (*p, 2 * fade + 100), opu = run (*pu, 2 * fade + 100);
+    run (*pm, 2 * fade + 100);
+    const bool newSplice = p->splices().current() == 1 && near (op.l.back(), 0.5f) && pu->splices().current() == 1 && near (opu.l.back(), 0.5f)
+                           && pm->splices().count() == 3 && pm->splices().current() == 0 && pm->state() == State::playing;
+    run (*p, period + 2 * fade); run (*pu, period + 2 * fade); run (*pm, periodOf (6000, fs) + 2 * fade);
+    auto g = two (0.5f, false);
+    run (*g, 3000);
+    g->next (false); g->trigger();
+    run (*g, 2 * fade + 200);
+    const bool there = g->splices().current() == 1 && g->playhead() >= (double) half && g->playhead() < (double) (2 * half);
+    run (*g, 30000);
+    check (newSplice && p->state() == State::stopped && pu->state() == State::stopped && pm->state() == State::stopped && there && g->state() == State::stopped,
+           "LT-14 a slice event with a NEXT from its input in one interval, in the fade of the user's NEXT, or with a MARK waiting: at the fade's end the new splice (0.5; MARK's shortened first) "
+           "from its start, one gene, then STOPPED; the grains likewise (the playhead in the new splice)");
+
+    // LT-15 (OD-10): MARK's limits as they stand. 16 splices at most (S2), then refused; a mark on a boundary, or twice at
+    // one frame, adds one; one frame apart is allowed (no minimum beyond a frame); refused while recording and when EMPTY
+    auto m = two (0.0f, true);
+    for (int k = 1; k <= 30; ++k) m->markAt ((size_t) (700 * k + 1));
+    const bool cap = m->splices().count() == Splices::kMax;
+    auto r = two (0.0f, true);
+    r->markAt (half); r->markAt (500); r->markAt (500);
+    const bool once = r->splices().count() == 3;
+    r->markAt (501);
+    const bool frame = r->splices().count() == 4;
+    auto w = two (0.0f, false);
+    w->setOverdub (true); w->capture();
+    w->markAt (6000);
+    auto n = two (0.0f, false);
+    n->capture();
+    run (*n, 2000);
+    n->markAt (1000);
+    auto z = corrected (fs);
+    z->markAt (10);
+    check (cap && once && frame && w->splices().count() == 2 && n->splices().count() == 1 && z->splices().count() == 0,
+           "LT-15 MARK: at most 16 splices (30 marks, 16 kept); on a boundary or twice at one frame, one marker; one frame apart, two (no minimum spacing beyond a frame); "
+           "refused while OVERDUBBING or CAPTURING, and on an EMPTY LOOP");
+}
+
 int main()
 {
     std::printf ("LOOP LQ-03: upstream's tests (vcv-tapestry 48517c8, src/tests/test_tapestry.cpp) re-typed against the port, corrections off\n");
@@ -1724,6 +1832,7 @@ int main()
     testLP ("LP-15 OVERDUB: PANIC and the transport", lp15Transport);
     testLP ("LP-15 OVERDUB: accumulation, S3 and real time", lp15Accumulation);
     testLP ("LT-02 to LT-06, LT-09: the slice trigger (A69)", ltSliceTrigger);
+    testLP ("LT-11 to LT-15: NEXT and MARK from their inputs, and the slice trigger with them (A72)", ltNextMarkTriggers);
     std::printf ("%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;
 }

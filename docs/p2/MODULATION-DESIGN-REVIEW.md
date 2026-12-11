@@ -171,7 +171,7 @@ The decisions the owner is asked for are numbered **D1 to D20** and gathered in 
 | **C7.3 While STOPPED:** it starts the current splice from its start, with N3's fade in | Owner (play); Proposed |
 | **C7.4 After the event,** the splice either **loops** (A: as WILDBAND plays now; a later event retriggers it) or **plays once and stops** (B: the original's behaviour with a short trigger, the gate being low). | **D14** |
 | **C7.5 While EMPTY, CAPTURING or OVERDUBBING:** nothing. A capture and an overdub keep their own course, and their write position is never moved by an event | Proposed (the owner's "Preserve ... overwrite and overdub behavior") |
-| **C7.6 Which slice:** the current one, chosen as now (NEXT, MARK, the editor). The original's Select CV is not ported. `loop.next_in` and `loop.mark_in` stay planned trigger inputs, not part of this requirement | Proposed |
+| **C7.6 Which slice:** the current one, chosen as now (NEXT, MARK, the editor). The original's Select CV is not ported. `loop.next_in` and `loop.mark_in` stay planned trigger inputs, not part of this requirement. **Built in A72** (2026-12-11; OD-9, OD-10): read after the user's actions and before the slice trigger, so a NEXT and a slice event in one interval play the new splice | Proposed; A72 |
 | **C7.7 Its minimum interval** is 20 ms: two N3 fades, out then in (C5.4) | Proposed. **D11** |
 | **C7.8 Its sources:** any trigger output: RADIO's and MIC's HITS and DRIFT's events under D9 (b), the receivers and any later one | Owner |
 | **C7.9 Nothing patched, nothing changes:** with no cable into `loop.play_in`, LOOP plays bit for bit as now: LQ-01's reference, LI-01 and the loop suites unchanged | Owner (preserve); the test Proposed |
@@ -192,6 +192,8 @@ The decisions the owner is asked for are numbered **D1 to D20** and gathered in 
 | LT-09 | The splice editor, MARK, NEXT, CLEAR, OVERDUB and PANIC behave as their existing tests say, with events arriving between them |
 
 **Built in A69** ([A69.txt](evidence/A69.txt) §10 to §13): D14 (B), the splice once to the end of its gene; D11's 20 ms; D15's ID. After review, an event in a one-shot's own closing fade plays the splice again at that fade's end, rather than being dropped. LT-01 to LT-09 written and seen failing before the code, then passing.
+
+**Corrected 2026-12-11 (A72, OD-9):** an event while a NEXT or a MARK waits for N3's fade is no longer dropped. At that fade's end it plays the splice they leave current, as a one-shot. A CLEAR, an edit, a retrigger already waiting, or a stop the player asked for still drop it. As A69 built it, such an event did nothing. Tests LT-14 (`LoopTests.cpp`, `RoutingTests.cpp`) and PT-11, PANIC in that fade.
 
 ### 7.4 PANIC and autonomous triggers (owner, 2026-12-10, A66; registered before any trigger code)
 

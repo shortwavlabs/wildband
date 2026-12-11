@@ -559,10 +559,13 @@ public:
     {
         if (recording_ || reel_.used() == 0)      // CAPTURING, OVERDUBBING (a layer is recording_ too), EMPTY: nothing (C7.5)
             return;
-        if (endingShot_ && pendingStop_ && ! (pendingClear_ || pendingMark_ || pendingNext_ || pendingEdit_ || pendingRetrigger_))
+        const bool moving = pendingMark_ || pendingNext_;      // a MARK or NEXT waiting for N3's fade (A72, OD-9)
+        if (! (pendingClear_ || pendingEdit_ || pendingRetrigger_) && (moving || (endingShot_ && pendingStop_)) && (! pendingStop_ || endingShot_))
         {
             // An event in a one-shot's closing fade is not dropped: at the fade's silent end, the splice again. So events
-            // at the gene's own rate play every gene, none falling into the fade and lost
+            // at the gene's own rate play every gene, none falling into the fade and lost. Nor one while a MARK or NEXT
+            // waits: at the fade's end, after them, the splice they leave current (OD-9: a NEXT and a slice in one
+            // interval play the new splice). A stop the player asked for still drops it
             pendingStop_ = endingShot_ = false;
             pendingRetrigger_ = true;
             return;
@@ -595,10 +598,14 @@ public:
             splices_.addMarker (frame);
     }
 
-    /** NEXT: the following splice, from its start. Under N1 with N3, after the fade. */
-    void next() noexcept
+    /** NEXT: the following splice, from its start. Under N1 with N3, after the fade. `player` false is NEXT IN's (A72,
+        OD-9): dropped while CAPTURING or OVERDUBBING, and a one-shot goes on in the new splice, its gene counted from there */
+    void next (bool player = true) noexcept
     {
-        oneShot_ = false;      // the player's (LT-09)
+        if (! player && recording_)
+            return;
+        if (player)
+            oneShot_ = false;      // the player's (LT-09)
         if (corrections.layer && layering_)
             endCapture();
         if (fadesGestures() && plainMode())
@@ -612,6 +619,7 @@ public:
         if (const Splice* s = splices_.currentSplice())
             setAbsolutePosition ((double) s->start);
         plainPos_ = 0.0;
+        played_ = 0.0;
     }
 
     /** CLEAR, as written (the original's clearReel): a capture stops, the loop empties, the grains stop. N3: after the fade. */
@@ -999,7 +1007,7 @@ private:
     {
         if (layering_)      // a layer started while a gesture waited for its fade
             endCapture();
-        const bool stop = pendingStop_, retrigger = pendingRetrigger_;
+        const bool stop = pendingStop_, retrigger = pendingRetrigger_, shifted = pendingNext_;
         if (applyPending())
             return;
         pendingMark_ = pendingNext_ = pendingStop_ = pendingEdit_ = pendingRetrigger_ = endingShot_ = false;
@@ -1018,6 +1026,8 @@ private:
         const Splice* s = splices_.currentSplice();
         lastAbsolute_ = s != nullptr ? (double) s->start : 0.0;
         plainPos_ = 0.0;
+        if (shifted)      // a one-shot NEXT IN kept plays the new splice's gene (A72)
+            played_ = 0.0;
         fadeDir_ = 1;
     }
 
