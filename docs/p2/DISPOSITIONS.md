@@ -770,4 +770,4 @@ The owner: "Approved: seal p2-routing-7 for the next patching audition." No DSP 
 | "Compare KORUPT, LOOP and DRIFT against their original Tapestry VCV Rack implementations." | §7, classified. Not recorded anywhere until now: the original's CLEAR SPLICES gate |
 | "Using the complete proposed inventory, calculate…" | §8: 79 to 92 inputs (the mask holds 64), 116 to 154 ports (the index holds 127); 64 cables enough for today's patches, not for the inventory |
 | "Update PORTS-AND-PARAMETERS.md to accurately reflect the implementation" | Corrected against the source: 83 ports, the fifty host parameters, KORUPT's and LOOP's ports built, DRIFT's MIDI targets, the patch's settings, the standalone's unsaved DRIFT seeds |
-| "Stop for owner review of the complete inventory." | Stopped. Twenty-four decisions (OD-1 to OD-24) and a sequence are in the audit's §9 and §10 |
+| "Stop for owner review of the complete inventory." | Stopped. Twenty-five decisions (OD-1 to OD-25) and a sequence are in the audit's §9 and §10 |

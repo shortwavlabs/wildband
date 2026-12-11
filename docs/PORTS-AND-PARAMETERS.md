@@ -93,7 +93,7 @@ Depth × COUPLE × source, depth −1 to +1 per cable, smoothed over 20 ms; eval
 
 | Choice | Values, default for a new instrument | Standalone key | Plug-in state 3 |
 |---|---|---|---|
-| DISSOLVE's place | off, instead, before, after, **half and half** | `dissolve` | `dissolvePlace` |
+| DISSOLVE's place: the older form of a patch since A51 (read once into cables, `src/Migrate.h`; written for older builds, RT-41; no control sets it) | off, instead, before, after, **half and half** | `dissolve` | `dissolvePlace` |
 | FEEDBACK in the sympathetic strings | **as upstream**, damped at the output | `feedbackMode` | `feedbackMode` |
 | DRIFT | **a position**, a movement | `driftMode` | `driftMode` |
 | MIDI maps (standalone), RECEIVE's control (plug-ins and, since 2026-12-04, the standalone), stations, patch and depths (standalone) | | various | `receiveCc`, `receiveNote` (both formats; RECEIVE itself is never saved) |
@@ -112,6 +112,18 @@ Fixed, not choices: STRIKE plucks beside the broadcast, response Organic; the mo
 ## Not for modulation
 
 **Never a modulation or trigger destination (owner, 2026-12-11):** RECEIVE, MIC's enable and permission, PANIC. Nor: LEARN, LOCAL's restart (the gesture that brings LOCAL back after PANIC), the patches' CLEAR, NEW and WILDBAND, the station addresses, the audio device, VINTAGE (formerly ORIGINAL), ENGINE / DRY / REFERENCE and the REFERENCE switch (listening comparisons), the output's protections. **Proposed to stay the user's** (A71, OD-14, OD-15): KORUPT on/off, ROOM on/off and its three sections, DISSOLVE A and B, the voicing modes, LOOP's CAPTURE and CLEAR. ROOM's CLEAR is a panel button; `space.clear_in` is registered (D20). KORUPT's two programs are proposed as stepped CV destinations (A71, OD-5).
+
+## The four-channel mixer (built in P2's routing, A45; host parameters with version hint 6)
+
+The 31st to the 42nd host parameters; MIDI targets 42 to 53, saved by ID (RT-11). Their defaults are also their migration defaults. Host names: `MIXER ` and the label (`MIXER LEVEL 1` …). No CV input yet: A71 proposes one for each LEVEL and PAN, and asks about gates for the MUTEs ([the audit](p2/CONTROL-COVERAGE-AUDIT.md), §3, OD-13).
+
+| ID | Range, default | Law | Tests |
+|---|---|---|---|
+| `mixer.level_1` to `mixer.level_4` | 0–1, 0.75 | Gain (x / 0.75)²: 0 dB at 0.75, +5.0 dB at 1, silence at 0 | MX-01, MX-02, MX-04, RT-11 |
+| `mixer.pan_1` to `mixer.pan_4` | 0–1, 0.5 | A balance, stereo and mono | MX-01, MX-02, RT-11 |
+| `mixer.mute_1` to `mixer.mute_4` | off, on (a host boolean), off | Muted; a controller mutes from 64 | MX-01, RT-11 |
+
+Inputs `mixer.in_1` to `mixer.in_4` (audio, up to four cables each); output `mixer.mix_out`, normalled into MASTER IN (A45).
 
 ## DRIFT A and DRIFT B (the owner's, 2026-12-07; built in A68, contract C3 of [MODULATION-DESIGN-REVIEW.md](p2/MODULATION-DESIGN-REVIEW.md), D5, D6, D10; audit [p2/DRIFT-AUDIT.md](p2/DRIFT-AUDIT.md))
 
@@ -184,7 +196,7 @@ The port of Tapestry's Korupt ([KORUPT.md](p1/KORUPT.md)), one mono channel. For
 
 | Port | Direction, type | Meaning |
 |---|---|---|
-| `korupt.audio_in` | in, audio, mono | What KORUPT processes. A stereo source is taken as (L + R) / 2 in the temporary place; P2 decides between that, dual mono and a stereo pair |
+| `korupt.audio_in` | in, audio, mono | What KORUPT processes, taken as (L + R) / 2; its outputs are the same on both channels. Bypassed, MIXED is its input exactly, stereo (`Engine::koruptNode`) |
 | `korupt.mixed_out` | out, audio, mono | The three voices mixed, clipped, filtered and levelled (±1.35 at most) |
 | `korupt.square_out` | out, audio, mono | The input's square (its Schmitt trigger), before the mix |
 | `korupt.oscillator_out` | out, audio, mono | The loop's VCO, before the mix |
@@ -231,7 +243,7 @@ Brought forward by the owner after LOOP's audition. The new ports, their normals
 - **Rules:** a cable replaces its input's normal, and outputs never break one. Up to four audio cables into one input are added; a CV input takes up to four, each with its own depth, their sum clamped to −1 to +1 (A66; one until then). Loops are refused, except into LOOP's input.
 - **The mixer's twelve host parameters** (hint 6): `mixer.level_1` to `_4`, `mixer.pan_1` to `_4`, `mixer.mute_1` to `_4`.
 - **DRIFT's eight host parameters** (hint 7): `drift_a.speed` to `drift_b.mix` (the DRIFT section above).
-- **One saved choice:** `loop.voice`, LOOP in the voice (on).
+- **One saved choice:** `loop.voice`, LOOP's IN VOICE (on). Like KORUPT's `korupt.voice` and DISSOLVE's place, the older form of a patch since A51: read once into cables, written for older builds (RT-41, RT-11); no control sets it.
 - **LEVEL** acts on the master, after MASTER IN (A45).
 - **Registered here, to be built later in P2:** the trigger ports `loop.play_in` (built in A69), `loop.mark_in`, `loop.next_in` (mandatory, A71) and `space.clear_in`, and the destinations of the requirements table (the CV inputs proposed in A71).
 

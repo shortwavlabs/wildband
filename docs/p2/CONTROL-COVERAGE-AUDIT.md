@@ -23,6 +23,7 @@ RP-05 (the resonator) and RT-01 row 10 (routing). This audit ran nothing.
 | Continuous controls a host can automate | 45 of 49 (91.8 %) | unchanged unless OD-20 |
 | Continuous controls with a MIDI target | 45 of 49 (91.8 %) | 48 of 49 with OD-20 (STRIKE has no knob) |
 | Musical discrete controls with a MIDI target | 17 of 32 (53.1 %) | 20 of 32 with OD-12, OD-15, OD-23 |
+| Musical discrete controls a host can automate | 5 of 32 (15.6 %): MODEL and the four MUTEs | unchanged (the others are settings of the patch) |
 | Input sockets | 46 (the limit is 64) | 79 to 92 |
 | Output sockets | 37 | 37 to 62 |
 | All ports | 83 (the limit is 127) | 116 to 154 |
@@ -37,7 +38,7 @@ RP-05 (the resonator) and RT-01 row 10 (routing). This audit ran nothing.
 - **Findings beyond coverage:**
   - The standalone does not save DRIFT's seeds (§2.10).
   - A trigger output cannot reach STRIKE: STRIKE is a CV input, and a cable never crosses types (`src/Patch.h:299`).
-  - DISSOLVE B borrows DISSOLVE A's controls but not STRIKE's drive (`src/Engine.h:843–844`).
+  - DISSOLVE B borrows DISSOLVE A's controls, but not STRIKE's drive, and sets its knee from the staging (`src/Engine.h:843–845`).
   - The original Tapestry's CLEAR SPLICES gate went unrecorded (§7.2).
 
 ## 2. The control matrix
@@ -63,6 +64,7 @@ One row per parameter, control, switch or musical action. Each module's own port
 | MIDI | A target of the MIDI map (CC, or note for actions), saved by name in `midiTargets` |
 | CV | A CV input that moves this control |
 | Trig | A trigger input |
+| Tests | The checks in `tests/` and `tools/` whose descriptions name this control (a name search, 2026-12-11). "group:" marks checks that cover a whole group (its order, its state, MIDI learn on one example). **"none names it" is not established, which is not the same as untested:** a check may exercise a control without naming it |
 
 **Saved** values:
 
@@ -73,30 +75,35 @@ One row per parameter, control, switch or musical action. Each module's own port
 | patch | Saved with the explicit patch (`PatchState`, `src/Migrate.h`) |
 | map | Only its MIDI mapping is saved |
 
-Defaults are the code's (`src/Engine.h`, `src/Plugin.cpp`).
+Defaults and laws are the code's (`src/Engine.h`, `src/Plugin.cpp`, `src/Korupt.h`, `src/Loop.h`).
 
 ### 2.1 RADIO (A)
 
-| Control | ID | Kind | Range, default | SA | PI | Host | MIDI | CV | Trig | Saved | Tests | Recommended | Exclusion |
+| Control | ID | Kind | Range, units, default | SA | PI | Host | MIDI | CV | Trig | Saved | Tests | Recommended | Exclusion |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| TUNE | `tune` | continuous | 0–1; 0.0833, the centre of slot 1 (`dialCentre`; both shells override the array's 0) | Y knob, dial | Y | Y (1) | Y | — | — | P, S | CT, MC-01, PU-07 | D: `radio.tune_cv_in`, detuning within the current slot only (OD-2) | — |
-| STATIC | `static` | continuous | 0–1; 0.5 | Y | Y | Y (1) | Y | — | — | P, S | MC-01 | P: `radio.static_cv_in` | — |
-| PREV | MIDI target `kActionPrev` | action | — | Y | Y | — | Y | — | R `radio.prev_in` | map | MC-01, PU-07 | R (owner, 2026-12-09). Not started, as instructed | — |
-| NEXT | MIDI target `kActionNext` | action | — | Y | Y | — | Y | — | R `radio.next_in` | map | MC-01, PU-07 | R, as PREV | — |
-| Station slots 1–6 | 6 MIDI targets | action | 6 slots | Y dial | Y dial | — (TUNE moves) | Y | — | — | map | MC-01, PU-05, PU-07 | None: NEXT and PREV cover them | — |
-| Station addresses | `station*` (standalone) | text | 6 URLs | Y | — | — | — | — | — | S | — | — | X: network configuration |
-| RECEIVE | — | privileged action | — | Y | Y | — | its own CC and note (`receiveCc`, `receiveNote`) | never | never | its control only | RX, MC-08, MC-09 | — | X: network authorization (owner). The RECEIVE/CC 120 gap stays open |
-| RECEIVE's LEARN | — | UI | — | Y | Y | — | — | — | — | — | RX | — | X: configuration |
+| TUNE | `tune` | continuous | 0–1, a dial over six slots, off-centre detunes; 0.0833, slot 1's centre (`dialCentre`; both shells override the array's 0) | Y knob, dial | Y | Y (1) | Y | — | — | P, S | CT-01, CT-09, PU-07, SRT-04; group: MC-01 | D: `radio.tune_cv_in`, detuning within the current slot only (OD-2) | — |
+| STATIC | `static` | continuous | 0–1, the static's level while a station is awaited, × x, fading after 4 s; 0.5 | Y | Y | Y (1) | Y | — | — | P, S | CT-02, CT-03, CT-14, CT-16 | P: `radio.static_cv_in` | — |
+| PREV | MIDI target `kActionPrev` | action | the previous slot, wrapping | Y | Y | — | Y | — | R `radio.prev_in` | map | MC-01 | R (owner, 2026-12-09). Not started, as instructed | — |
+| NEXT | MIDI target `kActionNext` | action | the next slot, wrapping | Y | Y | — | Y | — | R `radio.next_in` | map | MC-01, PU-07, SRT-07 | R, as PREV | — |
+| Station 1 | a MIDI target (preset 1) | action | TUNE to slot 1's centre | Y dial | Y dial | — (TUNE moves) | Y | — | — | map | MC-01, PU-07, SRT-04 | None: NEXT and PREV cover them | — |
+| Station 2 | a MIDI target (preset 2) | action | TUNE to slot 2's centre | Y dial | Y dial | — (TUNE moves) | Y | — | — | map | MC-01, PU-07, SRT-04 | None: NEXT and PREV cover them | — |
+| Station 3 | a MIDI target (preset 3) | action | TUNE to slot 3's centre | Y dial | Y dial | — (TUNE moves) | Y | — | — | map | MC-01, PU-07, SRT-04 | None: NEXT and PREV cover them | — |
+| Station 4 | a MIDI target (preset 4) | action | TUNE to slot 4's centre | Y dial | Y dial | — (TUNE moves) | Y | — | — | map | MC-01, PU-07, SRT-04, PU-05 | None: NEXT and PREV cover them | — |
+| Station 5 | a MIDI target (preset 5) | action | TUNE to slot 5's centre | Y dial | Y dial | — (TUNE moves) | Y | — | — | map | MC-01, PU-07, SRT-04 | None: NEXT and PREV cover them | — |
+| Station 6 | a MIDI target (preset 6) | action | TUNE to slot 6's centre | Y dial | Y dial | — (TUNE moves) | Y | — | — | map | MC-01, PU-07, SRT-04 | None: NEXT and PREV cover them | — |
+| Station address editor (URL, SET) | `urlEditor`, `setUrl`; keys `station*` | text | one URL per slot, the selected slot's | Y | — | — | — | — | — | S | none names it | — | X: network configuration |
+| RECEIVE | — | privileged action | off at start and after a restore | Y | Y | — | its own CC and note (`receiveCc`, `receiveNote`) | never | never | its control only, never RECEIVE | RX, SRT-01–07, MC-09, RT-30, RX-04b | — | X: network authorization (owner). The RECEIVE/CC 120 gap stays open |
+| RECEIVE's LEARN | — | UI | — | Y | Y | — | — | — | — | — | SRT-07 | — | X: configuration |
 
 Ports:
-- **Outputs:** `radio.audio_out`, `radio.level_out` (CV), `radio.activity_out` (HITS, CV), `radio.hits_trig_out` (HIT>, trigger).
+- **Outputs:** `radio.audio_out`, `radio.level_out` (CV, −50 to −10 dBFS as 0 to 1), `radio.activity_out` (HITS, CV), `radio.hits_trig_out` (HIT>, trigger).
 - **Inputs:** none.
 
 ### 2.2 MIC (EARSHOT)
 
-| Control | ID | Kind | Range, default | SA | PI | Host | MIDI | CV | Trig | Saved | Tests | Recommended | Exclusion |
+| Control | ID | Kind | Range, units, default | SA | PI | Host | MIDI | CV | Trig | Saved | Tests | Recommended | Exclusion |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| MIC enable, and macOS permission | `roomButton` | privileged | off | Y | — (sockets neutral) | — | — | never | never | no | PX | — | X: privacy, the owner's rule |
+| MIC enable, and macOS permission | `roomButton` | privileged | off by default; not saved | Y | — (sockets neutral) | — | — | never | never | no | RT-02, RT-30, PT-06, RM-17 | — | X: privacy, the owner's rule |
 
 MIC has no continuous control. Its sensitivity would be a calibration, which belongs to SENSE (planned).
 
@@ -107,9 +114,9 @@ Ports:
 
 ### 2.3 LOCAL
 
-| Control | ID | Kind | Range, default | SA | PI | Host | MIDI | CV | Trig | Saved | Tests | Recommended | Exclusion |
+| Control | ID | Kind | Range, units, default | SA | PI | Host | MIDI | CV | Trig | Saved | Tests | Recommended | Exclusion |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| LOCAL (restart) | `localButton`, `restartLocal()` | action | — | Y | Y | — | — | never | never | no | PX, PI | — | X: the user's gesture that brings LOCAL back after PANIC |
+| LOCAL (restart) | `localButton`, `restartLocal()` | action | — | Y | Y | — | — | never | never | no | PI-05 | — | X: the user's gesture that brings LOCAL back after PANIC |
 
 LOCAL has **no continuous control**: it is a fixed, deterministic generative source. There is no control to modulate. Adding controls would be new DSP and belongs to another assignment (OD-22).
 
@@ -118,25 +125,25 @@ Ports:
 
 ### 2.4 VOICE: the resonator and its blend
 
-| Control | ID | Kind | Range, default | SA | PI | Host | MIDI | CV | Trig | Saved | Tests | Recommended | Exclusion |
+| Control | ID | Kind | Range, units, default | SA | PI | Host | MIDI | CV | Trig | Saved | Tests | Recommended | Exclusion |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| PITCH | `pitch` | continuous | 0–1; 0.33 (note 36 + 48x) | Y | Y | Y (1) | Y | Y `resonator.pitch_cv_in` | — | P, S | RP, CV-01–05, RT, MC-01 | — | — |
-| SHAPE | `shape` | continuous | 0–1; 0.4 | Y | Y | Y (1) | Y | Y `resonator.shape_cv_in` | — | P, S | as PITCH | — | — |
-| TONE | `tone` | continuous | 0–1; 0.6 | Y | Y | Y (1) | Y | Y `resonator.damp_cv_in` | — | P, S | as PITCH | — | — |
-| STRIKE | none: CV only | continuous | the excitation's drive, 1 at rest, up to 3; plucks on a rise through 0.35 after falling below 0.2, at least 80 ms apart | — | — | — | — | Y `resonator.excite_cv_in` | — | cables | CV-05, DQ-17, SR-02–06 | P: `resonator.strike_in`, a trigger input (OD-11) | — |
-| DRIFT | `drift` | continuous | 0–1; 0.2 | Y | Y | Y (1) | Y | Y `resonator.drift_cv_in` | — | P, S | as PITCH | — | — |
-| FEEDBACK | `feedback` | continuous | 0–1; 0.55 | Y | Y | Y (1) | Y | Y `resonator.feedback_cv_in` | — | P, S | as PITCH | — | — |
-| COUPLE | `couple` | continuous | 0–1; 0.4. Scales every CV cable | Y | Y | Y (1) | Y | — | — | P, S | MC-01, CV-04 | D: `resonator.couple_cv_in`, not scaled by COUPLE (OD-3) | — |
-| MIX (VOICE BLEND) | `mix` | continuous | 0–1; 0.7, dry to wet | Y | Y | Y (1) | Y | — | — | P, S | MC-01 | P: `resonator.mix_cv_in` | — |
-| MODEL | `model` | choice | modal, sympathetic strings, inharmonic string; modal | Y | Y | Y (2) | — | — | — | P, S | PluginCheck (order) | P: a MIDI target. D: a step trigger `resonator.model_in` (OD-12) | — |
-| FEEDBACK mode | `feedbackMode` | choice | as upstream, damped at the output; as upstream | Y | Y | — | — | — | — | P, S | SRT | none | A voicing setting, not a performance control (OD-14) |
-| DRIFT mode | `driftMode` | choice | a position, a movement; a position | Y | Y | — | — | — | — | P, S | SRT | none | as FEEDBACK mode |
-| ENGINE / DRY / REFERENCE | `Controls::mode` | choice | ENGINE | Y | Y | — | — | — | — | no | UI | — | X: a listening comparison |
+| PITCH | `pitch` | continuous | 0–1; 0.33. Rings' note 36 + 48x (MIDI notes 36 to 84); DISSOLVE's time | Y | Y | Y (1) | Y | Y `resonator.pitch_cv_in` | — | P, S | none names it; group: MC-01, RP-10 ("every control at its ends"), AT-03–07 (CV laws) | — | — |
+| SHAPE | `shape` | continuous | 0–1; 0.4. Rings' structure; DISSOLVE from echo to cloud | Y | Y | Y (1) | Y | Y `resonator.shape_cv_in` | — | P, S | UI-11c; group: MC-01, RP-10 ("every control at its ends"), AT-03–07 (CV laws) | — | — |
+| TONE | `tone` | continuous | 0–1; 0.6. Rings' brightness; DISSOLVE's loop damping, 200 Hz × 2^(6.3x) | Y | Y | Y (1) | Y | Y `resonator.damp_cv_in` | — | P, S | RP-19, PU-05; group: MC-01, RP-10 ("every control at its ends"), AT-03–07 (CV laws) | — | — |
+| STRIKE | none: CV only | continuous | the excitation's drive, 1 at rest, up to 3; plucks on a rise through 0.35 after falling below 0.2, at least 80 ms apart. Held by PANIC until the user restarts a source (D21) | — | — | — | — | Y `resonator.excite_cv_in` | — (a trigger output cannot reach it: `src/Patch.h:299`) | cables | CV-05, DQ-17, ST-01–03, SR-02–06, TG-02, PT-06, RX-04b | P: `resonator.strike_in`, a trigger input sharing STRIKE's PANIC hold (OD-11) | — |
+| DRIFT | `drift` | continuous | 0–1; 0.2. Rings' position, or its movement (DRIFT mode); DISSOLVE's spray | Y | Y | Y (1) | Y | Y `resonator.drift_cv_in` | — | P, S | RP-19 ("position moving"); group: MC-01, RP-10 ("every control at its ends"), AT-03–07 (CV laws) | — | — |
+| FEEDBACK | `feedback` | continuous | 0–1; 0.55. Rings' damping (decay); DISSOLVE's regeneration, at most 0.95 | Y | Y | Y (1) | Y | Y `resonator.feedback_cv_in` | — | P, S | RP-21, PI-02; group: MC-01, RP-10 ("every control at its ends"), AT-03–07 (CV laws) | — | — |
+| COUPLE | `couple` | continuous | 0–1; 0.4. Scales the depth of every CV cable | Y | Y | Y (1) | Y | — | — | P, S | AT-06, RQ-13, DQ-11, DQ-17 | D: `resonator.couple_cv_in`, not scaled by COUPLE (OD-3) | — |
+| MIX (VOICE BLEND) | `mix` | continuous | 0–1; 0.7. (1 − x) × dry + x × wet | Y | Y | Y (1) | Y | — | — | P, S | RT-43; group: MC-01 | P: `resonator.mix_cv_in` | — |
+| MODEL | `model` | choice | modal, sympathetic strings, inharmonic string; modal | Y | Y | Y (2) | — | — | — | P, S | RP-08, RP-09, RG-07, RM-14, PluginCheck | P: a MIDI target. D: a step trigger `resonator.model_in` (OD-12) | — |
+| FEEDBACK mode | `feedbackMode` | choice | as upstream, damped at the output; as upstream | Y | Y | — | — | — | — | P, S | none names it (RP-10's "every choice" may cover it) | none | A voicing setting, not a performance control (OD-14) |
+| DRIFT mode | `driftMode` | choice | a position, a movement; a position | Y | Y | — | — | — | — | P, S | none names it (as FEEDBACK mode) | none | as FEEDBACK mode |
+| ENGINE / DRY / REFERENCE | `Controls::mode` | choice | ENGINE | Y | Y | — | — | — | — | no | UI-12f, RT-44 | — | X: a listening comparison |
 
 Ports:
 - **Outputs:** `resonator.audio_out`.
 - **Inputs:**
-  - `resonator.audio_in`, `resonator.wet_in` (audio);
+  - `resonator.audio_in` (DRY), `resonator.wet_in` (WET), audio;
   - `resonator.pitch_cv_in`, `resonator.shape_cv_in`, `resonator.damp_cv_in`, `resonator.excite_cv_in`, `resonator.drift_cv_in`, `resonator.feedback_cv_in` (CV).
 - **RINGS** (`rings.*`, the resonator as a processor):
   - outputs `rings.audio_out`, `rings.odd_out`, `rings.even_out`;
@@ -145,84 +152,92 @@ Ports:
 
 ### 2.5 DISSOLVE A and B, VOICE WET and REFERENCE
 
-| Control | ID | Kind | Range, default | SA | PI | Host | MIDI | CV | Trig | Saved | Tests | Recommended | Exclusion |
+| Control | ID | Kind | Range, units, default | SA | PI | Host | MIDI | CV | Trig | Saved | Tests | Recommended | Exclusion |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| DISSOLVE A | `PatchState::dissolveA` | switch | off, on; per patch | Y | Y | — | — | — | — | patch | PG, RT | none | A processor switch: structure (OD-14) |
-| DISSOLVE A WET | `PatchState::wetA` (`dissolveAWet`) | continuous | 0–1; 1 | Y (VOICE row) | Y | — | — | — | — | patch | PG | P: `dissolve.wet_cv_in`. D: a MIDI target (OD-20) | — |
-| DISSOLVE B | `PatchState::dissolveB` | switch | off, on; per patch | Y | Y | — | — | — | — | patch | PG, RT | none | as DISSOLVE A |
-| DISSOLVE B WET | `PatchState::wetB` (`dissolveBWet`) | continuous | 0–1; 1 | Y | Y | — | — | — | — | patch | PG | P: `dissolve_b.wet_cv_in`; D as A | — |
-| DISSOLVE's own controls | none: borrowed | — | TIME from PITCH, DISSOLVE from SHAPE, SPRAY from DRIFT, REGEN from FEEDBACK, DAMPING from TONE, DRIVE from STRIKE. B reads the same values with its drive fixed at 1 (`src/Engine.h:843–844`) | through the voice's knobs | same | through the voice's | same | through the voice's CV inputs | — | — | RP | D: its own parameters and CV inputs for A and B, or borrowing kept (OD-16) | — |
-| VOICE WET LEVEL | `PatchState::voiceLevel` | continuous | 0–4; 1 | Y | Y | — | — | — | — | patch | PG | P: `voice_wet.level_cv_in` (OD-8); D as WET (OD-20) | — |
-| REFERENCE (heard in VOICE WET) | `PatchState::reference` | switch | on | Y | Y | — | — | — | — | patch | PG | — | X: a listening comparison |
+| DISSOLVE A | `PatchState::dissolveA` | switch | off, on; per patch | Y | Y | — | — | — | — | patch | RT-37, RG-07, DV-01–07 | none | A processor switch: structure (OD-14) |
+| DISSOLVE A WET | `PatchState::wetA` (`dissolveAWet`) | continuous | 0–1, the share of its grains in its output; 1 | Y (VOICE row) | Y | — | — | — | — | patch | UI-12a, UI-12b, UI-12d | P: `dissolve.wet_cv_in`. D: a MIDI target (OD-20) | — |
+| DISSOLVE B | `PatchState::dissolveB` | switch | off, on; per patch | Y | Y | — | — | — | — | patch | RT-36, RT-37 | none | as DISSOLVE A |
+| DISSOLVE B WET | `PatchState::wetB` (`dissolveBWet`) | continuous | 0–1; 1 | Y | Y | — | — | — | — | patch | UI-12a, UI-12b, UI-12d | P: `dissolve_b.wet_cv_in`; D as A | — |
+| DISSOLVE's own controls | none: borrowed | — | TIME from PITCH, DISSOLVE from SHAPE, SPRAY from DRIFT, REGEN from FEEDBACK, DAMPING from TONE, DRIVE from STRIKE. B reads the same values with its drive fixed at 1, and sets its knee from the staging (`src/Engine.h:843–845`) | through the voice's knobs | same | through the voice's | same | through the voice's CV inputs | — | — | RT-37 ("the panel's macro mappings") | D: its own parameters and CV inputs for A and B, or borrowing kept (OD-16) | — |
+| VOICE WET LEVEL | `PatchState::voiceLevel` | continuous | 0–4, × x on VOICE WET's output; 1 | Y | Y | — | — | — | — | patch | UI-12a, UI-12b, UI-12d | P: `voice_wet.level_cv_in` (OD-8); D as WET (OD-20) | — |
+| REFERENCE (heard in VOICE WET) | `PatchState::reference` | switch | on | Y | Y | — | — | — | — | patch | RT-44, UI-12a | — | X: a listening comparison |
 
 Ports:
 - `dissolve.audio_in` / `dissolve.audio_out`.
 - `dissolve_b.audio_in` / `dissolve_b.audio_out`.
 - `reference.audio_in` / `reference.audio_out`.
 - `voice_wet.engine_in`, `voice_wet.reference_in` / `voice_wet.audio_out`.
-- The legacy patch field `dissolvePlace` (`dissolve` in the standalone) is migration state with no control.
+- The older form of a patch (`dissolvePlace`, `dissolve` in the standalone) is read once into cables (A51) and written for older builds (RT-41). No control sets it.
 
 ### 2.6 KORUPT
 
-| Control | ID | Kind | Range, default | SA | PI | Host | MIDI | CV | Trig | Saved | Tests | Recommended | Exclusion |
+| Control | ID | Kind | Range, units, default | SA | PI | Host | MIDI | CV | Trig | Saved | Tests | Recommended | Exclusion |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| LEVEL | `korupt.level` | continuous | 0–1; 0.8. Gain 0.02 + 1.72x | Y | Y | Y (4) | Y | — | — | P, S | KR-06, KR-09, KR-12, KQ | P: `korupt.level_cv_in` (the original had none) | — |
-| SQUARE | `korupt.square` | continuous | 0–1; 0.7. Share 0.035x + 0.965x² | Y | Y | Y (4) | Y | — | — | P, S | as LEVEL | P: `korupt.square_cv_in` (the original's SQUARE_MIX_CV) | — |
-| OSC | `korupt.oscillator` | continuous | 0–1; 0.7, the same law | Y | Y | Y (4) | Y | — | — | P, S | as LEVEL | P: `korupt.oscillator_cv_in` (OSCILLATOR_MIX_CV) | — |
-| SUB | `korupt.subharmonic` | continuous | 0–1; 0.7, the same law | Y | Y | Y (4) | Y | — | — | P, S | as LEVEL | P: `korupt.subharmonic_cv_in` (SUBHARMONIC_MIX_CV) | — |
-| RATE | `korupt.rate` | continuous | 0–1; 0.35. GLIDE 0.45 + 95x² Hz, VIBRATO 0.55 + 18x Hz | Y | Y | Y (4) | Y | — | — | P, S | as LEVEL | P: `korupt.rate_cv_in` (RATE_CV) | — |
-| KORUPT on | `korupt` | switch | off | Y | Y | — (the host is told) | — | — | — | P, S | KR-07, KR-12 | none | A processor switch (OD-14) |
-| VINTAGE | `Controls::koruptOriginal` | switch | off; never saved | Y | Y | — | — | — | — | no | KR-08 | — | X: the audition's comparison |
-| OSC program (×1 to ×8) | `korupt.oscProgram` | choice | 0–7; ×1 | Y | Y | — | — | — | — | P, S | KR-07 | P: a stepped CV, `korupt.osc_program_cv_in` (OSCILLATOR_PROGRAM_CV; OD-5) | — |
-| OSC root (every cycle, 2nd, 4th) | `korupt.oscRoot` | choice | 0–2; every cycle | Y | Y | — | — | — | — | P, S | KR-07 | none: the original has no CV for it | — |
-| SUB program (÷2 to ÷9) | `korupt.subProgram` | choice | 0–7; ÷2 | Y | Y | — | — | — | — | P, S | KR-07 | P: a stepped CV, `korupt.sub_program_cv_in` (SUBHARMONIC_PROGRAM_CV; OD-5) | — |
-| SUB source (input, oscillator) | `korupt.subSource` | choice | 0–1; the input | Y | Y | — | — | — | — | P, S | KR-07 | none: the original has no CV for it | — |
-| Loop mode (glide, vibrato) | `korupt.mode` | choice | 0–1; glide | Y | Y | — | — | — | — | P, S | KR-07 | none: the original has no CV for it | — |
+| LEVEL | `korupt.level` | continuous | 0–1; 0.8. Gain 0.02 + 1.72x (−34 dB to +4.7 dB) | Y | Y | Y (4) | Y | — | — | P, S | none names it; group: KR-06, KR-07 | P: `korupt.level_cv_in` (the original had none) | — |
+| SQUARE | `korupt.square` | continuous | 0–1; 0.7. Share 0.035x + 0.965x² | Y | Y | Y (4) | Y | — | — | P, S | KR-07; group: KR-06, KR-07 | P: `korupt.square_cv_in` (the original's SQUARE_MIX_CV) | — |
+| OSC | `korupt.oscillator` | continuous | 0–1; 0.7, the same law | Y | Y | Y (4) | Y | — | — | P, S | KR-07; group: KR-06, KR-07 | P: `korupt.oscillator_cv_in` (OSCILLATOR_MIX_CV) | — |
+| SUB | `korupt.subharmonic` | continuous | 0–1; 0.7, the same law | Y | Y | Y (4) | Y | — | — | P, S | none names it; group: KR-06, KR-07 | P: `korupt.subharmonic_cv_in` (SUBHARMONIC_MIX_CV) | — |
+| RATE | `korupt.rate` | continuous | 0–1; 0.35. GLIDE 0.45 + 95x² Hz, VIBRATO 0.55 + 18x Hz | Y | Y | Y (4) | Y | — | — | P, S | KR-07, KR-09, KR-12 | P: `korupt.rate_cv_in` (RATE_CV) | — |
+| KORUPT on | `korupt` | switch | off | Y | Y | — (the host is told) | — | — | — | P, S | KR-07, KR-12, KI-01 | none | A processor switch (OD-14) |
+| VINTAGE | `Controls::koruptOriginal` | switch | off; never saved | Y | Y | — | — | — | — | no | KR-08, KR-12 | — | X: the audition's comparison |
+| OSC program | `korupt.oscProgram` | choice | 0–7, ×1 to ×8; ×1 | Y | Y | — | — | — | — | P, S | KR-07 | P: a stepped CV, `korupt.osc_program_cv_in` (OSCILLATOR_PROGRAM_CV; OD-5) | — |
+| OSC root | `korupt.oscRoot` | choice | 0–2, every cycle, every 2nd, every 4th; every cycle | Y | Y | — | — | — | — | P, S | KR-07 | none: the original has no CV for it | — |
+| SUB program | `korupt.subProgram` | choice | 0–7, ÷2 to ÷9; ÷2 | Y | Y | — | — | — | — | P, S | KR-07 | P: a stepped CV, `korupt.sub_program_cv_in` (SUBHARMONIC_PROGRAM_CV; OD-5) | — |
+| SUB source | `korupt.subSource` | choice | 0–1, the input, the oscillator; the input | Y | Y | — | — | — | — | P, S | KR-07 | none: the original has no CV for it | — |
+| Loop mode | `korupt.mode` | choice | 0–1, glide, vibrato; glide | Y | Y | — | — | — | — | P, S | KR-07 | none: the original has no CV for it | — |
 
 Ports:
-- **Input:** `korupt.audio_in`.
+- **Input:** `korupt.audio_in`, taken as (L + R) / 2. Its outputs are the same on both channels. Bypassed, MIXED is its input exactly.
 - **Audio outputs:** `korupt.mixed_out`, `korupt.square_out`, `korupt.oscillator_out`, `korupt.subharmonic_out`.
 - **CV outputs:** `korupt.lock_out`, `korupt.tracking_out`, `korupt.glitch_out`.
-- `korupt.voice` is a legacy patch field (migration), not a control.
+- `korupt.voice` ("IN VOICE") belongs to the older form of a patch, as DISSOLVE's place does.
 
 ### 2.7 LOOP
 
-| Control | ID | Kind | Range, default | SA | PI | Host | MIDI | CV | Trig | Saved | Tests | Recommended | Exclusion |
+| Control | ID | Kind | Range, units, default | SA | PI | Host | MIDI | CV | Trig | Saved | Tests | Recommended | Exclusion |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| LEVEL | `loop.level` | continuous | 0–1; 1 | Y | Y | Y (5) | Y | — | — | P, S | LI-05, LI-08, LP | P: `loop.level_cv_in` | — |
-| SPEED | `loop.speed` | continuous | 0–1; 0.75 (M1: stopped within 0.5 ± 0.01) | Y | Y | Y (5) | Y | — | — | P, S | LP, LQ | P: `loop.speed_cv_in` (OD-7) | — |
-| SIZE | `loop.size` | continuous | 0–1; 0. Below 0.01, the plain loop | Y | Y | Y (5) | Y | — | — | P, S | LP, LQ | P: `loop.size_cv_in` (OD-6) | — |
-| DENSITY | `loop.density` | continuous | 0–1; 0.3 | Y | Y | Y (5) | Y | — | — | P, S | LP | P: `loop.density_cv_in` | — |
-| SCAN | `loop.scan` | continuous | 0–1; 0 | Y | Y | Y (5) | Y | — | — | P, S | LP | P: `loop.scan_cv_in` | — |
+| LEVEL | `loop.level` | continuous | 0–1; 1. × x, 1 the level captured at | Y | Y | Y (5) | Y | — | — | P, S | none names it; group: LI-05, LI-06 | P: `loop.level_cv_in` | — |
+| SPEED | `loop.speed` | continuous | 0–1; 0.75. M1: stopped within 0.5 ± 0.01; reverse below, forward above, each from −24 semitones at the stop through unity (0.25, 0.75; a ±0.1 semitone detent) to +12 at the end | Y | Y | Y (5) | Y | — | — | P, S | LP-08, LQ-11(b), LT-04, LI-08; group: LI-05, LI-06 | P: `loop.speed_cv_in` (OD-7) | — |
+| SIZE | `loop.size` | continuous | 0–1; 0. Below 0.01 the plain loop (N1); above, a grain of 1 ms + (1 − x)⁴ × (the splice − 1 ms) | Y | Y | Y (5) | Y | — | — | P, S | LT-04, LI-08; group: LI-05, LI-06 | P: `loop.size_cv_in` (OD-6) | — |
+| DENSITY | `loop.density` | continuous | 0–1; 0.3. The grains' overlap, voices, panning and random pitch | Y | Y | Y (5) | Y | — | — | P, S | LP-02; group: LI-05, LI-06 | P: `loop.density_cv_in` | — |
+| SCAN | `loop.scan` | continuous | 0–1; 0. Where the grains read: x × (the splice − the grain) | Y | Y | Y (5) | Y | — | — | P, S | LI-08; group: LI-05, LI-06 | P: `loop.scan_cv_in` | — |
 | CAPTURE | `loop.capture` | action | — | Y | Y | — | Y | — | — | map | LI-07, LI-08, PT-09 | none | User only: off OVERDUB it replaces the loop. "CAPTURE's arming is never a modulation destination" (this inventory, 2026-12-05). OD-15 |
-| PLAY (transport) | `loop.play` | action (toggle, N4) | — | Y | Y | — | Y | — | — (the slice trigger is another action) | map | LI-07, LT, PT | none | The owner kept PLAY a toggle and made the gate a slice trigger (D14 (B)); after PANIC only PLAY starts LOOP |
-| Slice trigger | `loop.play_in` | action | at least 20 ms apart; held by PANIC (PR-2, PR-3) | — | — | — | — | — | **Y** | cables | LT-01–09, PT-04, PT-09, PT-10 | — | — |
+| PLAY (transport) | `loop.play` | action (toggle, N4) | — | Y | Y | — | Y | — | — (the slice trigger is another action) | map | LI-07, LI-08, PT-02, PT-04 | none | The owner kept PLAY a toggle and made the gate a slice trigger (D14 (B)); after PANIC only PLAY starts LOOP |
+| Slice trigger | `loop.play_in` | action | at least 20 ms apart; held by PANIC (PR-2, PR-3) | — | — | — | — | — | **Y** | cables | LT-01–09, PT-01–04, PT-09, PT-10 | — | — |
 | MARK | `loop.mark` | action | — | Y | Y | — | Y | — | R `loop.mark_in` | map | LI-07, LI-08 | P: build with NEXT (OD-10) | — |
 | NEXT | `loop.next` | action | — | Y | Y | — | Y | — | R `loop.next_in`, **mandatory** | map | LI-07, LI-08 | **Mandatory** (owner, 2026-12-11); contract §5.1 | — |
-| CLEAR | `loop.clear` | action | — | Y | Y | — | Y | — | — | map | LI-07, LI-08 | none | User only: it empties the loop, with no undo (OD-15) |
-| OVERDUB | `loop.overdub` (`loopOverdub` in S) | switch | off | Y | Y | — | R (LD16) | — | — | P, S | LQ | P: a MIDI target (LD16, registered). D: a gate (OD-15) | — |
+| CLEAR | `loop.clear` | action | — | Y | Y | — | Y | — | — | map | LI-07, LI-08, PT-09 | none | User only: it empties the loop, with no undo (OD-15) |
+| OVERDUB | `loop.overdub` (`loopOverdub` in S) | switch | off | Y | Y | — | R (LD16) | — | — | P, S | LI-11, LI-12, LP-15, LQ-01, LT-05 | P: a MIDI target (LD16, registered). D: a gate (OD-15) | — |
 | Marker edits | the LOOP editor | UI | — | Y | Y | — | — | — | — | no | LE | — | X: editing, not performance |
 
 Ports:
-- **Audio:** `loop.audio_in`, `loop.audio_out`.
+- **Audio:** `loop.audio_in`, `loop.audio_out` (stereo).
 - **Trigger input:** `loop.play_in`.
-- `loop.voice` is a legacy patch field.
+- `loop.voice` ("IN VOICE") belongs to the older form of a patch.
 - LOOP's audio, splices and state are never saved: a restore gives EMPTY (LI-06).
 
 ### 2.8 ROOM: FILTER, DELAY, REVERB
 
-| Control | ID | Kind | Range, default | SA | PI | Host | MIDI | CV | Trig | Saved | Tests | Recommended | Exclusion |
+| Control | ID | Kind | Range, units, default | SA | PI | Host | MIDI | CV | Trig | Saved | Tests | Recommended | Exclusion |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| CUTOFF, RES | `space.cutoff`, `space.resonance` | continuous | 0–1; 1.0, 0.2 | Y | Y | Y (3) | Y | Y (`space.*_cv_in`) | — | P, S | RQ, RM-14, RM-15, CV-04 | — | — |
-| TIME, REPEATS, AGE, DELAY | `space.time`, `space.repeats`, `space.age`, `space.delay` | continuous | 0–1; 0.686, 0.35, 0.4, 0.3 | Y | Y | Y (3) | Y | Y | — | P, S | as above | — | — |
-| SIZE, DECAY, REVERB | `space.size`, `space.decay`, `space.reverb` | continuous | 0–1; 0.45, 0.45, 0.25 | Y | Y | Y (3) | Y | Y | — | P, S | as above | — | — |
-| ROOM on | `space` | switch | off | Y | Y | — | — | — | — | P, S | RM-16 | none | A processor switch (OD-14) |
-| FILTER, DELAY, REVERB switches | `PatchState::spaceOn[3]` | switch | per patch | Y | Y | — | — | — | — | patch | UI-12 | none | as ROOM on |
-| CLEAR | the panel's `clear` | action | — | Y | Y | — | — | — | R `space.clear_in` (D20: a later round) | no | RQ | P: a MIDI target (OD-23); R the trigger | — |
+| CUTOFF | `space.cutoff` | continuous | 0–1; 1.0. FILTER's low-pass, 20 Hz × 1000^x (20 Hz to 20 kHz) | Y | Y | Y (3) | Y | Y `space.cutoff_cv_in` | — | P, S | RQ-04, CV-04; group: RM-14, RM-16, RQ-13 ("a cable into each space.* input moves its control") | — | — |
+| RES | `space.resonance` | continuous | 0–1; 0.2. its Q, 0.5 × 24^x (0.5 to 12); above Q 1.9 the output × 1.9 / Q | Y | Y | Y (3) | Y | Y `space.resonance_cv_in` | — | P, S | RQ-04; group: RM-14, RM-16, RQ-13 ("a cable into each space.* input moves its control") | — | — |
+| TIME | `space.time` | continuous | 0–1; 0.686. the delay, 5 ms × 490^x (5 ms to 2.45 s) | Y | Y | Y (3) | Y | Y `space.time_cv_in` | — | P, S | none names it; group: RM-14, RM-16, RQ-13 ("a cable into each space.* input moves its control") | — | — |
+| REPEATS | `space.repeats` | continuous | 0–1; 0.35. the delay's feedback; 1 holds | Y | Y | Y (3) | Y | Y `space.repeats_cv_in` | — | P, S | RQ-07; group: RM-14, RM-16, RQ-13 ("a cable into each space.* input moves its control") | — | — |
+| AGE | `space.age` | continuous | 0–1; 0.4. clean to worn: the delay's absorption and loop filter, the reverb's tone | Y | Y | Y (3) | Y | Y `space.age_cv_in` | — | P, S | RM-15; group: RM-14, RM-16, RQ-13 ("a cable into each space.* input moves its control") | — | — |
+| DELAY | `space.delay` | continuous | 0–1; 0.3. the delay's equal-power crossfade | Y | Y | Y (3) | Y | Y `space.delay_cv_in` | — | P, S | RQ-10; group: RM-14, RM-16, RQ-13 ("a cable into each space.* input moves its control") | — | — |
+| SIZE | `space.size` | continuous | 0–1; 0.45. the reverb's size, 0.34 to 1.35 of Wyrd's lengths | Y | Y | Y (3) | Y | Y `space.size_cv_in` | — | P, S | none names it; group: RM-14, RM-16, RQ-13 ("a cable into each space.* input moves its control") | — | — |
+| DECAY | `space.decay` | continuous | 0–1; 0.45. the reverb's decay, 1 to 30 s for 80 dB; 1 holds | Y | Y | Y (3) | Y | Y `space.decay_cv_in` | — | P, S | RQ-06, RQ-07; group: RM-14, RM-16, RQ-13 ("a cable into each space.* input moves its control") | — | — |
+| REVERB | `space.reverb` | continuous | 0–1; 0.25. the reverb's equal-power crossfade | Y | Y | Y (3) | Y | Y `space.reverb_cv_in` | — | P, S | RQ-03, RQ-10, RM-15; group: RM-14, RM-16, RQ-13 ("a cable into each space.* input moves its control") | — | — |
+| ROOM on | `space` | switch | off | Y | Y | — | — | — | — | P, S | RM-16, UI-12e | none | A processor switch (OD-14) |
+| FILTER switch | `PatchState::spaceOn[0]` | switch | per patch | Y | Y | — | — | — | — | patch | UI-12a, UI-12e | none | as ROOM on |
+| DELAY switch | `PatchState::spaceOn[1]` | switch | per patch | Y | Y | — | — | — | — | patch | UI-12a, UI-12e | none | as ROOM on |
+| REVERB switch | `PatchState::spaceOn[2]` | switch | per patch | Y | Y | — | — | — | — | patch | UI-12a, UI-12e | none | as ROOM on |
+| CLEAR | the panel's `clear` | action | empties the delay and the reverb at once | Y | Y | — | — | — | R `space.clear_in` (D20: a later round) | no | RQ-09, RQ-10 | P: a MIDI target (OD-23); R the trigger | — |
 
 Ports:
 - **Audio inputs and outputs:** `space.filter_in` / `space.filter_out`, `space.delay_in` / `space.delay_out`, `space.reverb_in` / `space.reverb_out`.
-- **CV inputs:** the nine above.
+- **CV inputs:** the nine above (heard while ROOM is on).
 
 ### 2.9 Sample-and-hold
 
@@ -231,35 +246,47 @@ The S&H has no knob, parameter or saved choice.
 Ports:
 - **Inputs:** `sh.signal_in` (CV), `sh.trigger_in` (**trigger**, at least 10 ms apart; PANIC does not hold it, PR-6).
 - **Outputs:** `sh.hold_out` (CV, bipolar), `sh.trig_out` (trigger).
-- Tests: TG-01, TG-02 (A67).
+- Tests: TG-01, TG-02, PT-05, PT-06.
 
 Coverage is complete for what it is.
 
 ### 2.10 DRIFT A and DRIFT B
 
-| Control | ID | Kind | Range, default | SA | PI | Host | MIDI | CV | Trig | Saved | Tests | Recommended | Exclusion |
+| Control | ID | Kind | Range, units, default | SA | PI | Host | MIDI | CV | Trig | Saved | Tests | Recommended | Exclusion |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| SPEED | `drift_X.speed` | continuous | 0–1; 0.38 | Y | Y | Y (7) | Y (A69) | Y `drift_X.speed_in` | — | P, S | DQ-01–19 | — | — |
-| RANGE | `drift_X.range` | continuous | 0–1; 0.72 | Y | Y | Y (7) | Y | Y `drift_X.range_in` | — | P, S | as SPEED | — | — |
-| OFFSET | `drift_X.offset` | continuous | 0–1; 0.5 | Y | Y | Y (7) | Y | Y `drift_X.offset_in` | — | P, S | as SPEED | — | — |
-| MIX | `drift_X.mix` | continuous | −1 to +1; 0 | Y | Y | Y (7) | Y | Y `drift_X.mix_in` | — | P, S | as SPEED | — | — |
-| Seed | `drift_X.seed` | value | 0 ≤ s < 1; A 0.374151, B 0.731937 | — | — | — | — | — | R `drift_X.reseed_in` (D20) | **P only** | DQ-06, DQ-12 | P: reseed triggers, and the standalone saving the seeds first | — |
-
-`X` is `a` or `b`.
+| A SPEED | `drift_a.speed` | continuous | 0–1; 0.38. 0.01 × exp (6.397 × smoothstep (x)) Hz, 0.01 to 6 Hz; smoothed 18 ms | Y | Y | Y (7) | Y (A69) | Y `drift_a.speed_in` | — | P, S | DQ-01, DQ-04; group: DQ-13, DQ-18, DQ-19 | — | — |
+| A RANGE | `drift_a.range` | continuous | 0–1; 0.72. smoothstep (x) scales the signal; 12 ms | Y | Y | Y (7) | Y (A69) | Y `drift_a.range_in` | — | P, S | DQ-01, DQ-03, DQ-14; group: DQ-13, DQ-18, DQ-19 | — | — |
+| A OFFSET | `drift_a.offset` | continuous | 0–1; 0.5. 2 × (x − 0.5) added after RANGE; 12 ms | Y | Y | Y (7) | Y (A69) | Y `drift_a.offset_in` | — | P, S | DQ-03, DQ-14, DQ-15; group: DQ-13, DQ-18, DQ-19 | — | — |
+| A MIX | `drift_a.mix` | continuous | −1 to +1; 0. the magnitude of x crossfades to IN, its sign the polarity; 10 ms | Y | Y | Y (7) | Y (A69) | Y `drift_a.mix_in` | — | P, S | DQ-03, DQ-11, DQ-15, DQ-18; group: DQ-13, DQ-18, DQ-19 | — | — |
+| B SPEED | `drift_b.speed` | continuous | 0–1; 0.38. 0.01 × exp (6.397 × smoothstep (x)) Hz, 0.01 to 6 Hz; smoothed 18 ms | Y | Y | Y (7) | Y (A69) | Y `drift_b.speed_in` | — | P, S | DQ-01, DQ-04, DQ-18; group: DQ-13, DQ-18, DQ-19 | — | — |
+| B RANGE | `drift_b.range` | continuous | 0–1; 0.72. smoothstep (x) scales the signal; 12 ms | Y | Y | Y (7) | Y (A69) | Y `drift_b.range_in` | — | P, S | DQ-01, DQ-03, DQ-14; group: DQ-13, DQ-18, DQ-19 | — | — |
+| B OFFSET | `drift_b.offset` | continuous | 0–1; 0.5. 2 × (x − 0.5) added after RANGE; 12 ms | Y | Y | Y (7) | Y (A69) | Y `drift_b.offset_in` | — | P, S | DQ-03, DQ-14, DQ-15; group: DQ-13, DQ-18, DQ-19 | — | — |
+| B MIX | `drift_b.mix` | continuous | −1 to +1; 0. the magnitude of x crossfades to IN, its sign the polarity; 10 ms | Y | Y | Y (7) | Y (A69) | Y `drift_b.mix_in` | — | P, S | DQ-03, DQ-11, DQ-15; group: DQ-13, DQ-18, DQ-19 | — | — |
+| A seed | `drift_a.seed` | value | 0 ≤ s < 1; 0.374151 | — | — | — | — | — | R `drift_a.reseed_in` (D20) | **P only** | DQ-06, DQ-12, DQ-13 | P: a reseed trigger, after the standalone saves the seeds (OD-21) | — |
+| B seed | `drift_b.seed` | value | 0 ≤ s < 1; 0.731937 | — | — | — | — | — | R `drift_b.reseed_in` (D20) | **P only** | DQ-06, DQ-12, DQ-13 | P: a reseed trigger, after the standalone saves the seeds (OD-21) | — |
 
 Ports:
-- **Inputs:** `drift_X.in` (CV, the signal MIX blends in).
+- **Inputs:** `drift_a.in`, `drift_b.in` (CV: the signal MIX blends in).
 - **Outputs:** `drift.a_out`, `drift.b_out` (±2), `drift.c_out` (±1), `drift.a_trig_out`, `drift.b_trig_out` (trigger).
 
 **Finding:** the standalone does not save the seeds. Its settings keys hold DRIFT's `param` and `cc` entries but no seed. This is harmless while nothing changes a seed. Once a reseed exists, it would be a bug: a reseeded standalone would come back from its first seeds.
 
 ### 2.11 Four-channel mixer
 
-| Control | ID | Kind | Range, default | SA | PI | Host | MIDI | CV | Trig | Saved | Tests | Recommended | Exclusion |
+| Control | ID | Kind | Range, units, default | SA | PI | Host | MIDI | CV | Trig | Saved | Tests | Recommended | Exclusion |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| LEVEL 1–4 | `mixer.level_N` | continuous | 0–1; 0.75. Gain (x / 0.75)² | Y | Y | Y (6) | Y | — | — | P, S | MX-01–04 | P: `mixer.level_N_cv_in` | — |
-| PAN 1–4 | `mixer.pan_N` | continuous | 0–1; 0.5, a balance | Y | Y | Y (6) | Y | — | — | P, S | MX-01–03 | P: `mixer.pan_N_cv_in` | — |
-| MUTE 1–4 | `mixer.mute_N` | switch | off | Y | Y | Y (6, boolean) | Y (on from CC 64) | — | — | P, S | MX-01 | D: gate inputs `mixer.mute_N_in` (OD-13) | — |
+| LEVEL 1 | `mixer.level_1` | continuous | 0–1; 0.75. Gain (x / 0.75)²: 0 dB at 0.75, +5.0 dB at 1, silence at 0 | Y | Y | Y (6) | Y | — | — | P, S | MX-01, MX-02, MX-04, RT-11, RT-22a | P: `mixer.level_1_cv_in` | — |
+| LEVEL 2 | `mixer.level_2` | continuous | 0–1; 0.75. Gain (x / 0.75)²: 0 dB at 0.75, +5.0 dB at 1, silence at 0 | Y | Y | Y (6) | Y | — | — | P, S | MX-01, MX-02, MX-04, RT-11, RT-22a | P: `mixer.level_2_cv_in` | — |
+| LEVEL 3 | `mixer.level_3` | continuous | 0–1; 0.75. Gain (x / 0.75)²: 0 dB at 0.75, +5.0 dB at 1, silence at 0 | Y | Y | Y (6) | Y | — | — | P, S | MX-01, MX-02, MX-04, RT-11, RT-22a | P: `mixer.level_3_cv_in` | — |
+| LEVEL 4 | `mixer.level_4` | continuous | 0–1; 0.75. Gain (x / 0.75)²: 0 dB at 0.75, +5.0 dB at 1, silence at 0 | Y | Y | Y (6) | Y | — | — | P, S | MX-01, MX-02, MX-04, RT-11, RT-22a | P: `mixer.level_4_cv_in` | — |
+| PAN 1 | `mixer.pan_1` | continuous | 0–1; 0.5. A balance | Y | Y | Y (6) | Y | — | — | P, S | MX-01, MX-02, RT-11, RT-22a | P: `mixer.pan_1_cv_in` | — |
+| PAN 2 | `mixer.pan_2` | continuous | 0–1; 0.5. A balance | Y | Y | Y (6) | Y | — | — | P, S | MX-01, MX-02, RT-11, RT-22a | P: `mixer.pan_2_cv_in` | — |
+| PAN 3 | `mixer.pan_3` | continuous | 0–1; 0.5. A balance | Y | Y | Y (6) | Y | — | — | P, S | MX-01, MX-02, RT-11, RT-22a | P: `mixer.pan_3_cv_in` | — |
+| PAN 4 | `mixer.pan_4` | continuous | 0–1; 0.5. A balance | Y | Y | Y (6) | Y | — | — | P, S | MX-01, MX-02, RT-11, RT-22a | P: `mixer.pan_4_cv_in` | — |
+| MUTE 1 | `mixer.mute_1` | switch | off | Y | Y | Y (6, boolean) | Y (on from CC 64) | — | — | P, S | MX-01, RT-11, RT-22a | D: a gate input `mixer.mute_1_in` (OD-13) | — |
+| MUTE 2 | `mixer.mute_2` | switch | off | Y | Y | Y (6, boolean) | Y (on from CC 64) | — | — | P, S | MX-01, RT-11, RT-22a | D: a gate input `mixer.mute_2_in` (OD-13) | — |
+| MUTE 3 | `mixer.mute_3` | switch | off | Y | Y | Y (6, boolean) | Y (on from CC 64) | — | — | P, S | MX-01, RT-11, RT-22a | D: a gate input `mixer.mute_3_in` (OD-13) | — |
+| MUTE 4 | `mixer.mute_4` | switch | off | Y | Y | Y (6, boolean) | Y (on from CC 64) | — | — | P, S | MX-01, RT-11, RT-22a | D: a gate input `mixer.mute_4_in` (OD-13) | — |
 | Meters | — | display | — | Y | Y | — | — | — | — | — | MX-04 | — | — |
 
 Ports:
@@ -268,21 +295,23 @@ Ports:
 
 ### 2.12 Master and output
 
-| Control | ID | Kind | Range, default | SA | PI | Host | MIDI | CV | Trig | Saved | Tests | Recommended | Exclusion |
+| Control | ID | Kind | Range, units, default | SA | PI | Host | MIDI | CV | Trig | Saved | Tests | Recommended | Exclusion |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| LEVEL | `level` | continuous | 0–1; 0.5 | Y | Y | Y (1) | Y | — | — | P, S | MC-01, RT-38 | D: `master.level_cv_in`, attenuating only (OD-4) | — |
-| MASTER IN | `master.audio_in` | audio input | normalled to `mixer.mix_out` (A45) | Y | Y | — | — | — | — | patch | RT | — | — |
-| Ceiling, guard, safety clip | fixed | protection | — | — | — | — | — | never | never | — | PX, PI | — | X: output protection |
+| LEVEL | `level` | continuous | 0–1; 0.5. Gain 2x²: −6.0 dB at 0.5, +6.0 dB at 1 | Y | Y | Y (1) | Y | — | — | P, S | none names it; group: MC-01 | D: `master.level_cv_in`, attenuating only (OD-4) | — |
+| MASTER IN | `master.audio_in` | audio input | normalled to `mixer.mix_out` (A45) | Y | Y | — | — | — | — | patch | RT-41, UI-11d | — | — |
+| Ceiling, guard, output clip | fixed | protection | — | — | — | — | — | never | never | — | RP-21, RT-08, RT-24b, RT-24d, RT-24i | — | X: output protection |
 
 ### 2.13 Global controls
 
 | Control | Kind | SA | PI | Host | MIDI | CV, Trig | Saved | Tests | Exclusion |
 |---|---|---|---|---|---|---|---|---|---|
-| PANIC | safety action | Y | Y | — | CC 120, never restored as a mapping (MC-08) | never | — | PX, PI, PT | X: safety |
-| LEARN | UI mode | Y | Y | — | — | never | the map | MC, PU-05 | X: configuration |
-| Patches: CLEAR, NEW, WILDBAND | destructive structure | Y | Y | — | — | never | — | PG, DQ-12 | X: destructive, user only |
-| A cable's DEPTH | per cable, −1 to +1 | Y (`depth`) | Y | — | — (a registered gap: "MIDI control of a cable's depth") | — | patch (`cableDepths`, `patch`) | CV-02, CV-03, DepthCheck | D: a MIDI target for the selected cable (later) |
-| The audio device | configuration | Y | — | — | — | never | S (`audio`) | — | X: configuration |
+| PANIC | safety action | Y | Y | — | CC 120, never restored as a mapping (MC-08) | never | — | MC-08, PI-01–05, PT-01–10, RT-40, CT-10, DV-04, MX-04 | X: safety |
+| LEARN | UI mode | Y | Y | — | — | never | the map | SRT-07, PU-05, RM-15, KR-09, LI-08, DQ-18, RT-11 | X: configuration |
+| Patch CLEAR | destructive structure | Y | Y | — | — | never | — | UI-11e | X: destructive, user only |
+| Patch NEW | destructive structure | Y | Y | — | — | never | — | UI-11e, DQ-12 | X: destructive, user only |
+| Patch WILDBAND | destructive structure | Y | Y | — | — | never | — | UI-11e, UI-12b, DQ-12 | X: destructive, user only |
+| A cable's DEPTH | per cable, −1 to +1 | Y (`depth`) | Y | — | — (a registered gap: "MIDI control of a cable's depth") | — | patch (`cableDepths`, `patch`) | CV-02, CV-03, AT-09, UI-11c, DepthCheck | D: a MIDI target for the selected cable, later (OD-25) |
+| The audio device | configuration | Y | — | — | — | never | S (`audio`) | TR-01, TR-02, RM-17 | X: configuration |
 
 ### 2.14 The registry, by module
 
@@ -384,7 +413,7 @@ value = clamp (knob + COUPLE × s, min, max)              // in the control's ow
 | Master LEVEL | `master.level_cv_in` | **attenuating only:** knob × clamp (1 + COUPLE × s, 0, 1) | 0 to the knob | the master's | The knob stays the user's loudness ceiling, before the fixed protections (OD-4). L0 instead would let a cable raise it to 1 |
 
 Every new destination needs the following:
-- the same PANIC behaviour as today's CV inputs (none: a CV starts no sound by itself);
+- a PANIC rule of its own. Today only STRIKE's CV can start sound (it plucks), and PANIC holds STRIKE until the user restarts a source (D21, A67; PT-06). The other CV destinations shape sound a source already carries. For each new destination, the check is that nothing it does after PANIC makes sound that a held source does not carry;
 - no allocation (as KR-10);
 - a check that a full-scale cable reaches the clamp and never passes it (as DQ-16).
 
@@ -401,6 +430,7 @@ Every new destination needs the following:
   - The four without are STRIKE (CV only, by design) and the three settings of the patch.
   - Settings of the patch are saved with the patch, not automated. Making them host parameters would go through GC-1 to GC-4 (hint 8). This is not proposed: OD-20 proposes MIDI targets instead.
 - **MIDI, continuous:** 45 of 49, the same 45.
+- **Host automation, discrete:** 5 of the 32 musical discrete controls (MODEL and the four MUTEs, 15.6 %). The others are settings of the patch or actions, which are not automated by design.
 - **MIDI, discrete:** 17 targets of 32 musical discrete controls.
   - **The 17:** PREV, NEXT, the 6 stations, LOOP's 5 actions, the 4 MUTEs.
   - **The other 15:**
@@ -423,7 +453,7 @@ Every new destination needs the following:
 | RADIO NEXT, PREV | R `radio.next_in`, `radio.prev_in` | autonomous within the loaded list; a network fetch, rate-limited; never RECEIVE | registered by the owner; **not started**, as instructed |
 | ROOM CLEAR | R `space.clear_in` | autonomous; empties ROOM's tails, no user data | registered (D20, a later round) |
 | DRIFT A, B reseed | R `drift_X.reseed_in` | autonomous; changes a trajectory | registered (D20); the standalone must save seeds first |
-| STRIKE (as a trigger) | — (a trigger output cannot reach `resonator.excite_cv_in`) | autonomous; starts sound, so it needs a PANIC rule | P `resonator.strike_in` (OD-11) |
+| STRIKE (as a trigger) | — (a trigger output cannot reach `resonator.excite_cv_in`) | autonomous; starts sound, so it shares STRIKE's PANIC hold (D21) | P `resonator.strike_in` (OD-11) |
 | MODEL step | — | D: a structural voicing change | OD-12 |
 | MUTE 1–4 | — | D: gates (level, not toggles) | OD-13 |
 | OVERDUB | — | D: a setting; starts nothing | OD-15 (MIDI target recommended; gate optional) |
@@ -558,14 +588,14 @@ Nothing is ported in this audit.
 | The original | WILDBAND | Class | Basis |
 |---|---|---|---|
 | OFFSET, SPEED, RANGE, MIX | `drift_X.*` (twice) | implemented | DQ-01–07 |
-| SIGNAL input | `drift_X.in` | implemented | DQ-10 |
+| SIGNAL input (up to ±1.4, ±7 V) | `drift_X.in`, its cables' sum clamped to ±1 | implemented, with a recorded difference: past ±1, B's IN flattens where the original's follows to ±1.4 | DRIFT-AUDIT.md item 5; DQ-10, DQ-15 |
 | CV output (±10 V) | `drift.a_out`, `drift.b_out` (±2, A69) | implemented | DQ-15, DQ-16 |
 | No CV inputs for the controls | SPEED, RANGE, OFFSET, MIX CV inputs | beyond the original | C3 |
 | No trigger outputs | A>, B>; output C | beyond the original | D5, D10 |
 | Lights; the random, mixed and activity results | none | **omitted** | DRIFT-AUDIT.md: "The owner's A, B and C supersede them (C3.4)" |
 | No reseed | `drift_X.reseed_in` | beyond the original; deferred | D20 |
 
-DRIFT is the only one of the three with complete parity.
+DRIFT is the closest of the three to its original: everything is carried but the lights and results, which A, B and C supersede, with one recorded difference at IN's clamp.
 
 ## 8. Capacity and architecture
 
@@ -575,7 +605,7 @@ DRIFT is the only one of the three with complete parity.
 |---|---|---|---|
 | Inputs ≤ 64 | `using Mask = uint64_t; static_assert (kNumInputs <= 64)` (`src/Patch.h`) | 46 | One bit per input in plans, hearing sets and `Legacy::normalsOff` |
 | Ports ≤ 127 | `static_assert (kNumPorts <= 127)`; `Connection { int8_t from, to }`, `int8_t source[kNumInputs][kMaxFanIn]` | 83 | A port's index in a cable and a plan |
-| Cables ≤ 64 | `Graph::kMaxConnections` | the WILDBAND patch uses 22 | One explicit patch |
+| Cables ≤ 64 | `Graph::kMaxConnections` | the WILDBAND patch uses 22 (ROUTING.md) | One explicit patch |
 | Cables per input | `kMaxFanIn` = 4 (audio, CV); 1 (trigger) | — | Per input |
 | Steps, nodes ≤ 64 | `static_assert (kNumSteps <= 64 && kNumNodes <= 64)` | 15 steps, 20 nodes | The plan |
 | MIDI targets ≤ 127 | `static_assert (kNumTargets <= 127)` (`src/Instrument.h`) | 62 | `ccMap`, `noteMap` |
@@ -596,7 +626,7 @@ The tiers are cumulative.
 **What must change before the inventory is built:**
 1. **The input mask.**
    - Tier 1 passes 64 inputs at the 19th new input.
-   - `Mask` must widen to 128 bits: two words, or `std::bitset<128>`, kept allocation-free.
+   - The input sets must widen to 128 bits: two words, or `std::bitset<128>`, kept allocation-free. `Mask` also holds the plan's step and node sets (15 steps, 20 nodes, both within 64), so a separate 128-bit input-set type is enough; the step and node sets can stay as they are.
    - Its users: 16 lines in `src/Patch.h`, 8 in `src/Migrate.h` and 3 in `src/Engine.h`. One of them, `src/Migrate.h:160`, shifts the mask as an integer (`>> … & 7`) and must be rewritten.
    - **No saved format changes:** `normalsOff` is saved as `off|<port ID>` (`src/Migrate.h:53`), and cables by their ports' IDs.
 2. **The port index.**
@@ -604,8 +634,8 @@ The tiers are cumulative.
    - The plan grows from 4 to 8 bytes per input, about 0.7 KB at 92 inputs.
    - Again no saved format changes.
 3. **The cable limit.**
-   - 64 is enough for the patches played so far: WILDBAND's uses 22.
-   - It is not enough for a patch that uses the instrument: 49 continuous destinations, the audio routing and the triggers come to about 90 cables.
+   - 64 is enough for the patches played so far: WILDBAND's uses 22 (as ROUTING.md and the depth check count it; not recounted here).
+   - It is not enough for a patch that uses the whole inventory: one cable into each of the 49 continuous destinations, one into each of the 10 autonomous trigger inputs, and an audio routing the size of WILDBAND's (22 cables, some of them already CV) come to at most 49 + 10 + 22 = 81.
    - Recommended: 128, with PU-08's "largest valid configuration" check moved to the new limit (OD-19).
 4. **Unchanged:** steps and nodes (20 nodes of 64, about 23 with RADIO B, GLUE and WORLD); MIDI targets (62, about 70 projected, of 127).
 
@@ -679,7 +709,7 @@ The order follows the owner's focus: LOOP NEXT first, then KORUPT and LOOP. Capa
 | OD-8 | VOICE WET LEVEL (0–4): CV in its units (as DRIFT's MIX); or scaled to the span | In its units |
 | OD-9 | `loop.next_in`: (a) in a one-shot, moves the splice and the one-shot still ends; (b) dropped while capturing or overdubbing; (c) 20 ms; (d) not held by PANIC | (a) to (d) as stated |
 | OD-10 | `loop.mark_in` built with NEXT, under the same rules | Yes |
-| OD-11 | STRIKE as a trigger input, `resonator.strike_in`: a fixed-strength pluck, held by PANIC as the slice trigger is | Yes |
+| OD-11 | STRIKE as a trigger input, `resonator.strike_in`: a fixed-strength pluck, under STRIKE's existing PANIC hold (D21: released when the user restarts a source) | Yes |
 | OD-12 | MODEL: a MIDI target; a step trigger only if model changes prove click-free | The MIDI target now; the trigger after a measurement |
 | OD-13 | MUTE 1–4 as gate inputs (level, not toggle) | Owner's call; no recommendation |
 | OD-14 | Processor switches and voicing modes stay the user's: no triggers | Yes |
@@ -693,6 +723,7 @@ The order follows the owner's focus: LOOP NEXT first, then KORUPT and LOOP. Capa
 | OD-22 | LOCAL stays without controls | Yes, for now |
 | OD-23 | ROOM CLEAR as a MIDI target | Yes |
 | OD-24 | The sequence of §9 | Yes |
+| OD-25 | A cable's DEPTH as a MIDI target (the selected cable): later, with the patch field's next round | Later |
 
 **Not decided here, and still open:**
 - LI-01, RT-13, A47 and the RECEIVE/CC 120 gap.
