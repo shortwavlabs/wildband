@@ -1719,9 +1719,11 @@ void rollbackHosted (juce::AudioPluginFormatManager& fm, const juce::String& for
     odd.graph.connect (kRadioLevelOut, kResDampIn, 0.123456789f);
     odd.dissolveA = 1; odd.reference = 0; odd.wetA = 0.37f; odd.voiceLevel = 1.39f; odd.spaceOn = { 1, 0, 1 };
     struct Case { juce::String name; HeldPatch h; int korupt; };
+    PatchState most = newPatch();
+    most.graph = fullGraph (true);      // RT-45f (A72): 128 cables, more than a build before A72 takes
     const std::vector<Case> cases { { "Clear", { {}, PatchState {}, true }, 0 }, { "New", { {}, newPatch(), true }, 0 }, { "New, KORUPT on", { {}, newPatch(), true }, 1 },
                                     { "one off every grid", { {}, odd, true }, 0 }, { "\"WILDBAND\"", { Legacy { legacyDefault(), 0, Controls::kPlayedDissolve } }, 0 },
-                                    { "DP-8", { loadDemoPatch (fixtureDir.toStdString(), 8).legacy }, 0 } };
+                                    { "DP-8", { loadDemoPatch (fixtureDir.toStdString(), 8).legacy }, 0 }, { "128 cables", { {}, most, true }, 0 } };
     juce::MemoryBlock n0, o0;
     n->getStateInformation (n0);
     o->getStateInformation (o0);
@@ -1773,7 +1775,19 @@ void rollbackHosted (juce::AudioPluginFormatManager& fm, const juce::String& for
         };
         bool finite = true;
         const float peak = play (*o, finite);
-        if (k.h.isExplicit)
+        if (k.h.isExplicit && k.h.state.graph.size() > 64)      // RT-45f: what a build of 64 cables keeps of 128
+        {
+            PatchState kept;
+            uint64_t beside = 0;
+            const bool read = readExplicit (ox->getStringAttribute ("explicitPatch").toStdString(), kept, beside);
+            Graph first;
+            for (int i = 0; i < 64; ++i) first.connect (most.graph[i].from, most.graph[i].to, most.graph[i].depth);
+            const int knows = kept.graph.size();
+            check (read && kept.graph == first && finite && peak <= Engine::kCeiling,
+                   "RT-45f " + format + " " + k.name + " in the older build: it keeps the first 64 made, in order, and re-saves them (" + juce::String (knows)
+                   + " kept); 3 s at 48 kHz, every sample finite, peak " + juce::String (peak, 4) + " under the ceiling");
+        }
+        else if (k.h.isExplicit)
             check (finite && peak == 0.0f, rt + " " + k.name + " (explicit) in the older build: never its default instrument; 3 s at 48 kHz, the test input in the radio's place: exact zeros (peak "
                                                + juce::String (peak, 6) + "; it read patch=\"" + ox->getStringAttribute ("patch") + "\")");
         else

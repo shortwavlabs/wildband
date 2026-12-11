@@ -26,8 +26,10 @@
 #include <limits>
 #include <memory>
 #include <random>
+#include <set>
 #include <string>
 #include <thread>
+#include <type_traits>
 #include <vector>
 
 #include <pthread.h>
@@ -903,8 +905,10 @@ static void cost()
 {
     std::printf ("RT-13 pilot: the full voice at 96 kHz / 32 (KORUPT on, ROOM on, LOOP playing at its knobs at 1, DISSOLVE half and half), best of 3\n");
     const double fs = 96000.0, period = 32.0 / fs * 1.0e6;
-    for (int model = 0; model < 3; ++model)
+    for (int model = 0; model < 4; ++model)      // A72 (RT-45h): a fourth row, model 0 with a 128-cable patch, the graph's limit
     {
+        const bool most = model == 3;
+        if (most) std::printf ("RT-45h the same, model 0, \"WILDBAND\" with every free CV input slot cabled from the CV outputs (depth 0.37), up to the graph's limit\n");
         double bestMean = 1.0e30, bestWorst = 1.0e30;
         for (int run = 0; run < 3; ++run)
         {
@@ -917,9 +921,14 @@ static void cost()
             e.prepare (fs);
             Controls c;
             for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
-            c.model = model; c.strum = Controls::kPlayedStrum; c.stereo = Controls::kPlayedStereo;
+            c.model = most ? 0 : model; c.strum = Controls::kPlayedStrum; c.stereo = Controls::kPlayedStereo;
             c.strikeResponse = Controls::kPlayedStrikeResponse; c.korupt = 1;
-            apply (legacyInstrument (Controls::kPlayedDissolve, 1), c);      // "WILDBAND", ROOM on (A51)
+            PatchState played = legacyInstrument (Controls::kPlayedDissolve, 1);      // "WILDBAND", ROOM on (A51)
+            for (int in = kFirstInput; most && in < kNumPorts; ++in)
+                for (int out = 0; ports[in].type == PortType::CV && out < kFirstInput && played.graph.size() < Graph::kMaxConnections; ++out)
+                    if (ports[out].type == PortType::CV) played.graph.connect (out, in, 0.37f);
+            if (most && run == 0) std::printf ("  (%d cables)\n", played.graph.size());
+            apply (played, c);
             double total = 0.0, worst = 0.0;
             int blocks = 0;
             for (size_t s = 0; s + 32 <= n; s += 32)
@@ -935,7 +944,7 @@ static void cost()
             bestMean = std::min (bestMean, total / blocks);
             bestWorst = std::min (bestWorst, worst);
         }
-        std::printf ("  model %d: mean %.2f us per block (%.1f %% of the %.0f us period), worst %.1f us (%.1f %%)\n", model, bestMean, 100.0 * bestMean / period, period, bestWorst, 100.0 * bestWorst / period);
+        std::printf ("  %s %d: mean %.2f us per block (%.1f %% of the %.0f us period), worst %.1f us (%.1f %%)\n", most ? "every CV slot cabled, model" : "model", most ? 0 : model, bestMean, 100.0 * bestMean / period, period, bestWorst, 100.0 * bestWorst / period);
     }
 }
 
@@ -3480,13 +3489,13 @@ static void orderIndependence()
 static void wideMasks()
 {
     std::printf ("RT-26 the routing fields at 64 bits (A48)\n");
-    check (std::numeric_limits<Mask>::digits == 64, "a mask holds 64 bits");
+    check (std::numeric_limits<Mask>::digits >= 64, "a mask holds at least 64 bits (128 since A72: RT-45)");
     check (maskBit (0) == 1u && maskBit (31) == 0x80000000ull && maskBit (32) == 0x100000000ull && maskBit (63) == 0x8000000000000000ull,
            "bits 0, 31, 32 and 63, each where it belongs");
     check (inMask (maskBit (32), 32) && ! inMask (maskBit (32), 0) && ! inMask (maskBit (31), 32) && inMask (maskBit (63), 63)
            && ! inMask (maskBit (63), 31) && inMask (maskBit (31) | maskBit (32), 31) && inMask (maskBit (31) | maskBit (32), 32),
            "membership at bits 31, 32 and 63, none aliased");
-    check (kNumInputs <= 64 && kNumSteps <= 64 && kNumNodes <= 64 && kNumPorts <= 127, "inputs, steps and nodes fit a mask; ports an int8_t");
+    check (kNumInputs <= 128 && kNumSteps <= 64 && kNumNodes <= 64 && kNumPorts <= 32767, "inputs, steps and nodes fit a mask; ports a 16-bit index (A72; an int8_t before)");
 }
 
 // CV-01 to CV-05 (the owner's D1 to D4, A66; docs/p2/MODULATION-DESIGN-REVIEW.md, sections 1 and 2): each CV output
@@ -3760,7 +3769,7 @@ static void drifts()
             registry = registry && findPort (w.id) == w.port && p.type == w.type && (p.direction == PortDirection::Output) == w.out && p.bipolar == w.bipolar
                        && p.maxConnections == (w.out ? PortSpec::kUnlimited : kMaxFanIn);
         }
-        check (registry && kNumInputs <= 64 && kNumPorts <= 127, "DQ-08 DRIFT's 15 ports: A, B and C (CV, bipolar), A's and B's events (trigger), each generator's IN, SPEED, RANGE, OFFSET and MIX "
+        check (registry && kNumInputs <= 128 && kNumPorts <= 32767, "DQ-08 DRIFT's 15 ports: A, B and C (CV, bipolar), A's and B's events (trigger), each generator's IN, SPEED, RANGE, OFFSET and MIX "
                "(CV, four cables each); " + std::to_string (kNumInputs) + " inputs of 64, " + std::to_string (kNumPorts) + " ports of 127");
         Graph g;
         const ConnectError e[] = { g.connect (kDriftAOut, kDriftASpeedIn), g.connect (kDriftAOut, kDriftBSpeedIn), g.connect (kDriftBOut, kDriftASpeedIn, -0.5f),
@@ -6493,6 +6502,136 @@ static void koruptLevels()
     std::printf ("MIXED is %.1f to %.1f dB above the loudest single voice output. Its largest peak here: %.1f dBFS (a cable's limit, RD12, is %.1f dBFS)\n", least, most, db (top), db (12.0));
 }
 
+// RT-45 (A72; OD-19 and the owner's architecture requirements): the routing's capacity, a set of 128 inputs, 16-bit port
+// indices and 128 cables, with no change of behaviour. No input of the registry is at index 64 or more yet, nor a port
+// past 127, so the bits and indices past them are checked synthetically here; the registry's own inputs are iterated, so
+// these checks extend themselves as inputs are appended. Behaviour preserved: RT-01's renders and the demo patches
+static void capacity()
+{
+    std::printf ("RT-45 the routing's capacity: 128 inputs, 16-bit port indices, 128 cables (A72, OD-19)\n");
+    // (a) a set of inputs across the bit and word boundaries
+    static const int kAt[] = { 0, 1, 31, 32, 63, 64, 65, 95, 96, 126, 127 };
+    bool bits = std::numeric_limits<Mask>::digits >= 128 && kNumInputs <= std::numeric_limits<Mask>::digits;
+    for (const int i : kAt)
+        for (const int j : kAt) bits = bits && inMask (maskBit (i), j) == (i == j);
+    const Mask pair = maskBit (63) | maskBit (64);
+    bits = bits && inMask (pair, 63) && inMask (pair, 64) && ! inMask (pair, 62) && ! inMask (pair, 65) && (pair >> 63) == 3;
+    check (bits, "RT-45a a set of inputs holds 128: bits 0 to 127 each alone, none aliased across 31/32, 63/64 and 95/96");
+    bool each = true;
+    Mask all = 0;
+    int normals = 0;
+    for (int in = kFirstInput; in < kNumPorts; ++in)
+        if (hadNormal (in))
+        {
+            ++normals;
+            each = each && legacyNormalsOff (saveLegacy ({}, maskBit (in - kFirstInput))) == maskBit (in - kFirstInput);
+            all |= maskBit (in - kFirstInput);
+        }
+    check (each && normals > 0 && legacyNormalsOff (saveLegacy ({}, all)) == all,
+           "RT-45a every input of the registry with a normal (" + std::to_string (normals) + "): its off| saved and read back alone, and all together");
+
+    // (b) port indices past 127, in a cable and in a plan (synthetic: the registry has fewer ports)
+    using Index = std::remove_cvref_t<decltype (Connection {}.from)>;
+    using Source = std::remove_cvref_t<decltype (RoutingPlan {}.source[0][0])>;
+    Connection big;
+    big.from = (Index) 200; big.to = (Index) 300;
+    RoutingPlan wide;
+    wide.source[0][0] = (Source) 200;
+    wide.source[kNumInputs - 1][kMaxFanIn - 1] = (Source) 1000;
+    check (std::numeric_limits<Index>::max() >= 32767 && std::numeric_limits<Source>::max() >= 32767 && kNumPorts <= std::numeric_limits<Index>::max()
+           && big.from == 200 && big.to == 300 && wide.source[0][0] == 200 && wide.source[kNumInputs - 1][kMaxFanIn - 1] == 1000,
+           "RT-45b a port index past 127 kept whole in a cable and in a plan (200, 300, 1000; synthetic, the registry has " + std::to_string (kNumPorts) + ")");
+
+    // (c) the most cables a patch takes: 128, the 129th refused as Full; its plan valid
+    const Graph f = fullGraph (false);
+    Graph over = f;
+    ConnectError past = ConnectError::None;
+    for (int in = kFirstInput; in < kNumPorts && past == ConnectError::None; ++in)
+        for (int out = 0; out < kFirstInput; ++out)
+            if (Graph one; one.check (out, in) == ConnectError::None && f.check (out, in) != ConnectError::FanIn && f.check (out, in) != ConnectError::Duplicate
+                && f.check (out, in) != ConnectError::Cycle) { past = over.connect (out, in); break; }
+    const RoutingPlan pf = RoutingPlan::fromGraph (f);
+    check (Graph::kMaxConnections == 128 && f.size() == 128 && past == ConnectError::Full && over.size() == 128 && pf.valid(),
+           "RT-45c the most cables a patch takes, 128 (" + std::to_string (f.size()) + " made), each valid; another refused as Full; the plan valid");
+
+    // (d) independent depths and fan-in: every cable of the full patch in its input's plan, with its own depth, in order
+    bool found = true;
+    int fanned = 0;
+    for (int i = 0; i < f.size(); ++i)
+    {
+        const Connection& c = f[i];
+        bool here = false;
+        for (int k = 0; k < kMaxFanIn; ++k)
+            here = here || (pf.source[c.to - kFirstInput][k] == c.from && pf.depth[c.to - kFirstInput][k] == (ports[c.to].type == PortType::CV ? c.depth : 1.0f));
+        found = found && here;
+    }
+    for (int in = kFirstInput; in < kNumPorts; ++in) fanned += f.cablesInto (in) == ports[in].maxConnections;
+    std::set<float> depths;
+    for (int i = 0; i < f.size(); ++i) if (ports[f[i].to].type == PortType::CV) depths.insert (f[i].depth);
+    check (found && fanned > 0 && depths.size() > 16, "RT-45d at 128 cables each in its input's plan with its own depth (" + std::to_string (depths.size())
+                                                      + " depths on CV inputs, " + std::to_string (fanned) + " inputs at their fan-in)");
+
+    // (e) the state at 128 cables: saved, loaded, the same; the older form likewise; sizes
+    const std::string text = savePatch (f, true);
+    const Graph back = loadPatch (text);
+    const Graph grid = fullGraph (true);
+    check (back.size() == 128 && loadPatch (savePatch (grid, true)) == grid && loadPatch (saveLegacy (grid, 0, true)) == grid,
+           "RT-45e 128 cables saved and loaded, the same cables in the same order (" + std::to_string (text.size()) + " characters); the older form's text likewise");
+    std::printf ("  (sizes: a cable %zu bytes, a patch %zu, a plan %zu, an engine %zu)\n", sizeof (Connection), sizeof (Graph), sizeof (RoutingPlan), sizeof (Engine));
+    check (sizeof (Connection) == 8 && sizeof (Graph) <= 8 * 128 + 8 && sizeof (RoutingPlan) <= (size_t) (kNumInputs * kMaxFanIn * 6 + kMaxFanIn + kNumSteps + 8),
+           "RT-45e a cable stays 8 bytes; a patch and a plan no larger than their contents");
+
+    // (f) rollback (depths on the older form's 4-decimal grid): the saved text lists the cables in the order they were made, so a build of 64 cables, which keeps the
+    // first it can make and refuses past its capacity (PU-08), keeps the first 64 made. Modelled here; the sealed older
+    // build itself: the plug-in check
+    Graph first;
+    for (int i = 0; i < 64; ++i) first.connect (grid[i].from, grid[i].to, grid[i].depth);
+    const std::string gridText = savePatch (grid, true);
+    std::string head;
+    for (size_t at = 0, n = 0; at < gridText.size() && n < 64; ++n) { const size_t end = std::min (gridText.find (';', at), gridText.size()); head += (n ? ";" : "") + gridText.substr (at, end - at); at = end + 1; }
+    check (loadPatch (head) == first, "RT-45f the saved text's first 64 entries are the first 64 cables made, in order (what a 64-cable build keeps)");
+
+    // (g) publication at 128 cables allocates nothing: a patch published on one thread, read, played and planned on
+    // another (Instrument's path: read, playedOf, fromGraph), the engine playing it, 2 s at 48 kHz, finite and bounded
+    Mailbox<HeldPatch> box;
+    HeldPatch full;
+    full.isExplicit = true;
+    full.state.graph = f;
+    HeldPatch plain;
+    plain.isExplicit = true;
+    plain.state.graph = loadDemoPatch (fixtures(), 8).state.graph;
+    box.publish (plain);
+    auto e = std::make_unique<Engine>();
+    e->prepare (48000.0);
+    Controls c;
+    for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+    std::atomic<bool> stop { false };
+    int during = -1, published = 0;
+    float peak = 0.0f;
+    bool finite = true;
+    std::thread writer ([&] { while (! stop.load()) { box.publish ((published++ % 2) == 0 ? full : plain); std::this_thread::sleep_for (std::chrono::microseconds (300)); } });
+    std::thread reader ([&] {
+        Buf in (64), l (64), r (64);
+        TestSource a;
+        a.prepare (48000.0 * 0.73);
+        watched = pthread_self(); allocs = 0; malloc_logger = countAllocs;
+        for (int b = 0; b < 1500; ++b)
+        {
+            const HeldPatch& now = box.read();
+            c.plan = RoutingPlan::fromGraph (playedOf (now).graph);
+            for (auto& x : in) x = a.next();
+            e->process (in.data(), in.data(), in.data(), l.data(), r.data(), 64, c);
+            for (const float y : l) { finite = finite && std::isfinite (y); peak = std::max (peak, std::abs (y)); }
+        }
+        malloc_logger = nullptr; during = allocs.load(); });
+    reader.join();
+    stop = true;
+    writer.join();
+    check (during == 0 && published > 10 && finite && peak <= Engine::kCeiling,
+           "RT-45g a 128-cable patch published and read " + std::to_string (published) + " times while the engine plays it: no allocation on the reading thread, finite, the peak "
+           + std::to_string (peak) + " under the ceiling");
+}
+
 // LT-10 to LT-12, LT-14 to LT-16, PT-11 and PT-12 (A72; OD-9, OD-10, the owner's 2026-12-11): LOOP's NEXT and MARK trigger inputs in the engine.
 // Each takes a rising edge, 20 ms apart (D11); dropped while CAPTURING or OVERDUBBING; not held by PANIC (they start no
 // sound); read after the user's actions and before the slice trigger, so a NEXT and a slice event in one interval play the
@@ -6698,6 +6837,7 @@ int main (int argc, char** argv)
     const bool print = argc > 1 && std::string (argv[1]) == "--print-digests";
     if (argc > 1 && std::string (argv[1]) == "--cost") { cost(); return 0; }
     if (argc > 1 && std::string (argv[1]) == "--drift") { sampleAndHold(); drifts(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
+    if (argc > 1 && std::string (argv[1]) == "--capacity") { capacity(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: RT-45 alone
     if (argc > 1 && std::string (argv[1]) == "--loop-triggers") { loopTriggers(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: LOOP's NEXT and MARK inputs alone
     if (argc > 1 && std::string (argv[1]) == "--slice") { sliceTrigger(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A69: LOOP's slice trigger alone      // A68: TG-02 and DQ-08 to DQ-12 alone
     if (argc > 2 && std::string (argv[1]) == "--rd12")      // A57, RD12's census at one limit (a number, or "none"); "renders", "feedback" or "all"
@@ -6827,6 +6967,7 @@ int main (int argc, char** argv)
     drifts();
     sliceTrigger();
     loopTriggers();
+    capacity();
     strikeHeldByPanic();
     adoption();
     portsCarry();

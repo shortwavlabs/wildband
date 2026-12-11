@@ -260,4 +260,4 @@ Brought forward by the owner after LOOP's audition. The new ports, their normals
 | Fan-out | Yes | — |
 | Normalled configuration | Yes (the default patch) | What replaces each normal when it is broken |
 | Protection | Typed connections, whole plans, clamps, 80 ms between hits; a minimum interval per trigger input, events dropped, never queued (the S&H's 10 ms, C5.4; LOOP's PLAY, NEXT and MARK, 20 ms, D11) | The later trigger inputs' intervals; feedback points |
-| Capacity | 48 of 64 inputs, 85 of 127 ports, 64 cables | The proposed inventory needs 79 to 92 inputs and 116 to 154 ports: the input mask and the port index widen first. A71, §8 |
+| Capacity | **Widened in A72 (OD-19), behaviour unchanged:** a set of inputs holds 128 (48 used), a port index is 16 bits (85 ports), a patch takes 128 cables. Saved forms unchanged (by name); an older build keeps a patch's first 64 cables made (RT-45f, in the sealed p2-modulation-1). [Evidence](p2/evidence/A72-capacity.txt) | The planned inventory (79 inputs, 118 ports at A71's count) fits. To be reassessed against RADIO B, WORLD, ATMOSPHERE, GLUE and the rest before feature freeze (the owner, A72) |

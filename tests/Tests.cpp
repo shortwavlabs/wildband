@@ -57,7 +57,7 @@ RoutingPlan garbagePlan (std::mt19937& rng)
     static const float nasty[] = { std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity(), -std::numeric_limits<float>::infinity(), 1.0e30f, -1.0e30f, -1.0f, 1.0f, 0.0f };
     for (int i = 0; i < kNumInputs; ++i)
     {
-        if (sources) for (auto& s : p.source[i]) s = (int8_t) (rng() & 0xff);
+        if (sources) for (auto& s : p.source[i]) s = (PortIndex) (rng() & 0xffff);      // the whole 16-bit index (A72)
         for (auto& d : p.depth[i]) d = rng() % 3 == 0 ? nasty[rng() % 8] : (float) (rng() % 4001) / 1000.0f - 2.0f;      // each cable's (A66)
     }
     return p;

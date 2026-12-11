@@ -952,7 +952,7 @@ private:
     void read (int input, float& l, float& r) const noexcept
     {
         const int i = input - kFirstInput;
-        const int8_t* from = live.source[i];
+        const PortIndex* from = live.source[i];
         if (from[0] < 0) l = r = 0.0f;
         else
         {
@@ -1183,7 +1183,7 @@ private:
     /** What a CV input's cables bring this interval: the sum of depth x source, clamped to -1 .. +1 (D2, D4); 0 unplugged */
     float cvSum (int in) const noexcept
     {
-        const int8_t* const from = live.source[in - kFirstInput];
+        const PortIndex* const from = live.source[in - kFirstInput];
         float sum = 0.0f;
         for (int k = 0; k < kMaxFanIn && from[k] >= kFirstCvOut && from[k] < kFirstTrigOut; ++k) sum += validDepth (live.depthOf (in, k)) * cvNow[from[k] - kFirstCvOut];
         return std::clamp (sum, -1.0f, 1.0f);
@@ -1239,7 +1239,7 @@ private:
             auto knob = [&] (int i) { const int p = 4 * g + i - 1; return std::clamp (c.dp[(size_t) p] + pt[kCouple] * mod[(size_t) (base + i - kFirstInput)], driftParamMin (p), 1.0f); };
             drift::Controls k;
             k.speed = knob (1); k.range = knob (2); k.offset = knob (3); k.mix = knob (4);
-            const int8_t s = live.source[base - kFirstInput][0];
+            const int s = live.source[base - kFirstInput][0];
             driftGen[g].process (k, heard[0], s >= kFirstCvOut && s < kFirstTrigOut, driftRate);
             driftEvent[g] = driftGen[g].event;
         }
@@ -1260,7 +1260,7 @@ private:
         const float* const cv = cvNow;
         for (int in = kResPitchIn; in < kCvInputsEnd; ++in)
         {
-            const int8_t* const from = live.source[in - kFirstInput];
+            const PortIndex* const from = live.source[in - kFirstInput];
             auto cabled = [] (int s) { return s >= kFirstCvOut && s < kFirstTrigOut; };
             const bool plugged = cabled (from[0]), several = plugged && cabled (from[1]);
             auto& m = mod[(size_t) (in - kFirstInput)];

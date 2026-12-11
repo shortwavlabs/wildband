@@ -257,12 +257,16 @@ inline int findPort (const char* id) noexcept
     return -1;
 }
 
-/** A set of inputs, steps or nodes, one bit each (RT-26, A48). Every shift is 64-bit: no member past bit 31 is lost */
-using Mask = uint64_t;
+/** A set of inputs, steps or nodes, one bit each (RT-26, A48): 128 bits since A72 (OD-19, RT-45), so a set of inputs
+    holds 128. One type for every set, so none is left at 64 bits by mistake. ponytail: `unsigned __int128` is Clang's and
+    GCC's on every macOS target, not MSVC's; a two-word struct replaces it if Windows becomes a target */
+using Mask = unsigned __int128;
 constexpr Mask maskBit (int i) noexcept { return Mask { 1 } << i; }
 constexpr bool inMask (Mask m, int i) noexcept { return ((m >> i) & 1u) != 0; }
-static_assert (kNumInputs <= 64);
-static_assert (kNumPorts <= 127);      // a port is an int8_t in a cable and a plan
+static_assert (kNumInputs <= 128);
+/** A port's index in a cable and in a plan: 16 bits since A72 (OD-19, RT-45; 8 before) */
+using PortIndex = int16_t;
+static_assert (kNumPorts <= 32767);
 
 // TALORA's ConnectError names; Reserved is absent (there are no reserved ports). WILDBAND's own, appended so the shared
 // values keep their numbers: NoDepth, a depth given for a cable that cannot have one; Cycle, a cable that would close a
@@ -278,7 +282,7 @@ inline const char* describe (ConnectError e) noexcept
 
 /** A cable. `depth` is the attenuverter of a control cable: -1 .. +1, where +1 is the original behaviour, 0 is no
     influence and negative values reverse it. Audio cables always carry +1 (they have no depth). */
-struct Connection { int8_t from = -1, to = -1; float depth = 1.0f; };
+struct Connection { PortIndex from = -1, to = -1; float depth = 1.0f; };
 
 inline float validDepth (float depth) noexcept { return std::isfinite (depth) ? std::min (1.0f, std::max (-1.0f, depth)) : 1.0f; }
 
@@ -288,7 +292,7 @@ inline float validDepth (float depth) noexcept { return std::isfinite (depth) ? 
 class Graph
 {
 public:
-    static constexpr int kMaxConnections = 64;
+    static constexpr int kMaxConnections = 128;      // 64 before A72 (OD-19, RT-45)
 
     ConnectError check (int from, int to) const noexcept
     {
@@ -334,7 +338,7 @@ public:
     ConnectError connect (int from, int to, float depth = 1.0f) noexcept
     {
         const auto e = check (from, to);
-        if (e == ConnectError::None) conns[count++] = { (int8_t) from, (int8_t) to, ports[to].type == PortType::CV ? validDepth (depth) : 1.0f };
+        if (e == ConnectError::None) conns[count++] = { (PortIndex) from, (PortIndex) to, ports[to].type == PortType::CV ? validDepth (depth) : 1.0f };
         return e;
     }
     /** Sets a control cable's depth (clamped to -1 .. +1). Non-finite values and audio cables are refused. */
@@ -425,7 +429,7 @@ inline int stepOf (int port) noexcept
     - the order the steps run in: what a step's cables come from first, then the order of Step. */
 struct RoutingPlan
 {
-    int8_t source[kNumInputs][kMaxFanIn];   // the outputs plugged into each input, in the graph's order; -1 after the last
+    PortIndex source[kNumInputs][kMaxFanIn];   // the outputs plugged into each input, in the graph's order; -1 after the last
     float depth[kNumInputs][kMaxFanIn];      // each cable's depth, in `source`'s order; +1 for audio, and for no cable
     bool late[kMaxFanIn];                    // LOOP's input: its cables, in `source`'s order, read a sample late
     int8_t order[kNumSteps];

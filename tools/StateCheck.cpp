@@ -1366,14 +1366,16 @@ int main()
         PatchState big;
         big.graph = fullGraph (false);
         big.dissolveA = 1; big.dissolveB = 1; big.reference = 0; big.wetA = 1.0f / 3.0f; big.wetB = 0.123456789f; big.voiceLevel = 1.39f; big.spaceOn = { 1, 1, 1 };
-        const Legacy allOff { fullGraph (true, maskBit (kResAudioIn - kFirstInput)), normals, 4, 1, 1, 1 };      // no VOICE IN cable, so migration keeps all 64
+        const Legacy allOff { fullGraph (true, maskBit (kResAudioIn - kFirstInput)), normals, 4, 1, 1, 1 };      // no VOICE IN cable, so migration keeps them all (the graph's limit: 128 since A72)
         Mask fixedNormals = 0;      // the old normals whose source is one output (VOICE WET, FILTER, DELAY, the resonator, the mixer): left empty, so they connect
         for (const int in : { kFilterAudioIn, kDelayAudioIn, kReverbAudioIn, kMixerIn1, kMasterAudioIn }) fixedNormals |= maskBit (in - kFirstInput);
-        const Legacy overflowing { fullGraph (true, fixedNormals), 0, 3, 0, 1, 1 };                              // every old normal connected: more than 64 once migrated
-        const std::pair<const char*, HeldPatch> configs[] = { { "an explicit patch of 64 cables", { {}, big, true } },
-                                                              { "a legacy patch of 64 cables, every normal disconnected", HeldPatch { allOff } },
-                                                              { "a legacy patch that migrates past 64", HeldPatch { overflowing } } };
-        constexpr int E = 66;
+        const Legacy overflowing { fullGraph (true, fixedNormals), 0, 3, 0, 1, 1 };                              // every old normal connected: more than the graph's limit once migrated
+        const std::pair<const char*, HeldPatch> configs[] = { { "an explicit patch of 128 cables", { {}, big, true } },
+                                                              { "a legacy patch of 128 cables, every normal disconnected", HeldPatch { allOff } },
+                                                              { "a legacy patch that migrates past 128", HeldPatch { overflowing } } };
+        int longest = 0;      // E (section 16.5): two of the registry's longest IDs, two bars, 15 characters of depth and a separator; 66 at A52
+        for (const auto& spec : ports) longest = std::max (longest, (int) std::strlen (spec.id));
+        const int E = 2 * longest + 18;
         for (const auto& [name, h] : configs)
         {
             WildbandProcessor p, q;
@@ -1400,7 +1402,7 @@ int main()
             if (! (afterAudio == s0)) wrong << " after audio;";
             p.setPatch (HeldPatch { {}, PatchState {}, true });
             const auto clear = bytesOf (p);
-            const int bound = (int) clear.getSize() + 128 * E + 9 * 16;
+            const int bound = (int) clear.getSize() + 2 * Graph::kMaxConnections * E + 9 * 16;      // two attributes at the graph's limit (A72: 128 each)
             std::printf ("  note  PU-08 %s: %d bytes (`patch` %d cables, `explicitPatch` %d, %d dropped in migration); the same instance holding Clear %d bytes, the bound %d\n",
                          name, (int) s0.getSize(), legacyCables, played.graph.size(), playedOf (h).dropped, (int) clear.getSize(), bound);
             const bool largest = h.isExplicit ? played.graph.size() == Graph::kMaxConnections
