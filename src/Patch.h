@@ -128,6 +128,8 @@ enum Port : int
     kDriftBIn, kDriftBSpeedIn, kDriftBRangeIn, kDriftBOffsetIn, kDriftBMixIn,      // and B's
     kLoopPlayIn,      // LOOP's slice trigger, PLAY (C7.1, D15, A69), appended
     kLoopNextIn, kLoopMarkIn,      // LOOP's NEXT and MARK trigger inputs (A72; OD-9, OD-10), appended
+    kKoruptLevelCvIn, kKoruptSquareCvIn, kKoruptOscillatorCvIn, kKoruptSubharmonicCvIn, kKoruptRateCvIn,      // KORUPT's five knobs, L0 (A72, OD-1), appended
+    kKoruptOscProgramCvIn, kKoruptSubProgramCvIn,      // and its two programs, stepped (OD-5)
     kNumPorts
 };
 constexpr int kFirstInput = kResAudioIn, kNumInputs = kNumPorts - kFirstInput;
@@ -136,6 +138,8 @@ constexpr int kFirstCvOut = kRadioLevelOut, kFirstTrigOut = kRadioHitsTrigOut, k
 constexpr int kCvInputsEnd = kSpaceReverbIn + 1;                                        // the control inputs: kResPitchIn up to here
 constexpr int kMaxFanIn = 4;                                                            // cables summed into one audio input (RD7)
 constexpr int kNumDriftInputs = kDriftBIn - kDriftAIn;                                  // a generator's IN, SPEED, RANGE, OFFSET and MIX
+constexpr int kFirstAddedCvIn = kKoruptLevelCvIn, kAddedCvInputsEnd = kKoruptSubProgramCvIn + 1;      // A72's control inputs: each the
+                                                                                        // smoothed, clamped sum of its cables, as DRIFT's (C2.2 to C2.4)
 
 inline constexpr PortSpec ports[kNumPorts] = {
     { "radio.audio_out", "AUDIO", kModRadio, PortDirection::Output, PortType::Audio, PortSpec::kUnlimited, kNodeRadio },
@@ -222,11 +226,19 @@ inline constexpr PortSpec ports[kNumPorts] = {
     { "drift_b.mix_in", "MIX", kModDriftB, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeDriftB },
     { "loop.play_in", "PLAY", kModLoop, PortDirection::Input, PortType::Trigger, 1, kNodeLoop },
     { "loop.next_in", "NEXT", kModLoop, PortDirection::Input, PortType::Trigger, 1, kNodeLoop },
-    { "loop.mark_in", "MARK", kModLoop, PortDirection::Input, PortType::Trigger, 1, kNodeLoop } };
+    { "loop.mark_in", "MARK", kModLoop, PortDirection::Input, PortType::Trigger, 1, kNodeLoop },
+    // KORUPT's CV inputs (A72; OD-1, OD-5): the knob plus COUPLE x the cables' sum, in the knob's units; the programs stepped
+    { "korupt.level_cv_in", "LEVEL", kModKorupt, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeKorupt },
+    { "korupt.square_cv_in", "SQUARE", kModKorupt, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeKorupt },
+    { "korupt.oscillator_cv_in", "OSC", kModKorupt, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeKorupt },
+    { "korupt.subharmonic_cv_in", "SUB", kModKorupt, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeKorupt },
+    { "korupt.rate_cv_in", "RATE", kModKorupt, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeKorupt },
+    { "korupt.osc_program_cv_in", "OSC PRG", kModKorupt, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeKorupt },
+    { "korupt.sub_program_cv_in", "SUB PRG", kModKorupt, PortDirection::Input, PortType::CV, kMaxFanIn, kNodeKorupt } };
 
 /** The layout every index above relies on: outputs before inputs; audio outputs, then control outputs, then trigger
     outputs; the resonator's and ROOM's control inputs together from PITCH to REVERB, then the sample-and-hold's two inputs, DRIFT's ten,
-    and LOOP's PLAY, NEXT and MARK last.
+    LOOP's PLAY, NEXT and MARK, then the control inputs A72 appends (KORUPT's seven, kFirstAddedCvIn on).
     Every port is of its section's type; an input takes four cables, a trigger input one (D12) */
 constexpr PortType laidOutType (int i) noexcept
 {

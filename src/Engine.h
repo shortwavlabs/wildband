@@ -694,6 +694,9 @@ public:
     float slicePush = -1.0f;
     /** Tests only (A72): read in place of NEXT IN's and MARK IN's cables when not negative */
     float nextPush = -1.0f, markPush = -1.0f;
+    /** Tests only (A72): KORUPT's five targets, and its two programs as the engine set them */
+    const float* koruptTargets() const noexcept { return koruptTo; }
+    std::array<int, 2> koruptPrograms() const noexcept { return { korupt.params.oscillatorProgram, korupt.params.subharmonicProgram }; }
 #else
     static constexpr float cableLimit = kAudioCableLimit;
 #endif
@@ -1181,6 +1184,15 @@ private:
 
     /** Control rate: every modulation is computed here from the knobs, the radio followers and the room. */
     /** What a CV input's cables bring this interval: the sum of depth x source, clamped to -1 .. +1 (D2, D4); 0 unplugged */
+    /** A program's CV (A72, OD-5): round (choice + COUPLE x s x 7) within 0..7, the step changing only a quarter step past
+        half-way (hysteresis), so a cable resting near a boundary does not chatter. s exactly 0 (no cable): the choice */
+    int stepped (int choice, float s, int& held) const noexcept
+    {
+        if (s == 0.0f) return held = choice;
+        const float x = (float) choice + pt[kCouple] * s * 7.0f;
+        if (std::abs (x - (float) held) >= 0.75f) held = std::clamp ((int) std::lround (x), 0, 7);
+        return held;
+    }
     float cvSum (int in) const noexcept
     {
         const PortIndex* const from = live.source[in - kFirstInput];
@@ -1315,6 +1327,9 @@ private:
                 strikePlugged += aMod * (std::max (0.0f, depth) * presence - strikePlugged);
             }
         }
+        // A72's control inputs (OD-1): each the smoothed, clamped sum of its cables, once a control interval, as DRIFT's (C2.2
+        // to C2.4). No cable: 0 exactly, so every control is its knob, bit for bit
+        for (int in = kFirstAddedCvIn; in < kAddedCvInputsEnd && advance; ++in) { auto& m = mod[(size_t) (in - kFirstInput)]; m += aMod * (cvSum (in) - m); }
         auto cvIn = [this] (int in) { return mod[(size_t) (in - kFirstInput)]; };
 
         // ---- ROOM (docs/p1/ROOM.md): on and off fade over 20 ms; it starts from silence; CLEAR acts only while it runs.
@@ -1332,12 +1347,13 @@ private:
         levelT = std::isfinite (c.voiceLevel) ? std::min (4.0f, std::max (0.0f, c.voiceLevel)) : 1.0f;
         // ---- KORUPT (docs/p1/KORUPT.md): on and off fade over 20 ms (KR-03); each time it is turned on it starts empty, its
         // knobs where they are (KR-04). The corrected version unless the audition asks for the original (KD1)
-        for (int i = 0; i < kNumKoruptParams; ++i) koruptTo[i] = clamp01 (c.kp[(size_t) i]);
+        // Its five knobs' inputs (A72, OD-1): L0, the knob plus COUPLE x the input, in the knob's units, before KORUPT's laws
+        for (int i = 0; i < kNumKoruptParams; ++i) koruptTo[i] = clamp01 (c.kp[(size_t) i] + pt[kCouple] * cvIn (kKoruptLevelCvIn + i));
         koruptET = c.korupt == 1 ? 1.0f : 0.0f;
         auto& kp = korupt.params;
-        kp.oscillatorProgram = choiceOr (0, c.kc[kKoruptOscProgram], koruptChoiceCounts[kKoruptOscProgram]);
+        kp.oscillatorProgram = stepped (choiceOr (0, c.kc[kKoruptOscProgram], koruptChoiceCounts[kKoruptOscProgram]), cvIn (kKoruptOscProgramCvIn), koruptStep[0]);
         kp.oscillatorRoot = choiceOr (0, c.kc[kKoruptOscRoot], koruptChoiceCounts[kKoruptOscRoot]);
-        kp.subharmonicProgram = choiceOr (0, c.kc[kKoruptSubProgram], koruptChoiceCounts[kKoruptSubProgram]);
+        kp.subharmonicProgram = stepped (choiceOr (0, c.kc[kKoruptSubProgram], koruptChoiceCounts[kKoruptSubProgram]), cvIn (kKoruptSubProgramCvIn), koruptStep[1]);
         kp.subharmonicRoot = choiceOr (0, c.kc[kKoruptSubSource], koruptChoiceCounts[kKoruptSubSource]);
         kp.vibratoMode = c.kc[kKoruptMode] == 1;
         korupt.corrections = c.koruptOriginal ? korupt::Corrections {} : korupt::Corrections::all();
@@ -1620,6 +1636,7 @@ private:
     korupt::Channel korupt;       // KORUPT (docs/p1/KORUPT.md)
     float koruptE = 0, koruptET = 0;      // its switch: 1 on, 0 bypassed (A42, S1), fading 20 ms (KR-03)
     float koruptGain = 1.0f, koruptNow[kNumKoruptParams] = {}, koruptTo[kNumKoruptParams] = {};
+    int koruptStep[2] = {};      // the programs' last steps under a CV (A72, OD-5): control state, kept through PANIC
     bool koruptRuns = false;      // its DSP: where it is heard, on or fading off
     loop::Loop loop;              // LOOP (docs/p1/LOOP.md)
     float loopNow[kNumLoopParams] = {}, loopTo[kNumLoopParams] = {};

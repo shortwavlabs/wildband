@@ -804,7 +804,9 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
         kLoopAudioOut, kKoruptMixedOut, kKoruptSquareOut, kKoruptOscillatorOut, kKoruptSubharmonicOut, kKoruptLockOut, kKoruptTrackingOut,
         kKoruptGlitchOut, kDissolveAudioOut, kRingsOddOut, kRingsEvenOut, kRingsAudioOut, kDissolveBAudioOut, kReferenceAudioOut, kVoiceWetAudioOut, kFilterAudioOut, kDelayAudioOut, kReverbAudioOut, kResAudioOut, kMixerMixOut, kShHoldOut, kShTrigOut,      // the sample-and-hold (A67)
         kDriftAOut, kDriftBOut, kDriftCOut, kDriftATrigOut, kDriftBTrigOut,      // DRIFT last (A68)
-        kResAudioIn, kResPitchIn, kResShapeIn, kResDampIn, kResExciteIn, kResDriftIn, kResFeedbackIn, kLoopAudioIn, kLoopPlayIn, kLoopNextIn, kLoopMarkIn, kKoruptAudioIn, kDissolveAudioIn,
+        kResAudioIn, kResPitchIn, kResShapeIn, kResDampIn, kResExciteIn, kResDriftIn, kResFeedbackIn, kLoopAudioIn, kLoopPlayIn, kLoopNextIn, kLoopMarkIn, kKoruptAudioIn,
+        kKoruptLevelCvIn, kKoruptSquareCvIn, kKoruptOscillatorCvIn, kKoruptSubharmonicCvIn, kKoruptRateCvIn, kKoruptOscProgramCvIn, kKoruptSubProgramCvIn,      // A72
+        kDissolveAudioIn,
         kRingsAudioIn, kDissolveBAudioIn, kReferenceAudioIn, kVoiceWetEngineIn, kVoiceWetReferenceIn, kFilterAudioIn, kSpaceCutoffIn, kSpaceResonanceIn, kDelayAudioIn, kSpaceTimeIn, kSpaceRepeatsIn, kSpaceAgeIn, kSpaceDelayIn,
         kReverbAudioIn, kSpaceSizeIn, kSpaceDecayIn, kSpaceReverbIn, kVoiceBlendWetIn, kMixerIn1, kMixerIn2, kMixerIn3, kMixerIn4, kMasterAudioIn, kShSignalIn, kShTriggerIn,
         kDriftAIn, kDriftASpeedIn, kDriftARangeIn, kDriftAOffsetIn, kDriftAMixIn, kDriftBIn, kDriftBSpeedIn, kDriftBRangeIn, kDriftBOffsetIn, kDriftBMixIn };
@@ -825,7 +827,7 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
         smallest). By the counts, never the width, so a resize moves no socket to another line; the windows are
         extraHeight() taller. One line each: as before A72 */
     static constexpr int kPerLine = 46;
-    static constexpr float kLineGap = 62.0f;
+    static constexpr float kLineGap = 76.0f;      // the names below a line 16 px clear of the next line's rings (62 at first: they read as the next line's)
     static constexpr int linesOf (bool out) noexcept { return ((out ? kFirstInput : kNumInputs) + kPerLine - 1) / kPerLine; }
     static constexpr int perLineOf (bool out) noexcept { return ((out ? kFirstInput : kNumInputs) + linesOf (out) - 1) / linesOf (out); }
     static constexpr int extraHeight() noexcept { return (linesOf (true) - 1 + linesOf (false) - 1) * (int) kLineGap; }

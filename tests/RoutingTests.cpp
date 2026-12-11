@@ -6830,6 +6830,200 @@ static void loopTriggers()
     }
 }
 
+// ---- MD-01 to MD-06 (A72, step 3; OD-1, OD-5; CONTROL-COVERAGE-AUDIT.md, section 3.2): KORUPT's five knobs and its two
+// programs as CV destinations. The source is ROOM's LEVEL OUT, which is its control exactly (clamp01 (c.room.level)), so
+// every expected value is the law's, computed here. The engine is read through the probe (koruptTargets, koruptPrograms)
+static void koruptCv()
+{
+    std::printf ("MD KORUPT's CV inputs: five continuous (L0), two stepped (A72, step 3; OD-1, OD-5)\n");
+    const int ins[] = { kKoruptLevelCvIn, kKoruptSquareCvIn, kKoruptOscillatorCvIn, kKoruptSubharmonicCvIn, kKoruptRateCvIn, kKoruptOscProgramCvIn, kKoruptSubProgramCvIn };
+    const char* const ids[] = { "korupt.level_cv_in", "korupt.square_cv_in", "korupt.oscillator_cv_in", "korupt.subharmonic_cv_in", "korupt.rate_cv_in",
+                                "korupt.osc_program_cv_in", "korupt.sub_program_cv_in" };
+    {
+        bool declared = true;
+        for (int i = 0; i < 7; ++i)
+        {
+            const auto& p = ports[ins[i]];
+            declared = declared && std::string (p.id) == ids[i] && p.direction == PortDirection::Input && p.type == PortType::CV && p.module == kModKorupt
+                       && p.node == kNodeKorupt && p.maxConnections == kMaxFanIn && findPort (ids[i]) == ins[i];
+        }
+        check (declared, "MD-01 KORUPT's seven CV inputs declared, appended: LEVEL, SQUARE, OSC, SUB, RATE, OSC PROGRAM, SUB PROGRAM (CV, four cables each, KORUPT's node; found by their IDs)");
+        Graph g;      // from another module: made, saved and read back by name. From KORUPT's own outputs: refused, as within any
+        bool made = true, own = true;      // module but DRIFT (SelfConnection; DRIFT's inputs have nodes of their own, C3.7)
+        for (int i = 0; i < 7; ++i)
+        {
+            made = made && g.connect (i % 2 ? kDriftBOut : kRadioLevelOut, ins[i], 0.5f) == ConnectError::None;
+            own = own && g.check (kKoruptLockOut + i % 3, ins[i]) == ConnectError::SelfConnection;
+        }
+        const auto text = savePatch (g, true);
+        made = made && loadPatch (text).size() == 7 && text.find ("korupt.sub_program_cv_in") != std::string::npos;
+        check (made && own, "MD-01 a cable from RADIO LEVEL or DRIFT B into each: made, saved and read back by name; from KORUPT's own LOCK, TRACKING or GLITCH: refused as within one module (the rule unchanged)");
+    }
+    const double fs = 48000.0;
+    const size_t half = (size_t) (fs / 2);
+    const Buf silence (half, 0.0f);
+    struct Run { Engine e; Controls c; Buf l, r; PatchState s; };
+    auto rig = [&] (const std::vector<std::pair<int, float>>& cables, float couple, float level)
+    {
+        auto r = std::make_unique<Run>();
+        r->e.prepare (fs);
+        for (int i = 0; i < kNumParams; ++i) r->c.p[i] = paramDefaults[i];
+        r->c.p[kCouple] = couple;
+        r->c.korupt = 1;
+        r->c.kp = { 0.8f, 0.3f, 0.55f, 0.1f, 0.35f };
+        r->c.kc[kKoruptOscProgram] = 2; r->c.kc[kKoruptSubProgram] = 5;
+        r->c.room.level = level;
+        r->s = legacyInstrument (Controls::kPlayedDissolve, 1);
+        for (const auto& [in, depth] : cables) r->s.graph.connect (kRoomLevelOut, in, depth);
+        apply (r->s, r->c);
+        r->l.assign (half, 0.0f); r->r.assign (half, 0.0f);
+        return r;
+    };
+    auto play = [&] (Run& r) { r.e.process (silence.data(), silence.data(), silence.data(), r.l.data(), r.r.data(), (int) half, r.c); };
+    // MD-02: no cable into them, the targets are the knobs and the programs the choices, exactly (a cable elsewhere: DRIFT into ROOM)
+    {
+        auto r = rig ({}, 0.7f, 0.9f);
+        r->s.graph.connect (kDriftAOut, kSpaceCutoffIn, 0.8f);
+        apply (r->s, r->c);
+        play (*r);
+        bool exact = true;
+        for (int i = 0; i < kNumKoruptParams; ++i) exact = exact && r->e.koruptTargets()[i] == r->c.kp[(size_t) i];
+        exact = exact && r->e.koruptPrograms()[0] == 2 && r->e.koruptPrograms()[1] == 5;
+        check (exact, "MD-02 no cable into KORUPT's inputs: its five targets are its knobs and its programs its choices, bit for bit (a cable elsewhere, COUPLE 0.7)");
+    }
+    // MD-03: L0, knob + COUPLE x depth x source, in the knob's units, clamped to 0..1; each input moves its control and only it
+    {
+        int moved = 0, cases = 0;
+        for (const float couple : { 0.5f, 1.0f, 0.0f })
+            for (const float depth : { 0.6f, -0.45f })
+                for (int i = 0; i < kNumKoruptParams; ++i)
+                {
+                    auto r = rig ({ { ins[i], depth } }, couple, 0.5f);
+                    play (*r);
+                    bool ok = true;
+                    for (int j = 0; j < kNumKoruptParams; ++j)
+                    {
+                        const float want = j == i ? std::clamp (r->c.kp[(size_t) j] + couple * depth * 0.5f, 0.0f, 1.0f) : r->c.kp[(size_t) j];
+                        ok = ok && std::abs (r->e.koruptTargets()[j] - want) < 1.0e-4f;
+                    }
+                    moved += ok; ++cases;
+                }
+        check (moved == cases, "MD-03 each continuous input is its knob plus COUPLE x depth x source (COUPLE 0.5, 1 and 0; depths 0.6 and -0.45; the source 0.5), and moves nothing else: "
+                                   + std::to_string (moved) + " of " + std::to_string (cases));
+    }
+    // MD-04: a full-scale cable at COUPLE 1 reaches each end of the range and never passes it; depth 0.5 at COUPLE 1 is the
+    // original's span (knob + V / 10: 5 V moves 0.5)
+    {
+        bool ends = true, span = true;
+        for (int i = 0; i < kNumKoruptParams; ++i)
+        {
+            auto up = rig ({ { ins[i], 1.0f } }, 1.0f, 1.0f), down = rig ({ { ins[i], -1.0f } }, 1.0f, 1.0f), half5 = rig ({ { ins[i], 0.5f } }, 1.0f, 1.0f);
+            play (*up); play (*down); play (*half5);
+            ends = ends && up->e.koruptTargets()[i] == 1.0f && down->e.koruptTargets()[i] == 0.0f;
+            span = span && std::abs (half5->e.koruptTargets()[i] - std::min (1.0f, half5->c.kp[(size_t) i] + 0.5f)) < 1.0e-4f;
+        }
+        check (ends, "MD-04 a full-scale cable (depth 1 and -1, the source 1, COUPLE 1) takes each of the five to 1 and to 0, exactly, and no further");
+        check (span, "MD-04 depth 0.5 at COUPLE 1 and the source 1 moves each knob by 0.5: the original's knob + V / 10 at 5 V");
+    }
+    // MD-05: the two programs, stepped: round (choice + COUPLE x s x 7), a quarter step of hysteresis, within 0..7
+    {
+        auto r = rig ({ { kKoruptOscProgramCvIn, 1.0f }, { kKoruptSubProgramCvIn, -1.0f } }, 1.0f, 0.0f);
+        std::vector<std::string> seen;
+        bool ok = true;
+        // OSC from 2, SUB from 5: the source s moves both by 7 s, OSC up and SUB down
+        const std::pair<float, std::pair<int, int>> steps[] = {
+            { 0.0f, { 2, 5 } },                  // the choices
+            { 0.6f / 7.0f, { 2, 5 } },           // 0.6 of a step: held (a quarter past the half, 0.75, is needed)
+            { 0.8f / 7.0f, { 3, 4 } },           // 0.8: past 0.75, the nearest step
+            { 0.4f / 7.0f, { 3, 4 } },           // back to 0.4: held (0.6 from the step)
+            { 0.2f / 7.0f, { 2, 5 } },           // 0.2: 0.8 from the step, back
+            { 3.3f / 7.0f, { 5, 2 } },           // a jump: the nearest step at once
+            { 1.0f, { 7, 0 } },                  // full scale: clamped to the range, no further
+        };
+        for (const auto& [s, want] : steps)
+        {
+            r->c.room.level = s;
+            play (*r);
+            const int osc = r->e.koruptPrograms()[0], sub = r->e.koruptPrograms()[1];
+            seen.push_back (std::to_string (osc) + "/" + std::to_string (sub));
+            ok = ok && osc == want.first && sub == want.second;
+        }
+        std::string trail;
+        for (const auto& t : seen) trail += (trail.empty() ? "" : ", ") + t;
+        check (ok, "MD-05 OSC and SUB PROGRAM stepped, with a quarter step of hysteresis: 2/5, held at 0.6 of a step, 3/4 at 0.8, held back at 0.4, 2/5 at 0.2, 5/2 at 3.3, 7/0 at full scale (" + trail + ")");
+        bool whole = true;      // full scale at COUPLE 1 from 0 reaches 7, and from 7 reaches 0: the whole range
+        for (const int from : { 0, 7 })
+        {
+            auto w = rig ({ { kKoruptOscProgramCvIn, from == 0 ? 1.0f : -1.0f } }, 1.0f, 1.0f);
+            w->c.kc[kKoruptOscProgram] = from;
+            play (*w);
+            whole = whole && w->e.koruptPrograms()[0] == 7 - from;
+        }
+        check (whole, "MD-05 a full-scale cable at COUPLE 1 moves a program over its whole range, 0 to 7 and 7 to 0");
+    }
+    // MD-06: PANIC. KORUPT on, every one of its inputs cabled from DRIFT A and B (which run through PANIC) at full depth, COUPLE 1:
+    // after PANIC, on silence, exact silence (KR-05's rule: they shape what a source carries, and carry nothing)
+    {
+        std::vector<std::pair<int, float>> all;
+        for (const int in : ins) all.push_back ({ in, 1.0f });
+        auto r = rig (all, 1.0f, 0.0f);
+        for (int k = 0; k < 7; ++k) r->s.graph.connect (k % 2 ? kDriftBOut : kDriftAOut, ins[k], k % 3 ? 1.0f : -1.0f);
+        r->c.dp = { 1.0f, 1.0f, 0.0f, 1.0f, 1.0f, 1.0f, 0.0f, 1.0f };      // both fast and wide
+        apply (r->s, r->c);
+        TestSource src;
+        src.prepare (fs * 0.73);
+        Buf radio (half);
+        for (auto& x : radio) x = 1.6f * src.next();
+        r->e.process (radio.data(), radio.data(), radio.data(), r->l.data(), r->r.data(), (int) half, r->c);
+        float before = 0.0f;
+        for (size_t i = 0; i < half; ++i) before = std::max (before, std::abs (r->l[i]));
+        r->e.panic();
+        float peak = 0.0f;
+        for (int k = 0; k < 6; ++k) { play (*r); for (size_t i = 0; i < half; ++i) peak = std::max ({ peak, std::abs (r->l[i]), std::abs (r->r[i]) }); }
+        check (before > 1.0e-3f && peak == 0.0f, "MD-06 PANIC: KORUPT's seven inputs cabled from DRIFT A and B, which run through it, at full depth and COUPLE 1: 3 s on silence after PANIC, exact silence (peak "
+                                                  + std::to_string (peak) + "; " + std::to_string (before) + " before)");
+    }
+    // MD-07: no allocation in process() or panic() with the seven cabled from DRIFT A and B, moving fast, on a thread that never
+    // ran the engine (RT-13's counter); the knobs and choices moved too, PANIC every 500 blocks
+    {
+        auto e = std::make_unique<Engine>();
+        e->prepare (fs);
+        constexpr int blocks = 3000, m = 64;
+        Buf radio ((size_t) (blocks * m)), l (m), r (m);
+        TestSource a;
+        a.prepare (fs * 0.73);
+        for (auto& x : radio) x = 1.6f * a.next();
+        Controls c;
+        for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
+        c.p[kCouple] = 1.0f;
+        c.korupt = 1;
+        c.dp = { 1.0f, 1.0f, 0.0f, 1.0f, 1.0f, 1.0f, 0.0f, 1.0f };
+        PatchState st = legacyInstrument (Controls::kPlayedDissolve, 1);
+        for (int k = 0; k < 7; ++k) st.graph.connect (k % 2 ? kDriftBOut : kDriftAOut, ins[k], k % 3 ? 1.0f : -1.0f);
+        apply (st, c);
+        int during = -1, programs = 0;
+        float loudest = 0.0f;
+        std::thread t ([&] {
+            watched = pthread_self(); allocs = 0; malloc_logger = countAllocs;
+            int last = -1;
+            for (int b = 0; b < blocks; ++b)
+            {
+                c.kp[(size_t) (b % kNumKoruptParams)] = (float) (b % 13) / 12.0f;
+                c.kc[kKoruptOscProgram] = (b / 200) % 8;
+                if (b % 500 == 499) e->panic();
+                const float* x = radio.data() + (size_t) b * m;
+                e->process (x, x, x, l.data(), r.data(), m, c);
+                programs += e->koruptPrograms()[0] != last;
+                last = e->koruptPrograms()[0];
+                for (int i = 0; i < m; ++i) loudest = std::max (loudest, std::abs (l[(size_t) i]));
+            }
+            malloc_logger = nullptr; during = allocs.load(); });
+        t.join();
+        check (during == 0 && programs > 8 && loudest > 0.01f, "MD-07 no allocation in process() or panic() with KORUPT's seven inputs cabled from DRIFT A and B, its knobs and choices moving, PANIC every 500 blocks ("
+                                                               + std::to_string (during) + " allocations; " + std::to_string (programs) + " program changes; peak " + std::to_string (loudest) + ")");
+    }
+}
+
 int main (int argc, char** argv)
 {
     if (argc > 4 && std::string (argv[1]) == "--rt0110-exp") return rt0110Experiment (argv[2], argv[3], argv[4], argc > 5 ? std::atoi (argv[5]) : (int) kMoves);      // A57: rt01-10's experiments (section 16.10)
@@ -6837,6 +7031,7 @@ int main (int argc, char** argv)
     const bool print = argc > 1 && std::string (argv[1]) == "--print-digests";
     if (argc > 1 && std::string (argv[1]) == "--cost") { cost(); return 0; }
     if (argc > 1 && std::string (argv[1]) == "--drift") { sampleAndHold(); drifts(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
+    if (argc > 1 && std::string (argv[1]) == "--korupt-cv") { koruptCv(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: MD-01 to MD-07 alone
     if (argc > 1 && std::string (argv[1]) == "--capacity") { capacity(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: RT-45 alone
     if (argc > 1 && std::string (argv[1]) == "--loop-triggers") { loopTriggers(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: LOOP's NEXT and MARK inputs alone
     if (argc > 1 && std::string (argv[1]) == "--slice") { sliceTrigger(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A69: LOOP's slice trigger alone      // A68: TG-02 and DQ-08 to DQ-12 alone
@@ -6968,6 +7163,7 @@ int main (int argc, char** argv)
     sliceTrigger();
     loopTriggers();
     capacity();
+    koruptCv();
     strikeHeldByPanic();
     adoption();
     portsCarry();
