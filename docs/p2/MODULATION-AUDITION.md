@@ -1,6 +1,6 @@
 # WILDBAND — P2, modulation: DRIFT, the sample-and-hold, triggers and LOOP's slice trigger (audition guide)
 
-**Status: a guide, not yet a candidate.** No candidate is sealed. When you authorize it, the candidate will be `auditions/p2-modulation-1`, built from this branch's commit then, with that commit in `COMMIT` and its files in `SHA256SUMS`. Until then the commands below have no folder to run in.
+**The first modulation candidate, `auditions/p2-modulation-1`.** Its commit is in `COMMIT` and its files are in `SHA256SUMS`. Run the commands below from inside its folder.
 
 **This audition is about modulation:**
 - DRIFT A, B and C, and DRIFT's eight development knobs;
