@@ -103,11 +103,20 @@ public:
     // Then LOOP's five actions (CAPTURE, PLAY, MARK, NEXT, CLEAR), which the audio thread carries out (loopActions).
     // Then the mixer's twelve (MixerParam): a controller moves LEVEL and PAN as a knob, and MUTE is on from 64.
     // Then DRIFT's eight (DriftParam; A69): a controller sweeps each over its range (MIX -1 .. +1, the others 0 .. 1).
+    // Then A72's six (step 6; OD-12, OD-15, OD-20, OD-23): MODEL, which a controller picks in thirds; ROOM's CLEAR, an action
+    // as the panel's press; LOOP's OVERDUB, on from 64; then the patch's three settings, DISSOLVE A's and B's WET (0 .. 1) and
+    // VOICE WET's LEVEL (0 .. 4), which the shell writes into the patch on the message thread (patchMoves)
     enum Action : int { kActionPrev = kNumParams, kActionNext, kActionPreset, kSpaceTarget = kActionPreset + kNumStations, kKoruptTarget = kSpaceTarget + kNumSpaceParams,
                         kLoopTarget = kKoruptTarget + kNumKoruptParams, kLoopActionTarget = kLoopTarget + kNumLoopParams, kMixerTarget = kLoopActionTarget + kNumLoopActions,
-                        kDriftTarget = kMixerTarget + kNumMixerParams, kNumTargets = kDriftTarget + kNumDriftParams };
+                        kDriftTarget = kMixerTarget + kNumMixerParams, kModelTarget = kDriftTarget + kNumDriftParams, kSpaceClearTarget, kOverdubTarget, kPatchTarget,
+                        kNumTargets = kPatchTarget + 3 };
     static_assert (kNumTargets <= 127, "a target is kept in an int8_t (ccMap, noteMap)");
-    static constexpr bool isAction (int target) noexcept { return (target >= kActionPrev && target < kSpaceTarget) || (target >= kLoopActionTarget && target < kMixerTarget); }
+    /** A72's six by name, saved so (MT-1): MODEL by its parameter ID, the others by their control's ID. Never renamed */
+    static constexpr const char* kAddedTargetIds[kNumTargets - kModelTarget] = { "model", "space.clear", "loop.overdub", "dissolve.wet", "dissolve_b.wet", "voice_wet.level" };
+    static constexpr bool isAction (int target) noexcept { return (target >= kActionPrev && target < kSpaceTarget) || (target >= kLoopActionTarget && target < kMixerTarget) || target == kSpaceClearTarget; }
+    /** A controller's last value for DISSOLVE A's WET, B's and VOICE WET's LEVEL, in their units, until the shell writes it into
+        the patch (-1: none). MIDI thread -> message thread */
+    std::array<std::atomic<float>, 3> patchMoves { -1.0f, -1.0f, -1.0f };
     std::array<std::atomic<int8_t>, 128> noteMap;           // note number -> Action, -1 = unmapped
     std::atomic<int> navSteps { 0 }, presetRequest { -1 };
     std::array<std::atomic<int8_t>, 128> ccMap;             // controller number -> Param or Action, -1 = unmapped
@@ -331,11 +340,14 @@ public:
             else if (target >= kLoopTarget && target < kLoopActionTarget) loopKnobs[(size_t) (target - kLoopTarget)] = (float) value / 127.0f;
             else if (target >= kMixerTarget && target < kDriftTarget)
                 mixer[(size_t) (target - kMixerTarget)] = target - kMixerTarget >= kMixMute1 ? (value >= 64 ? 1.0f : 0.0f) : (float) value / 127.0f;
-            else if (target >= kDriftTarget && target < kNumTargets)
+            else if (target >= kDriftTarget && target < kModelTarget)
             {
                 const int i = target - kDriftTarget;
                 driftKnobs[(size_t) i] = driftParamMin (i) + (1.0f - driftParamMin (i)) * (float) value / 127.0f;
             }
+            else if (target == kModelTarget) model = value * kNumModels / 128;          // thirds: 0-42, 43-85, 86-127
+            else if (target == kOverdubTarget) loopOverdub = value >= 64 ? 1 : 0;
+            else if (target >= kPatchTarget && target < kNumTargets) patchMoves[(size_t) (target - kPatchTarget)] = (target == kPatchTarget + 2 ? 4.0f : 1.0f) * (float) value / 127.0f;
             else if (target >= 0 && target < kNumParams) params[(size_t) target] = (float) value / 127.0f;
             lastCc[cc] = (uint8_t) value;
             midiEvents.fetch_add (1);
@@ -369,6 +381,7 @@ private:
         else if (action == kActionNext) navSteps.fetch_add (1);
         else if (action >= kActionPreset && action < kSpaceTarget) presetRequest = action - kActionPreset;
         else if (action >= kLoopActionTarget && action < kMixerTarget) loopActions[(size_t) (action - kLoopActionTarget)].fetch_add (1);
+        else if (action == kSpaceClearTarget) spaceClear.fetch_add (1);          // as the panel's CLEAR
     }
     std::array<uint8_t, 128> lastCc {};      // MIDI thread only
     static constexpr int kScratch = 2048;

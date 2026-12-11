@@ -532,7 +532,7 @@ The owner auditioned `auditions/p1-loop`.
   5. **From STOPPED** the splice plays from its start and the layer starts there.
   6. **The head never leaves the current splice.**
 - **Status:** OVERDUBBING (`State::overdubbing`, appended to the states). LOOP is heard during a layer; N2's silence applies to a first capture only.
-- **Saved:** the switch, as `loop.overdub` in the plug-in's state (version 3, optional) and `loopOverdub` in the standalone's settings; off unless "1". It is not a host parameter (LI-05's thirty are unchanged) and not a MIDI target today (LD16: registered as a future MIDI-mappable control). No audio is saved, and a restore gives EMPTY as before (LI-06, LP-13).
+- **Saved:** the switch, as `loop.overdub` in the plug-in's state (version 3, optional) and `loopOverdub` in the standalone's settings; off unless "1". It is not a host parameter (LI-05's thirty are unchanged) and a MIDI target since A72 (LD16, OD-15: `loop.overdub`, on from 64). No audio is saved, and a restore gives EMPTY as before (LI-06, LP-13).
 - **The overview** follows the frames a layer writes.
 - **The panel:** an OVERDUB switch beside CLEAR, in both shells (the development UI).
 
@@ -567,7 +567,7 @@ The window check's three LI-12 lines were written after the panel's code and wer
 | LD13 | **A limit on accumulation.** The original has none, and none is added. A cable's read limits what leaves LOOP to ±12 (RD12) and the master has its ceiling, but the reel itself grows | **None** | **Approved as built.** "No new musical limiter, normalization or feedback coefficient." "Preserve finite-value protection, cable bounds, master protection and PANIC." |
 | LD14 | **The layer's edges.** A layer starts and stops at once, as a capture does, so an input that is not silent at those instants is written with a step | **At once** | **Approved as built,** pending the audition: "Retain current recording-edge behavior pending audition." **Passed at the audition of `p2-routing-5`** ("Overdub recording edges", A61): kept as built |
 | LD15 | **The round trip.** A layer played to what is heard arrives late by the audio interface's output and input latency, as in the original. It is not compensated | **Not compensated** | **Approved as built:** "Defer latency compensation." |
-| LD16 | **A MIDI target for the switch** | **None** | "register OVERDUB as a future MIDI-mappable control." **Registered, not built:** OVERDUB has no MIDI target today |
+| LD16 | **A MIDI target for the switch** | **None** | "register OVERDUB as a future MIDI-mappable control." **Registered, not built:** OVERDUB has no MIDI target today. **Built in A72 (step 6):** `loop.overdub`, on from 64 |
 
 **The audition of `p2-routing-5`** (2026-12-09; [ROUTING.md](../p2/ROUTING.md), §16.14). The owner accepted "LOOP overwrite", "LOOP overdub", "Overdub recording edges" and "Accumulation and feedback", recorded as audition passes, not numerical qualification: "Preserve the accepted LOOP DSP." Nothing in LOOP is changed.
 

@@ -116,6 +116,16 @@ struct StationDial final : juce::Component
 
 /** ROOM (docs/p1/ROOM.md, RM-17): on/off, CLEAR and its nine knobs, the same in every shell. Each shell binds them: the
     plug-ins to their host parameters, the standalone to the instrument. Nothing here acts by itself. */
+inline constexpr const char* kModelTip = "The resonator's model: PITCH = note, SHAPE = structure, TONE = brightness, FEEDBACK = decay, DRIFT = position.";
+/** What a control's label adds for MIDI (A72): " ?" while LEARN waits for it, else its controller or note */
+inline juce::String learnt (int cc, int note, bool waiting) { return waiting ? " ?" : cc >= 0 ? " cc" + juce::String (cc) : note >= 0 ? " n" + juce::String (note) : juce::String(); }
+/** LEARN on a control with no drag (MODEL's box, A72): a press while LEARN is on arms it; the box still opens */
+struct OnPress final : juce::MouseListener
+{
+    std::function<void()> action;
+    void mouseDown (const juce::MouseEvent&) override { if (action) action(); }
+};
+
 struct RoomPanel final : juce::Component
 {
     juce::TextButton on, clear;
@@ -177,6 +187,7 @@ struct RoomPanel final : juce::Component
         names[(size_t) i].setText (juce::String (spaceParamNames[i]) + "\n" + (waiting ? "move a control" : cc >= 0 ? "cc " + juce::String (cc) : ""), juce::dontSendNotification);
         waiting ? (void) knobs[(size_t) i].getProperties().set ("learn", true) : (void) knobs[(size_t) i].getProperties().remove ("learn");
     }
+    void labelClear (int cc, int note, bool waiting) { clear.setButtonText ("CLEAR" + learnt (cc, note, waiting)); }      // A72
     void paint (juce::Graphics& g) override
     {
         g.setColour (kPanel);
@@ -248,6 +259,11 @@ struct VoiceRow final : juce::Component
         reference.setTooltip ("The REFERENCE module on, or bypassed (its input passes), wherever it is cabled. A setting of the patch: saved with it, not automated");
         reference.onClick = [this] { const int on = reference.getToggleState() ? 1 : 0; if (edit) edit ([on] (PatchState& s) { s.reference = on; }); };
         addAndMakeVisible (reference);
+    }
+    void label (int i, int cc, bool waiting)      // A72: a controller on each (OD-20)
+    {
+        static const char* texts[] = { "DISSOLVE A WET", "DISSOLVE B WET", "VOICE WET LEVEL" };
+        names[(size_t) i].setText (texts[i] + learnt (cc, -1, waiting), juce::dontSendNotification);
     }
     /** The patch played's values, exactly; a value being dragged is left to the hand */
     void show (const PatchState& s)
@@ -547,6 +563,7 @@ struct LoopPanel final : juce::Component
         waiting ? (void) knobs[(size_t) i].getProperties().set ("learn", true) : (void) knobs[(size_t) i].getProperties().remove ("learn");
     }
     /** An action's name, with its controller or note, or the LEARN prompt, as < and > have. */
+    void labelOverdub (int cc, bool waiting) { overdub.setButtonText ("OVERDUB" + learnt (cc, -1, waiting)); }      // A72
     void labelAction (int a, int cc, int note, bool waiting)
     {
         actions[(size_t) a].setButtonText (juce::String (loopActionNames[a]) + (waiting ? " ?" : cc >= 0 ? " cc" + juce::String (cc) : note >= 0 ? " n" + juce::String (note) : ""));

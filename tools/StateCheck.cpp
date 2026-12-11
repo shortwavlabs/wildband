@@ -1137,7 +1137,7 @@ int main()
     {
         auto xmlOf = [] (WildbandProcessor& p) { juce::MemoryBlock mb; p.getStateInformation (mb); return juce::AudioProcessor::getXmlFromBinary (mb.getData(), (int) mb.getSize()); };
         auto restoreXml = [] (WildbandProcessor& p, const juce::XmlElement& x) { juce::MemoryBlock mb; juce::AudioProcessor::copyXmlToBinary (x, mb); p.setStateInformation (mb.getData(), (int) mb.getSize()); };
-        int changed = Instrument::kDriftTarget != 54 || Instrument::kNumTargets != 62;
+        int changed = Instrument::kDriftTarget != 54 || Instrument::kModelTarget != 62;      // A72 appends after them
         for (int i = 0; i < kNumDriftParams; ++i) changed += WildbandProcessor::targetName (Instrument::kDriftTarget + i) != driftParamIds[i] || Instrument::isAction (Instrument::kDriftTarget + i);
         for (int t = 0; t < Instrument::kDriftTarget; ++t) changed += WildbandProcessor::targetName (t).startsWith ("drift_");
         check (changed == 0, "DQ-18 DRIFT's eight are MIDI targets 54 to 61, after the mixer's, named drift_a.* and drift_b.*, not actions; every target before keeps its number (" + juce::String (changed) + " changed)");
@@ -1186,6 +1186,78 @@ int main()
         const float kept = r.instrument.driftKnobs[kDriftAMix].load();
         check (juce::exactlyEqual (moved, 1.0f) && juce::exactlyEqual (kept, 1.0f),
                "DQ-18 CC 82 at 127 moves A MIX to +1, and the next block, before the host parameter has followed, keeps it there (" + juce::String (moved, 3) + ", then " + juce::String (kept, 3) + ")");
+    }
+    // ---- MD-32 (A72, step 6; OD-12, OD-15, OD-20, OD-23): six MIDI targets appended after DRIFT's eight, saved by name; MODEL
+    // in thirds, its host parameter following; ROOM's CLEAR an action (a note learns it); OVERDUB on from 64; the patch's three
+    // settings written into the patch by the processor's timer, in order, PANIC or not
+    std::printf ("MD-32 A72's six MIDI targets (step 6)\n");
+    {
+        auto xmlOf = [] (WildbandProcessor& p) { juce::MemoryBlock mb; p.getStateInformation (mb); return juce::AudioProcessor::getXmlFromBinary (mb.getData(), (int) mb.getSize()); };
+        auto restoreXml = [] (WildbandProcessor& p, const juce::XmlElement& x) { juce::MemoryBlock mb; juce::AudioProcessor::copyXmlToBinary (x, mb); p.setStateInformation (mb.getData(), (int) mb.getSize()); };
+        const char* const want[] = { "model", "space.clear", "loop.overdub", "dissolve.wet", "dissolve_b.wet", "voice_wet.level" };
+        int changed = Instrument::kModelTarget != 62 || Instrument::kNumTargets != 68 || Instrument::kDriftTarget != 54;
+        for (int i = 0; i < 6; ++i) changed += WildbandProcessor::targetName (Instrument::kModelTarget + i) != want[i] || Instrument::isAction (Instrument::kModelTarget + i) != (i == 1);
+        for (int i = 0; i < kNumDriftParams; ++i) changed += WildbandProcessor::targetName (Instrument::kDriftTarget + i) != driftParamIds[i];
+        for (int t = 0; t < Instrument::kNumTargets; ++t) for (int u = t + 1; u < Instrument::kNumTargets; ++u) changed += WildbandProcessor::targetName (t) == WildbandProcessor::targetName (u);
+        check (changed == 0, "MD-32 the six are MIDI targets 62 to 67, after DRIFT's (54 to 61, unchanged), named model, space.clear, loop.overdub, dissolve.wet, "
+                             "dissolve_b.wet and voice_wet.level; only space.clear is an action; no two targets share a name (" + juce::String (changed) + " wrong)");
+        WildbandProcessor p;
+        auto learnOn = [&] (WildbandProcessor& x, int target, const juce::MidiMessage& m) { x.instrument.learnTarget = target; juce::MidiBuffer b; b.addEvent (m, 0); block (x, b); };
+        learnOn (p, Instrument::kModelTarget, juce::MidiMessage::controllerEvent (1, 84, 10));
+        learnOn (p, Instrument::kOverdubTarget, juce::MidiMessage::controllerEvent (1, 85, 10));
+        learnOn (p, Instrument::kPatchTarget, juce::MidiMessage::controllerEvent (1, 86, 10));
+        learnOn (p, Instrument::kPatchTarget + 2, juce::MidiMessage::controllerEvent (1, 87, 10));
+        learnOn (p, Instrument::kSpaceClearTarget, juce::MidiMessage::noteOn (1, 61, (juce::uint8) 100));
+        pump (200);
+        const auto x = xmlOf (p);
+        const juce::String targets = x->getStringAttribute ("midiTargets");
+        WildbandProcessor q;
+        restoreXml (q, *x);
+        pump (200);
+        auto send = [&] (const juce::MidiMessage& m) { juce::MidiBuffer n; n.addEvent (m, 0); block (q, n); };
+        auto settle = [&] { pump (200); block (q, juce::MidiBuffer {}); };
+        juce::String path;
+        bool models = true;
+        for (const auto& [v, m] : { std::pair<int, int> { 0, 0 }, { 42, 0 }, { 43, 1 }, { 85, 1 }, { 86, 2 }, { 127, 2 }, { 0, 0 } })
+        {
+            send (juce::MidiMessage::controllerEvent (1, 84, v));
+            settle();
+            models = models && q.instrument.model.load() == m && q.modelParameter().getIndex() == m;
+            path << " " << v << ": " << q.instrument.model.load() << " (host " << q.modelParameter().getIndex() << ");";
+        }
+        check (targets.contains ("c84=model") && targets.contains ("c85=loop.overdub") && targets.contains ("c86=dissolve.wet") && targets.contains ("c87=voice_wet.level")
+               && targets.contains ("n61=space.clear") && models,
+               "MD-32 LEARN on MODEL, OVERDUB, DISSOLVE A WET, VOICE WET LEVEL and (by a note) ROOM's CLEAR: saved by name (midiTargets=\"" + targets + "\"); restored, CC 84 "
+               "picks MODEL in thirds, its host parameter following:" + path);
+        send (juce::MidiMessage::controllerEvent (1, 84, 127));
+        const int moved = q.instrument.model.load();
+        block (q, juce::MidiBuffer {});
+        const int kept = q.instrument.model.load();
+        check (moved == 2 && kept == 2, "MD-32 CC 84 at 127 sets MODEL 3, and the next block, before its host parameter has followed, keeps it (" + juce::String (moved) + ", then " + juce::String (kept) + ")");
+        send (juce::MidiMessage::controllerEvent (1, 85, 64));
+        const int on = q.instrument.loopOverdub.load();
+        send (juce::MidiMessage::controllerEvent (1, 85, 63));
+        const int off = q.instrument.loopOverdub.load();
+        const int clears = q.instrument.spaceClear.load();
+        send (juce::MidiMessage::noteOn (1, 61, (juce::uint8) 100));
+        const int pressed = q.instrument.spaceClear.load() - clears;
+        check (on == 1 && off == 0 && pressed == 1, "MD-32 CC 85 at 64 turns OVERDUB on and at 63 off (" + juce::String (on) + ", " + juce::String (off) + "); note 61 presses ROOM's CLEAR once ("
+                                                    + juce::String (pressed) + ")");
+        const float wetB = playedOf (q.heldPatch()).wetB;
+        send (juce::MidiMessage::controllerEvent (1, 86, 127));
+        send (juce::MidiMessage::controllerEvent (1, 87, 64));
+        settle();
+        const PatchState s = playedOf (q.heldPatch());
+        const float wantLevel = 4.0f * 64.0f / 127.0f;
+        check (juce::exactlyEqual (s.wetA, 1.0f) && std::abs (s.voiceLevel - wantLevel) < 1.0e-6f && juce::exactlyEqual (s.wetB, wetB) && q.heldPatch().isExplicit,
+               "MD-32 CC 86 at 127 sets DISSOLVE A's WET to 1 and CC 87 at 64 VOICE WET's LEVEL to " + juce::String (wantLevel, 4) + " (its 0 .. 4) in the patch played, now held explicit ("
+               + juce::String (s.wetA, 4) + ", " + juce::String (s.voiceLevel, 4) + "; B's WET untouched)");
+        // a setting, as a knob is: PANIC holds the sources and resets no setting, so a move made before it is written, in order
+        send (juce::MidiMessage::controllerEvent (1, 86, 0));
+        send (juce::MidiMessage::controllerEvent (1, 120, 0));
+        settle();
+        const float after = playedOf (q.heldPatch()).wetA;
+        check (juce::exactlyEqual (after, 0.0f), "MD-32 a move of DISSOLVE A's WET to 0, then PANIC (CC 120) before the timer: the move is still written, as a knob's is (" + juce::String (after, 4) + ")");
     }
     // ---- RT-20e (docs/p2/ROUTING.md, section 12, S1 and S3): disconnected normals and KORUPT's IN VOICE in the plug-in's state
     std::printf ("RT-20e normals and KORUPT's IN VOICE in the plug-in's state (A42)\n");

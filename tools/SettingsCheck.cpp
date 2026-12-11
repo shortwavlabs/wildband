@@ -909,6 +909,42 @@ int main (int argc, char** argv)
                            "DQ-19 DRIFT's knobs act on the instrument and mark the settings for saving; a controller's move shows on its knob, and marks them too; its CC is shown");
                     m.settingsDirty = m.settingsDirty || was;
                 }
+                {   // MD-33 (A72, step 6): the six MIDI targets in the standalone. Learnt: CC 50 on MODEL, note 74 on ROOM's CLEAR, CC 51 on
+                    // OVERDUB, CC 52 on VOICE WET's LEVEL. A controller then moves MODEL (shown, marked), OVERDUB (marked) and LEVEL (into the patch)
+                    const bool was = m.settingsDirty;
+                    auto midi = [&m] (const juce::MidiMessage& e) { m.instrument.handleIncomingMidiMessage (nullptr, e); };
+                    m.instrument.learnTarget = Instrument::kModelTarget;      midi (juce::MidiMessage::controllerEvent (1, 50, 0));
+                    m.instrument.learnTarget = Instrument::kSpaceClearTarget; midi (juce::MidiMessage::noteOn (1, 74, (juce::uint8) 100));
+                    m.instrument.learnTarget = Instrument::kOverdubTarget;    midi (juce::MidiMessage::controllerEvent (1, 51, m.instrument.loopOverdub.load() == 1 ? 127 : 0));      // the teaching move sets it: as it is
+                    m.instrument.learnTarget = Instrument::kPatchTarget + 2;  midi (juce::MidiMessage::controllerEvent (1, 52, 0));
+                    const bool learnt = m.instrument.ccMap[50].load() == Instrument::kModelTarget && m.instrument.noteMap[74].load() == Instrument::kSpaceClearTarget
+                                        && m.instrument.ccMap[51].load() == Instrument::kOverdubTarget && m.instrument.ccMap[52].load() == Instrument::kPatchTarget + 2;
+                    m.timerCallback();
+                    m.settingsDirty = false;
+                    midi (juce::MidiMessage::controllerEvent (1, 50, 127));
+                    m.timerCallback();
+                    const bool model = m.settingsDirty && m.instrument.model.load() == 2 && m.models.getSelectedId() == 3;
+                    m.settingsDirty = false;
+                    const int overdub = m.instrument.loopOverdub.load();
+                    midi (juce::MidiMessage::controllerEvent (1, 51, overdub == 1 ? 0 : 127));
+                    m.timerCallback();
+                    const bool overdubbed = m.settingsDirty && m.instrument.loopOverdub.load() == 1 - overdub;
+                    midi (juce::MidiMessage::controllerEvent (1, 51, overdub == 1 ? 127 : 0));      // and back, as the LI-12 checks expect it
+                    m.timerCallback();
+                    m.settingsDirty = false;
+                    const int clears = m.instrument.spaceClear.load();
+                    midi (juce::MidiMessage::noteOn (1, 74, (juce::uint8) 100));
+                    const bool cleared = m.instrument.spaceClear.load() == clears + 1;
+                    midi (juce::MidiMessage::controllerEvent (1, 52, 127));
+                    m.timerCallback();
+                    const float level = playedOf (m.heldNow()).voiceLevel;
+                    check (learnt && model && overdubbed && cleared && m.settingsDirty && juce::exactlyEqual (level, 4.0f) && std::abs (m.voice.values[2].getValue() - 4.0) < 1.0e-6
+                           && m.room.clear.getButtonText() == "CLEAR n74" && m.loop.overdub.getButtonText() == "OVERDUB cc51" && m.voice.names[2].getText() == "VOICE WET LEVEL cc52",
+                           "MD-33 LEARN on MODEL, ROOM's CLEAR (by a note), OVERDUB and VOICE WET's LEVEL; then MODEL picked by CC 50 shows in its box and marks the settings; OVERDUB "
+                           "by CC 51 marks them; note 74 presses CLEAR once; CC 52 at 127 writes LEVEL 4 into the patch, its slider following; the labels name their controllers (\""
+                           + m.room.clear.getButtonText() + "\", \"" + m.loop.overdub.getButtonText() + "\", \"" + m.voice.names[2].getText() + "\"; LEVEL " + juce::String (level, 3) + ")");
+                    m.settingsDirty = m.settingsDirty || was;
+                }
                 check (m.settingsDirty && m.instrument.koruptOn.load() == 1 && juce::exactlyEqual (m.instrument.korupt[kKoruptRate].load(), 0.9f) && m.instrument.koruptChoices[kKoruptOscProgram].load() == 3
                        && m.instrument.koruptChoices[kKoruptMode].load() == 1 && m.instrument.koruptOriginal.load(), "KR-07 KORUPT's switch, knobs and choices act on the instrument and mark the settings for saving; VINTAGE acts");
                 const_cast<bool&> (m.transient) = false;
@@ -926,6 +962,9 @@ int main (int argc, char** argv)
                 check (saved.contains ("name=\"paramdrift_a.mix\" val=\"-0.6") && saved.contains ("name=\"paramdrift_b.range\" val=\"0.75\"") && saved.contains ("name=\"paramdrift_b.offset\" val=\"0.25\"")
                        && saved.contains ("name=\"ccdrift_b.offset\" val=\"49\"") && saved.contains ("name=\"ccdrift_a.speed\" val=\"-1\""),
                        "DQ-19 the settings name DRIFT's eight and their controllers by ID");
+                check (saved.contains ("name=\"ccmodel\" val=\"50\"") && saved.contains ("name=\"notespace.clear\" val=\"74\"") && saved.contains ("name=\"ccloop.overdub\" val=\"51\"")
+                       && saved.contains ("name=\"ccvoice_wet.level\" val=\"52\"") && saved.contains ("name=\"ccdissolve.wet\" val=\"-1\"") && ! saved.contains ("notemodel"),
+                       "MD-33 the settings name the six's controllers by name, and a note only for CLEAR, the action");
                 juce::MemoryBlock bytes;
                 path.loadFileAsData (bytes);
                 const auto* data = static_cast<const char*> (bytes.getData());
@@ -962,6 +1001,11 @@ int main (int argc, char** argv)
                        && juce::exactlyEqual (m.instrument.driftKnobs[kDriftBRange].load(), 0.75f) && juce::exactlyEqual (m.instrument.driftKnobs[kDriftBOffset].load(), 0.25f)
                        && juce::exactlyEqual (m.instrument.driftKnobs[kDriftASpeed].load(), driftParamDefaults[kDriftASpeed]) && m.instrument.ccMap[49].load() == Instrument::kDriftTarget + kDriftBOffset,
                        "DQ-19 and DRIFT's A MIX at -0.6, B RANGE at 0.75, B OFFSET at 0.25 and CC 49 on it are there again, as the panel shows; the others at their defaults");
+            if (round == 1)
+                check (m.instrument.ccMap[50].load() == Instrument::kModelTarget && m.instrument.noteMap[74].load() == Instrument::kSpaceClearTarget
+                       && m.instrument.ccMap[51].load() == Instrument::kOverdubTarget && m.instrument.ccMap[52].load() == Instrument::kPatchTarget + 2 && m.instrument.model.load() == 2
+                       && juce::exactlyEqual (playedOf (m.heldNow()).voiceLevel, 4.0f),
+                       "MD-33 and CC 50 on MODEL, note 74 on CLEAR, CC 51 on OVERDUB and CC 52 on VOICE WET's LEVEL are there again, with MODEL 3 and LEVEL 4");
         }
         path.deleteFile();
     }

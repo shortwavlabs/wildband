@@ -45,3 +45,47 @@ Unmodulated sound: RT-01's oracle digests byte-identical to step 1's. ctest, one
 known failures, their failing lines identical to step 2's run (LI-01: 65 checks, 15 failed; RP-05: 568, 1 failed;
 RT-01 row 10: 594, 1 failed). The checks outside ctest (PANIC, lifecycle, tuner, cost) run once on step 6's last tree,
 which contains this one.
+
+6b. Six MIDI targets (OD-12, OD-15, OD-20, OD-23)
+-------------------------------------------------
+Tree: 44bffbc plus 6b (src/Instrument.h, src/Plugin.cpp, src/Main.cpp, src/InstrumentUI.h, tools/StateCheck.cpp,
+tools/SettingsCheck.cpp, the docs).
+
+What was built: targets 62 to 67, appended after DRIFT's eight, saved by name (model, space.clear, loop.overdub,
+dissolve.wet, dissolve_b.wet, voice_wet.level). MODEL in thirds (value x 3 / 128); ROOM's CLEAR an action (a controller
+rising through 64, or a note); OVERDUB on from 64; the patch's three in their own units (0 to 1, 0 to 4), written into the
+patch by the shell's 30 Hz timer, the last value of a tick winning. No host parameter was added (OD-20 waits for the
+wets' production status; GC-1 to GC-4 are the ports document's rules for adding one).
+- The plug-in took MODEL from its host parameter every block. It now takes it only when the host parameter has moved,
+  as every knob already did, and its timer passes a controller's MODEL to the host parameter. Host automation of MODEL
+  still applies from the next block.
+- Two bounds read DRIFT's IDs (and wrote DRIFT's knobs) up to kNumTargets. With targets appended after DRIFT, that read
+  and wrote past DRIFT's arrays. The RED run showed it: targets 62 to 67 were named "A RANGE", "A SPEED" and so on
+  (driftParamNames, the next array). Both are bounded at kModelTarget now. No other kNumTargets or isAction use needed
+  changing (grep: the CC handler, targetName, targetNamed, restoreMidiMap's isAction, the checks).
+- PANIC (CC 120) resets no setting. A wet move made before it is still written, as a knob's is: a setting, not an
+  action. This differs from a suggestion in the plan's review to drop pending moves on PANIC, and is recorded here for the
+  owner. Nothing pending for MODEL: it is written directly.
+- LEARN: MODEL by a press on its box (the box still opens), CLEAR by its button (armed, not pressed), OVERDUB by its
+  switch (armed, left as it was), the wets by their sliders. Labels and the MODEL box's tooltip name the controller.
+
+Checks, written first and seen failing:
+  state check (plug-in), MD-32: RED 151 checks, 10 failed (MD-32's six; DQ-18 and PU-08's three, below). GREEN 151 of 151.
+    the numbering; LEARN of five, saved by name and restored; MODEL in thirds at 0, 42, 43, 85, 86, 127, 0, the host
+    parameter following, and kept by the next block; OVERDUB at 64 and 63; a note pressing CLEAR once; DISSOLVE A's WET
+    at 1 and VOICE WET's LEVEL at 2.0157 in the patch played, B's untouched; a wet move then PANIC: written.
+  settings check (standalone), MD-33: RED (HEAD's Main.cpp, the new checks) 132 checks, 3 failed, MD-33's three only.
+    GREEN 132 of 132: LEARN of four; MODEL shown in its box and marking the settings; OVERDUB marking them; CLEAR once by
+    a note; LEVEL 4 in the patch, its slider following; labels "CLEAR n74", "OVERDUB cc51", "VOICE WET LEVEL cc52"; the
+    settings naming them (ccmodel, notespace.clear, ccloop.overdub, ccvoice_wet.level); restored.
+Test corrections, not code:
+  DQ-18 required kNumTargets == 62 (A69's total). It now requires DRIFT's eight to end at 62 (kModelTarget), which is
+  what it protects: the targets before keep their numbers.
+  MD-32 first compared B's WET with PatchState's default (1.0); the restored patch holds 0.5. It compares with B's own
+  value before the moves.
+  The first GREEN settings run reported MD-33 failing because the check had not been rebuilt: Main.cpp was restored from
+  its RED copy in the same second the RED build linked, and make compares whole seconds. Touched and rebuilt: 132 of 132.
+PU-08 (every target mapped, state round trip) passes: 8533, 13864 and 13722 bytes, within the bound (20223).
+
+Unmodulated sound: RT-01's digests byte-identical to step 1's. ctest (-j 4): the three known failures, failing lines
+identical to step 2's run.

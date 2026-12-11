@@ -216,7 +216,11 @@ public:
                 instrument.params[(size_t) i].store (v, std::memory_order_relaxed);
             }
         }
-        instrument.model.store (hostModel->getIndex(), std::memory_order_relaxed);
+        if (const int m = hostModel->getIndex(); m != lastModel.load (std::memory_order_relaxed))      // as the knobs: a move by MIDI is not overwritten (A72)
+        {
+            lastModel.store (m, std::memory_order_relaxed);
+            instrument.model.store (m, std::memory_order_relaxed);
+        }
         for (int i = 0; i < kNumSpaceParams; ++i)
         {
             const float v = hostSpace[(size_t) i]->get();
@@ -395,6 +399,7 @@ public:
         for (int i = 0; i < kNumKoruptChoices; ++i) instrument.koruptChoices[(size_t) i] = std::max (0, savedMidiNumber (xml->getStringAttribute (koruptChoiceIds[i]), koruptChoiceCounts[i] - 1));
         // LOOP (LI-06): the same; without them (saved before LOOP), its defaults. OVERDUB (LD12) read strictly: off unless "1"
         instrument.loopOverdub = xml->getStringAttribute ("loop.overdub") == "1" ? 1 : 0;
+        overdubSeen = instrument.loopOverdub.load();      // a restore is not a change to report
         for (int i = 0; i < kNumLoopParams; ++i)
         {
             const float v = xml->hasAttribute (loopParamIds[i]) ? clamp01 ((float) xml->getDoubleAttribute (loopParamIds[i], loopParamDefaults[i])) : loopParamDefaults[i];
@@ -498,7 +503,8 @@ private:
         if (target >= Instrument::kLoopTarget && target < Instrument::kLoopActionTarget) return loopParamIds[target - Instrument::kLoopTarget];
         if (target >= Instrument::kLoopActionTarget && target < Instrument::kMixerTarget) return loopActionIds[target - Instrument::kLoopActionTarget];
         if (target >= Instrument::kMixerTarget && target < Instrument::kDriftTarget) return mixerParamIds[target - Instrument::kMixerTarget];
-        if (target >= Instrument::kDriftTarget && target < Instrument::kNumTargets) return driftParamIds[target - Instrument::kDriftTarget];
+        if (target >= Instrument::kDriftTarget && target < Instrument::kModelTarget) return driftParamIds[target - Instrument::kDriftTarget];
+        if (target >= Instrument::kModelTarget && target < Instrument::kNumTargets) return Instrument::kAddedTargetIds[target - Instrument::kModelTarget];
         return {};
     }
     static int targetNamed (const juce::String& name)
@@ -638,6 +644,20 @@ private:
             }
         }
 
+        if (const int mine = instrument.model.load(); mine != hostModel->getIndex() && hostModel->getIndex() == lastModel.load())      // and MODEL (A72)
+        {
+            lastModel = mine;
+            hostModel->setValueNotifyingHost (hostModel->convertTo0to1 ((float) mine));
+        }
+        // the patch's three settings a controller moved (A72, OD-20): written into the patch, as the editor's sliders write them
+        for (size_t i = 0; i < 3; ++i)
+            if (const float v = instrument.patchMoves[i].exchange (-1.0f); v >= 0.0f)
+                edit ([i, v] (PatchState& st) { (i == 0 ? st.wetA : i == 1 ? st.wetB : st.voiceLevel) = v; });
+        if (const int o = instrument.loopOverdub.load(); o != overdubSeen.load())      // OVERDUB moved by a controller: a setting in the state
+        {
+            overdubSeen = o;
+            updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true));
+        }
         // MIDI mapped to a station or to PREVIOUS / NEXT (Instrument::fire) moves TUNE; a learnt mapping is something to save
         if (const int steps = instrument.navSteps.exchange (0); steps != 0) tuneToStation (dial (hostParams[kTune]->get(), kNumStations).station + steps);
         if (const int slot = instrument.presetRequest.exchange (-1); slot >= 0) tuneToStation (slot);
@@ -726,6 +746,8 @@ private:
     std::array<std::atomic<float>, kNumMixerParams> lastMixer {};
     std::array<juce::AudioParameterFloat*, kNumDriftParams> hostDrift {};
     std::array<std::atomic<float>, kNumDriftParams> lastDrift {};
+    std::atomic<int> lastModel { -1 };
+    std::atomic<int> overdubSeen { 0 };      // what the host was last told of OVERDUB
     std::array<Station, kNumStations> stations;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (WildbandProcessor)
@@ -781,6 +803,7 @@ public:
         voiceMode.setJustificationType (juce::Justification::centredRight);
         addAndMakeVisible (voiceMode);
         voice.edit = [this] (std::function<void (PatchState&)> change) { editSettings (std::move (change)); };      // UI-12 (A56)
+        for (int i = 0; i < 3; ++i) voice.values[(size_t) i].onDragStart = [this, i] { if (learn.getToggleState()) owner.instrument.learnTarget = Instrument::kPatchTarget + i; };      // A72
         addAndMakeVisible (voice);
 
         learn.setButtonText ("MIDI LEARN");
@@ -788,8 +811,10 @@ public:
         learn.onClick = [this] { if (! learn.getToggleState()) owner.instrument.learnTarget = -1; };
 
         for (int i = 0; i < kNumModels; ++i) models.addItem (juce::String (modelNames[i]).toUpperCase(), i + 1);
-        models.setTooltip ("The resonator's model: PITCH = note, SHAPE = structure, TONE = brightness, FEEDBACK = decay, DRIFT = position");
+        models.setTooltip (ui::kModelTip);
         modelAttachment = std::make_unique<juce::ComboBoxParameterAttachment> (owner.modelParameter(), models);
+        modelLearn.action = [this] { if (learn.getToggleState()) { owner.instrument.learnTarget = Instrument::kModelTarget; flash ("Now move a control on your controller for MODEL."); } };      // A72
+        models.addMouseListener (&modelLearn, true);
         auto offer = [this] (juce::ComboBox& box, const juce::String& what, const char* const* texts, int count, std::atomic<int>& choice, const juce::String& tip)
         {
             for (int i = 0; i < count; ++i) box.addItem (what + ": " + texts[i], i + 1);
@@ -836,7 +861,11 @@ public:
             spaceAttachments[(size_t) i] = std::make_unique<juce::SliderParameterAttachment> (owner.spaceParameter (i), room.knobs[(size_t) i]);
         }
         room.on.onClick = [this] { const int on = room.on.getToggleState() ? 1 : 0; editSettings ([on] (PatchState& s) { s.spaceOn = { on, on, on }; }); };
-        room.clear.onClick = [this] { owner.clearSpace(); };
+        room.clear.onClick = [this]
+        {
+            if (learn.getToggleState()) { owner.instrument.learnTarget = Instrument::kSpaceClearTarget; return flash ("Now press the button, pad or key on your controller for this."); }
+            owner.clearSpace();
+        };
         for (size_t k = 0; k < 3; ++k)      // FILTER, DELAY, REVERB, each on its own (UI-12 e)
             room.parts[k].onClick = [this, k] { const int on = room.parts[k].getToggleState() ? 1 : 0; editSettings ([k, on] (PatchState& s) { s.spaceOn[k] = on; }); };
         // KORUPT (KR-12): the same; ORIGINAL straight to the instrument, as it is never saved
@@ -856,7 +885,11 @@ public:
             loop.knobs[(size_t) i].onDragStart = [this, i] { if (learn.getToggleState()) owner.instrument.learnTarget = Instrument::kLoopTarget + i; };
             loopAttachments[(size_t) i] = std::make_unique<juce::SliderParameterAttachment> (owner.loopParameter (i), loop.knobs[(size_t) i]);
         }
-        loop.onOverdub = [this] (bool on) { owner.choose (owner.instrument.loopOverdub, on ? 1 : 0); };      // a setting in the state: the host is told it changed
+        loop.onOverdub = [this] (bool on)
+        {
+            if (learn.getToggleState()) { owner.instrument.learnTarget = Instrument::kOverdubTarget; loop.show (owner.instrument); return flash ("Now press the button or move a control on your controller for this."); }
+            owner.choose (owner.instrument.loopOverdub, on ? 1 : 0);      // a setting in the state: the host is told it changed
+        };      // a setting in the state: the host is told it changed
         loop.onAction = [this] (int a)
         {
             if (learn.getToggleState()) { owner.instrument.learnTarget = Instrument::kLoopActionTarget + a; return flash ("Now press the button, pad or key on your controller for this."); }
@@ -1166,6 +1199,15 @@ private:
             for (int n = 0; n < 128; ++n) if (in.ccMap[(size_t) n].load() == target) cc = n;
             drift.label (i, cc, in.learnTarget.load() == target);
         }
+        {   // A72's six
+            auto mapped = [&in] (int target, bool notes) { int n = -1; for (int k = 0; k < 128; ++k) if ((notes ? in.noteMap : in.ccMap)[(size_t) k].load() == target) n = k; return n; };
+            auto waiting = [&in] (int target) { return in.learnTarget.load() == target; };
+            room.labelClear (mapped (Instrument::kSpaceClearTarget, false), mapped (Instrument::kSpaceClearTarget, true), waiting (Instrument::kSpaceClearTarget));
+            loop.labelOverdub (mapped (Instrument::kOverdubTarget, false), waiting (Instrument::kOverdubTarget));
+            for (int i = 0; i < 3; ++i) voice.label (i, mapped (Instrument::kPatchTarget + i, false), waiting (Instrument::kPatchTarget + i));
+            const auto m = ui::learnt (mapped (Instrument::kModelTarget, false), -1, waiting (Instrument::kModelTarget));
+            models.setTooltip (juce::String (ui::kModelTip) + " MIDI:" + (m.isEmpty() ? juce::String (" none (MIDI LEARN, then press here)") : m));
+        }
         if (const int v = owner.midiMapVersion(); v != mapSeen) { mapSeen = v; learn.setToggleState (false, juce::dontSendNotification); }   // a mapping was learnt, or a state restored
 
         const int tuned = owner.tunedStation(), under = currentStation();
@@ -1230,6 +1272,7 @@ private:
     juce::ToggleButton learn;
     juce::TextButton panicButton, localButton, receive, receiveLearn;
     juce::TextButton clearButton, newButton, wildbandButton, dissolveA, dissolveB;      // the patch field's (step 2c, A53)
+    ui::OnPress modelLearn;      // before the box: it outlives it
     juce::ComboBox models, feedbackModes, driftModes;
     std::unique_ptr<juce::ComboBoxParameterAttachment> modelAttachment;
     std::array<juce::TextButton, 2> nav;

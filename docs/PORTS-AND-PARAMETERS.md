@@ -63,7 +63,18 @@ Depth × COUPLE × source, depth −1 to +1 per cable, smoothed over 20 ms; eval
 - **An explicit migration default (GC-3):** restoring a state saved without the parameter sets it to that default, even in an instance set otherwise.
 - **Both directions between versions (GC-4):** an older build ignores what it does not know.
 
-**The fifty, by version hint:** 1, the ten (`tune` to `static`); 2, `model`; 3, ROOM's nine; 4, KORUPT's five; 5, LOOP's five; 6, the mixer's twelve; 7, DRIFT's eight. The table lists the first twenty-five; LOOP's, the mixer's and DRIFT's are in their sections. All but `model` are MIDI targets (62 targets with PREVIOUS, NEXT, the six stations and LOOP's five actions). No CV input moves TUNE, COUPLE, MIX, LEVEL, STATIC, KORUPT's five, LOOP's five or the mixer's: A71 proposes them ([the audit](p2/CONTROL-COVERAGE-AUDIT.md), §3).
+**The fifty, by version hint:** 1, the ten (`tune` to `static`); 2, `model`; 3, ROOM's nine; 4, KORUPT's five; 5, LOOP's five; 6, the mixer's twelve; 7, DRIFT's eight. The table lists the first twenty-five; LOOP's, the mixer's and DRIFT's are in their sections. All fifty are MIDI targets, `model` since A72 (68 targets with PREVIOUS, NEXT, the six stations, LOOP's five actions and A72's six below). Since A72 a CV input moves each continuous one, TUNE, COUPLE, MIX, LEVEL, STATIC, KORUPT's five, LOOP's five and the mixer's among them (steps 3 to 5; [the audit](p2/CONTROL-COVERAGE-AUDIT.md), §3); KORUPT's two programs are stepped CV destinations.
+
+**MIDI targets added in A72 (step 6; OD-12, OD-15, OD-20, OD-23).** Six, appended after DRIFT's eight (targets 62 to 67), so no saved target moves (GC-2). Saved by name, never by number: the plug-ins' `midiTargets` (`model`, `space.clear`, `loop.overdub`, `dissolve.wet`, `dissolve_b.wet`, `voice_wet.level`); format 1 (`midiMap`, 18 frozen names) cannot name them, so an older build ignores them (MT-4). The standalone's settings: `cc` and the name, and `notespace.clear`.
+
+| Target | What a controller does | Learnt from |
+|---|---|---|
+| `model` (MODEL) | Picks the model in thirds: 0–42 the first, 43–85 the second, 86–127 the third. The host parameter follows (as a knob's: a host move since the last block wins). No trigger input (OD-12: not until model switching is click-free) | A press on the MODEL box while LEARN is on (the box still opens) |
+| `space.clear` (ROOM's CLEAR) | An action, as the button: a controller rising through 64, or a note | The CLEAR button while LEARN is on (armed, not pressed) |
+| `loop.overdub` (OVERDUB) | On from 64, off below (LD16) | The OVERDUB switch while LEARN is on (armed, left as it was) |
+| `dissolve.wet`, `dissolve_b.wet`, `voice_wet.level` (the patch's three) | Their own units, 0 to 1 and 0 to 4 (OD-8), linear. Settings of the patch, not host parameters: the shell's timer (30 Hz) writes the last value into the patch, which is then held explicit, as the sliders do. PANIC resets no setting: a move made before it is still written | Its slider while LEARN is on |
+
+OD-20's host parameters for the three wait for the owner to establish whether they stay production controls; adding them follows GC-1 to GC-4 above. MD-32 (plug-in) and MD-33 (standalone) check the six.
 
 
 | ID | Range, default | What it is | Modulation input |
@@ -234,7 +245,7 @@ The port of Tapestry's DSP ([LOOP.md](p1/LOOP.md)): an independent module with i
 
 **Actions** (not parameters: not automated, never saved; MIDI-learnable, saved by name): CAPTURE, PLAY, MARK, NEXT, CLEAR, as `loop.capture`, `loop.play`, `loop.mark`, `loop.next` and `loop.clear` (LI-08). CAPTURE's arming is never a modulation destination.
 
-**A setting** (2026-12-09; [LOOP.md](p1/LOOP.md), §11): OVERDUB, off or on, off by default. It says how CAPTURE records into a loop that is there: on, it adds to the loop, which keeps playing; off, CAPTURE replaces the loop. It is saved (`loop.overdub` in the plug-ins' state, `loopOverdub` in the standalone's settings), is not a host parameter, and has no MIDI target today. The switch alone starts, stops and clears nothing. **Registered (the owner, 2026-12-09; LD16):** OVERDUB is a future MIDI-mappable control. Not built.
+**A setting** (2026-12-09; [LOOP.md](p1/LOOP.md), §11): OVERDUB, off or on, off by default. It says how CAPTURE records into a loop that is there: on, it adds to the loop, which keeps playing; off, CAPTURE replaces the loop. It is saved (`loop.overdub` in the plug-ins' state, `loopOverdub` in the standalone's settings) and is not a host parameter. The switch alone starts, stops and clears nothing. **A MIDI target since A72 (LD16, OD-15):** `loop.overdub`, on from 64.
 
 **Its ports:**
 
