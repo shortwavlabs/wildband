@@ -1,0 +1,100 @@
+A72 step 8: the combined modulation coverage regression, the audition guide and the records, 2026-12-11
+=====================================================================================================
+Tree: ebb14aa plus step 8 (tests/RoutingTests.cpp; docs/p2/MODULATION-AUDITION-2.md, new; docs/p2/DISPOSITIONS.md;
+docs/p2/CONTROL-COVERAGE-AUDIT.md section 11; this file). No source file of the instrument changed in step 8.
+
+The coverage checks (routing suite, --coverage, MD-48 to MD-52; MD-47 in --loop-outputs; all in its full run)
+  MD-47 no END> while CAPTURING with N2: 1.5 s of a new capture over a playing loop, 0 events, 0 ends counted; END>
+        again once it plays. The ports' table said so; nothing checked it (the advisor's finding). Passed first run:
+        it characterizes the code as it is (Loop's playback is not run while N2 silences it).
+  MD-48 TUNE's two paths: at 0, the cable's detune (from dial().within) equals the dial's own (offCentre), bit for bit,
+        20485 positions at 1, 2, 7, 8 and 64 stations. So plugging a silent cable into TUNE does not move it. Passed
+        first run: the same arithmetic in the same order.
+  MD-49 every CV input that moves a control moves what is heard. Driven by the registry, not a list: of its 54 CV
+        inputs, the 3 that carry a signal (sh.signal_in, drift_a.in, drift_b.in) apart, 51 must exist, and each,
+        cabled alone from ROOM's LEVEL (0.3) at +1 (-1 into COUPLE, at 1, and into the master's LEVEL, which only
+        attenuates), COUPLE 1, must change a digest of 2.5 s against the same patch without it. The digest: every
+        sample of the master's two sides and every output port's value at each block's end. Negative control in the
+        same loop: the same cable at depth 0 changes nothing. 51 moved, 0 at depth 0, 0 cables refused.
+        The patch: "WILDBAND" (DISSOLVE half and half, ROOM's three on, KORUPT on) without its seven CV cables, plus
+        the resonator into VOICE WET and LOOP, KORUPT and VOICE WET into the mixer's channels 2 to 4; LOOP captured
+        1 s and played in its grains (SIZE 0.5); a broadcast as the radio input; the knobs away from their ends.
+  MD-50 every CV and trigger input cabled at once, 62 of 62 (54 CV from DRIFT A, B and C, the S&H, ENV, ROOM's and
+        RADIO's LEVEL and KORUPT's LOCK at +-0.8; 8 trigger from the HITS, the S&H, DRIFT's events and END>), COUPLE 1,
+        6 s: finite, heard (peak 0.842), the master's LEVEL never above its knob; no allocation in process() or
+        panic() (0).
+  MD-51 PANIC at 6 s with all of them cabled: 3 s of exact silence (peak 0), ENV at 0 throughout, LOOP not
+        restarted, STRIKE's plucks held. The inputs are silent after PANIC, as the shell's sources stop with it
+        (MD-23's form).
+  MD-52 3 s with every cable, then every cable unplugged: 0.5 s later each target the engine exposes is its knob
+        again, bit for bit, 27 of 27 (the sixteen of step 5, KORUPT's five and its programs, LOOP's five).
+
+  The first run: 5 checks, 3 failed. Each failure was the test's setup, not the code:
+    MD-49, 5 not moved:
+      FEEDBACK: WILDBAND already cables ROOM's LEVEL into it, so the test's cable was a refused duplicate.
+      COUPLE: its knob was at 1, so +0.3 clamped.
+      DRIFT A's and B's MIX: they act only with the generator's IN cabled, as in the original
+        (Drift.h: inputConnected).
+      STATIC: it is heard only while the receiver fetches (staticT = gap x STATIC).
+    MD-49, 1 moved at depth 0: CUTOFF already had the test's own context cable, so a second cable takes D2's sum,
+      by design not the single cable's bits.
+    The fix for MD-49: WILDBAND's CV cables taken out of the patch, and the four controls each given what they act
+    on, in both twins (COUPLE: a cable to scale; MIX: IN cabled; STATIC: the gap).
+    MD-51 (peak 0.827): the test fed the broadcast after PANIC. The engine's panic() clears its state but does not
+      silence its inputs; the shell stops its sources (RT-12 and the PANIC check cover the shell).
+    MD-52 (4 of 27, each about 0.0004 high after 0.1 s): an unplugged input glides out with a 20 ms time constant
+      (A66, the declick). 0.1 s is 5 time constants; 0.5 s is 25, which takes the residue below half a step of any
+      knob.
+  These failures, and the depth-0 control, show that MD-49 can fail.
+
+The real-time cost of everything cabled at once: the --cost run, 128 cables, below.
+
+Documents
+  docs/p2/MODULATION-AUDITION-2.md: the audition guide for A72, rows A to K, with three questions for the owner (MARK's
+    spacing, ENV before LEVEL, STRIKE's 0.4), and END> at high DENSITY to listen for. It names no candidate: none sealed.
+  docs/p2/CONTROL-COVERAGE-AUDIT.md section 11: OD-13's sustained gates for MUTE, proposed, not built (G1 to G9,
+    the checks to write first, GD-1 to GD-4 for the owner).
+  docs/p2/DISPOSITIONS.md: A72, each disposition against what was done, with the commits.
+  docs/PORTS-AND-PARAMETERS.md: every one of the registry's 119 IDs is named in it. A grep of each ID found 105
+    verbatim; the other 14 are named as ranges (`mixer.in_1` to `mixer.in_4`, LEVEL and PAN 1 to 4,
+    `drift_X.speed_in` ...). No change needed.
+
+The capacity, counted again (the owner: "reassess ... before feature freeze"; interim, not the reassessment)
+  Today: inputs 80 of 128; ports 119 (16-bit index); outputs 39; nodes 21 and steps 15, each of 64; MIDI targets 68 of
+  127; a patch 128 cables.
+  Known and planned:
+    RADIO NEXT and PREV (2 inputs, the next milestone);
+    the MUTE gates (4, OD-13 approved in principle);
+    MODEL's trigger (1, deferred);
+    RADIO B (2 inputs, 4 outputs assumed);
+    GLUE (1 input);
+    WORLD (17 CV outputs and 1 audio, A71's projection).
+  Total: 90 inputs of 128; about 61 outputs and 151 ports.
+  A patch that cables each input once: about 90 cables, under 128, with room for fan-in.
+  Not countable yet:
+    ATMOSPHERE (weather as modulation, ROADMAP.md), whose outputs are not defined; outputs use no input bit;
+    LOCAL's planned controls (OD-22).
+  Nothing found binding on present knowledge. The reassessment stays open until those inventories exist.
+  The 128-bit Mask is `unsigned __int128` (Clang and GCC); a Windows build would need the two-word form, as step 2
+  recorded.
+
+The final tree's runs (ebb14aa plus step 8; builds report ebb14aa...-dirty)
+  RT-01's oracle digests (--print-digests): byte-identical to step 1's
+  routing --capacity 9 of 9; --coverage 5 of 5; --loop-outputs 8 of 8
+  state check 155 of 155; settings check 134 of 134
+  ctest, the whole suite (-j 4): 16 of 19. The three known failures, their failing lines identical to step 2's run:
+  loop integration 65 checks, 15 failed (LI-01); rings 568, 1 (RP-05); routing 612, 1 (RT-01 row 10)
+  tools/run_panic_check.sh: 304 checks, 0 failed; RT-12 4 cases, 0 not silent, 0 inconclusive
+  tools/run_plugin_lifecycle_check.sh --built build: 41 and 52 checks, 0 failed
+  tools/run_tuner_check.sh: 28 checks, 0 failed
+  routing --cost (96 kHz, 32-sample blocks, best of 3, this machine): models 0, 1 and 2 at 16.34, 16.28 and 15.72 us
+  mean per block (4.9 % of the period), worst 43.4 us; every CV slot cabled (128 cables) 16.62 us. Step 7's run,
+  16.68: one run's spread, as step 7 allowed.
+  The build's warnings: the kinds and places as before A72 step 7 (Engine.h's float compares, PanicCheck's prototype,
+  RoutingTests' seven field initializers).
+
+Not run on this tree
+  The window checks (EditorCheck, DepthCheck, the hosted editor): they drive the mouse and wait for the owner.
+  RT-13 in full, and A47's held-out qualification.
+Not changed: LI-01, RP-05, RT-01 row 10 and the RECEIVE/CC 120 gap stay open. p2-modulation-1 stays inconclusive.
+No candidate sealed, nothing installed, merged or released.

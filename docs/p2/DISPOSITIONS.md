@@ -771,3 +771,44 @@ The owner: "Approved: seal p2-routing-7 for the next patching audition." No DSP 
 | "Using the complete proposed inventory, calculate…" | §8: 79 to 92 inputs (the mask holds 64), 116 to 154 ports (the index holds 127); 64 cables enough for today's patches, not for the inventory |
 | "Update PORTS-AND-PARAMETERS.md to accurately reflect the implementation" | Corrected against the source: 83 ports, the fifty host parameters, KORUPT's and LOOP's ports built, DRIFT's MIDI targets, the patch's settings, the standalone's unsaved DRIFT seeds |
 | "Stop for owner review of the complete inventory." | Stopped. Twenty-five decisions (OD-1 to OD-25) and a sequence are in the audit's §9 and §10 |
+
+### A71's review: the expanded modulation, built (A72)
+
+The owner accepted the audit and gave OD-1 to OD-25 and an eight-step sequence. Each step was committed and pushed as a checkpoint on `p2/explicit-patching`:
+
+| Step | Commits | Evidence |
+|---|---|---|
+| 1 | `8910e88` | |
+| 2 | `80a2ac5`, `02ccf41`; the field's wrap `56c89f3` | [A72-capacity.txt](evidence/A72-capacity.txt), [A72-patch-field.txt](evidence/A72-patch-field.txt) |
+| 3 | `e565ece` | [A72-korupt-cv.txt](evidence/A72-korupt-cv.txt) |
+| 4 | `5793f17` | [A72-loop-cv.txt](evidence/A72-loop-cv.txt) |
+| 5 | `29930c1` | [A72-main-cv.txt](evidence/A72-main-cv.txt) |
+| 6 | `44bffbc`, `1981535`, `baa9d00`, `86821d2` | [A72-step6.txt](evidence/A72-step6.txt) |
+| 7 | `ebb14aa` | [A72-step7.txt](evidence/A72-step7.txt) |
+| 8 | this record's commit | [A72-step8.txt](evidence/A72-step8.txt) |
+
+| Asked | Done |
+|---|---|
+| OD-1: "Implement all 26 missing continuous CV destinations." | All 26, in steps 3 to 5. MD-49 checks that each of the 51 control inputs still moves what is heard, and that a cable at depth 0 moves nothing |
+| OD-2: TUNE within the station's slot | The dial's place in the slot plus COUPLE × s × 0.5, clamped to the slot; the station is always the dial's (MD-22). MD-48: at 0 the cable's detune is the dial's, bit for bit |
+| OD-3, OD-4, OD-8: COUPLE; the master LEVEL; VOICE WET's LEVEL | COUPLE is its knob plus the input (MD-19). The master's LEVEL only attenuates (MD-20, and MD-50 with every input cabled). VOICE WET's LEVEL is in its own units, 0 to 4 (MD-21) |
+| OD-5, OD-6, OD-7: KORUPT's programs; SIZE; SPEED | Programs step with a quarter-step hysteresis over the full range (MD-05). SIZE has a hysteresis only while a cable is plugged in, and unplugged is exact (MD-13). SPEED keeps its stop band (MD-12) |
+| OD-9, OD-10: NEXT and MARK | Step 1, LT-10 to LT-16. NEXT and PLAY in one interval play the new splice, also during N3's fade. MARK's capacity is 16; it is refused while capturing or overdubbing. **Reported, not changed:** MARK has no spacing beyond one frame, as the original |
+| OD-11: STRIKE's trigger under the PANIC hold | `resonator.strike_in`, plucking at 0.4, provisional (MD-26 to MD-31) |
+| OD-12, OD-15, OD-20, OD-23: MIDI | MODEL, ROOM's CLEAR, OVERDUB and the three levels as MIDI targets 62 to 67 (MD-32, MD-33). MODEL's trigger is deferred. CAPTURE and CLEAR stay the user's |
+| OD-13: MUTE gates | Semantics proposed, not built: [CONTROL-COVERAGE-AUDIT.md](CONTROL-COVERAGE-AUDIT.md) §11, with four decisions (GD-1 to GD-4) |
+| OD-14, OD-16, OD-18, OD-22, OD-25 | Unchanged as decided: processor switches, DISSOLVE, KORUPT mono, LOCAL, DEPTH by MIDI |
+| OD-17: LOOP's outputs | `loop.env_out` (ENV) and `loop.end_trig_out` (END>) (MD-40 to MD-47). LOOP.md §11.6 and the audit record ORGANIZE's CV, clock sync, CLEAR SPLICES and the expander as deferred by OD-17 |
+| OD-19: the capacity, an isolated checkpoint | Step 2: 128-bit input sets, 16-bit ports, 128 cables, with no change in behaviour against a baseline (RT-45). Rollback was tested with the sealed p2-modulation-1's binary, not assumed from saving by name (RT-45f) |
+| OD-20: CV and MIDI for the three levels; host parameters once production status is set | CV (step 5) and MIDI (step 6b). **No host parameter added:** the owner's production decision comes first, then GC-1 to GC-4 |
+| OD-21: DRIFT's seeds saved before reseeding | The standalone saves both seeds (6c (1)), then RESEED (6c (2)) |
+| "Add the missing deterministic test for PANIC cancelling a pending LOOP trigger during its fade." | PT-11, step 1. It passed on the code as it was: PANIC already cancelled it |
+| "Reassess the final capacity … before feature freeze." | An interim count in [A72-step8.txt](evidence/A72-step8.txt). The full reassessment waits for ATMOSPHERE's and WORLD's inventories, which are not yet defined |
+| "The provisional patch field must not impose an arbitrary limit." | Rows wrap at 46 sockets, provisionally; every port is reachable by the mouse (UI-11a) |
+| At every checkpoint | PORTS-AND-PARAMETERS.md updated against the source. RT-01's digests identical to step 1's at each step. The checks outside ctest that a step touched ran with it, as its evidence lists, and all of them on the final tree. The known failures were kept, none re-baselined. No renders, diagnostic binaries or seals |
+| "Stop for owner review when the expanded modulation implementation is ready for audition." | Stopped after step 8. The guide is [MODULATION-AUDITION-2.md](MODULATION-AUDITION-2.md). No candidate is sealed, and the window checks have not been run: both wait for the owner |
+
+**Not decided here, and still open:**
+- LI-01, RT-13, A47 and the RECEIVE/CC 120 gap.
+- p2-modulation-1 stays inconclusive, not formally accepted.
+- RADIO NEXT and PREV are the next milestone.

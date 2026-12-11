@@ -4113,7 +4113,7 @@ struct LoopRig
 // D14 (B), D15, PR-2 to PR-4; A69): LOOP's slice trigger in the engine. LOOP's own part (LT-02 to LT-06, LT-09) is
 // LoopTests.cpp's; LT-07 is the suites' (LI-01 and the loop suites as before). PR-2's rearming gesture is a PLAY that
 // restarts LOOP (the one PR-4 counts): a PLAY on an empty LOOP, or one that stops it, does not rearm. The input reads
-// every trigger output of its own interval (it feeds none of them). The probe counts the events that pass its gate (the
+// every trigger output of its own interval (LOOP's own END> an end of the interval before: A72, step 7). The probe counts the events that pass its gate (the
 // hold and the 20 ms), whatever LOOP then does with them. By the port's ID, so this compiles, and fails, before it exists
 static void sliceTrigger()
 {
@@ -7995,6 +7995,233 @@ static void loopOutputs()
                + "); END> into PLAY IN and ENV into SPEED: 10 s finite, ENV inside 0 .. 1 (at most " + decimals (envMax, 3) + "), " + std::to_string (played)
                + " ends; no allocation in process() or panic() (" + std::to_string (during) + ")");
     }
+    // MD-47 (step 8): none while CAPTURING with N2, which silences the playback and so ends nothing (the ports' table says so)
+    {
+        LoopRig r;
+        r.capture (1.0f);
+        const bool played = r.until (kLoopEndTrigOut);
+        ++r.c.la[kLoopCapture];      // a new capture, over the loop: N2 silences LOOP until it stops
+        const int events = r.e.trigCount (kLoopEndTrigOut);
+        const uint32_t ends = r.e.looper().ends();
+        r.run (1.5f);
+        const bool capturing = r.e.looper().state() == loop::State::capturing;
+        const int during = r.e.trigCount (kLoopEndTrigOut) - events;
+        const uint32_t counted = r.e.looper().ends() - ends;
+        ++r.c.la[kLoopCapture];
+        const bool again = r.until (kLoopEndTrigOut);
+        check (played && capturing && during == 0 && counted == 0 && again,
+               "MD-47 no END> while CAPTURING (N2): 1.5 s of a new capture over a playing loop, " + std::to_string (during) + " events and "
+               + std::to_string (counted) + " ends counted; END> again once it plays");
+    }
+}
+
+// ---- A72, step 8: the combined coverage regression (MD-48 to MD-52). Every module sounding at once: "WILDBAND" with
+// KORUPT on, ROOM's three on, DISSOLVE half and half, LOOP captured and playing in its grains, the mixer's four channels
+// fed and a broadcast heard. What is heard: every sample of the master's two sides and every output port's value at the
+// end of each block, one digest. The laws are each step's (MD-01 to MD-46); this checks that each input still acts, all
+// together, and that nothing of them stays behind when they are unplugged
+static void coverage()
+{
+    std::printf ("MD-48 to MD-52 A72's combined modulation coverage (step 8)\n");
+    // MD-48: TUNE's two paths agree with no signal: the engine's detune from dial().within, as TUNE's input computes it at
+    // 0, is dial().offCentre, which it uses unplugged, bit for bit. So a cable that carries nothing does not move TUNE
+    {
+        int wrong = 0, tried = 0;
+        for (const int stations : { 1, 2, 7, 8, 64 })
+            for (int k = 0; k <= 4096; ++k, ++tried)
+            {
+                const Dial d = dial ((float) k / 4096.0f, stations);
+                const float cabled = clamp01 ((std::abs (std::clamp (d.within + 0.0f, 0.0f, 1.0f) - 0.5f) * 2.0f - 0.4f) / 0.6f);
+                uint32_t a, b;
+                std::memcpy (&a, &cabled, 4); std::memcpy (&b, &d.offCentre, 4);
+                wrong += a != b;
+            }
+        check (wrong == 0, "MD-48 TUNE's detune through its input at 0 equals the dial's own, bit for bit: " + std::to_string (tried)
+                           + " positions at 1, 2, 7, 8 and 64 stations, " + std::to_string (wrong) + " differ");
+    }
+    constexpr double fs = 48000.0;
+    constexpr int m = 32;
+    constexpr int captured = (int) (1.0 * fs / m), shortRun = (int) (2.5 * fs / m);
+    std::vector<float> radio ((size_t) (12.0 * fs));
+    { TestSource b; b.prepare (fs * 0.73); for (auto& x : radio) x = 1.6f * b.next(); }
+    // the knobs away from their ends, so +0.3 moves each (the master's LEVEL, which only attenuates, -0.3); TUNE as the
+    // instrument sets it, near its slot's edge
+    auto knobs = [] (Controls& c)
+    {
+        for (int i = 0; i < kNumParams; ++i) c.p[i] = 0.4f;
+        c.p[kCouple] = 1.0f; c.p[kLevel] = 0.7f;
+        c.p[kTune] = 2.85f / 8.0f;
+        const Dial d = dial (c.p[kTune], 8);
+        c.detune = d.offCentre; c.tuneWithin = d.within;
+        c.model = 0; c.strum = Controls::kPlayedStrum; c.stereo = Controls::kPlayedStereo;
+        c.strikeResponse = Controls::kPlayedStrikeResponse; c.korupt = 1;
+        for (auto& v : c.sp) v = 0.4f;
+        for (auto& v : c.kp) v = 0.4f;
+        c.lp = { 0.6f, 0.6f, 0.5f, 0.4f, 0.3f };      // LEVEL; SPEED forward; SIZE in the grains; DENSITY; SCAN
+        for (int i = 0; i < 4; ++i) { c.mx[(size_t) i] = 0.6f; c.mx[(size_t) (4 + i)] = 0.4f; c.mx[(size_t) (8 + i)] = 0.0f; }
+        for (auto& v : c.dp) v = 0.4f;
+    };
+    // WILDBAND's seven CV cables (RADIO's and ROOM's outputs into the resonator's six) are taken out, so that each
+    // input's cable is its only one: a second takes D2's sum, by design not the single cable's bits
+    auto patch = []
+    {
+        PatchState s = legacyInstrument (Controls::kPlayedDissolve, 1);
+        for (int i = s.graph.size() - 1; i >= 0; --i)
+            if (ports[s.graph[i].from].type == PortType::CV) s.graph.disconnect (s.graph[i].from, s.graph[i].to);
+        s.spaceOn = { 1, 1, 1 };
+        s.wetA = 0.4f; s.wetB = 0.5f; s.voiceLevel = 1.5f;
+        s.graph.connect (kRingsAudioOut, kVoiceWetEngineIn);
+        s.graph.connect (kLoopAudioOut, kMixerIn2);
+        s.graph.connect (kKoruptMixedOut, kMixerIn3);
+        s.graph.connect (kVoiceWetAudioOut, kMixerIn4);
+        return s;
+    };
+    struct Rig
+    {
+        std::unique_ptr<Engine> e = std::make_unique<Engine>();
+        Controls c;
+        std::vector<float> l = std::vector<float> (m), r = std::vector<float> (m);
+        uint64_t h = 0xcbf29ce484222325ull;
+        int b = 0, refused = 0;
+        void block (const float* radio)
+        {
+            if (b == 1 || b == captured) ++c.la[kLoopCapture];      // the first block takes the counts as they stand (LP-04)
+            e->process (radio, radio, radio, l.data(), r.data(), m, c);
+            h = fnv (fnv (h, l.data(), m), r.data(), m);
+            float outs[2 * kFirstInput];
+            for (int o = 0; o < kFirstInput; ++o) { outs[2 * o] = e->output (o, 0); outs[2 * o + 1] = e->output (o, 1); }
+            h = fnv (h, outs, 2 * kFirstInput);
+            ++b;
+        }
+    };
+    auto make = [&] (const std::vector<std::tuple<int, int, float>>& cables, float gap = 0.0f)
+    {
+        auto x = std::make_unique<Rig>();
+        x->e->prepare (fs);
+        knobs (x->c);
+        x->c.room.level = 0.3f;
+        x->c.gap = gap;
+        PatchState s = patch();
+        for (const auto& [from, to, depth] : cables) x->refused += s.graph.connect (from, to, depth) != ConnectError::None;
+        apply (s, x->c);
+        return x;
+    };
+    int refused = 0;
+    auto heard = [&] (const std::vector<std::tuple<int, int, float>>& cables, float gap)
+    {
+        auto x = make (cables, gap);
+        while (x->b < shortRun) x->block (radio.data() + (size_t) x->b * m);
+        refused += x->refused;
+        return x->h;
+    };
+    // MD-49: each input moves what is heard, against the same patch without it; a cable at depth 0 moves nothing. Three
+    // act only with what they act on, in both: COUPLE scales cables (one, DRIFT C into CUTOFF); DRIFT's MIX blends its
+    // IN (RADIO's LEVEL in it), as the original's; STATIC is the receiver's static, heard while it fetches (the gap)
+    {
+        const int signals[] = { kShSignalIn, kDriftAIn, kDriftBIn };      // they carry a signal, not a control's value
+        const uint64_t plain = heard ({}, 0.0f);
+        int controls = 0, moved = 0, zeroMoved = 0, signalCount = 0;
+        std::string still, zero;
+        for (int in = kFirstInput; in < kNumPorts; ++in)
+        {
+            if (ports[in].direction != PortDirection::Input || ports[in].type != PortType::CV) continue;
+            if (std::find (std::begin (signals), std::end (signals), in) != std::end (signals)) { ++signalCount; continue; }
+            ++controls;
+            std::vector<std::tuple<int, int, float>> with;
+            if (in == kResCoupleCvIn) with.emplace_back (kDriftCOut, kSpaceCutoffIn, 0.2f);
+            if (in == kDriftAMixIn) with.emplace_back (kRadioLevelOut, kDriftAIn, 1.0f);
+            if (in == kDriftBMixIn) with.emplace_back (kRadioLevelOut, kDriftBIn, 1.0f);
+            const float gap = in == kRadioStaticCvIn ? 1.0f : 0.0f;
+            const uint64_t without = with.empty() && gap == 0.0f ? plain : heard (with, gap);
+            // +0.3; -0.3 into the two at 1 (COUPLE's knob) or that only attenuate (the master's LEVEL)
+            const float depth = in == kMasterLevelCvIn || in == kResCoupleCvIn ? -1.0f : 1.0f;
+            auto plus = with, none = with;
+            plus.emplace_back (kRoomLevelOut, in, depth);
+            none.emplace_back (kRoomLevelOut, in, 0.0f);
+            if (heard (plus, gap) != without) ++moved; else still += std::string (" ") + ports[in].id;
+            if (heard (none, gap) != without) { ++zeroMoved; zero += std::string (" ") + ports[in].id; }
+        }
+        check (controls == 51 && signalCount == 3 && moved == controls && zeroMoved == 0 && refused == 0,
+               "MD-49 every CV input that moves a control (" + std::to_string (controls) + " of the registry's CV inputs; the other "
+               + std::to_string (signalCount) + " carry a signal) moves what is heard, cabled alone at +0.3 (-0.3 into COUPLE and the master's LEVEL), COUPLE 1: "
+               + std::to_string (moved) + " moved" + (still.empty() ? "" : "; not:" + still) + "; at depth 0, " + std::to_string (zeroMoved)
+               + " moved" + (zero.empty() ? "" : ":" + zero) + "; " + std::to_string (refused) + " cables refused");
+    }
+    // MD-50 to MD-52: everything at once. Every CV and trigger input cabled, from DRIFT, the S&H, ENV, the environment, the
+    // HITS, DRIFT's and END>'s events; COUPLE 1. 6 s, PANIC, 3 s; then every cable unplugged
+    {
+        const int cv[] = { kDriftAOut, kDriftBOut, kDriftCOut, kShHoldOut, kLoopEnvOut, kRoomLevelOut, kRadioLevelOut, kKoruptLockOut };
+        const int trig[] = { kRadioHitsTrigOut, kRoomHitsTrigOut, kShTrigOut, kDriftATrigOut, kDriftBTrigOut, kLoopEndTrigOut };
+        std::vector<std::tuple<int, int, float>> all;
+        int inputs = 0, k = 0;
+        Graph g = patch().graph;
+        for (int in = kFirstInput; in < kNumPorts; ++in)
+        {
+            const bool isCv = ports[in].type == PortType::CV, isTrig = ports[in].type == PortType::Trigger;
+            if (! isCv && ! isTrig) continue;
+            ++inputs;
+            for (int j = 0; j < 8; ++j, ++k)
+            {
+                const int from = isCv ? cv[k % 8] : trig[k % 6];
+                const float depth = isCv ? (k % 3 == 0 ? -0.8f : 0.8f) : 1.0f;
+                if (g.connect (from, in, depth) == ConnectError::None) { all.emplace_back (from, in, depth); break; }
+            }
+        }
+        const std::vector<float> none ((size_t) m);
+        auto x = make (all);
+        const bool everyOne = (int) all.size() == inputs && inputs == 54 + 8;
+        bool finite = true, ceiling = true, envZero = true;
+        float before = 0.0f, after = 0.0f;
+        int startsAtPanic = 0, plucksAtPanic = 0, during = -1;
+        std::thread t ([&] {
+            watched = pthread_self(); allocs = 0; malloc_logger = countAllocs;
+            for (; x->b < (int) (9.0 * fs / m); )
+            {
+                if (x->b == (int) (6.0 * fs / m))
+                {
+                    x->e->panic();
+                    startsAtPanic = x->e->loopStarts.load(); plucksAtPanic = x->e->pluckCount();
+                    envZero = x->e->output (kLoopEnvOut, 0) == 0.0f;
+                }
+                const bool panicked = x->b >= (int) (6.0 * fs / m);
+                x->block (panicked ? none.data() : radio.data() + (size_t) x->b * m);      // the shell's sources stop with PANIC (MD-23)
+                ceiling = ceiling && x->e->mainTargets()[15] <= x->c.p[kLevel];
+                for (int i = 0; i < m; ++i)
+                {
+                    finite = finite && std::isfinite (x->l[(size_t) i]) && std::isfinite (x->r[(size_t) i]);
+                    (panicked ? after : before) = std::max (panicked ? after : before, std::max (std::abs (x->l[(size_t) i]), std::abs (x->r[(size_t) i])));
+                }
+                if (panicked) envZero = envZero && x->e->output (kLoopEnvOut, 0) == 0.0f;
+            }
+            malloc_logger = nullptr; during = allocs.load(); });
+        t.join();
+        check (everyOne && finite && ceiling && before > 1.0e-3f && during == 0,
+               "MD-50 every CV and trigger input cabled at once (" + std::to_string (all.size()) + " of " + std::to_string (inputs)
+               + "), COUPLE 1, 6 s: finite, heard (peak " + decimals (before, 3) + "), the master's LEVEL never above its knob; no allocation in process() or panic() ("
+               + std::to_string (during) + ")");
+        check (after == 0.0f && envZero && x->e->loopStarts.load() == startsAtPanic && x->e->pluckCount() == plucksAtPanic,
+               "MD-51 PANIC with all of them cabled: 3 s of exact silence (peak " + decimals (after, 6) + "), ENV at 0, LOOP not restarted and STRIKE held by its triggers");
+        // MD-52: 3 s with every cable, then every cable unplugged: each target the engine exposes is its knob again, bit for
+        // bit, once its input has glided out (20 ms, A66's; 0.5 s is 25 of them, past half a step of any knob)
+        x = make (all);
+        while (x->b < (int) (3.0 * fs / m)) x->block (radio.data() + (size_t) x->b * m);
+        apply (patch(), x->c);
+        for (int i = 0; i < (int) (0.5 * fs / m); ++i) x->block (radio.data() + (size_t) x->b * m);
+        const auto& c = x->c;
+        const auto main = x->e->mainTargets();
+        const std::array<float, 16> knob { c.detune, c.p[kStatic], c.p[kMix], c.p[kCouple], c.wetA, c.wetB, c.voiceLevel, c.mx[0], c.mx[1], c.mx[2], c.mx[3],
+                                           c.mx[4], c.mx[5], c.mx[6], c.mx[7], c.p[kLevel] };
+        int same = 0;
+        std::string off;
+        auto compare = [&] (const char* what, int i, float got, float want)
+        { if (std::memcmp (&got, &want, 4) == 0) ++same; else off += std::string (" ") + what + std::to_string (i) + "=" + decimals (got, 4) + "/" + decimals (want, 4); };
+        for (int i = 0; i < 16; ++i) compare ("main", i, main[(size_t) i], knob[(size_t) i]);
+        for (int i = 0; i < kNumKoruptParams; ++i) compare ("korupt", i, x->e->koruptTargets()[i], c.kp[(size_t) i]);
+        for (int i = 0; i < kNumLoopParams; ++i) compare ("loop", i, x->e->loopTargets()[i], c.lp[(size_t) i]);
+        if (x->e->koruptPrograms()[0] == c.kc[kKoruptOscProgram] && x->e->koruptPrograms()[1] == c.kc[kKoruptSubProgram]) ++same; else off += " programs";
+        check (same == 27, "MD-52 every cable unplugged after 3 s: 0.5 s later, each exposed target its knob again, bit for bit (the sixteen of step 5, KORUPT's five and its programs, LOOP's five): "
+                           + std::to_string (same) + " of 27" + (off.empty() ? "" : "; off:" + off));
+    }
 }
 
 int main (int argc, char** argv)
@@ -8006,6 +8233,7 @@ int main (int argc, char** argv)
     if (argc > 1 && std::string (argv[1]) == "--drift") { sampleAndHold(); drifts(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }
     if (argc > 1 && std::string (argv[1]) == "--strike-clear") { strikeClear(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: MD-26 to MD-31 alone
     if (argc > 1 && std::string (argv[1]) == "--reseed") { reseed(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: MD-34 to MD-38 alone
+    if (argc > 1 && std::string (argv[1]) == "--coverage") { coverage(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: MD-48 to MD-52 alone
     if (argc > 1 && std::string (argv[1]) == "--loop-outputs") { loopOutputs(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: MD-40 to MD-46 alone
     if (argc > 1 && std::string (argv[1]) == "--main-cv") { mainCv(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: MD-16 to MD-25 alone
     if (argc > 1 && std::string (argv[1]) == "--loop-cv") { loopCv(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: MD-08 to MD-15 alone
@@ -8147,6 +8375,7 @@ int main (int argc, char** argv)
     strikeClear();
     reseed();
     loopOutputs();
+    coverage();
     strikeHeldByPanic();
     adoption();
     portsCarry();

@@ -741,3 +741,45 @@ The order follows the owner's focus: LOOP NEXT first, then KORUPT and LOOP. Capa
 - LI-01, RT-13, A47 and the RECEIVE/CC 120 gap.
 - The formal acceptance of p2-modulation-1.
 - Whether to clean up DRIFT's two names (the resonator's DRIFT and the DRIFT generators; D7).
+
+## 11. OD-13: sustained gates for MUTE, proposed (2026-12-11, A72 step 8; not built)
+
+The owner approved four MUTE gate inputs in principle, to be defined apart from the one-shot trigger type before anything is built (OD-13). This is that definition, for review. Nothing here is implemented.
+
+**What a trigger input does today (C5, `TriggerInput`):**
+- It acts once per rising edge through 0.5. A level held high does nothing more, and a fall does nothing (C5.3).
+- An edge sooner than its interval after the last one is dropped, never queued (C5.4).
+- It takes one cable, from a trigger output only (C5.5, D9).
+
+A gate differs: what it does lasts as long as its level.
+
+| # | Proposed | Why |
+|---|---|---|
+| G1 | **A port type of its own, `Gate`,** beside audio, CV and trigger. A gate input acts for as long as its level is high, and stops acting when it falls | D9's strict distinction between cable types; a trigger's once-per-edge rule (C5.3) must not change |
+| G2 | **Its sources: CV outputs** (DRIFT A, B and C; the S&H's HOLD; LOOP's ENV; the environment's levels). **Trigger outputs are refused** | A trigger is one control interval at 1 (C5.1), so as a gate it would mute for 16 samples: inaudible, and misleading. Accepting them is decision GD-1 |
+| G3 | **The level:** depth × source, read once a control interval. It is high from 0.5 and stays high until it falls below 0.4. Negative depth inverts it. COUPLE does not scale it, as it scales no trigger input | 0.5 is the trigger's threshold. The 0.1 hysteresis stops a slow or noisy source (DRIFT near 0.5, ENV) from chattering |
+| G4 | **With the switch:** the channel is muted while the switch is on **or** the gate is high. The gate never writes the switch: not its saved state, host parameter, MIDI mapping or display | "Preserve manual mute behavior and state" (OD-13). With no cable, MUTE is exactly today's |
+| G5 | **Gate high means muted** | Matches the socket's name. The inverse, open while high, is the same with negative depth (G3) |
+| G6 | **How fast:** the existing 5 ms mute glide applies to the gate too, so no edge clicks. There is no minimum interval: a level cannot pile up events, and G3's hysteresis bounds chatter | MX-01's glide is the mute's own |
+| G7 | **One cable per gate input** | As for triggers (C5.5, D12). Up to four, joined as "any high", is decision GD-3 |
+| G8 | **PANIC holds nothing:** muting starts no sound (PR-6). Unplugging releases the gate through the same glide | — |
+| G9 | **Nothing new is saved.** The cable is saved by ID, and an older build drops only that cable (RT-45f, MD-41). Four inputs: 84 of 128 | — |
+
+**Checks to write first, red before the code:**
+- **No cable:** the mixer is bit for bit today's (RT-01).
+- **Gate behaviour:**
+  - a gate high mutes within the glide and falls back on release;
+  - with the switch on, the channel stays muted whatever the gate does;
+  - the switch's saved state, host parameter and MIDI value never move.
+- **Hysteresis:** a ramp with noise around 0.5 changes the state once each way.
+- **Typing:** a trigger or audio output is refused, and so is a second cable.
+- **Safety:** PANIC with all four cabled; no allocation; saved, read back and rolled back.
+
+**Decisions for the owner:**
+
+| # | Question | Recommended |
+|---|---|---|
+| GD-1 | Gate sources: CV outputs only, or trigger outputs too? | CV only (G2) |
+| GD-2 | The thresholds: high from 0.5, low below 0.4 | Yes (G3) |
+| GD-3 | One cable per gate input, or up to four joined as "any high"? | One (G7) |
+| GD-4 | Switch and gate combined by OR, the gate never touching the switch | Yes (G4) |
