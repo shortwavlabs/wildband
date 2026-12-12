@@ -190,3 +190,6 @@ through AppKit in real windows, not a hand on a mouse. The owner's p2-modulation
     CLR MRK and MUTE 1 to 4 with their sockets and whole labels. A MUTE gate, a trigger and a CV input are drawn alike (round,
     in the module's colour): already among the production patch bay's requirements.
   Not run: RT-41's standalone part. The older standalone allows one running copy, and the owner's was open.
+  Run after that (22:29 to 22:31), the owner's copy closed: RT-41's standalone part, 3 checks, 0 failed. p2-routing-3's sealed
+    standalone opened this build's settings under the test profile, was quit from its menu and saved them; this build reads back
+    explicitPatch and the same patch, exactly. The patch is NEW with LOCAL into MIXER IN 3: none of A74's ports is in it.
