@@ -1,0 +1,62 @@
+A74: the third modulation candidate, auditions/p2-modulation-3
+=============================================================
+2026-12-12, times UTC. The owner, to "Should I seal this build as p2-modulation-3 for your next audition": "Yes, seal it".
+Every build and check below ran under the storage guard; the seal also under the coordination guard (idle, --disruptive).
+
+1. The candidate
+----------------
+  Sealed 04:45:42 to 04:48:11 from 5a6037e6d4f71779baa329d03fe5b1b078100030 by tools/make_candidate.sh (a clean rebuild in
+  build/, then every program the folder carries built by name; CMAKE_BUILD_PARALLEL_LEVEL=8).
+  152 files, 111 MB. COMMIT reads 5a6037e6d4f71779baa329d03fe5b1b078100030. shasum -a 256 -c SHA256SUMS: exit 0.
+  The app's BUILD.txt: commit 5a6037e6d4f71779baa329d03fe5b1b078100030, Release, AppleClang 21.0.0.21000401, macOS 12.0,
+  arm64; JUCE d60b7a78030661574a615b586d9325ba7a7fa7dd. The script's codesign --verify --deep of each bundle passed.
+    WILDBAND.app            00664c263dee1129e5721f6c66acc89c91ceab516ca195b10f65818adab58d29
+    WILDBAND.component      df3ad33d7ec94bf149ade1c7b3644f306c9beb3ad997ba9f0330ddc90af1466c
+    WILDBAND.vst3           b043985478718882df909e2bec179ab548ac429a49f439110dfaf0e8cba2d9b8
+    (each bundle's Contents/MacOS/WILDBAND, as in the folder's SHA256SUMS)
+  Against the build A74.txt's window checks (section 8) ran on: src/ is the same. src/ at 5a6037e equals src/ at 85e8b66.
+  That build's BUILD.txt reads 0566dc0...-dirty, as it was made before 85e8b66 was committed: built 2026-12-12 03:34, no
+  file of src/ was newer than it before this rebuild. Its app was e8fff17059c6ae762aa79dbd0f9b49459155dad7fe9ad6f5f6811dbdc3f49c20;
+  the bytes differ, at the least by the commit they carry.
+  The other candidates: a listing of every other file under auditions/ (name, size, modification time; 2596 files) is
+  identical before the seal, after it and after the checks. p2-modulation-1's and p2-modulation-2's SHA256SUMS: exit 0.
+  build/ against the folder: every file under the folder's build/ has its digest in the checkout's build/: exit 0.
+
+2. The headless checks on the candidate's own binaries (04:48:22 to 05:18:50)
+-----------------------------------------------------------------------------
+  From inside the folder, its programs and scripts:
+    wildband_tests 1252, rings 568 (1 failed: RP-05 at 88.2 kHz), ROOM 86, KORUPT 87, KORUPT integration 35, LOOP 634,
+    LOOP integration 65 (15 failed: LI-01), routing 643 (1 failed: RT-01 row 10), DRIFT 16, patch edits 41, the state
+    check 162, PANIC 326, lifecycle 41 and 52 (the AU as built), the tuner 28, the plug-in check's full mode 118, and
+    SettingsCheck 135.
+    The 17 failing lines are, word for word, those of the suite before A74's work; none re-baselined.
+    wildband_routing_tests      d727e20ebc2c0bd6417cd9d4dc7a71f031114c44eeb6088f82279265827a83c9
+    wildband_state_check        e2e02e9cdc653e87e2427ef25d6e34253676c06e19b4a551a382d3b61efe920f
+    wildband_panic_check        7566a069cf0eb567765f84f37e76fee340be310f7fc6ac42732cc379c2b8d140
+  From build/ (the same bytes, section 1), the suite's eight tests the folder does not carry: the LOOP editor tests, the
+  KORUPT, LOOP and DRIFT references, build_identity, pinned_checkout, rings_manifest, korupt_no_rack: 8 of 8.
+  SHA256SUMS before and after: exit 0.
+  The folder's standalone was opened once, muted, with a profile of its own (deleted after): its title reads
+  "build 5a6037e6d4", and the new button and sockets are there.
+
+3. The window checks
+--------------------
+  Not run on these bytes. EditorCheck (33), DepthCheck (107), the hosted editor (34) and RT-41's standalone part (3) passed
+  on a build of the same src/ (A74.txt, section 8). They need the screen, unlocked and left alone: the owner's to say.
+
+4. Not run on the candidate
+---------------------------
+  - auval, the hosted PANIC check (PX-07, PI-06) and the installed-identity check: nothing is installed.
+  - RT-41's plug-in rollback against p2-routing-3, p2-modulation-1 or p2-modulation-2.
+  - RT-13 and A47's held-out qualification, which stay as they were.
+
+5. Storage
+----------
+  The seal: allocated +0.125 GB, apparent +0.116 GB. The checks: +0.000 GB each. The project: 3.52 GB allocated (3.44 GB
+  apparent) of its 10 GB budget. build/ reused; nothing rendered; no build tree added.
+
+6. What it is
+-------------
+  An audition candidate, not formal qualification. Its guide (MODULATION-AUDITION-3.md, in the folder) lists the known
+  limitations and the open red tests (LI-01, RP-05, RT-01 row 10; RT-13, A47 and the RECEIVE/CC 120 gap stay open).
+  Nothing is installed, merged or released, and the second receiver is not started.
