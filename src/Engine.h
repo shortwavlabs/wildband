@@ -398,8 +398,9 @@ public:
     static constexpr float kCeiling = 0.89f;   // about -1 dBFS; the output never exceeds it
     static constexpr int kControlInterval = 16;
     /** A pluck from STRIKE IN (A72, OD-11): one strength, whatever its source or COUPLE (no trigger input is scaled by COUPLE).
-        0.4 is what a full-scale hit into STRIKE's CV gives at COUPLE's default (0.40). Provisional: the owner's audition decides */
-    static constexpr float kStrikeTriggerVelocity = 0.4f;
+        0.6 is what a full-scale hit into STRIKE's CV gives at COUPLE 0.6; 0.4, COUPLE's default, was "too soft" (the owner,
+        A74). Provisional: the owner's audition decides */
+    static constexpr float kStrikeTriggerVelocity = 0.6f;
     /** VOICE WET's level by DISSOLVE's old place (Migrate.h) */
     static constexpr const auto& kTrim = kVoiceTrim;
     /** The one thing R8 changed of those levels (docs/p1/RINGS-R8.md): after the resonator, whose output is some 10 dB lower than a broadcast, DISSOLVE's loop

@@ -7525,6 +7525,43 @@ static void strikeClear()
                + "), each of one strength (" + std::to_string (velocity[0]) + ", " + std::to_string (velocity[1]) + ", " + std::to_string (velocity[2]) + "; the constant "
                + std::to_string (Engine::kStrikeTriggerVelocity) + "); held high, nothing more; no cable, nothing (" + std::to_string (none->plucks()) + ")");
     }
+    // MD-59 (A74, the owner: 0.4 "too soft"): plucks with nothing else sounding, in each model, their peaks averaged over 16
+    // (the strings excite each with a random burst, 2 dB apart from one to the next). STRIKE IN's are 2 dB louder at least than
+    // STRIKE CV's full-scale hits at COUPLE 0.4 (what they were), and no louder than those at COUPLE 1, strength 1: the
+    // strongest the resonator was accepted with (RINGS-R8, L3 and RP-21). The CV's own strengths as before
+    {
+        struct Plucked { double dB = 0.0; float peak = 0.0f, velocity = 0.0f; };
+        auto pluck = [&] (int model, bool trigger, float couple) {
+            auto x = strikeRig (trigger, couple);
+            x->c.model = model;
+            if (! trigger)
+            {
+                PatchState s;
+                s.graph.connect (kRingsAudioOut, kMasterAudioIn); s.graph.connect (kRoomActivityOut, kResExciteIn, 1.0f);
+                apply (s, x->c);
+            }
+            Plucked p;
+            for (int k = 0; k < 16; ++k)
+            {
+                x->c.room.activity = 0.0f; x->run (1.0f);
+                x->peak = 0.0f;
+                x->c.room.activity = 1.0f; x->run (0.3f);
+                p.dB += 20.0 * std::log10 (std::max (x->peak, 1.0e-9f)) / 16.0; p.peak = std::max (p.peak, x->peak);
+            }
+            p.velocity = x->e.resonator().velocity;
+            return p;
+        };
+        bool each = true;
+        std::string said;
+        for (int m = 0; m < 3; ++m)
+        {
+            const auto t = pluck (m, true, 0.4f), soft = pluck (m, false, 0.4f), hard = pluck (m, false, 1.0f);
+            each = each && t.dB - soft.dB >= 2.0 && t.dB <= hard.dB && t.peak < Engine::kCeiling && soft.velocity == 0.4f && hard.velocity == 1.0f;
+            said += (m == 0 ? "modal " : m == 1 ? "; sympathetic " : "; string ") + decimals (t.dB - soft.dB, 1) + " dB over it, " + decimals (hard.dB - t.dB, 1)
+                    + " dB under COUPLE 1's, peak " + decimals (t.peak, 3);
+        }
+        check (each, "MD-59 STRIKE IN's plucks, strength " + decimals (Engine::kStrikeTriggerVelocity, 2) + ", against STRIKE CV's full-scale hits at COUPLE 0.4: " + said);
+    }
     // MD-28: STRIKE's own 80 ms: an edge sooner after the last one acted on is dropped, never queued
     {
         auto x = strikeRig (false, 0.4f);

@@ -48,3 +48,21 @@ offers an auto-level that scales recordings towards 0.8; auto-level was omitted 
 Tried and rejected for the manual patch: LOCAL's loop into MIXER LEVEL 1 (28 dB under normal at the loudest), KORUPT's SQUARE
 as the loop (30 dB under), VOICE WET's LEVEL (STOPPED, the blend's dry side still sounds at full level), KORUPT's
 OSC or SUB as the gated source (silent without an input).
+
+2. STRIKE's trigger strength (the owner: 0.4 "too soft")
+--------------------------------------------------------
+STRIKE CV and STRIKE's trigger meet in one place, the resonator's pluck of a given strength, 0 to 1 (RingsVoice::pluck).
+  The CV: a hit's strength is COUPLE x DEPTH x its peak over 4 ms, at most COUPLE. Beside it, a cabled CV backs the steady
+  excitation off. Neither is changed.
+  The trigger: one strength, no COUPLE (no trigger input is scaled). 0.4 was a full-scale CV hit's at COUPLE's default, 0.4.
+Now 0.6: a full-scale CV hit's at COUPLE 0.6. The resonator's limits (RINGS-R8, L3 and RP-21's drive) were measured with CV
+hits at COUPLE 0, 0.4 and 1.0, so with strengths up to 1.
+  MD-59, failing at 0.4 first (0.0, 0.0 and -0.2 dB), passing at 0.6. The peaks of 16 plucks, nothing else sounding:
+           over a full CV hit at COUPLE 0.4   under one at COUPLE 1   the highest peak (the ceiling is 0.89)
+    modal             3.4 dB                          4.0 dB                  0.074
+    sympathetic       3.5 dB                          3.8 dB                  0.116
+    string            3.2 dB                          4.3 dB                  0.072
+  (The string models excite each pluck with a random burst: one pluck and the next are some 2 dB apart, so the check averages.)
+  Unchanged and passing: the 80 ms interval (MD-28), PANIC's hold (MD-29), one strength at COUPLE 0, 0.4 and 1 (MD-27).
+For the owner: whether 0.6 is enough. 0.8 and 1.0 remain inside the same limits.
+The suite at this engine (ctest, 19 tests): 16 passed; the same 17 failing lines as at 7da63cc (LI-01 15, RP-05 1, RT-01 row 10 1).
