@@ -261,6 +261,17 @@ One cohesive enclosure, vintage experimental radio meets playful modern electron
 
 **The patch field (owner, 2026-12-01):** one dedicated, consolidated field inspired by Moog's semi-modular instruments, extending today's patch bay; sockets grouped by module, inputs and outputs plainly told apart; it may be substantial, and **no socket limit is set before feature completeness and the control-contract review**, which also decide layout and geometry ([requirements](MODULATION-AND-PATCH-FIELD.md)).
 
+**The production patch field (owner, 2026-12-12, A74; [record](p2/DISPOSITIONS.md)).** "Functional but increasingly dense." Registered for the production UI review, not built. Every accepted patching gesture is preserved:
+- clear module grouping and visual hierarchy;
+- distinct audio, CV, trigger and gate socket types;
+- signal activity indicators;
+- input and output labels told apart at a glance;
+- accessible cable attenuverters;
+- cable depth labels that never obscure sockets (A73: today's upper input line's can);
+- dense patches and overlapping cables handled well;
+- STRIKE CV and STRIKE's trigger plainly different;
+- room for RADIO B, WORLD and ATMOSPHERE without making patching harder.
+
 **Names (owner, 2026-12-09; [record](p2/ROUTING.md), §16.13; [VOICE.md](p2/VOICE.md), §5).** Production UI decisions, registered and not built: VOICE is the section's name; BLEND is its crossfader's (today's MIX); STATIC belongs in RADIO. VOICE's independent dry and wet sources are an intentional creative feature. No label, ID or layout is changed before P4.
 
 Candidate sections TUNER, WORLD, RESONANCE/CORRUPTION, DISSOLVE, ROOM, TOUCH, LOOP, MIXER, PATCH FIELD. Final set follows sonic evidence; ROOM (filter, delay, reverb) is in it. **ROOM requirements:** one recognisable section after the voice, with its filter, delay and reverb distinguishable by touch and by label; its feedback visible and its recovery (PANIC) within reach; sockets for what the review makes patchable. **Offline-rendering status (Essential, owner 2026-12-01):** RECEIVE off, connecting or buffering, active, suspended by the host, offline rendering, and unavailable or stale sources told apart, without modals or repeated notifications ([requirements](RECORDING-AND-RENDERING.md#offline-rendering-status-interface-requirement)); a minimal development status is allowed before P4. **WORLD requirements:** RADIO, EARSHOT (the microphone source), FIELD, MOTION and ATMOSPHERE read as sources, never as processing; DRIFT reads as internal. FIELD NOISE is labelled a sonification. The microphone's permission and activity appear only there: nothing in ROOM may suggest that it processes the microphone. Immediate gratification, progressive discovery, visible signal flow, productive accidents, easy recovery. Signature original compact illuminated segmented/icon display: real tune/lock/connection, microphone identity and permission, microphone/phone/weather activity, qualified DSP telemetry, MIDI, feedback. Optional responsive character only if meaningful; no fabricated telemetry or safety obstruction.

@@ -1,0 +1,15 @@
+A74: the p2-modulation-2 audition's review, and the next checkpoints (2026-12-12)
+
+The owner's verdict on auditions/p2-modulation-2 (sealed at 7da63cc): conditional acceptance. The dispositions are in
+DISPOSITIONS.md ("The p2-modulation-2 audition"); the production patch field's requirements in the roadmap (P4).
+
+Work, in the owner's order, one checkpoint per commit:
+  1. ENV, investigated (section 1 below)
+  2. STRIKE's trigger strength
+  3. CLEAR MARKERS
+  4. the four MUTE gate inputs (GD-1 to GD-4)
+  5. RADIO A's NEXT and PREV (C6)
+No candidate is sealed. The work stops for review before the second receiver.
+
+Capacity before the new ports (RT-45, wildband_routing_tests --capacity, at 7da63cc): 9 of 9 passed. The registry has
+119 ports; the input set's mask holds 128 inputs (static_assert in Patch.h); the 128-cable patch saves, loads and plays.

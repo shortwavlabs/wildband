@@ -871,3 +871,42 @@ The owner accepted A72 **provisionally, for audition, not qualification** (2026-
 **For the owner, before the seal:** apply the same rule to cables into the upper line too (it remains 180 at the smallest standalone size and 9 at the plug-ins' size), or keep the fix to the lower line as offered and list the upper line as a known limitation of this audition. Drawing a badge off its cable would clear every case, but it is a design change, not proposed here.
 
 **The owner's decision (2026-12-11):** "Don't sweat it too much for now because we're gonna change that ui anyway. As long as it's functional, you can just document it as UX limitation for now." The upper input line's amount boxes stay as A72 draws them. They are a UX limitation of this audition, in the guide's "Known limitations". The lower line keeps A73's fix. No further change to the field: its UI will be redesigned. The seal follows from the next commit; its record is `docs/p2/evidence/A73-seal.txt`.
+
+### The p2-modulation-2 audition (A74, 2026-12-12)
+
+**The owner's verdict: conditional acceptance.** 13 items passed, one is a concern, one was not tested. These are musical and interaction acceptance decisions by the owner, not formal numerical qualification.
+
+**By the guide's 15 items** (MODULATION-AUDITION-2.md, section 2):
+
+| Item | The owner |
+|---|---|
+| 1. The wrapped patch field | Accepted (patching interaction included) |
+| 2. Every continuous control as CV | Accepted |
+| 3. KORUPT's programs | Accepted (program modulation included) |
+| 4. LOOP's continuous controls | Accepted |
+| 5. LOOP's NEXT, MARK and PLAY | Accepted. MARK keeps its original spacing behaviour (confirmed) |
+| 6. LOOP's ENV and END>, LOOP into itself | **Split.** END> into NEXT accepted. ENV is a concern, not an established defect: "I'm not sure ENV works, but END> into NEXT does work." Investigated in A74 (evidence/A74.txt) |
+| 7. TUNE and STATIC | Accepted |
+| 8. VOICE's blend, COUPLE, DISSOLVE, VOICE WET | Accepted |
+| 9. The mixer and the master | Accepted |
+| 10. STRIKE's and ROOM's CLEAR triggers | Accepted as functions. STRIKE's provisional strength, 0.4, is too soft: 0.6 proposed for the next audition |
+| 11. DRIFT's RESEED | Accepted |
+| 12. The new MIDI targets | **Not tested** (no MIDI controller connected). Not an owner pass |
+| 13. Saving and restoring | Accepted |
+| 14. PANIC | Accepted |
+| 15. Overall | Accepted |
+
+**Revised:** OD-17's omission of CLEAR SPLICES. The owner asks for **CLEAR MARKERS**, distinct from CLEAR (CLEAR LOOP): it removes every user splice marker and keeps the recording (specified in LOOP.md, section 13, before its tests). Tapestry's other deferred features stay deferred.
+
+**The production patch field's requirements** are registered in the roadmap (P4).
+
+**The sequence, in isolated checkpoints:**
+1. ENV, investigated; any established defect corrected test-first.
+2. STRIKE's trigger strength.
+3. CLEAR MARKERS.
+4. The four MUTE gate inputs (GD-1 to GD-4).
+5. RADIO A's NEXT and PREV (C6). They never authorize reception, rearm PANIC or form an uncontrolled retuning loop.
+
+Capacity is reviewed after these ports. The work stops for review before the second receiver, and no candidate is sealed without the owner's authorization.
+
+**Still open:** RT-13, A47, RP-05, RT-01 row 10, LI-01 and the RECEIVE/CC 120 gap. The 17 failing lines are kept, not re-baselined.
