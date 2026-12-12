@@ -1505,7 +1505,13 @@ private:
         }
         // the mixer's LEVEL and PAN by L0, LEVEL in the knob's units, before its (x / 0.75)^2 (A72, step 5)
         for (int i = 0; i < 2 * kNumChannels; ++i) mixT[i] = clamp01 (c.mx[(size_t) i] + pt[kCouple] * cvIn (kMixerLevel1CvIn + i));
-        for (int ch = 0; ch < kNumChannels; ++ch) muteT[ch] = c.mx[(size_t) (kMixMute1 + ch)] >= 0.5f ? 0.0f : 1.0f;
+        // MUTE: its switch, or its gate (A74; OD-13, GD-1 to GD-4): depth x source, high from 0.5 until below 0.4, read once a
+        // control interval, not scaled by COUPLE. It never writes the switch. It starts no sound, so PANIC holds nothing
+        for (int ch = 0; ch < kNumChannels; ++ch)
+        {
+            if (advance) muteGate[ch] = cvSum (kMixerMute1In + ch) >= (muteGate[ch] ? 0.4f : 0.5f);
+            muteT[ch] = c.mx[(size_t) (kMixMute1 + ch)] >= 0.5f || muteGate[ch] ? 0.0f : 1.0f;
+        }
         hearing();
         alignment();
         // KORUPT's DSP runs where a cable hears it and it is on, or fading off; a cable never turns it on (A42, S1). Each
@@ -1687,6 +1693,7 @@ private:
     std::array<float, 2> svfA {}, svfB {}, refLp {};
     float pc[kNumParams] = {}, pt[kNumParams] = {}, modeW[3] = {}, modeT[3] = {};
     float mixNow[2 * kNumChannels] = {}, mixT[2 * kNumChannels] = {}, muteW[kNumChannels] = {}, muteT[kNumChannels] = {}, chanPeak[kNumChannels] = {};      // the mixer
+    bool muteGate[kNumChannels] = {};      // each MUTE gate's state (A74)
     std::vector<float> alignLine[kNumAligned];      // RT-38: `late` stereo samples each, interleaved
     float alignW[kNumAligned] = {}, alignT[kNumAligned] = {};
     int alignAt = 0, drain[kNumAligned] = {};      // drain: samples the line of an input with nothing in it still holds

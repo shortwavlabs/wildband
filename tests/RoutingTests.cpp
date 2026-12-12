@@ -437,12 +437,12 @@ static ConnectError expected (const Graph& g, int from, int to)
     if (aOut && bOut) return ConnectError::OutputToOutput;
     if (! aOut && ! bOut) return ConnectError::InputToInput;
     if (! aOut) return ConnectError::Reversed;
-    if (a.type != b.type) return ConnectError::TypeMismatch;
+    if (b.type == PortType::Gate ? a.type != PortType::CV : a.type != b.type) return ConnectError::TypeMismatch;      // GD-1 (A74): a gate takes a CV output
     if (a.node == b.node) return ConnectError::SelfConnection;
     auto cables = cablesOf (g);
     int into = 0;
     for (const auto& c : cables) { if (c.from == from && c.to == to) return ConnectError::Duplicate; into += c.to == to; }
-    if (into >= (b.type == PortType::Trigger ? 1 : 4)) return ConnectError::FanIn;                // RD7: four audio cables; four control (D2, A66); one trigger
+    if (into >= (b.type == PortType::Trigger || b.type == PortType::Gate ? 1 : 4)) return ConnectError::FanIn;      // RD7: four audio cables; four control (D2, A66); one trigger; one gate (GD-3)
     if (g.size() >= 64) return ConnectError::Full;
     cables.push_back ({ from, to });
     if (! acyclic (cables)) return ConnectError::Cycle;                                            // RD8: only LOOP's input closes a loop
@@ -6638,12 +6638,184 @@ static void capacity()
 // sound); read after the user's actions and before the slice trigger, so a NEXT and a slice event in one interval play the
 // new splice. LOOP's own part is LoopTests.cpp's (LT-11 to LT-15). The probe's pushes stand for a cable's edge. By the
 // ports' IDs, so this compiles, and fails, before they exist
+// GT-01 to GT-08 (docs/p2/CONTROL-COVERAGE-AUDIT.md, section 11; OD-13, GD-1 to GD-4; A74): the mixer's MUTE gates. The
+// reference is the switch itself: an engine whose MUTE a model of GD-2 presses, its model fed the gate's own level interval by
+// interval, must give the same samples as the engine whose gate input has the cable
+static void muteGates()
+{
+    std::printf ("GT: the mixer's MUTE gates (OD-13, GD-1 to GD-4; A74)\n");
+    int gate[4];
+    bool declared = true;
+    for (int i = 0; i < 4; ++i)
+    {
+        gate[i] = findPort (("mixer.mute_" + std::to_string (i + 1) + "_in").c_str());
+        declared = declared && gate[i] >= kFirstInput && ports[gate[i]].type == PortType::Gate && ports[gate[i]].maxConnections == 1 && ports[gate[i]].module == kModMixer;
+    }
+    // ---- GT-01: typing
+    bool cv = declared, refused = declared, depths = declared;
+    for (int i = 0; declared && i < 4; ++i)
+        for (int o = 0; o < kFirstInput; ++o)
+        {
+            Graph g;
+            const auto e = g.connect (o, gate[i], -0.75f);
+            if (ports[o].type != PortType::CV) { refused = refused && e == ConnectError::TypeMismatch; continue; }
+            const auto plan = RoutingPlan::fromGraph (g);
+            cv = cv && e == ConnectError::None && g.connect (o == kDriftAOut ? kDriftBOut : kDriftAOut, gate[i]) == ConnectError::FanIn && plan.valid() && plan.sourceOf (gate[i]) == o && plan.depthOf (gate[i]) == -0.75f;
+            depths = depths && g.depthOf (o, gate[i]) == -0.75f && loadPatch (savePatch (g, true)) == g && g.setDepth (o, gate[i], 0.5f) == ConnectError::None && g.depthOf (o, gate[i]) == 0.5f;
+        }
+    check (declared && cv && refused && depths, "GT-01 mixer.mute_1_in to _4_in are gates: every CV output connects, one cable each, its depth set, saved and loaded, the plan valid; audio and trigger outputs refused");
+    if (! cv) return;
+
+    // Two engines in step: `a` with the cable, `b` with the model on its switch. LOCAL into all four channels
+    struct Pair
+    {
+        Engine a, b;
+        Controls ca, cb;
+        int in = 0, ch = 0, port = 0;
+        float depth = 1.0f;
+        bool high = false;
+        long at = 0, differ = 0, changes = 0, naive = 0, mutedFor = 0;
+        float last = 0.0f;
+        Graph base() const { Graph g; for (const int m : { kMixerIn1, kMixerIn2, kMixerIn3, kMixerIn4 }) g.connect (kLocalAudioOut, m); g.connect (kMixerMixOut, kMasterAudioIn); g.connect (kDriftAOut, kResPitchIn); return g; }
+        void plug (bool cable) { PatchState s; s.graph = base(); if (cable) s.graph.connect (port, in, depth); apply (s, ca); }
+        Pair (int gateIn, int channel, int source, float d) : in (gateIn), ch (channel), port (source), depth (d)
+        {
+            for (auto* e : { &a, &b }) e->prepare (48000.0);
+            for (auto* c : { &ca, &cb }) { for (int i = 0; i < kNumParams; ++i) c->p[i] = paramDefaults[i]; c->p[kCouple] = 0.0f; for (int i = 0; i < kNumChannels; ++i) c->mx[(size_t) (kMixPan1 + i)] = (float) i / 3.0f; }
+            PatchState s; s.graph = base(); apply (s, cb);
+            plug (true);
+        }
+        void step (bool manual = false, bool cabled = true)
+        {
+            float x[16], zero[16] = {}, l[16], r[16], l2[16], r2[16];
+            for (int i = 0; i < 16; ++i, ++at) x[i] = 0.25f * std::sin (2.0f * 3.14159265f * 440.0f * (float) (at % 48000) / 48000.0f);
+            cb.room = ca.room;
+            ca.mx[(size_t) (kMixMute1 + ch)] = manual ? 1.0f : 0.0f;
+            a.process (zero, zero, x, l, r, 16, ca);
+            const float level = cabled ? depth * a.output (port, 0) : 0.0f;
+            const bool now = high ? level >= 0.4f : level >= 0.5f;      // GD-2
+            changes += now != high; high = now;
+            naive += (level >= 0.5f) != (last >= 0.5f); last = level;
+            mutedFor += high || manual;
+            cb.mx[(size_t) (kMixMute1 + ch)] = high || manual ? 1.0f : 0.0f;      // GD-4
+            b.process (zero, zero, x, l2, r2, 16, cb);
+            for (int i = 0; i < 16; ++i) differ += l[i] != l2[i] || r[i] != r2[i];
+        }
+    };
+    auto settle = [] (Pair& p) { for (int k = 0; k < 300; ++k) p.step(); };      // 0.1 s
+
+    // ---- GT-02, GT-03: each gate its own channel, at COUPLE 0 (a gate, as a trigger, is not scaled); on, held, off; and with the switch
+    bool same = true, acted = true, kept = true;
+    for (int i = 0; i < 4; ++i)
+    {
+        Pair p (gate[i], i, kRoomLevelOut, 1.0f);
+        settle (p);
+        const long quiet = p.mutedFor;
+        p.ca.room.level = 1.0f; for (int k = 0; k < 600; ++k) p.step();
+        p.ca.room.level = 0.0f; for (int k = 0; k < 600; ++k) p.step();
+        acted = acted && quiet == 0 && p.mutedFor == 600 && p.changes == 2;
+        for (int k = 0; k < 1200; ++k) { p.ca.room.level = (k / 300) % 2 == 1 ? 1.0f : 0.0f; p.step ((k / 600) % 2 == 1); }      // the four cases of switch and gate
+        same = same && p.differ == 0;
+        kept = kept && p.ca.mx[(size_t) (kMixMute1 + i)] == 1.0f && p.ca.mx[(size_t) (kMixLevel1 + i)] == Controls {}.mx[(size_t) (kMixLevel1 + i)];
+    }
+    check (same && acted, "GT-02 each gate mutes its own channel for as long as it is high, at COUPLE 0, through MUTE's own 5 ms: every sample as with the switch at the same intervals");
+    check (same && kept, "GT-03 switch and gate by OR, in their four cases: every sample as the switch's; the controls given are not written");
+
+    // ---- GT-04: the hysteresis: a ramp up and down with noise of +-0.045, then a level wandering about 0.45
+    {
+        Pair p (gate[0], 0, kRoomLevelOut, 1.0f);
+        std::mt19937 rng (74);
+        std::uniform_real_distribution<float> noise (-0.045f, 0.045f);
+        for (int k = 0; k < 6000; ++k) { p.ca.room.level = 1.0f - std::abs (1.0f - (float) k / 3000.0f) + noise (rng); p.step(); }
+        const long ramp = p.changes, chatter = p.naive;
+        for (int k = 0; k < 6000; ++k) { p.ca.room.level = 0.45f + noise (rng); p.step(); }
+        check (p.differ == 0 && ramp == 2 && p.changes == 2 && chatter > 20, "GT-04 a noisy ramp up and down changes it once each way (" + std::to_string (ramp) + "; one threshold at 0.5 would change " + std::to_string (chatter)
+               + " times); 2 s wandering between 0.405 and 0.495: no change; every sample as the model's");
+    }
+    // ---- GT-05: depth and polarity (G3): a unipolar source at -1 or at +0.49 never mutes; DRIFT A, bipolar, at either sign
+    {
+        bool never = true;
+        for (const float d : { -1.0f, 0.49f })
+        {
+            Pair p (gate[1], 1, kRoomLevelOut, d);
+            p.ca.room.level = 1.0f;
+            for (int k = 0; k < 3000; ++k) p.step();
+            never = never && p.mutedFor == 0 && p.differ == 0;
+        }
+        long changes[2] = {}, differ = 0;
+        for (const float d : { 1.0f, -1.0f })
+        {
+            Pair p (gate[2], 2, kDriftAOut, d);
+            for (auto* c : { &p.ca, &p.cb }) c->dp[kDriftASpeed] = c->dp[kDriftARange] = 1.0f;
+            for (int k = 0; k < 30000; ++k) p.step();      // 10 s
+            changes[d < 0.0f] = p.changes; differ += p.differ;
+        }
+        check (never && differ == 0 && changes[0] > 2 && changes[1] > 2, "GT-05 a 0 to 1 source at DEPTH -100 % or +49 % never mutes; DRIFT A at +100 % and -100 % as the model, 10 s each (" + std::to_string (changes[0]) + " and " + std::to_string (changes[1]) + " changes)");
+    }
+    // ---- GT-06: PANIC holds nothing and a gate starts nothing; unplugged while high, it lets go through the same 5 ms
+    {
+        Pair p (gate[3], 3, kRoomLevelOut, 1.0f);
+        settle (p);
+        p.ca.room.level = 1.0f; for (int k = 0; k < 300; ++k) p.step();
+        p.a.panic(); p.b.panic();
+        for (int k = 0; k < 300; ++k) p.step();
+        p.ca.room.level = 0.0f; for (int k = 0; k < 300; ++k) p.step();
+        p.ca.room.level = 1.0f; for (int k = 0; k < 300; ++k) p.step();
+        const long before = p.differ, muted = p.mutedFor;
+        p.plug (false);
+        for (int k = 0; k < 300; ++k) p.step (false, false);
+        check (before == 0 && p.differ == 0 && p.mutedFor == muted && muted >= 899, "GT-06 PANIC with the gate high, then low, then high: every sample as with the switch; unplugged while high, it lets go as the switch does");
+    }
+    // ---- GT-07: an older patch, or one whose gates have no cable: MUTE is the switch's alone
+    {
+        Pair p (gate[0], 0, kRoomLevelOut, 1.0f);
+        p.plug (false);
+        p.ca.room.level = 1.0f;
+        for (int k = 0; k < 2000; ++k) p.step ((k / 500) % 2 == 1, false);
+        check (p.differ == 0 && p.mutedFor == 1000, "GT-07 no cable: the switch alone, whatever the source does");
+    }
+    // ---- GT-08: all four cabled at once, PANIC among them, on a thread that never ran the engine (RT-13's counter); `b` has the four switches pressed
+    {
+        auto a = std::make_unique<Engine>(), b = std::make_unique<Engine>();
+        Controls ca, cb;
+        for (auto* c : { &ca, &cb }) for (int i = 0; i < kNumParams; ++i) c->p[i] = paramDefaults[i];
+        PatchState s;
+        for (const int m : { kMixerIn1, kMixerIn2, kMixerIn3, kMixerIn4 }) s.graph.connect (kLocalAudioOut, m);
+        s.graph.connect (kMixerMixOut, kMasterAudioIn);
+        s.graph.connect (kRoomLevelOut, kResPitchIn);
+        apply (s, cb);
+        for (const int g : gate) s.graph.connect (kRoomLevelOut, g);
+        apply (s, ca);
+        a->prepare (48000.0); b->prepare (48000.0);
+        int during = -1;
+        long differ = 0;
+        float loudest = 0.0f;
+        std::thread t ([&] {
+            watched = pthread_self(); allocs = 0; malloc_logger = countAllocs;
+            float x[16], zero[16] = {}, l[16], r[16], l2[16], r2[16];
+            for (int k = 0; k < 6000; ++k)
+            {
+                for (int i = 0; i < 16; ++i) x[i] = 0.25f * std::sin (2.0f * 3.14159265f * 440.0f * (float) (k * 16 + i) / 48000.0f);
+                const float level = (k / 300) % 2 == 1 ? 1.0f : 0.0f;
+                ca.room.level = cb.room.level = level;
+                for (int ch = 0; ch < kNumChannels; ++ch) cb.mx[(size_t) (kMixMute1 + ch)] = level;
+                if (k % 1000 == 450) { a->panic(); b->panic(); }      // alternately with the four high and low
+                a->process (zero, zero, x, l, r, 16, ca);
+                b->process (zero, zero, x, l2, r2, 16, cb);
+                for (int i = 0; i < 16; ++i) { differ += l[i] != l2[i] || r[i] != r2[i]; loudest = std::max (loudest, std::abs (l[i])); }
+            }
+            malloc_logger = nullptr; during = allocs.load(); });
+        t.join();
+        check (during == 0 && differ == 0 && loudest > 0.01f, "GT-08 the four cabled at once, 6 PANICs: every sample as with the four switches; no allocation in process() or panic() (" + std::to_string (during) + ")");
+    }
+}
+
 // CM-01, CM-03, CM-05 to CM-10 in the engine (docs/p1/LOOP.md, section 13; A74): CLEAR MARKERS' control and trigger input.
 // LOOP's own part (the places, the fades, the grains) is LoopTests.cpp's
 static void clearMarkers()
 {
     std::printf ("CM: LOOP's CLEAR MARKERS, the control and the trigger input (A74)\n");
-    const int ui = findPort ("loop.clear_markers_in"), mi = findPort ("loop.mark_in"), ni = findPort ("loop.next_in"), pi = findPort ("loop.play_in");
+    const int ui = findPort ("loop.clear_markers_in"), pi = findPort ("loop.play_in");
     const bool declared = ui >= kFirstInput && ports[ui].type == PortType::Trigger && ports[ui].maxConnections == 1 && ports[ui].module == kModLoop;
     bool each = declared, refused = declared;
     for (int o = 0; declared && o < kFirstInput; ++o)
@@ -8530,7 +8702,7 @@ static void coverage()
         Graph g = patch().graph;
         for (int in = kFirstInput; in < kNumPorts; ++in)
         {
-            const bool isCv = ports[in].type == PortType::CV, isTrig = ports[in].type == PortType::Trigger;
+            const bool isCv = cableOf (ports[in].type) == PortType::CV, isTrig = ports[in].type == PortType::Trigger;      // the MUTE gates among the CV (A74)
             if (! isCv && ! isTrig) continue;
             ++inputs;
             if (in == kLoopPlayIn || in == kResStrikeIn)
@@ -8551,7 +8723,7 @@ static void coverage()
         int cvUsed = 0, trigUsed = 0;      // each source cabled at least once
         for (const int o : cv) cvUsed += std::any_of (all.begin(), all.end(), [o] (const auto& a) { return std::get<0> (a) == o; });
         for (const int o : trig) trigUsed += std::any_of (all.begin(), all.end(), [o] (const auto& a) { return std::get<0> (a) == o; });
-        const bool everyOne = (int) all.size() == inputs && inputs == 54 + 9 && cvUsed == 8 && trigUsed == 6;
+        const bool everyOne = (int) all.size() == inputs && inputs == 54 + 4 + 9 && cvUsed == 8 && trigUsed == 6;
         bool finite = true, ceiling = true, envZero = true;
         float before = 0.0f, after = 0.0f;
         int startsAtPanic = 0, plucksAtPanic = 0, heardAtPanic = 0, strikesAtPanic = 0, during = -1;
@@ -8580,7 +8752,7 @@ static void coverage()
             malloc_logger = nullptr; during = allocs.load(); });
         t.join();
         check (everyOne && finite && ceiling && before > 1.0e-3f && during == 0,
-               "MD-50 every CV and trigger input cabled at once (" + std::to_string (all.size()) + " of " + std::to_string (inputs)
+               "MD-50 every CV, gate and trigger input cabled at once (" + std::to_string (all.size()) + " of " + std::to_string (inputs)
                + "; from " + std::to_string (cvUsed) + " of 8 CV and " + std::to_string (trigUsed) + " of 6 trigger sources), COUPLE 1, 6 s: finite, heard (peak " + decimals (before, 3) + "), the master's LEVEL never above its knob; no allocation in process() or panic() ("
                + std::to_string (during) + ")");
         const int heard = x->e->sliceHeard - heardAtPanic, strikes = x->e->trigCount (kDriftATrigOut) - strikesAtPanic;
@@ -8628,6 +8800,7 @@ int main (int argc, char** argv)
     if (argc > 1 && std::string (argv[1]) == "--loop-cv") { loopCv(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: MD-08 to MD-15 alone
     if (argc > 1 && std::string (argv[1]) == "--korupt-cv") { koruptCv(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: MD-01 to MD-07 alone
     if (argc > 1 && std::string (argv[1]) == "--capacity") { capacity(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: RT-45 alone
+    if (argc > 1 && std::string (argv[1]) == "--mute-gates") { muteGates(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A74
     if (argc > 1 && std::string (argv[1]) == "--clear-markers") { clearMarkers(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A74
     if (argc > 1 && std::string (argv[1]) == "--loop-triggers") { loopTriggers(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: LOOP's NEXT and MARK inputs alone
     if (argc > 1 && std::string (argv[1]) == "--slice") { sliceTrigger(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A69: LOOP's slice trigger alone      // A68: TG-02 and DQ-08 to DQ-12 alone
@@ -8759,6 +8932,7 @@ int main (int argc, char** argv)
     sliceTrigger();
     loopTriggers();
     clearMarkers();
+    muteGates();
     capacity();
     koruptCv();
     loopCv();

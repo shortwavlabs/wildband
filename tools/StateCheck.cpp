@@ -1014,6 +1014,40 @@ int main()
             for (int i = 0; i < kNumMixerParams; ++i) changed += WildbandProcessor::targetName (Instrument::kMixerTarget + i) != mixerParamIds[i] || Instrument::isAction (Instrument::kMixerTarget + i);
             check (changed == 0, "RT-11 the mixer's twelve are MIDI targets 43 to 54, named mixer.*, not actions (" + juce::String (changed) + " changed)");
         }
+        {   // GT-03 in the plug-in (A74; GD-4): a MUTE gate held high silences its channel, and its switch does not move: not the
+            // control, the host parameter, nor the saved state; the switch by its controller meanwhile is kept as the user set it
+            WildbandProcessor p;
+            PatchState s;
+            s.graph.connect (kLocalAudioOut, kMixerIn1); s.graph.connect (kMixerMixOut, kMasterAudioIn);
+            const auto quiet = [&] (int n) { float peak = 0.0f; for (int b = 0; b < n; ++b) { juce::AudioBuffer<float> a (2, 256); juce::MidiBuffer none; p.processBlock (a, none); if (b >= n / 2) peak = std::max (peak, a.getMagnitude (0, 256)); } return peak; };
+            p.prepareToPlay (48000.0, 256);
+            p.driftParameter (kDriftARange).setValueNotifyingHost (0.0f);
+            p.driftParameter (kDriftAOffset).setValueNotifyingHost (1.0f);      // A: a steady level near 1
+            p.setPatch (HeldPatch { {}, s, true });
+            pump (100);
+            const float open = quiet (400);
+            s.graph.connect (kDriftAOut, kMixerMute1In);
+            p.setPatch (HeldPatch { {}, s, true });
+            pump (100);
+            const float shut = quiet (400), level = p.instrument.engine.output (kDriftAOut, 0);
+            pump (200);
+            const auto x = xmlOf (p);
+            const bool still = juce::exactlyEqual (p.instrument.mixer[kMixMute1].load(), 0.0f) && juce::exactlyEqual (p.mixerParameter (kMixMute1).getValue(), 0.0f) && x->getDoubleAttribute ("mixer.mute_1", -1.0) == 0.0;
+            p.instrument.learnTarget = Instrument::kMixerTarget + kMixMute1;
+            juce::MidiBuffer m;
+            m.addEvent (juce::MidiMessage::controllerEvent (1, 82, 10), 0);
+            block (p, m);
+            m.clear();
+            m.addEvent (juce::MidiMessage::controllerEvent (1, 82, 127), 0);
+            block (p, m);
+            pump (200);
+            const bool on = juce::exactlyEqual (p.mixerParameter (kMixMute1).getValue(), 1.0f);
+            WildbandProcessor q;
+            restoreXml (q, *xmlOf (p));
+            check (open > 0.01f && juce::exactlyEqual (shut, 0.0f) && level >= 0.5f && still && on && juce::exactlyEqual (q.instrument.mixer[kMixMute1].load(), 1.0f) && q.heldPatch().state.graph.contains (kDriftAOut, kMixerMute1In),
+                   "GT-03 a MUTE gate held high (DRIFT A at " + juce::String (level, 2) + "): the channel silent (peak " + juce::String (open, 3) + " before), its switch, host parameter and saved value still off; "
+                   "a controller then turns the switch on as ever; both restored, the gate's cable by its ID");
+        }
     }
     // ---- DQ-13 (C3.2, C3.8, D6; A68): DRIFT A's and B's eight knobs, host parameters after the mixer's; their seeds, saved;
     // a restore restarts each generator from its seed. Nothing else does

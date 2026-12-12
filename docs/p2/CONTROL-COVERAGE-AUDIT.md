@@ -284,10 +284,10 @@ Ports:
 | PAN 2 | `mixer.pan_2` | continuous | 0–1; 0.5. A balance | Y | Y | Y (6) | Y | — | — | P, S | MX-01, MX-02, RT-11, RT-22a | P: `mixer.pan_2_cv_in` | — |
 | PAN 3 | `mixer.pan_3` | continuous | 0–1; 0.5. A balance | Y | Y | Y (6) | Y | — | — | P, S | MX-01, MX-02, RT-11, RT-22a | P: `mixer.pan_3_cv_in` | — |
 | PAN 4 | `mixer.pan_4` | continuous | 0–1; 0.5. A balance | Y | Y | Y (6) | Y | — | — | P, S | MX-01, MX-02, RT-11, RT-22a | P: `mixer.pan_4_cv_in` | — |
-| MUTE 1 | `mixer.mute_1` | switch | off | Y | Y | Y (6, boolean) | Y (on from CC 64) | — | — | P, S | MX-01, RT-11, RT-22a | D: a gate input `mixer.mute_1_in` (OD-13) | — |
-| MUTE 2 | `mixer.mute_2` | switch | off | Y | Y | Y (6, boolean) | Y (on from CC 64) | — | — | P, S | MX-01, RT-11, RT-22a | D: a gate input `mixer.mute_2_in` (OD-13) | — |
-| MUTE 3 | `mixer.mute_3` | switch | off | Y | Y | Y (6, boolean) | Y (on from CC 64) | — | — | P, S | MX-01, RT-11, RT-22a | D: a gate input `mixer.mute_3_in` (OD-13) | — |
-| MUTE 4 | `mixer.mute_4` | switch | off | Y | Y | Y (6, boolean) | Y (on from CC 64) | — | — | P, S | MX-01, RT-11, RT-22a | D: a gate input `mixer.mute_4_in` (OD-13) | — |
+| MUTE 1 | `mixer.mute_1` | switch | off | Y | Y | Y (6, boolean) | Y (on from CC 64) | — | — | P, S | MX-01, RT-11, RT-22a | **Y, A74:** the gate input `mixer.mute_1_in` (GD-1 to GD-4; GT-01 to GT-07) | — |
+| MUTE 2 | `mixer.mute_2` | switch | off | Y | Y | Y (6, boolean) | Y (on from CC 64) | — | — | P, S | MX-01, RT-11, RT-22a | **Y, A74:** the gate input `mixer.mute_2_in` (GD-1 to GD-4; GT-01 to GT-07) | — |
+| MUTE 3 | `mixer.mute_3` | switch | off | Y | Y | Y (6, boolean) | Y (on from CC 64) | — | — | P, S | MX-01, RT-11, RT-22a | **Y, A74:** the gate input `mixer.mute_3_in` (GD-1 to GD-4; GT-01 to GT-07) | — |
+| MUTE 4 | `mixer.mute_4` | switch | off | Y | Y | Y (6, boolean) | Y (on from CC 64) | — | — | P, S | MX-01, RT-11, RT-22a | **Y, A74:** the gate input `mixer.mute_4_in` (GD-1 to GD-4; GT-01 to GT-07) | — |
 | Meters | — | display | — | Y | Y | — | — | — | — | — | MX-04 | — | — |
 
 Ports:
@@ -316,7 +316,7 @@ Ports:
 
 ### 2.14 The registry, by module
 
-Read from `src/Patch.h`: 83 ports.
+Read from `src/Patch.h` at A71: 83 ports. A72 and A74 have added ports since; [PORTS-AND-PARAMETERS.md](../PORTS-AND-PARAMETERS.md) keeps today's count.
 
 | Module | Outputs | Inputs |
 |---|---|---|
@@ -456,7 +456,7 @@ Every new destination needs the following:
 | DRIFT A, B reseed | R `drift_X.reseed_in` | autonomous; changes a trajectory | registered (D20); the standalone must save seeds first |
 | STRIKE (as a trigger) | — (a trigger output cannot reach `resonator.excite_cv_in`) | autonomous; starts sound, so it shares STRIKE's PANIC hold (D21) | P `resonator.strike_in` (OD-11) |
 | MODEL step | — | D: a structural voicing change | OD-12 |
-| MUTE 1–4 | — | D: gates (level, not toggles) | OD-13 |
+| MUTE 1–4 | **Y, A74** `mixer.mute_1_in` to `_4_in` | gates (level, not toggles) | built (OD-13, §11) |
 | OVERDUB | — | D: a setting; starts nothing | OD-15 (MIDI target recommended; gate optional) |
 | LOOP PLAY (transport) | — | the user's (N4; D14 (B)) | none |
 | LOOP CAPTURE | — | **destructive** (replaces the loop off OVERDUB) | user only (OD-15) |
@@ -531,7 +531,7 @@ Every new destination needs the following:
 | DISSOLVE | It borrows six voice controls, and has CV through them. Its WETs are patch settings: no CV, MIDI or host | WET A and B as CV (and MIDI, OD-20). Its own controls are an owner decision (OD-16) |
 | Resonator controls | 5 knobs and STRIKE: CV, MIDI, host | STRIKE as a trigger (OD-11); MODEL without MIDI (OD-12) |
 | VOICE blending | MIX: MIDI and host, no CV. VOICE WET LEVEL: none | 2 CV inputs (OD-8) |
-| Mixer LEVEL, PAN | MIDI and host, no CV | 8 CV inputs; MUTE gates on OD-13 |
+| Mixer LEVEL, PAN | MIDI and host, no CV | 8 CV inputs (A72); the four MUTE gates (A74) |
 | Tuner and STATIC | MIDI and host, no CV | STATIC: CV. TUNE: OD-2. Stations by NEXT and PREV (registered) |
 | LOCAL | Nothing to modulate | OD-22 |
 
@@ -727,7 +727,7 @@ The order follows the owner's focus: LOOP NEXT first, then KORUPT and LOOP. Capa
 | OD-10 | `loop.mark_in` built with NEXT, under the same rules | Yes |
 | OD-11 | STRIKE as a trigger input, `resonator.strike_in`: a fixed-strength pluck, under STRIKE's existing PANIC hold (D21: released when the user restarts a source) | Yes |
 | OD-12 | MODEL: a MIDI target; a step trigger only if model changes prove click-free | The MIDI target now; the trigger after a measurement |
-| OD-13 | MUTE 1–4 as gate inputs (level, not toggle) | Owner's call; no recommendation |
+| OD-13 | MUTE 1–4 as gate inputs (level, not toggle) | Owner's call; no recommendation. **Decided in A73 (GD-1 to GD-4), built in A74** |
 | OD-14 | Processor switches and voicing modes stay the user's: no triggers | Yes |
 | OD-15 | CAPTURE and CLEAR stay user-only. OVERDUB becomes a MIDI target (LD16), with no gate | Yes |
 | OD-16 | DISSOLVE A and B: keep borrowing the voice's controls; or give them their own parameters and CV inputs (new DSP parameters, beyond this audit) | Keep, revisit after P2 |
@@ -746,9 +746,9 @@ The order follows the owner's focus: LOOP NEXT first, then KORUPT and LOOP. Capa
 - The formal acceptance of p2-modulation-1.
 - Whether to clean up DRIFT's two names (the resonator's DRIFT and the DRIFT generators; D7).
 
-## 11. OD-13: sustained gates for MUTE, proposed (2026-12-11, A72 step 8; not built)
+## 11. OD-13: sustained gates for MUTE (proposed 2026-12-11, A72 step 8; decided in A73; built in A74)
 
-The owner approved four MUTE gate inputs in principle, to be defined apart from the one-shot trigger type before anything is built (OD-13). This is that definition, for review. Nothing here is implemented.
+The owner approved four MUTE gate inputs in principle, to be defined apart from the one-shot trigger type before anything is built (OD-13). This is that definition, as it was reviewed; what was built follows it, at the section's end.
 
 **What a trigger input does today (C5, `TriggerInput`):**
 - It acts once per rising edge through 0.5. A level held high does nothing more, and a fall does nothing (C5.3).
@@ -767,7 +767,7 @@ A gate differs: what it does lasts as long as its level.
 | G6 | **How fast:** the existing 5 ms mute glide applies to the gate too, so no edge clicks. There is no minimum interval: a level cannot pile up events, and G3's hysteresis bounds chatter | MX-01's glide is the mute's own |
 | G7 | **One cable per gate input** | As for triggers (C5.5, D12). Up to four, joined as "any high", is decision GD-3 |
 | G8 | **PANIC holds nothing:** muting starts no sound (PR-6). Unplugging releases the gate through the same glide | — |
-| G9 | **Nothing new is saved.** The cable is saved by ID, and an older build drops only that cable (RT-45f, MD-41). Four inputs: 84 of 128 | — |
+| G9 | **Nothing new is saved.** The cable is saved by ID, and an older build drops only that cable (RT-45f, MD-41). Four inputs: 84 of 128 *(85 as built: `loop.clear_markers_in` came first)* | — |
 
 **Checks to write first, red before the code:**
 - **No cable:** the mixer is bit for bit today's (RT-01).
@@ -792,4 +792,8 @@ A gate differs: what it does lasts as long as its level.
 
 The owner accepted the proposed sustained-gate architecture: **GD-1** CV sources only; **GD-2** high from 0.5, low below 0.4; **GD-3** one cable per gate input; **GD-4** the manual mute and the gate combined by OR. Manual mute state, MIDI mappings and host automation are preserved, and a gate never overwrites the underlying parameter. Negative depth changes the signal's polarity; it is not necessarily a logical inversion for a unipolar source (G3, corrected).
 
-**Registered, not built.** The MUTE gates are not implemented before the A72 audition, so that the candidate's scope stays stable. The checks above are still to be written first, red before the code.
+**Registered, not built, in A73:** the MUTE gates were kept out of the A72 audition, so that the candidate's scope stayed stable.
+
+### Built (2026-12-11, A74)
+
+As decided, with G1 to G9 unchanged: `mixer.mute_1_in` to `mixer.mute_4_in`, of the new type `PortType::Gate`, which a CV output feeds. The checks of behaviour, hysteresis and typing above were written first and failed for the missing behaviour: GT-01 to GT-07 in `tests/RoutingTests.cpp` (`--mute-gates`). Two were added after the code: GT-08 (the four cabled at once with PANIC, and no allocation), and GT-03 in the plug-in (`tools/StateCheck.cpp`: the host parameter and the saved state). **Rolled back** was not checked with these ports: no older build was run. MD-41 checked it in A72 for that step's ports, which drop by name in the same code. Every sample equals that of an engine whose MUTE is pressed and released at the same intervals. Figures: [evidence/A74.txt](evidence/A74.txt), section 4. **Not auditioned yet.**

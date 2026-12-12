@@ -90,3 +90,27 @@ MIDI: LOOP's sixth action, so the mixer's, DRIFT's and A72's targets are one num
   check the names and the restore. Their pinned numbers were changed, and the counts of MD-50 (54 + 9) and UI-11a (15).
 The suite (ctest, 19 tests): 16 passed; the same 17 failing lines. 120 ports, 81 inputs of 128; the second input line of
   the patch field has 35 of 46 places used.
+
+4. The mixer's four MUTE gates (OD-13, GD-1 to GD-4; CONTROL-COVERAGE-AUDIT.md, section 11; GT-01 to GT-07)
+---------------------------------------------------------------------------------------------------------
+A port type of its own, Gate: a CV output's cable, with its DEPTH, read as a level. mixer.mute_1_in to _4_in, one cable each.
+Tests before the code: GT-01 failed before the cables were accepted, GT-02 to GT-06 before the engine acted on them.
+Each check runs two engines in step: one with the cable, one whose MUTE switch a model of GD-2 and GD-4 presses. Equal means
+every sample of both sides equal.
+  GT-01  Every CV output connects to every gate; the second cable, audio and trigger outputs are refused.
+  GT-02  Each gate mutes its own channel only, for the 600 intervals it is high, at COUPLE 0, through MUTE's 5 ms: equal.
+  GT-03  Switch and gate in their four cases: equal (OR). In the plug-in, DRIFT A at 0.99 on the gate: the channel is silent,
+         after a peak of 0.124 without it, and the switch, its host parameter and its saved value are still off.
+  GT-04  A ramp up and down with noise of +-0.045: 2 changes, where one threshold at 0.5 would give 162. Two seconds
+         wandering between 0.405 and 0.495: none.
+  GT-05  A 0 to 1 source at DEPTH -100 % or +49 %: never muted. DRIFT A, 10 s, at +100 % and -100 %: 14 and 4 changes, equal.
+  GT-06  PANIC: nothing held, nothing started. Unplugged while high: unmuted through the same 5 ms.
+  GT-07  No cable: the switch alone, whatever the source does.
+  GT-08  (after the code) The four cabled at once, 6 PANICs, on a thread that never ran the engine: equal; no allocation.
+Saved and loaded by name: GT-01 and, in the plug-in, GT-03. An older build was not run on a patch with these cables.
+RT-06, the cable rules over every pair of ports, failed at first: 15704 verdicts "wrong", which are the 4 gates x 13 CV
+  outputs x 302 graphs. Its own copy of the rules did not know GD-1 and GD-3; they were added to it, and nothing else.
+MD-50 cables the gates too: 67 of 67 CV, gate and trigger inputs at once, finite, peak 0.610.
+The suite (ctest, 19 tests): 16 passed; the same 17 failing lines. 17 of the suites ran on this engine in one run; the routing
+  suite ran again after RT-06's rules were completed and GT-08 added. 124 ports, 85 inputs of 128. The window, with the
+  four new sockets, has not been looked at yet.

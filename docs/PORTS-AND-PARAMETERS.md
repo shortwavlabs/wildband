@@ -8,7 +8,7 @@ Existing and future modules alike. An entry is complete when it states: a **stab
 
 ## Ports (`src/Patch.h`)
 
-IDs are what saved patches store: never renamed. Types: audio, CV, trigger. Each CV output declares its range; every one is unipolar, 0 to 1, bounded and smoothed by its source (D1, A66), but the sample-and-hold's HOLD OUT, bipolar (C4.1, A67). An audio or CV input takes up to four cables, a CV input hearing the sum of depth times source clamped to −1 to +1 (D2, D4, A66; one cable until A66); outputs fan out. **The trigger type (`PortType::Trigger`, A48) has ports since A67:** HITS's two trigger outputs (below), the sample-and-hold's, DRIFT's two (A68) and LOOP's slice trigger (A69). A trigger is one control interval at 1 (C5.1); a trigger input takes one cable, with no depth (D12), acts once per rising edge and drops, never queues, an edge sooner than its minimum interval (C5.3, C5.4); a cable never crosses types (D9). Since #43 the plug-ins have the patch bay too (MIC's sockets neutral there; [PLUGIN-UI.md](p1/PLUGIN-UI.md)).
+IDs are what saved patches store: never renamed. Types: audio, CV, trigger and, since A74, gate: an input that acts for as long as a CV cable's level is high (the mixer's MUTEs). Each CV output declares its range; every one is unipolar, 0 to 1, bounded and smoothed by its source (D1, A66), but the sample-and-hold's HOLD OUT, bipolar (C4.1, A67). An audio or CV input takes up to four cables, a CV input hearing the sum of depth times source clamped to −1 to +1 (D2, D4, A66; one cable until A66); outputs fan out. **The trigger type (`PortType::Trigger`, A48) has ports since A67:** HITS's two trigger outputs (below), the sample-and-hold's, DRIFT's two (A68) and LOOP's slice trigger (A69). A trigger is one control interval at 1 (C5.1); a trigger input takes one cable, with no depth (D12), acts once per rising edge and drops, never queues, an edge sooner than its minimum interval (C5.3, C5.4); a cable never crosses types (D9). Since #43 the plug-ins have the patch bay too (MIC's sockets neutral there; [PLUGIN-UI.md](p1/PLUGIN-UI.md)).
 
 | ID | Label | Direction, type | Meaning | Default cable |
 |---|---|---|---|---|
@@ -40,7 +40,7 @@ IDs are what saved patches store: never renamed. Types: audio, CV, trigger. Each
 
 TUNE, STATIC, MIX, COUPLE and the master's LEVEL read their inputs as they stood at the end of the previous control interval (16 samples), as DRIFT's inputs do (C2.8): these knobs are taken before the patch's sources run. The rest read the interval's own.
 
-**The registry today: 120 ports.** 39 outputs (20 audio, 13 CV, 6 trigger) and 81 inputs (18 audio, 54 CV, 9 trigger). Of the 54 CV inputs, 51 move a control and three carry a signal (`sh.signal_in`, `drift_a.in`, `drift_b.in`). KORUPT's, LOOP's, the S&H's, DRIFT's and the routing's ports are in their sections below; the whole registry by module is in [the audit](p2/CONTROL-COVERAGE-AUDIT.md), §2.14. Limits in the source since A72 (OD-19): 128 inputs (the input mask), 32767 ports (a 16-bit index), 128 cables ([the audit](p2/CONTROL-COVERAGE-AUDIT.md), §8).
+**The registry today: 124 ports.** 39 outputs (20 audio, 13 CV, 6 trigger) and 85 inputs (18 audio, 54 CV, 9 trigger, 4 gate). Of the 54 CV inputs, 51 move a control and three carry a signal (`sh.signal_in`, `drift_a.in`, `drift_b.in`). KORUPT's, LOOP's, the S&H's, DRIFT's and the routing's ports are in their sections below; the whole registry by module is in [the audit](p2/CONTROL-COVERAGE-AUDIT.md), §2.14. Limits in the source since A72 (OD-19): 128 inputs (the input mask), 32767 ports (a 16-bit index), 128 cables ([the audit](p2/CONTROL-COVERAGE-AUDIT.md), §8).
 
 ## What a full-scale source does (`Engine::updateTargets`)
 
@@ -135,7 +135,7 @@ Fixed, not choices: STRIKE plucks beside the broadcast, response Organic; the mo
 
 ## The four-channel mixer (built in P2's routing, A45; host parameters with version hint 6)
 
-The 31st to the 42nd host parameters; MIDI targets 42 to 53, saved by ID (RT-11). Their defaults are also their migration defaults. Host names: `MIXER ` and the label (`MIXER LEVEL 1` …). No CV input yet: A71 proposes one for each LEVEL and PAN, and asks about gates for the MUTEs ([the audit](p2/CONTROL-COVERAGE-AUDIT.md), §3, OD-13).
+The 31st to the 42nd host parameters; MIDI targets 42 to 53, saved by ID (RT-11). Their defaults are also their migration defaults. Host names: `MIXER ` and the label (`MIXER LEVEL 1` …). Each LEVEL and PAN has a CV input since A72 (the CV destinations' table), and each MUTE a gate input since A74 (below; OD-13).
 
 | ID | Range, default | Law | Tests |
 |---|---|---|---|
@@ -144,6 +144,13 @@ The 31st to the 42nd host parameters; MIDI targets 42 to 53, saved by ID (RT-11)
 | `mixer.mute_1` to `mixer.mute_4` | off, on (a host boolean), off | Muted; a controller mutes from 64 | MX-01, RT-11 |
 
 Inputs `mixer.in_1` to `mixer.in_4` (audio, up to four cables each); output `mixer.mix_out`, normalled into MASTER IN (A45).
+
+**Gate inputs `mixer.mute_1_in` to `mixer.mute_4_in`** (labels MUTE 1 to MUTE 4; built in A74 under GD-1 to GD-4, [the audit](p2/CONTROL-COVERAGE-AUDIT.md), §11; tests GT-01 to GT-08):
+- **The cable:** one per input, from any CV output. Audio and trigger outputs are refused.
+- **The level:** the cable's DEPTH × its source, read once a control interval (16 samples) and not scaled by COUPLE. High from 0.5, and high until it falls below 0.4.
+- **What it does:** the channel is muted while its MUTE is on **or** the gate is high, through MUTE's own 5 ms. The gate never moves the switch, its host parameter, its MIDI mapping or its saved state.
+- **DEPTH's sign** inverts the signal, not the gate's logic: a source of 0 to 1 at a negative depth never mutes, and one at less than 50 % never reaches 0.5.
+- **PANIC** holds nothing here: a gate starts no sound. Unplugging a high gate unmutes.
 
 ## DRIFT A and DRIFT B (the owner's, 2026-12-07; built in A68, contract C3 of [MODULATION-DESIGN-REVIEW.md](p2/MODULATION-DESIGN-REVIEW.md), D5, D6, D10; audit [p2/DRIFT-AUDIT.md](p2/DRIFT-AUDIT.md))
 
@@ -281,10 +288,10 @@ Brought forward by the owner after LOOP's audition. The new ports, their normals
 |---|---|---|
 | A destination for every musically meaningful continuous control | 49 of 49: PITCH, SHAPE, TONE, STRIKE, DRIFT, FEEDBACK; ROOM's nine; DRIFT A's and B's four; in A72: KORUPT's five (and its two programs, stepped), LOOP's five, TUNE (within its slot), STATIC, MIX, COUPLE, the master's LEVEL (attenuating), DISSOLVE A's and B's WET, VOICE WET LEVEL, the mixer's LEVEL and PAN | DISSOLVE's own controls: it borrows six knobs, kept so (OD-16, to be revisited at the control-contract review). A71, §3 |
 | Two DRIFT generators | Both, with their ports, parameters and panel (A68), MIDI targets (A69), their seeds saved by the standalone too, then RESEED (A72, OD-21, D20) | — |
-| Gate/trigger ports | The trigger type, with HITS's two trigger outputs and the sample-and-hold's ports (A67), DRIFT's two (A68) LOOP's slice trigger (A69), LOOP's NEXT and MARK, STRIKE IN, ROOM's CLEAR IN and DRIFT's RESEEDs, and LOOP's END> (A72); STRIKE's CV still finds hits in its signal | RADIO's NEXT and PREV; the model and what is to come. A71, §5 |
+| Gate/trigger ports | The trigger type, with HITS's two trigger outputs and the sample-and-hold's ports (A67), DRIFT's two (A68) LOOP's slice trigger (A69), LOOP's NEXT and MARK, STRIKE IN, ROOM's CLEAR IN and DRIFT's RESEEDs, and LOOP's END> (A72), LOOP's CLEAR MARKERS and the MUTEs' gates (A74); STRIKE's CV still finds hits in its signal | RADIO's NEXT and PREV; the model and what is to come. A71, §5 |
 | Several sources per destination | Four cables per audio or CV input (A66): audio summed; CV the sum of depth × source, clamped to −1 to +1 (D2, D4) | — (trigger inputs take one, D12) |
 | Bipolar depth per connection | Yes | MIDI control of a cable's depth |
 | Fan-out | Yes | — |
 | Normalled configuration | Yes (the default patch) | What replaces each normal when it is broken |
-| Protection | Typed connections, whole plans, clamps, 80 ms between hits; a minimum interval per trigger input, events dropped, never queued (the S&H's 10 ms, C5.4; LOOP's PLAY, NEXT and MARK, 20 ms, D11) | The later trigger inputs' intervals; feedback points |
-| Capacity | **Widened in A72 (OD-19), behaviour unchanged:** a set of inputs holds 128 (80 used since step 6), a port index is 16 bits (119 ports since step 7, whose two outputs renumbered every input: none is saved or hosted by number), a patch takes 128 cables. Saved forms unchanged (by name); an older build keeps a patch's first 64 cables made (RT-45f, in the sealed p2-modulation-1). [Evidence](p2/evidence/A72-capacity.txt) | The planned inventory (79 inputs, 118 ports at A71's count) fits. To be reassessed against RADIO B, WORLD, ATMOSPHERE, GLUE and the rest before feature freeze (the owner, A72) |
+| Protection | Typed connections, whole plans, clamps, 80 ms between hits; a minimum interval per trigger input, events dropped, never queued (the S&H's 10 ms, C5.4; LOOP's PLAY, NEXT, MARK and CLEAR MARKERS, 20 ms, D11); a gate's hysteresis (GD-2) | The later trigger inputs' intervals; feedback points |
+| Capacity | **Widened in A72 (OD-19), behaviour unchanged:** a set of inputs holds 128 (80 used in A72, 85 since A74's CLEAR MARKERS and MUTE gates), a port index is 16 bits (119 ports in A72, 124 since A74; new ports renumber later ones, and none is saved or hosted by number), a patch takes 128 cables. Saved forms unchanged (by name); an older build keeps a patch's first 64 cables made (RT-45f, in the sealed p2-modulation-1). [Evidence](p2/evidence/A72-capacity.txt) | The planned inventory (79 inputs, 118 ports at A71's count) fits. To be reassessed against RADIO B, WORLD, ATMOSPHERE, GLUE and the rest before feature freeze (the owner, A72) |

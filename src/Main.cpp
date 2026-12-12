@@ -673,7 +673,7 @@ private:
     void showDepthFor (int input)
     {
         const int from = input < 0 ? -1 : input == patch.selected && patch.graph.contains (patch.selectedFrom, input) ? patch.selectedFrom : patch.graph.cableInto (input);
-        const bool control = from >= 0 && ports[input].type == PortType::CV;
+        const bool control = from >= 0 && cableOf (ports[input].type) == PortType::CV;
         depth.setVisible (control);
         depthRoute.setVisible (control);
         hint.setVisible (! control);

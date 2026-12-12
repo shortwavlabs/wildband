@@ -28,7 +28,9 @@ namespace wildband
 /** Audio, control (CV) and trigger ports (RT-27, A48). An output connects only to an input of its own type. A trigger, like
     a control, is read at the control rate; unlike one, it has no depth, its input takes one cable (D12), and it closes no loop. The
     first trigger ports (A67): HITS's trigger outputs, RADIO's and MIC's, and the sample-and-hold's (registryLaidOut). */
-enum class PortType : uint8_t { Audio, CV, Trigger };
+enum class PortType : uint8_t { Audio, CV, Trigger, Gate };      // Gate (A74): an input that acts for as long as a control cable's level is high
+/** The cables an input takes: a gate's are control cables, depth and all (GD-1) */
+constexpr PortType cableOf (PortType t) noexcept { return t == PortType::Gate ? PortType::CV : t; }
 
 /** What a trigger input hears: a rise of its signal through 0.35 after it has been below 0.2, at least 80 ms after the
     previous one. STRIKE's hits have always been detected so, and STRIKE uses this. Called once a control interval, `step`
@@ -142,6 +144,7 @@ enum Port : int
     kResStrikeIn, kSpaceClearIn,      // STRIKE's trigger input (OD-11) and ROOM's CLEAR IN (D20) (A72, step 6), appended
     kDriftAReseedIn, kDriftBReseedIn,      // DRIFT A's and B's RESEED (D20, after OD-21) (A72, step 6), appended
     kLoopClearMarkersIn,      // LOOP's CLEAR MARKERS trigger input (A74; LOOP.md, section 13), appended
+    kMixerMute1In, kMixerMute2In, kMixerMute3In, kMixerMute4In,      // the mixer's MUTE gates (A74; OD-13, GD-1 to GD-4), appended
     kNumPorts
 };
 constexpr int kFirstInput = kResAudioIn, kNumInputs = kNumPorts - kFirstInput;
@@ -282,18 +285,24 @@ inline constexpr PortSpec ports[kNumPorts] = {
     { "drift_a.reseed_in", "RESEED", kModDriftA, PortDirection::Input, PortType::Trigger, 1, kNodeDriftA },
     { "drift_b.reseed_in", "RESEED", kModDriftB, PortDirection::Input, PortType::Trigger, 1, kNodeDriftB },
     // CLEAR MARKERS (A74; LOOP.md, section 13): the recording one splice again. Its label is provisional
-    { "loop.clear_markers_in", "CLR MRK", kModLoop, PortDirection::Input, PortType::Trigger, 1, kNodeLoop } };
+    { "loop.clear_markers_in", "CLR MRK", kModLoop, PortDirection::Input, PortType::Trigger, 1, kNodeLoop },
+    // The MUTE gates (A74; CONTROL-COVERAGE-AUDIT.md, section 11): a CV's level, high from 0.5 until below 0.4, mutes the channel beside its switch
+    { "mixer.mute_1_in", "MUTE 1", kModMixer, PortDirection::Input, PortType::Gate, 1, kNodeMixer },
+    { "mixer.mute_2_in", "MUTE 2", kModMixer, PortDirection::Input, PortType::Gate, 1, kNodeMixer },
+    { "mixer.mute_3_in", "MUTE 3", kModMixer, PortDirection::Input, PortType::Gate, 1, kNodeMixer },
+    { "mixer.mute_4_in", "MUTE 4", kModMixer, PortDirection::Input, PortType::Gate, 1, kNodeMixer } };
 
 /** The layout every index above relies on: outputs before inputs; audio outputs, then control outputs, then trigger
     outputs; the resonator's and ROOM's control inputs together from PITCH to REVERB, then the sample-and-hold's two inputs, DRIFT's ten,
     LOOP's PLAY, NEXT and MARK, then the control inputs A72 appends (KORUPT's seven, LOOP's five, step 5's sixteen: kFirstAddedCvIn on),
-    then its trigger inputs (STRIKE's, ROOM's CLEAR and DRIFT A's and B's RESEED, step 6; LOOP's CLEAR MARKERS, A74).
-    Every port is of its section's type; an input takes four cables, a trigger input one (D12) */
+    then its trigger inputs (STRIKE's, ROOM's CLEAR and DRIFT A's and B's RESEED, step 6; LOOP's CLEAR MARKERS, A74), and the mixer's four MUTE gates (A74).
+    Every port is of its section's type; an input takes four cables, a trigger or a gate input one (D12, GD-3) */
 constexpr PortType laidOutType (int i) noexcept
 {
     if (i < kFirstCvOut) return PortType::Audio;
     if (i < kFirstTrigOut) return PortType::CV;
     if (i < kFirstInput) return PortType::Trigger;
+    if (i >= kMixerMute1In && i <= kMixerMute4In) return PortType::Gate;
     if (i == kShTriggerIn || i == kLoopPlayIn || i == kLoopNextIn || i == kLoopMarkIn || i >= kResStrikeIn) return PortType::Trigger;
     if (i >= kDriftAIn) return PortType::CV;
     return (i >= kResPitchIn && i < kCvInputsEnd) || i == kShSignalIn ? PortType::CV : PortType::Audio;
@@ -305,7 +314,7 @@ constexpr bool registryLaidOut() noexcept
         const auto& p = ports[i];
         const bool out = i < kFirstInput;
         if ((p.direction == PortDirection::Output) != out || p.type != laidOutType (i)) return false;
-        if (p.maxConnections != (out ? PortSpec::kUnlimited : p.type == PortType::Trigger ? 1 : kMaxFanIn)) return false;
+        if (p.maxConnections != (out ? PortSpec::kUnlimited : p.type == PortType::Trigger || p.type == PortType::Gate ? 1 : kMaxFanIn)) return false;
         if (p.bipolar && (! out || p.type != PortType::CV)) return false;
     }
     return true;
@@ -364,7 +373,7 @@ public:
         if (aOut && bOut) return ConnectError::OutputToOutput;
         if (! aOut && ! bOut) return ConnectError::InputToInput;
         if (! aOut) return ConnectError::Reversed;
-        if (a.type != b.type) return ConnectError::TypeMismatch;
+        if (a.type != cableOf (b.type)) return ConnectError::TypeMismatch;
         if (a.node == b.node) return ConnectError::SelfConnection;
         if (contains (from, to)) return ConnectError::Duplicate;
         int fanIn = 0, fanOut = 0;
@@ -399,7 +408,7 @@ public:
     ConnectError connect (int from, int to, float depth = 1.0f) noexcept
     {
         const auto e = check (from, to);
-        if (e == ConnectError::None) conns[count++] = { (PortIndex) from, (PortIndex) to, ports[to].type == PortType::CV ? validDepth (depth) : 1.0f };
+        if (e == ConnectError::None) conns[count++] = { (PortIndex) from, (PortIndex) to, cableOf (ports[to].type) == PortType::CV ? validDepth (depth) : 1.0f };
         return e;
     }
     /** Sets a control cable's depth (clamped to -1 .. +1). Non-finite values and audio cables are refused. */
@@ -408,7 +417,7 @@ public:
         for (int i = 0; i < count; ++i)
             if (conns[i].from == from && conns[i].to == to)
             {
-                if (ports[to].type != PortType::CV || ! std::isfinite (depth)) return ConnectError::NoDepth;
+                if (cableOf (ports[to].type) != PortType::CV || ! std::isfinite (depth)) return ConnectError::NoDepth;
                 conns[i].depth = validDepth (depth);
                 return ConnectError::None;
             }
@@ -577,7 +586,7 @@ struct RoutingPlan
     }
 
     /** What the audio thread checks before it adopts a plan, which comes from another thread: the order is a permutation
-        of the steps, and every source is an output of its input's type, a trigger input taking one. Depths are checked
+        of the steps, and every source is an output of its input's type, a trigger or a gate input taking one. Depths are checked
         where they are used. */
     bool valid() const noexcept
     {
@@ -595,7 +604,7 @@ struct RoutingPlan
             {
                 const int s = source[i][k];
                 if (s == -1) { ended = true; continue; }
-                if (ended || s < 0 || s >= kFirstInput || ports[s].type != type || (type == PortType::Trigger && k > 0)) return false;
+                if (ended || s < 0 || s >= kFirstInput || ports[s].type != cableOf (type) || ((type == PortType::Trigger || type == PortType::Gate) && k > 0)) return false;
             }
         }
         return true;
