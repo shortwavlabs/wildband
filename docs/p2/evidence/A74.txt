@@ -172,3 +172,21 @@ Not covered: lists of one to five stations and an empty one (TG-05; the list is 
     has looked at A74's new sockets and LOOP's new button on a screen, and no patching gesture was tried on the 87-input field
     by a real mouse. The field's own hit test was (UI-11a, PG-11, headless).
   No host was used, nothing installed, nothing rendered, no candidate sealed.
+
+8. The window checks (2026-12-11, 22:14 to 22:22; the owner's go-ahead, the screen unlocked and left alone)
+---------------------------------------------------------------------------------------------------------
+Section 7's "not run", run on the same src/ (85e8b66), under the storage guard. The gestures are mouse events the checks post
+through AppKit in real windows, not a hand on a mouse. The owner's p2-modulation-2 was open throughout and not touched.
+  EditorCheck (the plug-in's editor)       33 checks, 0 failed, and UI-07 from the source
+  DepthCheck (the standalone's window)     107 checks, 0 failed. A socket's reach, measured: 14.35 px at 1290 x 1274, 12.55 at
+                                           1130 x 1234 (accepted: 12.02 at least). The first and last input of each line:
+                                           16 of 16 strokes make their cable at each size, 4 of 4 controls outside make none
+  The hosted editor (1290x1274, VST3, AU)  first 32 checks, 2 failed, one a format: INCONCLUSIVE, the wrapped lines' part not
+                                           started. Then 34 checks, 0 failed
+    The cause was the check's precondition. With 87 inputs the second line starts at ROOM's DELAY IN, which the default patch
+    cables, and the check wanted it free. A release there replaces that cable, so the check now asks only that the new cable
+    is not there already. What it judges did not change; src/ neither.
+  Looked at, in the checks' own screenshots at both sizes: CLEAR MARKERS beside NEXT, apart from the red CLEAR LOOP; PREV, NEXT,
+    CLR MRK and MUTE 1 to 4 with their sockets and whole labels. A MUTE gate, a trigger and a CV input are drawn alike (round,
+    in the module's colour): already among the production patch bay's requirements.
+  Not run: RT-41's standalone part. The older standalone allows one running copy, and the owner's was open.

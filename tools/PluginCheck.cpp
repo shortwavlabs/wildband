@@ -1102,7 +1102,7 @@ void editorGestures (juce::AudioPluginFormatManager& fm, const juce::String& for
             auto reachOf = [&] (int port, float dy) { float r = 0; while (r < 40.0f && geometry.socketAt (geometry.socket (port) + juce::Point<float> (0, dy * (r + 0.05f))) == port) r += 0.05f; return r; };
             auto near = [&] (int port, float dy) { return inWindow (geometry.socket (port) + juce::Point<float> (0, dy * (reachOf (port, dy) - 1.0f)) + field.getPosition()); };
             const int o1 = outputFor (last1), o2 = outputFor (first2);
-            if (U < 0 || U2Of (U, per) < 0 || o1 < 0 || o2 < 0 || g0.cablesInto (last1) > 0 || g0.cablesInto (first2) > 0 || g0.cablesInto (U2Of (U, per)) > 0)
+            if (U < 0 || U2Of (U, per) < 0 || o1 < 0 || o2 < 0 || g0.cablesInto (last1) > 0 || g0.contains (o2, first2) || g0.cablesInto (U2Of (U, per)) > 0)      // first2 may have another's cable, which the release replaces (A74: ROOM's DELAY IN)
                 check (false, format + " hosted editor: INCONCLUSIVE, the wrapped lines' inputs are not free in the instance's patch");
             else {
             stroke (at (kDriftAOut), at (L));
