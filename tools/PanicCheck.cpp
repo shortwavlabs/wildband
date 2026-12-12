@@ -1163,10 +1163,11 @@ void stationTriggers (const juce::StringArray& stations, bool alone)
         event (1);
         run (0.8);
         const auto s = h.span (origin, origin + h.samples (1.0));
+        const bool struck = instrument.strikeHeld.load();      // PANIC's hold of STRIKE (PR-4), which no event releases
         t.sounded += midi && ! s.silent();
-        check (pending && asked.empty() && radio.connects.load() == connects && ! receiving() && radio.state() == Radio::State::Idle && gap == 0.0f && (! midi || s.silent()),
+        check (pending && asked.empty() && radio.connects.load() == connects && ! receiving() && radio.state() == Radio::State::Idle && gap == 0.0f && (! midi || (s.silent() && struck)),
                juce::String (midi ? "PT-07 " : "TG-08 ") + what + (midi ? "PANIC" : "RECEIVE off") + " cancels a waiting request; a NEXT after it moves the selection (station " + juce::String (station() + 1)
-               + ") and asks for nothing" + (midi ? ": " + s.str() : juce::String()) + "; RECEIVE " + (receiving() ? "ON" : "off"));
+               + ") and asks for nothing" + (midi ? ": " + s.str() + "; STRIKE " + (struck ? "still held" : "RELEASED") : juce::String()) + "; RECEIVE " + (receiving() ? "ON" : "off"));
         receive (true);
         const bool back = plays (8.0);
         check (back, "TG-10 " + what + "RECEIVE, pressed again, plays the station selected (" + juce::String (station() + 1) + (back ? ")" : "), NOT HEARD"));

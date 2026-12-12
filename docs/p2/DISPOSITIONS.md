@@ -872,7 +872,7 @@ The owner accepted A72 **provisionally, for audition, not qualification** (2026-
 
 **The owner's decision (2026-12-11):** "Don't sweat it too much for now because we're gonna change that ui anyway. As long as it's functional, you can just document it as UX limitation for now." The upper input line's amount boxes stay as A72 draws them. They are a UX limitation of this audition, in the guide's "Known limitations". The lower line keeps A73's fix. No further change to the field: its UI will be redesigned. The seal follows from the next commit; its record is `docs/p2/evidence/A73-seal.txt`.
 
-### The p2-modulation-2 audition (A74, 2026-12-12)
+### The p2-modulation-2 audition (A74, 2026-12-11)
 
 **The owner's verdict: conditional acceptance.** 13 items passed, one is a concern, one was not tested. These are musical and interaction acceptance decisions by the owner, not formal numerical qualification.
 

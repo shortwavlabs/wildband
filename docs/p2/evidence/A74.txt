@@ -1,4 +1,4 @@
-A74: the p2-modulation-2 audition's review, and the next checkpoints (2026-12-12)
+A74: the p2-modulation-2 audition's review, and the next checkpoints (2026-12-11)
 
 The owner's verdict on auditions/p2-modulation-2 (sealed at 7da63cc): conditional acceptance. The dispositions are in
 DISPOSITIONS.md ("The p2-modulation-2 audition"); the production patch field's requirements in the roadmap (P4).
@@ -122,11 +122,12 @@ Tests before the code, with the ports declared and nothing behind them: 7 of the
 the local server, 4 of the plug-in's 6. All pass now. (The server's two TG-12 checks were rewritten after the code: the
 first version asked for three requests from HITS alone, and the test stations give two. DRIFT's stream was added.)
 
-In the engine (wildband_routing_tests --radio-nav, 8 of 8). An engine with the cables and one without give the same samples
+In the engine (wildband_routing_tests --radio-nav, 9 of 9; the sample-and-hold's came after the code). An engine with the cables and one without give the same samples
 in every case: the inputs are counted, and nothing else happens there.
   One rise of MIC's HITS, held for 1 s: one step, in its own direction only.
   An event every 100 ms for 10 s: 50 of 100 accepted. DRIFT A's and B's at full SPEED, 20 s, with PANIC each second: 119 of
     119 each. After PANIC, 5 of 5 (PR-6: not held). No allocation in process() or panic().
+  The sample-and-hold's event into NEXT: 10 samples taken, 10 steps.
   RADIO's HITS into its own NEXT: 8 bursts, 8 steps. Two seconds of the tuner's static alone: none.
   The limit, on a clock made up for it: a step every 150 ms for 5 minutes makes 100 requests, 1.03 s apart at least and 20 at
     most in any 60 s, and ends on the station counted to.
@@ -143,7 +144,7 @@ Against the local server (tools/run_panic_check.sh build TG, 23 of 23), the plug
     replace the waiting station.
   The user's own change meanwhile: asked after 269 ms in the plug-in (its 250 ms rest), 1 ms in the standalone's receiver.
   RECEIVE off, and PANIC: the waiting request is gone; a later event moves the selection and asks for nothing. After PANIC
-    every sample is 0. RECEIVE, pressed again, plays the station selected.
+    every sample is 0 and STRIKE is still held (PR-4). RECEIVE, pressed again, plays the station selected.
   By cable, 15 s each: RADIO's HITS into its own NEXT, 2 requests (then the next test station starts no hit). DRIFT A's
     events at SPEED 0.75, 12 requests in the plug-in and 15 in the standalone, 1.00 s apart at least, as many connections.
 Not covered: lists of one to five stations and an empty one (TG-05; the list is always six today); RADIO B's halves; a playlist

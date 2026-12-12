@@ -261,7 +261,7 @@ One cohesive enclosure, vintage experimental radio meets playful modern electron
 
 **The patch field (owner, 2026-12-01):** one dedicated, consolidated field inspired by Moog's semi-modular instruments, extending today's patch bay; sockets grouped by module, inputs and outputs plainly told apart; it may be substantial, and **no socket limit is set before feature completeness and the control-contract review**, which also decide layout and geometry ([requirements](MODULATION-AND-PATCH-FIELD.md)).
 
-**The production patch field (owner, 2026-12-12, A74; [record](p2/DISPOSITIONS.md)).** "Functional but increasingly dense." Registered for the production UI review, not built. Every accepted patching gesture is preserved:
+**The production patch field (owner, 2026-12-11, A74; [record](p2/DISPOSITIONS.md)).** "Functional but increasingly dense." Registered for the production UI review, not built. Every accepted patching gesture is preserved:
 - clear module grouping and visual hierarchy;
 - distinct audio, CV, trigger and gate socket types;
 - signal activity indicators;

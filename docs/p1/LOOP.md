@@ -636,7 +636,7 @@ Nothing else of this list is introduced.
 - **PANIC holds it** until the user's PLAY restarts LOOP, or the user's CAPTURE completes a new loop (PR-2, the capture added by the owner in A70; PR-3). It counts in no PLAY, so it never releases STRIKE's hold (PR-4).
 - **Nothing patched:** LOOP plays as before. LT-07 is checked by the loop suites and LI-01, both unchanged.
 
-## 13. CLEAR MARKERS (2026-12-12, A74)
+## 13. CLEAR MARKERS (2026-12-11, A74)
 
 **The owner:** "an option to clear markers without deleting the recording". It revises OD-17's omission of CLEAR SPLICES; Tapestry's other deferred features stay deferred. Two distinct operations:
 - **CLEAR MARKERS** removes every marker and keeps the recording.

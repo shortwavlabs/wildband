@@ -144,7 +144,7 @@ The decisions the owner is asked for are numbered **D1 to D20** and gathered in 
 
 **Built for RADIO A (2026-12-11, A74),** tests first. Figures: [evidence/A74.txt](evidence/A74.txt), section 5. Not auditioned.
 - **The engine** counts the accepted events of `radio.next_in` and `radio.prev_in` and does nothing else (`Engine::radioSteps`). The two ports are on a graph node of their own, so RADIO's HIT> may reach them (C5.6).
-- **Each shell's timer** takes the count and selects the station by the path a MIDI-mapped NEXT takes: TUNE in the plug-in (`tuneToStation`), `selectStation` in the standalone. A step counted just before a state is restored is dropped.
+- **Each shell's timer** takes the count and selects the station by the path a MIDI-mapped NEXT takes: TUNE in the plug-in (`tuneToStation`), `selectStation` in the standalone. A step counted just before a state is restored is dropped. One counted just before PANIC is not: it still moves the selection, as PR-6 allows, and asks for nothing.
 - **The limit** is `RequestBudget` in `src/ReceiverControl.h`. It can only delay a request; RECEIVE alone allows one.
 
 **Read into C6.5 while building it, provisional, for the owner:**
@@ -152,6 +152,7 @@ The decisions the owner is asked for are numbered **D1 to D20** and gathered in 
 - **The limit is on station requests, not on connections.** A station whose address is a playlist or a redirect takes a second connection, and the receiver's own retries of a station that fails are as before.
 - **A steady stream of events uses the 20 in about 20 s,** then the station playing stays for about 40 s while the selection moves on. The dial then shows a station that is not yet the one heard.
 - **The plug-in also waits for TUNE to rest 250 ms,** as it always has (a host may automate TUNE). Events less than 250 ms apart therefore change the station only once they pause. In the standalone they change it about once a second.
+- **An event changes something saved.** It moves TUNE, as the manual control does (TG-06), and TUNE is in the project and in the standalone's settings. So a steady stream keeps marking the host's project as changed, and the standalone's settings are rewritten while it runs. C6.9 keeps stations out of undo and of the instrument state; whether a triggered one should also stay out of what is saved is the owner's call.
 
 **Tests:** TG-04, TG-06 and TG-08 to TG-12 for RADIO A, and PT-07. **Not covered:** TG-05 for lists of one to five stations and for an empty one (the list is always six today; it waits for the user's presets), and everything of RADIO B's (TG-04's and TG-07's other halves, and A into B).
 

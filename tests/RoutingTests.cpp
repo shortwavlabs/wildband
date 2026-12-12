@@ -6912,6 +6912,13 @@ static void radioNav()
         z.run (2.0f, low);
         check (counted == fired && counted >= 8 && n.differ == 0 && z.next() == 0 && z.differ == 0, "TG-12 RADIO's HITS into its own NEXT: 8 bursts of a broadcast, " + std::to_string (counted) + " steps; 2 s of the tuner's static alone, none");
     }
+    {   // TG-12: the sample-and-hold's event, one each time it samples, into NEXT. MIC's HITS samples
+        Rig n ({ { kRoomHitsTrigOut, kShTriggerIn }, { kShTrigOut, ni } });
+        n.run (0.3f, low);
+        n.run (4.0f, every (0.4f));
+        const int sampled = n.e.trigCount (kShTrigOut);
+        check (sampled == 10 && n.next() == sampled && n.prev() == 0 && n.differ == 0, "TG-12 the sample-and-hold's event into NEXT: " + std::to_string (n.next()) + " steps from " + std::to_string (sampled) + " samples taken; every sample as without the cables");
+    }
     {   // TG-12, TG-09: DRIFT A's and B's events, SPEED full, PANIC every second, on a thread that never ran the engine (RT-13's counter)
         auto n = std::make_unique<Rig> (std::initializer_list<std::pair<int, int>> { { kDriftATrigOut, ni }, { kDriftBTrigOut, pi } });
         for (auto* x : { &n->c, &n->d }) x->dp[kDriftASpeed] = x->dp[kDriftBSpeed] = 1.0f;
