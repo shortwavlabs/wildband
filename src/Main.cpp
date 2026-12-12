@@ -596,6 +596,7 @@ private:
         // PREVIOUS / NEXT / presets from MIDI (the buttons and the dial strip call selectStation directly)
         if (const int steps = instrument.navSteps.exchange (0); steps != 0) selectStation (((tuned + steps) % kNumStations + kNumStations) % kNumStations);
         if (const int slot = instrument.presetRequest.exchange (-1); slot >= 0) selectStation (slot);
+        if (const int steps = instrument.takeRadioSteps(); steps != 0) selectStation (((tuned + steps) % kNumStations + kNumStations) % kNumStations, true);      // and from NEXT's and PREV's cables (A74)
         receiver.step (instrument.sampleRate.load() > 0.0);      // RECEIVE: MIDI presses and PANIC, then connect or not (never without RECEIVE)
         const bool receiving = receiver.receiving();
         receiveButton.setToggleState (receiving, juce::dontSendNotification);       // MIDI and PANIC change it too
@@ -688,11 +689,11 @@ private:
 
     /** NEXT / PREVIOUS / a preset: jump straight to a station. The knob follows; the request goes out at once (the
         receiver itself coalesces a quick run of them into the last one). In MIDI LEARN the control is armed instead. */
-    void selectStation (int slot)
+    void selectStation (int slot, bool triggered = false)
     {
         instrument.params[kTune] = dialCentre (slot, kNumStations);
         wanted = tuned = slot;
-        receiver.select (stations[(size_t) slot].url);
+        receiver.select (stations[(size_t) slot].url, triggered);
         urlEditor.setText (stations[(size_t) slot].url, false);
         settingsDirty = true;
     }

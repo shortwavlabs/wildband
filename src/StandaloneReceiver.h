@@ -68,8 +68,9 @@ public:
     void revoke() { const juce::ScopedLock sl (lock); revokeLocked(); }
 
     /** The station RECEIVE plays (a station chosen on the dial, by PREVIOUS, NEXT, a preset or an address, or TUNE
-        resting on one). Never connects by itself; while RECEIVE is on, the next step retunes to it. */
-    void select (const juce::String& url) { const juce::ScopedLock sl (lock); selected = url; }
+        resting on one). Never connects by itself; while RECEIVE is on, the next step retunes to it, or, for one that a
+        trigger chose, the first step the budget allows (C6.5, A74). The newest selection replaces one still waiting. */
+    void select (const juce::String& url, bool triggered = false) { const juce::ScopedLock sl (lock); selected = url; waits = triggered; }
 
     /** 30 Hz: MIDI's requests, then whether to hold a connection, as the plug-ins' timer decides it. audioRunning
         stands for the plug-ins' "the host is processing": the audio device is open. */
@@ -98,12 +99,14 @@ public:
         {
             connected = true;
             playing = selected;
+            budget.spend (now);
             instrument.radio.resume (playing);
             return;
         }
-        if (selected != playing)    // a deliberate change of station while receiving: a retune, with static
+        if (selected != playing && (! waits || budget.allows (now)))      // a deliberate change of station while receiving: a retune, with static
         {
             playing = selected;
+            budget.spend (now);
             instrument.radio.tune (playing);
         }
     }
@@ -141,6 +144,8 @@ private:
     ReceiverControl control;
     juce::String selected, playing;
     bool connected = false;
+    RequestBudget budget;           // what a station chosen by a trigger waits for (C6.5; A74)
+    bool waits = false;             // a trigger chose `selected`
 };
 
 } // namespace wildband

@@ -67,6 +67,24 @@ private:
     bool live = false;
 };
 
+/** C6.5 (D13, provisional): when a receiver may ask for a station that a trigger chose: 1 s after its last request, and at
+    most 20 requests in any 60 s. A request the user makes counts here and never waits. It only ever delays a request:
+    RECEIVE alone allows one. The receiver's own retries, and the second connection a playlist takes, are not counted.
+    Message thread only; `now` in seconds, any steady clock. */
+class RequestBudget
+{
+public:
+    static constexpr double kApart = 1.0, kWindow = 60.0;
+    static constexpr size_t kMost = 20;
+    RequestBudget() noexcept { asked.fill (-1.0e9); }
+    bool allows (double now) const noexcept { return now - asked[(oldest + kMost - 1) % kMost] >= kApart && now - asked[oldest] >= kWindow; }
+    void spend (double now) noexcept { asked[oldest] = now; oldest = (oldest + 1) % kMost; }
+
+private:
+    std::array<double, kMost> asked;      // the last requests' times, the oldest at `oldest`
+    size_t oldest = 0;
+};
+
 /** RECEIVE requests from MIDI: the audio thread publishes, the message thread takes. One atomic word, so the order of
     PANIC, toggles and revocations is never lost between two atomics:
       bits 32-63 epoch: how many times an explicit RECEIVE on/off, PANIC or state restore has superseded MIDI requests

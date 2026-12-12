@@ -642,6 +642,9 @@ public:
     /** PR-4 (the owner, A67's review): PLAY presses, button or MIDI, that started LOOP playing. Only LOOP's PLAY action counts:
         no trigger (step 4's) ever does. Audio thread; the instrument's callback reads it */
     std::atomic<int> loopStarts { 0 };
+    /** RADIO's PREV (0) and NEXT (1) trigger inputs (A74; C6.2): the events accepted since the shell last took them
+        (Instrument::takeRadioSteps). The audio thread only counts them; nothing here hears or changes the radio */
+    std::atomic<int> radioSteps[2] { 0, 0 };
     std::atomic<float> loopSeconds { 0 };
     std::atomic<bool> loopStatic { false }, loopEmptied { false };
 
@@ -738,6 +741,7 @@ private:
     TriggerInput loopTrigger { 0.020f };              // LOOP's PLAY IN: 20 ms, two N3 fades (C7.7, D11)
     TriggerInput loopNextTrigger { 0.020f }, loopMarkTrigger { 0.020f }, loopUnmarkTrigger { 0.020f };      // LOOP's NEXT IN and MARK IN (A72), CLEAR MARKERS IN (A74): 20 ms
     TriggerInput strikeTrigger { 0.080f }, spaceClearTrigger { 0.020f };      // STRIKE IN: STRIKE's own 80 ms; CLEAR IN: 20 ms (A72, step 6)
+    TriggerInput radioTrigger[2] { TriggerInput { 0.150f }, TriggerInput { 0.150f } };       // RADIO's PREV and NEXT: 150 ms (C6.5; A74)
     TriggerInput reseedTrigger[2] { TriggerInput { 0.020f }, TriggerInput { 0.020f } };      // DRIFT A's and B's RESEED: 20 ms
     bool sliceHeld = false;                           // PR-2: set by PANIC, cleared only by a PLAY that restarts LOOP or a CAPTURE that completes a new loop (PR-3)
     float shHeld = 0.0f;                              // its value (C4.2): not saved (C4.6), kept through PANIC (C4.4)
@@ -1314,6 +1318,11 @@ private:
             showDrift();
             trigNow[kDriftATrigOut - kFirstTrigOut] = driftEvent[0] ? 1.0f : 0.0f;
             trigNow[kDriftBTrigOut - kFirstTrigOut] = driftEvent[1] ? 1.0f : 0.0f;
+            for (int i = 0; i < 2; ++i)      // RADIO's PREV and NEXT: counted, for the shell to act on (C6.2; A74). PANIC holds neither (PR-6)
+            {
+                const int from = live.source[(i == 0 ? kRadioPrevIn : kRadioNextIn) - kFirstInput][0];
+                if (radioTrigger[i].process (from >= kFirstTrigOut && from < kFirstInput ? trigNow[from - kFirstTrigOut] : 0.0f, step)) radioSteps[i].fetch_add (1);
+            }
         }
 #ifdef WILDBAND_ENGINE_PROBE
         for (int o = 0; o < kNumTrigOuts; ++o) fired[o] += trigNow[o] > 0.0f;

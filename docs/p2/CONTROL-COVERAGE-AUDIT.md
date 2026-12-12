@@ -83,8 +83,8 @@ Defaults and laws are the code's (`src/Engine.h`, `src/Plugin.cpp`, `src/Korupt.
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | TUNE | `tune` | continuous | 0–1, a dial over six slots, off-centre detunes; 0.0833, slot 1's centre (`dialCentre`; both shells override the array's 0) | Y knob, dial | Y | Y (1) | Y | — | — | P, S | CT-01, CT-09, PU-07, SRT-04; group: MC-01 | D: `radio.tune_cv_in`, detuning within the current slot only (OD-2) | — |
 | STATIC | `static` | continuous | 0–1, the static's level while a station is awaited, × x, fading after 4 s; 0.5 | Y | Y | Y (1) | Y | — | — | P, S | CT-02, CT-03, CT-14, CT-16 | P: `radio.static_cv_in` | — |
-| PREV | MIDI target `kActionPrev` | action | the previous slot, wrapping | Y | Y | — | Y | — | R `radio.prev_in` | map | MC-01 | R (owner, 2026-12-09). Not started, as instructed | — |
-| NEXT | MIDI target `kActionNext` | action | the next slot, wrapping | Y | Y | — | Y | — | R `radio.next_in` | map | MC-01, PU-07, SRT-07 | R, as PREV | — |
+| PREV | MIDI target `kActionPrev` | action | the previous slot, wrapping | Y | Y | — | Y | — | — | map | MC-01, TG-04 to TG-12 | **Y, A74:** `radio.prev_in` (trigger; C6) | — |
+| NEXT | MIDI target `kActionNext` | action | the next slot, wrapping | Y | Y | — | Y | — | — | map | MC-01, PU-07, SRT-07, TG-04 to TG-12 | **Y, A74:** `radio.next_in` (trigger; C6) | — |
 | Station 1 | a MIDI target (preset 1) | action | TUNE to slot 1's centre | Y dial | Y dial | — (TUNE moves) | Y | — | — | map | MC-01, PU-07, SRT-04 | None: NEXT and PREV cover them | — |
 | Station 2 | a MIDI target (preset 2) | action | TUNE to slot 2's centre | Y dial | Y dial | — (TUNE moves) | Y | — | — | map | MC-01, PU-07, SRT-04 | None: NEXT and PREV cover them | — |
 | Station 3 | a MIDI target (preset 3) | action | TUNE to slot 3's centre | Y dial | Y dial | — (TUNE moves) | Y | — | — | map | MC-01, PU-07, SRT-04 | None: NEXT and PREV cover them | — |
@@ -451,7 +451,7 @@ Every new destination needs the following:
 | S&H sample | **Y** `sh.trigger_in` | autonomous; moves a value | built (A67) |
 | **LOOP NEXT** | R `loop.next_in` | autonomous; moves the position; starts nothing (§5.1) | **mandatory**; first in the sequence |
 | LOOP MARK | R `loop.mark_in` | autonomous; changes the splices, not the audio. The editor can undo it | build with NEXT (OD-10) |
-| RADIO NEXT, PREV | R `radio.next_in`, `radio.prev_in` | autonomous within the loaded list; a network fetch, rate-limited; never RECEIVE | registered by the owner; **not started**, as instructed |
+| RADIO NEXT, PREV | **Y, A74** `radio.next_in`, `radio.prev_in` | autonomous within the loaded list; a network fetch, rate-limited; never RECEIVE | built (C6; [the review](MODULATION-DESIGN-REVIEW.md), §6) |
 | ROOM CLEAR | R `space.clear_in` | autonomous; empties ROOM's tails, no user data | registered (D20, a later round) |
 | DRIFT A, B reseed | R `drift_X.reseed_in` | autonomous; changes a trajectory | registered (D20); the standalone must save seeds first |
 | STRIKE (as a trigger) | — (a trigger output cannot reach `resonator.excite_cv_in`) | autonomous; starts sound, so it shares STRIKE's PANIC hold (D21) | P `resonator.strike_in` (OD-11) |
@@ -645,6 +645,20 @@ The tiers are cumulative.
    - Recommended: 128, with PU-08's "largest valid configuration" check moved to the new limit (OD-19).
 4. **Unchanged:** steps and nodes (20 nodes of 64, about 23 with RADIO B, GLUE and WORLD); MIDI targets (62, about 70 projected, of 127).
 
+**Reviewed after A74's ports (2026-12-11; [evidence/A74.txt](evidence/A74.txt), section 6):**
+
+| | Used | Limit | Left |
+|---|---|---|---|
+| Inputs | 87 (18 audio, 54 CV, 11 trigger, 4 gate) | 128 | 41 |
+| Ports | 126 | 32767 | — |
+| Graph nodes | 22 | 64 | 42 |
+| MIDI targets | 69 | 127 | 58 |
+| Cables in a patch | — | 128 | One into each of the 87 inputs leaves 41 |
+| Input sockets on two lines | 87 (44 and 43) | 92 | **5** |
+
+- **Nothing in the engine or the saved form is near its limit.** RADIO B, GLUE and WORLD as projected above fit.
+- **The field is what runs out first.** The 93rd input adds a third input line: 76 px more height in both windows. RADIO B with NEXT, PREV, TUNE and STATIC, and GLUE's one, would make exactly 92. WORLD's 18 outputs would put the 39 outputs on two lines. This is for the production UI review; it limits no port.
+
 ### 8.3 Real-time cost
 
 - **Today's work per input:** each CV input sums at most four cables once per control interval (16 samples), clamps, and feeds one smoother.
@@ -679,6 +693,7 @@ The tiers are cumulative.
   - **Found:** step 1's two inputs (48) lowered an input socket's reach below the accepted 13.76 px (A69, 46 inputs, `src/Main.cpp`) to 13.19 px at the default width, and from 12.02 to 11.52 px at the smallest. It was not reported at step 1.
   - **Built, provisional and revertible:** a row of more than 46 sockets wraps onto further lines, in the same order, 62 px apart, each line carrying its modules' names. 46 is the most accepted on one line. The line count comes from the port counts, never the width, so a resize moves no socket to another line. The windows grow by 62 px per extra line: 1290 × 1260 today (inputs on 2 lines of 24, outputs on 1 line of 37). Not production visual design.
   - **Reach now:** set by the longest line, the outputs' 37: 15 px (the ring's cap) at the default width, 14.9 at the smallest. At 92 inputs, 2 lines of 46 give 13.76 and 12.02 again; past 92, a third line.
+  - **Amended 2026-12-11 (A74):** 87 inputs, on 2 lines of 44 at most.
   - **Amended 2026-12-11 (A72, step 7):** 39 outputs, still on 1 line (LOOP's ENV and END> beside its OUT).
   - **Amended 2026-12-11 (A72, step 6, RESEED):** 80 inputs, on 2 lines of 40.
   - **Amended 2026-12-11 (A72, step 6):** 78 inputs, on 2 lines of 39. With an odd count a line, a socket sits at the field's centre, which UI-11d had taken for empty space; the check now takes the first free point above it.
@@ -705,7 +720,7 @@ Each step is written test-first, as A66 to A70 were, and is the owner's to start
    - the standalone saving DRIFT's seeds, then the reseed triggers;
    - MIDI targets for MODEL, ROOM CLEAR and OVERDUB;
    - the MUTE and MODEL triggers as decided (OD-12, OD-13, OD-23).
-6. **RADIO NEXT and PREV:** already registered and sequenced by the owner. Not started.
+6. **RADIO NEXT and PREV:** already registered and sequenced by the owner. Built in A74.
 7. **LOOP's parity outputs** (envelope, end of splice), if OD-17 asks for them.
 8. **Later:** RADIO B, GLUE, WORLD, each with its coverage from the start.
 

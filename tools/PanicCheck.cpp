@@ -1029,6 +1029,176 @@ void slicePanic (bool midi)
                + (captured.oneShots ? "one-shots within 3 s" : "NO ONE-SHOT in 3 s") + ", " + juce::String (e.loopStarts.load() - before) + " PLAY counted");
 }
 
+/** TG-08, TG-10, TG-11, TG-12 and PT-07 (docs/p2/MODULATION-DESIGN-REVIEW.md, section 6; A74): RADIO's NEXT and PREV inputs
+    against the local server, in the plug-in or the standalone. An event is counted here as the audio thread counts one
+    (Engine::radioSteps; that a cable's events are counted so: RoutingTests.cpp, --radio-nav); in the last part a cable does it.
+    The standalone's two lines are its window's (src/Main.cpp); the window's own are SettingsCheck.cpp's */
+void stationTriggers (const juce::StringArray& stations, bool alone)
+{
+    auto& t = tally["TG"];
+    ++t.cases;
+    const juce::String what = alone ? "the standalone, " : "the plug-in, ";
+    std::unique_ptr<Instrument> bare (alone ? new Instrument : nullptr);
+    Host h (48000.0, 64, bare.get());
+    Instrument& instrument = alone ? *bare : h.p.instrument;
+    std::unique_ptr<StandaloneReceiver> receiver (alone ? new StandaloneReceiver (*bare) : nullptr);
+    RequestBudget& budget = alone ? receiver->budget : h.p.budget;
+    auto& radio = h.radio();
+    int tuned = 0;
+    std::vector<double> asked;      // when each station request was made, ms
+    int seen = radio.request();
+    float gap = 0.0f;               // the static's signal, its highest since it was last set to 0
+    auto wrapped = [] (int k) { return (k % kNumStations + kNumStations) % kNumStations; };
+    auto run = [&] (double seconds)
+    {
+        const double until = nowMs() + seconds * 1000.0;
+        double step = 0.0;
+        do
+        {
+            pumpOnce();
+            if (alone && nowMs() >= step)      // the window's timer, 30 Hz
+            {
+                step = nowMs() + 33.0;
+                if (const int n = instrument.takeRadioSteps(); n != 0) { tuned = wrapped (tuned + n); receiver->select (stations[tuned], true); }
+                receiver->step (true);
+            }
+            if (const int r = radio.request(); r != seen) { seen = r; asked.push_back (nowMs()); }
+            gap = std::max (gap, radio.tuneGap.load());
+        } while (nowMs() < until);
+    };
+    auto event = [&] (int way) { instrument.engine.radioSteps[way].fetch_add (1); };
+    auto user = [&] (int slot) { if (alone) { tuned = slot; receiver->select (stations[slot]); } else h.tune (slot); };
+    auto receive = [&] (bool on) { if (alone) receiver->setReceive (on); else h.p.setReceive (on); };
+    auto receiving = [&] { return alone ? receiver->receiving() : h.p.receiving(); };
+    auto station = [&] { return alone ? tuned : dial (h.p.instrument.params[kTune].load(), kNumStations).station; };
+    auto url = [&] { const juce::ScopedLock sl (radio.lock); return radio.url; };
+    auto plays = [&] (double limit) { const double until = nowMs() + limit * 1000.0; while (radio.state() != Radio::State::Playing && nowMs() < until) run (0.02); run (0.2); return radio.state() == Radio::State::Playing; };
+    auto full = [&] { const double now = nowMs() / 1000.0; for (size_t i = 0; i < RequestBudget::kMost; ++i) budget.spend (now); };      // nothing more for 60 s
+    auto freed = [&] { budget = RequestBudget(); };
+
+    user (0);
+    run (0.5);
+    const int none = radio.connects.load();
+    for (int k = 0; k < 3; ++k) { event (1); run (0.2); }
+    run (0.6);
+    check (station() == 3 && asked.empty() && radio.connects.load() == none && ! receiving() && gap == 0.0f,
+           "TG-10 " + what + "RECEIVE off, three NEXTs: station " + juce::String (station() + 1) + " selected (4), " + juce::String ((int) asked.size()) + " requests, "
+           + juce::String (radio.connects.load() - none) + " connections, no static; RECEIVE " + (receiving() ? "ON" : "off"));
+    user (0);
+    run (0.5);
+    receive (true);
+    if (! plays (8.0)) { ++t.inconclusive; check (false, "TG-08 " + what + "INCONCLUSIVE, the station was not heard within 8 s"); return; }
+    run (1.0);
+    gap = 0.0f;
+    const bool quiet = asked.empty();      // RECEIVE's own connection is no station request
+    event (1);
+    run (0.1);
+    event (1);
+    run (0.1);
+    event (1);                             // three in 0.2 s, then one more just after the first request
+    const double from = nowMs();
+    while (asked.empty() && nowMs() < from + 2000.0) run (0.01);
+    const size_t first = asked.size();
+    event (1);
+    run (0.5);
+    const size_t soon = asked.size();
+    run (1.0);
+    const double apart = asked.size() > 1 ? asked[1] - asked[0] : -1.0;
+    const bool came = plays (8.0);
+    check (quiet && first == 1 && soon == 1 && asked.size() == 2 && apart >= 995.0 && station() == 4 && url() == stations[4] && came,
+           "TG-08 " + what + "RECEIVE on, three NEXTs in 0.2 s and a fourth as soon as a request is made: " + juce::String ((int) asked.size()) + " requests, " + juce::String (apart / 1000.0, 2)
+           + " s apart (1 s at least); the last for the station counted to, " + juce::String (station() + 1) + " (5), which plays");
+    user (0);
+    freed();
+    plays (8.0);
+    run (1.2);
+    gap = 0.0f;
+    asked.clear();
+    event (1);
+    run (0.6);
+    const float byTrigger = gap;
+    const bool one = asked.size() == 1 && url() == stations[1] && plays (8.0);
+    run (0.5);
+    gap = 0.0f;
+    run (0.5);
+    const float after = gap;
+    user (0);
+    run (0.6);
+    const float byUser = gap;
+    const bool heard = plays (8.0);
+    run (1.0);
+    check (one && heard && byTrigger > 0.9f && byUser > 0.9f && juce::exactlyEqual (after, 0.0f), "TG-11 " + what + "the static during a triggered change is the manual change's (its signal reaches " + juce::String (byTrigger, 2) + " and " + juce::String (byUser, 2)
+           + "), and 0 once the station plays");
+    // nothing left in the budget: the selection moves, the request waits, the station plays on, no static
+    full();
+    asked.clear();
+    gap = 0.0f;
+    event (1);
+    run (2.0);
+    const bool waits = asked.empty() && station() == 1 && url() == stations[0] && radio.state() == Radio::State::Playing && juce::exactlyEqual (gap, 0.0f);
+    event (0); run (0.3); event (0); run (0.3);
+    const int newer = station();
+    check (waits && newer == 5 && asked.empty(), "TG-08 " + what + "past 20 requests in 60 s a NEXT moves the selection and its request waits: 2 s, the station playing on, no static; two PREVs after it: station "
+           + juce::String (newer + 1) + " (6), still waiting");
+    const double at = nowMs();
+    user (3);
+    run (0.6);
+    const double took = asked.empty() ? -1.0 : asked[0] - at;
+    check (asked.size() == 1 && took < 450.0 && url() == stations[3], "C6.5 " + what + "the user's own change meanwhile does not wait: asked after " + juce::String (took, 0) + " ms, one request, station " + juce::String (station() + 1) + " (4)");
+    plays (8.0);
+    for (const bool midi : { false, true })      // RECEIVE off, then PANIC, with a request waiting
+    {
+        full();
+        event (1);
+        run (0.5);
+        asked.clear();
+        const bool pending = url() == stations[wrapped (station() - 1)];
+        if (! midi) receive (false); else if (alone) receiver->panic(); else h.p.panic();
+        run (0.2);
+        const int connects = radio.connects.load();
+        freed();      // even with the budget free again
+        gap = 0.0f;
+        const int64_t origin = h.begun.load() * h.n;
+        run (0.8);
+        event (1);
+        run (0.8);
+        const auto s = h.span (origin, origin + h.samples (1.0));
+        t.sounded += midi && ! s.silent();
+        check (pending && asked.empty() && radio.connects.load() == connects && ! receiving() && radio.state() == Radio::State::Idle && gap == 0.0f && (! midi || s.silent()),
+               juce::String (midi ? "PT-07 " : "TG-08 ") + what + (midi ? "PANIC" : "RECEIVE off") + " cancels a waiting request; a NEXT after it moves the selection (station " + juce::String (station() + 1)
+               + ") and asks for nothing" + (midi ? ": " + s.str() : juce::String()) + "; RECEIVE " + (receiving() ? "ON" : "off"));
+        receive (true);
+        const bool back = plays (8.0);
+        check (back, "TG-10 " + what + "RECEIVE, pressed again, plays the station selected (" + juce::String (station() + 1) + (back ? ")" : "), NOT HEARD"));
+    }
+    // TG-12, by cable: RADIO's own HITS into its NEXT (a station that bursts in asks for the next one), then DRIFT A's events
+    for (const int from : { (int) kRadioHitsTrigOut, (int) kDriftATrigOut })
+    {
+        const bool hits = from == kRadioHitsTrigOut;
+        Graph none = legacyDefault(), g = none;
+        const bool made = g.connect (from, kRadioNextIn) == ConnectError::None;
+        auto patch = [&] (const Graph& x) { if (alone) bare->cables.publish ({ Legacy { x } }); else h.p.setPatch (x); };
+        patch (none);
+        user (3);
+        freed();
+        run (0.6);
+        if (! plays (8.0)) { ++t.inconclusive; check (false, "TG-12 " + what + "INCONCLUSIVE, the station was not heard within 8 s"); return; }
+        run (1.0);
+        asked.clear();
+        const int connects = radio.connects.load();
+        if (alone) bare->driftKnobs[kDriftASpeed] = 0.75f; else h.p.driftParameter (kDriftASpeed).setValueNotifyingHost (0.75f);
+        patch (g);
+        if (hits) event (1);      // the first one; the rest are the radio's own
+        run (15.0);
+        double nearest = 1.0e9;
+        for (size_t i = 1; i < asked.size(); ++i) nearest = std::min (nearest, asked[i] - asked[i - 1]);
+        check (made && asked.size() >= (hits ? 2u : 5u) && asked.size() <= 15u && nearest >= 995.0, "TG-12 " + what + (hits ? "RADIO's HITS into its own NEXT" : "DRIFT A's events into NEXT, SPEED 0.75") + ", 15 s: "
+               + juce::String ((int) asked.size()) + " requests, " + juce::String (nearest / 1000.0, 2) + " s apart at least; now at station " + juce::String (station() + 1) + "; "
+               + juce::String (radio.connects.load() - connects) + " connections");
+        patch (none);
+    }
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
@@ -1052,6 +1222,7 @@ int main (int argc, char** argv)
     if (wanted ("KR-05")) for (const bool original : { false, true }) for (const bool midi : { false, true }) koruptPanic (original, midi);
     if (wanted ("LI-04")) for (const bool capturing : { false, true }) for (const bool midi : { false, true }) loopPanic (capturing, midi);
     if (wanted ("RT-12")) for (const int dp : { 8, 9 }) for (const bool midi : { false, true }) demoPanic (dp, midi);
+    if (wanted ("TG")) for (const bool alone : { false, true }) stationTriggers (stations, alone);      // A74
     if (wanted ("PT-10")) for (const bool midi : { false, true }) slicePanic (midi);
     {
         Host h (48000.0, 64);

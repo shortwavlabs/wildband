@@ -83,7 +83,7 @@ Part of its implementation contract, reviewed before its code, and entered in th
 
 **Already required, and kept:** each receiver connects only after its own RECEIVE, never restored ([ROADMAP.md](ROADMAP.md), RADIO); RECEIVE is never a destination (above); RADIO's HITS trigger output is broadcast-only, so the static fires no trigger ([WORLD-RADIO-CATALOG.md](WORLD-RADIO-CATALOG.md)); RADIO's AUDIO, LEVEL and HITS **CV** outputs keep carrying the static, as they always have and as every accepted patch uses them (the owner, A67's review; built in A68, C5.2); at most two live stream sessions; the static fills only an actual buffering gap.
 
-**Registered regression tests** (TG-01 to TG-12; written and seen failing before the code they test):
+**Registered regression tests** (TG-01 to TG-12; written and seen failing before the code they test). **RADIO A's inputs are built (A74),** with the questions above settled in [the design review](p2/MODULATION-DESIGN-REVIEW.md), §6: TG-04, TG-06 and TG-08 to TG-12 pass for A. TG-05 is met for today's list of six only. RADIO B's halves, and TG-07, wait for RADIO B:
 
 | ID | Asserts | Item |
 |---|---|---|

@@ -133,6 +133,8 @@ public:
     std::array<std::atomic<float>, 3> patchMoves { -1.0f, -1.0f, -1.0f };
     std::array<std::atomic<int8_t>, 128> noteMap;           // note number -> Action, -1 = unmapped
     std::atomic<int> navSteps { 0 }, presetRequest { -1 };
+    /** What RADIO's NEXT and PREV inputs have asked for since the last call, in stations (A74; C6.2). Message thread */
+    int takeRadioSteps() noexcept { return engine.radioSteps[1].exchange (0) - engine.radioSteps[0].exchange (0); }
     std::array<std::atomic<int8_t>, 128> ccMap;             // controller number -> Param or Action, -1 = unmapped
     std::atomic<int> learnTarget { -1 }, midiEvents { 0 };
     std::atomic<bool> mapDirty { false };

@@ -825,7 +825,7 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
         kLoopAudioOut, kLoopEnvOut, kLoopEndTrigOut, kKoruptMixedOut, kKoruptSquareOut, kKoruptOscillatorOut, kKoruptSubharmonicOut, kKoruptLockOut, kKoruptTrackingOut,
         kKoruptGlitchOut, kDissolveAudioOut, kRingsOddOut, kRingsEvenOut, kRingsAudioOut, kDissolveBAudioOut, kReferenceAudioOut, kVoiceWetAudioOut, kFilterAudioOut, kDelayAudioOut, kReverbAudioOut, kResAudioOut, kMixerMixOut, kShHoldOut, kShTrigOut,      // the sample-and-hold (A67)
         kDriftAOut, kDriftBOut, kDriftCOut, kDriftATrigOut, kDriftBTrigOut,      // DRIFT last (A68)
-        kRadioTuneCvIn, kRadioStaticCvIn,      // A72
+        kRadioTuneCvIn, kRadioStaticCvIn, kRadioPrevIn, kRadioNextIn,      // A72; NEXT and PREV A74, in the buttons' order
         kResAudioIn, kResPitchIn, kResShapeIn, kResDampIn, kResExciteIn, kResDriftIn, kResFeedbackIn, kResMixCvIn, kResCoupleCvIn, kResStrikeIn, kLoopAudioIn, kLoopLevelCvIn, kLoopSpeedCvIn, kLoopSizeCvIn, kLoopDensityCvIn, kLoopScanCvIn, kLoopPlayIn, kLoopNextIn, kLoopMarkIn, kLoopClearMarkersIn, kKoruptAudioIn,
         kKoruptLevelCvIn, kKoruptSquareCvIn, kKoruptOscillatorCvIn, kKoruptSubharmonicCvIn, kKoruptRateCvIn, kKoruptOscProgramCvIn, kKoruptSubProgramCvIn,      // A72
         kDissolveAudioIn, kDissolveWetCvIn,

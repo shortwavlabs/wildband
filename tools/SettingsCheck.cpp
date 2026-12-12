@@ -136,12 +136,13 @@ static void standaloneReceive (const juce::File& path, const juce::File& fixture
         m->dialView.onPick (3);                                                 right += after ("the dial, station 4", 3);
         m->instrument.navSteps.fetch_add (1);                                   right += after ("NEXT by MIDI", 4);
         m->instrument.presetRequest = 2;                                        right += after ("preset 3 by MIDI", 2);
+        m->instrument.engine.radioSteps[1].fetch_add (1);                       right += after ("NEXT by a trigger", 3);      // as the audio thread counts one (TG-06; A74)
         m->instrument.params[kTune] = dialCentre (5, kNumStations);             right += after ("TUNE moved to station 6 and rested", 5);
         m->urlEditor.setText (base + "9", false); m->applyUrl();               right += after ("a new address for station 6", 5);
         pumpFor (*m, 1.0);
         const int made = listener.count();
-        check (right == 7, "SRT-03 the selection follows each gesture: " + seen.joinIntoString (", "));
-        check (made == 0, "SRT-03 with RECEIVE off: " + juce::String (made) + " connections over those seven gestures (" + listener.last() + ")");
+        check (right == 8, "SRT-03 the selection follows each gesture: " + seen.joinIntoString (", "));
+        check (made == 0, "SRT-03 with RECEIVE off: " + juce::String (made) + " connections over those eight gestures (" + listener.last() + ")");
        #if SRT_RECEIVER
         // SRT-04: RECEIVE on connects, to the station selected (its new address)
         listener.clear();
@@ -162,6 +163,9 @@ static void standaloneReceive (const juce::File& path, const juce::File& fixture
         listener.clear();
         m->dialView.onPick (1);
         check (connectionWithin (*m, listener, 1.5) && listener.last() == "/2", "SRT-04 while on, a station picked on the dial is tuned to: " + listener.last());
+        listener.clear();
+        m->instrument.engine.radioSteps[0].fetch_add (1);
+        check (connectionWithin (*m, listener, 2.5) && listener.last() == "/1", "TG-06 and by a trigger into PREV: " + listener.last());      // A74
        #endif
         m.reset();
     }

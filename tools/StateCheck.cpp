@@ -1049,6 +1049,48 @@ int main()
                    "a controller then turns the switch on as ever; both restored, the gate's cable by its ID");
         }
     }
+    // ---- TG-06, TG-10 (C6.2, C6.3, C6.6; A74): RADIO's NEXT and PREV inputs in the plug-in, RECEIVE off. DRIFT A's events,
+    // SPEED full; the events the engine counted are read before the timer takes them. With RECEIVE on: PanicCheck.cpp
+    std::printf ("RADIO's NEXT and PREV inputs\n");
+    {
+        auto xmlOf = [] (WildbandProcessor& p) { juce::MemoryBlock mb; p.getStateInformation (mb); return juce::AudioProcessor::getXmlFromBinary (mb.getData(), (int) mb.getSize()); };
+        auto count = [&] (WildbandProcessor& p, int way, int least) { for (int b = 0; b < 6000 && p.instrument.engine.radioSteps[way].load() < least; ++b) { juce::MidiBuffer none; block (p, none); } return p.instrument.engine.radioSteps[way].load(); };
+        for (const int way : { 1, 0 })
+        {
+            WildbandProcessor p;
+            p.prepareToPlay (48000.0, 256);
+            p.driftParameter (kDriftASpeed).setValueNotifyingHost (1.0f);
+            PatchState s;
+            s.graph.connect (kDriftATrigOut, way == 1 ? kRadioNextIn : kRadioPrevIn);
+            p.setPatch (HeldPatch { {}, s, true });
+            auto* tune = dynamic_cast<juce::AudioParameterFloat*> (p.getParameters()[kTune]);
+            tune->setValueNotifyingHost (dialCentre (0, kNumStations));
+            pump (100);
+            const int connects = p.instrument.radio.connects.load(), asked = p.instrument.radio.request();
+            const auto before = xmlOf (p);
+            const int steps = count (p, way, 8);      // past the list's end
+            const int other = p.instrument.engine.radioSteps[1 - way].load();
+            pump (200);
+            const int expected = ((way == 1 ? steps : -steps) % kNumStations + kNumStations) % kNumStations;
+            auto after = xmlOf (p);
+            const bool moved = after->getStringAttribute ("tune") != before->getStringAttribute ("tune");
+            after->setAttribute ("tune", before->getStringAttribute ("tune"));
+            check (steps == 8 && other == 0 && juce::exactlyEqual (tune->get(), dialCentre (expected, kNumStations)) && moved && after->isEquivalentTo (before.get(), true),
+                   juce::String (way == 1 ? "TG-06 8 events into NEXT" : "TG-06 8 events into PREV") + " from station 1: TUNE at station " + juce::String (dial (tune->get(), kNumStations).station + 1) + " (" + juce::String (expected + 1)
+                   + "), its centre, as a mapped control leaves it (PU-07), around the list's end; nothing else of the saved state changed");
+            check (p.instrument.radio.connects.load() == connects && p.instrument.radio.request() == asked && ! p.receiving() && p.instrument.radio.state() == Radio::State::Idle,
+                   "TG-10 and the radio is not asked: RECEIVE stays off, no request, no connection");
+            // an event counted before a restore moves nothing after it
+            juce::MemoryBlock saved;
+            tune->setValueNotifyingHost (dialCentre (3, kNumStations));
+            pump (100);
+            p.getStateInformation (saved);
+            const int pending = count (p, way, 1);
+            p.setStateInformation (saved.getData(), (int) saved.getSize());
+            pump (100);
+            check (pending == 1 && dial (tune->get(), kNumStations).station == 3, "TG-06 an event counted just before a restore does not move the restored TUNE (station " + juce::String (dial (tune->get(), kNumStations).station + 1) + ", saved at 4)");
+        }
+    }
     // ---- DQ-13 (C3.2, C3.8, D6; A68): DRIFT A's and B's eight knobs, host parameters after the mixer's; their seeds, saved;
     // a restore restarts each generator from its seed. Nothing else does
     std::printf ("DQ-13 DRIFT's parameters, seeds and state (A68)\n");
@@ -1714,9 +1756,9 @@ int main()
             check (plugs.isEmpty() && lineEnds == 2 * ui::PatchBay::linesOf (false), "UI-11a, PG-11 the plug of a cable into the first and the last input of each of the field's "
                                                      + juce::String (ui::PatchBay::linesOf (false)) + " input line(s), 16 to 30 px from its socket: that cable's end, no socket (A72; by the field's own hit test)"
                                                      + (plugs.isEmpty() ? juce::String() : " (not:" + plugs + ")"));
-            check (reachable && triggers == 15 && shapes, "UI-11a every port of the registry has its socket on the field, reachable by the mouse (" + juce::String (kNumPorts)
-                                                     + "); audio sockets drawn square, control round; the fifteen trigger ports among them (A67, A68: DRIFT's two, A69: LOOP's PLAY, A72: its NEXT and MARK, "
-                                                       "STRIKE IN, CLEAR IN, DRIFT's two RESEEDs and LOOP's END>, A74: its CLEAR MARKERS)");
+            check (reachable && triggers == 17 && shapes, "UI-11a every port of the registry has its socket on the field, reachable by the mouse (" + juce::String (kNumPorts)
+                                                     + "); audio sockets drawn square, control round; the seventeen trigger ports among them (A67, A68: DRIFT's two, A69: LOOP's PLAY, A72: its NEXT and MARK, "
+                                                       "STRIKE IN, CLEAR IN, DRIFT's two RESEEDs and LOOP's END>, A74: its CLEAR MARKERS, RADIO's NEXT and PREV)");
             // (b) between the rows, with no cable, the field is bare: no normal (dashed, dotted or crossed), no IN THE VOICE line
             int marks = 0;
             const int top = (int) f.socket (ui::PatchBay::kRow[kFirstInput - 1]).y + 18, bottom = (int) f.socket (ui::PatchBay::kRow[kFirstInput]).y - 14;      // 68 and the height less 64 with one line each (A72)

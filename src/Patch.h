@@ -101,8 +101,9 @@ enum Node : int { kNodeRadio, kNodeLocal, kNodeMic, kNodeVoice, kNodeLoop, kNode
                   kNodeDissolveB, kNodeReference, kNodeVoiceWet, kNodeSh,      // the sample-and-hold: control only, no audio step
                   kNodeDrift, kNodeDriftA, kNodeDriftB,                        // DRIFT's outputs, and A's and B's inputs, apart: so A and B may read
                                                                                // their own outputs and each other's (C3.7). Control only
-                  kNodeLoopOut, kNumNodes };      // LOOP's ENV and END> (A72, step 7), apart from LOOP: so they may reach LOOP's own inputs, as the
-                                                  // original's CV and EOSG reach its knobs' CV, SHIFT and PLAY. Control only
+                  kNodeLoopOut,      // LOOP's ENV and END> (A72, step 7), apart from LOOP: so they may reach LOOP's own inputs, as the
+                                     // original's CV and EOSG reach its knobs' CV, SHIFT and PLAY. Control only
+                  kNodeRadioNav, kNumNodes };      // RADIO's NEXT and PREV (A74), apart from RADIO: so its own HITS may reach them (C5.6, TG-12). Control only
 
 enum Port : int
 {
@@ -145,6 +146,7 @@ enum Port : int
     kDriftAReseedIn, kDriftBReseedIn,      // DRIFT A's and B's RESEED (D20, after OD-21) (A72, step 6), appended
     kLoopClearMarkersIn,      // LOOP's CLEAR MARKERS trigger input (A74; LOOP.md, section 13), appended
     kMixerMute1In, kMixerMute2In, kMixerMute3In, kMixerMute4In,      // the mixer's MUTE gates (A74; OD-13, GD-1 to GD-4), appended
+    kRadioNextIn, kRadioPrevIn,      // RADIO's NEXT and PREV trigger inputs (A74; C6.1), appended
     kNumPorts
 };
 constexpr int kFirstInput = kResAudioIn, kNumInputs = kNumPorts - kFirstInput;
@@ -290,12 +292,16 @@ inline constexpr PortSpec ports[kNumPorts] = {
     { "mixer.mute_1_in", "MUTE 1", kModMixer, PortDirection::Input, PortType::Gate, 1, kNodeMixer },
     { "mixer.mute_2_in", "MUTE 2", kModMixer, PortDirection::Input, PortType::Gate, 1, kNodeMixer },
     { "mixer.mute_3_in", "MUTE 3", kModMixer, PortDirection::Input, PortType::Gate, 1, kNodeMixer },
-    { "mixer.mute_4_in", "MUTE 4", kModMixer, PortDirection::Input, PortType::Gate, 1, kNodeMixer } };
+    { "mixer.mute_4_in", "MUTE 4", kModMixer, PortDirection::Input, PortType::Gate, 1, kNodeMixer },
+    // RADIO's NEXT and PREV (A74; MODULATION-DESIGN-REVIEW.md, section 6): an event moves the selection by one station, as the manual
+    // control does. The engine only counts; never RECEIVE (C6.6)
+    { "radio.next_in", "NEXT", kModRadio, PortDirection::Input, PortType::Trigger, 1, kNodeRadioNav },
+    { "radio.prev_in", "PREV", kModRadio, PortDirection::Input, PortType::Trigger, 1, kNodeRadioNav } };
 
 /** The layout every index above relies on: outputs before inputs; audio outputs, then control outputs, then trigger
     outputs; the resonator's and ROOM's control inputs together from PITCH to REVERB, then the sample-and-hold's two inputs, DRIFT's ten,
     LOOP's PLAY, NEXT and MARK, then the control inputs A72 appends (KORUPT's seven, LOOP's five, step 5's sixteen: kFirstAddedCvIn on),
-    then its trigger inputs (STRIKE's, ROOM's CLEAR and DRIFT A's and B's RESEED, step 6; LOOP's CLEAR MARKERS, A74), and the mixer's four MUTE gates (A74).
+    then its trigger inputs (STRIKE's, ROOM's CLEAR and DRIFT A's and B's RESEED, step 6; LOOP's CLEAR MARKERS, A74), the mixer's four MUTE gates (A74), and RADIO's NEXT and PREV (A74).
     Every port is of its section's type; an input takes four cables, a trigger or a gate input one (D12, GD-3) */
 constexpr PortType laidOutType (int i) noexcept
 {
@@ -487,7 +493,7 @@ static_assert (kNumSteps <= 64 && kNumNodes <= 64);      // each fits a Mask (RT
 inline int stepOf (int port) noexcept
 {
     static constexpr int8_t byNode[kNumNodes] = { kStepRadio, kStepLocal, kStepMic, kStepVoiceBlend, kStepLoop, kStepKorupt, kStepDissolve, kStepRings,
-                                                  kStepFilter, kStepDelay, kStepReverb, kStepMixer, -1, kStepDissolveB, kStepReference, kStepVoiceWet, -1, -1, -1, -1, -1 };      // MASTER, the S&H, DRIFT and LOOP's ENV and END>: no step
+                                                  kStepFilter, kStepDelay, kStepReverb, kStepMixer, -1, kStepDissolveB, kStepReference, kStepVoiceWet, -1, -1, -1, -1, -1, -1 };      // MASTER, the S&H, DRIFT, LOOP's ENV and END>, and RADIO's NEXT and PREV: no step
     if (port < 0 || port >= kNumPorts || ports[port].type != PortType::Audio) return -1;
     return byNode[ports[port].node];
 }

@@ -444,6 +444,7 @@ public:
         applyPatch (restorePatch (xml->hasAttribute ("explicitPatch") ? &explicitText : nullptr, older, hasPatch));
         if (xml->hasAttribute ("midiTargets")) restoreMidiMap (xml->getStringAttribute ("midiTargets"), true);
         else restoreMidiMap (xml->getStringAttribute ("midiMap"), false);
+        instrument.takeRadioSteps();      // NEXT's and PREV's events from before it move nothing of it (A74)
     }
 
     /** A choice that is configuration, not a parameter (DISSOLVE's place, FEEDBACK's and DRIFT's modes): saved with the project, not automated. From the editor. */
@@ -477,6 +478,7 @@ public:
     /** CLEAR: ROOM's delay and reverb emptied (ROOM only). Never saved. */
     void clearSpace() noexcept { instrument.spaceClear.fetch_add (1); }
     Instrument instrument;      // public for the headless check
+    int triggered = -1;         // the station under TUNE while a trigger's is the latest choice of it (C6.5, A74). Message thread; the editor's dial and buttons end it
 
 private:
     void applyPatch (const HeldPatch& h)
@@ -659,8 +661,11 @@ private:
             updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true));
         }
         // MIDI mapped to a station or to PREVIOUS / NEXT (Instrument::fire) moves TUNE; a learnt mapping is something to save
-        if (const int steps = instrument.navSteps.exchange (0); steps != 0) tuneToStation (dial (hostParams[kTune]->get(), kNumStations).station + steps);
-        if (const int slot = instrument.presetRequest.exchange (-1); slot >= 0) tuneToStation (slot);
+        const auto station = [this] { return dial (hostParams[kTune]->get(), kNumStations).station; };
+        if (const int steps = instrument.navSteps.exchange (0); steps != 0) { tuneToStation (station() + steps); triggered = -1; }
+        if (const int slot = instrument.presetRequest.exchange (-1); slot >= 0) { tuneToStation (slot); triggered = -1; }
+        if (triggered != station()) triggered = -1;      // TUNE has been moved since: the user's, or the host's
+        if (const int steps = instrument.takeRadioSteps(); steps != 0) { tuneToStation (station() + steps); triggered = station(); }      // NEXT's and PREV's cables (C6.2; A74)
         if (instrument.mapDirty.exchange (false))
         {
             ++mapEdits;
@@ -696,6 +701,7 @@ private:
 
         const int wantedNow = dial (instrument.params[kTune].load(), kNumStations).station;
         const auto now = juce::Time::getMillisecondCounter();
+        const double seconds = juce::Time::getMillisecondCounterHiRes() / 1000.0;      // the budget's: it does not wrap
         if (! connected)
         {
             // RECEIVE was just granted, or the host has come back: connect at once to the station under TUNE. Not a
@@ -703,13 +709,15 @@ private:
             tuned = wanted = wantedNow;
             wantedSince = now;
             connected = true;
+            budget.spend (seconds);
             instrument.radio.resume (stations[(size_t) tuned].url);
             return;
         }
         if (wantedNow != wanted) { wanted = wantedNow; wantedSince = now; }
-        if (wanted != tuned && now - wantedSince > 250)    // TUNE moved to another station and rested: a deliberate retune, with static
+        if (wanted != tuned && now - wantedSince > 250 && (triggered < 0 || budget.allows (seconds)))    // TUNE moved to another station and rested: a deliberate retune, with static
         {
             tuned = wanted;
+            budget.spend (seconds);
             instrument.radio.tune (stations[(size_t) tuned].url);
         }
     }
@@ -727,6 +735,7 @@ private:
     bool connected = false;
     int wanted = -1, tuned = -1;
     juce::uint32 wantedSince = 0;
+    RequestBudget budget;                               // what a station chosen by a trigger waits for (C6.5; A74)
 
     // the patch: edited by the editor (message thread), replaced by a restore (any host thread), played by the engine
     juce::CriticalSection patchLock;                    // never taken by the audio thread
@@ -1097,6 +1106,7 @@ private:
     void navigate (int target, int slot)
     {
         if (learn.getToggleState()) { owner.instrument.learnTarget = target; return flash ("Now press the button, pad or key on your controller for this."); }
+        owner.triggered = -1;      // the user's own choice never waits, even of the station a trigger's request waits for
         auto& tune = owner.parameter (kTune);
         tune.beginChangeGesture();
         tune.setValueNotifyingHost (dialCentre (((slot % kNumStations) + kNumStations) % kNumStations, kNumStations));

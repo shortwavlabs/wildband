@@ -9,6 +9,7 @@
 // DISSOLVE's places, the mode, KORUPT and ROOM switched mid-render; and tuner static with retunes and PANIC. LI-01 (wildband_loop_integration_tests) covers every model, DISSOLVE place, mode, ROOM and KORUPT.
 #define WILDBAND_ENGINE_PROBE 1      // the engine's test probe (A16): reads, never changes a sample
 #include "../src/Engine.h"
+#include "../src/ReceiverControl.h"
 #include "DemoPatches.h"
 
 #include <cmath>
@@ -6810,6 +6811,150 @@ static void muteGates()
     }
 }
 
+// RADIO's NEXT and PREV trigger inputs (A74; docs/p2/MODULATION-DESIGN-REVIEW.md, section 6, C6.1, C6.2, C6.5; TG-04, TG-08,
+// TG-09, TG-12, PT-07). The engine's half: it counts the events and does nothing else, so every sample equals an engine's
+// without the cables. Then the budget of the requests, on a clock made up here. The selection and the requests themselves are
+// the shells': StateCheck.cpp, and PanicCheck.cpp against the local server
+static void radioNav()
+{
+    std::printf ("TG RADIO's NEXT and PREV inputs: counted in the engine; the requests' budget (A74; C6)\n");
+    const int ni = findPort ("radio.next_in"), pi = findPort ("radio.prev_in");
+    bool declared = true, each = true, refused = true;
+    for (const int in : { ni, pi })
+    {
+        declared = declared && in >= kFirstInput && ports[in].type == PortType::Trigger && ports[in].maxConnections == 1 && ports[in].module == kModRadio;
+        for (int o = 0; declared && o < kFirstInput; ++o)
+        {
+            Graph h;
+            const auto e = h.connect (o, in);
+            if (ports[o].type == PortType::Trigger) each = each && e == ConnectError::None && loadPatch (savePatch (h, true)) == h && RoutingPlan::fromGraph (h).valid();
+            else refused = refused && e == ConnectError::TypeMismatch;
+        }
+    }
+    check (declared && each && refused, "TG-04 radio.next_in and radio.prev_in: trigger inputs of RADIO, one cable each, from every trigger output, RADIO's own HITS among them (C5.6); saved and loaded; audio and CV refused");
+    if (! declared) return;
+
+    // `e` with the cables, `plain` without: LOCAL and the radio into the mixer, MIC's HITS the events
+    struct Rig
+    {
+        Engine e, plain;
+        Controls c, d;
+        long at = 0, differ = 0;
+        float peak = 0.0f;
+        explicit Rig (std::initializer_list<std::pair<int, int>> cables)
+        {
+            PatchState s;
+            s.graph.connect (kLocalAudioOut, kMixerIn1); s.graph.connect (kRadioAudioOut, kMixerIn2); s.graph.connect (kMixerMixOut, kMasterAudioIn);
+            for (auto* x : { &e, &plain }) x->prepare (48000.0);
+            for (auto* x : { &c, &d }) for (int i = 0; i < kNumParams; ++i) x->p[i] = paramDefaults[i];
+            apply (s, d);
+            for (const auto& [from, to] : cables) s.graph.connect (from, to);
+            apply (s, c);
+        }
+        /** 16 samples at a time; `activity` of the time in seconds is MIC's, `broadcast` the radio's gain */
+        void run (float seconds, const std::function<float (float)>& activity, float broadcast = 0.0f)
+        {
+            const long until = at + (long) (seconds * 48000.0f);
+            float x[16], b[16], l[16], r[16], l2[16], r2[16];
+            while (at < until)
+            {
+                c.room.activity = d.room.activity = activity ((float) at / 48000.0f);
+                for (int i = 0; i < 16; ++i, ++at) { x[i] = 0.2f * std::sin (0.05f * (float) (at % 48000)); b[i] = broadcast * 0.5f * std::sin (0.3f * (float) (at % 48000)); }
+                e.process (b, b, x, l, r, 16, c);
+                plain.process (b, b, x, l2, r2, 16, d);
+                for (int i = 0; i < 16; ++i) { differ += l[i] != l2[i] || r[i] != r2[i]; peak = std::max (peak, std::abs (l[i])); }
+            }
+        }
+        int next() const { return e.radioSteps[1].load(); }
+        int prev() const { return e.radioSteps[0].load(); }
+    };
+    auto low = [] (float) { return 0.0f; };
+    auto high = [] (float) { return 0.6f; };
+    auto every = [] (float period) { return [period] (float t) { return std::fmod (t, period) < 0.5f * period ? 0.6f : 0.0f; }; };
+    {
+        Rig n ({ { kRoomHitsTrigOut, ni } }), p ({ { kRoomHitsTrigOut, pi } }), b ({ { kRoomHitsTrigOut, ni }, { kRoomHitsTrigOut, pi } });
+        bool once = true;
+        for (auto* x : { &n, &p, &b })
+        {
+            x->run (0.3f, low);
+            once = once && x->next() == 0 && x->prev() == 0;
+            x->run (1.0f, high);
+            x->run (0.5f, low);
+            once = once && x->next() == (x != &p) && x->prev() == (x != &n) && x->differ == 0;
+        }
+        check (once, "TG-04 one rise of MIC's HITS, held 1 s: one step in its own direction, or one in each from the two; a level and a fall, nothing; every sample as without the cables");
+    }
+    {   // C6.5: 150 ms. HITS fires every 100 ms (80 ms at least apart): every other event is too soon, dropped, never queued
+        Rig n ({ { kRoomHitsTrigOut, ni } });
+        n.run (0.3f, low);
+        const int before = n.e.trigCount (kRoomHitsTrigOut);
+        n.run (10.0f, every (0.1f));
+        const int fired = n.e.trigCount (kRoomHitsTrigOut) - before, counted = n.next();
+        n.run (1.0f, low);
+        check (fired >= 98 && fired <= 101 && std::abs (2 * counted - fired) <= 1 && n.next() == counted && n.differ == 0 && n.peak > 0.01f,
+               "TG-08 an event every 100 ms for 10 s: " + std::to_string (counted) + " of " + std::to_string (fired) + " accepted, 150 ms apart at least; none queued; every sample as without the cable");
+    }
+    {   // PT-07: not held by PANIC (PR-6), and nothing in the engine restarts
+        Rig n ({ { kRoomHitsTrigOut, ni } });
+        n.run (1.0f, every (0.4f));
+        const int before = n.next(), starts = n.e.loopStarts.load();
+        n.e.panic(); n.plain.panic();
+        n.run (2.0f, every (0.4f));
+        check (before >= 2 && n.next() - before == 5 && n.e.loopStarts.load() == starts && n.differ == 0, "PT-07 PANIC holds neither: the 5 events of the next 2 s are counted; every sample as without the cable, no PLAY counted");
+    }
+    {   // TG-12: RADIO's own HITS into its NEXT. Bursts of a broadcast: one step each; the tuner's static alone: none (C5.2)
+        Rig n ({ { kRadioHitsTrigOut, ni } });
+        for (int k = 0; k < 8; ++k) { n.run (0.4f, low, 0.0f); n.run (0.4f, low, 1.0f); }
+        const int counted = n.next(), fired = n.e.trigCount (kRadioHitsTrigOut);
+        Rig z ({ { kRadioHitsTrigOut, ni } });
+        z.c.p[kStatic] = z.d.p[kStatic] = 1.0f;
+        z.c.gap = z.d.gap = 1.0f;
+        z.run (2.0f, low);
+        check (counted == fired && counted >= 8 && n.differ == 0 && z.next() == 0 && z.differ == 0, "TG-12 RADIO's HITS into its own NEXT: 8 bursts of a broadcast, " + std::to_string (counted) + " steps; 2 s of the tuner's static alone, none");
+    }
+    {   // TG-12, TG-09: DRIFT A's and B's events, SPEED full, PANIC every second, on a thread that never ran the engine (RT-13's counter)
+        auto n = std::make_unique<Rig> (std::initializer_list<std::pair<int, int>> { { kDriftATrigOut, ni }, { kDriftBTrigOut, pi } });
+        for (auto* x : { &n->c, &n->d }) x->dp[kDriftASpeed] = x->dp[kDriftBSpeed] = 1.0f;
+        int during = -1;
+        std::thread t ([&] {
+            watched = pthread_self(); allocs = 0; malloc_logger = countAllocs;
+            for (int k = 0; k < 20; ++k) { n->run (1.0f, low); n->e.panic(); n->plain.panic(); }
+            malloc_logger = nullptr; during = allocs.load(); });
+        t.join();
+        const int a = n->e.trigCount (kDriftATrigOut), b = n->e.trigCount (kDriftBTrigOut);
+        check (during == 0 && n->next() > 20 && n->prev() > 20 && n->next() <= a && n->prev() <= b && n->differ == 0,
+               "TG-12 DRIFT A's events into NEXT and B's into PREV, 20 s at full SPEED: " + std::to_string (n->next()) + " of " + std::to_string (a) + " and " + std::to_string (n->prev()) + " of " + std::to_string (b)
+               + " accepted; TG-09 no allocation in process() or panic() (" + std::to_string (during) + ")");
+    }
+    // ---- the budget (C6.5, D13), as the shells use it: looked at 30 times a second, a request when the selection is not what plays
+    {
+        struct Shell
+        {
+            RequestBudget b;
+            std::vector<double> asked;
+            double now = 1000.0;
+            int selected = 0, playing = 0;
+            void tick (bool user = false) { now += 1.0 / 30.0; if (selected != playing && (user || b.allows (now))) { playing = selected; b.spend (now); asked.push_back (now); } }
+            double nearest() const { double d = 1.0e9; for (size_t i = 1; i < asked.size(); ++i) d = std::min (d, asked[i] - asked[i - 1]); return d; }
+            int most() const { int m = 0; for (size_t i = 0; i < asked.size(); ++i) { int k = 0; for (size_t j = i; j < asked.size() && asked[j] < asked[i] + 60.0; ++j) ++k; m = std::max (m, k); } return m; }
+        } s;
+        const double start = s.now;
+        while (s.now < start + 300.0) { s.selected = (int) ((s.now - start) / 0.15); s.tick(); }      // five minutes, an event every 150 ms
+        const int count = (int) s.asked.size(), last = s.selected;
+        while (s.now < start + 365.0) s.tick();
+        check (s.nearest() >= 1.0 && s.most() == 20 && count == 100 && s.playing == last && s.selected == last,
+               "TG-08 the budget: a step every 150 ms for 5 minutes asks " + std::to_string (count) + " times, " + decimals ((float) s.nearest(), 2) + " s apart at least, " + std::to_string (s.most())
+               + " at most in any 60 s; it ends on the station counted to, once the budget allows it");
+        // the user's requests never wait and are counted: 20 in 10 s, then a trigger's waits until the first of them is 60 s old
+        Shell u;
+        for (int k = 0; k < 20; ++k) { ++u.selected; u.tick (true); for (int i = 0; i < 14; ++i) u.tick(); }
+        const bool atOnce = u.asked.size() == 20 && u.nearest() < 0.6;
+        ++u.selected;
+        while (u.asked.size() < 21 && u.now < u.asked[0] + 100.0) u.tick();
+        check (atOnce && u.asked.size() == 21 && u.asked[20] >= u.asked[0] + 60.0 && u.asked[20] < u.asked[0] + 60.1, "TG-08 the user's own 20 requests in 10 s go out at once; a trigger's after them waits until the first is 60 s old");
+    }
+}
+
 // CM-01, CM-03, CM-05 to CM-10 in the engine (docs/p1/LOOP.md, section 13; A74): CLEAR MARKERS' control and trigger input.
 // LOOP's own part (the places, the fades, the grains) is LoopTests.cpp's
 static void clearMarkers()
@@ -8723,7 +8868,7 @@ static void coverage()
         int cvUsed = 0, trigUsed = 0;      // each source cabled at least once
         for (const int o : cv) cvUsed += std::any_of (all.begin(), all.end(), [o] (const auto& a) { return std::get<0> (a) == o; });
         for (const int o : trig) trigUsed += std::any_of (all.begin(), all.end(), [o] (const auto& a) { return std::get<0> (a) == o; });
-        const bool everyOne = (int) all.size() == inputs && inputs == 54 + 4 + 9 && cvUsed == 8 && trigUsed == 6;
+        const bool everyOne = (int) all.size() == inputs && inputs == 54 + 4 + 11 && cvUsed == 8 && trigUsed == 6;
         bool finite = true, ceiling = true, envZero = true;
         float before = 0.0f, after = 0.0f;
         int startsAtPanic = 0, plucksAtPanic = 0, heardAtPanic = 0, strikesAtPanic = 0, during = -1;
@@ -8801,6 +8946,7 @@ int main (int argc, char** argv)
     if (argc > 1 && std::string (argv[1]) == "--korupt-cv") { koruptCv(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: MD-01 to MD-07 alone
     if (argc > 1 && std::string (argv[1]) == "--capacity") { capacity(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: RT-45 alone
     if (argc > 1 && std::string (argv[1]) == "--mute-gates") { muteGates(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A74
+    if (argc > 1 && std::string (argv[1]) == "--radio-nav") { radioNav(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A74
     if (argc > 1 && std::string (argv[1]) == "--clear-markers") { clearMarkers(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A74
     if (argc > 1 && std::string (argv[1]) == "--loop-triggers") { loopTriggers(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: LOOP's NEXT and MARK inputs alone
     if (argc > 1 && std::string (argv[1]) == "--slice") { sliceTrigger(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A69: LOOP's slice trigger alone      // A68: TG-02 and DQ-08 to DQ-12 alone
@@ -8933,6 +9079,7 @@ int main (int argc, char** argv)
     loopTriggers();
     clearMarkers();
     muteGates();
+    radioNav();      // A74
     capacity();
     koruptCv();
     loopCv();

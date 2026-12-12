@@ -88,8 +88,9 @@ the existing CLEAR.)
 MIDI: LOOP's sixth action, so the mixer's, DRIFT's and A72's targets are one number further on inside the program. No
   saved state has these numbers (a target is saved by its name; format 1's 18 are frozen): LI-08, RT-11, DQ-18 and MD-32
   check the names and the restore. Their pinned numbers were changed, and the counts of MD-50 (54 + 9) and UI-11a (15).
-The suite (ctest, 19 tests): 16 passed; the same 17 failing lines. 120 ports, 81 inputs of 128; the second input line of
-  the patch field has 35 of 46 places used.
+The suite (ctest, 19 tests): 16 passed; the same 17 failing lines. 120 ports, 81 inputs of 128, on two lines of 41
+  and 40 in the patch field. (First written here as "35 of 46 places used" on the second line: wrong, the field shares the
+  sockets out between its lines. Corrected in section 6's review.)
 
 4. The mixer's four MUTE gates (OD-13, GD-1 to GD-4; CONTROL-COVERAGE-AUDIT.md, section 11; GT-01 to GT-07)
 ---------------------------------------------------------------------------------------------------------
@@ -114,3 +115,59 @@ MD-50 cables the gates too: 67 of 67 CV, gate and trigger inputs at once, finite
 The suite (ctest, 19 tests): 16 passed; the same 17 failing lines. 17 of the suites ran on this engine in one run; the routing
   suite ran again after RT-06's rules were completed and GT-08 added. 124 ports, 85 inputs of 128. The window, with the
   four new sockets, has not been looked at yet.
+
+5. RADIO A's NEXT and PREV inputs (C6, D13; MODULATION-DESIGN-REVIEW.md, section 6; TG-04, TG-06, TG-08 to TG-12, PT-07)
+-----------------------------------------------------------------------------------------------------------------------
+Tests before the code, with the ports declared and nothing behind them: 7 of the engine's 8 checks failed, 13 of the 21 against
+the local server, 4 of the plug-in's 6. All pass now. (The server's two TG-12 checks were rewritten after the code: the
+first version asked for three requests from HITS alone, and the test stations give two. DRIFT's stream was added.)
+
+In the engine (wildband_routing_tests --radio-nav, 8 of 8). An engine with the cables and one without give the same samples
+in every case: the inputs are counted, and nothing else happens there.
+  One rise of MIC's HITS, held for 1 s: one step, in its own direction only.
+  An event every 100 ms for 10 s: 50 of 100 accepted. DRIFT A's and B's at full SPEED, 20 s, with PANIC each second: 119 of
+    119 each. After PANIC, 5 of 5 (PR-6: not held). No allocation in process() or panic().
+  RADIO's HITS into its own NEXT: 8 bursts, 8 steps. Two seconds of the tuner's static alone: none.
+  The limit, on a clock made up for it: a step every 150 ms for 5 minutes makes 100 requests, 1.03 s apart at least and 20 at
+    most in any 60 s, and ends on the station counted to.
+
+In the plug-in, RECEIVE off (wildband_state_check): 8 events, around the list's end, leave TUNE at the centre of the station
+counted to. Nothing else of the saved state changes. No request, no connection, RECEIVE still off. An event counted just
+before a state is restored does not move the restored station.
+
+Against the local server (tools/run_panic_check.sh build TG, 23 of 23), the plug-in and the standalone's receiver:
+  RECEIVE off, 3 events: the 4th station selected; 0 requests, 0 connections, no static.
+  RECEIVE on, 3 events in 0.2 s and a 4th once a request is made: 2 requests, 1.01 s apart; the last for the station counted to.
+  The static's signal during a triggered change reaches the manual change's value, 1.00, and is 0 once the station plays.
+  The budget spent: the selection moves, the request waits, the station plays on without static (2 s watched); two more events
+    replace the waiting station.
+  The user's own change meanwhile: asked after 269 ms in the plug-in (its 250 ms rest), 1 ms in the standalone's receiver.
+  RECEIVE off, and PANIC: the waiting request is gone; a later event moves the selection and asks for nothing. After PANIC
+    every sample is 0. RECEIVE, pressed again, plays the station selected.
+  By cable, 15 s each: RADIO's HITS into its own NEXT, 2 requests (then the next test station starts no hit). DRIFT A's
+    events at SPEED 0.75, 12 requests in the plug-in and 15 in the standalone, 1.00 s apart at least, as many connections.
+Not covered: lists of one to five stations and an empty one (TG-05; the list is always six today); RADIO B's halves; a playlist
+  address, which takes a second connection per request; a host that records or plays TUNE's automation meanwhile.
+
+6. Capacity after these ports
+-----------------------------
+  126 ports: 39 outputs, 87 inputs (18 audio, 54 CV, 11 trigger, 4 gate) of 128. 22 graph nodes of 64. 69 MIDI targets of 127.
+  MD-50, every CV, gate and trigger input cabled at once: 69 of 69, finite, peak 0.610, no allocation.
+  RT-45 (--capacity): 9 of 9.
+  The field: 39 outputs on one line; inputs on two lines of 44 and 43. A third line from the 93rd input, so five more fit.
+  Cost (--cost, 96 kHz, 32-sample blocks, best of 3, two runs, this machine): models 0, 1 and 2 at 17.67 / 17.09, 17.47 /
+    17.00 and 16.90 / 16.44 us mean per block (5.1 to 5.3 % of the period), worst 46.6 us; every CV slot cabled 17.86 / 17.33 us.
+    Step 8's run in A72: 16.34, 16.28, 15.72 and 16.62. So 0.7 to 1.3 us more, where two runs here differ by 0.6. What part
+    is A74's was not isolated.
+
+7. The checks on the last engine of A74
+---------------------------------------
+  ctest, 19 tests: 16 passed; the same 17 failing lines as at 7da63cc (LI-01 15, RP-05 1, RT-01 row 10 1). None re-baselined.
+  Outside ctest, all passed: PANIC 326; the plug-in's RECEIVE concurrency 41 and lifecycle 52 (the AU as built; no auval); the
+    tuner 28; the plug-in's full check 86; the standalone's window, SettingsCheck, 135. It counts an event by hand, as the audio
+    thread does, and sees the window select the station, then, with RECEIVE on, ask for it; these two lines were not seen to
+    fail first.
+  Not run: EditorCheck and DepthCheck, which need a real mouse (the screen was locked), and RT-41's standalone part. So nobody
+    has looked at A74's new sockets and LOOP's new button on a screen, and no patching gesture was tried on the 87-input field
+    by a real mouse. The field's own hit test was (UI-11a, PG-11, headless).
+  No host was used, nothing installed, nothing rendered, no candidate sealed.

@@ -909,4 +909,17 @@ The owner accepted A72 **provisionally, for audition, not qualification** (2026-
 
 Capacity is reviewed after these ports. The work stops for review before the second receiver, and no candidate is sealed without the owner's authorization.
 
+**Where it stands (2026-12-11).** All five are done, each in its own commit. None has been auditioned, and nothing is sealed. Measurements: [evidence/A74.txt](evidence/A74.txt).
+
+| Checkpoint | Result |
+|---|---|
+| ENV | **No defect found;** no DSP changed. ENV equals the original's follower. The guide's patch could not show it, so it has a new one (MODULATION-AUDITION-2.md, item 6) |
+| STRIKE's trigger | 0.6, provisional. 3.2 to 3.5 dB over the 0.4 hit, inside the resonator's accepted limits. The CV is unchanged |
+| CLEAR MARKERS | Built: a control, a MIDI target and `loop.clear_markers_in` |
+| MUTE gates | Built: `mixer.mute_1_in` to `mixer.mute_4_in` |
+| RADIO NEXT, PREV | Built: `radio.next_in`, `radio.prev_in`. Events move the selection; RECEIVE alone connects |
+| Capacity | 87 of 128 inputs, 126 ports. The field has room for five more inputs before a third line |
+
+**For the owner:** whether 0.6 is strong enough; whether LOOP should have the original's auto-level, which was left out without a recorded reason; and D13's reading, above all that a steady stream of events uses its 20 requests in about 20 s and then waits about 40 s ([the review](MODULATION-DESIGN-REVIEW.md), §6).
+
 **Still open:** RT-13, A47, RP-05, RT-01 row 10, LI-01 and the RECEIVE/CC 120 gap. The 17 failing lines are kept, not re-baselined.
