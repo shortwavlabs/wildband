@@ -586,8 +586,8 @@ The window check's three LI-12 lines were written after the panel's code and wer
 | CV inputs for the five | Yes, since A72 (step 4; OD-1, OD-6, OD-7) | LEVEL, SPEED, SIZE, DENSITY and SCAN, each its knob + COUPLE × its cables (L0); SPEED's stop band kept, SIZE with a hysteresis at N1's boundary ([PORTS-AND-PARAMETERS.md](../PORTS-AND-PARAMETERS.md)) |
 | PLAY gate | PLAY | N4: a toggle |
 | Clock sync, time stretch | No | Deferred by the owner (A72, OD-17) |
-| Auto-level | No | |
-| Envelope follower and end-of-splice outputs | Yes, since A72 (step 7; OD-17) | ENV (`loop.env_out`): the original's follower, 1 ms and 100 ms, on the playback before LEVEL, 1 for its 8 V. END> (`loop.end_trig_out`): an event at each gene's end in the grains, as the original's EOSG; in the plain loop (N1, WILDBAND's) at each end of the splice's period, or a one-shot's end ([PORTS-AND-PARAMETERS.md](../PORTS-AND-PARAMETERS.md)) |
+| Auto-level | No | No reason recorded. Its effect is missed by ENV: a quiet capture gives a small ENV (LOCAL: 0.22 at most), where the original would scale the recording towards 0.8 (A74) |
+| Envelope follower and end-of-splice outputs | Yes, since A72 (step 7; OD-17) | ENV (`loop.env_out`): the original's follower, 1 ms and 100 ms, on the playback before LEVEL, 1 for its 8 V; measured against it within 2e-6 in every mode, and about 0.97 of the source's peak (MD-53; A74). END> (`loop.end_trig_out`): an event at each gene's end in the grains, as the original's EOSG; in the plain loop (N1, WILDBAND's) at each end of the splice's period, or a one-shot's end ([PORTS-AND-PARAMETERS.md](../PORTS-AND-PARAMETERS.md)) |
 | Bitcrusher and filter | No | |
 | Reel load and save, 32 reels, the modes and colours | No | Nothing of LOOP's audio is saved (LP-13) |
 | Splice-count setting; up to 300 splices | No | 16, fixed (S2) |

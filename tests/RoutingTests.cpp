@@ -4081,6 +4081,7 @@ struct LoopRig
     float zero[16] = {}, in[16], l[16], r[16];
     long at = 0;
     bool silent = true;
+    std::function<float (long)> wave;      // LOCAL's sample, by its index, in order (A74); unset, the 0.25 sine
     explicit LoopRig (Graph g = Graph {})
     {
         g.connect (kLocalAudioOut, kLoopAudioIn);
@@ -4096,7 +4097,7 @@ struct LoopRig
     }
     void step (const float* radio = nullptr)
     {
-        for (int i = 0; i < 16; ++i, ++at) in[i] = 0.25f * std::sin (2.0f * 3.14159265f * 440.0f * (float) (at % 48000) / 48000.0f);
+        for (int i = 0; i < 16; ++i, ++at) in[i] = wave ? wave (at) : 0.25f * std::sin (2.0f * 3.14159265f * 440.0f * (float) (at % 48000) / 48000.0f);
         e.process (radio != nullptr ? radio : zero, radio != nullptr ? radio : zero, in, l, r, 16, c);
         for (int i = 0; i < 16; ++i) silent = silent && l[i] == 0.0f && r[i] == 0.0f;
     }
@@ -8020,6 +8021,219 @@ static void loopOutputs()
 // fed and a broadcast heard. What is heard: every sample of the master's two sides and every output port's value at the
 // end of each block, one digest. The laws are each step's (MD-01 to MD-46); this checks that each input still acts, all
 // together, and that nothing of them stays behind when they are unplugged
+// ---- A74: LOOP's ENV investigated (the owner, on p2-modulation-2: "I'm not sure ENV works"). Against the original's
+// follower, written out here from vcv-tapestry 48517c8 (tapestry-dsp.h: the larger of |L| and |R|, 1 ms up and 100 ms down,
+// 8 V at 1), in double precision, at every control interval of every scenario
+struct OriginalEnv
+{
+    double env = 0.0, up = 1.0 - std::exp (-1.0 / (48000.0 * 0.001)), down = 1.0 - std::exp (-1.0 / (48000.0 * 0.1));
+    void operator() (double l, double r) noexcept { const double p = std::max (std::abs (l), std::abs (r)); env += (p > env ? up : down) * (p - env); }
+};
+static void envelope()
+{
+    std::printf ("MD: LOOP's ENV, measured (A74)\n");
+    // Bursts of a 440 Hz sine, half a second on and half off: the envelope is known
+    const auto bursts = [] (float peak) { return [peak] (long n) { return n % 48000 < 24000 ? peak * std::sin (2.0f * 3.14159265f * 440.0f * (float) (n % 48000) / 48000.0f) : 0.0f; }; };
+    struct Seen { float lo = 1.0f, hi = 0.0f; double mean = 0.0, worst = 0.0; };
+    // A rig whose ENV is followed against the original's from its first sample; LEVEL stays 1, so OUT is the playback
+    struct Followed
+    {
+        LoopRig r;
+        OriginalEnv o;
+        explicit Followed (Graph g = Graph {}) : r (g) { r.e.eachSample = [this] (const Engine& e) { o (e.output (kLoopAudioOut, 0), e.output (kLoopAudioOut, 1)); }; }
+        Seen run (int steps)
+        {
+            Seen s;
+            for (int k = 0; k < steps; ++k)
+            {
+                const double want = std::min (o.env, 1.0);      // as at the block's start: ENV is the sample before's
+                r.step();
+                const float e = r.e.output (kLoopEnvOut, 0);
+                s.lo = std::min (s.lo, e); s.hi = std::max (s.hi, e); s.mean += e / (double) steps; s.worst = std::max (s.worst, std::abs (e - want));
+            }
+            return s;
+        }
+        void press (int action, float seconds) { ++r.c.la[(size_t) action]; run ((int) (seconds * 3000.0f)); }
+    };
+    const auto text = [] (const Seen& s) { return decimals (s.lo, 4) + " .. " + decimals (s.hi, 4) + ", mean " + decimals (s.mean, 4); };
+    // MD-53: every mode and source level, against the original's follower
+    {
+        double worst = 0.0;
+        std::string said;
+        struct Mode { const char* name; float size, density, speed; };
+        for (const Mode m : { Mode { "plain", 0.0f, 0.3f, 0.75f }, Mode { "grains at DENSITY 0.3", 0.5f, 0.3f, 0.75f }, Mode { "grains at DENSITY 0.8", 0.5f, 0.8f, 0.75f }, Mode { "reversed", 0.0f, 0.3f, 0.25f } })
+            for (const float peak : { 1.0f, 0.5f, 0.25f, 0.1f })
+            {
+                Followed f;
+                f.r.wave = bursts (peak);
+                f.r.c.lp[kLoopSize] = m.size; f.r.c.lp[kLoopDensity] = m.density; f.r.c.lp[kLoopSpeed] = m.speed;
+                f.press (kLoopCapture, 2.0f); f.press (kLoopCapture, 0.5f);
+                const Seen s = f.run (12000);
+                worst = std::max (worst, s.worst);
+                said += "\n          " + std::string (m.name) + ", bursts peaking at " + decimals (peak, 2) + ": " + text (s);
+            }
+        check (worst <= 1.0e-5, "MD-53 ENV is the original's follower (1 ms up, 100 ms down, the larger channel), at every interval: apart by " + decimals (worst, 7) + " at most" + said);
+    }
+    // MD-54: LOOP unheard (OUT uncabled; into a channel at LEVEL 0; into a muted one), ENV is the same, bit for bit
+    {
+        const auto play = [&] (int how) {
+            Graph g;
+            g.connect (kLocalAudioOut, kLoopAudioIn);
+            if (how == 0) g.connect (kLoopAudioOut, kMasterAudioIn);
+            if (how >= 2) { g.connect (kLoopAudioOut, kMixerIn2); g.connect (kMixerMixOut, kMasterAudioIn); }
+            LoopRig r;
+            r.wave = bursts (0.5f);
+            PatchState ps;
+            ps.graph = g;
+            apply (ps, r.c);
+            if (how == 2) r.c.mx[kMixLevel2] = 0.0f;
+            if (how == 3) r.c.mx[kMixMute2] = 1.0f;
+            r.capture (1.0f);
+            std::vector<float> v;
+            for (int k = 0; k < 6000; ++k) { r.step(); v.push_back (r.e.output (kLoopEnvOut, 0)); }
+            return v;
+        };
+        const auto heard = play (0);
+        int differ = 0;
+        for (int how = 1; how < 4; ++how) { const auto v = play (how); for (size_t k = 0; k < v.size(); ++k) differ += v[k] != heard[k]; }
+        const float hi = *std::max_element (heard.begin(), heard.end());
+        check (differ == 0 && hi > 0.4f, "MD-54 ENV with LOOP unheard (OUT uncabled, its channel at LEVEL 0, muted): the same bit for bit (" + std::to_string (differ) + " differ), to " + decimals (hi, 4));
+    }
+    // MD-55: the states. The first CAPTURE plays nothing (the original monitors its input there below S.O.S. full clockwise;
+    // WILDBAND's LOOP has no monitor); OVERDUB plays on, the layers then louder. STOPPED and PANIC: MD-44
+    {
+        Followed f;
+        f.r.wave = bursts (0.5f);
+        ++f.r.c.la[kLoopCapture];
+        const Seen first = f.run (3000);
+        f.press (kLoopCapture, 1.0f);
+        f.r.c.loopOverdub = 1;
+        ++f.r.c.la[kLoopCapture];
+        const Seen over = f.run (6000);
+        const bool layering = f.r.state() == loop::State::overdubbing;
+        f.press (kLoopCapture, 0.1f);
+        const Seen after = f.run (6000);
+        check (first.hi == 0.0f && layering && over.hi > 0.4f && after.hi > over.hi && std::max (over.worst, after.worst) <= 1.0e-5,
+               "MD-55 ENV during the first CAPTURE " + decimals (first.hi, 4) + "; OVERDUB " + text (over) + "; the layers after it " + text (after) + " (the original's follower throughout)");
+    }
+    // MD-56: LOOP patched into itself, ENV at depth 1 and COUPLE 1: each target moves, and ENV stays the original's
+    {
+        bool each = true;
+        std::string said;
+        for (const int in : { kLoopSpeedCvIn, kLoopSizeCvIn, kLoopDensityCvIn, kLoopScanCvIn })
+        {
+            Graph g;
+            g.connect (kLoopEnvOut, in, 1.0f);
+            Followed f (g);
+            f.r.wave = bursts (0.5f);
+            f.r.c.p[kCouple] = 1.0f;
+            if (in == kLoopDensityCvIn || in == kLoopScanCvIn) f.r.c.lp[kLoopSize] = 0.5f;
+            f.press (kLoopCapture, 1.0f); f.press (kLoopCapture, 0.5f);
+            float lo = 1.0f, hi = 0.0f;
+            Seen s;
+            for (int k = 0; k < 6000; ++k)
+            {
+                const Seen one = f.run (1);
+                const float t = f.r.e.loopTargets()[in - kLoopLevelCvIn];
+                s.lo = std::min (s.lo, one.lo); s.hi = std::max (s.hi, one.hi); s.worst = std::max (s.worst, one.worst); lo = std::min (lo, t); hi = std::max (hi, t);
+            }
+            each = each && s.worst <= 1.0e-5 && hi - lo >= 0.05f;
+            said += std::string (said.empty() ? "" : "; ") + ports[in].id + " " + decimals (lo, 3) + " .. " + decimals (hi, 3) + " (ENV " + decimals (s.lo, 3) + " .. " + decimals (s.hi, 3) + ")";
+        }
+        check (each, "MD-56 ENV into LOOP's own: " + said);
+    }
+    // MD-57: the CV's law, into MIXER LEVEL 1: the knob plus COUPLE x DEPTH x ENV, smoothed as every CV input is, at every interval
+    {
+        int wrong = 0;
+        for (const float depth : { 1.0f, 0.5f, -1.0f })
+            for (const float couple : { 0.0f, 0.8f, 1.0f })
+            {
+                Graph g;
+                g.connect (kLoopEnvOut, kMixerLevel1CvIn, depth);
+                LoopRig r (g);
+                r.wave = bursts (0.5f);
+                r.c.p[kCouple] = couple; r.c.mx[kMixLevel1] = 0.5f;
+                r.capture (1.0f); r.run (0.5f);
+                double cv = r.e.modOf (kMixerLevel1CvIn);
+                const double a = 1.0 - std::exp (-16.0 / (48000.0 * 0.02));      // each CV input's 20 ms, at the control rate
+                for (int k = 0; k < 3000; ++k)
+                {
+                    r.step();
+                    cv += a * (depth * r.e.output (kLoopEnvOut, 0) - cv);
+                    wrong += std::abs (r.e.mainTargets()[7] - (0.5 + couple * cv)) > 1.0e-5;
+                }
+            }
+        check (wrong == 0, "MD-57 ENV into MIXER LEVEL 1: the knob + COUPLE x (DEPTH x ENV, smoothed over 20 ms) at DEPTH 1, 0.5 and -1 and COUPLE 0, 0.8 and 1 (" + std::to_string (wrong) + " intervals wrong)");
+    }
+    // MD-58: ENV gating VOICE, in NEW's patch, as the guide gives it by hand: LOOP holds a second of KORUPT's MIXED and a
+    // second of silence, muted; VOICE's channel at LEVEL 0, ENV into it. 100 ms windows: 30 dB apart at least, the loudest
+    // within 12 dB of VOICE's own; LOOP STOPPED, silence (set before measuring)
+    {
+        const auto loudest = [] (const std::vector<float>& m) {
+            double hi = -300.0, lo = 300.0;
+            for (size_t i = 0; i + 4800 <= m.size(); i += 480)
+            {
+                double x = 0.0;
+                for (size_t k = i; k < i + 4800; ++k) x += (double) m[k] * m[k];
+                const double d = 10.0 * std::log10 (std::max (x / 4800.0, 1.0e-20));
+                hi = std::max (hi, d); lo = std::min (lo, d);
+            }
+            return std::make_pair (lo, hi);
+        };
+        const auto play = [&] (bool gated, bool stop) {
+            LoopRig r;
+            TestSource local;
+            bool on = true;
+            local.prepare (48000.0);
+            r.wave = [&] (long) { const float x = local.next(); return on ? x : 0.0f; };
+            PatchState ps = newPatch();
+            ps.graph.connect (kLocalAudioOut, kKoruptAudioIn); ps.graph.connect (kKoruptMixedOut, kLoopAudioIn); ps.graph.connect (kLoopAudioOut, kMixerIn2);
+            r.c.korupt = 1; r.c.mx[kMixMute2] = 1.0f; r.c.p[kCouple] = 0.8f;      // as the guide sets it
+            if (gated) { r.c.mx[kMixLevel1] = 0.0f; ps.graph.connect (kLoopEnvOut, kMixerLevel1CvIn, 1.0f); }
+            apply (ps, r.c);
+            r.run (1.0f);
+            ++r.c.la[kLoopCapture]; r.run (1.0f); on = false; r.run (1.0f); ++r.c.la[kLoopCapture]; on = true;
+            r.run (2.0f);
+            if (stop) { r.play(); r.run (1.0f); }
+            std::vector<float> m;
+            for (int k = 0; k < 12000; ++k) { r.step(); m.insert (m.end(), r.l, r.l + 16); }
+            return loudest (m);
+        };
+        const auto [lo, hi] = play (true, false);
+        const double normal = play (false, false).second, stopped = play (true, true).second;
+        // A report, not a criterion: p2-modulation-2's guide, item 6: LOCAL's loop, ENV into VOICE TONE at +100 %, COUPLE 0.8
+        std::vector<float> said[2];
+        float envLo = 1.0f, envHi = 0.0f, cvHi = 0.0f;
+        for (int with = 0; with < 2; ++with)
+        {
+            LoopRig r;
+            TestSource local;
+            local.prepare (48000.0);
+            r.wave = [&] (long) { return local.next(); };
+            PatchState ps = newPatch();
+            ps.graph.connect (kLocalAudioOut, kLoopAudioIn); ps.graph.connect (kLoopAudioOut, kMixerIn2);
+            if (with == 1) ps.graph.connect (kLoopEnvOut, kResDampIn, 1.0f);
+            r.c.p[kCouple] = 0.8f;
+            apply (ps, r.c);
+            r.run (1.0f); r.capture (2.0f);
+            for (int k = 0; k < 12000; ++k)
+            {
+                r.step();
+                said[with].insert (said[with].end(), r.l, r.l + 16);
+                const float e = r.e.output (kLoopEnvOut, 0);
+                envLo = std::min (envLo, e); envHi = std::max (envHi, e);
+                if (with == 1) cvHi = std::max (cvHi, r.e.modOf (kResDampIn));
+            }
+        }
+        double all = 0.0, apart = 0.0;
+        for (size_t i = 0; i < said[0].size(); ++i) { const double d = said[1][i] - said[0][i]; all += (double) said[0][i] * said[0][i]; apart += d * d; }
+        std::printf ("  (the guide's item 6, ENV into VOICE TONE: ENV %.4f .. %.4f, TONE up by %.3f at most, the output changed %.1f dB below itself)\n",
+                     envLo, envHi, 0.5 * 0.8 * cvHi, 10.0 * std::log10 (all / apart));
+        check (hi - lo >= 30.0 && hi >= normal - 12.0 && stopped < -100.0,
+               "MD-58 ENV gating VOICE by MIXER LEVEL 1, COUPLE 0.8: " + decimals (lo, 1) + " .. " + decimals (hi, 1) + " dB; VOICE itself to " + decimals (normal, 1) + " dB; LOOP STOPPED, " + decimals (stopped, 1) + " dB");
+    }
+}
+
 static void coverage()
 {
     std::printf ("MD-48 to MD-52 A72's combined modulation coverage (step 8)\n");
@@ -8253,6 +8467,7 @@ int main (int argc, char** argv)
     if (argc > 1 && std::string (argv[1]) == "--strike-clear") { strikeClear(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: MD-26 to MD-31 alone
     if (argc > 1 && std::string (argv[1]) == "--reseed") { reseed(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: MD-34 to MD-38 alone
     if (argc > 1 && std::string (argv[1]) == "--coverage") { coverage(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: MD-48 to MD-52 alone
+    if (argc > 1 && std::string (argv[1]) == "--env") { envelope(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A74: MD-53 on alone
     if (argc > 1 && std::string (argv[1]) == "--loop-outputs") { loopOutputs(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: MD-40 to MD-46 alone
     if (argc > 1 && std::string (argv[1]) == "--main-cv") { mainCv(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: MD-16 to MD-25 alone
     if (argc > 1 && std::string (argv[1]) == "--loop-cv") { loopCv(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: MD-08 to MD-15 alone
@@ -8394,6 +8609,7 @@ int main (int argc, char** argv)
     strikeClear();
     reseed();
     loopOutputs();
+    envelope();
     coverage();
     strikeHeldByPanic();
     adoption();

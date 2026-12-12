@@ -13,3 +13,38 @@ No candidate is sealed. The work stops for review before the second receiver.
 
 Capacity before the new ports (RT-45, wildband_routing_tests --capacity, at 7da63cc): 9 of 9 passed. The registry has
 119 ports; the input set's mask holds 128 inputs (static_assert in Patch.h); the 128-cable patch saves, loads and plays.
+
+1. ENV (the owner: "I'm not sure ENV works, but END> into NEXT does work")
+--------------------------------------------------------------------------
+Finding: no defect. ENV is the original's follower, and it reaches its destinations. The patch the p2-modulation-2 guide
+gave for it (item 6) could not show it: there ENV moved TONE by 0.076 of its range at most, and the output changed 37 dB
+below itself. No DSP was changed. Checks: MD-53 to MD-58 (wildband_routing_tests --env, 6 of 6; part of the default run).
+
+The reference: vcv-tapestry 48517c8, src/dsp/tapestry-dsp.h: env += k (peak - env), peak the larger of |L| and |R|, k for
+1 ms rising and 100 ms falling; CV OUT = 8 V x env; Tapestry.cpp scales +-5 V to +-1 in and out. At S.O.S. full clockwise
+its output is the playback alone: LOOP's case. Written out again in the test, in double precision.
+
+  MD-53  apart from the reference by 1.6e-6 at most, at every control interval. Source: 440 Hz bursts, half a second on and
+         half off, so the envelope is known. ENV's minimum .. maximum, mean (4 s):
+           source peak   plain                   grains, DENSITY 0.3     grains, DENSITY 0.8     reversed
+           1.00          .0065 .. .9704, .579    .0027 .. .9573, .626    .4007 .. .7192, .558    .0065 .. .9704, .579
+           0.50          .0033 .. .4852, .290    .0014 .. .4787, .313    .2003 .. .3596, .279    .0033 .. .4852, .289
+           0.25          .0016 .. .2426, .145    .0007 .. .2393, .156    .1002 .. .1798, .140    .0016 .. .2426, .145
+           0.10          .0007 .. .0970, .058    .0003 .. .0957, .063    .0401 .. .0719, .056    .0007 .. .0970, .058
+         ENV is linear in the source: about 0.97 of its peak. Dense grains overlap the silence, and so narrow the range.
+  MD-54  LOOP unheard (OUT uncabled, its channel at LEVEL 0, or muted): ENV the same, bit for bit.
+  MD-55  The first CAPTURE: 0 (LOOP has no input monitor; the original's follows its S.O.S. mix there). OVERDUB: the
+         playback, 0.0034 .. 0.7851 with the layer. MD-44 (A72), unchanged: STOPPED, e^-1 in 100 ms; PANIC, 0 at once;
+         the same at LEVEL 1 and 0.25 (the accepted pre-LEVEL behaviour, kept).
+  MD-56  LOOP into itself, DEPTH 1, COUPLE 1: SPEED .775 .. 1, SIZE .004 .. .451, DENSITY .496 .. .597, SCAN .311 .. .419;
+         ENV the reference's throughout. LEVEL: MD-44.
+  MD-57  The CV law into MIXER LEVEL 1: the knob + COUPLE x (DEPTH x ENV, smoothed over 20 ms as every CV input is).
+         VOICE's own inputs add a fixed scale after COUPLE: TONE takes half.
+  MD-58  The manual patch below: VOICE swings from -103 to -20.9 dB (100 ms windows), as loud as VOICE's own -20.7 when on;
+         LOOP STOPPED, silence. The criterion, set before measuring: 30 dB apart, the loudest within 12 dB, STOPPED silent.
+
+Why it is subtle with LOCAL: LOCAL peaks at 0.25, so ENV stays under 0.22 in practice. The original is fed +-5 V signals and
+offers an auto-level that scales recordings towards 0.8; auto-level was omitted without a reason (LOOP.md, section 11.6).
+Tried and rejected for the manual patch: LOCAL's loop into MIXER LEVEL 1 (28 dB under normal at the loudest), KORUPT's SQUARE
+as the loop (30 dB under), VOICE WET's LEVEL (STOPPED, the blend's dry side still sounds at full level), KORUPT's
+OSC or SUB as the gated source (silent without an input).
