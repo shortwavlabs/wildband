@@ -1,0 +1,123 @@
+RD12: internal audio headroom (A57; ROUTING.md section 16.10). An investigation: the product's builds keep +-4.
+==================================================================================================================
+The limit on an audio cable's read varied in the probe's builds only (Engine::cableLimit); CV and trigger cables at +-4
+in every run. Limits: 4 (the product's), 6, 8, 12, 16, and none (non-finite to 0 only, for reference).
+
+Binaries (each copied to <scratch> and run from there; nothing relinked while one ran):
+  wildband_routing_tests, probe build, from this commit's src/Engine.h (the census) and tests/RoutingTests.cpp:
+    sha256 bb916c8ca8fb2f6be00fd5476004c5743b8ab86c828464c1b7d8ae0c76f128c8
+  wildband_loop_integration_probe at 91f0638 (RD12's limit as its --dump argument):
+    sha256 d7e0f4d416cc53487943daa9b2f0e2f754a7f8707f5a682cf0950827d05165bc
+  LI-01's historical samples: f273d37's engine, digest-checked (A57-historical/li01.txt).
+The refactor check: wildband_routing_tests --clamps from the binary before li01Render was extracted
+(sha256 4b4d7c167a1231cf01dcc7af7b44549aafb27ac359444c81a42a063cc3648645) and from the one above: identical output (cmp).
+
+Commands (outputs in A57-rd12/):
+  wildband_routing_tests --rd12 L renders     -> rd12-L-renders.txt    (L = 4, 6, 8, 12, 16, none)
+  wildband_routing_tests --rd12 L feedback    -> rd12-L-feedback.txt
+  wildband_loop_integration_probe --dump li-L 35,40,45,50,52,57,62 L  -> li-L.log   (L = 6, 8, 12, 16)
+  python3 -I tools/d7_measures.py compare <historical samples> li-L     -> cmp-li-L.txt
+  The listening pack: compare <historical> <today's +-4> --wav, and <historical> li-12 (pack-l4.txt, pack-l12.txt).
+The twelve --rd12 runs ran in parallel; their timings compare with one another only. The serial pass is in section 4.
+
+1. The renders (98 at 48 kHz: RT-01's 12 configurations, DISSOLVE's four places, the 14 demo patches, LI-01's 68
+   configurations; the registration's "60" was a miscount, all 68 ran). Every render's master: finite, at most the
+   ceiling (0.89), at every limit. Non-finite reads: 0 at every limit.
+   limit  reads beyond the limit        largest read                                  master's peak
+   4      223 562, in 34 renders        8.946 (LI-01 61, voice_wet.reference_in)       0.8859
+   6      12 043, in 14 renders         the same                                      0.8893
+   8      612, in 3 renders             the same                                      0.8895
+   12     0                             the same                                      0.8897
+   16     0                             the same                                      0.8897
+   none   0                             the same                                      0.8897
+   At 8, the three: RT-01 "LOOP, ROOM and KORUPT on" (8.48), LI-01 50 (8.75) and LI-01 61 (8.95), all at
+   voice_wet.reference_in. The inputs beyond +-4 at the product's limit: voice_wet.reference_in, space.filter_in (5.56
+   at most, A56's VOICE WET at LEVEL 1.39), voice_wet.engine_in, space.delay_in, space.reverb_in, rings.audio_in
+   (4.67 at most). Per render and per input: rd12-L-renders.txt.
+
+2. LI-01's seven configurations that +-4 changes (35, 40, 45, 50, 52, 57, 62; KORUPT on), at 44.1, 48 and 96 kHz,
+   against the historical engine (D7's classes, A51):
+   limit  result (21 renders)                                worst residual
+   4      20 changes in sound, 1 rounding-level (52 at 96 kHz)   (A57-historical/li01.txt section 5)
+   6      10 changes in sound, 1 exact, 10 rounding-level       (cmp-li-6.txt)
+   8      2 exact, 19 rounding-level                            -97.5 dB re signal
+   12     3 exact, 18 rounding-level                            -132.6 dB
+   16     3 exact, 18 rounding-level                            -132.6 dB
+   none   rounding-level or exact (A57-historical/li01.txt section 4)
+   So the clamp at voice_wet.reference_in that remains at 8 is not audible in LI-01 50 and 61: both rounding-level.
+   rings.audio_in's reads beyond +-4 (LI-01 36, 41, 46, 58, 63, 67) change no render's sound at +-4.
+
+3. Feedback and protection (rd12-L-feedback.txt). At every limit:
+   - RT-07 (A30's criteria), 16 legitimate configurations: DP-9 at 0.16, 1.6 and 4, KORUPT on and off; REPEATS and
+     DECAY at 1, KORUPT on and off; the loop through cables alone, ROOM at its defaults and at 1; H7's topology
+     (development: the fixture at 0.73 fs, levels 0.16, 1.6 and 4), KORUPT bypassed and on. All within RT-07's
+     criteria; every statistic identical at every limit; nothing non-finite; no loop wire at the limit.
+   - H7 at the fixture at 4 reads 4.722 at voice_wet.reference_in (the voice's dry reference, outside the loop):
+     4 872 reads beyond the product's +-4, none from 6 up. Its RT-07 statistic is the same at every limit
+     (bypassed 0.000 dB, on -0.530 dB): the limit does not change H7's development behaviour as RT-07 judges it.
+   - Positive control 1 (the 0.03 dB ramp): flagged by the statistic (+3.456 dB) at every limit.
+   - Positive control 2 (the runaway, x 40 at LOOP IN): flagged by the statistic (+1.132 dB) at every limit, and
+     also by its wires at the limit at 4, 6 and 8 (their peak 8.787). From 12 up only the statistic flags it; its
+     largest read is 13.797 at master.audio_in (3 973 reads beyond 12), and the master stays under its ceiling.
+   - PANIC: DP-9's, RT-12's and RT-40's cases, 0 failed.
+
+4. Real-time cost, serial (one process at a time, the census on, the 98 renders, two repetitions, alternating):
+   limit 4: 8.42 s and 8.57 s; limit 12: 8.48 s and 8.52 s; none: 8.46 s and 8.53 s. The limits differ by less than
+   the repetitions do. The parallel runs: 10.6 to 10.7 s at every limit; each feedback configuration within 0.1 s
+   across limits. The limit is the same comparison with another constant.
+
+5. The listening pack (docs/p2/evidence/renders/a57-rd12-pack/, local and ignored). sha256:
+edf13c27824184a1016231cff27d702497f635cf791b0173c072a1074d5ca5fe  li01-35-48000-new-matched.wav
+03fa15a8d0b9555593367c2a6dd1635aa9f1d7009a7c6459dd59b9361bea5315  li01-35-48000-old.wav
+3890bfb22480c0e551c1966f5d460f1f7a614536cdf38332767e45aa24e03a31  li01-40-48000-new-matched.wav
+dc8874f6c53bbb3f1b6c9fe878288d9adcd2c3fff5a1a73ff3e2a70c079141a9  li01-40-48000-old.wav
+b1f19a055104f9ee443cae406f234877b8f503fadea498841e6574a387be6d90  li01-45-48000-new-matched.wav
+461f7eccf9816f68f1c3077535ca935abb7fe3e88a52bc63f7dd2eba6db266b9  li01-45-48000-old.wav
+a2a1220114c8c4c4864d47f0cf4be1232d00ee9df06a6d09ba5d4bb24d079767  li01-50-48000-new-matched.wav
+bf4be3c77172cb0c20499e07a9d482e1b781f8b35ad5244da9ff4ea89707de33  li01-50-48000-old.wav
+c5c39e25172080858173b83ad700263bf1085e945eab22d6f887ae1d86564350  li01-52-48000-new-matched.wav
+7048502a2ef622cfcce482dc83bb5262fcb8e6e579a68e39645c20de745f5660  li01-52-48000-old.wav
+1107183ad555c823515b00439c6c21dce17ff88c07d1611e5ea3225be98f6716  li01-57-48000-new-matched.wav
+19e978a7bb3b3e212998f26fd50e80502ed1036a873f8d9f3253b60ef5bcfffe  li01-57-48000-old.wav
+d36e663878fb57ffd9a987f98871566dffe6b73cc728bb198523ea2f8b26100e  li01-62-48000-new-matched.wav
+c068f1505a3b14da49f4fab5c8a8f0c9e59dc7425ca56af020640420dd80ec6f  li01-62-48000-old.wav
+69b43964afc36933d0e17356478086fcb64301695e64d8f3fe766203aa00762e  README.txt
+   "old" is the historical engine; at 12 today's engine renders all seven the same to rounding level (pack-l12.txt:
+   1 exact, 6 rounding-level), so "old" is also what 12 sounds like. "new-matched" is +-4, RMS-matched (pack-l4.txt:
+   7 changes in sound). The paths the pack covers: space.filter_in, voice_wet.engine_in, voice_wet.reference_in,
+   space.delay_in and space.reverb_in; rings.audio_in's clamp changed no render's sound, so it has no example.
+
+6. The proposal, by the registered rule (the smallest of 6, 8, 12 and 16 at which no legitimate signal of the corpus
+   reaches the limit, every protection holding): 12. The corpus's largest legitimate read is 8.946, 2.6 dB under it.
+   - 8 is the alternative: it restores LI-01's sound (rounding-level against the historical engine), but three
+     legitimate renders still reach it at voice_wet.reference_in (inaudibly, in LI-01's two).
+   - [CORRECTED in section 7. This bullet said: "The cost of a larger limit: a runaway's wires grow to L before the
+     limit bounds them (control 2: 8.8 on its wires, 13.8 at the master's input at 12)". That was the analysis's
+     expectation, not a measurement: the limit never bounded control 2's loop.] The master's ceiling, its finiteness
+     and PANIC hold at every limit, and RT-07's statistic flags both controls at every limit. Downstream processors
+     receive up to 4L (fan-in); RP-21's qualified ranges are not extended by this corpus.
+   - Production stays at +-4 until the owner's R3 decision.
+
+7. Corrections and additions (after db9737e; the Advisor's review of the record, A57). Outputs in A57-rd12/fan-in/.
+   Binary: wildband_routing_tests with the census counting fan-in and --dump-oracle taking a limit,
+   sha256 15afe70738a085d748bdaa7a0104159eaa84c7680299eb4fc7b2bff0bb4074c8. Its census of every render and feedback
+   configuration, at every limit, is the same as section 1's and 3's in every field but time (checked line by line).
+   - CORRECTION: the limit never bounded control 2's loop. Its wires' peak (8.787) and its statistic (+1.132 dB) are the
+     same at every limit, none included: a processor holds it. Section 6's "a runaway's wires grow to L before the limit
+     bounds them" was the analysis's expectation (ROUTING.md section 16.10, point 4), not a measurement. A30's "held at
+     RD12's clamp" is wrong for the same reason.
+   - From 12 up no control reaches the limit, so RT-07's "wires at the limit" criterion is not exercised there; control 2
+     is caught by the statistic alone, 0.13 dB over its +1 dB threshold. At 4, 6 and 8 its wires also flag it.
+   - Fan-in, measured (the most cables an input read at once, and its summed read's peak). The renders: at most two
+     cables, summed at most 0.742; KORUPT IN reads two in 90 of the 98 renders (the excitation and LOOP OUT, as
+     migration::build places them), and five other inputs in at most five renders each. The feedback configurations: at
+     most two, summed at most 2.361 (H7's LOOP IN, the fixture at 4, KORUPT on); control 2's ROOM DELAY IN 8.787. So 4L is
+     a bound from the routing, not a level the corpus reaches.
+   - What a decision of 12 would move (byte comparisons, rt01-4-vs-12.txt and li01-4-vs-12.txt):
+     RT-01 (--dump-oracle at 4 and at 12, 3 rates, with the extras): 3 of 90 files differ, row 10's three. The six
+     rounding-level rows are byte-identical at 4 and 12. Rows 3 and 6 read beyond +-4 at voice_wet.reference_in and are
+     still identical: that clamp changes no sample there.
+     LI-01 (wildband_loop_integration_probe --dump, all 68 configurations, 3 rates): 30 of 204 renders differ, in 13
+     configurations: the 7 of section 2 and 36, 41, 46, 53, 58, 63 (rounding-level against the historical engine at +-4).
+     So LI-01's re-baseline should follow RD12's decision. RQ-01's and KI-01's renders were not in the census.
+   - 12 is the smallest point of the registered grid that meets the rule; any limit above 8.946 would.

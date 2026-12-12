@@ -1,0 +1,103 @@
+A65: the hosted editor check's intermittent failures (A64-seal.txt, section 2), investigated
+==========================================================================================
+2026-12-10, times UTC. The owner: "Approved: investigate the intermittent hosted VST3 editor failures while I audition
+p2-routing-7", time-boxed to 30 minutes, harness and environment against product to be told apart by evidence. Begun
+17:58:44 by reading code only, while the owner auditioned; the audition ended with the owner's acceptance, and the runs
+below were made after it, with the screen held by the agent (full-screen control the owner approved), 18:09 to 18:16.
+Closed 18:16:35.
+
+1. The bundles tested, and no fallback
+--------------------------------------
+  vst3= and au= named the candidate's own bundles, auditions/p2-routing-7/build/WILDBAND_Plugin_artefacts/Release/VST3/
+  WILDBAND.vst3 and .../AU/WILDBAND.component, by absolute path. The VST3 is loaded from that file; the AU is registered
+  from that bundle for this process only (subtype Wldt) and only that registration is hosted (tools/PluginCheck.cpp,
+  registerBuiltAu). A first attempt named a path without the folder's build/: the check refused at once, "could not
+  register au=...", before any window: given au=, it fails closed, never falling back to the installed AU.
+  The candidate's SHA256SUMS: exit 0 at 18:04 and at 18:16; p2-routing-6's: exit 0 at 18:16. Finder wrote .DS_Store files
+  into the candidate's folder at 18:00 (during the audition); they are not in its sums and were left as they are.
+
+2. What the code says (JUCE d60b7a7)
+------------------------------------
+  - juce_NSViewComponentPeer_mac.mm, redirectMouseMove: a mouse-moved event clears JUCE's mouse buttons
+    (currentModifiers ... withoutMouseButtons()). A drag in progress then ends there, and the next drag event starts a
+    new one. Every JUCE view's tracking area asks for mouse-moved events (NSTrackingMouseMoved), in the AU's editor as in
+    the VST3's, and the VST attachment (juce_VSTWindowUtilities.h) also sets the host window to accept them.
+  - With a real mouse a mouse-moved event cannot arrive while its button is held: the system sends dragged events. The
+    check's drags are posted to the application's queue while no real button is held, so real mouse movement during a
+    run reaches the same window as mouse-moved events, between the posted ones.
+
+3. The harness changed for this (tools/ only; no source of the product, no check's assertion)
+----------------------------------------------------------------------------------------------
+  - trace=<file>: an event monitor of this process writes every event it dispatches, with its source process (the
+    check's own for a posted event, 0 for the system's), its event number (0 for posted mouse events), the buttons
+    really held and Shift, and marks each stroke's start, release and resulting patch. Off unless given; with it off the
+    check posts and waits exactly as before.
+  - One line printed always: whether each control drag made its cable and whether each state was restored.
+
+4. Seven runs, editor=1 expect=980x1126, the candidate's VST3 and AU
+--------------------------------------------------------------------
+  Runs 1 to 6 with trace=, 18:10:21 to 18:14:55; run 7 without, 18:15:45 to 18:16:32.
+    run 1   28 checks, 0 failed
+    run 2   28 checks, 0 failed
+    run 3   28 checks, 3 failed: the AudioUnit's control drag after its Escape drag made no cable, so its two Escape
+            checks are "(not established)"; every VST3 check passed
+    run 4   28 checks, 0 failed
+    run 5   28 checks, 0 failed
+    run 6   28 checks, 0 failed
+    run 7   28 checks, 0 failed (no trace)
+  So the intermittent failure is not the VST3's alone: the AudioUnit failed here the way the VST3 did at A64.
+
+  System mouse events (source 0) inside a posted drag, between its press and its release:
+    run 1, VST3 stroke 2 (the Escape drag, which must make nothing): 17 mouse-moved
+    run 1, VST3 stroke 5 (the Escape drag, the host's view keyed): a real button released in another window
+    run 3, AudioUnit stroke 3 (the control drag, which must make LOCAL OUT > MIXER IN 4): 17 mouse-moved
+    runs 2, 4, 5 and 6: none in any stroke, and no system mouse-moved event at all in those runs
+  The one stroke that failed is the one stroke that had to make a cable and was crossed by the real mouse. The two
+  crossed Escape drags passed because a cut drag also makes no cable: those checks could not see it.
+
+  The failing stroke, as traced (time, type 1 press, 6 drag, 2 release, 5 mouse-moved; window; source; buttons held):
+    90607.6273 ---- AudioUnit stroke 3 begins
+    90607.6275 type 5 window 1836 source 28436 held 0 shift 0 number 0 at 131.5 150.0
+    90607.6398 type 5 window 1836 source 0 held 0 shift 0 number 1457 at 1802.5 -430.1
+    90607.6479 type 1 window 1836 source 28436 held 0 shift 0 number 0 at 131.5 150.0
+    90607.6564 type 5 window 1836 source 0 held 0 shift 0 number 1457 at 1776.2 -439.9
+    90607.6700 type 6 window 1836 source 28436 held 0 shift 0 number 0 at 197.6 142.7
+    90607.6731 type 5 window 1836 source 0 held 0 shift 0 number 1457 at 1767.1 -443.1
+    90607.6896 type 6 window 1836 source 28436 held 0 shift 0 number 0 at 263.7 135.3
+    90607.8724 type 6 window 1836 source 28436 held 0 shift 0 number 0 at 924.5 62.0
+    90607.8736 type 5 window 1836 source 0 held 0 shift 0 number 1457 at 1713.2 -448.2
+    90607.8896 type 5 window 1836 source 0 held 0 shift 0 number 1457 at 1709.6 -447.4
+    90607.8921 type 2 window 1836 source 28436 held 0 shift 0 number 0 at 924.5 62.0
+    90607.9062 type 5 window 1836 source 0 held 0 shift 0 number 1457 at 1708.0 -446.8
+  The posted events (source = this process, number 0) go from LOCAL OUT at 131.5,150 to MIXER IN 4 at 924.5,62; the
+  system's (number 1457) are the physical cursor moving outside the window, with no button held, every 15 to 20 ms.
+
+5. Finding
+----------
+  What is shown (the trace): system mouse events were dequeued for the editor's window between the check's posted
+  events whenever the physical mouse moved, and the one failing stroke was the one cable-making drag they crossed.
+  What is read from the code, not observed: that JUCE's view handled them as mouse-moved events and ended the drag
+  there. The trace does not say which view handled them.
+  What follows: an association shown, a mechanism read from code, and a condition a real hand cannot produce (no
+  mouse-moved event comes while the hand holds the button). So the failures point to the check's environment, not to
+  the product; no product defect is indicated.
+  Not shown: a VST3 failure in these runs. The VST3's drags were crossed only where the check could not see it (the two
+  Escape drags); A64's two failing VST3 runs were not traced, and this cause is consistent with them, not shown. The AU
+  failing here the same way means the A64 pattern (VST3 only) was not a property of the VST3.
+  Not covered: a real DAW's own event handling, which is the owner's cross-format qualification (Logic, Live).
+
+6. Recommended, not done
+------------------------
+  - The check could report a drag crossed by system mouse events as "not established" (with the trace's evidence)
+    instead of a failure, or wait for the physical mouse to be still before each stroke. Either changes what the check
+    reports: for the owner. Until then its precondition stays: nothing else uses the mouse during a run.
+  - A confirming test, not run: the harness posts one mouse-moved event in the middle of a control drag and expects
+    the drag to fail every time. It would turn the mechanism read from code into one observed.
+  - In editor mode, refuse to host an AudioUnit unless au= names one (my error at A64: without it the installed, older
+    AU is hosted).
+
+7. Storage
+----------
+  Two builds of the check program and one of the depth check (which also compiles NativeInput.mm), +0.000 GB each;
+  each of the seven runs +0.000 GB (each run's storage line read). The traces were kept until quoted here,
+  then removed with this session's scratch.

@@ -1,0 +1,69 @@
+A70: the modulation candidate, auditions/p2-modulation-1 (docs/p2/ROUTING.md, section 16.24)
+=============================================================================================
+2026-12-11, times UTC. The owner: "Once the corrections and regression checks pass, seal auditions/p2-modulation-1 from
+the final committed revision" (A70.txt section 1). The corrections and their regression checks: A70.txt section 8, on
+48b7c95. Every build and check below ran under the storage guard; the seal also under the coordination guard (idle).
+
+1. The candidate
+----------------
+  29a1a5c differs from 48b7c95 in documents only: the guide's status line names its candidate, so the folder's own copy
+  says what it is. Sealed 03:03:08 to 03:05:51 from 29a1a5c757b4d26eb38dc32601d0ffc0c9ddb777 by tools/make_candidate.sh
+  (a clean rebuild in build/, then every program the folder carries built by name: A70.txt section 7;
+  CMAKE_BUILD_PARALLEL_LEVEL=8). 145 files, 110 MB. COMMIT reads 29a1a5c757b4d26eb38dc32601d0ffc0c9ddb777.
+  shasum -a 256 -c --quiet SHA256SUMS inside the folder: exit 0.
+  build/identity/BUILD.txt: commit 29a1a5c757b4d26eb38dc32601d0ffc0c9ddb777, Release, AppleClang 21.0.0.21000401,
+  macOS 12.0, arm64; JUCE d60b7a78030661574a615b586d9325ba7a7fa7dd.
+  codesign replaced the bundles' signatures, as at every seal; the script's codesign --verify --deep of each passed.
+    WILDBAND.app            c95db1762aa73a092dcb260fe0f81af05cf196dda77fb49c2ed3420d47a2cc14
+    WILDBAND.component      2eb0bdd7350818b808682737f485a04450940138928db3b0f31a22c4cbe1187c
+    WILDBAND.vst3           6ef5b747edf28ca28c7006a64933978223b005dcb1f56f73a74b77c1eaa0367c
+    (each bundle's Contents/MacOS/WILDBAND, as in the folder's SHA256SUMS)
+  The other candidates: a listing of every other file under auditions/ (name, size, modification time; 2315 files) is
+  identical before and after the seal. p2-routing-7's SHA256SUMS: exit 0 before and after.
+  build/ against the folder: the 92 files under its build/, checked with the folder's digests in the checkout's build/:
+  exit 0. So build/ held the candidate's bytes for the suite's parts the folder does not carry (section 2).
+
+2. The regression checks on the candidate's own binaries (03:10:59 to 03:37)
+-----------------------------------------------------------------------------
+  From inside the folder, its programs and scripts:
+    wildband_tests 1168, rings 568 (1 failed: RP-05), ROOM 86, KORUPT 87, KORUPT integration 35, LOOP 614,
+    LOOP integration 65 (15 failed: LI-01), routing 541 (1 failed: RT-01 row 10), DRIFT 16, patch edits 41,
+    the state check 144, PANIC 304 (PT-10 among them), lifecycle 41 and 52 (the AU as built), the tuner 28, the plug-in
+    check's full mode 86. The failing lines are A63's 17, by text; none re-baselined.
+    wildband_routing_tests      abaabc0269f3c705ed86482a938cb621184d0b8c43b143c12e172b12ce6cbc55
+    wildband_state_check        05461510375af6322fe81f04512569b3771b85032086be0be564ff11b00b408f
+    wildband_panic_check        446c79ae81d2922c6e8d63506a46be27fce9a0ce985bce1720855d891001744e
+  SHA256SUMS before and after them: exit 0 both times.
+  From build/ (the same bytes, section 1), the suite's eight tests the folder does not carry: the LOOP editor tests,
+  the KORUPT, LOOP and DRIFT references, build_identity, pinned_checkout, rings_manifest, korupt_no_rack: 8 of 8 passed.
+
+3. Not run on the candidate
+---------------------------
+  - The window checks (EditorCheck, DepthCheck, SettingsCheck, the hosted editor at 1290 x 1198). The screen was
+    unlocked (probed); full screen control was asked once and not answered, and not asked again. They wait for the
+    owner. A69.txt section 15 ran them on 9758648's build, the hosted check's rerun with e057872's correction; those
+    files have not changed since (git diff e057872 29a1a5c -- src/InstrumentUI.h src/Main.cpp src/Plugin.cpp
+    tools/EditorCheck.cpp tools/DepthCheck.cpp tools/SettingsCheck.cpp tools/PluginCheck.cpp: no file), but the engine
+    they host has. That is not a run on these bytes. Run afterwards, on these bytes: section 5.
+  - auval, the hosted PANIC check (PX-07, PI-06) and the installed-identity check: nothing is installed.
+  The folder's own copy of the guide (29a1a5c) does not say the window checks are pending: that line was added after
+  the seal (2b4beed), in the repository's copy only; it now says they ran (section 5).
+
+4. Storage
+----------
+  The seal: allocated +0.144 GB, apparent +0.115 GB (the folder, 110 MB). The checks after it: +0.000 GB each.
+  The project after everything: 3.27 GB allocated (3.20 GB apparent) of its 10 GB budget. build/ reused; nothing
+  rendered; no build tree added.
+
+5. The window checks on the candidate (the owner: "Yes, run them", 2026-12-11)
+------------------------------------------------------------------------------
+  From inside auditions/p2-modulation-1, its own programs, scripts, fixtures and bundles, each under the storage guard.
+  The screen unlocked (probed); full screen control held from 03:45 to 03:50 UTC, released after.
+  SHA256SUMS before (exit 0) and after (exit 0).
+    EditorCheck (tools/run_editor_check.sh build)                  33 checks, 0 failed   03:45:50-03:46:39
+    DepthCheck                                                     79 checks, 0 failed   03:46:39-03:48:53
+    SettingsCheck (tests/fixtures/pre-rings-state)                129 checks, 0 failed   03:48:53-03:49:21
+    The hosted editor (expect=1290x1198, the folder's VST3 and AU)  28 checks, 0 failed   03:49:21-03:50:13
+  The same counts as A69.txt section 15; no FAIL, INCONCLUSIVE or SKIP line. Storage: +0.000 GB each.
+  So every check the owner asked for has now run on the candidate's own binaries; what has not (auval, the hosted
+  PANIC check, the installed identity) needs the plug-ins installed (section 3).

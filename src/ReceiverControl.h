@@ -25,10 +25,13 @@ public:
     static constexpr double kReleaseGraceSeconds = 0.5;    // a release followed at once by a prepare keeps the connection
 
     // ---- authorisation: explicit user intent, runtime only
-    void setReceive (int receiver, bool on) noexcept { if (valid (receiver)) authorised[(size_t) receiver] = on; }
-    void toggleReceive (int receiver) noexcept { if (valid (receiver)) authorised[(size_t) receiver] = ! authorised[(size_t) receiver]; }
+    void setReceive (int receiver, bool on) noexcept { if (valid (receiver)) authorise (receiver, on); }
+    void toggleReceive (int receiver) noexcept { if (valid (receiver)) authorise (receiver, ! authorised[(size_t) receiver]); }
     void revokeAll() noexcept { authorised.fill (false); }                 // RECEIVE off everywhere: restore, destruction, PANIC
     bool receiving (int receiver) const noexcept { return valid (receiver) && authorised[(size_t) receiver]; }
+    /** How many times RECEIVE has been turned on: the user's button or MIDI toggle, nothing else (PR-5). The instrument
+        releases STRIKE's PANIC hold when it changes (PR-4) */
+    int grants() const noexcept { return granted; }
 
     // ---- host activity: resource management only
     struct HostSnapshot
@@ -58,8 +61,28 @@ public:
 
 private:
     static bool valid (int r) noexcept { return r >= 0 && r < kReceivers; }
+    void authorise (int r, bool on) noexcept { granted += on && ! authorised[(size_t) r]; authorised[(size_t) r] = on; }
     std::array<bool, kReceivers> authorised {};
+    int granted = 0;
     bool live = false;
+};
+
+/** C6.5 (D13, provisional): when a receiver may ask for a station that a trigger chose: 1 s after its last request, and at
+    most 20 requests in any 60 s. A request the user makes counts here and never waits. It only ever delays a request:
+    RECEIVE alone allows one. The receiver's own retries, and the second connection a playlist takes, are not counted.
+    Message thread only; `now` in seconds, any steady clock. */
+class RequestBudget
+{
+public:
+    static constexpr double kApart = 1.0, kWindow = 60.0;
+    static constexpr size_t kMost = 20;
+    RequestBudget() noexcept { asked.fill (-1.0e9); }
+    bool allows (double now) const noexcept { return now - asked[(oldest + kMost - 1) % kMost] >= kApart && now - asked[oldest] >= kWindow; }
+    void spend (double now) noexcept { asked[oldest] = now; oldest = (oldest + 1) % kMost; }
+
+private:
+    std::array<double, kMost> asked;      // the last requests' times, the oldest at `oldest`
+    size_t oldest = 0;
 };
 
 /** RECEIVE requests from MIDI: the audio thread publishes, the message thread takes. One atomic word, so the order of

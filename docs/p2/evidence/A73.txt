@@ -1,0 +1,229 @@
+A73: the owner's review of A72; the window regression; RT-41's rollback failures, 2026-12-11
+==========================================================================================
+Times UTC. Code under test: 8b948cb (A72's instrument, 93382f7's, unchanged; the checks of this record added).
+
+1. RT-41's rollback failures: expected results, written at 21:29, before any run
+--------------------------------------------------------------------------------
+The failures (A72-capacity.txt): RT-41's "exact zeros" lines for explicit patches (New, New with KORUPT, one off every
+grid; VST3 and AU) against p2-modulation-1, which played them (peaks 0.147 and 0.191). RT-41's rule (ROUTING.md
+section 16.5, obligation D) claims exact silence only for builds that cannot read an explicit patch, and only for the
+builds measured (A51-RT41-rollback-2.txt: 9 builds, all from before explicit patching). That p2-modulation-1 reads the
+explicit patch was inferred, not shown. Each run below prints, per case, whether the older build kept the explicit
+attribute on re-saving and whether it comes back exactly; that, not memory, says which builds read it.
+
+Expected, per older build (both formats, rollback=tests/fixtures/patches):
+  a. p2-routing-3 (sealed before explicit patching; the build run_window_checks.sh uses for RT-41's standalone part):
+     the explicit cases (Clear, New, New with KORUPT, one off every grid) exact zeros, passing; "WILDBAND" and DP-8
+     play, passing; the explicit attribute dropped on re-saving. RT-45f's 128-cable line fails: it reads the explicit
+     attribute back, which this build does not keep. That line is outside its scope here (RT-45f is about a build that
+     keeps the attribute and 64 cables); recorded, not judged. A73's sample comparison does not run (attribute dropped).
+  b. p2-modulation-1 (sealed at 29a1a5c, A70; reads the explicit patch if the record above is right): the explicit
+     cases' RT-41 lines fail as in A72 (it plays them); the attribute kept and back exactly; A73's comparison, two
+     fresh instances on the same state: 0 samples differ, on the hypothesis that A72 kept the unmodulated sound
+     (if any sample differs, that is investigated before anything is sealed); RT-45f passes as in A72.
+  c. p2-modulation-1's own wildband_plugin_check with its own bundles as both the newer and the older build: the
+     same explicit lines fail there too, with no A72 code involved. If they do, RT-41's assertion is out of scope for a
+     build that reads the explicit patch, which is a matter for the owner, not a change to make here (narrowing RT-41
+     is a criteria change).
+
+   Results (21:31 to 21:36; this build 8b948cb; rollback=tests/fixtures/patches; each run under the storage guard):
+  a. p2-routing-3: exit 2, 28 checks, 2 failed. As expected. The four explicit cases are exact zeros in both formats,
+     and "WILDBAND" and DP-8 play: these RT-41 lines pass. The older build dropped the explicit attribute on re-saving.
+     The two failures are RT-45f's (VST3, AU: "0 kept"). They are outside its scope here, as written above.
+  b. p2-modulation-1: exit 6, 36 checks, 6 failed. As expected. The failures are RT-41's "exact zeros" lines for New,
+     New with KORUPT and one off every grid, in VST3 and AU (peaks 0.146554, 0.146554, 0.190768). Clear passes.
+     For all four explicit cases in both formats, the older build keeps the attribute on re-saving, and the patch
+     comes back exactly. A73's comparison: 8 of 8 pass, with 0 of 288768 samples differing in each. The peaks are
+     equal: 0 for Clear, 0.146554 for New and for New with KORUPT, 0.190768 for the grid. RT-45f passes, 64 kept.
+  c. p2-modulation-1 against itself: exit 6, 24 checks, 6 failed. Its own sealed wildband_plugin_check (29a1a5c) was
+     given its own bundles as both the newer and the older build. The same six lines fail, with the same peaks.
+
+  Established (no longer inferred):
+    The six lines fail because RT-41's assertion expects exact silence from an older build that cannot read an
+    explicit patch, and p2-modulation-1 reads it. It keeps the explicit patch exactly, and plays it sample for sample
+    as this build does. The same failure occurs with A70's code alone (c), so no A72 code causes it. ROUTING.md
+    section 16.5 limits obligation D (silence) to builds that cannot read the patch; what p2-modulation-1 does is
+    obligation C (the patch restored), and it is met exactly.
+    The failing lines stay as they are, and RT-41's assertion is unchanged. Narrowing RT-41 to builds that cannot read
+    the explicit patch is a change of criteria: it is proposed to the owner here, not made. A73's comparison is an
+    added check, beside RT-41's own.
+  The sealed folders (read only):
+    p2-modulation-1's SHA256SUMS: exit 0 before and after the three runs.
+    p2-routing-3's SHA256SUMS: exit 1 before and after, the same both times. 138 files are OK. The 93 that fail are
+    all audio under renders/ (42, plus 21 in gain/ and 30 in loop/). They were deleted at the owner's word on
+    2026-12-08 (A57-preserved.txt section 7: "its only failures are the deleted audio"). Every bundle and program in
+    it passes.
+
+2. The window regression (the owner's section 4), 2026-12-11, 21:37 to 21:51
+----------------------------------------------------------------------------
+Binaries: everything built at 8b948cb under the storage guard (the whole build tree, then the depth, settings, editor
+and plug-in checks by name); the three bundles' BUILD.txt name 8b948cb, the tree clean. The instrument's source is
+A72's (93382f7); A73 changed only checks and records. Events in these checks are posted in-process (NSApp postEvent):
+they do not move the cursor, and any event from another process (the physical mouse or keyboard) marks a run
+INCONCLUSIVE. Full-screen control was not held: its approval was not answered (no one at the computer).
+
+  EditorCheck (tools/run_editor_check.sh build): exit 0, 33 of 33.
+  SettingsCheck (the pre-rings fixture): exit 0, 134 of 134.
+  DepthCheck, 21:43 to 21:47, check code c9937e7: exit 1, 107 checks, 1 failed. Sections 1 to 7, including 4b to 4e
+  (cables from either end, every WILDBAND cable from each end at three sizes, Shift, Escape, DEPTH, fan-in) pass.
+  Section 4f, new in A73, at the smallest (1130 x 1234) and the default (1290 x 1274) window:
+    pass  the lines' ends: a socket's reach 13.80 px at least (smallest), 14.95 (default); A69's smallest accepted 12.02
+    pass  the first and last input of each line pressed 1 px inside the reach toward each side, and released 1 px
+          inside toward the other line: that cable, 16 of 16 and 4 of 4, at both sizes; 1.5 px outside, into the
+          band between the lines: no cable, 4 of 4
+    pass  cables from either end between the lines (DRIFT A onto RADIO TUNE, line 1; ROOM RES, line 2, onto DRIFT A)
+    pass  DEPTH at 0, -100 and +100 % on the line-2 cable, by the strip; the engine handed it; the other cable kept
+    pass  overlapping plugs at DRIFT A: the selected cable's carried
+    pass  a plug moved from line 2 to line 1; the output end moved; refused drops (audio input; LOCAL onto a CV
+          input) with nothing lost; Escape; Shift fan-in into a line-2 input; a plug pulled out into the band
+    pass  the patch the engine plays is the field's
+    pass  smallest window: every line-2 control cable's badge, 363 of 363 output-and-input pairs, clear of sockets
+    FAIL  default window: 131 of 363 pairs whole; 131 badges have their centre on a line-1 socket. Pressed by AppKit,
+          the badge of LOOP ENV > MIXER PAN 3 (at 50 %, so drawn), while the cable into RADIO STATIC was selected:
+          the cable into RADIO STATIC stayed selected. The press went to the socket beneath (LOOP SCAN), not to
+          the badge's cable.
+  DepthCheck at bf0318a (the same, with the socket under the badge named after the cable exists): two runs, 21:47 and
+  21:50, both exit 99, INCONCLUSIVE: "AppKit's mouse events do not reach the field", then "events are not delivered
+  (button 0, knob 0)". Probably the display locked while unattended (inferred, not checked). Not evidence either way.
+  The hosted editor (wildband_plugin_check editor=1 expect=1290x1274, AU and VST3, with A73's wrapped-line strokes):
+  NOT RUN, for the same reason. RT-41's standalone part (p2-routing-3's standalone, quit from its menu, then
+  --a54-read): NOT RUN; it needs someone to quit the older standalone, or a menu grant only the owner can approve.
+
+  The finding: a product regression of A72's wrap, in an accepted interaction.
+    A badge is drawn at 0.55 of its cable's path (PatchBay::badge), 46 x 16, on the selected control cable and on
+    any cable away from +100 %. Before the wrap every input was on one line, so that point lay in the field's middle,
+    clear of sockets. With two input lines, a cable to the lower line crosses the upper one, and at the default size
+    its badge can sit on an upper-line socket. The hit test takes sockets before badges (A61), so:
+      - a press on the badge's centre goes to that socket, not to the cable: A61's "a badge belongs to its own
+        cable" is lost there (measured above);
+      - the badge is painted over the socket, which is hidden while the badge is drawn: permanently, for a cable
+        away from +100 % (the snapshot of the 8b948cb run shows the +50 % badge covering LOOP SCAN).
+    At the smallest window none of the 363 pairs is affected; at the default, 232 of 363 touch a socket somewhere,
+    131 at the centre. Plug-in editors are fixed at the default size, so the AU and VST3 have it.
+    Not changed here: no production UI is authorized, and the owner's condition for sealing is "if the window checks
+    pass and no new product regressions are identified". A fix needs the owner's word.
+
+3. The candidate: not sealed
+----------------------------
+auditions/p2-modulation-2 was not made. tools/make_candidate.sh now also carries MODULATION-AUDITION-2.md,
+CONTROL-COVERAGE-AUDIT.md, A72-step8.txt and A73.txt (8b948cb), ready for a seal. Nothing under auditions/ was
+written: p2-modulation-1 and p2-routing-3 were only read, their SHA256SUMS as in section 1.
+
+4. Corrections to sections 2 and 3, the same day (an independent review of f5ca86e; the text above stays)
+--------------------------------------------------------------------------------------------------------
+  Which run showed what:
+    - The conclusive DepthCheck run with the informative press is the 21:43 one: check code c9937e7, product 8b948cb.
+      It observed only this: with the cable into RADIO STATIC selected, a press at the centre of LOOP ENV > MIXER
+      PAN 3's badge left that cable selected. Its line printed "drawn over no socket", which was the check's own bug:
+      it looked the socket up before the cable existed. bf0318a fixed that.
+    - The earlier 21:37 run (8b948cb) pressed the badge of the cable already selected, which showed nothing about
+      the press. Its snapshot is the one that shows the +50 % badge over LOOP SCAN. It was viewed at the time and not
+      kept; later runs overwrote it in scratch.
+    - That the socket beneath is LOOP SCAN comes from bf0318a's geometry line, printed in a run that was INCONCLUSIVE
+      as a whole, and from that snapshot. bf0318a, the final check code, has no conclusive run.
+    - Labelled as inference: that the press went to that socket. It is the hit order (sockets first, A61) applied to
+      the observed result.
+  The finding's scope:
+    - INFERRED from the geometry, not measured: that badges were clear of sockets before the wrap, and that only
+      cables into the lower input line are affected. Cables into the upper line were not probed.
+  Section 4f's 363 pairs: 13 control outputs x 28 lower-line control inputs is 364. The one refused is S&H HOLD into
+  S&H SIGNAL, on one node (a self-connection). The guide does not use it. Item 2's DRIFT-into-DRIFT cables are among
+  the 363 that connect.
+  "Nothing under auditions/ was written" (section 3) rested on SHA256SUMS, which cannot see new files. Run (c)
+  executed inside p2-modulation-1. Checked since: find auditions -newer <this session's claim, 20:37 UTC> prints
+  nothing.
+
+5. The headless suite at 2ba01a3 (RoutingTests.cpp's messages changed in A73), 21:58 to 22:05
+--------------------------------------------------------------------------------------------
+  Rebuilt at 2ba01a3 under the storage guard (BUILD.txt: 2ba01a3); ctest -j 4: 16 of 19 passed. The three that fail
+  are the known ones: loop integration (LI-01), rings (RP-05), routing (RT-01 row 10). Their 17 failing lines are
+  identical by text to the reference run. None re-baselined. build/ now holds 2ba01a3's binaries, not 8b948cb's,
+  whose instrument source is the same.
+
+6. The complete window checks, with the owner present, 22:29 to 22:39 (owner: "Full control allowed")
+-----------------------------------------------------------------------------------------------------
+Binaries: everything rebuilt at 2ccf16a under the storage guard, the window checks by name (the three bundles'
+BUILD.txt: 2ccf16a; the instrument's source A72's). Full-screen control held throughout; WILDBAND granted to quit the
+older standalone from its menu. tools/run_window_checks.sh build, then the hosted editor:
+  EditorCheck: 33 of 33.
+  DepthCheck (check code bf0318a, conclusive): 107 checks, 1 failed, the same line as section 2:
+    FAIL  default window: 131 of 363 pairs whole, 131 with the centre on a line-1 socket; LOOP ENV > MIXER PAN 3's
+          badge, drawn over LOOP SCAN, pressed at its centre while the cable into RADIO STATIC is selected: the cable
+          into RADIO STATIC stays selected.
+    Every other line of 4b to 4f passes at both sizes, as in section 2.
+  SettingsCheck: 134 of 134.
+  RT-41's standalone part: p2-routing-3's sealed standalone opened this build's test profile (a54-older) and was quit
+  from its menu (WILDBAND > Quit WILDBAND, the only WILDBAND running); 3 of 3: the profile written, re-saved by the
+  older build, and reopened here with explicitPatch kept and the explicit patch restored exactly.
+  The script: exit 1, from DepthCheck's line alone.
+  The hosted editor (wildband_plugin_check editor=1 expect=1290x1274, VST3 and AU): exit 0, 34 of 34, including A73's
+  wrapped lines in both formats: cables made from each end between the lines, a plug carried from line 2 to line 1,
+  the ends of line 1 and line 2 pressed and released 1 px inside their reach, and the state saved and restored with
+  every cable between the lines as made; Escape (also with the host's view taking the keyboard), Shift before the
+  press and Shift during the movement.
+  auditions/: find -newer this session's first claim prints nothing; p2-routing-3's SHA256SUMS: 138 OK, as before.
+
+The owner's patching contract on the wrapped field, as checked:
+  cable creation from either end ................ pass (DepthCheck 4b, 4c, 4f; EditorCheck; hosted VST3 and AU)
+  fan-out and fan-in ............................ pass (4e, 4f; hosted Shift)
+  moving and disconnecting either plug .......... pass (4b, 4f; hosted)
+  overlapping cable selection ................... pass (4b, 4f)
+  Shift-patching, including Shift during movement  pass (4d, 4f; hosted)
+  Escape cancellation ........................... pass (4d, 4f; hosted)
+  positive, negative and zero CV depth .......... pass (3, 4d, 4f)
+  invalid connections refused without loss ..... pass (4f)
+  save and restore .............................. pass (SettingsCheck; EditorCheck's second instance; hosted, across
+                                                  the lines, VST3 and AU)
+  connections between wrapped rows .............. pass (4f; hosted)
+  hit-testing near row boundaries, minimum size . lines' ends pass at both sizes; the badges FAIL at the default size
+                                                  (the plug-ins' only size); pass at the smallest
+  standalone, AU and VST3 editors ............... pass, but for the badge line
+The candidate stays unsealed: the badge regression waits for the owner's decision (section 2; DISPOSITIONS, A73).
+
+7. The owner: "Fix it, then seal" (2026-12-11). The lower line's amount boxes fixed; the upper line's measured
+---------------------------------------------------------------------------------------------------------------
+The test first: DepthCheck 4f's badge line, red at 2ccf16a (section 6). The fix, src/InstrumentUI.h, PatchBay::badge:
+for a cable into a lower input line, the box goes to the place nearest 0.55 of the cable, toward the output first, in
+steps of 0.025 from 0.1 to 0.9, where it meets no socket's reach (the reach the hit test uses); if there is none, 0.55.
+A cable into the first input line keeps A72's 0.55. Every DepthCheck run below: full-screen control held, AppKit
+events, uncommitted builds on 2ccf16a, under the storage guard.
+  22:52  rule toward the output only (0.55 to 0.2), every cable: 106 of 107. FAIL default: 342 of 363 line-2 pairs
+         whole, 0 with the centre on a socket. The 21 have no clear place between 0.2 and 0.55 (long cables, whose sag
+         runs along line 1).
+  22:56  rule both ways (0.1 to 0.9), every cable: 107 of 107. 363 of 363 at both sizes. The press ran on no badge:
+         4f pressed only a failing pair.
+  23:00  4f now presses a moved badge when none fails (it did press one in every earlier run): 107 of 107; RADIO LEVEL >
+         ROOM RESONANCE's badge, moved, pressed at its centre with the cable into RADIO STATIC selected: its cable
+         selected, at both sizes.
+  23:04  a note for line-1 cables too (three points of the box, not five): 133 of 313 moved at the smallest size,
+         180 still with a point on a socket or not its badge; at the default size 123 moved, 9 still.
+  23:13  the rule restricted to cables into a lower input line, as offered to the owner ("nothing else changed"),
+         and the sockets read once per call (each socket() scans the row): 107 of 107. Notes, by five points of the
+         box (its centre and four points 3 px inside its corners) on a socket, and by the box meeting a socket's reach:
+                                          A72's badge (0.55)           now
+                                          a point    meets reach       a point   meets reach   moved
+           1130 x 1234, line 1, 313 pairs     299        313              299        313           0
+           1130 x 1234, line 2, 363 pairs       0         48                0          0          48
+           1290 x 1274, line 1, 313 pairs      76        132               76        132           0
+           1290 x 1274, line 2, 363 pairs     232        278                0          0         278
+         (232 at the default size, line 2, is the 363 less the 131 "whole" of sections 2 and 6.)
+Corrections to sections 4 and 6:
+  - Section 4 labelled "only cables into the lower input line are affected" as inferred. The upper line is now
+    probed, and the inference was wrong: at A72's placement, 299 of 313 line-1 control cables at the smallest size, and
+    76 of 313 at the default size, have a point of their box on a socket.
+  - Section 6's "the badges ... pass at the smallest" holds for line-2 cables only.
+  - The report to the owner ("at the smallest window none do") was about line-2 cables only, and so was wrong as a
+    statement about the field.
+Not caused by this fix: measured (line 1 is unchanged, 0 moved). Older than A72's wrap: not measured.
+The limit of the rule: at the smallest size, 180 line-1 cables have no clear place anywhere on their own cable (the
+band between the output line and line 1 is narrower than a box clear of both). Clearing them needs the box drawn off
+its cable: a design change.
+The candidate stays unsealed: the owner's contract names hit-testing at the minimum supported editor size, and the
+"Fix it, then seal" answer rested on a statement now shown wrong.
+
+8. The owner's decision on the upper line (2026-12-11)
+-----------------------------------------------------
+"Don't sweat it too much for now because we're gonna change that ui anyway. As long as it's functional, you can just
+document it as UX limitation for now." The upper input line's amount boxes stay as A72 draws them, a UX limitation in
+the guide's "Known limitations"; patching stays functional (DepthCheck 4b to 4f, section 7). The seal follows; its
+record, docs/p2/evidence/A73-seal.txt, is written after it, in the repository only.

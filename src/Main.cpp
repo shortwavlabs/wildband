@@ -37,7 +37,8 @@ juce::String statusLogPath; // --log=FILE (test aid): one status line every 5 s
  #define WILDBAND_PROFILE "integration"
 #endif
 juce::String settingsProfile = WILDBAND_PROFILE;
-constexpr int kDefaultHeight = 1098, kMinHeight = 1058;     // of the window's content (LOOP's editor: LE-D1; the mixer, 84 more)
+constexpr int kDefaultWidth = 1290, kMinWidth = 1130;      // A68: with DRIFT's ten inputs, a socket's reach as accepted with 35 (13.7 px default, 11.9 at the smallest); A69, LOOP's PLAY, 46 inputs: 13.76 and 12.02
+constexpr int kDefaultHeight = 1198 + ui::PatchBay::extraHeight(), kMinHeight = 1158 + ui::PatchBay::extraHeight(), kMaxHeight = 1272 + ui::PatchBay::extraHeight();     // A72: and the field's wrapped lines. Of the window's content (LOOP's editor: LE-D1; the mixer, 84 more; UI-12's row, 28; DRIFT's row, 72: A69)
 bool navTest = false;       // --nav-test (test aid): NEXT at 12 s, five quick NEXTs at 22 s, PREVIOUS at 32 s
 bool switchTest = false;    // --switch-test (test aid): move the output to the built-in speakers and back while playing
 
@@ -102,11 +103,19 @@ public:
             modes[(size_t) m].setColour (juce::TextButton::buttonOnColourId, kOrange);
             modes[(size_t) m].setColour (juce::TextButton::textColourOnId, kBack);
             modes[(size_t) m].onClick = [this, m] { if (modes[(size_t) m].getToggleState()) instrument.mode = m; };
+            modes[(size_t) m].setComponentID (kVoiceModeIDs[m]);
+            modes[(size_t) m].setTooltip (kVoiceModeTips[m]);
             addAndMakeVisible (modes[(size_t) m]);
         }
         modes[0].setToggleState (true, juce::dontSendNotification);
-        modes[1].setTooltip ("The source alone, for comparison");
-        modes[2].setTooltip ("An ordinary resonant filter and feedback delay on the same knobs, for comparison");
+        voiceMode.setComponentID ("voiceMode");
+        voiceMode.setText ("VOICE MODE", juce::dontSendNotification);
+        voiceMode.setFont (juce::FontOptions (11.0f, juce::Font::bold));
+        voiceMode.setJustificationType (juce::Justification::centredRight);
+        addAndMakeVisible (voiceMode);
+        voice.edit = [this] (std::function<void (PatchState&)> change) { edit (std::move (change)); };      // UI-12 (A56)
+        for (int i = 0; i < 3; ++i) voice.values[(size_t) i].onDragStart = [this, i] { if (learn.getToggleState()) instrument.learnTarget = Instrument::kPatchTarget + i; };      // A72
+        addAndMakeVisible (voice);
 
         roomButton.setButtonText ("MIC (microphone)");
         // ROOM (docs/p1/ROOM.md, RM-17): the filter, delay and reverb after the voice; not the microphone above
@@ -119,9 +128,14 @@ public:
             k.onValueChange = [this, i] { instrument.space[(size_t) i] = (float) room.knobs[(size_t) i].getValue(); settingsDirty = true; };
             k.onDragStart = [this, i] { if (learn.getToggleState()) instrument.learnTarget = Instrument::kSpaceTarget + i; };
         }
-        room.on.setToggleState (instrument.spaceOn.load() == 1, juce::dontSendNotification);
-        room.on.onClick = [this] { instrument.spaceOn = room.on.getToggleState() ? 1 : 0; settingsDirty = true; room.repaint(); };
-        room.clear.onClick = [this] { instrument.spaceClear.fetch_add (1); };
+        room.on.onClick = [this] { const int on = room.on.getToggleState() ? 1 : 0; edit ([on] (PatchState& s) { s.spaceOn = { on, on, on }; }); room.repaint(); };   // the patch's (step 2c, A53)
+        room.clear.onClick = [this]
+        {
+            if (learn.getToggleState()) { instrument.learnTarget = Instrument::kSpaceClearTarget; return flash ("Now press the button, pad or key on your controller for this."); }
+            instrument.spaceClear.fetch_add (1);
+        };
+        for (size_t k = 0; k < 3; ++k)      // FILTER, DELAY, REVERB, each on its own (UI-12 e)
+            room.parts[k].onClick = [this, k] { const int on = room.parts[k].getToggleState() ? 1 : 0; edit ([k, on] (PatchState& s) { s.spaceOn[k] = on; }); };
         // KORUPT (docs/p1/KORUPT.md, KR-12): the same panel as the plug-ins', bound to the instrument. ORIGINAL is never saved
         for (int i = 0; i < kNumKoruptParams; ++i)
         {
@@ -133,7 +147,6 @@ public:
             k.onDragStart = [this, i] { if (learn.getToggleState()) instrument.learnTarget = Instrument::kKoruptTarget + i; };
         }
         korupt.on.onClick = [this] { instrument.koruptOn = korupt.on.getToggleState() ? 1 : 0; settingsDirty = true; korupt.repaint(); };
-        korupt.inVoice.onClick = [this] { instrument.koruptVoice = korupt.inVoice.getToggleState() ? 1 : 0; settingsDirty = true; };
         korupt.original.onClick = [this] { instrument.koruptOriginal = korupt.original.getToggleState(); };
         for (int i = 0; i < kNumKoruptChoices; ++i)
             korupt.choices[(size_t) i].onChange = [this, i] { instrument.koruptChoices[(size_t) i] = korupt.choices[(size_t) i].getSelectedId() - 1; settingsDirty = true; };
@@ -149,13 +162,17 @@ public:
             k.onValueChange = [this, i] { instrument.loopKnobs[(size_t) i] = (float) loop.knobs[(size_t) i].getValue(); settingsDirty = true; };
             k.onDragStart = [this, i] { if (learn.getToggleState()) instrument.learnTarget = Instrument::kLoopTarget + i; };
         }
+        loop.onOverdub = [this] (bool on)
+        {
+            if (learn.getToggleState()) { instrument.learnTarget = Instrument::kOverdubTarget; loop.show (instrument); return flash ("Now press the button or move a control on your controller for this."); }
+            instrument.loopOverdub = on ? 1 : 0;
+            settingsDirty = true;
+        };
         loop.onAction = [this] (int a)
         {
             if (learn.getToggleState()) { instrument.learnTarget = Instrument::kLoopActionTarget + a; return flash ("Now press the button or pad on your controller for this."); }
             instrument.loopActions[(size_t) a].fetch_add (1);
         };
-        loop.inVoice.onClick = [this] { instrument.loopVoice = loop.inVoice.getToggleState() ? 1 : 0; settingsDirty = true; };
-        loop.showVoice (instrument.loopVoice.load() != 0);
         // the mixer (docs/p2/ROUTING.md, section 5): the same panel as the plug-ins', bound to the instrument; MUTE in MIDI
         // LEARN is armed instead (and left as it was)
         for (int i = 0; i < 2 * kNumChannels; ++i)
@@ -180,13 +197,23 @@ public:
             settingsDirty = true;
         };
         for (int ch = 0; ch < kNumChannels; ++ch) mixer.showMute (ch, instrument.mixer[(size_t) (kMixMute1 + ch)].load() >= 0.5f);      // as loaded
+        // DRIFT's eight (A69): the plug-ins' panel, bound to the instrument
+        for (int i = 0; i < kNumDriftParams; ++i)
+        {
+            auto& k = drift.knobs[(size_t) i];
+            k.setValue (instrument.driftKnobs[(size_t) i].load(), juce::dontSendNotification);
+            k.onValueChange = [this, i] { instrument.driftKnobs[(size_t) i] = (float) drift.knobs[(size_t) i].getValue(); settingsDirty = true; };
+            k.onDragStart = [this, i] { if (learn.getToggleState()) instrument.learnTarget = Instrument::kDriftTarget + i; };
+        }
         roomButton.onClick = [this] { setRoom (roomButton.getToggleState()); };
         learn.setButtonText ("MIDI LEARN");
         learn.onClick = [this] { if (! learn.getToggleState()) instrument.learnTarget = -1; };
         audioButton.setButtonText ("AUDIO...");
         audioButton.onClick = [this] { showAudioSettings(); };
         for (int i = 0; i < kNumModels; ++i) models.addItem (juce::String (modelNames[i]).toUpperCase(), i + 1);      // (names provisional)
-        models.setTooltip ("The resonator's model: PITCH = note, SHAPE = structure, TONE = brightness, FEEDBACK = decay, DRIFT = position");
+        models.setTooltip (kModelTip);
+        modelLearn.action = [this] { if (learn.getToggleState()) { instrument.learnTarget = Instrument::kModelTarget; flash ("Now move a control on your controller for MODEL."); } };      // A72
+        models.addMouseListener (&modelLearn, true);
         models.setSelectedId (instrument.model.load() + 1, juce::dontSendNotification);
         models.onChange = [this] { instrument.model = models.getSelectedId() - 1; settingsDirty = true; };
         addAndMakeVisible (models);
@@ -198,7 +225,6 @@ public:
             box.setTooltip (tip);
             addAndMakeVisible (box);
         };
-        offer (places, "DISSOLVE", dissolveNames, kNumDissolves, instrument.dissolve, "Where DISSOLVE is (PITCH = time, SHAPE = echo to cloud, DRIFT = spray, FEEDBACK = regeneration, TONE = damping)");
         offer (feedbackModes, "FEEDBACK", feedbackModeNames, kNumModes, instrument.decay, "In the sympathetic strings: they ring about 10 s wherever FEEDBACK is, as upstream; or FEEDBACK damps them. The damping is on their output: the strings' own decay is as it was");
         offer (driftModes, "DRIFT", driftModeNames, kNumModes, instrument.drift, "In the resonator: a position that stays; or a movement around a fixed position, DRIFT being how wide and how fast");
         panicButton.setButtonText ("PANIC");
@@ -228,7 +254,7 @@ public:
         setUrl.onClick = [this] { applyUrl(); };
         urlEditor.onReturnKey = [this] { applyUrl(); };
         urlEditor.setTextToShowWhenEmpty ("stream address (http/https, MP3 or AAC)", kText.withAlpha (0.4f));
-        for (auto* c : std::initializer_list<juce::Component*> { &roomButton, &learn, &audioButton, &panicButton, &localButton, &receiveButton, &receiveLearn, &receiveMapping, &setUrl, &urlEditor, &dialView, &status, &hint, &patch, &title, &loop, &korupt, &room, &mixer })
+        for (auto* c : std::initializer_list<juce::Component*> { &roomButton, &learn, &audioButton, &panicButton, &localButton, &receiveButton, &receiveLearn, &receiveMapping, &setUrl, &urlEditor, &dialView, &status, &hint, &patch, &title, &loop, &korupt, &room, &mixer, &drift })
             addAndMakeVisible (c);
         title.setText ("WILDBAND  P0", juce::dontSendNotification);
         title.setTooltip ("Build " WILDBAND_BUILD_COMMIT "\nSettings profile: " + settingsProfile + "  (WILDBAND-" + settingsProfile + ".settings)");
@@ -253,7 +279,7 @@ public:
                 default:                 return 0.0f;
             }
         };
-        patch.onChange = [this] { instrument.plans.publish (RoutingPlan::fromGraph (patch.graph)); settingsDirty = true; };
+        patch.onChange = [this] { edit ([g = patch.graph] (PatchState& s) { s.graph = g; }); };      // the field's cables, the rest as played (step 2c, A53)
         patch.onSelect = [this] { showDepthFor (patch.selected); };
 
         depth.setSliderStyle (juce::Slider::LinearHorizontal);
@@ -266,8 +292,8 @@ public:
         depth.setTooltip ("How strongly, and which way, the selected cable acts. Double-click for 0; +100 is the original behaviour.");
         depth.onValueChange = [this]
         {
-            const int to = patch.selected, from = patch.graph.cableInto (to);
-            if (from < 0) return;
+            const int to = patch.selected, from = patch.selectedFrom;      // the selected cable: an input may take several (D2, A66)
+            if (from < 0 || ! patch.graph.contains (from, to)) return;
             patch.graph.setDepth (from, to, (float) depth.getValue() / 100.0f);      // validated and clamped by Graph
             patch.onChange();
             patch.repaint();
@@ -278,12 +304,38 @@ public:
         depthRoute.setJustificationType (juce::Justification::centredRight);
         patch.onMessage = [this] (const juce::String& m) { flash (m); };
         patch.instrument = &instrument;
-        patch.onChange();
+        instrument.cables.publish (held);      // as loaded
+        patch.graph = playedOf (heldNow()).graph;
+        // the patch field's three commands and DISSOLVE's two switches, as in the plug-ins (step 2c, A53)
+        for (auto [button, id, text, tip] : { std::tuple<juce::TextButton*, const char*, const char*, const char*> {
+                  &clearButton, "clear", "CLEAR", "Clear all cables: an empty patch, silent after the routing's 5 ms fade" },
+                { &newButton, "new", "NEW", "A new patch: LOCAL through the resonator to the master. It needs neither RECEIVE nor MIC" },
+                { &wildbandButton, "wildband", "WILDBAND", "The factory patch: the instrument as it was before cables, now as cables" },
+                { &dissolveA, "dissolveA", "DISSOLVE A", "DISSOLVE A on, or bypassed, wherever it is cabled. A setting of the patch" },
+                { &dissolveB, "dissolveB", "DISSOLVE B", "DISSOLVE B on, or bypassed, wherever it is cabled. A setting of the patch" } })
+        {
+            button->setComponentID (id);
+            button->setButtonText (text);
+            button->setTooltip (tip);
+            addAndMakeVisible (button);
+        }
+        clearButton.onClick = [this] { load (Factory::Clear); };
+        newButton.onClick = [this] { load (Factory::New); };
+        wildbandButton.onClick = [this] { load (Factory::Wildband); };
+        for (auto* b : { &dissolveA, &dissolveB })
+        {
+            b->setClickingTogglesState (true);
+            b->setColour (juce::TextButton::buttonOnColourId, kOrange);
+            b->setColour (juce::TextButton::textColourOnId, kBack);
+        }
+        dissolveA.onClick = [this] { const int on = dissolveA.getToggleState() ? 1 : 0; edit ([on] (PatchState& s) { s.dissolveA = on; }); };
+        dissolveB.onClick = [this] { const int on = dissolveB.getToggleState() ? 1 : 0; edit ([on] (PatchState& s) { s.dissolveB = on; }); };
+        showSwitches();
 
         openMidiInputs();
         midiList = juce::MidiDeviceListConnection::make ([this] { openMidiInputs(); });
 
-        setSize (980, kDefaultHeight);
+        setSize (kDefaultWidth, kDefaultHeight);
         startTimerHz (30);
     }
 
@@ -329,8 +381,10 @@ public:
 
         area.removeFromTop (4);
         auto choices = area.removeFromTop (24);
-        places.setBounds (choices.removeFromLeft (300));
-        choices.removeFromLeft (6);
+        dissolveA.setBounds (choices.removeFromLeft (110));
+        choices.removeFromLeft (4);
+        dissolveB.setBounds (choices.removeFromLeft (110));
+        choices.removeFromLeft (12);
         feedbackModes.setBounds (choices.removeFromLeft (250));
         choices.removeFromLeft (6);
         driftModes.setBounds (choices.removeFromLeft (170));
@@ -366,10 +420,14 @@ public:
 
         area.removeFromTop (8);
         auto buttons = area.removeFromTop (28);
+        voiceMode.setBounds (buttons.removeFromLeft (90));
+        buttons.removeFromLeft (6);
         for (auto& m : modes) { m.setBounds (buttons.removeFromLeft (110)); buttons.removeFromLeft (4); }
         buttons.removeFromLeft (20);
         roomButton.setBounds (buttons.removeFromLeft (165));
         learn.setBounds (buttons.removeFromLeft (115));
+        area.removeFromTop (4);
+        voice.setBounds (area.removeFromTop (24));      // UI-12's row (A56)
 
         area.removeFromTop (8);
         loop.setBounds (area.removeFromTop (LoopPanel::kHeight));      // LOOP before KORUPT, as in the signal (LD3)
@@ -379,9 +437,13 @@ public:
         room.setBounds (area.removeFromTop (110));
         area.removeFromTop (8);
         mixer.setBounds (area.removeFromTop (MixerPanel::kHeight));
+        area.removeFromTop (8);
+        drift.setBounds (area.removeFromTop (DriftPanel::kHeight));      // A69: DRIFT's eight, a row of their own
 
         area.removeFromTop (6);
         auto line = area.removeFromTop (26);            // the hint, or the DEPTH strip in its place while a cable is selected: a row of its own, beside the cables
+        for (auto* b : { &wildbandButton, &newButton, &clearButton }) { b->setBounds (line.removeFromRight (90).reduced (2, 1)); }
+        line.removeFromRight (6);
         hint.setBounds (line);
         depthRoute.setBounds (line.removeFromLeft (250));
         depth.setBounds (line.reduced (4, 0));
@@ -461,6 +523,7 @@ private:
             korupt.label (i, cc, instrument.learnTarget.load() == Instrument::kKoruptTarget + i);
         }
         korupt.show (instrument);      // settings, and PANIC (ORIGINAL), change it
+        showSwitches();
         for (int i = 0; i < kNumLoopParams; ++i)      // LOOP's five: MIDI moves them too
         {
             auto& k = loop.knobs[(size_t) i];
@@ -478,7 +541,6 @@ private:
             loop.labelAction (a, cc, note, instrument.learnTarget.load() == target);
         }
         loop.show (instrument);
-        loop.showVoice (instrument.loopVoice.load() != 0);
         for (int i = 0; i < kNumMixerParams; ++i)      // the mixer's twelve: MIDI moves them too
         {
             const int target = Instrument::kMixerTarget + i;
@@ -500,6 +562,30 @@ private:
             }
         }
         mixer.show (instrument);
+        for (int i = 0; i < kNumDriftParams; ++i)      // DRIFT's eight: MIDI moves them too
+        {
+            const int target = Instrument::kDriftTarget + i;
+            const float v = instrument.driftKnobs[(size_t) i].load();
+            int cc = -1;
+            for (int n = 0; n < 128; ++n) if (instrument.ccMap[(size_t) n].load() == target) cc = n;
+            auto& k = drift.knobs[(size_t) i];
+            if (! k.isMouseButtonDown() && std::abs ((float) k.getValue() - v) > 1.0e-4f) { k.setValue (v, juce::dontSendNotification); settingsDirty = true; }
+            drift.label (i, cc, instrument.learnTarget.load() == target);
+        }
+        {   // A72's six: MODEL and OVERDUB a controller moved, shown and saved; the patch's three written into the patch; the labels
+            auto mapped = [this] (int target, bool notes) { int n = -1; for (int k = 0; k < 128; ++k) if ((notes ? instrument.noteMap : instrument.ccMap)[(size_t) k].load() == target) n = k; return n; };
+            auto waiting = [this] (int target) { return instrument.learnTarget.load() == target; };
+            if (const int m = instrument.model.load(); models.getSelectedId() != m + 1) { models.setSelectedId (m + 1, juce::dontSendNotification); settingsDirty = true; }
+            if (const int o = instrument.loopOverdub.load(); o != overdubSeen) { overdubSeen = o; settingsDirty = true; }
+            for (size_t i = 0; i < 3; ++i)
+                if (const float v = instrument.patchMoves[i].exchange (-1.0f); v >= 0.0f)
+                    edit ([i, v] (PatchState& st) { (i == 0 ? st.wetA : i == 1 ? st.wetB : st.voiceLevel) = v; });
+            room.labelClear (mapped (Instrument::kSpaceClearTarget, false), mapped (Instrument::kSpaceClearTarget, true), waiting (Instrument::kSpaceClearTarget));
+            loop.labelOverdub (mapped (Instrument::kOverdubTarget, false), waiting (Instrument::kOverdubTarget));
+            for (int i = 0; i < 3; ++i) voice.label (i, mapped (Instrument::kPatchTarget + i, false), waiting (Instrument::kPatchTarget + i));
+            const auto m = learnt (mapped (Instrument::kModelTarget, false), -1, waiting (Instrument::kModelTarget));
+            models.setTooltip (juce::String (kModelTip) + " MIDI:" + (m.isEmpty() ? juce::String (" none (MIDI LEARN, then press here)") : m));
+        }
 
         // TUNE: the knob lands in a station's arc; once it has rested there for a moment, that station is fetched.
         const auto d = dial (instrument.params[kTune].load(), kNumStations);
@@ -510,6 +596,7 @@ private:
         // PREVIOUS / NEXT / presets from MIDI (the buttons and the dial strip call selectStation directly)
         if (const int steps = instrument.navSteps.exchange (0); steps != 0) selectStation (((tuned + steps) % kNumStations + kNumStations) % kNumStations);
         if (const int slot = instrument.presetRequest.exchange (-1); slot >= 0) selectStation (slot);
+        if (const int steps = instrument.takeRadioSteps(); steps != 0) selectStation (((tuned + steps) % kNumStations + kNumStations) % kNumStations, true);      // and from NEXT's and PREV's cables (A74)
         receiver.step (instrument.sampleRate.load() > 0.0);      // RECEIVE: MIDI presses and PANIC, then connect or not (never without RECEIVE)
         const bool receiving = receiver.receiving();
         receiveButton.setToggleState (receiving, juce::dontSendNotification);       // MIDI and PANIC change it too
@@ -546,7 +633,8 @@ private:
         {
             juce::String h;
             if (learn.getToggleState()) h = "Touch a knob on screen, then move a control on your controller.";
-            else if (patch.graph.cableInto (kResAudioIn) < 0) h = "Nothing is patched into RESONATOR IN: drag a cable from an AUDIO output.";
+            else if (patch.graph.cableInto (kMasterAudioIn) < 0) h = "Nothing reaches MASTER IN: silence. Press NEW or WILDBAND, or drag a cable into MASTER IN.";      // first: no other cable sounds without it (A53)
+            else if (patch.graph.cableInto (kResAudioIn) < 0) h = "Nothing is patched into VOICE IN (MIX's dry side): drag a cable from an AUDIO output.";      // VOICE's socket, by its name on the field (A59)
             else if (patch.graph.cableInto (kResAudioIn) == kRadioAudioOut && ! receiving) h = "RECEIVE is off: press RECEIVE to hear the station. LOCAL and everything else play without it.";
             else if (patch.graph.cableInto (kResAudioIn) == kLocalAudioOut) h = instrument.localHeld() ? "PANIC holds LOCAL: press LOCAL to restart it." : "LOCAL is playing. It is not live radio.";
             else if (roomMessage.isNotEmpty()) h = roomMessage;
@@ -585,14 +673,14 @@ private:
     /** Shows the DEPTH strip for the cable into `input` (a control input), or hides it. */
     void showDepthFor (int input)
     {
-        const int from = input >= 0 ? patch.graph.cableInto (input) : -1;
-        const bool control = from >= 0 && ports[input].type == PortType::CV;
+        const int from = input < 0 ? -1 : input == patch.selected && patch.graph.contains (patch.selectedFrom, input) ? patch.selectedFrom : patch.graph.cableInto (input);
+        const bool control = from >= 0 && cableOf (ports[input].type) == PortType::CV;
         depth.setVisible (control);
         depthRoute.setVisible (control);
         hint.setVisible (! control);
         if (control)
         {
-            depth.setValue (std::round (patch.graph.depthInto (input) * 100.0f), juce::dontSendNotification);
+            depth.setValue (std::round (patch.graph.depthOf (from, input) * 100.0f), juce::dontSendNotification);
             depthRoute.setText (juce::String ("DEPTH  ") + moduleNames[ports[from].module] + " " + ports[from].label + " > " + ports[input].label, juce::dontSendNotification);
             depthRoute.setColour (juce::Label::textColourId, moduleColour (ports[from].module));
         }
@@ -601,11 +689,11 @@ private:
 
     /** NEXT / PREVIOUS / a preset: jump straight to a station. The knob follows; the request goes out at once (the
         receiver itself coalesces a quick run of them into the last one). In MIDI LEARN the control is armed instead. */
-    void selectStation (int slot)
+    void selectStation (int slot, bool triggered = false)
     {
         instrument.params[kTune] = dialCentre (slot, kNumStations);
         wanted = tuned = slot;
-        receiver.select (stations[(size_t) slot].url);
+        receiver.select (stations[(size_t) slot].url, triggered);
         urlEditor.setText (stations[(size_t) slot].url, false);
         settingsDirty = true;
     }
@@ -624,6 +712,50 @@ private:
         setRoom (false);
     }
     void flash (const juce::String& m) { hint.setText (m, juce::dontSendNotification); flashUntil = juce::Time::getMillisecondCounter() + 3000; }
+
+    /** The patch held, an older form's four settings from the instrument's atomics */
+    HeldPatch heldNow() const
+    {
+        HeldPatch now = held;
+        if (! now.isExplicit) now.legacy = { now.legacy.cables, now.legacy.normalsOff, instrument.dissolve.load(), instrument.spaceOn.load() == 1 ? 1 : 0,
+                                             instrument.koruptVoice.load() == 0 ? 0 : 1, instrument.loopVoice.load() == 0 ? 0 : 1 };
+        return now;
+    }
+    /** An edit by the field or a switch (step 2c, A53): to the patch played, which is then held explicit. The field already shows it */
+    template <typename Change> void edit (Change&& change)
+    {
+        held = editPatch (heldNow(), std::forward<Change> (change));
+        instrument.cables.publish (held);
+        settingsDirty = true;
+        showSwitches();
+    }
+    /** Clear, New or "WILDBAND" (EXPLICIT-PATCHING.md, section 4): "WILDBAND" in its older form, its four settings the atomics' */
+    void load (Factory f)
+    {
+        held = factoryPatch (f);
+        if (! held.isExplicit)
+        {
+            instrument.dissolve = held.legacy.dissolve;
+            instrument.spaceOn = held.legacy.space == 1 ? 1 : 0;
+            instrument.koruptVoice = held.legacy.koruptVoice == 0 ? 0 : 1;
+            instrument.loopVoice = held.legacy.loopVoice == 0 ? 0 : 1;
+        }
+        instrument.cables.publish (held);
+        settingsDirty = true;
+        patch.graph = playedOf (heldNow()).graph;
+        patch.select (-1, -1);
+        showDepthFor (-1);
+        showSwitches();
+    }
+    /** ROOM's and DISSOLVE's switches show the patch played */
+    void showSwitches()
+    {
+        const PatchState played = playedOf (heldNow());
+        room.show (played.spaceOn);
+        voice.show (played);
+        dissolveA.setToggleState (played.dissolveA == 1, juce::dontSendNotification);
+        dissolveB.setToggleState (played.dissolveB == 1, juce::dontSendNotification);
+    }
 
     void applyUrl()
     {
@@ -844,6 +976,8 @@ private:
         instrument.koruptOriginal = false;
         // LOOP (LI-06, LI-08): its five as `param` and `cc` + their IDs; its actions' controllers and notes as `cc` and `note` + their
         // IDs, read strictly. Absent (older settings): its defaults, nothing mapped. What it captured is never saved: it starts EMPTY
+        instrument.loopOverdub = p.getValue ("loopOverdub") == "1" ? 1 : 0;      // LD12: off unless "1"
+        overdubSeen = instrument.loopOverdub.load();
         for (int i = 0; i < kNumLoopParams; ++i)
         {
             instrument.loopKnobs[(size_t) i] = clamp01 ((float) p.getDoubleValue (juce::String ("param") + loopParamIds[i], loopParamDefaults[i]));
@@ -864,6 +998,26 @@ private:
             instrument.mixer[(size_t) i] = i >= kMixMute1 ? (v >= 0.5f ? 1.0f : 0.0f) : v;
             if (const int cc = savedMidiNumber (p.getValue (juce::String ("cc") + mixerParamIds[i]), 127, true); cc >= 0) instrument.ccMap[(size_t) cc] = (int8_t) (Instrument::kMixerTarget + i);
         }
+        // DRIFT's eight (A69), as the mixer's: `param` and `cc` + their IDs, absent (older settings) or not finite at their defaults,
+        // inside their ranges
+        for (int i = 0; i < kNumDriftParams; ++i)
+        {
+            const double d = p.getDoubleValue (juce::String ("param") + driftParamIds[i], driftParamDefaults[i]);
+            instrument.driftKnobs[(size_t) i] = std::isfinite (d) ? std::clamp ((float) d, driftParamMin (i), 1.0f) : driftParamDefaults[i];
+            if (const int cc = savedMidiNumber (p.getValue (juce::String ("cc") + driftParamIds[i]), 127, true); cc >= 0) instrument.ccMap[(size_t) cc] = (int8_t) (Instrument::kDriftTarget + i);
+        }
+        for (int g = 0; g < 2; ++g)      // DRIFT's seeds (OD-21, A72), as the plug-ins' state: outside 0 .. 1 or absent, the default; then both restart from them (C3.8)
+        {
+            const double d = p.getDoubleValue (driftSeedIds[g], -1.0);
+            instrument.driftSeed[(size_t) g] = d >= 0.0 && d < 1.0 ? (float) d : (g == 0 ? drift::kSeedA : drift::kSeedB);
+        }
+        instrument.driftRestart = true;
+        for (int target = Instrument::kModelTarget; target < Instrument::kNumTargets; ++target)      // A72's six: `cc` (and an action's `note`) + their names
+        {
+            const juce::String id = Instrument::kAddedTargetIds[target - Instrument::kModelTarget];
+            if (const int cc = savedMidiNumber (p.getValue ("cc" + id), 127, true); cc >= 0) instrument.ccMap[(size_t) cc] = (int8_t) target;
+            if (const int note = savedMidiNumber (p.getValue ("note" + id), 127); note >= 0 && Instrument::isAction (target)) instrument.noteMap[(size_t) note] = (int8_t) target;
+        }
         for (int target = kNumParams; target < Instrument::kSpaceTarget; ++target)
         {
             if (const int cc = savedMidiNumber (p.getValue ("ccAction" + juce::String (target - kNumParams)), 127, true); cc >= 0) instrument.ccMap[(size_t) cc] = (int8_t) target;
@@ -879,7 +1033,18 @@ private:
         instrument.drift = choiceOr (0, p.getIntValue ("driftMode", 0), kNumModes);
         instrument.params[kLevel] = juce::jmin (instrument.params[kLevel].load(), paramDefaults[kLevel]);   // never start loud
         // "cables" stays in P0's format so both builds can share one settings file; depths live under their own key
-        if (p.containsKey ("cables")) patch.graph = loadPatch (p.getValue ("cables").toStdString(), p.getValue ("cableDepths").toStdString());
+        Legacy older { legacyDefault() };
+        if (p.containsKey ("cables"))      // and its disconnected normals, `off|` (A42), which Migrate.h reads
+        {
+            older.cables = loadPatch (p.getValue ("cables").toStdString(), p.getValue ("cableDepths").toStdString());
+            older.normalsOff = legacyNormalsOff (p.getValue ("cables").toStdString());
+        }
+        {   // RT-41 (docs/p2/ROUTING.md): the explicit patch, unless an older build changed the older form beside it
+            older = { older.cables, older.normalsOff, instrument.dissolve.load(), instrument.spaceOn.load(), instrument.koruptVoice.load(), instrument.loopVoice.load() };
+            const auto explicitText = p.getValue ("explicitPatch").toStdString();
+            held = restorePatch (p.containsKey ("explicitPatch") ? &explicitText : nullptr, older, p.containsKey ("cables"));
+            if (! held.isExplicit) held.legacy = { held.legacy.cables, held.legacy.normalsOff };      // its four settings are the atomics, read above
+        }
         wanted = tuned = dial (instrument.params[kTune].load(), kNumStations).station;
         receiver.select (stations[(size_t) tuned].url);          // selected, not connected: RECEIVE is off at start-up whatever is saved (SR-02)
         urlEditor.setText (stations[(size_t) tuned].url, false);
@@ -891,6 +1056,8 @@ private:
     {
         if (transient) return;                                        // a muted or measurement run leaves the owner's settings alone
         auto& p = *settings.getUserSettings();
+        const HeldPatch now = heldNow();      // RT-41: for an explicit patch, its older form and four settings are the silent ones
+        const Legacy older = olderOf (now);
         for (int i = 0; i < kNumStations; ++i) { p.setValue ("station" + juce::String (i) + "name", stations[(size_t) i].name); p.setValue ("station" + juce::String (i) + "url", stations[(size_t) i].url); }
         for (int i = 0; i < kNumParams; ++i)
         {
@@ -899,7 +1066,7 @@ private:
             for (int n = 0; n < 128; ++n) if (instrument.ccMap[(size_t) n].load() == i) cc = n;
             p.setValue (juce::String ("cc") + paramNames[i], cc);
         }
-        p.setValue ("space", instrument.spaceOn.load() == 1 ? 1 : 0);
+        p.setValue ("space", older.space);
         for (int i = 0; i < kNumSpaceParams; ++i)
         {
             p.setValue (juce::String ("param") + spaceParamNames[i], (double) instrument.space[(size_t) i].load());
@@ -916,6 +1083,7 @@ private:
             p.setValue (juce::String ("cc") + koruptParamIds[i], cc);
         }
         for (int i = 0; i < kNumKoruptChoices; ++i) p.setValue (koruptChoiceIds[i], choiceOr (0, instrument.koruptChoices[(size_t) i].load(), koruptChoiceCounts[i]));
+        p.setValue ("loopOverdub", instrument.loopOverdub.load() == 1 ? 1 : 0);
         for (int i = 0; i < kNumLoopParams; ++i)
         {
             p.setValue (juce::String ("param") + loopParamIds[i], (double) instrument.loopKnobs[(size_t) i].load());
@@ -930,14 +1098,30 @@ private:
             p.setValue (juce::String ("cc") + loopActionIds[a], cc);
             p.setValue (juce::String ("note") + loopActionIds[a], note);
         }
-        p.setValue ("loop.voice", instrument.loopVoice.load() == 0 ? 0 : 1);
-        p.setValue ("korupt.voice", instrument.koruptVoice.load() == 0 ? 0 : 1);
+        p.setValue ("loop.voice", older.loopVoice);
+        p.setValue ("korupt.voice", older.koruptVoice);
         for (int i = 0; i < kNumMixerParams; ++i)
         {
             p.setValue (juce::String ("param") + mixerParamIds[i], (double) instrument.mixer[(size_t) i].load());
             int cc = -1;
             for (int n = 0; n < 128; ++n) if (instrument.ccMap[(size_t) n].load() == Instrument::kMixerTarget + i) cc = n;
             p.setValue (juce::String ("cc") + mixerParamIds[i], cc);
+        }
+        for (int i = 0; i < kNumDriftParams; ++i)
+        {
+            p.setValue (juce::String ("param") + driftParamIds[i], (double) instrument.driftKnobs[(size_t) i].load());
+            int cc = -1;
+            for (int n = 0; n < 128; ++n) if (instrument.ccMap[(size_t) n].load() == Instrument::kDriftTarget + i) cc = n;
+            p.setValue (juce::String ("cc") + driftParamIds[i], cc);
+        }
+        for (int g = 0; g < 2; ++g) p.setValue (driftSeedIds[g], (double) instrument.driftSeed[(size_t) g].load());
+        for (int target = Instrument::kModelTarget; target < Instrument::kNumTargets; ++target)
+        {
+            int cc = -1, note = -1;
+            for (int n = 0; n < 128; ++n) { if (instrument.ccMap[(size_t) n].load() == target) cc = n; if (instrument.noteMap[(size_t) n].load() == target) note = n; }
+            const juce::String id = Instrument::kAddedTargetIds[target - Instrument::kModelTarget];
+            p.setValue ("cc" + id, cc);
+            if (Instrument::isAction (target)) p.setValue ("note" + id, note);
         }
         for (int target = kNumParams; target < Instrument::kSpaceTarget; ++target)
         {
@@ -950,11 +1134,12 @@ private:
         p.setValue ("receiveCc", mapped.cc);
         p.setValue ("receiveNote", mapped.note);
         p.setValue ("model", instrument.model.load());
-        p.setValue ("dissolve", instrument.dissolve.load());
+        p.setValue ("dissolve", older.dissolve);
         p.setValue ("feedbackMode", instrument.decay.load());
         p.setValue ("driftMode", instrument.drift.load());
-        p.setValue ("cables", juce::String (savePatch (patch.graph)));
-        p.setValue ("cableDepths", juce::String (savePatch (patch.graph, true)));
+        p.setValue ("cables", juce::String (saveLegacy (older.cables, older.normalsOff)));
+        p.setValue ("cableDepths", juce::String (saveLegacy (older.cables, older.normalsOff, true)));
+        p.setValue ("explicitPatch", juce::String (saveExplicit (playedOf (now), older)));      // RT-41: exactly, which older builds never read
         if (auto xml = devices.createStateXml()) p.setValue ("audio", xml.get());
         p.saveIfNeeded();
         settingsDirty = false;
@@ -1056,15 +1241,15 @@ private:
             measureLoopPresses = 0;
             // RT-13: DP-8 (tests/fixtures/patches/DP-8.patch: the radio into KORUPT, DISSOLVE, ROOM and LOOP, each into the
             // mixer, channel 1 on), or the patch as set
-            Graph g = patch.graph;
+            HeldPatch g = held;
             if (step.dp8)
             {
-                g = Graph::defaultPatch();
+                g = { Legacy { legacyDefault() } };
                 const Graph cables = loadPatch ("radio.audio_out|korupt.audio_in;radio.audio_out|dissolve.audio_in;radio.audio_out|space.filter_in;radio.audio_out|loop.audio_in;"
                                                 "korupt.mixed_out|mixer.in_2;dissolve.audio_out|mixer.in_3;loop.audio_out|mixer.in_4;space.reverb_out|mixer.in_4");
-                for (int i = 0; i < cables.size(); ++i) g.connect (cables[i].from, cables[i].to);
+                for (int i = 0; i < cables.size(); ++i) g.legacy.cables.connect (cables[i].from, cables[i].to);
             }
-            instrument.plans.publish (RoutingPlan::fromGraph (g));
+            instrument.cables.publish (g);
             for (int i = 0; i < kNumMixerParams; ++i) instrument.mixer[(size_t) i] = mixerParamDefaults[i];
         }
         devices.setAudioDeviceSetup (setup, true);
@@ -1087,7 +1272,9 @@ private:
     juce::TextButton audioButton, panicButton, localButton, setUrl, receiveButton, receiveLearn;
     juce::Label receiveMapping;
     juce::String savedMapping;
-    juce::ComboBox models, places, feedbackModes, driftModes;
+    juce::TextButton clearButton, newButton, wildbandButton, dissolveA, dissolveB;      // the patch field's (step 2c, A53)
+    OnPress modelLearn;      // before the box: it outlives it
+    juce::ComboBox models, feedbackModes, driftModes;
     std::array<juce::TextButton, 2> nav;
     juce::TextEditor urlEditor;
     juce::Label title, status, hint, depthRoute;
@@ -1096,13 +1283,18 @@ private:
     LoopPanel loop;
     KoruptPanel korupt;
     RoomPanel room;
+    VoiceRow voice;      // UI-12 (A56)
+    juce::Label voiceMode;
     MixerPanel mixer;
+    DriftPanel drift;      // A69
     PatchBay patch;
+    HeldPatch held { Legacy { legacyDefault() } };      // the message thread's (Migrate.h): an older form's four settings are the instrument's atomics
 
     std::array<Station, kNumStations> stations;
     int wanted = 0, tuned = 0, midiInputs = 0;
     juce::uint32 wantedSince = 0, flashUntil = 0, lastSave = 0;
     bool settingsDirty = false;
+    int overdubSeen = 0;      // OVERDUB as last saved or loaded: a controller's change marks the settings (A72)
     int ticks = 0;
     juce::String roomMessage, roomDevice, outputOverride, snapshotPath, switchBack;
     std::unique_ptr<juce::DatagramSocket> roomSocket;
@@ -1173,7 +1365,7 @@ private:
             setUsingNativeTitleBar (true);
             setContentOwned (new MainComponent (measure, muted, station, output), true);
             setResizable (true, false);
-            setResizeLimits (860, kMinHeight, 1600, 1200);
+            setResizeLimits (kMinWidth, kMinHeight, 1600, kMaxHeight);
             centreWithSize (getWidth(), getHeight());
             setVisible (true);
         }

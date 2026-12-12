@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Stephane P. Pericat
 //
-// The plug-ins' editor (docs/p1/PLUGIN-UI.md, UI-01..UI-07; UI-08, routing by mouse: docs/p2/ROUTING.md, A33; UI-09, normals and KORUPT's IN VOICE: section 12; UI-10, MASTER IN: section 13): the real WildbandProcessor and its editor, in this process,
+// The plug-ins' editor (docs/p1/PLUGIN-UI.md, UI-01..UI-07; UI-08, routing by mouse: docs/p2/ROUTING.md, A33; UI-09 and UI-10 withdrawn with the normals: section 16.2): the real WildbandProcessor and its editor, in this process,
 // in a real window, driven by mouse events through the window's peer as the DEPTH check does. It writes screenshots of
 // what the editor renders. UI-06 plays the processor in real time on an audio thread of its own against the counting
 // test server, so run it through tools/run_editor_check.sh.
@@ -64,6 +64,8 @@ static int colours (juce::Component& c)
     return (int) seen.size();
 }
 static juce::String patchText (const Graph& g) { return juce::String (savePatch (g, true)); }
+/** The patch the processor plays (A55): patch() is the older form since 495262d, silent (empty) for an explicit patch */
+static Graph played (const WildbandProcessor& x) { return playedOf (x.heldPatch()).graph; }
 struct Gestures final : juce::AudioProcessorParameter::Listener
 {
     int begun = 0, ended = 0;
@@ -127,9 +129,9 @@ int main (int argc, char** argv)
 
     // ---- UI-01: size, every control there, nothing on top of anything, and rendered
     std::printf ("UI-01 the interface\n");
-    check (e->getWidth() == 980 && e->getHeight() == 1098, "the editor is " + juce::String (e->getWidth()) + " x " + juce::String (e->getHeight()) + " (980 x 1098, the standalone's, with LOOP's editor and the mixer: LE-D1, P2)");
+    check (e->getWidth() == 1290 && e->getHeight() == 1198 + ui::PatchBay::extraHeight(), "the editor is " + juce::String (e->getWidth()) + " x " + juce::String (e->getHeight()) + " (1290 x 1198, the standalone's, with LOOP's editor, the mixer and UI-12's row: LE-D1, P2, A56; 1260 wide for DRIFT's sockets, A68; DRIFT's knobs, A69)");
     std::vector<std::pair<juce::String, juce::Component*>> controls = {
-        { "title", &e->title }, { "status", &e->status }, { "MODEL", &e->models }, { "PANIC", &e->panicButton }, { "LOCAL", &e->localButton }, { "DISSOLVE", &e->places }, { "FEEDBACK mode", &e->feedbackModes },
+        { "title", &e->title }, { "status", &e->status }, { "MODEL", &e->models }, { "PANIC", &e->panicButton }, { "LOCAL", &e->localButton }, { "DISSOLVE A", &e->dissolveA }, { "DISSOLVE B", &e->dissolveB }, { "CLEAR", &e->clearButton }, { "NEW", &e->newButton }, { "WILDBAND", &e->wildbandButton }, { "FEEDBACK mode", &e->feedbackModes },
         { "DRIFT mode", &e->driftModes }, { "<", &e->nav[0] }, { "dial", &e->dialView }, { ">", &e->nav[1] }, { "RECEIVE", &e->receive }, { "RECEIVE LEARN", &e->receiveLearn },
         { "RECEIVE mapping", &e->receiveMapping }, { "absent note", &e->absent }, { "ENGINE", &e->modes[0] }, { "DRY", &e->modes[1] }, { "REFERENCE", &e->modes[2] },
         { "MIDI LEARN", &e->learn }, { "hint", &e->hint }, { "patch bay", &e->patch } };
@@ -143,14 +145,16 @@ int main (int argc, char** argv)
     controls.push_back ({ "KORUPT ORIGINAL", &e->korupt.original });
     for (int i = 0; i < kNumKoruptParams; ++i) { controls.push_back ({ juce::String ("KORUPT ") + koruptParamNames[i] + " knob", &e->korupt.knobs[(size_t) i] }); controls.push_back ({ juce::String ("KORUPT ") + koruptParamNames[i] + " name", &e->korupt.names[(size_t) i] }); }
     for (int i = 0; i < kNumKoruptChoices; ++i) controls.push_back ({ juce::String ("KORUPT ") + koruptChoiceTitles[i], &e->korupt.choices[(size_t) i] });
-    controls.push_back ({ "LOOP section", &e->loop });      // LI-07 (docs/p1/LOOP.md): its five actions, five knobs and status, inside its own section
+    controls.push_back ({ "LOOP section", &e->loop });      // LI-07 (docs/p1/LOOP.md): its six actions, five knobs and status, inside its own section
     for (int a = 0; a < kNumLoopActions; ++a) controls.push_back ({ juce::String ("LOOP ") + loopActionNames[a], &e->loop.actions[(size_t) a] });
     for (int i = 0; i < kNumLoopParams; ++i) { controls.push_back ({ juce::String ("LOOP ") + loopParamNames[i] + " knob", &e->loop.knobs[(size_t) i] }); controls.push_back ({ juce::String ("LOOP ") + loopParamNames[i] + " name", &e->loop.names[(size_t) i] }); }
     controls.push_back ({ "LOOP status", &e->loop.status });
-    controls.push_back ({ "LOOP IN VOICE", &e->loop.inVoice });
+    // LOOP's IN VOICE: withdrawn with the switch (UI-11 b; docs/p2/ROUTING.md, section 16.6, A53)
     controls.push_back ({ "mixer section", &e->mixer });      // P2 (docs/p2/ROUTING.md, section 5): four channels' LEVEL, PAN and MUTE
     for (int i = 0; i < 2 * kNumChannels; ++i) { controls.push_back ({ juce::String ("mixer ") + mixerParamNames[i] + " knob", &e->mixer.knobs[(size_t) i] }); controls.push_back ({ juce::String ("mixer ") + mixerParamNames[i] + " name", &e->mixer.names[(size_t) i] }); }
     for (int ch = 0; ch < kNumChannels; ++ch) controls.push_back ({ juce::String ("mixer ") + mixerParamNames[kMixMute1 + ch], &e->mixer.mutes[(size_t) ch] });
+    controls.push_back ({ "DRIFT section", &e->drift });      // A69: DRIFT A and B's SPEED, RANGE, OFFSET and MIX
+    for (int i = 0; i < kNumDriftParams; ++i) { controls.push_back ({ juce::String ("DRIFT ") + driftParamNames[i] + " knob", &e->drift.knobs[(size_t) i] }); controls.push_back ({ juce::String ("DRIFT ") + driftParamNames[i] + " name", &e->drift.names[(size_t) i] }); }
     auto area = [&] (juce::Component* c) { return e->getLocalArea (c->getParentComponent(), c->getBounds()); };     // in the editor's coordinates
     int missing = 0, outside = 0, overlaps = 0;
     juce::String which;
@@ -210,17 +214,17 @@ int main (int argc, char** argv)
     }
     {
         e->models.setSelectedId (3, juce::sendNotificationSync);      // what the menu does (JUCE's menus need the app in front: see the DEPTH check)
-        e->places.setSelectedId (2, juce::sendNotificationSync);
-        e->feedbackModes.setSelectedId (2, juce::sendNotificationSync);
+        e->feedbackModes.setSelectedId (2, juce::sendNotificationSync);      // DISSOLVE's place: withdrawn with its selector (UI-11 b, A53)
         e->driftModes.setSelectedId (2, juce::sendNotificationSync);
-        check (p.modelParameter().getIndex() == 2 && p.instrument.dissolve.load() == 1 && p.instrument.decay.load() == 1 && p.instrument.drift.load() == 1, "MODEL is its host parameter; the three choices are the processor's (selected as the menus do)");
+        check (p.modelParameter().getIndex() == 2 && p.instrument.decay.load() == 1 && p.instrument.drift.load() == 1, "MODEL is its host parameter; the two choices are the processor's (selected as the menus do)");
         e->models.setSelectedId (1, juce::sendNotificationSync);
     }
     {   // RQ-14 (docs/p1/ROOM.md, RM-17): ROOM on, a ROOM knob and CLEAR by mouse, through the processor
         Heard heard;
         p.addListener (&heard);
         mouse.click (mouse.at (e->room.on));
-        const bool on = p.instrument.spaceOn.load() == 1 && e->room.on.getToggleState() && heard.state >= 1;
+        const auto roomIs = [&] (int v) { return playedOf (p.heldPatch()).spaceOn == std::array<int, 3> { v, v, v }; };      // ROOM's switch: the patch's since 353ac46 (A55)
+        const bool on = roomIs (1) && e->room.on.getToggleState() && heard.state >= 1;
         float before = 0;
         int attempts = 0;
         Gestures g;
@@ -238,11 +242,11 @@ int main (int argc, char** argv)
         }
         const int clears = p.instrument.spaceClear.load();
         mouse.click (mouse.at (e->room.clear));
-        const bool cleared = p.instrument.spaceClear.load() == clears + 1 && p.instrument.spaceOn.load() == 1;
+        const bool cleared = p.instrument.spaceClear.load() == clears + 1 && roomIs (1);
         snap (*e, "1b-room-on.png");
         mouse.click (mouse.at (e->room.on));
         p.removeListener (&heard);
-        check (on && std::abs (p.spaceParameter (kDecay).get() - before) > 0.05f && g.begun == 1 && g.ended == 1 && cleared && p.instrument.spaceOn.load() == 0,
+        check (on && std::abs (p.spaceParameter (kDecay).get() - before) > 0.05f && g.begun == 1 && g.ended == 1 && cleared && roomIs (0),
                "ROOM on by mouse (the host told there is something to save), DECAY's knob moves its host parameter " + juce::String (before, 3) + " to " + juce::String (p.spaceParameter (kDecay).get(), 3)
                + " as one gesture, CLEAR asks ROOM once and leaves it on, ROOM off again (" + juce::String ((int) on) + ", " + juce::String (g.begun) + "/" + juce::String (g.ended) + ", " + juce::String ((int) cleared) + "; attempt " + juce::String (attempts + 1) + ")");
     }
@@ -271,7 +275,7 @@ int main (int argc, char** argv)
                "KR-12 KORUPT on by mouse (the host told), VINTAGE on, RATE's knob moves its host parameter " + juce::String (before, 3) + " to " + juce::String (after, 3)
                + ", SUB /4 chosen; PANIC turns VINTAGE off, as the panel shows, and leaves KORUPT on; KORUPT off again (" + juce::String ((int) on) + juce::String ((int) original) + juce::String ((int) chosen) + juce::String ((int) panicked) + ")");
     }
-    {   // LI-07 (docs/p1/LOOP.md): the five actions and a knob by mouse, through the processor; in MIDI LEARN an action is armed, not pressed; the status is shown
+    {   // LI-07 (docs/p1/LOOP.md): the six actions and a knob by mouse, through the processor; in MIDI LEARN an action is armed, not pressed; the status is shown
         auto counts = [&] { juce::String s; for (auto& a : p.instrument.loopActions) s << a.load() << " "; return s; };
         const bool empty = e->loop.status.getText().startsWith ("EMPTY");
         int pressed = 0;
@@ -299,7 +303,7 @@ int main (int argc, char** argv)
         p.loopParameter (kLoopSpeed).setValueNotifyingHost (loopParamDefaults[kLoopSpeed]);
         p.instrument.unmap (Instrument::kLoopActionTarget + kLoopCapture);
         check (empty && pressed == kNumLoopActions && std::abs (after - before) > 0.05f && armed && learnt,
-               "LI-07 LOOP's status says EMPTY; CAPTURE, PLAY, MARK, NEXT and CLEAR by mouse each press once (" + juce::String (pressed) + "); SPEED's knob moves its host parameter " + juce::String (before, 3) + " to " + juce::String (after, 3)
+               "LI-07 LOOP's status says EMPTY; CAPTURE, PLAY, MARK, NEXT, CLEAR LOOP and CLEAR MARKERS by mouse each press once (" + juce::String (pressed) + "); SPEED's knob moves its host parameter " + juce::String (before, 3) + " to " + juce::String (after, 3)
                + "; in MIDI LEARN, CAPTURE is armed, not pressed, then CC 31 is mapped to it and shown (\"" + e->loop.actions[kLoopCapture].getButtonText() + "\")");
     }
     {   // LE-07 (docs/p1/LOOP-EDITOR.md): LOOP's waveform by mouse, the processor's own callbacks between the gestures
@@ -328,15 +332,32 @@ int main (int argc, char** argv)
         snap (*e, "2-learnt.png");
     }
     {
+        // RADIO HITS has a cable (to STRIKE). A plain drag from its socket is a new cable (G2, A60; kept by A61, section 16.14).
+        // Between A59 and A60 this drag carried STRIKE's cable and the new one needed Shift.
         const auto from = e->patch.socket (kRadioActivityOut), to = e->patch.socket (kResShapeIn);
         mouse.stroke (mouse.at (e->patch, from), mouse.at (e->patch, to), 16);
-        const bool patched = p.patch().cableInto (kResShapeIn) == kRadioActivityOut && patchText (p.patch()) == patchText (e->patch.graph);
+        const bool patched = played (p).cableInto (kResShapeIn) == kRadioActivityOut && played (p).cableInto (kResExciteIn) == kRadioActivityOut && patchText (played (p)) == patchText (e->patch.graph);
         const bool strip = e->depth.isVisible() && e->patch.selected == kResShapeIn;
         const auto track = e->depth.getBounds().toFloat();
         mouse.stroke (mouse.at (*e, track.getCentre()), mouse.at (*e, { track.getX() + track.getWidth() * 0.25f, track.getCentreY() }), 10);
-        const float d = p.patch().depthInto (kResShapeIn);
-        check (patched && strip && d < -0.2f && juce::exactlyEqual (d, e->patch.graph.depthInto (kResShapeIn)), "a cable dragged from RADIO HITS to SHAPE is the processor's patch; its DEPTH, dragged, is too (" + juce::String (juce::roundToInt (d * 100.0f)) + " %)");
+        const float d = played (p).depthInto (kResShapeIn);
+        check (patched && strip && d < -0.2f && juce::exactlyEqual (d, e->patch.graph.depthInto (kResShapeIn)), "a cable dragged from RADIO HITS, which has a cable to STRIKE, to SHAPE is a second cable and the processor's patch, STRIKE's left alone (one plain drag from the socket: G2, A60, kept by A61); its DEPTH, dragged, is too (" + juce::String (juce::roundToInt (d * 100.0f)) + " %)");
         snap (*e, "3-cable-and-depth.png");
+    }
+    {
+        // D2 (A66): a second control cable into SHAPE. DEPTH moves the cable selected, not the first into the input
+        auto& g = e->patch.graph;
+        const int first = g.cableInto (kResShapeIn), second = first == kRoomLevelOut ? kRadioLevelOut : kRoomLevelOut;
+        const float before = g.depthOf (first, kResShapeIn);
+        const bool two = first >= 0 && g.connect (second, kResShapeIn) == ConnectError::None;
+        e->patch.onChange(); pump (60);
+        e->patch.select (second, kResShapeIn); pump (60);
+        const auto track = e->depth.getBounds().toFloat();      // to about +50 %, unlike the first's
+        mouse.stroke (mouse.at (*e, track.getCentre()), mouse.at (*e, { track.getX() + track.getWidth() * 0.75f, track.getCentreY() }), 10);
+        const float d2 = played (p).depthOf (second, kResShapeIn), d1 = played (p).depthOf (first, kResShapeIn);
+        check (two && d2 > 0.2f && d2 < 0.95f && juce::exactlyEqual (d1, before) && juce::exactlyEqual (d2, g.depthOf (second, kResShapeIn)),
+               "two control cables into SHAPE, the second selected: DEPTH moves it (" + juce::String (d2, 2) + "), the first kept (" + juce::String (d1, 2) + "), in the processor's patch (D2, A66)");
+        g.disconnect (second, kResShapeIn); e->patch.onChange(); pump (60);      // as it was
     }
     {
         mouse.click (mouse.at (e->receive));
@@ -370,13 +391,13 @@ int main (int argc, char** argv)
     // found (the patch, the mixer, LOCAL playing) it leaves as it was.
     std::printf ("UI-08 routing by mouse\n");
     {
-        const Graph found = p.patch();
+        const HeldPatch found = p.heldPatch();      // left as found: the patch held, explicit or an older form (A55)
         std::array<float, kNumMixerParams> mixerFound {};
         for (int i = 0; i < kNumMixerParams; ++i) mixerFound[(size_t) i] = p.mixerParameter (i).getValue();
-        p.setPatch (Graph::defaultPatch());
+        p.setPatch (legacyDefault());
         pump (200);
         const auto socket = [&] (int port) { return mouse.at (e->patch, e->patch.socket (port)); };
-        const auto plays = [&] { return patchText (p.patch()) == patchText (e->patch.graph); };
+        const auto plays = [&] { return patchText (played (p)) == patchText (e->patch.graph); };
         const auto into = [] (Graph g, int to) { int n = 0; for (int from; (from = g.cableInto (to)) >= 0; ++n) g.disconnect (from, to); return n; };
         juce::String knobs;
         bool turned = true;
@@ -392,6 +413,31 @@ int main (int argc, char** argv)
             knobs << mixerParamIds[i] << " " << juce::String (before, 2) << " to " << juce::String (prm.getValue(), 2) << " (" << g.begun << "/" << g.ended << ") ";
         }
         check (turned, "the mixer's LEVEL and PAN by mouse move their host parameters, each as one gesture: " + knobs.trim());
+        juce::String driftKnobs;
+        bool driftTurned = true;
+        std::array<float, kNumDriftParams> driftBefore {};
+        for (int i = 0; i < kNumDriftParams; ++i)      // A69: each of DRIFT's eight, up or down from where it is
+        {
+            auto& prm = p.driftParameter (i);
+            Gestures g;
+            prm.addListener (&g);
+            driftBefore[(size_t) i] = prm.get();
+            mouse.stroke (mouse.at (e->drift.knobs[(size_t) i]), mouse.at (e->drift.knobs[(size_t) i]) + juce::Point<float> (0, i % 2 == 0 ? -30.0f : 30.0f));
+            prm.removeListener (&g);
+            const bool moved = std::abs (prm.get() - driftBefore[(size_t) i]) > 0.05f && g.begun == 1 && g.ended == 1;
+            driftTurned = driftTurned && moved;
+            driftKnobs << driftParamIds[i] << " " << juce::String (driftBefore[(size_t) i], 2) << " to " << juce::String (prm.get(), 2) << (moved ? "" : " (NOT)") << " ";
+        }
+        {   // the processor's next block: the instrument follows its host parameters
+            juce::AudioBuffer<float> b (2, 512);
+            juce::MidiBuffer none;
+            p.prepareToPlay (48000.0, 512);
+            p.processBlock (b, none);
+        }
+        bool follows = true;
+        for (int i = 0; i < kNumDriftParams; ++i) follows = follows && std::abs (p.instrument.driftKnobs[(size_t) i].load() - p.driftParameter (i).get()) < 1.0e-5f;
+        for (int i = 0; i < kNumDriftParams; ++i) p.driftParameter (i).setValueNotifyingHost (p.driftParameter (i).convertTo0to1 (driftBefore[(size_t) i]));      // left as found
+        check (driftTurned && follows, "DRIFT's eight by mouse move their host parameters, each as one gesture, and the instrument follows at the next block: " + driftKnobs.trim());
         mouse.click (mouse.at (e->mixer.mutes[1]));
         const bool on = p.mixerParameter (kMixMute2).getValue() >= 0.5f && e->mixer.mutes[1].getToggleState();
         mouse.click (mouse.at (e->mixer.mutes[1]));
@@ -399,7 +445,7 @@ int main (int argc, char** argv)
         check (on && off, "MUTE 2 by mouse: on, then off, its host parameter and its button together");
 
         mouse.stroke (socket (kKoruptSubharmonicOut), socket (kMixerIn2), 16);
-        const bool sub = p.patch().cableInto (kMixerIn2) == kKoruptSubharmonicOut && plays();
+        const bool sub = played (p).cableInto (kMixerIn2) == kKoruptSubharmonicOut && plays();
         mouse.stroke (socket (kLocalAudioOut), socket (kMixerIn3), 16);
         const auto a = socket (kDissolveAudioOut), b = socket (kMixerIn3);      // shift: a second cable summed into the input
         const int shifted = juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::shiftModifier;
@@ -408,8 +454,8 @@ int main (int argc, char** argv)
         mouse.send (b, juce::ModifierKeys::shiftModifier);
         juce::ModifierKeys::currentModifiers = juce::ModifierKeys();
         pump (120);
-        const bool summed = into (p.patch(), kMixerIn3) == 2 && p.patch().cableInto (kMixerIn2) == kKoruptSubharmonicOut && plays();
-        check (sub && summed, "audio cables by mouse, from module outputs straight into the mixer: KORUPT SUB into channel 2, LOCAL and, with shift, DISSOLVE summed into channel 3; the processor's patch (" + patchText (p.patch()) + ")");
+        const bool summed = into (played (p), kMixerIn3) == 2 && played (p).cableInto (kMixerIn2) == kKoruptSubharmonicOut && plays();
+        check (sub && summed, "audio cables by mouse, from module outputs straight into the mixer: KORUPT SUB into channel 2, LOCAL and, with shift, DISSOLVE summed into channel 3; the processor's patch (" + patchText (played (p)) + ")");
 
         p.prepareToPlay (48000.0, 512);
         juce::AudioBuffer<float> buf (2, 512);
@@ -419,10 +465,10 @@ int main (int argc, char** argv)
         check (m3 > 0.001f, "the engine hears them: channel 3's meter " + juce::String (m3, 4) + " (LOCAL and DISSOLVE)");
 
         mouse.stroke (socket (kMixerIn2), socket (kMixerIn4), 16);      // the cable picked up by its input end
-        const bool moved = p.patch().cableInto (kMixerIn2) < 0 && p.patch().cableInto (kMixerIn4) == kKoruptSubharmonicOut && plays();
-        mouse.stroke (socket (kMixerIn4), mouse.at (e->patch, { e->patch.getWidth() * 0.5f, e->patch.getHeight() * 0.5f }), 16);
-        const bool pulled = p.patch().cableInto (kMixerIn4) < 0 && into (p.patch(), kMixerIn3) == 2 && plays();
-        check (moved && pulled, "a cable moved by mouse from channel 2 to channel 4, then dropped in space: pulled out, the others kept (" + patchText (p.patch()) + ")");
+        const bool moved = played (p).cableInto (kMixerIn2) < 0 && played (p).cableInto (kMixerIn4) == kKoruptSubharmonicOut && plays();
+        mouse.stroke (socket (kMixerIn4), mouse.at (e->patch, { e->patch.getWidth() * 0.5f, 0.5f * (e->patch.socket (ui::PatchBay::kRow[kFirstInput - 1]).y + e->patch.socket (ui::PatchBay::kRow[kFirstInput]).y) }), 16);      // between the rows (A72: the height's half with one line each)
+        const bool pulled = played (p).cableInto (kMixerIn4) < 0 && into (played (p), kMixerIn3) == 2 && plays();
+        check (moved && pulled, "a cable moved by mouse from channel 2 to channel 4, then dropped in space: pulled out, the others kept (" + patchText (played (p)) + ")");
 
         juce::MemoryBlock mb;
         p.getStateInformation (mb);
@@ -431,7 +477,7 @@ int main (int argc, char** argv)
         std::unique_ptr<juce::AudioProcessorEditor> qe (q.createEditor());
         pump (300);
         auto* qd = dynamic_cast<WildbandEditor*> (qe.get());
-        bool same = qd != nullptr && patchText (q.patch()) == patchText (p.patch()) && patchText (qd->patch.graph) == patchText (p.patch());
+        bool same = qd != nullptr && patchText (played (q)) == patchText (played (p)) && patchText (qd->patch.graph) == patchText (played (p));
         for (int i = 0; i < kNumMixerParams; ++i) same = same && std::abs (q.mixerParameter (i).getValue() - p.mixerParameter (i).getValue()) < 1.0e-6f;
         for (int ch = 0; qd != nullptr && ch < kNumChannels; ++ch) same = same && qd->mixer.mutes[(size_t) ch].getToggleState() == (p.mixerParameter (kMixMute1 + ch).getValue() >= 0.5f);
         qe.reset();
@@ -439,17 +485,21 @@ int main (int argc, char** argv)
 
         float sound = 0.0f;
         for (int k = 0; k < 10; ++k) { p.processBlock (buf, none); sound = std::max (sound, buf.getMagnitude (0, buf.getNumSamples())); }
-        const auto before = patchText (p.patch());
+        const auto before = patchText (played (p));
         std::array<float, kNumMixerParams> mx {};
         for (int i = 0; i < kNumMixerParams; ++i) mx[(size_t) i] = p.mixerParameter (i).getValue();
-        const int hushes = p.instrument.radio.hushCount(), lifted = p.patch().cableInto (kMixerIn3);
+        const int hushes = p.instrument.radio.hushCount();
+        const Graph held = played (p);
+        int lifted = -1;                                                // the cable the drag carries: the selected one if it ends at channel 3, else the one on top there (PG-07)
+        for (int i = 0; i < held.size(); ++i)
+            if (held[i].to == kMixerIn3) { lifted = held[i].from; if (e->patch.selected == kMixerIn3 && e->patch.selectedFrom == lifted) break; }
         const auto from = socket (kMixerIn3), to = socket (kMixerIn2);
         mouse.down (from);
-        for (int i = 1; i <= 8; ++i) mouse.drag (from + (to - from) * ((float) i / 16.0f));      // lifted: the engine's plan changes now
-        const bool inFlight = p.patch().cableInto (kMixerIn3) >= 0 && into (p.patch(), kMixerIn3) == 1;
+        for (int i = 1; i <= 8; ++i) mouse.drag (from + (to - from) * ((float) i / 16.0f));      // carried: nothing is unplugged until the release (PG-10, A59; before, the lift changed the plan)
+        const bool inFlight = lifted >= 0 && into (played (p), kMixerIn3) == 2 && patchText (played (p)) == before;
         juce::MidiBuffer cc;
         cc.addEvent (juce::MidiMessage::allSoundOff (1), 0);
-        p.processBlock (buf, cc);                                       // the next block: the plan's fade and PANIC together
+        p.processBlock (buf, cc);                                       // PANIC, the drag in flight (PANIC in a plan's fade is the engine's RT-08c)
         for (int k = 0; k < 3; ++k) p.processBlock (buf, none);       // 32 ms after PANIC
         pump (100);
         for (int i = 9; i <= 16; ++i) mouse.drag (from + (to - from) * ((float) i / 16.0f));
@@ -460,108 +510,23 @@ int main (int argc, char** argv)
         Graph expected = loadPatch (before.toStdString());
         expected.disconnect (lifted, kMixerIn3);
         expected.connect (lifted, kMixerIn2, 1.0f);
-        bool kept = patchText (p.patch()) == patchText (expected) && plays();
+        bool kept = patchText (played (p)) == patchText (expected) && plays();
         for (int i = 0; i < kNumMixerParams; ++i) kept = kept && juce::exactlyEqual (p.mixerParameter (i).getValue(), mx[(size_t) i]);
         check (sound > 0.001f && inFlight && kept && p.instrument.radio.hushCount() > hushes && juce::exactlyEqual (loudest, 0.0f),
-               "PANIC (CC 120) while a cable lifted from channel 3 is dragged to channel 2: sound before (" + juce::String (sound, 4) + "); the drag completes as patched, "
+               "PANIC (CC 120) while a cable carried from channel 3 is dragged to channel 2: sound before (" + juce::String (sound, 4) + "); nothing is unplugged during the drag (revised, A59: the lift used to unplug it); the drag completes as patched, "
                "the patch and the mixer otherwise unchanged; exact silence after it (loudest " + juce::String (loudest) + ")");
-        p.setPatch (found);
+        p.setPatch (found, false);
         for (int i = 0; i < kNumMixerParams; ++i) p.mixerParameter (i).setValueNotifyingHost (mixerFound[(size_t) i]);
         pump (200);
         mouse.click (mouse.at (e->localButton));      // PANIC held LOCAL: restarted, as found
         p.processBlock (buf, none);
         pump (200);
-        check (patchText (p.patch()) == patchText (found) && patchText (e->patch.graph) == patchText (found) && ! p.instrument.localHeld(), "left as found: the patch, the mixer and LOCAL playing");
+        check (patchText (played (p)) == patchText (playedOf (found).graph) && patchText (e->patch.graph) == patchText (playedOf (found).graph) && ! p.instrument.localHeld(), "left as found: the patch, the mixer and LOCAL playing");
         snap (*e, "7-routing.png");
     }
 
-    // ---- UI-09 (docs/p2/ROUTING.md, section 12.3; A42, S1 to S3): the patch field's normals by mouse - one disconnected by a
-    // double-click, the engine's plan following it; the dashed normal moved from IN 1 to IN 2 - KORUPT's IN VOICE and its
-    // switch by mouse, all saved and opened in a second instance. What it found it leaves as it was.
-    std::printf ("UI-09 normals and KORUPT's IN VOICE by mouse\n");
-    {
-        const Graph found = p.patch();
-        const bool onFound = p.instrument.koruptOn.load() == 1, voiceFound = p.instrument.koruptVoice.load() != 0;
-        p.setPatch (Graph::defaultPatch());
-        pump (200);
-        const auto socket = [&] (int port) { return mouse.at (e->patch, e->patch.socket (port)); };
-        const auto plays = [&] { return patchText (p.patch()) == patchText (e->patch.graph); };
-        const auto planned = [&]       // the engine's plan is the patch's (as StateCheck's samePlan)
-        {
-            const auto want = RoutingPlan::fromGraph (p.patch());
-            const auto got = p.instrument.plans.read();
-            for (int i = 0; i < kNumInputs; ++i)
-                if (std::memcmp (got.source[i], want.source[i], sizeof (want.source[i])) != 0 || ! juce::exactlyEqual (got.depth[i], want.depth[i])) return false;
-            return true;
-        };
-        const auto twice = [&] (juce::Point<float> at) { mouse.down (at); mouse.up (at); mouse.down (at); mouse.up (at); pump (520); };
-
-        const bool before = p.patch().normalConnected (kMixerIn1) && planned();
-        twice (socket (kMixerIn1));
-        const bool off = ! p.patch().normalConnected (kMixerIn1) && p.patch().normalConnected (kDelayAudioIn) && plays() && planned();
-        twice (socket (kMixerIn1));
-        const bool back = p.patch().normalConnected (kMixerIn1) && plays() && planned();
-        check (before && off && back, "channel 1's normal disconnected by a double-click, and connected again by another: the processor's patch, its patch bay and the engine's plan follow ("
-                                          + juce::String ((int) before) + juce::String ((int) off) + juce::String ((int) back) + ")");
-
-        mouse.stroke (socket (kMixerIn1), socket (kMixerIn2), 16);      // the dashed line picked up by its input end
-        const bool moved = ! p.patch().normalConnected (kMixerIn1) && p.patch().cableInto (kMixerIn2) == kResAudioOut && p.patch().cableInto (kMixerIn1) < 0 && plays() && planned();
-        check (moved, "the dashed normal moved by mouse from IN 1 to IN 2: VOICE OUT cabled into IN 2, channel 1's normal disconnected, the engine's plan following (" + patchText (p.patch()) + ")");
-        snap (*e, "8-normals.png");
-
-        Heard heard;
-        p.addListener (&heard);
-        const bool wasOn = p.instrument.koruptOn.load() == 1, wasIn = p.instrument.koruptVoice.load() != 0;
-        mouse.click (mouse.at (e->korupt.inVoice));
-        const bool voiceOff = (p.instrument.koruptVoice.load() != 0) == ! wasIn && e->korupt.inVoice.getToggleState() == ! wasIn;
-        mouse.click (mouse.at (e->korupt.on));
-        const bool switched = (p.instrument.koruptOn.load() == 1) == ! wasOn && e->korupt.on.getToggleState() == ! wasOn;
-        p.removeListener (&heard);
-        check (voiceOff && switched && heard.state >= 2, "KORUPT's IN VOICE and its switch by mouse: each moves the instrument and its button together, the host told there is something to save ("
-                                                            + juce::String ((int) voiceOff) + juce::String ((int) switched) + ", " + juce::String (heard.state) + ")");
-
-        juce::MemoryBlock mb;
-        p.getStateInformation (mb);
-        WildbandProcessor q;
-        q.setStateInformation (mb.getData(), (int) mb.getSize());
-        std::unique_ptr<juce::AudioProcessorEditor> qe (q.createEditor());
-        pump (300);
-        auto* qd = dynamic_cast<WildbandEditor*> (qe.get());
-        const bool same = qd != nullptr && patchText (q.patch()) == patchText (p.patch()) && patchText (qd->patch.graph) == patchText (p.patch()) && ! q.patch().normalConnected (kMixerIn1)
-                          && q.instrument.koruptOn.load() == p.instrument.koruptOn.load() && q.instrument.koruptVoice.load() == p.instrument.koruptVoice.load()
-                          && qd->korupt.on.getToggleState() == e->korupt.on.getToggleState() && qd->korupt.inVoice.getToggleState() == e->korupt.inVoice.getToggleState();
-        qe.reset();
-        check (same, "saved and opened in a second instance: its patch (channel 1's normal disconnected, VOICE OUT into IN 2), its patch bay, KORUPT's switch and IN VOICE and their buttons as this one's");
-
-        // ---- UI-10 (docs/p2/ROUTING.md, section 13.3; A45, S7): MASTER IN by mouse, on the same field - its socket named, its
-        // normal dashed from MIX; disconnected by a double-click and connected by another; REVERB OUT cabled into it by a
-        // stroke; the engine's plan following each (its normal too). Left as found with the rest, below.
-        std::printf ("UI-10 MASTER IN by mouse (A45)\n");
-        {
-            const auto normalPlanned = [&] { return p.instrument.plans.read().normalOff[kMasterAudioIn - kFirstInput] == ! p.patch().normalConnected (kMasterAudioIn); };
-            const bool named = std::string (moduleNames[ports[kMasterAudioIn].module]) == "MASTER" && std::string (ports[kMasterAudioIn].label) == "IN"
-                               && e->patch.socketAt (e->patch.socket (kMasterAudioIn)) == kMasterAudioIn && e->patch.getLocalBounds().toFloat().contains (e->patch.socket (kMasterAudioIn))
-                               && e->patch.normalSocket (kMasterAudioIn) == kMixerMixOut && p.patch().normalConnected (kMasterAudioIn) && p.patch().cableInto (kMasterAudioIn) < 0;
-            twice (socket (kMasterAudioIn));
-            const bool off = ! p.patch().normalConnected (kMasterAudioIn) && plays() && planned() && normalPlanned();
-            twice (socket (kMasterAudioIn));
-            const bool back = p.patch().normalConnected (kMasterAudioIn) && plays() && planned() && normalPlanned();
-            mouse.stroke (socket (kReverbAudioOut), socket (kMasterAudioIn), 16);
-            const bool cabled = p.patch().cableInto (kMasterAudioIn) == kReverbAudioOut && plays() && planned();
-            snap (*e, "9-master-in.png");
-            check (named && off && back && cabled, "UI-10 MASTER's socket named on the field, its normal dashed from MIX; a double-click disconnects it, another connects it; a stroke cables REVERB OUT into it; "
-                                                   "the processor's patch, its patch bay and the engine's plan follow each (" + juce::String ((int) named) + juce::String ((int) off) + juce::String ((int) back)
-                                                   + juce::String ((int) cabled) + ")");
-        }
-
-        p.setPatch (found);
-        p.setKorupt (onFound);
-        p.setKoruptVoice (voiceFound);
-        pump (200);
-        check (patchText (p.patch()) == patchText (found) && patchText (e->patch.graph) == patchText (found) && (p.instrument.koruptOn.load() == 1) == onFound
-                   && (p.instrument.koruptVoice.load() != 0) == voiceFound && e->korupt.on.getToggleState() == onFound && e->korupt.inVoice.getToggleState() == voiceFound,
-               "left as found: the patch, KORUPT's switch and IN VOICE, and their buttons");
-    }
+    // ---- UI-09 and UI-10: withdrawn with the dashed normals (docs/p2/ROUTING.md, section 16.2, A51). Their last passes are
+    // in docs/p2/evidence/master-in-gui.txt; their gestures for cables pass to UI-11.
 
     // ---- UI-03: the host's side
     std::printf ("UI-03 the host's side\n");
@@ -570,7 +535,7 @@ int main (int argc, char** argv)
         pump (300);
         check (std::abs (e->knobs[kDrift].getValue() - 0.9) < 1.0e-4, "DRIFT set by the host: its knob follows (" + juce::String (e->knobs[kDrift].getValue(), 3) + ")");
         WildbandProcessor q;
-        Graph g = Graph::defaultPatch();
+        Graph g = legacyDefault();
         g.disconnect (kRadioLevelOut, kResDriftIn);
         q.setPatch (g);
         q.instrument.dissolve = 3;
@@ -581,13 +546,15 @@ int main (int argc, char** argv)
         p.setStateInformation (mb.getData(), (int) mb.getSize());
         pump (400);
         p.removeListener (&heard);
-        check (patchText (e->patch.graph) == patchText (g) && e->places.getSelectedId() == 4 && heard.state == 0, "a restored state shows its patch and choices, and nothing is written back (" + juce::String (heard.state) + " notifications)");
+        // A53: the field shows the patch played (UI-11 c); the place a state restores is the instrument's (its selector withdrawn)
+        check (patchText (e->patch.graph) == patchText (playedOf (p.heldPatch()).graph) && patchText (p.patch()) == patchText (g) && p.instrument.dissolve.load() == 3 && heard.state == 0,
+               "a restored state shows its patch and choices, and nothing is written back (" + juce::String (heard.state) + " notifications)");
     }
 
     // ---- UI-04: closed and opened again
     std::printf ("UI-04 closed and opened again\n");
     {
-        const auto patchBefore = patchText (p.patch());
+        const auto patchBefore = patchText (playedOf (p.heldPatch()).graph);      // A53: the field shows the patch played
         const double drift = p.parameter (kDrift).get();
         w.clearContentComponent();
         made.reset();
@@ -598,7 +565,7 @@ int main (int argc, char** argv)
             w.setContentNonOwned (made.get(), true);
             pump (250);
             auto* again = dynamic_cast<WildbandEditor*> (made.get());
-            same = same && again != nullptr && patchText (again->patch.graph) == patchBefore && std::abs (again->knobs[kDrift].getValue() - drift) < 1.0e-4 && again->places.getSelectedId() == 4;
+            same = same && again != nullptr && patchText (again->patch.graph) == patchBefore && std::abs (again->knobs[kDrift].getValue() - drift) < 1.0e-4;
             w.clearContentComponent();
             made.reset();
             pump (100);
@@ -620,12 +587,18 @@ int main (int argc, char** argv)
         pump (500);
         Mouse mouse2 { *f, w2.getPeer() };
         const auto knobsBefore = p.parameter (kShape).get();
+        const auto firstBefore = patchText (played (p));      // the first instance's patch played, untouched by the second (A55)
         mouse2.stroke (mouse2.at (f->knobs[kShape]), mouse2.at (f->knobs[kShape]) + juce::Point<float> (0, -60));
         mouse2.stroke (mouse2.at (f->patch, f->patch.socket (kLocalAudioOut)), mouse2.at (f->patch, f->patch.socket (kResAudioIn)), 16);
         mouse2.click (mouse2.at (f->modes[1]));
         mouse2.click (mouse2.at (f->receive));
-        const bool otherActed = std::abs (other.parameter (kShape).get() - paramDefaults[kShape]) > 0.05f && other.patch().cableInto (kResAudioIn) == kLocalAudioOut && other.instrument.mode.load() == 1 && other.receiving();
-        const bool firstUntouched = juce::exactlyEqual (p.parameter (kShape).get(), knobsBefore) && p.patch().cableInto (kResAudioIn) == kRadioAudioOut && p.instrument.mode.load() == 0 && ! p.receiving() && other.instrument.ccMap[30].load() < 0;
+        const bool otherActed = std::abs (other.parameter (kShape).get() - paramDefaults[kShape]) > 0.05f && played (other).cableInto (kResAudioIn) == kLocalAudioOut && other.instrument.mode.load() == 1 && other.receiving();
+        const bool firstUntouched = juce::exactlyEqual (p.parameter (kShape).get(), knobsBefore) && patchText (played (p)) == firstBefore && p.instrument.mode.load() == 0 && ! p.receiving() && other.instrument.ccMap[30].load() < 0;
+        if (! (otherActed && firstUntouched))      // which part (A55's second run): a note, the line unchanged
+            note ("UI-05 parts: second SHAPE " + juce::String (other.parameter (kShape).get(), 3) + ", its cables into the resonator's IN \"" + patchText (played (other)) + "\", DRY " + juce::String (other.instrument.mode.load())
+                  + ", RECEIVE " + juce::String ((int) other.receiving()) + "; first SHAPE moved " + juce::String ((int) ! juce::exactlyEqual (p.parameter (kShape).get(), knobsBefore)) + ", first cable into IN "
+                  + juce::String (played (p).cableInto (kResAudioIn)) + " (RADIO AUDIO " + juce::String (kRadioAudioOut) + ", LOCAL " + juce::String (kLocalAudioOut) + "), mode " + juce::String (p.instrument.mode.load())
+                  + ", RECEIVE " + juce::String ((int) p.receiving()) + ", second's CC 30 " + juce::String (other.instrument.ccMap[30].load()));
         check (otherActed && firstUntouched, "the second instance's knob, cable, DRY and RECEIVE act on it alone; the first's MIDI map is its own");
         snap (*f, "4-second-instance.png");
         other.setReceive (false);

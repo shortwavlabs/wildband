@@ -3,6 +3,7 @@
 // WILDBAND P0 engine tests. Plain checks, no framework; exit code = number of failed checks.
 // `wildband_tests --metrics` also prints level/brightness figures for a few control states (proxies, not listening).
 #include "../src/Engine.h"
+#include "Legacy.h"
 #include "baseline/Engine.h"
 #include "../src/ReceiverControl.h"   // the auditioned engine, frozen: reference for depth +100 %
 
@@ -51,13 +52,13 @@ RoutingPlan garbagePlan (std::mt19937& rng)
 {
     // Half with garbage sources, which the engine refuses whole (A1); half the default patch's with garbage depths, which
     // it adopts, so that every depth is checked where it is read
-    RoutingPlan p = RoutingPlan::fromGraph (Graph::defaultPatch());
+    RoutingPlan p = RoutingPlan::fromGraph (legacyInstrument().graph);      // the default patch of before, as it played (A51)
     const bool sources = rng() % 2 == 0;
     static const float nasty[] = { std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity(), -std::numeric_limits<float>::infinity(), 1.0e30f, -1.0e30f, -1.0f, 1.0f, 0.0f };
     for (int i = 0; i < kNumInputs; ++i)
     {
-        if (sources) for (auto& s : p.source[i]) s = (int8_t) (rng() & 0xff);
-        p.depth[i] = rng() % 3 == 0 ? nasty[rng() % 8] : (float) (rng() % 4001) / 1000.0f - 2.0f;
+        if (sources) for (auto& s : p.source[i]) s = (PortIndex) (rng() & 0xffff);      // the whole 16-bit index (A72)
+        for (auto& d : p.depth[i]) d = rng() % 3 == 0 ? nasty[rng() % 8] : (float) (rng() % 4001) / 1000.0f - 2.0f;      // each cable's (A66)
     }
     return p;
 }
@@ -132,15 +133,16 @@ void testBounded()
             c.gap = trial % 3 == 0 ? 0.0f : u (rng) * 2.0f;                          // CT-11: tuner static in the hostile runs
             c.strikeResponse = trial % 5 == 4 ? 99 : trial % 3;                      // SR-06: every response (and a nonsense value)
             c.model = trial % 11 == 10 ? -7 : trial % 3;                             // every model and place of DISSOLVE (and nonsense values)
-            c.dissolve = trial % 7 == 6 ? 42 : (trial / 2) % 5;
+            const int place = trial % 7 == 6 ? 42 : (trial / 2) % 5;
+            legacy (c, place);
             c.stereo = trial % 6 - 1; c.strum = trial % 5 - 1; c.staging = trial % 4 - 1; c.decay = trial % 3 - 1; c.drift = trial % 6 - 1;                       // LAB alternatives, nonsense values included
             c.room = { u (rng) * 3.0f, u (rng) * 3.0f, u (rng) * 3.0f };             // out-of-range room values too
             if (trial % 4 == 3) c.plan = garbagePlan (rng);                          // garbage plans too
             else if (trial % 4 == 1)                                                // AT-08: every destination at -1 or +1
             {
-                Graph g = Graph::defaultPatch();
+                Graph g = legacyDefault();
                 for (int in = kResPitchIn; in < kResInputsEnd; ++in) g.setDepth (g.cableInto (in), in, trial % 8 == 1 ? -1.0f : 1.0f);
-                c.plan = RoutingPlan::fromGraph (g);
+                legacy (c, place, 0, g);
             }
             Engine e;
             e.prepare (fs);
@@ -158,10 +160,10 @@ void testDeterministicAndBlockInvariant()
     const auto x = testSource (48000.0, 48000 * 3);
     auto c = defaults();
     c.p[kDrift] = 0.8f; c.p[kCouple] = 0.9f; c.p[kFeedback] = 0.85f; c.room = { 0.5f, 0.3f, 0.6f }; c.detune = 0.4f;
-    Graph depths = Graph::defaultPatch();                                           // AT-08: with mixed signed depths
+    Graph depths = legacyDefault();                                           // AT-08: with mixed signed depths
     const float mixed[] = { -1.0f, 0.4f, -0.6f, 1.0f, -0.25f, 0.8f };
     for (int in = kResPitchIn; in < kResInputsEnd; ++in) depths.setDepth (depths.cableInto (in), in, mixed[in - kResPitchIn]);
-    c.plan = RoutingPlan::fromGraph (depths);
+    apply (migrate ({ .cables = depths }), c);
     c.gap = 1.0f; c.p[kStatic] = 0.8f;                                              // CT-11: with tuner static playing
     Buf ref;
     for (int block : { 1, 64, 1000, 0 })
@@ -326,7 +328,8 @@ void testGraph()
     CHECK (g.check (-1, kResAudioIn) == ConnectError::UnknownPort && g.check (kRadioAudioOut, kNumPorts) == ConnectError::UnknownPort);
     CHECK (g.connect (kRadioLevelOut, kResDampIn) == ConnectError::None);
     CHECK (g.connect (kRadioLevelOut, kResDampIn) == ConnectError::Duplicate);
-    CHECK (g.connect (kRoomLevelOut, kResDampIn) == ConnectError::FanIn);             // one cable per input
+    CHECK (g.connect (kRoomLevelOut, kResDampIn) == ConnectError::None);              // four cables per control input (D2, A66)
+    CHECK (g.disconnect (kRoomLevelOut, kResDampIn) == ConnectError::None);
     CHECK (g.connect (kRadioLevelOut, kResFeedbackIn) == ConnectError::None);         // one output, many inputs
     CHECK (g.connect (kRadioLevelOut, kResDriftIn) == ConnectError::None);
     CHECK (g.size() == 3 && g.cableInto (kResFeedbackIn) == kRadioLevelOut && g.cableInto (kResPitchIn) == -1);
@@ -338,7 +341,7 @@ void testGraph()
     CHECK (plan.sourceOf (kResDampIn) == kRoomLevelOut && plan.sourceOf (kResAudioIn) == -1);
     for (int p = 0; p < kNumPorts; ++p) CHECK (findPort (ports[p].id) == p);
     CHECK (findPort ("resonator.nope") == -1);
-    CHECK (Graph::defaultPatch().size() == 7);
+    CHECK (legacyDefault().size() == 7);
 }
 
 /** A cable must change the sound, pulling it must undo that, and COUPLE at zero must silence every control cable. */
@@ -354,7 +357,7 @@ void testPatching()
         auto c = defaults();
         c.p[kCouple] = couple; c.p[kDrift] = 0.6f;
         c.room = room;
-        c.plan = RoutingPlan::fromGraph (g);
+        apply (migrate ({ .cables = g }), c);
         Engine e;
         e.prepare (48000.0);
         Buf l (x.size()), r (x.size());
@@ -411,7 +414,7 @@ void testPatching()
         constexpr Port p1Out[] = { kRadioAudioOut, kLocalAudioOut, kRadioLevelOut, kRadioActivityOut, kRoomLevelOut, kRoomActivityOut, kRoomBrightnessOut };
         for (int tries = 0; tries < 12; ++tries) g.connect (p1Out[rng() % 7], kResAudioIn + (int) (rng() % 7));
         if (seg % 2 == 0) g.connect (kRadioAudioOut, kResAudioIn);
-        c.plan = RoutingPlan::fromGraph (g);
+        apply (migrate ({ .cables = g }), c);
         Buf l (1200), r (1200);
         e.process (tone.data() + seg * 1200, tone.data() + seg * 1200, tone.data() + seg * 1200, l.data(), r.data(), 1200, c);
         y.insert (y.end(), l.begin(), l.end());
@@ -444,13 +447,14 @@ void testNoAllocation()
     watched = pthread_self();
     malloc_logger = countAllocs;
     { void* volatile p = std::malloc (64); std::free (p); }                         // positive control
+    legacy (c, 0);                                                                  // (its table built before anything is counted)
     const int control = allocs.exchange (0);
     for (int b = 0; b < 4000; ++b)
     {
         c.p[b % kNumParams] = (float) (b % 17) / 16.0f;
         c.gap = (b / 400) % 2 ? 1.0f : 0.0f;                                         // CT-11: static starting and stopping
         c.strikeResponse = (b / 250) % 3;                                            // SR-06
-        c.model = (b / 350) % 3; c.dissolve = (b / 700) % 5; c.stereo = (b / 500) % 4; c.strum = (b / 90) % 3; c.staging = (b / 130) % 2; c.decay = (b / 210) % 2; c.drift = (b / 170) % 3;                         // DV-03
+        c.model = (b / 350) % 3; { const auto keep = c.plan; legacy (c, (b / 700) % 5); c.plan = keep; } c.stereo = (b / 500) % 4; c.strum = (b / 90) % 3; c.staging = (b / 130) % 2; c.decay = (b / 210) % 2; c.drift = (b / 170) % 3;                         // DV-03
         c.mode = (Mode) ((b / 500) % 3);
         bus.publish (kEnvMicrophone, room.process (x.data(), 64), b);
         c.room = bus.read (b);
@@ -509,7 +513,7 @@ bool sameLater (const Buf& now, const Buf& then, int late)
     for (size_t i = n; i < now.size(); ++i) if (now[i] != then[i - n]) return false;      // (by value: a zero has no sign to hear)
     return true;
 }
-RoutingPlan plan (Graph g) { return RoutingPlan::fromGraph (g); }
+RoutingPlan plan (Graph g) { return RoutingPlan::fromGraph (migrate ({ .cables = g }).graph); }      // the cables of before, as they played (A51)
 Graph with (Graph g, int from, int to, float depth) { g.connect (from, to, depth); return g; }
 
 Controls loud()
@@ -527,10 +531,11 @@ void persistence()   // AT-02, AT-12
                                  "radio.level_out|resonator.drift_cv_in;room.level_out|resonator.feedback_cv_in;room.activity_out|resonator.pitch_cv_in;"
                                  "room.brightness_out|resonator.shape_cv_in");                    // exactly what P0 wrote for the default patch
     CHECK (old.size() == 7);
-    const auto a = RoutingPlan::fromGraph (old), b = RoutingPlan::fromGraph (Graph::defaultPatch());
-    for (int i = 0; i < kNumInputs; ++i) CHECK (std::memcmp (a.source[i], b.source[i], sizeof (a.source[i])) == 0 && a.depth[i] == 1.0f && b.depth[i] == 1.0f);
+    const auto a = RoutingPlan::fromGraph (old), b = RoutingPlan::fromGraph (legacyDefault());
+    auto ones = [] (const float* d) { for (int k = 0; k < kMaxFanIn; ++k) if (d[k] != 1.0f) return false; return true; };      // every cable's depth (A66)
+    for (int i = 0; i < kNumInputs; ++i) CHECK (std::memcmp (a.source[i], b.source[i], sizeof (a.source[i])) == 0 && ones (a.depth[i]) && ones (b.depth[i]));
 
-    Graph g = Graph::defaultPatch();
+    Graph g = legacyDefault();
     g.setDepth (kRoomLevelOut, kResFeedbackIn, -0.5f);
     g.setDepth (kRadioLevelOut, kResDampIn, 0.25f);
     g.setDepth (kRadioLevelOut, kResDriftIn, 0.0f);
@@ -538,7 +543,7 @@ void persistence()   // AT-02, AT-12
     CHECK (loadPatch (savePatch (g)).depthInto (kResFeedbackIn) == 1.0f);                         // topology alone: +1
     CHECK (loadPatch (savePatch (g, true)).depthInto (kResFeedbackIn) == -0.5f);                  // the three-field form is also readable on its own
     {
-        Graph other = Graph::defaultPatch();                                                      // depths for cables that are not there are ignored
+        Graph other = legacyDefault();                                                      // depths for cables that are not there are ignored
         other.disconnect (kRoomLevelOut, kResFeedbackIn);
         const Graph partial = loadPatch (savePatch (other), savePatch (g, true));
         CHECK (partial.size() == 6 && partial.cableInto (kResFeedbackIn) == -1 && partial.depthInto (kResDampIn) == 0.25f);
@@ -587,9 +592,7 @@ void persistence()   // AT-02, AT-12
             CHECK (Graph().check (g2[i].from, g2[i].to) == ConnectError::None);                     // each cable is one connect() would accept
             CHECK (std::isfinite (g2[i].depth) && g2[i].depth >= -1.0f && g2[i].depth <= 1.0f);
             if (ports[g2[i].to].type == PortType::Audio) CHECK (g2[i].depth == 1.0f);
-            if (ports[g2[i].to].type == PortType::CV)                                               // one cable per control input; up to four per audio input, summed (RD7, docs/p2/ROUTING.md)
-                for (int j = 0; j < i; ++j) CHECK (g2[j].to != g2[i].to);
-            CHECK (g2.cablesInto (g2[i].to) <= kMaxFanIn);
+            CHECK (g2.cablesInto (g2[i].to) <= kMaxFanIn);                                          // up to four per audio or control input (RD7; D2, A66)
         }
     }
     CHECK (loadPatch ("radio.level_out|resonator.damp_cv_in|nan").depthInto (kResDampIn) == 1.0f);
@@ -612,7 +615,8 @@ void graphRules()   // AT-13
     CHECK (g.setDepth (kRadioAudioOut, kResAudioIn, 0.5f) == ConnectError::NoDepth && g.depthInto (kResAudioIn) == 1.0f);
     CHECK (g.setDepth (kRoomLevelOut, kResPitchIn, 0.5f) == ConnectError::NotConnected);
     CHECK (g.depthInto (kResPitchIn) == 1.0f);                                                                           // no cable: +1 by convention
-    CHECK (g.connect (kRadioLevelOut, kResDampIn) == ConnectError::FanIn);                                               // existing rules unchanged
+    CHECK (g.connect (kRadioLevelOut, kResDampIn) == ConnectError::None && g.depthOf (kRadioLevelOut, kResDampIn) == 1.0f && g.depthOf (kRoomLevelOut, kResDampIn) == -1.0f);   // a second, its own depth (D2)
+    CHECK (g.disconnect (kRadioLevelOut, kResDampIn) == ConnectError::None);
     const auto p = RoutingPlan::fromGraph (g);
     CHECK (p.sourceOf (kResDampIn) == kRoomLevelOut && p.depthOf (kResDampIn) == -1.0f && p.depthOf (kResAudioIn) == 1.0f && p.sourceOf (kResPitchIn) == -1);
 }
@@ -629,7 +633,7 @@ void zeroCoupleAndAbsentSources()   // AT-03, AT-06, AT-07
     currentTest = "AT-06 COUPLE is the master";
     auto off = loud();
     off.p[kCouple] = 0.0f;
-    Graph busy = Graph::defaultPatch();
+    Graph busy = legacyDefault();
     const float d[] = { -1.0f, 0.5f, -0.3f, 1.0f, -0.8f, 0.2f };
     for (int in = kResPitchIn; in < kResInputsEnd; ++in) busy.setDepth (busy.cableInto (in), in, d[in - kResPitchIn]);
     CHECK (same (render (plan (audio), off).out, render (plan (busy), off).out));
@@ -835,9 +839,9 @@ void clickFree()   // AT-09
     Buf y;
     for (int seg = 0; seg < 80; ++seg)
     {
-        Graph g = Graph::defaultPatch();
+        Graph g = legacyDefault();
         for (int in = kResPitchIn; in < kResInputsEnd; ++in) g.setDepth (g.cableInto (in), in, (seg + in) % 2 ? 1.0f : -1.0f);   // every depth flips end to end
-        c.plan = RoutingPlan::fromGraph (g);
+        apply (migrate ({ .cables = g }), c);
         Buf l (1200), r (1200);
         e.process (tone.data() + seg * 1200, tone.data() + seg * 1200, tone.data() + seg * 1200, l.data(), r.data(), 1200, c);
         y.insert (y.end(), l.begin(), l.end());
@@ -858,7 +862,7 @@ void coherentHandOff()   // AT-11
     {
         RoutingPlan p;
         const int v = k % 200;
-        for (int i = 0; i < kNumInputs; ++i) { p.source[i][0] = (int8_t) ((v + i) % 100); p.depth[i] = (float) (v + 3 * i) / 250.0f - 0.5f; }
+        for (int i = 0; i < kNumInputs; ++i) { p.source[i][0] = (int8_t) ((v + i) % 100); p.depth[i][0] = (float) (v + 3 * i) / 250.0f - 0.5f; }
         return p;
     };
     auto whole = [] (const RoutingPlan& p)
@@ -867,7 +871,7 @@ void coherentHandOff()   // AT-11
         for (int v : { low, low + 100 })
         {
             bool ok = true;
-            for (int i = 0; i < kNumInputs; ++i) ok = ok && p.source[i][0] == (int8_t) ((v + i) % 100) && p.depth[i] == (float) (v + 3 * i) / 250.0f - 0.5f;
+            for (int i = 0; i < kNumInputs; ++i) ok = ok && p.source[i][0] == (int8_t) ((v + i) % 100) && p.depth[i][0] == (float) (v + 3 * i) / 250.0f - 0.5f;
             if (ok) return true;
         }
         return false;
@@ -891,7 +895,7 @@ void coherentHandOff()   // AT-11
     reader.join();
     CHECK (torn.load() == 0);
     CHECK (reads.load() > 1000);
-    CHECK (! whole ([&] { auto p = make (5); p.depth[3] = make (6).depth[3]; return p; }()));   // the check itself rejects a mixture
+    CHECK (! whole ([&] { auto p = make (5); p.depth[3][0] = make (6).depth[3][0]; return p; }()));   // the check itself rejects a mixture
     const RoutingPlan last = mail.read(), want = make (total);                // the reader always ends on the newest plan
     CHECK (std::memcmp (last.source, want.source, sizeof (want.source)) == 0 && std::memcmp (last.depth, want.depth, sizeof (want.depth)) == 0);
 }
@@ -901,9 +905,9 @@ void panic()   // AT-15
     currentTest = "AT-15 PANIC";
     auto c = loud();
     for (auto& p : c.p) p = 1.0f;
-    Graph g = Graph::defaultPatch();
+    Graph g = legacyDefault();
     for (int in = kResPitchIn; in < kResInputsEnd; ++in) g.setDepth (g.cableInto (in), in, -1.0f);
-    c.plan = RoutingPlan::fromGraph (g);
+    apply (migrate ({ .cables = g }), c);
     Engine e;
     e.prepare (48000.0);
     const auto loudIn = noise (48000, 1.0f);
@@ -956,7 +960,7 @@ void offCentreRegression()
                 Graph g;                                                  // no cable in STRIKE: that destination has its own tests
                 base::Graph bg;
                 for (auto cable : { std::pair<int, int> { kRadioAudioOut, kResAudioIn }, { kRadioLevelOut, kResDampIn }, { kRadioLevelOut, kResDriftIn } }) { g.connect (cable.first, cable.second); bg.connect (base::findPort (ports[cable.first].id), base::findPort (ports[cable.second].id)); }
-                c.plan = RoutingPlan::fromGraph (g);
+                apply (migrate ({ .cables = g }), c);
                 b.plan = base::RoutingPlan::fromGraph (bg);
                 const size_t n = (size_t) fs * 2 / 256 * 256;
                 const auto radio = testSource (fs, n), hiss = noise (n, 0.05f), local = noise (n, 0.2f, 5);
@@ -1082,7 +1086,7 @@ void throughTheEngine()   // CT-14
     Engine bare;
     bare.prepare (48000.0);
     auto pulled = c;
-    pulled.plan = RoutingPlan::fromGraph (Graph());                                 // no audio cable: static cannot reach the resonators
+    apply (migrate ({ .cables = Graph() }), pulled);                                 // no audio cable: static cannot reach the resonators
     CHECK (peak (mono (bare, silence, pulled)) == 0.0f);
     Engine detuned;                                                                 // and the off-centre ring modulator acts on it
     detuned.prepare (48000.0);
@@ -1364,7 +1368,7 @@ void all()
         Buf y;
         for (int seg = 0; seg < 60; ++seg)
         {
-            c.dissolve = seg % 5;
+            legacy (c, seg % 5);
             Buf l (2400), r (2400);
             e.process (tone.data() + seg * 2400, tone.data() + seg * 2400, tone.data() + seg * 2400, l.data(), r.data(), 2400, c);
             y.insert (y.end(), l.begin(), l.end());
@@ -1391,7 +1395,7 @@ void all()
                 return m;
             };
             auto base = defaults();
-            base.dissolve = v; base.p[kTone] = 0.2f; base.p[kPitch] = 0.1f; base.p[kDrift] = 0.0f; base.p[kCouple] = 0.0f;
+            legacy (base, v); base.p[kTone] = 0.2f; base.p[kPitch] = 0.1f; base.p[kDrift] = 0.0f; base.p[kCouple] = 0.0f;
             const float steady = maxStep (base, base);
             for (int p : { (int) kShape, (int) kTone, (int) kFeedback, (int) kMix, (int) kLevel, (int) kDrift, (int) kCouple })
                 for (float to : { 0.0f, 1.0f })
@@ -1419,7 +1423,7 @@ void all()
                 Buf l (loud2.size()), r (loud2.size());
                 for (size_t at = 0; at + 64 <= l.size(); at += 64)
                 {
-                    c4.dissolve = at < 48000 || at >= 192000 || ! away ? 1 : 0;
+                    legacy (c4, at < 48000 || at >= 192000 || ! away ? 1 : 0);
                     const Buf& in = at < (away ? 192000u : 48000u) ? loud2 : zeros;
                     e4.process (in.data() + at, in.data() + at, zeros.data() + at, l.data() + at, r.data() + at, 64, c4);
                 }
@@ -1436,7 +1440,7 @@ void all()
             Engine e2;
             e2.prepare (fs);
             auto c2 = defaults();
-            c2.dissolve = v; c2.p[kMix] = 1.0f; c2.p[kFeedback] = 0.9f;
+            legacy (c2, v); c2.p[kMix] = 1.0f; c2.p[kFeedback] = 0.9f;
             const auto x = testSource (fs, 48000 * 2);
             Buf l (x.size()), r (x.size());
             e2.process (x.data(), x.data(), x.data(), l.data(), r.data(), (int) x.size(), c2);
@@ -1450,7 +1454,7 @@ void all()
         for (int v = 1; v < 5; ++v)
         {
             auto c5 = defaults();                                                     // silence in, from the start: exact silence out
-            c5.dissolve = v; c5.p[kMix] = 1.0f; c5.p[kFeedback] = 0.9f; c5.p[kLevel] = 1.0f;
+            legacy (c5, v); c5.p[kMix] = 1.0f; c5.p[kFeedback] = 0.9f; c5.p[kLevel] = 1.0f;
             Engine e5;
             e5.prepare (fs);
             CHECK (peak (run (e5, Buf (48000, 0.0f), c5, 64)) == 0.0f);
@@ -1464,19 +1468,19 @@ void all()
             c6.p[kMix] = 1.0f; c6.p[kPitch] = 0.0f; c6.p[kFeedback] = 0.0f; c6.p[kShape] = 0.2f; c6.model = 2;
             const auto loud2 = noise (48000, 0.4f);
             const Buf zeros (48000 * 6, 0.0f);
-            c6.dissolve = v;
+            legacy (c6, v);
             run (e6, loud2, c6, 64);
-            c6.dissolve = 0;
+            legacy (c6, 0);
             run (e6, zeros, c6, 64);
-            c6.dissolve = v;
+            legacy (c6, v);
             const auto back = run (e6, zeros, c6, 64);
             CHECK (peak (back) < 2.0e-5f);                                            // (the resonator's own last breath is below that after 6 s)
             Engine e7;                                                                // selected for the first time after a second of sound: that second was never listened to
             e7.prepare (fs);
-            c6.dissolve = 0;
+            legacy (c6, 0);
             const auto before = run (e7, loud2, c6, 64);
             run (e7, Buf (48000, 0.0f), c6, 64);                                     // (a second for the resonator's tail to die)
-            c6.dissolve = v;
+            legacy (c6, v);
             const auto since = run (e7, Buf (zeros.begin(), zeros.begin() + 48000 * 2), c6, 64);
             CHECK (rms (before) > 1.0e-3f);
             CHECK (peak (Buf (since.begin(), since.begin() + 2 * 24000)) < 0.002f * peak (before));      // TIME is 1.6 s: it would be reading that second now
@@ -1578,7 +1582,7 @@ void all()
             g.connect (kRadioAudioOut, kResAudioIn);
             g.connect (kRoomLevelOut, kResDampIn);                                 // ROOM LEVEL -> TONE (Rings BRIGHTNESS)
             auto c = base;
-            c.plan = RoutingPlan::fromGraph (g);
+            apply (migrate ({ .cables = g }), c);
             c.room = { 0.9f, 0.0f, 0.0f };
             const auto uncoupled = rendered (c, x);
             auto quiet = c;
@@ -1635,7 +1639,7 @@ void all()
         static const int order[] = { 0, 1, 0, 2, 3, 4, 1, 3, 0, 4 };
         for (int seg = 0; seg < 60; ++seg)
         {
-            c.model = model; c.dissolve = order[seg % 10];
+            c.model = model; legacy (c, order[seg % 10]);
             Buf l (2400), r (2400);
             e.process (tone.data() + seg * 2400, tone.data() + seg * 2400, tone.data() + seg * 2400, l.data(), r.data(), 2400, c);
             y.insert (y.end(), l.begin(), l.end());
@@ -1653,7 +1657,7 @@ void all()
             Engine e;
             e.prepare (fs);
             auto c = defaults();
-            c.p[kTone] = 0.2f; c.p[kPitch] = 0.1f; c.dissolve = dissolve;
+            c.p[kTone] = 0.2f; c.p[kPitch] = 0.1f; legacy (c, dissolve);
             Buf tone (48000 * 8), y;
             for (size_t i = 0; i < tone.size(); ++i) tone[i] = 0.3f * std::sin (2.0f * kPi * 100.0f * (float) i / 48000.0f);
             static const int pairs[] = { 0, 1, 2, 0, 2, 1, 0 };
@@ -1776,6 +1780,27 @@ void all()
         CHECK (! r.receiving (0) && ! r.receiving (1));
         host.run (r, 10, true);
         CHECK (! r.shouldConnect (0));                                               // and nothing brings it back
+    }
+    currentTest = "RX-04b RECEIVE's grants, the user's gesture that releases STRIKE's PANIC hold (PR-4, A67)";
+    {
+        R r;
+        Host host;
+        host.h.prepared = true;
+        host.run (r, 1, true);
+        CHECK (r.grants() == 0);
+        r.setReceive (0, true);
+        r.setReceive (0, true);                                                      // already on: no second grant
+        CHECK (r.grants() == 1);
+        r.revokeAll();                                                               // PANIC: no grant
+        host.run (r, 1, true);
+        CHECK (r.grants() == 1);
+        r.toggleReceive (0);                                                         // MIDI's toggle: on
+        CHECK (r.grants() == 2);
+        r.toggleReceive (0);                                                         // off
+        r.setReceive (0, false);
+        CHECK (r.grants() == 2);
+        r.setReceive (1, true);                                                      // RADIO B's counts too
+        CHECK (r.grants() == 3);
     }
     currentTest = "RX-05 offline never connects";
     {

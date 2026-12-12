@@ -40,6 +40,7 @@
 
 - **`src/Korupt.h`**, WILDBAND's own code (licence: §6, KD3). WILDBAND's own one-poles, Schmitt trigger and counters. The input stage, the core, and **`korupt::Channel`**: the module's path for one channel (clamp ±1.5, stage, trigger, core), with `prepare(rate)`, `reset()`, `process(x)` and the seven outputs (mixed, square, oscillator, subharmonic, lock, tracking, glitch). WILDBAND's ±1 is the module's ±5 V, so there is no gain change.
 - **Its own DSP boundary** (roadmap, 2026-12-04): its own state, controls, processing and reset. No engine, interface or host code, so that P2 patches it without rewriting it. Mono; the module's polyphony and CV inputs are not ported (the patch field drives the controls).
+  - **Added 2026-12-11 (A72, OD-1, OD-5):** the CV inputs are now built, in the engine and not in KORUPT's DSP: five for its knobs (L0) and two stepped for its programs. Its own boundary is unchanged. See [PORTS-AND-PARAMETERS.md](../PORTS-AND-PARAMETERS.md), KORUPT's ports.
 - **Corrections,** each a separate switch. All off is **as written**, which is what KQ-01 compares sample for sample:
 
 | | Correction | Why |

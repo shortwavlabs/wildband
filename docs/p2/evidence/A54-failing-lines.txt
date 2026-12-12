@@ -1,0 +1,69 @@
+A54's full ctest: the 62 failing lines, verbatim, in the order the run printed them
+===================================================================================
+
+The run recorded in A54-headless.txt (src as at 9538d7d, unchanged through 688a1a6; `ctest -E wildband_talora_parity`,
+2026-12-08). Copied from that run's LastTest.log, which the next ctest overwrites, with each line's suite. Nothing is
+edited. Their dispositions: DISPOSITIONS.md (step 2d, A56).
+
+ 1  wildband_rings_tests:   FAIL  44.1 kHz: through 18 changes of model and DISSOLVE, sample by sample against what alignment demands: NOT EVALUABLE, it reads the voice's removed internals (restatement proposed, A51)
+ 2  wildband_rings_tests:   FAIL  48.0 kHz: through 18 changes of model and DISSOLVE, sample by sample against what alignment demands: NOT EVALUABLE, it reads the voice's removed internals (restatement proposed, A51)
+ 3  wildband_rings_tests:   FAIL  88.2 kHz: through 18 changes of model and DISSOLVE, sample by sample against what alignment demands: NOT EVALUABLE, it reads the voice's removed internals (restatement proposed, A51)
+ 4  wildband_rings_tests:   FAIL  96.0 kHz: through 18 changes of model and DISSOLVE, sample by sample against what alignment demands: NOT EVALUABLE, it reads the voice's removed internals (restatement proposed, A51)
+ 5  wildband_rings_tests:   FAIL  192.0 kHz: through 18 changes of model and DISSOLVE, sample by sample against what alignment demands: NOT EVALUABLE, it reads the voice's removed internals (restatement proposed, A51)
+ 6  wildband_room_section_tests:   FAIL  RQ-01 at 44100 Hz: 14 of 17 renders identical to the baseline's
+ 7  wildband_room_section_tests:   FAIL  RQ-01 at 44100 Hz, ROOM off with its controls moving and CLEAR pressed: 14 of 17 identical
+ 8  wildband_room_section_tests:   FAIL  RQ-01 at 48000 Hz: 14 of 17 renders identical to the baseline's
+ 9  wildband_room_section_tests:   FAIL  RQ-01 at 48000 Hz, ROOM off with its controls moving and CLEAR pressed: 14 of 17 identical
+10  wildband_room_section_tests:   FAIL  RQ-01 at 96000 Hz: 14 of 17 renders identical to the baseline's
+11  wildband_room_section_tests:   FAIL  RQ-01 at 96000 Hz, ROOM off with its controls moving and CLEAR pressed: 14 of 17 identical
+12  wildband_room_section_tests:   FAIL  RQ-01 at 192000 Hz: 14 of 17 renders identical to the baseline's
+13  wildband_room_section_tests:   FAIL  RQ-01 at 192000 Hz, ROOM off with its controls moving and CLEAR pressed: 14 of 17 identical
+14  wildband_korupt_integration_tests:   FAIL  KI-01 at 44100 Hz: 15 of 34 renders (ROOM off and on) identical to the engine before KORUPT
+15  wildband_korupt_integration_tests:   FAIL  KI-01 at 48000 Hz: 15 of 34 renders (ROOM off and on) identical to the engine before KORUPT
+16  wildband_korupt_integration_tests:   FAIL  KI-01 at 96000 Hz: 15 of 34 renders (ROOM off and on) identical to the engine before KORUPT
+17  wildband_loop_integration_tests:   FAIL  LI-01 at 44100 Hz: 27 of 68 renders (ROOM and KORUPT off and on) identical to the engine before LOOP, whole, with PANIC, and from PANIC on
+18  wildband_loop_integration_tests:   FAIL  LI-01 at 48000 Hz: 28 of 68 renders (ROOM and KORUPT off and on) identical to the engine before LOOP, whole, with PANIC, and from PANIC on
+19  wildband_loop_integration_tests:   FAIL  LI-01 at 96000 Hz: 27 of 68 renders (ROOM and KORUPT off and on) identical to the engine before LOOP, whole, with PANIC, and from PANIC on
+20  wildband_loop_integration_tests:   FAIL  LI-01 at 44100 Hz, of 68: 27 CAPTURE, then CLEAR while capturing: the engine before LOOP, whole
+21  wildband_loop_integration_tests:   FAIL  LI-01 at 44100 Hz, of 68: 27 CAPTURE, then PANIC while capturing: the engine before LOOP with PANIC, whole
+22  wildband_loop_integration_tests:   FAIL  LI-01 at 44100 Hz, of 68: 29 a loop heard (68 changed the output), then PANIC: from PANIC on, the engine before LOOP
+23  wildband_loop_integration_tests:   FAIL  LI-01 at 44100 Hz, of 68: 29 a loop heard, then CLEAR, then PANIC: from PANIC on, the engine before LOOP
+24  wildband_loop_integration_tests:   FAIL  LI-01 at 48000 Hz, of 68: 28 CAPTURE, then CLEAR while capturing: the engine before LOOP, whole
+25  wildband_loop_integration_tests:   FAIL  LI-01 at 48000 Hz, of 68: 28 CAPTURE, then PANIC while capturing: the engine before LOOP with PANIC, whole
+26  wildband_loop_integration_tests:   FAIL  LI-01 at 48000 Hz, of 68: 29 a loop heard (68 changed the output), then PANIC: from PANIC on, the engine before LOOP
+27  wildband_loop_integration_tests:   FAIL  LI-01 at 48000 Hz, of 68: 29 a loop heard, then CLEAR, then PANIC: from PANIC on, the engine before LOOP
+28  wildband_loop_integration_tests:   FAIL  LI-01 at 96000 Hz, of 68: 27 CAPTURE, then CLEAR while capturing: the engine before LOOP, whole
+29  wildband_loop_integration_tests:   FAIL  LI-01 at 96000 Hz, of 68: 27 CAPTURE, then PANIC while capturing: the engine before LOOP with PANIC, whole
+30  wildband_loop_integration_tests:   FAIL  LI-01 at 96000 Hz, of 68: 29 a loop heard (68 changed the output), then PANIC: from PANIC on, the engine before LOOP
+31  wildband_loop_integration_tests:   FAIL  LI-01 at 96000 Hz, of 68: 29 a loop heard, then CLEAR, then PANIC: from PANIC on, the engine before LOOP
+32  wildband_routing_tests:   FAIL  RT-01 LOOP: every sample as before the routing (0 of 3 rates)
+33  wildband_routing_tests:   FAIL  RT-01 LOOP, ROOM on: every sample as before the routing (0 of 3 rates)
+34  wildband_routing_tests:   FAIL  RT-01 LOOP, KORUPT on: every sample as before the routing (0 of 3 rates)
+35  wildband_routing_tests:   FAIL  RT-01 LOOP, ROOM and KORUPT on: every sample as before the routing (0 of 3 rates)
+36  wildband_routing_tests:   FAIL  RT-01 LOOP, DRY: every sample as before the routing (0 of 3 rates)
+37  wildband_routing_tests:   FAIL  RT-01 a swap to LOCAL and back: every sample as before the routing (0 of 3 rates)
+38  wildband_routing_tests:   FAIL  RT-01 a swap to LOCAL and back, ROOM and KORUPT on: every sample as before the routing (0 of 3 rates)
+39  wildband_routing_tests:   FAIL  RT-01 other control cables: every sample as before the routing (0 of 3 rates)
+40  wildband_routing_tests:   FAIL  RT-01 DISSOLVE's places, the mode, KORUPT and ROOM switched: every sample as before the routing (0 of 3 rates)
+41  wildband_routing_tests:   FAIL  RT-03 DISSOLVE: LOCAL into four inputs at once, the same samples as with that cable alone
+42  wildband_routing_tests:   FAIL  RT-02 ROOM's FILTER, DELAY and REVERB: each through a cable, the samples of ROOM's section driven directly
+43  wildband_routing_tests:   FAIL  A31 KORUPT in the voice: its four patch outputs exactly the trim times the untrimmed ones (192000 samples not; largest untrimmed 1.350)
+44  wildband_routing_tests:   FAIL  A31 KORUPT in the voice, VINTAGE: its four patch outputs exactly the trim times the untrimmed ones (192000 samples not; largest untrimmed 1.359)
+45  wildband_routing_tests:   FAIL  A31 KORUPT out of it: its four patch outputs exactly the trim times the untrimmed ones (192000 samples not; largest untrimmed 1.350)
+46  wildband_routing_tests:   FAIL  A31 KORUPT out of it, VINTAGE: its four patch outputs exactly the trim times the untrimmed ones (192000 samples not; largest untrimmed 1.359)
+47  wildband_routing_tests:   FAIL  RT-24b LOCAL alone into MASTER IN: the master is the ceiling of 2 LEVEL^2 LOCAL from its first sample (0 samples differ); MIX OUT unchanged
+48  wildband_routing_tests:   FAIL  RT-24f MASTER IN's normal swapped live for LOCAL and back: RT-08's bounds (step 0.0102 against 0.0105 (0.97 x), envelope +0.00 dB; step 0.0180 against 0.0117 (1.54 x), envelope -3.55 dB); RD10's dip, the smallest 10 ms RMS against the steady: -2.7 dB (reported)
+49  wildband_routing_tests:   FAIL  RT-38 an impulse from LOCAL through the resonator into channel 2: first heard 22 samples later, from the latency (102) and before twice it at 44.1 kHz
+50  wildband_routing_tests:   FAIL  RT-38 an impulse from LOCAL through the resonator into channel 2: first heard 51 samples later, from the latency (208) and before twice it at 96.0 kHz
+51  wildband_routing_tests:   FAIL  RT-08a switching, development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, KORUPT on: 84 measures (inputs and the mixer's paths against the plans' renders, the modules' paths against the replay), 0 above 1.1 x (resonator.audio_in plugged: its replay differs before the handover; space.filter_in plugged: its replay differs before the handover; space.delay_in plugged: its replay differs before the handover; space.reverb_in plugged: its replay differs before the handover)
+52  wildband_routing_tests:   FAIL  RT-08b gain, development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, KORUPT on: 58 envelopes at the mix over 1 s within +0.5 dB of the replay's (every input but mixer.in_1, reported) (worst 3.775 dB, space.delay_in pulled (R))
+53  wildband_routing_tests:   FAIL  RT-08a switching, development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, KORUPT off: 109 measures (inputs and the mixer's paths against the plans' renders, the modules' paths against the replay), 0 above 1.1 x (resonator.audio_in plugged: its replay differs before the handover; space.filter_in plugged: its replay differs before the handover; space.delay_in plugged: its replay differs before the handover; space.reverb_in plugged: its replay differs before the handover)
+54  wildband_routing_tests:   FAIL  RT-08b gain, development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, KORUPT off: 58 envelopes at the mix over 1 s within +0.5 dB of the replay's (every input but mixer.in_1, reported) (worst 13.752 dB, space.filter_in pulled (R))
+55  wildband_routing_tests:   FAIL  RT-08a switching, development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 3 ms in (the first's fade-out), KORUPT on: 86 measures (inputs and the mixer's paths against the plans' renders, the modules' paths against the replay), 0 above 1.1 x (resonator.audio_in plugged: its replay differs before the handover; space.filter_in plugged: its replay differs before the handover; space.delay_in plugged: its replay differs before the handover; space.reverb_in plugged: its replay differs before the handover)
+56  wildband_routing_tests:   FAIL  RT-08b gain, development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 3 ms in (the first's fade-out), KORUPT on: 58 envelopes at the mix over 1 s within +0.5 dB of the replay's (every input but mixer.in_1, reported) (worst 3.775 dB, space.delay_in moved (R))
+57  wildband_routing_tests:   FAIL  RT-08a switching, development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 3 ms in (the first's fade-out), KORUPT off: 107 measures (inputs and the mixer's paths against the plans' renders, the modules' paths against the replay), 0 above 1.1 x (resonator.audio_in plugged: its replay differs before the handover; space.filter_in plugged: its replay differs before the handover; space.delay_in plugged: its replay differs before the handover; space.reverb_in plugged: its replay differs before the handover)
+58  wildband_routing_tests:   FAIL  RT-08b gain, development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 3 ms in (the first's fade-out), KORUPT off: 58 envelopes at the mix over 1 s within +0.5 dB of the replay's (every input but mixer.in_1, reported) (worst 13.752 dB, space.filter_in moved (R))
+59  wildband_routing_tests:   FAIL  RT-08a switching, development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 7.5 ms in (the first's fade-in), KORUPT on: 81 measures (inputs and the mixer's paths against the plans' renders, the modules' paths against the replay), 0 above 1.1 x (resonator.audio_in plugged: its replay differs before the handover; space.filter_in plugged: its replay differs before the handover; space.delay_in plugged: its replay differs before the handover; space.reverb_in plugged: its replay differs before the handover)
+60  wildband_routing_tests:   FAIL  RT-08b gain, development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 7.5 ms in (the first's fade-in), KORUPT on: 58 envelopes at the mix over 1 s within +0.5 dB of the replay's (every input but mixer.in_1, reported) (worst 3.784 dB, space.delay_in moved (R))
+61  wildband_routing_tests:   FAIL  RT-08a switching, development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 7.5 ms in (the first's fade-in), KORUPT off: 107 measures (inputs and the mixer's paths against the plans' renders, the modules' paths against the replay), 0 above 1.1 x (resonator.audio_in plugged: its replay differs before the handover; space.filter_in plugged: its replay differs before the handover; space.delay_in plugged: its replay differs before the handover; space.reverb_in plugged: its replay differs before the handover)
+62  wildband_routing_tests:   FAIL  RT-08b gain, development: 1 kHz at 0.5, LOCAL 330 Hz at 0.4, 48 kHz, 64-sample blocks, a second change 7.5 ms in (the first's fade-in), KORUPT off: 58 envelopes at the mix over 1 s within +0.5 dB of the replay's (every input but mixer.in_1, reported) (worst 12.364 dB, space.filter_in moved (R))

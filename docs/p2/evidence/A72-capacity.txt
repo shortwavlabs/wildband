@@ -1,0 +1,59 @@
+A72 step 2: the routing's capacity (OD-19), recorded 2026-12-11
+================================================================
+Change: a set of inputs (Mask) 64 -> 128 bits (unsigned __int128); a port index in a cable and a plan int8_t -> int16_t
+(PortIndex); Graph::kMaxConnections 64 -> 128. Step and node sets keep their 64-member asserts.
+
+Baseline taken at 8910e88 (step 1), before any edit, compared after:
+- The 14 demo patches (tests/fixtures/patches): saved text, older-form text, normals off, the older form's fingerprint
+  and the routing plan (every source, depth, late flag and the step order): identical. Only the capacity line differs.
+- RT-01's oracle digests (--print-digests, 12 configurations at 44.1, 48 and 96 kHz): identical.
+- Saved forms are by name (from|to|depth, off|<id>, FNV-1a over names): no byte of any saved form depends on the types.
+
+RT-45 (wildband_routing_tests --capacity), written first and seen failing (a, b, c, e: 4 of 9 before the change):
+  RT-45 the routing's capacity: 128 inputs, 16-bit port indices, 128 cables (A72, OD-19)
+    pass  RT-45a a set of inputs holds 128: bits 0 to 127 each alone, none aliased across 31/32, 63/64 and 95/96
+    pass  RT-45a every input of the registry with a normal (9): its off| saved and read back alone, and all together
+    pass  RT-45b a port index past 127 kept whole in a cable and in a plan (200, 300, 1000; synthetic, the registry has 85)
+    pass  RT-45c the most cables a patch takes, 128 (128 made), each valid; another refused as Full; the plan valid
+    pass  RT-45d at 128 cables each in its input's plan with its own depth (60 depths on CV inputs, 32 inputs at their fan-in)
+    pass  RT-45e 128 cables saved and loaded, the same cables in the same order (5367 characters); the older form's text likewise
+    (sizes: a cable 8 bytes, a patch 1028, a plan 1172, an engine 30360)
+    pass  RT-45e a cable stays 8 bytes; a patch and a plan no larger than their contents
+    pass  RT-45f the saved text's first 64 entries are the first 64 cables made, in order (what a 64-cable build keeps)
+    pass  RT-45g a 128-cable patch published and read 59 times while the engine plays it: no allocation on the reading thread, finite, the peak 0.391514 under the ceiling
+  9 checks, 0 failed
+
+The bits past 63 and the port indices past 127 are synthetic: no registry input is at 64 or more yet, and there are
+85 ports. RT-45a iterates the registry, so it extends itself as inputs are appended.
+
+RT-45f in a sealed older build (wildband_plugin_check rollback=tests/fixtures/patches, older= and olderau= the
+p2-modulation-1 candidate's VST3 and AU, read only; its SHA256SUMS verified before and after: 145 of 145 OK, 146 files):
+  pass  RT-45f VST3 128 cables in the older build: it keeps the first 64 made, in order, and re-saves them (64 kept);
+        3 s at 48 kHz, every sample finite, peak 0.0000 under the ceiling
+  pass  RT-45f AudioUnit, the same
+  Reopened here after the older build re-saved it, the patch is those 64: a rollback past 64 cables loses the rest.
+  In the same run (exit 6, 28 checks, 6 failed), RT-41's "exact zeros" lines for explicit patches (New, New with
+  KORUPT, one off every grid; VST3 and AU) fail against this older build: it played them (peak 0.147 and 0.191).
+  INFERRED, not established: RT-41's rule is for a build that cannot read an explicit patch, and p2-modulation-1 can.
+  No run at 8910e88 against the same older build was made to show it. Carried as an open item, not judged here.
+
+PU-08 (the state check), its section 16.5 rule at the new limit (amended, dated, in ROUTING.md): the three largest
+configurations at 128 cables restore exactly, re-save byte for byte, and stay within the bound (8433, 13764 and 13622
+bytes, the bound 20123). State check 144 of 144.
+
+Real time (wildband_routing_tests --cost, best of 3, 96 kHz / 32, model 0, mean per block):
+  at 8910e88:                                  15.64 us (4.7 % of the period), worst 44.2 us
+  after:                                       15.79 us (4.7 %), worst 43.4 us
+  after, WILDBAND with every free CV slot cabled (120 cables): 16.04 us (4.8 %), worst 44.0 us
+  after, the 128-cable fixture (fullGraph, in place of WILDBAND's patch; one run, model 0): 4.88 us (1.5 %), worst 27.2 us.
+    Lower because it is not WILDBAND's voice: INFERRED, the modules its cables do not reach sleep (A9), so it measures
+    less work. Kept as a note; the 120-cable row is the one comparable with the baseline.
+  RT-13 stays open; these are a pilot's numbers on one machine, not a qualification.
+
+ctest after the change: 15 of 19 with the state check's PU-08 failing, then PU-08's rule applied and the state check
+run alone (144 of 144). One complete run of ctest, the PANIC check and the lifecycle and tuner scripts on the engine of
+this commit: recorded with the patch field's commit that follows it (A72-patch-field.txt). The three known failures stand:
+LI-01, RP-05 at 88.2 kHz, RT-01 row 10. Routing suite: RT-01 row 10 only. wildband_tests 1172 of 1172 (its garbage
+plans now draw source indices from the whole 16-bit range).
+
+Correction, 2026-12-11 (A73): the INFERRED line above is established in A73.txt section 1, by running both builds.

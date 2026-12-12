@@ -66,6 +66,11 @@ public:
             if (i >= kMixMute1) addParameter (hostMixer[(size_t) i] = new juce::AudioParameterBool (id, name, mixerParamDefaults[i] >= 0.5f));
             else addParameter (hostMixer[(size_t) i] = new juce::AudioParameterFloat (id, name, juce::NormalisableRange<float> (0.0f, 1.0f), mixerParamDefaults[i]));
         }
+        // DRIFT A's and B's eight (C3.2, A68): version hint 7, so they come after the mixer's. In the original's ranges, MIX
+        // -1 .. +1. Never reorder, rename or re-hint one
+        for (int i = 0; i < kNumDriftParams; ++i)
+            addParameter (hostDrift[(size_t) i] = new juce::AudioParameterFloat (juce::ParameterID { driftParamIds[i], 7 }, juce::String ("DRIFT ") + driftParamNames[i],
+                                                                                 juce::NormalisableRange<float> (driftParamMin (i), 1.0f), driftParamDefaults[i]));
         for (int i = 0; i < kNumStations; ++i) stations[(size_t) i] = kDefaultStations[i];
         // Test aid (inert unless set): WILDBAND_TEST_STATIONS="url1,url2,..." replaces the default stations, so a
         // local server can count connections. It changes only where a station request would go, never when.
@@ -92,6 +97,7 @@ public:
         const juce::ScopedLock sl (receiverLock);
         requests.discardToggles();
         control.setReceive (0, on);
+        instrument.receiveGrants = control.grants();      // at once, so a PANIC after it outranks it (PR-4)
         if (! on) cancelLocked();
     }
     bool receiving() const { const juce::ScopedLock sl (receiverLock); return control.receiving (0); }
@@ -99,6 +105,7 @@ public:
     {
         const juce::ScopedLock sl (receiverLock);     // one step for the timer, which counts hushes under this lock
         instrument.radio.hush();        // silent from now on, until this PANIC's own revocation has stopped the radio (docs/p1/PANIC-FIX.md)
+        instrument.receiveGrants = control.grants();      // before PANIC: a RECEIVE made before it is outranked (PR-4)
         instrument.requestPanic();      // LOCAL and ROOM held, and the engine silences itself on the next audio block
         const int hushes = instrument.radio.hushCount();
         revoke();
@@ -127,14 +134,50 @@ public:
     /** The station the receiver holds a connection to, or -1 (RECEIVE off, or the host not playing). */
     int tunedStation() const { const juce::ScopedLock sl (receiverLock); return connected ? tuned : -1; }
     juce::AudioParameterFloat& parameter (int i) { return *hostParams[(size_t) i]; }
-    /** The patch the engine plays: a copy. */
-    Graph patch() const { const juce::ScopedLock sl (patchLock); return graph; }
-    /** The editor's patch bay: the engine plays `g` from its next block, and the host is told there is something to save. */
-    void setPatch (const Graph& g)
+    /** What the shell holds (Migrate.h, HeldPatch): a patch in its older form, with DISSOLVE's place, ROOM's switch and the
+        two IN VOICE switches as they are now, or an explicit patch (Clear, New) */
+    HeldPatch heldPatch() const
     {
-        applyPatch (g);
+        const juce::ScopedLock sl (patchLock);
+        HeldPatch h = held;
+        if (! h.isExplicit)
+        {
+            h.legacy.dissolve = instrument.dissolve.load();
+            h.legacy.space = instrument.spaceOn.load() == 1 ? 1 : 0;
+            h.legacy.koruptVoice = instrument.koruptVoice.load() == 0 ? 0 : 1;
+            h.legacy.loopVoice = instrument.loopVoice.load() == 0 ? 0 : 1;
+        }
+        return h;
+    }
+    /** The older form, as an older build reads it (an explicit patch's is the silent one): the tools' checks of the older
+        format. The patch field shows the patch played (playedOf) */
+    Graph patch() const { return legacyPatch().cables; }
+    Legacy legacyPatch() const { return olderOf (heldPatch()); }
+    bool normalConnected (int input) const { return legacyPatch().normalConnected (input); }
+    /** An older form's cables and normals' gestures, the four settings left as they are (the tools' setups). The engine plays
+        it from its next block, and the host is told there is something to save. */
+    void setPatch (const Legacy& p) { setPatch (HeldPatch { { p.cables, p.normalsOff } }, false); }
+    /** A graph alone: every old normal connected, as a graph meant before Stage 2 (the tools' setups) */
+    void setPatch (const Graph& g) { setPatch (Legacy { g }); }
+    /** A patch loaded whole (a configuration, a demo patch), an older form's four settings with it. Loading authorizes
+        nothing: RECEIVE and MIC keep their own gestures (EXPLICIT-PATCHING.md, section 9.2; RT-30) */
+    void setPatch (const HeldPatch& h, bool withSettings = true)
+    {
+        if (withSettings && ! h.isExplicit)
+        {
+            instrument.dissolve = h.legacy.dissolve;
+            instrument.spaceOn = h.legacy.space == 1 ? 1 : 0;
+            instrument.koruptVoice = h.legacy.koruptVoice == 0 ? 0 : 1;
+            instrument.loopVoice = h.legacy.loopVoice == 0 ? 0 : 1;
+        }
+        applyPatch (h);
         updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true));
     }
+    /** Clear, New or "WILDBAND" (EXPLICIT-PATCHING.md, section 4). The patch field's commands (step 2c) */
+    void load (Factory f) { setPatch (factoryPatch (f)); }
+    /** An edit from the editor (step 2c, A53): a cable, a depth or a module's switch, made to the patch the engine plays,
+        which is then held explicit. The engine plays it from its next block, and the host is told */
+    template <typename Change> void edit (Change&& change) { setPatch (editPatch (heldPatch(), std::forward<Change> (change)), false); }
     /** These change whenever the patch, or the MIDI map, is replaced by an edit or a restore: the editor follows them. */
     int patchVersion() const noexcept { return patchEdits.load(); }
     int midiMapVersion() const noexcept { return mapEdits.load(); }
@@ -173,7 +216,11 @@ public:
                 instrument.params[(size_t) i].store (v, std::memory_order_relaxed);
             }
         }
-        instrument.model.store (hostModel->getIndex(), std::memory_order_relaxed);
+        if (const int m = hostModel->getIndex(); m != lastModel.load (std::memory_order_relaxed))      // as the knobs: a move by MIDI is not overwritten (A72)
+        {
+            lastModel.store (m, std::memory_order_relaxed);
+            instrument.model.store (m, std::memory_order_relaxed);
+        }
         for (int i = 0; i < kNumSpaceParams; ++i)
         {
             const float v = hostSpace[(size_t) i]->get();
@@ -208,6 +255,15 @@ public:
             {
                 lastMixer[(size_t) i].store (v, std::memory_order_relaxed);
                 instrument.mixer[(size_t) i].store (v, std::memory_order_relaxed);
+            }
+        }
+        for (int i = 0; i < kNumDriftParams; ++i)      // DRIFT's eight: as the mixer's, so a move by MIDI is not overwritten (A69)
+        {
+            const float v = hostDrift[(size_t) i]->get();
+            if (! juce::exactlyEqual (v, lastDrift[(size_t) i].load (std::memory_order_relaxed)))
+            {
+                lastDrift[(size_t) i].store (v, std::memory_order_relaxed);
+                instrument.driftKnobs[(size_t) i].store (v, std::memory_order_relaxed);
             }
         }
         const bool offline = isNonRealtime();
@@ -250,14 +306,16 @@ public:
     void getStateInformation (juce::MemoryBlock& destination) override
     {
         juce::XmlElement xml ("WILDBAND");
+        const HeldPatch now = heldPatch();       // RT-41: for an explicit patch, its older form and four settings are the silent ones
+        const Legacy older = olderOf (now);
         xml.setAttribute ("version", 3);       // 2: with the model. 3: with the three choices below. An older build ignores what it does not know
         xml.setAttribute ("model", hostModel->getIndex());
-        xml.setAttribute ("dissolvePlace", instrument.dissolve.load());
+        xml.setAttribute ("dissolvePlace", older.dissolve);
         xml.setAttribute ("feedbackMode", instrument.decay.load());
         xml.setAttribute ("driftMode", instrument.drift.load());
         for (int i = 0; i < kNumParams; ++i) xml.setAttribute (juce::String (paramNames[i]).toLowerCase(), (double) hostParams[(size_t) i]->get());
         // ROOM (RM-16): optional attributes of version 3, which an older build ignores
-        xml.setAttribute ("space", instrument.spaceOn.load() == 1 ? 1 : 0);
+        xml.setAttribute ("space", older.space);
         for (int i = 0; i < kNumSpaceParams; ++i) xml.setAttribute (spaceParamIds[i], (double) hostSpace[(size_t) i]->get());
         // KORUPT (KR-07): optional attributes of version 3, which an older build ignores. Its original version is never saved (KR-08)
         xml.setAttribute ("korupt", instrument.koruptOn.load() == 1 ? 1 : 0);
@@ -265,15 +323,21 @@ public:
         for (int i = 0; i < kNumKoruptChoices; ++i) xml.setAttribute (koruptChoiceIds[i], choiceOr (0, instrument.koruptChoices[(size_t) i].load(), koruptChoiceCounts[i]));
         // LOOP (LI-06): its five, optional attributes of version 3. What it captured, its splices and its state are never saved (LP-13)
         for (int i = 0; i < kNumLoopParams; ++i) xml.setAttribute (loopParamIds[i], (double) hostLoop[(size_t) i]->get());
+        xml.setAttribute ("loop.overdub", instrument.loopOverdub.load() == 1 ? 1 : 0);      // LD12: a setting, not a host parameter; an older build ignores it
         // P2 (docs/p2/ROUTING.md, section 3): LOOP's IN VOICE and the mixer's twelve, optional attributes, which an older build ignores
-        xml.setAttribute ("loop.voice", instrument.loopVoice.load() == 0 ? 0 : 1);
-        xml.setAttribute ("korupt.voice", instrument.koruptVoice.load() == 0 ? 0 : 1);      // A42, S1: likewise
+        xml.setAttribute ("loop.voice", older.loopVoice);
+        xml.setAttribute ("korupt.voice", older.koruptVoice);      // A42, S1: likewise
         for (int i = 0; i < kNumMixerParams; ++i) xml.setAttribute (mixerParamIds[i], (double) hostMixer[(size_t) i]->getValue());
+        // DRIFT (C3.8, A68): its eight, and each generator's seed (never its position: C8.2), optional attributes an older build ignores
+        for (int i = 0; i < kNumDriftParams; ++i) xml.setAttribute (driftParamIds[i], (double) hostDrift[(size_t) i]->get());
+        for (int g = 0; g < 2; ++g) xml.setAttribute (driftSeedIds[g], (double) instrument.driftSeed[(size_t) g].load());
         const auto m = mapping.current();
         xml.setAttribute ("receiveCc", m.cc);
         xml.setAttribute ("receiveNote", m.note);
         // optional attributes of version 3 (docs/p1/PLUGIN-UI.md): an older build ignores them
-        xml.setAttribute ("patch", juce::String (savePatch (patch(), true)));
+        xml.setAttribute ("patch", juce::String (saveLegacy (older.cables, older.normalsOff, true)));
+        // Stage 2 (docs/p2/ROUTING.md, RT-41): the explicit patch, exactly, which older builds never read
+        xml.setAttribute ("explicitPatch", juce::String (saveExplicit (playedOf (now), older)));
         // the MIDI map by name (docs/p1/MIDI-TARGETS.md): midiTargets for this build and later ones; midiMap in format 1
         // for older builds, with only the targets format 1 can name, so that none of them is ever read as another
         if (const auto map = midiTargetsText(); map.isNotEmpty()) xml.setAttribute ("midiTargets", map);
@@ -333,7 +397,9 @@ public:
             hostKorupt[(size_t) i]->setValueNotifyingHost (v);
         }
         for (int i = 0; i < kNumKoruptChoices; ++i) instrument.koruptChoices[(size_t) i] = std::max (0, savedMidiNumber (xml->getStringAttribute (koruptChoiceIds[i]), koruptChoiceCounts[i] - 1));
-        // LOOP (LI-06): the same; without them (saved before LOOP), its defaults
+        // LOOP (LI-06): the same; without them (saved before LOOP), its defaults. OVERDUB (LD12) read strictly: off unless "1"
+        instrument.loopOverdub = xml->getStringAttribute ("loop.overdub") == "1" ? 1 : 0;
+        overdubSeen = instrument.loopOverdub.load();      // a restore is not a change to report
         for (int i = 0; i < kNumLoopParams; ++i)
         {
             const float v = xml->hasAttribute (loopParamIds[i]) ? clamp01 ((float) xml->getDoubleAttribute (loopParamIds[i], loopParamDefaults[i])) : loopParamDefaults[i];
@@ -353,10 +419,32 @@ public:
             lastMixer[(size_t) i] = v;
             hostMixer[(size_t) i]->setValueNotifyingHost (v);
         }
+        // DRIFT: its eight, without them (or not finite) their defaults, inside their ranges; each seed, kept only from 0 up to 1,
+        // otherwise its default. Then both generators restart from their seeds (C3.8, D6)
+        for (int i = 0; i < kNumDriftParams; ++i)
+        {
+            const double d = xml->getDoubleAttribute (driftParamIds[i], driftParamDefaults[i]);
+            const float v = std::isfinite (d) ? std::clamp ((float) d, driftParamMin (i), 1.0f) : driftParamDefaults[i];
+            instrument.driftKnobs[(size_t) i] = v;
+            lastDrift[(size_t) i] = v;
+            hostDrift[(size_t) i]->setValueNotifyingHost (hostDrift[(size_t) i]->convertTo0to1 (v));
+        }
+        for (int g = 0; g < 2; ++g)
+        {
+            const double s = xml->getDoubleAttribute (driftSeedIds[g], -1.0);
+            instrument.driftSeed[(size_t) g] = s >= 0.0 && s < 1.0 ? (float) s : (g == 0 ? drift::kSeedA : drift::kSeedB);
+        }
+        instrument.driftRestart = true;
         // a state without them (saved before they existed) is the instrument as it was: the default patch, no MIDI map
-        applyPatch (xml->hasAttribute ("patch") ? loadPatch (xml->getStringAttribute ("patch").toStdString()) : Graph::defaultPatch());
+        // and RT-41: the explicit patch, unless an older build changed the older form beside it
+        const bool hasPatch = xml->hasAttribute ("patch");
+        const auto text = xml->getStringAttribute ("patch").toStdString(), explicitText = xml->getStringAttribute ("explicitPatch").toStdString();
+        const Legacy older { hasPatch ? loadPatch (text) : legacyDefault(), hasPatch ? legacyNormalsOff (text) : 0, instrument.dissolve.load(),
+                             instrument.spaceOn.load(), instrument.koruptVoice.load(), instrument.loopVoice.load() };
+        applyPatch (restorePatch (xml->hasAttribute ("explicitPatch") ? &explicitText : nullptr, older, hasPatch));
         if (xml->hasAttribute ("midiTargets")) restoreMidiMap (xml->getStringAttribute ("midiTargets"), true);
         else restoreMidiMap (xml->getStringAttribute ("midiMap"), false);
+        instrument.takeRadioSteps();      // NEXT's and PREV's events from before it move nothing of it (A74)
     }
 
     /** A choice that is configuration, not a parameter (DISSOLVE's place, FEEDBACK's and DRIFT's modes): saved with the project, not automated. From the editor. */
@@ -372,6 +460,7 @@ public:
     juce::AudioParameterFloat& koruptParameter (int i) { return *hostKorupt[(size_t) i]; }
     juce::AudioParameterFloat& loopParameter (int i) { return *hostLoop[(size_t) i]; }
     juce::RangedAudioParameter& mixerParameter (int i) { return *hostMixer[(size_t) i]; }
+    juce::AudioParameterFloat& driftParameter (int i) { return *hostDrift[(size_t) i]; }
     /** LOOP's IN VOICE: configuration, saved with the project, not automated. From the editor. */
     void setLoopVoice (bool on) { choose (instrument.loopVoice, on ? 1 : 0); }
     /** KORUPT's IN VOICE (A42, S1), likewise. */
@@ -389,13 +478,15 @@ public:
     /** CLEAR: ROOM's delay and reverb emptied (ROOM only). Never saved. */
     void clearSpace() noexcept { instrument.spaceClear.fetch_add (1); }
     Instrument instrument;      // public for the headless check
+    int triggered = -1;         // the station under TUNE while a trigger's is the latest choice of it (C6.5, A74). Message thread; the editor's dial and buttons end it
 
 private:
-    void applyPatch (const Graph& g)
+    void applyPatch (const HeldPatch& h)
     {
-        const juce::ScopedLock sl (patchLock);       // one writer at a time for the plan's mailbox (the editor, a host's restore)
-        graph = g;
-        instrument.plans.publish (RoutingPlan::fromGraph (graph));
+        const juce::ScopedLock sl (patchLock);       // one writer at a time for the patch's mailbox (the editor, a host's restore)
+        held = h;
+        if (! held.isExplicit) held.legacy = { h.legacy.cables, h.legacy.normalsOff };      // an older form's four settings are the instrument's atomics
+        instrument.cables.publish (held);
         ++patchEdits;
     }
     // ---- saved MIDI targets (docs/p1/MIDI-TARGETS.md). A target is saved by its name, never by its position (MT-1).
@@ -413,7 +504,9 @@ private:
         if (target >= Instrument::kKoruptTarget && target < Instrument::kLoopTarget) return koruptParamIds[target - Instrument::kKoruptTarget];
         if (target >= Instrument::kLoopTarget && target < Instrument::kLoopActionTarget) return loopParamIds[target - Instrument::kLoopTarget];
         if (target >= Instrument::kLoopActionTarget && target < Instrument::kMixerTarget) return loopActionIds[target - Instrument::kLoopActionTarget];
-        if (target >= Instrument::kMixerTarget && target < Instrument::kNumTargets) return mixerParamIds[target - Instrument::kMixerTarget];
+        if (target >= Instrument::kMixerTarget && target < Instrument::kDriftTarget) return mixerParamIds[target - Instrument::kMixerTarget];
+        if (target >= Instrument::kDriftTarget && target < Instrument::kModelTarget) return driftParamIds[target - Instrument::kDriftTarget];
+        if (target >= Instrument::kModelTarget && target < Instrument::kNumTargets) return Instrument::kAddedTargetIds[target - Instrument::kModelTarget];
         return {};
     }
     static int targetNamed (const juce::String& name)
@@ -543,10 +636,36 @@ private:
                 hostMixer[(size_t) i]->setValueNotifyingHost (mine);
             }
         }
+        for (int i = 0; i < kNumDriftParams; ++i)      // and DRIFT's eight (MIX is -1 .. +1: plain values, normalised for the host)
+        {
+            const float mine = instrument.driftKnobs[(size_t) i].load(), host = hostDrift[(size_t) i]->get();
+            if (std::abs (mine - host) > 1.0e-5f && juce::exactlyEqual (host, lastDrift[(size_t) i].load()))
+            {
+                lastDrift[(size_t) i] = mine;
+                hostDrift[(size_t) i]->setValueNotifyingHost (hostDrift[(size_t) i]->convertTo0to1 (mine));
+            }
+        }
 
+        if (const int mine = instrument.model.load(); mine != hostModel->getIndex() && hostModel->getIndex() == lastModel.load())      // and MODEL (A72)
+        {
+            lastModel = mine;
+            hostModel->setValueNotifyingHost (hostModel->convertTo0to1 ((float) mine));
+        }
+        // the patch's three settings a controller moved (A72, OD-20): written into the patch, as the editor's sliders write them
+        for (size_t i = 0; i < 3; ++i)
+            if (const float v = instrument.patchMoves[i].exchange (-1.0f); v >= 0.0f)
+                edit ([i, v] (PatchState& st) { (i == 0 ? st.wetA : i == 1 ? st.wetB : st.voiceLevel) = v; });
+        if (const int o = instrument.loopOverdub.load(); o != overdubSeen.load())      // OVERDUB moved by a controller: a setting in the state
+        {
+            overdubSeen = o;
+            updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true));
+        }
         // MIDI mapped to a station or to PREVIOUS / NEXT (Instrument::fire) moves TUNE; a learnt mapping is something to save
-        if (const int steps = instrument.navSteps.exchange (0); steps != 0) tuneToStation (dial (hostParams[kTune]->get(), kNumStations).station + steps);
-        if (const int slot = instrument.presetRequest.exchange (-1); slot >= 0) tuneToStation (slot);
+        const auto station = [this] { return dial (hostParams[kTune]->get(), kNumStations).station; };
+        if (const int steps = instrument.navSteps.exchange (0); steps != 0) { tuneToStation (station() + steps); triggered = -1; }
+        if (const int slot = instrument.presetRequest.exchange (-1); slot >= 0) { tuneToStation (slot); triggered = -1; }
+        if (triggered != station()) triggered = -1;      // TUNE has been moved since: the user's, or the host's
+        if (const int steps = instrument.takeRadioSteps(); steps != 0) { tuneToStation (station() + steps); triggered = station(); }      // NEXT's and PREV's cables (C6.2; A74)
         if (instrument.mapDirty.exchange (false))
         {
             ++mapEdits;
@@ -560,12 +679,15 @@ private:
         // one consumed it, and its revocation has happened by the end of this step. Only those are acknowledged, never a
         // newer PANIC still waiting (tools/panic_interleavings.py).
         const int hushes = instrument.radio.hushCount();
+        const bool wasOn = control.receiving (0) || control.receiving (1);
         if (ReceiveRequests::applyTo (control, requests.take()))
         {
             instrument.panic = true;
+            if (wasOn) instrument.holdStrike();      // PR-4: a RECEIVE this PANIC revoked restarted nothing (PT-06)
             cancelLocked();
         }
         instrument.radio.unhush (hushes);
+        instrument.receiveGrants = control.grants();      // PR-4: RECEIVE turned on releases STRIKE's PANIC hold
 
         ReceiverControl::HostSnapshot h;
         h.prepared = prepared.load();
@@ -579,6 +701,7 @@ private:
 
         const int wantedNow = dial (instrument.params[kTune].load(), kNumStations).station;
         const auto now = juce::Time::getMillisecondCounter();
+        const double seconds = juce::Time::getMillisecondCounterHiRes() / 1000.0;      // the budget's: it does not wrap
         if (! connected)
         {
             // RECEIVE was just granted, or the host has come back: connect at once to the station under TUNE. Not a
@@ -586,13 +709,15 @@ private:
             tuned = wanted = wantedNow;
             wantedSince = now;
             connected = true;
+            budget.spend (seconds);
             instrument.radio.resume (stations[(size_t) tuned].url);
             return;
         }
         if (wantedNow != wanted) { wanted = wantedNow; wantedSince = now; }
-        if (wanted != tuned && now - wantedSince > 250)    // TUNE moved to another station and rested: a deliberate retune, with static
+        if (wanted != tuned && now - wantedSince > 250 && (triggered < 0 || budget.allows (seconds)))    // TUNE moved to another station and rested: a deliberate retune, with static
         {
             tuned = wanted;
+            budget.spend (seconds);
             instrument.radio.tune (stations[(size_t) tuned].url);
         }
     }
@@ -610,10 +735,11 @@ private:
     bool connected = false;
     int wanted = -1, tuned = -1;
     juce::uint32 wantedSince = 0;
+    RequestBudget budget;                               // what a station chosen by a trigger waits for (C6.5; A74)
 
     // the patch: edited by the editor (message thread), replaced by a restore (any host thread), played by the engine
     juce::CriticalSection patchLock;                    // never taken by the audio thread
-    Graph graph = Graph::defaultPatch();                // under patchLock; the instrument starts with the same plan
+    HeldPatch held { Legacy { legacyDefault() } };      // under patchLock; the instrument starts with the same patch
     std::atomic<int> patchEdits { 0 }, mapEdits { 0 };
 
     std::array<juce::AudioParameterFloat*, kNumParams> hostParams {};
@@ -627,6 +753,10 @@ private:
     std::array<std::atomic<float>, kNumLoopParams> lastLoop {};
     std::array<juce::RangedAudioParameter*, kNumMixerParams> hostMixer {};
     std::array<std::atomic<float>, kNumMixerParams> lastMixer {};
+    std::array<juce::AudioParameterFloat*, kNumDriftParams> hostDrift {};
+    std::array<std::atomic<float>, kNumDriftParams> lastDrift {};
+    std::atomic<int> lastModel { -1 };
+    std::atomic<int> overdubSeen { 0 };      // what the host was last told of OVERDUB
     std::array<Station, kNumStations> stations;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (WildbandProcessor)
@@ -639,7 +769,8 @@ private:
 class WildbandEditor final : public juce::AudioProcessorEditor, private juce::Timer
 {
 public:
-    static constexpr int kWidth = 980, kHeight = 1098;      // the standalone's default window (LOOP's editor: LE-D1; the mixer, 84 more)
+    static constexpr int kWidth = 1290, kHeight = 1198 + ui::PatchBay::extraHeight();     // (A72: and the field's wrapped lines) the standalone's default window (LOOP's editor: LE-D1; the mixer, 84 more; UI-12's row, 28; DRIFT's row, 72: A69). 1260 wide
+                                                            // since DRIFT's ten inputs (A68): each input socket's reach, 13.7 px, as accepted with 35 (13.7 at 980)
 
     explicit WildbandEditor (WildbandProcessor& p) : AudioProcessorEditor (p), owner (p)
     {
@@ -671,18 +802,28 @@ public:
             modes[(size_t) m].setColour (juce::TextButton::buttonOnColourId, ui::kOrange);
             modes[(size_t) m].setColour (juce::TextButton::textColourOnId, ui::kBack);
             modes[(size_t) m].onClick = [this, m] { if (modes[(size_t) m].getToggleState()) owner.instrument.mode = m; };
+            modes[(size_t) m].setComponentID (ui::kVoiceModeIDs[m]);
+            modes[(size_t) m].setTooltip (juce::String (ui::kVoiceModeTips[m]) + " (not saved, not automatable)");
             addAndMakeVisible (modes[(size_t) m]);
         }
-        modes[1].setTooltip ("The source alone, for comparison (not saved, not automatable)");
-        modes[2].setTooltip ("An ordinary resonant filter and feedback delay on the same knobs, for comparison (not saved, not automatable)");
+        voiceMode.setComponentID ("voiceMode");
+        voiceMode.setText ("VOICE MODE", juce::dontSendNotification);
+        voiceMode.setFont (juce::FontOptions (11.0f, juce::Font::bold));
+        voiceMode.setJustificationType (juce::Justification::centredRight);
+        addAndMakeVisible (voiceMode);
+        voice.edit = [this] (std::function<void (PatchState&)> change) { editSettings (std::move (change)); };      // UI-12 (A56)
+        for (int i = 0; i < 3; ++i) voice.values[(size_t) i].onDragStart = [this, i] { if (learn.getToggleState()) owner.instrument.learnTarget = Instrument::kPatchTarget + i; };      // A72
+        addAndMakeVisible (voice);
 
         learn.setButtonText ("MIDI LEARN");
         learn.setTooltip ("Then touch a knob, < >, a station or a LOOP action, and move a control on your MIDI controller (the host sends this track's MIDI to WILDBAND)");
         learn.onClick = [this] { if (! learn.getToggleState()) owner.instrument.learnTarget = -1; };
 
         for (int i = 0; i < kNumModels; ++i) models.addItem (juce::String (modelNames[i]).toUpperCase(), i + 1);
-        models.setTooltip ("The resonator's model: PITCH = note, SHAPE = structure, TONE = brightness, FEEDBACK = decay, DRIFT = position");
+        models.setTooltip (ui::kModelTip);
         modelAttachment = std::make_unique<juce::ComboBoxParameterAttachment> (owner.modelParameter(), models);
+        modelLearn.action = [this] { if (learn.getToggleState()) { owner.instrument.learnTarget = Instrument::kModelTarget; flash ("Now move a control on your controller for MODEL."); } };      // A72
+        models.addMouseListener (&modelLearn, true);
         auto offer = [this] (juce::ComboBox& box, const juce::String& what, const char* const* texts, int count, std::atomic<int>& choice, const juce::String& tip)
         {
             for (int i = 0; i < count; ++i) box.addItem (what + ": " + texts[i], i + 1);
@@ -690,7 +831,6 @@ public:
             box.setTooltip (tip);
             addAndMakeVisible (box);
         };
-        offer (places, "DISSOLVE", dissolveNames, kNumDissolves, owner.instrument.dissolve, "Where DISSOLVE is (PITCH = time, SHAPE = echo to cloud, DRIFT = spray, FEEDBACK = regeneration, TONE = damping)");
         offer (feedbackModes, "FEEDBACK", feedbackModeNames, kNumModes, owner.instrument.decay, "In the sympathetic strings: they ring about 10 s wherever FEEDBACK is, as upstream; or FEEDBACK damps them. The damping is on their output: the strings' own decay is as it was");
         offer (driftModes, "DRIFT", driftModeNames, kNumModes, owner.instrument.drift, "In the resonator: a position that stays; or a movement around a fixed position, DRIFT being how wide and how fast");
 
@@ -729,8 +869,14 @@ public:
             room.knobs[(size_t) i].onDragStart = [this, i] { if (learn.getToggleState()) owner.instrument.learnTarget = Instrument::kSpaceTarget + i; };
             spaceAttachments[(size_t) i] = std::make_unique<juce::SliderParameterAttachment> (owner.spaceParameter (i), room.knobs[(size_t) i]);
         }
-        room.on.onClick = [this] { owner.setSpace (room.on.getToggleState()); };
-        room.clear.onClick = [this] { owner.clearSpace(); };
+        room.on.onClick = [this] { const int on = room.on.getToggleState() ? 1 : 0; editSettings ([on] (PatchState& s) { s.spaceOn = { on, on, on }; }); };
+        room.clear.onClick = [this]
+        {
+            if (learn.getToggleState()) { owner.instrument.learnTarget = Instrument::kSpaceClearTarget; return flash ("Now press the button, pad or key on your controller for this."); }
+            owner.clearSpace();
+        };
+        for (size_t k = 0; k < 3; ++k)      // FILTER, DELAY, REVERB, each on its own (UI-12 e)
+            room.parts[k].onClick = [this, k] { const int on = room.parts[k].getToggleState() ? 1 : 0; editSettings ([k, on] (PatchState& s) { s.spaceOn[k] = on; }); };
         // KORUPT (KR-12): the same; ORIGINAL straight to the instrument, as it is never saved
         for (int i = 0; i < kNumKoruptParams; ++i)
         {
@@ -738,7 +884,6 @@ public:
             koruptAttachments[(size_t) i] = std::make_unique<juce::SliderParameterAttachment> (owner.koruptParameter (i), korupt.knobs[(size_t) i]);
         }
         korupt.on.onClick = [this] { owner.setKorupt (korupt.on.getToggleState()); };
-        korupt.inVoice.onClick = [this] { owner.setKoruptVoice (korupt.inVoice.getToggleState()); };
         korupt.original.onClick = [this] { owner.instrument.koruptOriginal = korupt.original.getToggleState(); };
         for (int i = 0; i < kNumKoruptChoices; ++i)
             korupt.choices[(size_t) i].onChange = [this, i] { owner.choose (owner.instrument.koruptChoices[(size_t) i], korupt.choices[(size_t) i].getSelectedId() - 1); };
@@ -749,12 +894,16 @@ public:
             loop.knobs[(size_t) i].onDragStart = [this, i] { if (learn.getToggleState()) owner.instrument.learnTarget = Instrument::kLoopTarget + i; };
             loopAttachments[(size_t) i] = std::make_unique<juce::SliderParameterAttachment> (owner.loopParameter (i), loop.knobs[(size_t) i]);
         }
+        loop.onOverdub = [this] (bool on)
+        {
+            if (learn.getToggleState()) { owner.instrument.learnTarget = Instrument::kOverdubTarget; loop.show (owner.instrument); return flash ("Now press the button or move a control on your controller for this."); }
+            owner.choose (owner.instrument.loopOverdub, on ? 1 : 0);      // a setting in the state: the host is told it changed
+        };      // a setting in the state: the host is told it changed
         loop.onAction = [this] (int a)
         {
             if (learn.getToggleState()) { owner.instrument.learnTarget = Instrument::kLoopActionTarget + a; return flash ("Now press the button, pad or key on your controller for this."); }
             owner.instrument.loopActions[(size_t) a].fetch_add (1);
         };
-        loop.inVoice.onClick = [this] { owner.setLoopVoice (loop.inVoice.getToggleState()); };
         // the mixer (docs/p2/ROUTING.md, section 5): LEVEL and PAN through their host parameters; MUTE a gesture on its own,
         // or in MIDI LEARN armed instead (and left as it was)
         for (int i = 0; i < 2 * kNumChannels; ++i)
@@ -773,8 +922,14 @@ public:
             owner.setMute (ch, mixer.mutes[(size_t) ch].getToggleState());
         };
         for (int ch = 0; ch < kNumChannels; ++ch) mixer.showMute (ch, owner.mixerParameter (kMixMute1 + ch).getValue() >= 0.5f);      // as the host has them
+        // DRIFT's eight (A69): through their host parameters; in MIDI LEARN a drag arms the knob
+        for (int i = 0; i < kNumDriftParams; ++i)
+        {
+            drift.knobs[(size_t) i].onDragStart = [this, i] { if (learn.getToggleState()) owner.instrument.learnTarget = Instrument::kDriftTarget + i; };
+            driftAttachments[(size_t) i] = std::make_unique<juce::SliderParameterAttachment> (owner.driftParameter (i), drift.knobs[(size_t) i]);
+        }
 
-        for (auto* c : std::initializer_list<juce::Component*> { &learn, &models, &panicButton, &localButton, &dialView, &status, &hint, &patch, &title, &receive, &receiveLearn, &receiveMapping, &absent, &loop, &korupt, &room, &mixer })
+        for (auto* c : std::initializer_list<juce::Component*> { &learn, &models, &panicButton, &localButton, &dialView, &status, &hint, &patch, &title, &receive, &receiveLearn, &receiveMapping, &absent, &loop, &korupt, &room, &mixer, &drift })
             addAndMakeVisible (c);
         title.setText ("WILDBAND  " WILDBAND_BUILD_SHORT, juce::dontSendNotification);
         title.setTooltip ("Build " WILDBAND_BUILD_COMMIT ". Prototype interface (docs/p1/PLUGIN-UI.md), not the instrument's design.");
@@ -785,9 +940,33 @@ public:
         hint.setColour (juce::Label::textColourId, ui::kText.withAlpha (0.7f));
         receiveMapping.setFont (juce::FontOptions (12.0f));
 
+        // the patch field (step 2c, A53): the patch played, its three commands and DISSOLVE's two switches beside it
+        for (auto [button, id, text, tip] : { std::tuple<juce::TextButton*, const char*, const char*, const char*> {
+                  &clearButton, "clear", "CLEAR", "Clear all cables: an empty patch, silent after the routing's 5 ms fade" },
+                { &newButton, "new", "NEW", "A new patch: LOCAL through the resonator to the master. It needs neither RECEIVE nor the microphone" },
+                { &wildbandButton, "wildband", "WILDBAND", "The factory patch: the instrument as it was before cables, now as cables" },
+                { &dissolveA, "dissolveA", "DISSOLVE A", "DISSOLVE A on, or bypassed, wherever it is cabled. A setting of the patch" },
+                { &dissolveB, "dissolveB", "DISSOLVE B", "DISSOLVE B on, or bypassed, wherever it is cabled. A setting of the patch" } })
+        {
+            button->setComponentID (id);
+            button->setButtonText (text);
+            button->setTooltip (tip);
+            addAndMakeVisible (button);
+        }
+        clearButton.onClick = [this] { owner.load (Factory::Clear); showPatch(); };
+        newButton.onClick = [this] { owner.load (Factory::New); showPatch(); };
+        wildbandButton.onClick = [this] { owner.load (Factory::Wildband); showPatch(); };
+        for (auto* b : { &dissolveA, &dissolveB })
+        {
+            b->setClickingTogglesState (true);
+            b->setColour (juce::TextButton::buttonOnColourId, ui::kOrange);
+            b->setColour (juce::TextButton::textColourOnId, ui::kBack);
+        }
+        dissolveA.onClick = [this] { const int on = dissolveA.getToggleState() ? 1 : 0; editSettings ([on] (PatchState& s) { s.dissolveA = on; }); };
+        dissolveB.onClick = [this] { const int on = dissolveB.getToggleState() ? 1 : 0; editSettings ([on] (PatchState& s) { s.dissolveB = on; }); };
         patch.roomNeutral = true;
         patch.instrument = &owner.instrument;
-        patch.graph = owner.patch();
+        patch.graph = playedOf (owner.heldPatch()).graph;
         patchSeen = owner.patchVersion();
         mapSeen = owner.midiMapVersion();
         patch.valueOf = [this] (int port)
@@ -802,7 +981,7 @@ public:
                 default:                return 0.0f;    // ROOM: nothing in the plug-in
             }
         };
-        patch.onChange = [this] { owner.setPatch (patch.graph); patchSeen = owner.patchVersion(); };
+        patch.onChange = [this] { editSettings ([g = patch.graph] (PatchState& s) { s.graph = g; }); };      // the field's cables, the rest as played
         patch.onSelect = [this] { showDepthFor (patch.selected); };
         patch.onMessage = [this] (const juce::String& m) { flash (m); };
 
@@ -816,8 +995,8 @@ public:
         depth.setTooltip ("How strongly, and which way, the selected cable acts. Double-click for 0; +100 is the original behaviour.");
         depth.onValueChange = [this]
         {
-            const int to = patch.selected, from = patch.graph.cableInto (to);
-            if (from < 0) return;
+            const int to = patch.selected, from = patch.selectedFrom;      // the selected cable: an input may take several (D2, A66)
+            if (from < 0 || ! patch.graph.contains (from, to)) return;
             patch.graph.setDepth (from, to, (float) depth.getValue() / 100.0f);
             patch.onChange();
             patch.repaint();
@@ -854,8 +1033,10 @@ private:
 
         area.removeFromTop (4);
         auto choices = area.removeFromTop (24);
-        places.setBounds (choices.removeFromLeft (300));
-        choices.removeFromLeft (6);
+        dissolveA.setBounds (choices.removeFromLeft (110));
+        choices.removeFromLeft (4);
+        dissolveB.setBounds (choices.removeFromLeft (110));
+        choices.removeFromLeft (12);
         feedbackModes.setBounds (choices.removeFromLeft (250));
         choices.removeFromLeft (6);
         driftModes.setBounds (choices.removeFromLeft (170));
@@ -889,9 +1070,13 @@ private:
 
         area.removeFromTop (8);
         auto buttons = area.removeFromTop (28);
+        voiceMode.setBounds (buttons.removeFromLeft (90));
+        buttons.removeFromLeft (6);
         for (auto& m : modes) { m.setBounds (buttons.removeFromLeft (110)); buttons.removeFromLeft (4); }
         buttons.removeFromLeft (20);
         learn.setBounds (buttons.removeFromLeft (115));
+        area.removeFromTop (4);
+        voice.setBounds (area.removeFromTop (24));      // UI-12's row (A56)
 
         area.removeFromTop (8);
         loop.setBounds (area.removeFromTop (ui::LoopPanel::kHeight));      // LOOP before KORUPT, as in the signal (LD3)
@@ -901,9 +1086,13 @@ private:
         room.setBounds (area.removeFromTop (110));
         area.removeFromTop (8);
         mixer.setBounds (area.removeFromTop (ui::MixerPanel::kHeight));
+        area.removeFromTop (8);
+        drift.setBounds (area.removeFromTop (ui::DriftPanel::kHeight));      // A69: DRIFT's eight, a row of their own
 
         area.removeFromTop (6);
         auto line = area.removeFromTop (26);
+        for (auto* b : { &wildbandButton, &newButton, &clearButton }) { b->setBounds (line.removeFromRight (90).reduced (2, 1)); }
+        line.removeFromRight (6);
         hint.setBounds (line);
         depthRoute.setBounds (line.removeFromLeft (250));
         depth.setBounds (line.reduced (4, 0));
@@ -917,6 +1106,7 @@ private:
     void navigate (int target, int slot)
     {
         if (learn.getToggleState()) { owner.instrument.learnTarget = target; return flash ("Now press the button, pad or key on your controller for this."); }
+        owner.triggered = -1;      // the user's own choice never waits, even of the station a trigger's request waits for
         auto& tune = owner.parameter (kTune);
         tune.beginChangeGesture();
         tune.setValueNotifyingHost (dialCentre (((slot % kNumStations) + kNumStations) % kNumStations, kNumStations));
@@ -925,14 +1115,14 @@ private:
 
     void showDepthFor (int input)
     {
-        const int from = input >= 0 ? patch.graph.cableInto (input) : -1;
-        const bool control = from >= 0 && ports[input].type == PortType::CV;
+        const int from = input < 0 ? -1 : input == patch.selected && patch.graph.contains (patch.selectedFrom, input) ? patch.selectedFrom : patch.graph.cableInto (input);
+        const bool control = from >= 0 && cableOf (ports[input].type) == PortType::CV;
         depth.setVisible (control);
         depthRoute.setVisible (control);
         hint.setVisible (! control);
         if (control)
         {
-            depth.setValue (std::round (patch.graph.depthInto (input) * 100.0f), juce::dontSendNotification);
+            depth.setValue (std::round (patch.graph.depthOf (from, input) * 100.0f), juce::dontSendNotification);
             depthRoute.setText (juce::String ("DEPTH  ") + moduleNames[ports[from].module] + " " + ports[from].label + " > " + ports[input].label, juce::dontSendNotification);
             depthRoute.setColour (juce::Label::textColourId, ui::moduleColour (ports[from].module));
         }
@@ -940,6 +1130,17 @@ private:
     }
 
     void flash (const juce::String& m) { hint.setText (m, juce::dontSendNotification); flashUntil = juce::Time::getMillisecondCounter() + 3000; }
+
+    /** The field shows the patch the engine plays (UI-11 c), nothing selected */
+    void showPatch()
+    {
+        patchSeen = owner.patchVersion();
+        patch.graph = playedOf (owner.heldPatch()).graph;
+        patch.select (-1, -1);
+        showDepthFor (-1);
+    }
+    /** An edit by the field or a switch (UI-11 g): to the patch played, which is then held explicit. The field already shows it */
+    template <typename Change> void editSettings (Change&& change) { owner.edit (std::forward<Change> (change)); patchSeen = owner.patchVersion(); }
 
     void timerCallback() override
     {
@@ -965,7 +1166,11 @@ private:
             for (int n = 0; n < 128; ++n) if (in.ccMap[(size_t) n].load() == Instrument::kSpaceTarget + i) cc = n;
             room.label (i, cc, in.learnTarget.load() == Instrument::kSpaceTarget + i);
         }
-        if (room.on.getToggleState() != (in.spaceOn.load() == 1)) { room.on.setToggleState (in.spaceOn.load() == 1, juce::dontSendNotification); room.repaint(); }   // a restored state changes it
+        const PatchState played = playedOf (owner.heldPatch());      // the switches show the patch played: an edit, a load or a restore changes it
+        room.show (played.spaceOn);
+        voice.show (played);
+        dissolveA.setToggleState (played.dissolveA == 1, juce::dontSendNotification);
+        dissolveB.setToggleState (played.dissolveB == 1, juce::dontSendNotification);
         for (int i = 0; i < kNumKoruptParams; ++i)
         {
             int cc = -1;
@@ -987,7 +1192,6 @@ private:
             loop.labelAction (a, cc, note, in.learnTarget.load() == target);
         }
         loop.show (in);
-        loop.showVoice (in.loopVoice.load() != 0);      // a restored state changes it
         for (int i = 0; i < kNumMixerParams; ++i)
         {
             const int target = Instrument::kMixerTarget + i;
@@ -998,6 +1202,22 @@ private:
             else { mixer.labelMute (i - kMixMute1, cc, waiting); mixer.showMute (i - kMixMute1, owner.mixerParameter (i).getValue() >= 0.5f); }
         }
         mixer.show (in);
+        for (int i = 0; i < kNumDriftParams; ++i)
+        {
+            const int target = Instrument::kDriftTarget + i;
+            int cc = -1;
+            for (int n = 0; n < 128; ++n) if (in.ccMap[(size_t) n].load() == target) cc = n;
+            drift.label (i, cc, in.learnTarget.load() == target);
+        }
+        {   // A72's six
+            auto mapped = [&in] (int target, bool notes) { int n = -1; for (int k = 0; k < 128; ++k) if ((notes ? in.noteMap : in.ccMap)[(size_t) k].load() == target) n = k; return n; };
+            auto waiting = [&in] (int target) { return in.learnTarget.load() == target; };
+            room.labelClear (mapped (Instrument::kSpaceClearTarget, false), mapped (Instrument::kSpaceClearTarget, true), waiting (Instrument::kSpaceClearTarget));
+            loop.labelOverdub (mapped (Instrument::kOverdubTarget, false), waiting (Instrument::kOverdubTarget));
+            for (int i = 0; i < 3; ++i) voice.label (i, mapped (Instrument::kPatchTarget + i, false), waiting (Instrument::kPatchTarget + i));
+            const auto m = ui::learnt (mapped (Instrument::kModelTarget, false), -1, waiting (Instrument::kModelTarget));
+            models.setTooltip (juce::String (ui::kModelTip) + " MIDI:" + (m.isEmpty() ? juce::String (" none (MIDI LEARN, then press here)") : m));
+        }
         if (const int v = owner.midiMapVersion(); v != mapSeen) { mapSeen = v; learn.setToggleState (false, juce::dontSendNotification); }   // a mapping was learnt, or a state restored
 
         const int tuned = owner.tunedStation(), under = currentStation();
@@ -1018,19 +1238,13 @@ private:
 
         receive.setToggleState (owner.receiving(), juce::dontSendNotification);       // MIDI, restore and PANIC change it too
         receiveMapping.setText (owner.learningReceive() ? "move a control..." : "RECEIVE: " + owner.receiveMapping(), juce::dontSendNotification);
-        places.setSelectedId (in.dissolve.load() + 1, juce::dontSendNotification);    // a restored state changes these
+        // a restored state changes these
         feedbackModes.setSelectedId (in.decay.load() + 1, juce::dontSendNotification);
         driftModes.setSelectedId (in.drift.load() + 1, juce::dontSendNotification);
         const int mode = in.mode.load();
         if (mode >= 0 && mode < 3 && ! modes[(size_t) mode].getToggleState()) modes[(size_t) mode].setToggleState (true, juce::dontSendNotification);
 
-        if (const int v = owner.patchVersion(); v != patchSeen)       // replaced by a restore: show it, write nothing back
-        {
-            patchSeen = v;
-            patch.graph = owner.patch();
-            patch.select (-1);
-            showDepthFor (-1);
-        }
+        if (owner.patchVersion() != patchSeen) showPatch();      // replaced by a restore or a load: show it, write nothing back
         patch.repaint();
         localButton.setEnabled (in.localHeld());
 
@@ -1038,7 +1252,8 @@ private:
         {
             juce::String h;
             if (learn.getToggleState()) h = "Touch a knob, < >, a station or a LOOP action, then move a control on your MIDI controller.";
-            else if (patch.graph.cableInto (kResAudioIn) < 0) h = "Nothing is patched into RESONATOR IN: drag a cable from an AUDIO output.";
+            else if (patch.graph.cableInto (kMasterAudioIn) < 0) h = "Nothing reaches MASTER IN: silence. Press NEW or WILDBAND, or drag a cable into MASTER IN.";      // first: no other cable sounds without it (A53)
+            else if (patch.graph.cableInto (kResAudioIn) < 0) h = "Nothing is patched into VOICE IN (MIX's dry side): drag a cable from an AUDIO output.";      // VOICE's socket, by its name on the field (A59)
             else if (patch.graph.cableInto (kResAudioIn) == kLocalAudioOut) h = in.localHeld() ? "PANIC holds LOCAL: press LOCAL to restart it." : "LOCAL is playing. It is not live radio.";
             else h = "Prototype interface. The ten knobs, MODEL, LOOP's, KORUPT's and ROOM's knobs are host parameters; MIC's sockets are neutral in the plug-in.";
             hint.setText (h, juce::dontSendNotification);
@@ -1056,13 +1271,19 @@ private:
     ui::KoruptPanel korupt;
     std::array<std::unique_ptr<juce::SliderParameterAttachment>, kNumKoruptParams> koruptAttachments;    // after the panel: destroyed first
     ui::RoomPanel room;
+    ui::VoiceRow voice;      // UI-12 (A56)
+    juce::Label voiceMode;
     std::array<std::unique_ptr<juce::SliderParameterAttachment>, kNumSpaceParams> spaceAttachments;      // after the panel: destroyed first
     ui::MixerPanel mixer;
     std::array<std::unique_ptr<juce::SliderParameterAttachment>, 2 * kNumChannels> mixerAttachments;      // after the panel: destroyed first
+    ui::DriftPanel drift;
+    std::array<std::unique_ptr<juce::SliderParameterAttachment>, kNumDriftParams> driftAttachments;      // after the panel: destroyed first
     std::array<juce::TextButton, 3> modes;
     juce::ToggleButton learn;
     juce::TextButton panicButton, localButton, receive, receiveLearn;
-    juce::ComboBox models, places, feedbackModes, driftModes;
+    juce::TextButton clearButton, newButton, wildbandButton, dissolveA, dissolveB;      // the patch field's (step 2c, A53)
+    ui::OnPress modelLearn;      // before the box: it outlives it
+    juce::ComboBox models, feedbackModes, driftModes;
     std::unique_ptr<juce::ComboBoxParameterAttachment> modelAttachment;
     std::array<juce::TextButton, 2> nav;
     juce::Label title, status, hint, depthRoute, receiveMapping, absent;

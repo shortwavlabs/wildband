@@ -1,0 +1,6 @@
+# DP-8: one source in parallel through several modules; channel 1 on (the voice as well) (docs/p2/ROUTING.md, section 7). The cables are added to the default patch; anything not named is at its default.
+# Q5's compensated version (docs/p2/ROUTING.md, section 16.9): channel 2's LEVEL 0.26611, A31's -18 dB below the original's 0.75 by section 5's law, (x / 0.75)^2. Channel 2 carries KORUPT's MIXED alone. Channels 1 (the voice), 3 (DISSOLVE) and 4 (LOOP and REVERB) are unchanged.
+cables=radio.audio_out|korupt.audio_in;radio.audio_out|dissolve.audio_in;radio.audio_out|space.filter_in;radio.audio_out|loop.audio_in;korupt.mixed_out|mixer.in_2;dissolve.audio_out|mixer.in_3;loop.audio_out|mixer.in_4;space.reverb_out|mixer.in_4
+korupt=1
+korupt.voice=0
+mixer.level_2=0.26611

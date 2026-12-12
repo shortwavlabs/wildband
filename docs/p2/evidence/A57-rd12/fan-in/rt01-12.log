@@ -1,0 +1,91 @@
+FAIL  rt01-12/rt01-0-44100.f32, LOOP at 44100 Hz: digest DIFFERS FROM the oracle's, 264600 frames
+FAIL  rt01-12/rt01-1-44100.f32, LOOP, ROOM on at 44100 Hz: digest DIFFERS FROM the oracle's, 264600 frames
+FAIL  rt01-12/rt01-2-44100.f32, LOOP, KORUPT on at 44100 Hz: digest DIFFERS FROM the oracle's, 264600 frames
+FAIL  rt01-12/rt01-3-44100.f32, LOOP, ROOM and KORUPT on at 44100 Hz: digest DIFFERS FROM the oracle's, 264600 frames
+FAIL  rt01-12/rt01-4-44100.f32, LOOP, DRY at 44100 Hz: digest DIFFERS FROM the oracle's, 264600 frames
+FAIL  rt01-12/rt01-5-44100.f32, a swap to LOCAL and back at 44100 Hz: digest DIFFERS FROM the oracle's, 264600 frames
+FAIL  rt01-12/rt01-6-44100.f32, a swap to LOCAL and back, ROOM and KORUPT on at 44100 Hz: digest DIFFERS FROM the oracle's, 264600 frames
+ok    rt01-12/rt01-7-44100.f32, no control cable at 44100 Hz: digest equals the oracle's, 264600 frames
+FAIL  rt01-12/rt01-8-44100.f32, other control cables at 44100 Hz: digest DIFFERS FROM the oracle's, 264600 frames
+ok    rt01-12/rt01-9-44100.f32, the default patch, the microphone moving at 44100 Hz: digest equals the oracle's, 264600 frames
+FAIL  rt01-12/rt01-10-44100.f32, DISSOLVE's places, the mode, KORUPT and ROOM switched at 44100 Hz: digest DIFFERS FROM the oracle's, 264600 frames
+ok    rt01-12/rt01-11-44100.f32, tuner static, retunes and PANIC at 44100 Hz: digest equals the oracle's, 264600 frames
+FAIL  rt01-12/rt01-0-48000.f32, LOOP at 48000 Hz: digest DIFFERS FROM the oracle's, 288000 frames
+FAIL  rt01-12/rt01-1-48000.f32, LOOP, ROOM on at 48000 Hz: digest DIFFERS FROM the oracle's, 288000 frames
+FAIL  rt01-12/rt01-2-48000.f32, LOOP, KORUPT on at 48000 Hz: digest DIFFERS FROM the oracle's, 288000 frames
+FAIL  rt01-12/rt01-3-48000.f32, LOOP, ROOM and KORUPT on at 48000 Hz: digest DIFFERS FROM the oracle's, 288000 frames
+FAIL  rt01-12/rt01-4-48000.f32, LOOP, DRY at 48000 Hz: digest DIFFERS FROM the oracle's, 288000 frames
+FAIL  rt01-12/rt01-5-48000.f32, a swap to LOCAL and back at 48000 Hz: digest DIFFERS FROM the oracle's, 288000 frames
+FAIL  rt01-12/rt01-6-48000.f32, a swap to LOCAL and back, ROOM and KORUPT on at 48000 Hz: digest DIFFERS FROM the oracle's, 288000 frames
+ok    rt01-12/rt01-7-48000.f32, no control cable at 48000 Hz: digest equals the oracle's, 288000 frames
+FAIL  rt01-12/rt01-8-48000.f32, other control cables at 48000 Hz: digest DIFFERS FROM the oracle's, 288000 frames
+ok    rt01-12/rt01-9-48000.f32, the default patch, the microphone moving at 48000 Hz: digest equals the oracle's, 288000 frames
+FAIL  rt01-12/rt01-10-48000.f32, DISSOLVE's places, the mode, KORUPT and ROOM switched at 48000 Hz: digest DIFFERS FROM the oracle's, 288000 frames
+ok    rt01-12/rt01-11-48000.f32, tuner static, retunes and PANIC at 48000 Hz: digest equals the oracle's, 288000 frames
+FAIL  rt01-12/rt01-0-96000.f32, LOOP at 96000 Hz: digest DIFFERS FROM the oracle's, 576000 frames
+FAIL  rt01-12/rt01-1-96000.f32, LOOP, ROOM on at 96000 Hz: digest DIFFERS FROM the oracle's, 576000 frames
+FAIL  rt01-12/rt01-2-96000.f32, LOOP, KORUPT on at 96000 Hz: digest DIFFERS FROM the oracle's, 576000 frames
+FAIL  rt01-12/rt01-3-96000.f32, LOOP, ROOM and KORUPT on at 96000 Hz: digest DIFFERS FROM the oracle's, 576000 frames
+FAIL  rt01-12/rt01-4-96000.f32, LOOP, DRY at 96000 Hz: digest DIFFERS FROM the oracle's, 576000 frames
+FAIL  rt01-12/rt01-5-96000.f32, a swap to LOCAL and back at 96000 Hz: digest DIFFERS FROM the oracle's, 576000 frames
+FAIL  rt01-12/rt01-6-96000.f32, a swap to LOCAL and back, ROOM and KORUPT on at 96000 Hz: digest DIFFERS FROM the oracle's, 576000 frames
+ok    rt01-12/rt01-7-96000.f32, no control cable at 96000 Hz: digest equals the oracle's, 576000 frames
+FAIL  rt01-12/rt01-8-96000.f32, other control cables at 96000 Hz: digest DIFFERS FROM the oracle's, 576000 frames
+ok    rt01-12/rt01-9-96000.f32, the default patch, the microphone moving at 96000 Hz: digest equals the oracle's, 576000 frames
+FAIL  rt01-12/rt01-10-96000.f32, DISSOLVE's places, the mode, KORUPT and ROOM switched at 96000 Hz: digest DIFFERS FROM the oracle's, 576000 frames
+ok    rt01-12/rt01-11-96000.f32, tuner static, retunes and PANIC at 96000 Hz: digest equals the oracle's, 576000 frames
+ok    rt01-12/dissolve-1-44100.f32: rendered twice, the same, digest be2123481279aa0a, 176400 frames
+ok    rt01-12/dissolve-2-44100.f32: rendered twice, the same, digest 200e5c212609b981, 176400 frames
+ok    rt01-12/dissolve-3-44100.f32: rendered twice, the same, digest 6c0e76fad15ee6bf, 176400 frames
+ok    rt01-12/dissolve-4-44100.f32: rendered twice, the same, digest 5303525f95d1cd33, 176400 frames
+ok    rt01-12/dp-1-44100.f32: rendered twice, the same, digest 4b73d0cedd8bef89, 176400 frames
+ok    rt01-12/dp-2-44100.f32: rendered twice, the same, digest 8bfe7ebc70adc51c, 176400 frames
+ok    rt01-12/dp-3-44100.f32: rendered twice, the same, digest d74f5ceaf6db9575, 176400 frames
+ok    rt01-12/dp-4-44100.f32: rendered twice, the same, digest 9e5376719c4e22ab, 176400 frames
+ok    rt01-12/dp-5-44100.f32: rendered twice, the same, digest 5de997d6426e9f02, 176400 frames
+ok    rt01-12/dp-6-44100.f32: rendered twice, the same, digest 966294fa68cc5185, 176400 frames
+ok    rt01-12/dp-7-44100.f32: rendered twice, the same, digest 4e787f14a991ba9c, 176400 frames
+ok    rt01-12/dp-8-44100.f32: rendered twice, the same, digest 7c2e39c605faa72f, 176400 frames
+ok    rt01-12/dp-9-44100.f32: rendered twice, the same, digest ee07353897f75f5f, 176400 frames
+ok    rt01-12/dp-10-44100.f32: rendered twice, the same, digest dbad37d6ccdc78b0, 176400 frames
+ok    rt01-12/dp-11-44100.f32: rendered twice, the same, digest 76a1bdcbc8d026e5, 176400 frames
+ok    rt01-12/dp-12-44100.f32: rendered twice, the same, digest aa59972b19720061, 176400 frames
+ok    rt01-12/dp-13-44100.f32: rendered twice, the same, digest 8ff2ec847fa8b11d, 176400 frames
+ok    rt01-12/dp-14-44100.f32: rendered twice, the same, digest 5f913c98cffd6f66, 176400 frames
+ok    rt01-12/dissolve-1-48000.f32: rendered twice, the same, digest b538cac5d5e63904, 192000 frames
+ok    rt01-12/dissolve-2-48000.f32: rendered twice, the same, digest 93b4f87ee328008e, 192000 frames
+ok    rt01-12/dissolve-3-48000.f32: rendered twice, the same, digest 163486521ac7d06d, 192000 frames
+ok    rt01-12/dissolve-4-48000.f32: rendered twice, the same, digest 75a67b9d67e4683e, 192000 frames
+ok    rt01-12/dp-1-48000.f32: rendered twice, the same, digest 8f2d66a828a2c121, 192000 frames
+ok    rt01-12/dp-2-48000.f32: rendered twice, the same, digest 3d88142f9abf17d4, 192000 frames
+ok    rt01-12/dp-3-48000.f32: rendered twice, the same, digest fe78212d979e0439, 192000 frames
+ok    rt01-12/dp-4-48000.f32: rendered twice, the same, digest b6616321979a6b1f, 192000 frames
+ok    rt01-12/dp-5-48000.f32: rendered twice, the same, digest ec54f2a665ccfd10, 192000 frames
+ok    rt01-12/dp-6-48000.f32: rendered twice, the same, digest 7ff5acc03ec5d0c1, 192000 frames
+ok    rt01-12/dp-7-48000.f32: rendered twice, the same, digest 7ef00527bd4ea13c, 192000 frames
+ok    rt01-12/dp-8-48000.f32: rendered twice, the same, digest 25fd82934f9beee1, 192000 frames
+ok    rt01-12/dp-9-48000.f32: rendered twice, the same, digest 8179cf911b0eb01a, 192000 frames
+ok    rt01-12/dp-10-48000.f32: rendered twice, the same, digest ccb04fca0d017074, 192000 frames
+ok    rt01-12/dp-11-48000.f32: rendered twice, the same, digest e97b5f4adc4da987, 192000 frames
+ok    rt01-12/dp-12-48000.f32: rendered twice, the same, digest 1b0595ddd6a35dfd, 192000 frames
+ok    rt01-12/dp-13-48000.f32: rendered twice, the same, digest a32b1477a00bcb17, 192000 frames
+ok    rt01-12/dp-14-48000.f32: rendered twice, the same, digest 4f23d0fa0a31cca8, 192000 frames
+ok    rt01-12/dissolve-1-96000.f32: rendered twice, the same, digest f60a52e7a5a5ac48, 384000 frames
+ok    rt01-12/dissolve-2-96000.f32: rendered twice, the same, digest cab93d4d638ffb61, 384000 frames
+ok    rt01-12/dissolve-3-96000.f32: rendered twice, the same, digest 55b68588880691df, 384000 frames
+ok    rt01-12/dissolve-4-96000.f32: rendered twice, the same, digest 00c29fd9ce13fa79, 384000 frames
+ok    rt01-12/dp-1-96000.f32: rendered twice, the same, digest 536531aea60c5ba5, 384000 frames
+ok    rt01-12/dp-2-96000.f32: rendered twice, the same, digest b3e7062d43eb2b0e, 384000 frames
+ok    rt01-12/dp-3-96000.f32: rendered twice, the same, digest bf31b350daa4e8a9, 384000 frames
+ok    rt01-12/dp-4-96000.f32: rendered twice, the same, digest 54abc1cd10ca9153, 384000 frames
+ok    rt01-12/dp-5-96000.f32: rendered twice, the same, digest 49404abac9371a96, 384000 frames
+ok    rt01-12/dp-6-96000.f32: rendered twice, the same, digest ebb77a7973c933e8, 384000 frames
+ok    rt01-12/dp-7-96000.f32: rendered twice, the same, digest c52bad2e1aab7cfe, 384000 frames
+ok    rt01-12/dp-8-96000.f32: rendered twice, the same, digest d2a669022d74d741, 384000 frames
+ok    rt01-12/dp-9-96000.f32: rendered twice, the same, digest f4128c536ef8c9ee, 384000 frames
+ok    rt01-12/dp-10-96000.f32: rendered twice, the same, digest ec598b9a10d23a7a, 384000 frames
+ok    rt01-12/dp-11-96000.f32: rendered twice, the same, digest 3046b19707742840, 384000 frames
+ok    rt01-12/dp-12-96000.f32: rendered twice, the same, digest 1bb2e517cd08cde9, 384000 frames
+ok    rt01-12/dp-13-96000.f32: rendered twice, the same, digest 8b677608ee51eef3, 384000 frames
+ok    rt01-12/dp-14-96000.f32: rendered twice, the same, digest b85f28c81336e60c, 384000 frames
+exit=1

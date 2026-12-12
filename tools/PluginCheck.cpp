@@ -5,8 +5,10 @@
 // real AU and VST3 binaries through JUCE's plugin-hosting code and drives them directly. It says nothing about how
 // Logic, Live or any other host behaves.
 //
-//   wildband_plugin_check vst3=/path/WILDBAND.vst3        (the AU is looked up as aumu/Wldb/SwLb in the system,
-//                                                         or with au=/full/path/WILDBAND.component loaded as built)
+//   wildband_plugin_check vst3=/path/WILDBAND.vst3 au=/path/WILDBAND.component
+//        Both bundles are named, or the check refuses (exit 2; A66). au=installed names the installed AU (aumu/Wldb/SwLb)
+//        deliberately; a built one is loaded as built, under aumu/Wldt/SwLb. In editor mode (editor=1), a run whose posted
+//        gestures the physical mouse or keyboard crossed is INCONCLUSIVE (exit 3, D19): rerun it untouched
 //   wildband_plugin_check vst3=... lifecycle=/path/server.log fixtures=<dir> [control=1]
 //        RECEIVE checks RX-10..RX-25 (docs/p1/PLUGIN-RECEIVE.md) against tools/stream_test_server.py started with
 //        --log, with WILDBAND_TEST_STATIONS pointing at it. control=1 runs only the RX-11 scenario and expects
@@ -29,9 +31,12 @@
 
 #include "../src/Engine.h"
 #include "../tests/DemoPatches.h"
+#include "../src/InstrumentUI.h"
+#include "NativeInput.h"
 
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <random>
 #include <tuple>
 #include <vector>
@@ -41,6 +46,7 @@ int captureWindow (juce::Component&, const juce::String&);      // tools/WindowC
 namespace
 {
 int failures = 0, checks = 0;
+int interrupted = 0;      // A66 (D19): hosted gesture runs crossed by the physical mouse or keyboard: inconclusive
 int receiveCc = 102;
 /** The RECEIVE gesture: the mapped controller pressed and let go, at the start of a block. */
 juce::MidiBuffer press()
@@ -87,6 +93,7 @@ const char* const kFrozenVst3Defaults = "0.0833 0.3300 0.4000 0.6000 0.4000 0.20
 const char* const kFrozenAuDefaults = "0.7000 0.6000 0.0833 0.2000 0.5000 0.3300 0.4000 0.4000 0.5000 0.5500";
 const char* const kFrozenAuKorupt = "KORUPT LEVEL,KORUPT RATE,KORUPT SQUARE,KORUPT SUB,KORUPT OSC";      // KORUPT's five as JUCE orders them for the AU (KR-06), frozen from the first KORUPT build
 const char* const kFrozenAuMixer = "MIXER LEVEL 1,MIXER LEVEL 2,MIXER LEVEL 3,MIXER LEVEL 4,MIXER MUTE 1,MIXER MUTE 2,MIXER MUTE 3,MIXER MUTE 4,MIXER PAN 1,MIXER PAN 2,MIXER PAN 3,MIXER PAN 4";      // the mixer's twelve as JUCE orders them for the AU (RT-11), observed in the first mixer build (2026-12-06) and frozen: never change it
+const char* const kFrozenAuDrift = "DRIFT A RANGE,DRIFT A SPEED,DRIFT B OFFSET,DRIFT A OFFSET,DRIFT A MIX,DRIFT B MIX,DRIFT B RANGE,DRIFT B SPEED";      // DRIFT's eight as JUCE orders them for the AU (A68), observed in the first DRIFT build (2026-12-10) and frozen: never change it
 const char* const kFrozenAuLoop = "LOOP DENSITY,LOOP SCAN,LOOP SIZE,LOOP LEVEL,LOOP SPEED";      // LOOP's five as JUCE orders them for the AU (LI-05), frozen from the first LOOP build, as observed
 const char* const kFrozenAuRoom = "SIZE,TIME,CUTOFF,RESONANCE,REVERB,AGE,DECAY,DELAY,REPEATS";      // ROOM's nine as JUCE orders them for the AU (RM-14: by hashed ID), frozen from the first ROOM build
 
@@ -115,7 +122,8 @@ void sameSamples (juce::AudioPluginFormatManager& fm, const juce::String& format
             wildband::TestSource source;
             source.prepare (fs);
             wildband::Controls c;
-            c.stereo = wildband::Controls::kPlayedStereo; c.strum = wildband::Controls::kPlayedStrum; c.strikeResponse = wildband::Controls::kPlayedStrikeResponse; c.dissolve = wildband::Controls::kPlayedDissolve;      // what a new instrument opens with
+            c.stereo = wildband::Controls::kPlayedStereo; c.strum = wildband::Controls::kPlayedStrum; c.strikeResponse = wildband::Controls::kPlayedStrikeResponse;
+            wildband::apply (wildband::wildbandPatch(), c);      // what a new instrument opens with: the default patch, DISSOLVE half and half, migrated (A51)
             for (int i = 0; i < wildband::kNumParams; ++i) c.p[i] = knob[i]->getValue();
             std::mt19937 rng (55);
             juce::AudioBuffer<float> buffer (2, block);
@@ -158,7 +166,8 @@ size_t differFrom (juce::AudioPluginInstance& p, int model, int place)
     source.prepare (48000.0);
     wildband::Controls c;
     for (auto* q : p.getParameters()) for (int i = 0; i < wildband::kNumParams; ++i) if (q->getName (16) == wildband::paramNames[i]) c.p[i] = q->getValue();
-    c.model = model; c.dissolve = place; c.stereo = wildband::Controls::kPlayedStereo; c.strum = wildband::Controls::kPlayedStrum; c.strikeResponse = wildband::Controls::kPlayedStrikeResponse;
+    wildband::apply (wildband::legacyInstrument (place), c);      // A51: the default patch, DISSOLVE at `place`, as the plug-in migrates it
+    c.model = model; c.stereo = wildband::Controls::kPlayedStereo; c.strum = wildband::Controls::kPlayedStrum; c.strikeResponse = wildband::Controls::kPlayedStrikeResponse;
     c.detune = wildband::dial (c.p[wildband::kTune], 6).offCentre;
     juce::AudioBuffer<float> buffer (2, 256);
     juce::MidiBuffer midi;
@@ -336,7 +345,28 @@ void exercise (juce::AudioPluginFormatManager& fm, const juce::String& format, c
         check (mixerNames.joinIntoString (",") == order && wrong == 0, "RT-11 the mixer's twelve are the 31st to the 42nd, in the " + juce::String (format == "VST3" ? "declared" : "frozen AU") + " order, with their defaults and steps: "
                + mixerNames.joinIntoString (", ") + " (" + juce::String (wrong) + " wrong)");
     }
-    const int extra = p->getParameters().size() - 11 - wildband::kNumSpaceParams - wildband::kNumKoruptParams - wildband::kNumLoopParams - wildband::kNumMixerParams;
+    // DQ-13 (A68): DRIFT's eight are the 43rd to the 50th, after the mixer's: version hint 7. VST3: declared order. AU: JUCE's,
+    // frozen (kFrozenAuDrift). MIX -1 .. +1, the others 0 .. 1, at the original's defaults
+    {
+        juce::StringArray driftNames;
+        int wrong = 0;
+        const int first = 11 + wildband::kNumSpaceParams + wildband::kNumKoruptParams + wildband::kNumLoopParams + wildband::kNumMixerParams;
+        for (int i = first; i < std::min (first + wildband::kNumDriftParams, p->getParameters().size()); ++i)
+        {
+            auto* q = dynamic_cast<juce::RangedAudioParameter*> (p->getParameters()[i]);
+            driftNames.add (p->getParameters()[i]->getName (32));
+            int k = -1;
+            for (int j = 0; j < wildband::kNumDriftParams; ++j) if (driftNames[driftNames.size() - 1] == juce::String ("DRIFT ") + wildband::driftParamNames[j]) k = j;
+            wrong += k < 0 || (q != nullptr && std::abs (q->convertFrom0to1 (q->getDefaultValue()) - wildband::driftParamDefaults[k]) > 1.0e-4f);
+        }
+        std::printf ("        DRIFT %s\n", driftNames.joinIntoString (",").toRawUTF8());
+        juce::StringArray declared;
+        for (int j = 0; j < wildband::kNumDriftParams; ++j) declared.add (juce::String ("DRIFT ") + wildband::driftParamNames[j]);
+        const auto order = format == "VST3" ? declared.joinIntoString (",") : juce::String (kFrozenAuDrift);
+        check (driftNames.joinIntoString (",") == order && wrong == 0, "DQ-13 DRIFT's eight are the 43rd to the 50th, in the " + juce::String (format == "VST3" ? "declared" : "frozen AU") + " order, at their defaults: "
+               + driftNames.joinIntoString (", ") + " (" + juce::String (wrong) + " wrong)");
+    }
+    const int extra = p->getParameters().size() - 11 - wildband::kNumSpaceParams - wildband::kNumKoruptParams - wildband::kNumLoopParams - wildband::kNumMixerParams - wildband::kNumDriftParams;
     if (format == "VST3")   // JUCE adds a bypass parameter and, because VST3 has no MIDI CC events, hidden parameters that carry CCs (so MIDI learn works)
         check (extra == 1 + 16 * 130 || extra >= 1, juce::String (extra) + " further parameters added by JUCE's VST3 wrapper (bypass and MIDI CC emulation)");
     else
@@ -425,7 +455,7 @@ void exercise (juce::AudioPluginFormatManager& fm, const juce::String& format, c
     auto x = stateOf (format, s0);
     if (x != nullptr)
     {
-        wildband::Graph g = wildband::Graph::defaultPatch();      // LOCAL into the resonator: sound without the station
+        wildband::Graph g = wildband::legacyDefault();      // LOCAL into the resonator: sound without the station
         g.disconnect (wildband::kRadioAudioOut, wildband::kResAudioIn);
         g.connect (wildband::kLocalAudioOut, wildband::kResAudioIn);
         x->setAttribute ("patch", juce::String (savePatch (g, true)));
@@ -859,7 +889,7 @@ struct EditorWindow final : juce::DocumentWindow
     void closeButtonPressed() override {}
 };
 juce::File editorShots;
-int expectedWidth = 980, expectedHeight = 788;
+int expectedWidth = 1290, expectedHeight = 788;      // 1260 wide since DRIFT's sockets (A68), 1290 since LOOP's PLAY (A69)
 void editorHosted (juce::AudioPluginFormatManager& fm, const juce::String& format, const juce::String& id)
 {
     auto p = load (fm, format, id, 48000.0, 512);
@@ -909,6 +939,213 @@ void editorHosted (juce::AudioPluginFormatManager& fm, const juce::String& forma
         delete second;
         q->releaseResources();
     }
+    p->releaseResources();
+}
+// ---- A63 (the owner's audition of p2-routing-6): Shift, Escape and DEPTH in the hosted editor, by AppKit events posted to
+// this process's queue, as the hardware's are. The plug-in is another binary: its patch field and DEPTH strip are found from
+// the editor's layout (src/Plugin.cpp, resized(): 1290 x 1198), checked by control drags; the patch is read from its state.
+juce::MemoryBlock saved (juce::AudioPluginInstance& p);
+wildband::Graph graphOf (const juce::String& format, juce::AudioPluginInstance& p)
+{
+    const auto x = stateOf (format, saved (p));
+    const std::string t = x != nullptr ? x->getStringAttribute ("explicitPatch").toStdString() : std::string();
+    return wildband::playedOf (wildband::restorePatch (&t, wildband::Legacy {}, false)).graph;
+}
+/** A72 (A73): the first control input on the field's first input line other than `u` */
+int U2Of (int u, int per)
+{
+    using namespace wildband;
+    for (int i = 0; i < per && i < kNumInputs; ++i) { const int in = ui::PatchBay::kRow[kFirstInput + i]; if (ports[in].type == PortType::CV && in != u) return in; }
+    return -1;
+}
+void editorGestures (juce::AudioPluginFormatManager& fm, const juce::String& format, const juce::String& id)
+{
+    using namespace wildband;
+    auto p = load (fm, format, id, 48000.0, 512);
+    if (p == nullptr) { check (false, format + " loads"); return; }
+    p->prepareToPlay (48000.0, 512);
+    auto* editor = p->createEditorAndMakeActive();
+    if (editor == nullptr) { check (false, format + " has an editor"); return; }
+    {
+        EditorWindow w (*editor, 60);
+        native::activate();
+        w.setAlwaysOnTop (true);
+        w.toFront (true);
+        for (int k = 0; k < 50 && ! w.isActiveWindow(); ++k) pump (0.1);
+        pump (1.0);
+        void* view = w.getPeer()->getNativeHandle();
+        native::watch();
+        const long foreign0 = native::foreign();
+        const juce::Rectangle<float> field (12, 998, 1266, 188 + ui::PatchBay::extraHeight());      // A72: and the wrapped lines;      // the patch field in the 1290 x 1198 editor (A69; A68 left 956 wide, the 980 editor's)
+        ui::PatchBay geometry;
+        geometry.setSize ((int) field.getWidth(), (int) field.getHeight());
+        auto inWindow = [&] (juce::Point<float> q) { return w.getLocalPoint (editor, q); };
+        auto at = [&] (int port) { return inWindow (geometry.socket (port) + field.getPosition()); };
+        auto plugAt = [&] (int from, int to, int end) {
+            const auto path = ui::PatchBay::cable (geometry.socket (from), geometry.socket (to));
+            auto along = [&] (float d) { return path.getPointAlongPath (end == from ? d : path.getLength() - d); };
+            for (float d = 16.0f; d <= 30.0f; d += 1.0f) if (geometry.socketAt (along (d)) < 0) return inWindow (along (d) + field.getPosition());
+            return inWindow (along (22.0f) + field.getPosition()); };
+        const auto space = inWindow ({ field.getX() + 1.0f, field.getY() + 0.5f * (geometry.socket (ui::PatchBay::kRow[kFirstInput - 1]).y + geometry.socket (ui::PatchBay::kRow[kFirstInput]).y) });      // between the rows (A72)
+        auto send = [&] (native::Mouse m, juce::Point<float> q, bool shift) { native::mouse (view, m, q.x, q.y, shift); pump (0.015); };
+        bool hostKeys = false;      // the host takes the keyboard back during the drag (its own view first), as a DAW may
+        int strokes = 0;
+        auto stroke = [&] (juce::Point<float> a, juce::Point<float> b, int shiftFrom = -1, int shiftTo = 99, bool escape = false, bool interfere = false)
+        {
+            const juce::String n = format + " stroke " + juce::String (++strokes);
+            const long foreignBefore = native::foreign();
+            native::traceMark ((n + " begins").toRawUTF8());
+            bool held = false;
+            auto shiftAt = [&] (int i) { const bool want = shiftFrom >= 0 && i >= shiftFrom && i < shiftTo; if (want != held) { native::shift (view, want); held = want; pump (0.015); } return want; };
+            send (native::move, a, false);
+            send (native::down, a, shiftAt (0));
+            for (int i = 1; i <= 12; ++i)
+            {
+                send (native::drag, a + (b - a) * ((float) i / 12.0f), shiftAt (i));
+                if (hostKeys && i == 5) native::keysToHost (view);
+                if (escape && i == 9) { std::printf ("  ....  %s: Escape pressed; keys go to %s\n", format.toRawUTF8(), native::responder (view)); native::escape (view, held); pump (0.015); }
+                if (interfere && i == 6) send (native::move, a + (b - a) * 0.5f, held);      // A66: what the physical mouse did during A65's runs, posted here
+            }
+            send (native::up, b, shiftAt (13));
+            if (held) { native::shift (view, false); pump (0.015); }
+            native::traceMark ((n + " released").toRawUTF8());
+            pump (0.6);
+            if (native::foreign() != foreignBefore) std::printf ("  ....  %s: crossed by %ld events from the physical mouse or keyboard\n", n.toRawUTF8(), native::foreign() - foreignBefore);
+            if (native::tracing()) native::traceMark ((n + " ends: " + juce::String (wildband::savePatch (graphOf (format, *p), true))).toRawUTF8());
+        };
+        auto click = [&] (juce::Point<float> q) { send (native::move, q, false); send (native::down, q, false); send (native::up, q, false); pump (0.6); };
+        const juce::MemoryBlock before = saved (*p);
+        const Graph g0 = graphOf (format, *p);
+        auto reset = [&] { p->setStateInformation (before.getData(), (int) before.getSize()); pump (0.6); return graphOf (format, *p) == g0; };
+        auto local4 = [&] { const Graph g = graphOf (format, *p); return g.contains (kLocalAudioOut, kMixerIn4) && g.cablesInto (kMixerIn4) == 1; };
+
+        // Escape: a control drag, the same drag with Escape, the control again; Escape is judged only between two controls that pass
+        stroke (at (kLocalAudioOut), at (kMixerIn4));
+        const bool c1 = local4();
+        bool ok = reset();
+        stroke (at (kLocalAudioOut), at (kMixerIn4), -1, 99, true);
+        const bool unchanged = graphOf (format, *p) == g0;
+        ok = reset() && ok;
+        stroke (at (kLocalAudioOut), at (kMixerIn4));
+        const bool c2 = local4();
+        ok = reset() && ok;
+        std::printf ("  ....  %s: the control before the Escape drag %s, after it %s; each state restored %s\n", format.toRawUTF8(), c1 ? "made" : "NOT made", c2 ? "made" : "NOT made", ok ? "yes" : "NO");
+        check (c1 && c2 && ok, format + " hosted editor, control: a drag by AppKit events from LOCAL OUT onto MIXER IN 4 makes that cable, before and after the Escape drag, and the state restores");
+        check (c1 && c2 && ok && unchanged, format + " hosted editor: Escape during the same drag, released on MIXER IN 4: no cable made, the patch as it was" + juce::String (c1 && c2 && ok ? "" : " (not established)"));
+        hostKeys = true;
+        stroke (at (kLocalAudioOut), at (kMixerIn4), -1, 99, true);
+        hostKeys = false;
+        const bool unchangedHost = graphOf (format, *p) == g0;
+        ok = reset() && ok;
+        check (c1 && c2 && ok && unchangedHost, format + " hosted editor: the same, with the host's own view taking the keyboard during the drag: Escape still cancels, no cable made" + juce::String (c1 && c2 && ok ? "" : " (not established)"));
+
+        // Shift: held from before the press and let go just before the button; pressed after the drag has picked a cable up
+        stroke (at (kResAudioOut), at (kMixerIn4));
+        Graph g = graphOf (format, *p);
+        const bool res4 = g.contains (kResAudioOut, kMixerIn4) && g.cablesInto (kMixerIn4) == 1;
+        stroke (at (kLocalAudioOut), at (kMixerIn4), 0, 12);
+        g = graphOf (format, *p);
+        check (res4 && g.cablesInto (kMixerIn4) == 2 && g.contains (kLocalAudioOut, kMixerIn4) && g.contains (kResAudioOut, kMixerIn4),
+               format + " hosted editor: RESONATOR OUT onto MIXER IN 4, then LOCAL OUT onto it with Shift held from before the press and let go just before the button: summed, both kept");
+        stroke (at (kMixerIn4), at (kLoopAudioOut), 3);
+        g = graphOf (format, *p);
+        check (res4 && g.cablesInto (kMixerIn4) == 3 && g.contains (kLoopAudioOut, kMixerIn4) && g.contains (kLocalAudioOut, kMixerIn4) && g.contains (kResAudioOut, kMixerIn4),
+               format + " hosted editor: from MIXER IN 4's own socket, Shift pressed after 3 moves (its cable already picked up), up to LOOP OUT: a third source summed, the two kept");
+        ok = reset();
+
+        // DEPTH (G7): the strip is laid out above the field (1290 wide, A69: the slider from x 266, 732 wide, its value box the last 58,
+        // so its track's middle at 603; its row from y 964, below DRIFT's knobs)
+        auto is = [] (float a, float b) { return std::abs (a - b) < 1.0e-4f; };
+        auto depthOf = [&] (int from, int to) { const Graph h = graphOf (format, *p); for (int i = 0; i < h.size(); ++i) if (h[i].from == from && h[i].to == to) return h[i].depth; return 99.0f; };
+        const float sy = 964.0f + 13.0f;
+        stroke (at (kRadioActivityOut), at (kResExciteIn));
+        const bool made = is (depthOf (kRadioActivityOut, kResExciteIn), 1.0f);
+        click (inWindow ({ 603.0f, sy }));
+        const float zero = depthOf (kRadioActivityOut, kResExciteIn);
+        click (inWindow ({ 267.0f, sy }));
+        const float minus = depthOf (kRadioActivityOut, kResExciteIn);
+        check (made && std::abs (zero) <= 0.02f && is (minus, -1.0f), format + " hosted editor, G7: RADIO HITS > STRIKE made and selected; its DEPTH strip, clicked at its middle and at its left end: "
+                                                                   + juce::String (juce::roundToInt (zero * 100)) + " %, then " + juce::String (juce::roundToInt (minus * 100)) + " %");
+        stroke (at (kRadioLevelOut), at (kResShapeIn));
+        click (inWindow ({ 939.0f, sy }));      // the track's right end: 266 + 732 - 58 (A69; 909 at 1260 wide)
+        const float plus = depthOf (kRadioLevelOut, kResShapeIn);
+        check (made && is (plus, 1.0f) && is (depthOf (kRadioActivityOut, kResExciteIn), -1.0f) && graphOf (format, *p).contains (kRadioLevelOut, kResShapeIn),
+               format + " hosted editor: a second control cable, RADIO LEVEL > SHAPE, its DEPTH clicked at the right end (+100 %): each keeps its own");
+        stroke (plugAt (kRadioActivityOut, kResExciteIn, kRadioActivityOut), at (kRadioLevelOut));
+        g = graphOf (format, *p);
+        check (made && g.contains (kRadioLevelOut, kResExciteIn) && ! g.contains (kRadioActivityOut, kResExciteIn) && is (depthOf (kRadioLevelOut, kResExciteIn), -1.0f),
+               format + " hosted editor, G7: the plug at RADIO HITS dragged onto RADIO LEVEL: the cable comes from LEVEL, at -100 %");
+        const Graph moved = graphOf (format, *p);
+        if (editorShots != juce::File()) captureWindow (*editor, editorShots.getChildFile (format + "-depth-selected.png").getFullPathName());      // for a look, not a check
+        stroke (plugAt (kRadioLevelOut, kResExciteIn, kRadioLevelOut), space, -1, 99, true);
+        check (made && graphOf (format, *p) == moved, format + " hosted editor: the same plug carried into empty space, Escape before the release: the cable stays, at -100 %");
+        const juce::MemoryBlock kept = saved (*p);
+        ok = reset() && ok;
+        p->setStateInformation (kept.getData(), (int) kept.getSize());
+        pump (0.6);
+        check (made && graphOf (format, *p) == moved, format + " hosted editor: the state saved and restored: LEVEL > STRIKE at -100 %, LEVEL > SHAPE at +100 %");
+        ok = reset() && ok;
+
+        // A72's wrapped lines (the owner's review, A73): cables between the outputs and both input lines, made from each end;
+        // one carried by its plug from the second line to the first; the last input of the first line and the first of the
+        // second pressed and released 1 px inside their reach, toward the other line; then the state saved and restored
+        if (ui::PatchBay::linesOf (false) < 2) check (false, format + " hosted editor: INCONCLUSIVE, the inputs are on one line");
+        else
+        {
+            const int per = ui::PatchBay::perLineOf (false);
+            auto inputAt = [] (int index) { return ui::PatchBay::kRow[kFirstInput + index]; };
+            int U = -1, L = -1;
+            for (int i = 0; i + per < kNumInputs && U < 0; ++i)
+                if (ports[inputAt (i)].type == PortType::CV && ports[inputAt (i + per)].type == PortType::CV) { U = inputAt (i); L = inputAt (i + per); }
+            const int last1 = inputAt (per - 1), first2 = inputAt (per);
+            auto outputFor = [] (int in) { const Graph e; for (int i = 0; i < kFirstInput; ++i) if (e.check (ui::PatchBay::kRow[i], in) == ConnectError::None) return ui::PatchBay::kRow[i]; return -1; };
+            auto reachOf = [&] (int port, float dy) { float r = 0; while (r < 40.0f && geometry.socketAt (geometry.socket (port) + juce::Point<float> (0, dy * (r + 0.05f))) == port) r += 0.05f; return r; };
+            auto near = [&] (int port, float dy) { return inWindow (geometry.socket (port) + juce::Point<float> (0, dy * (reachOf (port, dy) - 1.0f)) + field.getPosition()); };
+            const int o1 = outputFor (last1), o2 = outputFor (first2);
+            if (U < 0 || U2Of (U, per) < 0 || o1 < 0 || o2 < 0 || g0.cablesInto (last1) > 0 || g0.contains (o2, first2) || g0.cablesInto (U2Of (U, per)) > 0)      // first2 may have another's cable, which the release replaces (A74: ROOM's DELAY IN)
+                check (false, format + " hosted editor: INCONCLUSIVE, the wrapped lines' inputs are not free in the instance's patch");
+            else {
+            stroke (at (kDriftAOut), at (L));
+            stroke (at (U), at (kDriftBOut));
+            const Graph a = graphOf (format, *p);
+            stroke (plugAt (kDriftAOut, L, L), at (U2Of (U, per)));
+            const Graph b = graphOf (format, *p);
+            stroke (near (last1, 1.0f), at (o1));      // pressed toward the second line
+            stroke (at (o2), near (first2, -1.0f));      // released toward the first
+            const Graph made = graphOf (format, *p);
+            const bool cross = a.contains (kDriftAOut, L) && a.contains (kDriftBOut, U) && b.contains (kDriftAOut, U2Of (U, per)) && ! b.contains (kDriftAOut, L)
+                               && made.contains (o1, last1) && made.contains (o2, first2);
+            check (cross, format + " hosted editor, the wrapped lines: DRIFT A onto " + ports[L].id + " (line 2) and " + ports[U].id
+                          + " (line 1) onto DRIFT B, made; the first carried by its plug at line 2 onto " + ports[U2Of (U, per)].id + " (line 1); "
+                          + ports[last1].id + " (the end of line 1) pressed and " + ports[first2].id + " (the start of line 2) released, 1 px inside their reach toward the other line: each cable made");
+            const juce::MemoryBlock wrapped = saved (*p);
+            ok = reset() && ok;
+            p->setStateInformation (wrapped.getData(), (int) wrapped.getSize());
+            pump (0.6);
+            check (cross && graphOf (format, *p) == made, format + " hosted editor, the wrapped lines: the state saved and restored, every cable between the lines as made");
+            ok = reset() && ok;
+            }
+        }
+
+        // A66, the controlled reproduction of A65's interference: one mouse-moved event posted inside a drag (recorded, not
+        // judged: it is about the harness's precondition, not the product). A real hand cannot send one while it holds the button.
+        stroke (at (kLocalAudioOut), at (kMixerIn4), -1, 99, false, true);
+        const bool madeCrossed = local4();
+        ok = reset() && ok;
+        stroke (at (kLocalAudioOut), at (kMixerIn4));
+        const bool madeClean = local4();
+        ok = reset() && ok;
+        std::printf ("  ....  %s: controlled interference (A66): a drag LOCAL OUT > MIXER IN 4 with one mouse-moved event posted at its 6th of 12 moves: the cable %s; the same drag without it: %s\n",
+                     format.toRawUTF8(), madeCrossed ? "made" : "NOT made", madeClean ? "made" : "NOT made");
+        check (ok, format + " hosted editor: its state put back as found after each part");
+        if (native::foreign() != foreign0)
+        {
+            ++interrupted;
+            std::printf ("  ....  %s: INTERRUPTED: %ld events from the physical mouse or keyboard arrived during the posted gestures\n", format.toRawUTF8(), native::foreign() - foreign0);
+        }
+        w.clearContentComponent();
+    }
+    delete editor;
     p->releaseResources();
 }
 // ---- MC-04 (docs/p1/MIDI-TARGETS.md): an older build restores the newer build's state and never reinterprets a mapping
@@ -1013,9 +1250,10 @@ void roomSamples (juce::AudioPluginFormatManager& fm, const juce::String& format
     wildband::TestSource source;
     source.prepare (fs);
     wildband::Controls c;
-    c.stereo = wildband::Controls::kPlayedStereo; c.strum = wildband::Controls::kPlayedStrum; c.strikeResponse = wildband::Controls::kPlayedStrikeResponse; c.dissolve = wildband::Controls::kPlayedDissolve;
+    c.stereo = wildband::Controls::kPlayedStereo; c.strum = wildband::Controls::kPlayedStrum; c.strikeResponse = wildband::Controls::kPlayedStrikeResponse;
     for (int i = 0; i < wildband::kNumParams; ++i) c.p[i] = knob[i]->getValue();
-    c.space = 1;
+    wildband::apply (wildband::legacyInstrument (wildband::Controls::kPlayedDissolve, 1), c);      // A51: ROOM on, migrated
+    const auto roomOff = wildband::legacyInstrument (wildband::Controls::kPlayedDissolve, 0);
     for (int i = 0; i < wildband::kNumSpaceParams; ++i) c.sp[(size_t) i] = room[i]->getValue();
     std::mt19937 rng (57);
     juce::AudioBuffer<float> buffer (2, block);
@@ -1028,7 +1266,7 @@ void roomSamples (juce::AudioPluginFormatManager& fm, const juce::String& format
         if (b > 4 && b % 12 == 0) { const int k = (int) (rng() % wildband::kNumSpaceParams); const float v = (float) (rng() % 17) / 16.0f; room[k]->setValue (v); c.sp[(size_t) k] = v; }
         c.detune = wildband::dial (c.p[wildband::kTune], 6).offCentre;
         auto o = c;
-        o.space = 0;
+        wildband::apply (roomOff, o);
         for (auto& v : in) v = source.next();
         { const juce::ScopedNoDenormals mode; engine.process (in.data(), in.data(), local.data(), l.data(), r.data(), block, c); off.process (in.data(), in.data(), local.data(), ol.data(), orr.data(), block, o); }
         buffer.clear();
@@ -1076,7 +1314,7 @@ void roomCompat (juce::AudioPluginFormatManager& fm, const juce::String& newer, 
     n->getStateInformation (s0);
     auto x = wildbandOf (s0);
     if (x == nullptr) { check (false, "RM-16 the newer build's hosted state holds a WILDBAND state"); return; }
-    wildband::Graph kept = wildband::Graph::defaultPatch();
+    wildband::Graph kept = wildband::legacyDefault();
     kept.setDepth (kept.cableInto (wildband::kResShapeIn), wildband::kResShapeIn, -0.4f);       // a change the older build knows
     wildband::Graph sent = kept;
     const bool cabled = sent.connect (wildband::kRadioLevelOut, wildband::kSpaceTimeIn, 0.5f) == wildband::ConnectError::None;
@@ -1116,7 +1354,7 @@ void koruptCompat (juce::AudioPluginFormatManager& fm, const juce::String& forma
     o->getStateInformation (o0);
     auto x = stateOf (format, s0);
     if (x == nullptr) { check (false, kr + " the newer build's hosted state holds a WILDBAND state"); return; }
-    Graph kept = Graph::defaultPatch();
+    Graph kept = legacyDefault();
     kept.setDepth (kept.cableInto (kResShapeIn), kResShapeIn, -0.4f);           // a change the older build knows
     kept.disconnect (kRadioAudioOut, kResAudioIn);                              // LOCAL into IN, so that it sounds without RECEIVE (amended, section 9)
     kept.connect (kLocalAudioOut, kResAudioIn);
@@ -1197,7 +1435,7 @@ void loopCompat (juce::AudioPluginFormatManager& fm, const juce::String& format,
     o->getStateInformation (o0);
     auto x = stateOf (format, s0);
     if (x == nullptr) { check (false, li + " the newer build's hosted state holds a WILDBAND state"); return; }
-    Graph kept = Graph::defaultPatch();
+    Graph kept = legacyDefault();
     kept.setDepth (kept.cableInto (kResShapeIn), kResShapeIn, -0.4f);
     kept.disconnect (kRadioAudioOut, kResAudioIn);
     kept.connect (kLocalAudioOut, kResAudioIn);
@@ -1273,12 +1511,10 @@ void normalsCompat (juce::AudioPluginFormatManager& fm, const juce::String& form
     o->getStateInformation (o0);
     auto x = stateOf (format, s0);
     if (x == nullptr) { check (false, rt + " the newer build's hosted state holds a WILDBAND state"); return; }
-    Graph cabled = Graph::defaultPatch();
+    Graph cabled = legacyDefault();
     cabled.connect (kLocalAudioOut, kMixerIn2);
-    Graph g = cabled;
-    g.setNormal (kMixerIn1, false);
-    g.setNormal (kDelayAudioIn, false);
-    const juce::String patch (savePatch (g, true)), kept (savePatch (cabled, true));
+    const Mask off = maskBit (kMixerIn1 - kFirstInput) | maskBit (kDelayAudioIn - kFirstInput);      // A51: the old normals' gestures, as a shell writes them
+    const juce::String patch (saveLegacy (cabled, off, true)), kept (savePatch (cabled, true));
     x->setAttribute ("patch", patch);
     x->setAttribute ("korupt", 1);
     x->setAttribute ("korupt.voice", 0);
@@ -1317,10 +1553,11 @@ void masterCompat (juce::AudioPluginFormatManager& fm, const juce::String& forma
     auto n = load (fm, format, newer, 48000.0, 512), o = load (fm, format, older, 48000.0, 512);
     if (! given) unsetenv ("WILDBAND_TEST_INPUT");
     if (n == nullptr || o == nullptr) { check (false, rt + " both bundles load"); return; }
-    Graph base = Graph::defaultPatch();
+    Graph base = legacyDefault();
     base.connect (kLocalAudioOut, kMixerIn2);
-    Graph cabled = base, off = base;
-    const bool made = cabled.connect (kReverbAudioOut, kMaster) == ConnectError::None && off.setNormal (kMaster, false);
+    Legacy cabled { base }, off { base };      // A51: the shell's older patch, its gestures a mask
+    off.normalsOff = maskBit (kMaster - kFirstInput);
+    const bool made = cabled.cables.connect (kReverbAudioOut, kMaster) == ConnectError::None && hadNormal (kMaster);
     check (made, rt + " this build has MASTER IN: a cable from REVERB OUT into it, and apart its normal disconnected");
     if (! made) return;
     const juce::String kept (savePatch (base, true));
@@ -1332,7 +1569,7 @@ void masterCompat (juce::AudioPluginFormatManager& fm, const juce::String& forma
         o->getStateInformation (o0);
         auto x = stateOf (format, s0);
         if (x == nullptr) { check (false, rt + " the newer build's hosted state holds a WILDBAND state"); return; }
-        const juce::String patch (savePatch (*g, true));
+        const juce::String patch (saveLegacy (g->cables, g->normalsOff, true));
         x->setAttribute ("patch", patch);
         const auto in = withState (format, s0, *x);
         n->setStateInformation (in.getData(), (int) in.getSize());
@@ -1382,12 +1619,12 @@ void routingCompat (juce::AudioPluginFormatManager& fm, const juce::String& form
     o->getStateInformation (o0);
     auto x = stateOf (format, s0);
     if (x == nullptr) { check (false, rt + " the newer build's hosted state holds a WILDBAND state"); return; }
-    Graph dp8 = Graph::defaultPatch();      // tests/fixtures/patches/DP-8.patch
+    Graph dp8 = legacyDefault();      // tests/fixtures/patches/DP-8.patch
     const Graph cables = loadPatch ("radio.audio_out|korupt.audio_in;radio.audio_out|dissolve.audio_in;radio.audio_out|space.filter_in;radio.audio_out|loop.audio_in;"
                                     "korupt.mixed_out|mixer.in_2;dissolve.audio_out|mixer.in_3;loop.audio_out|mixer.in_4;space.reverb_out|mixer.in_4");
     for (int i = 0; i < cables.size(); ++i) dp8.connect (cables[i].from, cables[i].to);
-    dp8.setNormal (kDelayAudioIn, false);      // A42: a disconnected normal, `off|`, which no older build has a port for
-    const juce::String patch (savePatch (dp8, true)), p1 (savePatch (Graph::defaultPatch(), true));
+    // A42: a disconnected normal, `off|`, which no older build has a port for (A51: as a shell writes it)
+    const juce::String patch (saveLegacy (dp8, maskBit (kDelayAudioIn - kFirstInput), true)), p1 (savePatch (legacyDefault(), true));
     float mx[kNumMixerParams];
     for (int i = 0; i < kNumMixerParams; ++i) mx[i] = mixerParamDefaults[i];
     mx[kMixLevel2] = 0.6f; mx[kMixPan3] = 0.3f; mx[kMixMute1] = 1.0f;
@@ -1511,6 +1748,374 @@ void oldStatePlays (juce::AudioPluginFormatManager& fm, const juce::String& form
     through the state as a project holds it, renders 3 s at 48 kHz: the test input in the radio's place (set before loading),
     LOOP's CAPTURE mapped to CC 60 and pressed at 0.25 s and 1.25 s. Every sample finite, sound, at most the ceiling. The
     mixer's meters are checked in process (StateCheck, SettingsCheck) */
+/** RT-41's rollback (docs/p2/ROUTING.md, section 16.1; EXPLICIT-PATCHING.md, section 9.3): a sealed build (`older`, read
+    only) opening the states this build writes. An explicit patch (Clear, New, one off every grid), KORUPT off and on, never
+    plays the default instrument there: its older form is the silent one, and with the test input in the radio's place the
+    older build gives exact zeros for 3 s. A patch held in its older form ("WILDBAND", DP-8) plays there. What the older build
+    keeps of the new attribute on re-saving, what this build then restores, and the peak that plays for 3 s at 48 kHz with the
+    test input in the radio's place, are printed for the record. A build that keeps
+    no patch at all cannot be kept from its default instrument: reported to the owner, not passed */
+void rollbackHosted (juce::AudioPluginFormatManager& fm, const juce::String& format, const juce::String& newer, const juce::String& older, const juce::String& fixtureDir)
+{
+    using namespace wildband;
+    const juce::String rt = "RT-41 " + format;
+    const bool given = std::getenv ("WILDBAND_TEST_INPUT") != nullptr;
+    setenv ("WILDBAND_TEST_INPUT", "1", 1);      // the play check: the test input in the radio's place
+    auto n = load (fm, format, newer, 48000.0, 512), o = load (fm, format, older, 48000.0, 512);
+    if (! given) unsetenv ("WILDBAND_TEST_INPUT");
+    if (n == nullptr || o == nullptr) { check (false, rt + " both bundles load"); return; }
+    PatchState odd = newPatch();
+    odd.graph.connect (kRadioLevelOut, kResDampIn, 0.123456789f);
+    odd.dissolveA = 1; odd.reference = 0; odd.wetA = 0.37f; odd.voiceLevel = 1.39f; odd.spaceOn = { 1, 0, 1 };
+    struct Case { juce::String name; HeldPatch h; int korupt; };
+    PatchState most = newPatch();
+    most.graph = fullGraph (true);      // RT-45f (A72): 128 cables, more than a build before A72 takes
+    const std::vector<Case> cases { { "Clear", { {}, PatchState {}, true }, 0 }, { "New", { {}, newPatch(), true }, 0 }, { "New, KORUPT on", { {}, newPatch(), true }, 1 },
+                                    { "one off every grid", { {}, odd, true }, 0 }, { "\"WILDBAND\"", { Legacy { legacyDefault(), 0, Controls::kPlayedDissolve } }, 0 },
+                                    { "DP-8", { loadDemoPatch (fixtureDir.toStdString(), 8).legacy }, 0 }, { "128 cables", { {}, most, true }, 0 } };
+    juce::MemoryBlock n0, o0;
+    n->getStateInformation (n0);
+    o->getStateInformation (o0);
+    for (const auto& k : cases)
+    {
+        auto x = stateOf (format, n0);
+        if (x == nullptr) { check (false, rt + " the newer build's hosted state holds a WILDBAND state"); return; }
+        const Legacy L = olderOf (k.h);      // the state this build writes for the patch: its older form and switches, and the new attribute
+        x->setAttribute ("patch", juce::String (saveLegacy (L.cables, L.normalsOff, true)));
+        x->setAttribute ("dissolvePlace", L.dissolve);
+        x->setAttribute ("space", L.space);
+        x->setAttribute ("korupt.voice", L.koruptVoice);
+        x->setAttribute ("loop.voice", L.loopVoice);
+        x->setAttribute ("korupt", k.korupt);
+        x->setAttribute ("explicitPatch", juce::String (saveExplicit (playedOf (k.h), L)));
+        juce::MemoryBlock s1, s2, s3;
+        const auto in = withState (format, n0, *x);
+        n->setStateInformation (in.getData(), (int) in.getSize());
+        n->getStateInformation (s1);
+        const auto nx = stateOf (format, s1);
+        check (nx != nullptr && nx->getStringAttribute ("patch") == x->getStringAttribute ("patch") && nx->getStringAttribute ("explicitPatch") == x->getStringAttribute ("explicitPatch"),
+               rt + " control, " + k.name + ": the newer build writes its older form and the new attribute back");
+        if (nx == nullptr) continue;
+        const auto toOlder = format == "VST3" ? s1 : withState (format, o0, *nx);
+        o->setStateInformation (toOlder.getData(), (int) toOlder.getSize());
+        o->getStateInformation (s2);
+        const auto ox = stateOf (format, s2);
+        if (ox == nullptr || ! ox->hasAttribute ("patch"))
+        {
+            check (false, rt + " " + k.name + ": this build keeps no patch; it plays its own instrument whatever the state says (reported to the owner)");
+            continue;
+        }
+        auto play = [] (juce::AudioPluginInstance& p, bool& finite, std::vector<float>* keep = nullptr) {      // 3 s at 48 kHz: the peak of what is finite
+            p.prepareToPlay (48000.0, 512);
+            juce::AudioBuffer<float> buffer (2, 512);
+            juce::MidiBuffer midi;
+            float peak = 0;
+            finite = true;
+            for (int b = 0; b < (int) std::ceil (3.0 * 48000.0 / 512); ++b)
+            {
+                buffer.clear();
+                midi.clear();
+                p.processBlock (buffer, midi);
+                for (int c = 0; c < 2; ++c)
+                    for (int i = 0; i < 512; ++i) { const float v = buffer.getSample (c, i); finite = finite && std::isfinite (v); if (std::isfinite (v)) peak = std::max (peak, std::abs (v)); if (keep != nullptr) keep->push_back (v); }
+            }
+            p.releaseResources();
+            return peak;
+        };
+        bool finite = true;
+        const float peak = play (*o, finite);
+        if (k.h.isExplicit && k.h.state.graph.size() > 64)      // RT-45f: what a build of 64 cables keeps of 128
+        {
+            PatchState kept;
+            uint64_t beside = 0;
+            const bool read = readExplicit (ox->getStringAttribute ("explicitPatch").toStdString(), kept, beside);
+            Graph first;
+            for (int i = 0; i < 64; ++i) first.connect (most.graph[i].from, most.graph[i].to, most.graph[i].depth);
+            const int knows = kept.graph.size();
+            check (read && kept.graph == first && finite && peak <= Engine::kCeiling,
+                   "RT-45f " + format + " " + k.name + " in the older build: it keeps the first 64 made, in order, and re-saves them (" + juce::String (knows)
+                   + " kept); 3 s at 48 kHz, every sample finite, peak " + juce::String (peak, 4) + " under the ceiling");
+        }
+        else if (k.h.isExplicit)
+            check (finite && peak == 0.0f, rt + " " + k.name + " (explicit) in the older build: never its default instrument; 3 s at 48 kHz, the test input in the radio's place: exact zeros (peak "
+                                               + juce::String (peak, 6) + "; it read patch=\"" + ox->getStringAttribute ("patch") + "\")");
+        else
+            check (finite && peak > 1.0e-3f && peak <= Engine::kCeiling, rt + " " + k.name + " (its older form) in the older build: it plays it, 3 s at 48 kHz: sound, every sample finite, peak " + juce::String (peak, 4));
+        // A73 (the owner: "inferred expected behaviour is not verified behaviour"): where the older build keeps the explicit patch
+        // exactly, does it play it as this build does? Two fresh instances, the same state, 3 s at 48 kHz, the test input in the
+        // radio's place, every sample compared. An addition beside RT-41's line above, which stays as it is
+        if (k.h.isExplicit && k.h.state.graph.size() <= 64 && ox->getStringAttribute ("explicitPatch") == nx->getStringAttribute ("explicitPatch"))
+        {
+            setenv ("WILDBAND_TEST_INPUT", "1", 1);
+            auto fresh = load (fm, format, newer, 48000.0, 512), freshOlder = load (fm, format, older, 48000.0, 512);
+            if (! given) unsetenv ("WILDBAND_TEST_INPUT");
+            if (fresh == nullptr || freshOlder == nullptr) check (false, rt + " " + k.name + ": two fresh instances load");
+            else
+            {
+                const auto forNewer = format == "VST3" ? s1 : withState (format, n0, *nx);
+                fresh->setStateInformation (forNewer.getData(), (int) forNewer.getSize());
+                freshOlder->setStateInformation (toOlder.getData(), (int) toOlder.getSize());
+                std::vector<float> here, there;
+                bool f1 = true, f2 = true;
+                const float p1 = play (*fresh, f1, &here), p2 = play (*freshOlder, f2, &there);
+                size_t differ = here.size() == there.size() ? 0 : std::max (here.size(), there.size());
+                if (differ == 0) for (size_t i = 0; i < here.size(); ++i) differ += std::memcmp (&here[i], &there[i], sizeof (float)) != 0;
+                check (f1 && f2 && differ == 0, rt + " " + k.name + " (A73): the older build keeps the explicit patch exactly, and plays it as this build does: "
+                                                + juce::String ((int64_t) differ) + " of " + juce::String ((int64_t) here.size()) + " samples differ (peaks " + juce::String (p1, 6) + " here, " + juce::String (p2, 6) + " there)");
+            }
+        }
+        // the record: what the older build kept on re-saving, and what this build restores from that
+        const auto back = format == "VST3" ? s2 : withState (format, n0, *ox);
+        n->setStateInformation (back.getData(), (int) back.getSize());
+        n->getStateInformation (s3);
+        const auto rx = stateOf (format, s3);
+        bool heardFinite = true;
+        const float heard = play (*n, heardFinite);      // what the reopened patch plays here, the test input in the radio's place
+        std::printf ("  note  %s %s: re-saved by the older build, the new attribute %s; reopened here it plays 3 s at 48 kHz with peak %.6f%s; the explicit patch %s\n", rt.toRawUTF8(), k.name.toRawUTF8(),
+                     ox->hasAttribute ("explicitPatch") ? "kept" : "dropped", (double) heard, heardFinite ? "" : " (not every sample finite)",
+                     rx != nullptr && rx->getStringAttribute ("explicitPatch") == nx->getStringAttribute ("explicitPatch") ? "is back, exactly" : ("is not: " + (rx != nullptr ? rx->getStringAttribute ("explicitPatch") : juce::String ("(no state)"))).toRawUTF8());
+    }
+}
+
+// ---- A54 (docs/p2/ROUTING.md, section 16.7): RT-41's historical states and Q11's investigation, in the built VST3s. Recorded,
+// never judged: every result is a note, and §16.3's classes describe, they decide nothing. The test input plays in the
+// radio's place (set before any bundle loads). A zero counts only where the same stimulus was shown live in that build.
+struct Heard { std::vector<float> lr; float peak = 0; double last = -1; size_t nonzero = 0; bool finite = true; };
+/** `seconds` at 48 kHz in blocks of 512, interleaved L R. `capture`: CC 60 pressed at 0.25 s and 1.25 s (LOOP's CAPTURE, if
+    the state maps it); `notes`: note 60 every 0.5 s, released after 0.25 s; `midway`: a state set at `at` s, mid-stream. The
+    peak, the samples not zero and the last of them count from `from` s. */
+Heard hear (juce::AudioPluginInstance& p, double seconds, bool capture = false, bool notes = false, const juce::MemoryBlock* midway = nullptr, double at = 0, double from = 0, bool pump = false)
+{
+    Heard h;
+    p.prepareToPlay (48000.0, 512);
+    juce::AudioBuffer<float> buffer (2, 512);
+    juce::MidiBuffer midi;
+    for (int b = 0; b < (int) std::ceil (seconds * 48000.0 / 512); ++b)
+    {
+        buffer.clear();
+        midi.clear();
+        if (capture && (b == 23 || b == 117)) midi.addEvent (juce::MidiMessage::controllerEvent (1, 60, 127), 0);
+        if (capture && (b == 24 || b == 118)) midi.addEvent (juce::MidiMessage::controllerEvent (1, 60, 0), 0);
+        for (int i = 0; notes && i < 512; ++i)
+        {
+            const long t = (long) b * 512 + i;
+            if (t % 24000 == 0) midi.addEvent (juce::MidiMessage::noteOn (1, 60, (juce::uint8) 100), i);
+            if (t % 24000 == 12000) midi.addEvent (juce::MidiMessage::noteOff (1, 60), i);
+        }
+        if (midway != nullptr && b == (int) std::round (at * 48000.0 / 512)) p.setStateInformation (midway->getData(), (int) midway->getSize());
+        p.processBlock (buffer, midi);
+        if (pump) juce::MessageManager::getInstance()->runDispatchLoopUntil (1);      // the message thread a host would run
+        for (int i = 0; i < 512; ++i)
+            for (int c = 0; c < 2; ++c)
+            {
+                const float v = buffer.getSample (c, i);
+                const double t = ((double) b * 512 + i) / 48000.0;
+                h.lr.push_back (v);
+                h.finite = h.finite && std::isfinite (v);
+                if (t >= from && std::isfinite (v) && v != 0.0f) { h.peak = std::max (h.peak, std::abs (v)); h.last = t; ++h.nonzero; }
+            }
+    }
+    p.releaseResources();
+    return h;
+}
+size_t differ (const Heard& a, const Heard& b)
+{
+    size_t d = a.lr.size() != b.lr.size();
+    for (size_t i = 0; i < std::min (a.lr.size(), b.lr.size()); ++i) d += ! juce::exactlyEqual (a.lr[i], b.lr[i]);
+    return d;
+}
+juce::String said (const Heard& h)
+{
+    return "peak " + juce::String (h.peak, 6) + ", " + juce::String ((juce::int64) h.nonzero) + " samples not zero" + (h.last >= 0 ? ", the last at " + juce::String (h.last, 4) + " s" : juce::String())
+           + (h.finite ? "" : ", NOT every sample finite");
+}
+void writeF32 (const juce::File& f, const std::vector<float>& lr)
+{
+    f.getParentDirectory().createDirectory();
+    f.replaceWithData (lr.data(), lr.size() * sizeof (float));
+}
+juce::MemoryBlock saved (juce::AudioPluginInstance& p) { juce::MemoryBlock m; p.getStateInformation (m); return m; }
+void setTo (juce::AudioPluginInstance& p, const juce::MemoryBlock& m) { p.setStateInformation (m.getData(), (int) m.getSize()); }
+
+/** The A42-era state (normalsCompat's: the default patch, LOCAL into IN 2, channel 1's and DELAY's normals disconnected,
+    KORUPT on with its IN VOICE off) as p2-routing-3 re-saves it, rendered there and here from the same bytes, with
+    "WILDBAND" (p2-routing-3's own default state) as the control. The renders go to `dir`/old and `dir`/new for D7. */
+void a42Hosted (juce::AudioPluginFormatManager& fm, const juce::String& newer, const juce::String& older, const juce::File& dir)
+{
+    using namespace wildband;
+    auto o = load (fm, "VST3", older, 48000.0, 512);
+    if (o == nullptr) { check (false, "A54 the older build loads"); return; }
+    const auto o0 = saved (*o);
+    auto x = stateOf ("VST3", o0);
+    if (x == nullptr) { check (false, "A54 the older build's state holds a WILDBAND state"); return; }
+    Graph cabled = legacyDefault();
+    cabled.connect (kLocalAudioOut, kMixerIn2);
+    x->setAttribute ("patch", juce::String (saveLegacy (cabled, maskBit (kMixerIn1 - kFirstInput) | maskBit (kDelayAudioIn - kFirstInput), true)));
+    x->setAttribute ("korupt", 1);
+    x->setAttribute ("korupt.voice", 0);
+    setTo (*o, withState ("VST3", o0, *x));
+    const auto s2 = saved (*o);      // as p2-routing-3 re-saves it: both builds render these bytes
+    const auto ox = stateOf ("VST3", s2);
+    std::printf ("  note  A54 the A42-era state as p2-routing-3 re-saves it: patch=\"%s\", korupt=%s, korupt.voice=%s; explicitPatch %s\n",
+                 ox != nullptr ? ox->getStringAttribute ("patch").toRawUTF8() : "(none)", ox != nullptr ? ox->getStringAttribute ("korupt").toRawUTF8() : "?",
+                 ox != nullptr ? ox->getStringAttribute ("korupt.voice").toRawUTF8() : "?", ox != nullptr && ox->hasAttribute ("explicitPatch") ? "PRESENT" : "absent");
+    for (const auto& [name, bytes] : { std::pair<const char*, const juce::MemoryBlock*> { "wildband", &o0 }, { "a42-state", &s2 } })
+    {
+        auto a = load (fm, "VST3", older, 48000.0, 512), b = load (fm, "VST3", newer, 48000.0, 512);
+        if (a == nullptr || b == nullptr) { check (false, "A54 both bundles load"); return; }
+        setTo (*a, *bytes);
+        setTo (*b, *bytes);
+        const auto ha = hear (*a, 3.0), hb = hear (*b, 3.0);
+        writeF32 (dir.getChildFile ("old/" + juce::String (name) + "-48000.f32"), ha.lr);
+        writeF32 (dir.getChildFile ("new/" + juce::String (name) + "-48000.f32"), hb.lr);
+        std::printf ("  note  A54 %s, 3 s at 48 kHz: p2-routing-3 %s; here %s; %d of %d samples differ\n", name, said (ha).toRawUTF8(), said (hb).toRawUTF8(), (int) differ (ha, hb), (int) ha.lr.size());
+    }
+}
+/** An A45 state (masterCompat's: LOCAL into IN 2, REVERB OUT into MASTER IN, no explicitPatch): no sealed build has MASTER
+    IN and A51 has no sample of it, so it is rendered here and recorded (`dir`/here), not compared. */
+void a45Here (juce::AudioPluginFormatManager& fm, const juce::String& newer, const juce::File& dir)
+{
+    using namespace wildband;
+    auto n = load (fm, "VST3", newer, 48000.0, 512);
+    if (n == nullptr) { check (false, "A54 this build loads"); return; }
+    const auto n0 = saved (*n);
+    auto x = stateOf ("VST3", n0);
+    if (x == nullptr) { check (false, "A54 this build's state holds a WILDBAND state"); return; }
+    Graph cabled = legacyDefault();
+    cabled.connect (kLocalAudioOut, kMixerIn2);
+    cabled.connect (kReverbAudioOut, findPort ("master.audio_in"));
+    x->setAttribute ("patch", juce::String (saveLegacy (cabled, 0, true)));
+    x->removeAttribute ("explicitPatch");
+    setTo (*n, withState ("VST3", n0, *x));
+    const auto back = stateOf ("VST3", saved (*n));
+    const auto h = hear (*n, 3.0);
+    writeF32 (dir.getChildFile ("here/a45-state-48000.f32"), h.lr);
+    std::printf ("  note  A54 the A45 state (patch=\"%s\"), here, 3 s at 48 kHz: %s; it reads as explicitPatch=\"%s\"\n", x->getStringAttribute ("patch").toRawUTF8(), said (h).toRawUTF8(),
+                 back != nullptr ? back->getStringAttribute ("explicitPatch").toRawUTF8() : "(no state)");
+}
+/** Q11 (section 16.5, as run in 16.7) in one sealed build: what it writes back of a state carrying every attribute this build
+    writes for Clear (the silent form), with a MIDI mapping to a target no build has; then the silent form under (a) LOOP's
+    CAPTURE on CC 60, (b) KORUPT on, (c) a note every 0.5 s, each beside a control showing whether the stimulus is live in
+    that build (its own default state with and without it), and (d) "WILDBAND" for 2 s, the silent form set mid-stream, 2 s
+    more. Each also reopened here from the older build's re-save (the reconstructed chain). */
+void q11Hosted (juce::AudioPluginFormatManager& fm, const juce::String& newer, const juce::String& older)
+{
+    using namespace wildband;
+    auto n = load (fm, "VST3", newer, 48000.0, 512), o = load (fm, "VST3", older, 48000.0, 512);
+    if (n == nullptr || o == nullptr) { check (false, "Q11 both bundles load"); return; }
+    juce::StringArray names;
+    for (auto* q : o->getParameters()) names.add (q->getName (32));
+    const auto all = names.joinIntoString (" ");
+    const bool hasLoop = all.contains ("LOOP "), hasKorupt = all.contains ("KORUPT");
+    const auto n0 = saved (*n), o0 = saved (*o);
+    auto x = stateOf ("VST3", n0);
+    if (x == nullptr) { check (false, "Q11 this build's state holds a WILDBAND state"); return; }
+    const HeldPatch clear { {}, PatchState {}, true };
+    const Legacy L = olderOf (clear);
+    x->setAttribute ("patch", juce::String (saveLegacy (L.cables, L.normalsOff, true)));
+    x->setAttribute ("dissolvePlace", L.dissolve);
+    x->setAttribute ("space", L.space);
+    x->setAttribute ("korupt.voice", L.koruptVoice);
+    x->setAttribute ("loop.voice", L.loopVoice);
+    x->setAttribute ("korupt", 0);
+    x->setAttribute ("explicitPatch", juce::String (saveExplicit (playedOf (clear), L)));
+    x->setAttribute ("midiTargets", "c60=loop.capture");
+    setTo (*n, withState ("VST3", n0, *x));
+    const auto s1 = saved (*n);      // every attribute this build writes, for Clear
+    auto full = stateOf ("VST3", s1);
+    if (full == nullptr) return;
+    full->setAttribute ("midiTargets", full->getStringAttribute ("midiTargets") + " c61=q11.nowhere");      // added after this build's restore, which would drop it
+    auto silentWith = [&] (int korupt) { juce::XmlElement y (*full); y.setAttribute ("korupt", korupt); return withState ("VST3", s1, y); };
+    auto ownWith = [&] (int korupt) { auto y = stateOf ("VST3", o0); y->setAttribute ("midiTargets", "c60=loop.capture"); if (korupt >= 0) y->setAttribute ("korupt", korupt); return withState ("VST3", o0, *y); };
+    {       // the capability table: handed straight to the older build
+        auto a = load (fm, "VST3", older, 48000.0, 512);
+        const auto in = silentWith (0);
+        setTo (*a, in);
+        const auto ax = stateOf ("VST3", saved (*a));
+        if (ax == nullptr) { std::printf ("  note  Q11 table: the older build writes no WILDBAND state back\n"); return; }
+        juce::StringArray kept, dropped;
+        for (int i = 0; i < ax->getNumAttributes(); ++i) kept.add (ax->getAttributeName (i));
+        for (int i = 0; i < full->getNumAttributes(); ++i) if (! ax->hasAttribute (full->getAttributeName (i))) dropped.add (full->getAttributeName (i));
+        kept.sort (false);
+        dropped.sort (false);
+        const auto patch = ax->getStringAttribute ("patch"), map = ax->getStringAttribute ("midiTargets") + " | " + ax->getStringAttribute ("midiMap");
+        std::printf ("  note  Q11 table: writes back %d attributes: %s\n", kept.size(), kept.joinIntoString (" ").toRawUTF8());
+        std::printf ("  note  Q11 table: drops %d of the %d given: %s\n", dropped.size(), full->getNumAttributes(), dropped.joinIntoString (" ").toRawUTF8());
+        std::printf ("  note  Q11 table: patch %s (\"%s\"); `off|` entries %s; explicitPatch %s; the unknown MIDI target %s; loop.capture on CC 60 %s (midiTargets | midiMap: \"%s\")\n",
+                     ax->hasAttribute ("patch") ? "kept" : "DROPPED", patch.toRawUTF8(), patch.contains ("off|") ? "kept" : "dropped", ax->hasAttribute ("explicitPatch") ? "kept" : "dropped",
+                     map.contains ("q11.nowhere") ? "kept" : "dropped", map.contains ("loop.capture") ? "kept" : "dropped", map.toRawUTF8());
+    }
+    struct Cond { const char* name; int korupt; bool capture, notes, applies; };
+    const Cond conds[] = { { "plain", 0, false, false, true }, { "(a) LOOP's CAPTURE on CC 60 at 0.25 s and 1.25 s", 0, true, false, hasLoop },
+                           { "(b) KORUPT on", 1, false, false, hasKorupt }, { "(c) a note every 0.5 s", 0, false, true, true } };
+    juce::MemoryBlock resaved, resavedOn;      // the older build's re-saves of the silent form with KORUPT off and on
+    for (const auto& k : conds)
+    {
+        if (! k.applies) { std::printf ("  note  Q11 %s: not run, the build has no %s\n", k.name, k.capture ? "LOOP" : "KORUPT"); continue; }
+        auto c1 = load (fm, "VST3", older, 48000.0, 512), c2 = load (fm, "VST3", older, 48000.0, 512), a = load (fm, "VST3", older, 48000.0, 512), b = load (fm, "VST3", newer, 48000.0, 512);
+        if (c1 == nullptr || c2 == nullptr || a == nullptr || b == nullptr) { check (false, "Q11 the bundles load"); return; }
+        setTo (*c1, ownWith (k.korupt == 1 ? 1 : -1));
+        setTo (*c2, ownWith (k.korupt == 1 ? 0 : -1));
+        const auto with = hear (*c1, 3.0, k.capture, k.notes), without = hear (*c2, 3.0);
+        const auto live = differ (with, without);
+        setTo (*a, silentWith (k.korupt));
+        const auto r = saved (*a);       // the older build's re-save, before it plays
+        if (k.korupt == 0 && ! k.capture && ! k.notes) resaved = r;
+        if (k.korupt == 1) resavedOn = r;
+        const auto rx = stateOf ("VST3", r);
+        const auto ha = hear (*a, 3.0, k.capture, k.notes);
+        setTo (*b, r);
+        const auto hb = hear (*b, 3.0, k.capture, k.notes);
+        std::printf ("  note  Q11 %s: control, its own default state %s; the silent form there (re-saved patch=\"%s\", korupt=%s): %s; reopened here from that re-save: %s\n", k.name,
+                     k.korupt == 0 && ! k.capture && ! k.notes ? ("plays " + said (with)).toRawUTF8() : (live > 0 ? "the stimulus is live (" + juce::String ((juce::int64) live) + " samples differ)" : juce::String ("the stimulus is NOT live here (0 samples differ)")).toRawUTF8(),
+                     rx != nullptr ? rx->getStringAttribute ("patch").toRawUTF8() : "(none)", rx != nullptr ? rx->getStringAttribute ("korupt", "-").toRawUTF8() : "?", said (ha).toRawUTF8(), said (hb).toRawUTF8());
+    }
+    {       // (d) tails: "WILDBAND" for 2 s, the silent form set mid-stream, 2 s more; counted from the set
+        auto a = load (fm, "VST3", older, 48000.0, 512), b = load (fm, "VST3", newer, 48000.0, 512);
+        if (a == nullptr || b == nullptr) { check (false, "Q11 the bundles load"); return; }
+        const auto sf = silentWith (0);
+        setTo (*a, o0);
+        const auto ha = hear (*a, 4.0, false, false, &sf, 2.0, 2.0);
+        setTo (*b, o0);
+        const auto hb = hear (*b, 4.0, false, false, &resaved, 2.0, 2.0);
+        std::printf ("  note  Q11 (d) tails, \"WILDBAND\" for 2 s then the silent form set at 2 s, counted from the set: there %s; here, the older build's re-save set: %s\n", said (ha).toRawUTF8(), said (hb).toRawUTF8());
+        // added after the first run (not registered; a diagnostic of (d)): the message thread run between blocks, as a
+        // host runs it, 8 s after the set, the last second apart; and what this build reads from the older build's re-save
+        auto c = load (fm, "VST3", older, 48000.0, 512), e = load (fm, "VST3", newer, 48000.0, 512);
+        if (c == nullptr || e == nullptr) { check (false, "Q11 the bundles load"); return; }
+        setTo (*c, o0);
+        setTo (*e, o0);
+        const auto hc = hear (*c, 10.0, false, false, &sf, 2.0, 2.0, true), he = hear (*e, 10.0, false, false, &resaved, 2.0, 2.0, true);
+        auto lastSecond = [] (const Heard& h) { float m = 0; for (size_t i = h.lr.size() - 2 * 48000; i < h.lr.size(); ++i) m = std::max (m, std::abs (h.lr[i])); return m; };
+        const auto ex = stateOf ("VST3", saved (*e));
+        std::printf ("  note  Q11 (d) diagnostic, the message thread run, 8 s after the set: there %s, the last second's peak %.3g; here %s, the last second's peak %.3g; here it then plays explicitPatch=\"%s\"\n",
+                     said (hc).toRawUTF8(), (double) lastSecond (hc), said (he).toRawUTF8(), (double) lastSecond (he), ex != nullptr ? ex->getStringAttribute ("explicitPatch").toRawUTF8() : "(no state)");
+        // added before the report (not registered): what sounds before the set is KORUPT on and, where the build has LOOP,
+        // LOOP captured at 0.25 s and 1.25 s and playing; the silent form set at 2 s; peaks over three seconds after it
+        if (hasKorupt)
+        {
+            auto f = load (fm, "VST3", older, 48000.0, 512), g = load (fm, "VST3", newer, 48000.0, 512);
+            if (f == nullptr || g == nullptr) { check (false, "Q11 the bundles load"); return; }
+            const auto own = ownWith (1);
+            setTo (*f, own);
+            setTo (*g, own);
+            const auto hf = hear (*f, 10.0, hasLoop, false, &sf, 2.0, 2.0, true), hg = hear (*g, 10.0, hasLoop, false, &resaved, 2.0, 2.0, true);
+            auto peakIn = [] (const Heard& h, double t0, double t1) { float m = 0; for (size_t i = (size_t) (2 * t0 * 48000); i < (size_t) (2 * t1 * 48000) && i < h.lr.size(); ++i) m = std::max (m, std::abs (h.lr[i])); return m; };
+            std::printf ("  note  Q11 (d) diagnostic, KORUPT on%s before the set: there %s, peaks over 2-3 s %.3g, 5-6 s %.3g, 9-10 s %.3g; here %s, peaks %.3g, %.3g, %.3g\n", hasLoop ? " and LOOP playing" : "",
+                         said (hf).toRawUTF8(), (double) peakIn (hf, 2, 3), (double) peakIn (hf, 5, 6), (double) peakIn (hf, 9, 10), said (hg).toRawUTF8(), (double) peakIn (hg, 2, 3), (double) peakIn (hg, 5, 6), (double) peakIn (hg, 9, 10));
+            // the same, with the silent form set with KORUPT on (korupt=1), so that the set itself does not turn KORUPT off
+            auto f1 = load (fm, "VST3", older, 48000.0, 512), g1 = load (fm, "VST3", newer, 48000.0, 512);
+            if (f1 == nullptr || g1 == nullptr) { check (false, "Q11 the bundles load"); return; }
+            const auto sfOn = silentWith (1);
+            setTo (*f1, own);
+            setTo (*g1, own);
+            const auto hf1 = hear (*f1, 10.0, hasLoop, false, &sfOn, 2.0, 2.0, true), hg1 = hear (*g1, 10.0, hasLoop, false, &resavedOn, 2.0, 2.0, true);
+            std::printf ("  note  Q11 (d) diagnostic, the same with the silent form set with korupt=1: there %s, peaks over 2-3 s %.3g, 5-6 s %.3g, 9-10 s %.3g; here %s, peaks %.3g, %.3g, %.3g\n",
+                         said (hf1).toRawUTF8(), (double) peakIn (hf1, 2, 3), (double) peakIn (hf1, 5, 6), (double) peakIn (hf1, 9, 10), said (hg1).toRawUTF8(), (double) peakIn (hg1, 2, 3), (double) peakIn (hg1, 5, 6), (double) peakIn (hg1, 9, 10));
+        }
+    }
+}
+
 void demoPatchesHosted (juce::AudioPluginFormatManager& fm, const juce::String& format, const juce::String& id, const juce::String& dir)
 {
     using namespace wildband;
@@ -1525,11 +2130,11 @@ void demoPatchesHosted (juce::AudioPluginFormatManager& fm, const juce::String& 
         p->getStateInformation (s0);
         auto x = stateOf (format, s0);
         if (x == nullptr) { check (false, "RT-15 " + format + " the hosted state holds a WILDBAND state"); return; }
-        x->setAttribute ("patch", juce::String (savePatch (d.graph, true)));
+        x->setAttribute ("patch", juce::String (saveLegacy (d.legacy.cables, d.legacy.normalsOff, true)));
         for (int i = 0; i < kNumMixerParams; ++i) x->setAttribute (mixerParamIds[i], (double) d.mx[(size_t) i]);
-        x->setAttribute ("loop.voice", d.loopVoice);
+        x->setAttribute ("loop.voice", d.legacy.loopVoice);
         x->setAttribute ("korupt", d.korupt);      // A42, S1: KORUPT on or bypassed, and its IN VOICE, as the fixture says
-        x->setAttribute ("korupt.voice", d.koruptVoice);
+        x->setAttribute ("korupt.voice", d.legacy.koruptVoice);
         x->setAttribute ("midiTargets", "c60=loop.capture");
         const auto in = withState (format, s0, *x);
         p->setStateInformation (in.getData(), (int) in.getSize());
@@ -1559,7 +2164,7 @@ void panicLocalHosted (juce::AudioPluginFormatManager& fm, const juce::String& f
 {
     const double fs = 48000.0;
     const int block = 64;
-    wildband::Graph g = wildband::Graph::defaultPatch();
+    wildband::Graph g = wildband::legacyDefault();
     g.disconnect (wildband::kRadioAudioOut, wildband::kResAudioIn);
     g.connect (wildband::kLocalAudioOut, wildband::kResAudioIn);
     int sounded = 0;
@@ -1609,7 +2214,8 @@ void panicLocalHosted (juce::AudioPluginFormatManager& fm, const juce::String& f
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
-    juce::String vst3, log, older, olderAu, rt15, au = "AudioUnit:Synths/aumu,Wldb,SwLb";      // the installed one, unless au= names a built bundle
+    juce::String vst3, log, older, olderAu, rt15, rollback, a54, au;      // A66: named, or refused (below)
+    bool auNamed = false;
     bool control = false, dumpOnly = false, distinct = false, show = false, panicOnly = false, editorOnly = false;
     static const char* const kKnobs[10] = { "TUNE", "PITCH", "SHAPE", "TONE", "COUPLE", "DRIFT", "FEEDBACK", "MIX", "LEVEL", "STATIC" };
     if (const char* cc = std::getenv ("WILDBAND_TEST_RECEIVE_CC")) receiveCc = juce::String (cc).getIntValue();
@@ -1618,14 +2224,18 @@ int main (int argc, char** argv)
     {
         const juce::String a (argv[i]);
         if (a.startsWith ("vst3=")) vst3 = a.fromFirstOccurrenceOf ("=", false, false);
-        if (a.startsWith ("au=")) { if (! registerBuiltAu (a.substring (3))) { std::printf ("could not register %s\n", a.toRawUTF8()); return 1; } au = "AudioUnit:Synths/aumu,Wldt,SwLb"; }
+        if (a == "au=installed") { au = "AudioUnit:Synths/aumu,Wldb,SwLb"; auNamed = true; }      // the installed AU, only when named so
+        else if (a.startsWith ("au=")) { if (! registerBuiltAu (a.substring (3))) { std::printf ("could not register %s\n", a.toRawUTF8()); return 1; } au = "AudioUnit:Synths/aumu,Wldt,SwLb"; auNamed = true; }
         if (a.startsWith ("lifecycle=")) log = a.fromFirstOccurrenceOf ("=", false, false);
         if (a == "control=1") control = true;
         if (a == "panic=1") panicOnly = true;
         if (a == "editor=1") editorOnly = true;
         if (a.startsWith ("older=")) older = a.fromFirstOccurrenceOf ("=", false, false);
         if (a.startsWith ("rt15=")) rt15 = a.fromFirstOccurrenceOf ("=", false, false);
+        if (a.startsWith ("a54=")) a54 = a.fromFirstOccurrenceOf ("=", false, false);      // A54: RT-41's historical states and Q11, with older=
+        if (a.startsWith ("rollback=")) rollback = a.fromFirstOccurrenceOf ("=", false, false);      // RT-41: the demo patches' folder, with older=
         if (a.startsWith ("olderau=")) { if (! registerBuiltAu (a.substring (8), 'Wldo')) { std::printf ("could not register %s\n", a.toRawUTF8()); return 1; } olderAu = "AudioUnit:Synths/aumu,Wldo,SwLb"; }
+        if (a.startsWith ("trace=")) native::trace (a.fromFirstOccurrenceOf ("=", false, false).toRawUTF8());      // A65's diagnostic: every event, to a file
         if (a.startsWith ("shots=")) editorShots = juce::File (a.fromFirstOccurrenceOf ("=", false, false));
         if (a.startsWith ("expect=")) { expectedWidth = a.fromFirstOccurrenceOf ("=", false, false).upToFirstOccurrenceOf ("x", false, false).getIntValue(); expectedHeight = a.fromLastOccurrenceOf ("x", false, false).getIntValue(); }
         if (a == "distinct=1") distinct = true;
@@ -1633,13 +2243,42 @@ int main (int argc, char** argv)
         if (a.startsWith ("fixtures=")) fixtures = juce::File (a.fromFirstOccurrenceOf ("=", false, false));
         if (a.startsWith ("dumpstate=")) fixtures = juce::File (a.fromFirstOccurrenceOf ("=", false, false)), dumpOnly = true;
     }
+    // A66 (the owner): "Require explicit candidate bundle paths so the harness cannot silently use older installed plug-ins."
+    // Without au= the AU checked was the installed one (A64): now refused. au=installed names it deliberately (dumpstate's use).
+    if (vst3.isEmpty() || ! juce::File::getCurrentWorkingDirectory().getChildFile (vst3).isDirectory())
+    {
+        std::printf ("refused: vst3= must name the VST3 bundle to check, and it must exist (%s)\n", vst3.isEmpty() ? "none given" : vst3.toRawUTF8());
+        return 2;
+    }
+    if (! auNamed) { std::printf ("refused: au= must name the AudioUnit bundle to check (au=installed for the installed one, deliberately)\n"); return 2; }
     juce::AudioPluginFormatManager fm;
     juce::addDefaultFormatsToManager (fm);
     if (editorOnly)     // the editor through hosting (docs/p1/PLUGIN-UI.md)
     {
         if (editorShots != juce::File()) editorShots.createDirectory();
         for (const auto& [format, fid] : { std::pair<juce::String, juce::String> { "VST3", vst3 }, { "AudioUnit", au } })
-            if (fid.isNotEmpty()) editorHosted (fm, format, fid);
+            if (fid.isNotEmpty()) { editorHosted (fm, format, fid); editorGestures (fm, format, fid); }
+        std::printf ("%d checks, %d failed\n", checks, failures);
+        if (interrupted > 0)      // D19 (the owner): inconclusive, never a pass; an uninterrupted rerun is required
+        {
+            std::printf ("INCONCLUSIVE: %d of the hosted gesture runs were crossed by the physical mouse or keyboard; their results, passes and failures alike, are not established. Rerun without touching the computer.\n", interrupted);
+            return 3;
+        }
+        return failures;
+    }
+    if (a54.isNotEmpty() && older.isNotEmpty())      // A54 (docs/p2/ROUTING.md, section 16.7): recorded, not judged
+    {
+        setenv ("WILDBAND_TEST_INPUT", "1", 1);      // before any plug-in is loaded: the test input in the radio's place
+        const bool a42 = [&] { auto o = load (fm, "VST3", older, 48000.0, 512); if (o == nullptr) return false; const auto x = stateOf ("VST3", saved (*o)); return x != nullptr && x->hasAttribute ("korupt.voice"); }();
+        if (a42) { a42Hosted (fm, vst3, older, juce::File (a54)); a45Here (fm, vst3, juce::File (a54)); }
+        q11Hosted (fm, vst3, older);
+        std::printf ("%d checks, %d failed\n", checks, failures);
+        return failures;
+    }
+    if (rollback.isNotEmpty() && (older.isNotEmpty() || olderAu.isNotEmpty()))      // RT-41 (docs/p2/ROUTING.md, section 16.1): this build's states in a sealed build
+    {
+        if (older.isNotEmpty()) rollbackHosted (fm, "VST3", vst3, older, rollback);
+        if (olderAu.isNotEmpty()) rollbackHosted (fm, "AudioUnit", au, olderAu, rollback);
         std::printf ("%d checks, %d failed\n", checks, failures);
         return failures;
     }

@@ -1,0 +1,215 @@
+A74: the p2-modulation-2 audition's review, and the next checkpoints (2026-12-11)
+
+The owner's verdict on auditions/p2-modulation-2 (sealed at 7da63cc): conditional acceptance. The dispositions are in
+DISPOSITIONS.md ("The p2-modulation-2 audition"); the production patch field's requirements in the roadmap (P4).
+
+Work, in the owner's order, one checkpoint per commit:
+  1. ENV, investigated (section 1 below)
+  2. STRIKE's trigger strength
+  3. CLEAR MARKERS
+  4. the four MUTE gate inputs (GD-1 to GD-4)
+  5. RADIO A's NEXT and PREV (C6)
+No candidate is sealed. The work stops for review before the second receiver.
+
+Capacity before the new ports (RT-45, wildband_routing_tests --capacity, at 7da63cc): 9 of 9 passed. The registry has
+119 ports; the input set's mask holds 128 inputs (static_assert in Patch.h); the 128-cable patch saves, loads and plays.
+
+1. ENV (the owner: "I'm not sure ENV works, but END> into NEXT does work")
+--------------------------------------------------------------------------
+Finding: no defect. ENV is the original's follower, and it reaches its destinations. The patch the p2-modulation-2 guide
+gave for it (item 6) could not show it: there ENV moved TONE by 0.076 of its range at most, and the output changed 37 dB
+below itself. No DSP was changed. Checks: MD-53 to MD-58 (wildband_routing_tests --env, 6 of 6; part of the default run).
+
+The reference: vcv-tapestry 48517c8, src/dsp/tapestry-dsp.h: env += k (peak - env), peak the larger of |L| and |R|, k for
+1 ms rising and 100 ms falling; CV OUT = 8 V x env; Tapestry.cpp scales +-5 V to +-1 in and out. At S.O.S. full clockwise
+its output is the playback alone: LOOP's case. Written out again in the test, in double precision.
+
+  MD-53  apart from the reference by 1.6e-6 at most, at every control interval. Source: 440 Hz bursts, half a second on and
+         half off, so the envelope is known. ENV's minimum .. maximum, mean (4 s):
+           source peak   plain                   grains, DENSITY 0.3     grains, DENSITY 0.8     reversed
+           1.00          .0065 .. .9704, .579    .0027 .. .9573, .626    .4007 .. .7192, .558    .0065 .. .9704, .579
+           0.50          .0033 .. .4852, .290    .0014 .. .4787, .313    .2003 .. .3596, .279    .0033 .. .4852, .289
+           0.25          .0016 .. .2426, .145    .0007 .. .2393, .156    .1002 .. .1798, .140    .0016 .. .2426, .145
+           0.10          .0007 .. .0970, .058    .0003 .. .0957, .063    .0401 .. .0719, .056    .0007 .. .0970, .058
+         ENV is linear in the source: about 0.97 of its peak. Dense grains overlap the silence, and so narrow the range.
+  MD-54  LOOP unheard (OUT uncabled, its channel at LEVEL 0, or muted): ENV the same, bit for bit.
+  MD-55  The first CAPTURE: 0 (LOOP has no input monitor; the original's follows its S.O.S. mix there). OVERDUB: the
+         playback, 0.0034 .. 0.7851 with the layer. MD-44 (A72), unchanged: STOPPED, e^-1 in 100 ms; PANIC, 0 at once;
+         the same at LEVEL 1 and 0.25 (the accepted pre-LEVEL behaviour, kept).
+  MD-56  LOOP into itself, DEPTH 1, COUPLE 1: SPEED .775 .. 1, SIZE .004 .. .451, DENSITY .496 .. .597, SCAN .311 .. .419;
+         ENV the reference's throughout. LEVEL: MD-44.
+  MD-57  The CV law into MIXER LEVEL 1: the knob + COUPLE x (DEPTH x ENV, smoothed over 20 ms as every CV input is).
+         VOICE's own inputs add a fixed scale after COUPLE: TONE takes half.
+  MD-58  The manual patch (the guide's): VOICE swings from -118.7 to -20.9 dB (100 ms windows), as loud as VOICE's own -20.7 when on;
+         LOOP STOPPED, silence. The criterion, set before measuring: 30 dB apart, the loudest within 12 dB, STOPPED silent.
+
+Why it is subtle with LOCAL: LOCAL peaks at 0.25, so ENV stays under 0.22 in practice. The original is fed +-5 V signals and
+offers an auto-level that scales recordings towards 0.8; auto-level was omitted without a reason (LOOP.md, section 11.6).
+Tried and rejected for the manual patch: LOCAL's loop into MIXER LEVEL 1 (28 dB under normal at the loudest), KORUPT's SQUARE
+as the loop (30 dB under), VOICE WET's LEVEL (STOPPED, the blend's dry side still sounds at full level), KORUPT's
+OSC or SUB as the gated source (silent without an input).
+
+2. STRIKE's trigger strength (the owner: 0.4 "too soft")
+--------------------------------------------------------
+STRIKE CV and STRIKE's trigger meet in one place, the resonator's pluck of a given strength, 0 to 1 (RingsVoice::pluck).
+  The CV: a hit's strength is COUPLE x DEPTH x its peak over 4 ms, at most COUPLE. Beside it, a cabled CV backs the steady
+  excitation off. Neither is changed.
+  The trigger: one strength, no COUPLE (no trigger input is scaled). 0.4 was a full-scale CV hit's at COUPLE's default, 0.4.
+Now 0.6: a full-scale CV hit's at COUPLE 0.6. The resonator's limits (RINGS-R8, L3 and RP-21's drive) were measured with CV
+hits at COUPLE 0, 0.4 and 1.0, so with strengths up to 1.
+  MD-59, failing at 0.4 first (0.0, 0.0 and -0.2 dB), passing at 0.6. The peaks of 16 plucks, nothing else sounding:
+           over a full CV hit at COUPLE 0.4   under one at COUPLE 1   the highest peak (the ceiling is 0.89)
+    modal             3.4 dB                          4.0 dB                  0.074
+    sympathetic       3.5 dB                          3.8 dB                  0.116
+    string            3.2 dB                          4.3 dB                  0.072
+  (The string models excite each pluck with a random burst: one pluck and the next are some 2 dB apart, so the check averages.)
+  Unchanged and passing: the 80 ms interval (MD-28), PANIC's hold (MD-29), one strength at COUPLE 0, 0.4 and 1 (MD-27).
+For the owner: whether 0.6 is enough. 0.8 and 1.0 remain inside the same limits.
+The suite at this engine (ctest, 19 tests): 16 passed; the same 17 failing lines as at 7da63cc (LI-01 15, RP-05 1, RT-01 row 10 1).
+
+3. CLEAR MARKERS (LOOP.md, section 13; CM-01 to CM-10)
+------------------------------------------------------
+The original's deleteAllMarkers (vcv-tapestry 48517c8) was audited first; the contract and the differences are in LOOP.md.
+Tests before the code: 12 of the loop suite's checks and 4 of the engine's failed for the missing behaviour, then passed.
+The three that a stub also passed were tried against mutants: without the guard "no marker: nothing", CM-04 fails (18921
+samples differ); without the guard "not while recording", CM-05 fails, in the loop's suite and in the engine's. (CM-09 is
+the existing CLEAR.)
+  The recording: 48000 frames in four splices, the third current. After CLEAR MARKERS one splice, 0 to 48000, every
+    frame of both sides equal.
+  Plain loop, speed 1 and -1: the playhead goes on from its place, one fade of 5 ms down and one up, then the reel's own
+    samples; the largest step within 1.25 of the material's.
+  Grains, DENSITY 0.1, 0.5, 0.9, SCAN 0 and 0.4: no grain moves more than one sample's advance; the largest step within
+    1.25 of the loop's own before it.
+  40 presses without a marker: no sample changed, in the plain loop and in grains.
+  Both the control and the input: PLAYING, STOPPED, after PANIC (STOPPED, silent, slice events still held), dropped while
+    CAPTURING and OVERDUBBING and not queued.
+  One interval: CLEAR MARKERS, then MARK (at the playhead), then NEXT; one hit into CLEAR MARKERS and PLAY plays the whole
+    recording once and stops.
+MIDI: LOOP's sixth action, so the mixer's, DRIFT's and A72's targets are one number further on inside the program. No
+  saved state has these numbers (a target is saved by its name; format 1's 18 are frozen): LI-08, RT-11, DQ-18 and MD-32
+  check the names and the restore. Their pinned numbers were changed, and the counts of MD-50 (54 + 9) and UI-11a (15).
+The suite (ctest, 19 tests): 16 passed; the same 17 failing lines. 120 ports, 81 inputs of 128, on two lines of 41
+  and 40 in the patch field. (First written here as "35 of 46 places used" on the second line: wrong, the field shares the
+  sockets out between its lines. Corrected in section 6's review.)
+
+4. The mixer's four MUTE gates (OD-13, GD-1 to GD-4; CONTROL-COVERAGE-AUDIT.md, section 11; GT-01 to GT-07)
+---------------------------------------------------------------------------------------------------------
+A port type of its own, Gate: a CV output's cable, with its DEPTH, read as a level. mixer.mute_1_in to _4_in, one cable each.
+Tests before the code: GT-01 failed before the cables were accepted, GT-02 to GT-06 before the engine acted on them.
+Each check runs two engines in step: one with the cable, one whose MUTE switch a model of GD-2 and GD-4 presses. Equal means
+every sample of both sides equal.
+  GT-01  Every CV output connects to every gate; the second cable, audio and trigger outputs are refused.
+  GT-02  Each gate mutes its own channel only, for the 600 intervals it is high, at COUPLE 0, through MUTE's 5 ms: equal.
+  GT-03  Switch and gate in their four cases: equal (OR). In the plug-in, DRIFT A at 0.99 on the gate: the channel is silent,
+         after a peak of 0.124 without it, and the switch, its host parameter and its saved value are still off.
+  GT-04  A ramp up and down with noise of +-0.045: 2 changes, where one threshold at 0.5 would give 162. Two seconds
+         wandering between 0.405 and 0.495: none.
+  GT-05  A 0 to 1 source at DEPTH -100 % or +49 %: never muted. DRIFT A, 10 s, at +100 % and -100 %: 14 and 4 changes, equal.
+  GT-06  PANIC: nothing held, nothing started. Unplugged while high: unmuted through the same 5 ms.
+  GT-07  No cable: the switch alone, whatever the source does.
+  GT-08  (after the code) The four cabled at once, 6 PANICs, on a thread that never ran the engine: equal; no allocation.
+Saved and loaded by name: GT-01 and, in the plug-in, GT-03. An older build was not run on a patch with these cables.
+RT-06, the cable rules over every pair of ports, failed at first: 15704 verdicts "wrong", which are the 4 gates x 13 CV
+  outputs x 302 graphs. Its own copy of the rules did not know GD-1 and GD-3; they were added to it, and nothing else.
+MD-50 cables the gates too: 67 of 67 CV, gate and trigger inputs at once, finite, peak 0.610.
+The suite (ctest, 19 tests): 16 passed; the same 17 failing lines. 17 of the suites ran on this engine in one run; the routing
+  suite ran again after RT-06's rules were completed and GT-08 added. 124 ports, 85 inputs of 128. The window, with the
+  four new sockets, has not been looked at yet.
+
+5. RADIO A's NEXT and PREV inputs (C6, D13; MODULATION-DESIGN-REVIEW.md, section 6; TG-04, TG-06, TG-08 to TG-12, PT-07)
+-----------------------------------------------------------------------------------------------------------------------
+Tests before the code, with the ports declared and nothing behind them: 7 of the engine's 8 checks failed, 13 of the 21 against
+the local server, 4 of the plug-in's 6. All pass now. (The server's two TG-12 checks were rewritten after the code: the
+first version asked for three requests from HITS alone, and the test stations give two. DRIFT's stream was added.)
+
+In the engine (wildband_routing_tests --radio-nav, 9 of 9; the sample-and-hold's came after the code). An engine with the cables and one without give the same samples
+in every case: the inputs are counted, and nothing else happens there.
+  One rise of MIC's HITS, held for 1 s: one step, in its own direction only.
+  An event every 100 ms for 10 s: 50 of 100 accepted. DRIFT A's and B's at full SPEED, 20 s, with PANIC each second: 119 of
+    119 each. After PANIC, 5 of 5 (PR-6: not held). No allocation in process() or panic().
+  The sample-and-hold's event into NEXT: 10 samples taken, 10 steps.
+  RADIO's HITS into its own NEXT: 8 bursts, 8 steps. Two seconds of the tuner's static alone: none.
+  The limit, on a clock made up for it: a step every 150 ms for 5 minutes makes 100 requests, 1.03 s apart at least and 20 at
+    most in any 60 s, and ends on the station counted to.
+
+In the plug-in, RECEIVE off (wildband_state_check): 8 events, around the list's end, leave TUNE at the centre of the station
+counted to. Nothing else of the saved state changes. No request, no connection, RECEIVE still off. An event counted just
+before a state is restored does not move the restored station.
+
+Against the local server (tools/run_panic_check.sh build TG, 23 of 23), the plug-in and the standalone's receiver:
+  RECEIVE off, 3 events: the 4th station selected; 0 requests, 0 connections, no static.
+  RECEIVE on, 3 events in 0.2 s and a 4th once a request is made: 2 requests, 1.01 s apart; the last for the station counted to.
+  The static's signal during a triggered change reaches the manual change's value, 1.00, and is 0 once the station plays.
+  The budget spent: the selection moves, the request waits, the station plays on without static (2 s watched); two more events
+    replace the waiting station.
+  The user's own change meanwhile: asked after 269 ms in the plug-in (its 250 ms rest), 1 ms in the standalone's receiver.
+  RECEIVE off, and PANIC: the waiting request is gone; a later event moves the selection and asks for nothing. After PANIC
+    every sample is 0 and STRIKE is still held (PR-4). RECEIVE, pressed again, plays the station selected.
+  By cable, 15 s each: RADIO's HITS into its own NEXT, 2 requests (then the next test station starts no hit). DRIFT A's
+    events at SPEED 0.75, 12 requests in the plug-in and 15 in the standalone, 1.00 s apart at least, as many connections.
+Not covered: lists of one to five stations and an empty one (TG-05; the list is always six today); RADIO B's halves; a playlist
+  address, which takes a second connection per request; a host that records or plays TUNE's automation meanwhile.
+
+6. Capacity after these ports
+-----------------------------
+  126 ports: 39 outputs, 87 inputs (18 audio, 54 CV, 11 trigger, 4 gate) of 128. 22 graph nodes of 64. 69 MIDI targets of 127.
+  MD-50, every CV, gate and trigger input cabled at once: 69 of 69, finite, peak 0.610, no allocation.
+  RT-45 (--capacity): 9 of 9.
+  The field: 39 outputs on one line; inputs on two lines of 44 and 43. A third line from the 93rd input, so five more fit.
+  Cost (--cost, 96 kHz, 32-sample blocks, best of 3, two runs, this machine): models 0, 1 and 2 at 17.67 / 17.09, 17.47 /
+    17.00 and 16.90 / 16.44 us mean per block (5.1 to 5.3 % of the period), worst 46.6 us; every CV slot cabled 17.86 / 17.33 us.
+    Step 8's run in A72: 16.34, 16.28, 15.72 and 16.62. So 0.7 to 1.3 us more, where two runs here differ by 0.6. What part
+    is A74's was not isolated.
+
+7. The checks on the last engine of A74
+---------------------------------------
+  ctest, 19 tests: 16 passed; the same 17 failing lines as at 7da63cc (LI-01 15, RP-05 1, RT-01 row 10 1). None re-baselined.
+  Outside ctest, all passed: PANIC 326; the plug-in's RECEIVE concurrency 41 and lifecycle 52 (the AU as built; no auval); the
+    tuner 28; the plug-in's full check 86; the standalone's window, SettingsCheck, 135. It counts an event by hand, as the audio
+    thread does, and sees the window select the station, then, with RECEIVE on, ask for it; these two lines were not seen to
+    fail first.
+  Not run: EditorCheck and DepthCheck, which need a real mouse (the screen was locked), and RT-41's standalone part. So nobody
+    has looked at A74's new sockets and LOOP's new button on a screen, and no patching gesture was tried on the 87-input field
+    by a real mouse. The field's own hit test was (UI-11a, PG-11, headless).
+  No host was used, nothing installed, nothing rendered, no candidate sealed.
+
+8. The window checks (2026-12-11, 22:14 to 22:22; the owner's go-ahead, the screen unlocked and left alone)
+---------------------------------------------------------------------------------------------------------
+Section 7's "not run", run on the same src/ (85e8b66), under the storage guard. The gestures are mouse events the checks post
+through AppKit in real windows, not a hand on a mouse. The owner's p2-modulation-2 was open throughout and not touched.
+  EditorCheck (the plug-in's editor)       33 checks, 0 failed, and UI-07 from the source
+  DepthCheck (the standalone's window)     107 checks, 0 failed. A socket's reach, measured: 14.35 px at 1290 x 1274, 12.55 at
+                                           1130 x 1234 (accepted: 12.02 at least). The first and last input of each line:
+                                           16 of 16 strokes make their cable at each size, 4 of 4 controls outside make none
+  The hosted editor (1290x1274, VST3, AU)  first 32 checks, 2 failed, one a format: INCONCLUSIVE, the wrapped lines' part not
+                                           started. Then 34 checks, 0 failed
+    The cause was the check's precondition. With 87 inputs the second line starts at ROOM's DELAY IN, which the default patch
+    cables, and the check wanted it free. A release there replaces that cable, so the check now asks only that the new cable
+    is not there already. What it judges did not change; src/ neither.
+  Looked at, in the checks' own screenshots at both sizes: CLEAR MARKERS beside NEXT, apart from the red CLEAR LOOP; PREV, NEXT,
+    CLR MRK and MUTE 1 to 4 with their sockets and whole labels. A MUTE gate, a trigger and a CV input are drawn alike (round,
+    in the module's colour): already among the production patch bay's requirements.
+  Not run: RT-41's standalone part. The older standalone allows one running copy, and the owner's was open.
+  Run after that (22:29 to 22:31), the owner's copy closed: RT-41's standalone part, 3 checks, 0 failed. p2-routing-3's sealed
+    standalone opened this build's settings under the test profile, was quit from its menu and saved them; this build reads back
+    explicitPatch and the same patch, exactly. The patch is NEW with LOCAL into MIXER IN 3: none of A74's ports is in it.
+
+9. The third guide's patches, tried in the app before the seal (2026-12-11)
+--------------------------------------------------------------------------
+The owner authorized sealing this build as p2-modulation-3 ("Yes, seal it"). Its guide is MODULATION-AUDITION-3.md. Before it
+was written, its patches were played in the standalone, muted (--mute, a profile of its own, deleted after), with RECEIVE off
+and no connection made, by mouse events sent to the window. That found two mistakes in the instructions, none in the product:
+  - ENV's manual patch (guide 2, item 6, as added in A74) said to turn LOCAL off. Nothing in the app turns LOCAL off: its button
+    only restarts it after PANIC. The silence now comes from KORUPT's LEVEL fully down, in both guides and in MD-58, which
+    used a switch only the test had. MD-58 again: -118.7 .. -20.9 dB (it was -103 .. -20.9); the criterion is unchanged. In
+    the app: the meter of VOICE's channel rose and fell with the recording and died away with LOOP STOPPED.
+  - A MUTE gate from DRIFT A with RANGE fully right, alone, mutes nothing: at SPEED's and OFFSET's defaults A stays under
+    0.5 (-0.73 .. 0.37 over 120 s, its core run by itself). At RANGE 1, SPEED 0.7 to 0.8 and OFFSET 0.6 to 0.75: 2.8 to 7.5 mutes
+    in 10 s, 0.4 to 1.6 s each on average, 20 to 55 % of the time. The guide gives two o'clock for both knobs.
+Seen to work as the guide says: CLEAR MARKERS by its button (splice 2 of 3 to 1 of 1, the playhead going on) and by DRIFT A>
+into CLR MRK; the gate held high and low by A's OFFSET, the MUTE button unlit; with the settings above, the channel seen open and then
+muted for about a second (how often it mutes is the core's run alone, not counted in the app); DRIFT A> into RADIO NEXT, the
+station moving with nothing connected; the cable into the second STRIKE accepted (not heard: the copy was muted).
+The guide's items run in order, so item 5 starts after a PANIC and with a loop recorded. Played from that state: LOCAL stays
+held through NEW, and OVERDUB on would only add to the old loop. So the guide says to press LOCAL and CLEAR LOOP first.
+Not tried: RADIO's items with RECEIVE on, and anything by ear.

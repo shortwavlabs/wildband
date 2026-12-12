@@ -1,0 +1,48 @@
+A72 step 3: KORUPT's CV inputs, and the checks run on its tree, recorded 2026-12-11
+===================================================================================
+Tree: 56c89f3 plus step 3 (src/Patch.h, src/Engine.h, src/InstrumentUI.h, tests/RoutingTests.cpp, the docs). Builds
+report 56c89f3...-dirty.
+
+What was built (OD-1, OD-5): seven CV inputs appended, on KORUPT's node, four cables each. LEVEL, SQUARE, OSC, SUB and
+RATE are L0: the knob plus COUPLE x the cables' clamped sum, in the knob's units, before KORUPT's own laws. OSC PRG and
+SUB PRG are stepped: round (choice + COUPLE x s x 7), clamped to 0..7, moving only when the value is a quarter step
+past the held one; no cable, the choice exactly. KORUPT's DSP is unchanged. The registry: 92 ports, 55 inputs.
+
+The routing suite's new checks (--korupt-cv; also in its full run), 10 of 10:
+  MD-01 the seven declared and found by ID; cabled from RADIO LEVEL and DRIFT B, saved and read back; from KORUPT's
+        own LOCK, TRACKING and GLITCH refused as within one module (the rule unchanged; C3.7)
+  MD-02 no cable into them: the five targets are the knobs and the programs the choices, bit for bit
+  MD-03 the law within 1e-4 at COUPLE 0.5, 1 and 0, depths 0.6 and -0.45, the source 0.5: 30 of 30; nothing else moves
+  MD-04 full scale exact at 1 and at 0; depth 0.5 moves a knob by 0.5 (the original's knob + V / 10 at 5 V)
+  MD-05 the stepped sequence (2/5, 2/5, 3/4, 3/4, 2/5, 5/2, 7/0) and the full range 0..7 both ways
+  MD-06 PANIC: the seven cabled from DRIFT A and B at full depth, COUPLE 1: 3 s on silence after PANIC, exact silence
+        (peak 0.000000; 0.297805 before)
+  MD-07 no allocation in process() or panic() with the seven cabled, knobs and choices moving, PANIC every 500 blocks
+        (0 allocations; 29 program changes)
+
+Unmodulated sound: RT-01's oracle digests (--print-digests) byte-identical to step 1's. The state check: 145 of 145
+(PU-08 at 128 cables: 8433 bytes, the bound 20123).
+
+The provisional field: the lines 76 px apart (62 before; at 62 a line's module names sat 2 px above the next line's
+rings). Inputs on 2 lines of 28; the field 1266 x 264 in the 1290 x 1274 editor.
+
+ctest, one run of the whole suite on this tree (-j 4): 16 of 19 passed. The three failures are the known ones, their
+failing lines identical to step 2's run:
+  wildband_loop_integration_tests  LI-01 "30 of 68" (open, unmeasured, A58): 65 checks, 15 failed
+  wildband_rings_tests             RP-05 "88.2 kHz ... -58.9 dB" (open): 568 checks, 1 failed
+  wildband_routing_tests           RT-01 row 10 "DISSOLVE's places, the mode, KORUPT and ROOM switched ... 0 of 3
+                                   rates" (open): 569 checks, 1 failed
+
+Checks outside ctest, on this tree:
+  tools/run_panic_check.sh build                     304 checks, 0 failed (exit 0)
+  tools/run_plugin_lifecycle_check.sh --built build  41 checks, 0 failed; 52 checks, 0 failed (exit 0)
+  tools/run_tuner_check.sh build                     28 checks, 0 failed (exit 0)
+
+Cost (--cost, 96 kHz, 32-sample blocks, one run, this machine): models 0, 1 and 2 at 15.70, 15.63 and 15.08 us mean
+per block (worst 43.6, 41.5, 42.3); every free CV slot cabled, KORUPT's seven included, 15.92 us (worst 43.1). Step 2
+measured 15.79 and 16.04: within this machine's run-to-run spread (inferred, one run each).
+
+Not run: the window checks that drive the real mouse (step 8, with the owner's approval).
+
+Correction, 2026-12-11 (A73): "Unmodulated sound" above means RT-01's twelve configurations at three rates, whose digests are unchanged;
+not universal DSP equivalence. See A72-step8.txt, Corrections.

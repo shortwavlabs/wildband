@@ -1,0 +1,189 @@
+A51: RT-01's renders as samples, and renders the oracle does not cover, kept before Stage 2 changes the engine (EXPLICIT-PATCHING.md §6, D7; ROUTING.md §16).
+Rendered 2026-12-07T23:50:39Z by: build/wildband_routing_tests --dump-oracle docs/p2/evidence/renders/a51-rt01
+Source: the --dump-oracle mode as committed with this file; src/ as at 7acef6b (Engine.h and Patch.h unchanged since 4803334). Release build (-O3), Apple clang version 21.0.0 (clang-2100.4.1.1).
+Format: stereo interleaved, 32-bit float, little-endian. Kept locally (ignored by .gitignore, about 231 MB); these lines identify them. Regenerable from this commit.
+rt01-CONFIG-RATE (6 s): each checked against RT-01's oracle digest (RoutingOracleDigests.inc) before it was written: 36 of 36 equal. Their sha256 are those first committed at 7acef6b, unchanged.
+dissolve-PLACE-RATE (DISSOLVE's places 1 to 4 held, the default patch, knobs at their defaults) and dp-N-RATE (the 14 demo patches as saved, LOOP capturing at 0.5 s and playing from 1.5 s), 4 s each: no oracle; each rendered twice, the same sample for sample: 54 of 54. Exit 0.
+
+ok    docs/p2/evidence/renders/a51-rt01/rt01-0-44100.f32, LOOP at 44100 Hz: digest equals the oracle's, 264600 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-1-44100.f32, LOOP, ROOM on at 44100 Hz: digest equals the oracle's, 264600 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-2-44100.f32, LOOP, KORUPT on at 44100 Hz: digest equals the oracle's, 264600 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-3-44100.f32, LOOP, ROOM and KORUPT on at 44100 Hz: digest equals the oracle's, 264600 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-4-44100.f32, LOOP, DRY at 44100 Hz: digest equals the oracle's, 264600 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-5-44100.f32, a swap to LOCAL and back at 44100 Hz: digest equals the oracle's, 264600 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-6-44100.f32, a swap to LOCAL and back, ROOM and KORUPT on at 44100 Hz: digest equals the oracle's, 264600 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-7-44100.f32, no control cable at 44100 Hz: digest equals the oracle's, 264600 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-8-44100.f32, other control cables at 44100 Hz: digest equals the oracle's, 264600 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-9-44100.f32, the default patch, the microphone moving at 44100 Hz: digest equals the oracle's, 264600 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-10-44100.f32, DISSOLVE's places, the mode, KORUPT and ROOM switched at 44100 Hz: digest equals the oracle's, 264600 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-11-44100.f32, tuner static, retunes and PANIC at 44100 Hz: digest equals the oracle's, 264600 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-0-48000.f32, LOOP at 48000 Hz: digest equals the oracle's, 288000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-1-48000.f32, LOOP, ROOM on at 48000 Hz: digest equals the oracle's, 288000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-2-48000.f32, LOOP, KORUPT on at 48000 Hz: digest equals the oracle's, 288000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-3-48000.f32, LOOP, ROOM and KORUPT on at 48000 Hz: digest equals the oracle's, 288000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-4-48000.f32, LOOP, DRY at 48000 Hz: digest equals the oracle's, 288000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-5-48000.f32, a swap to LOCAL and back at 48000 Hz: digest equals the oracle's, 288000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-6-48000.f32, a swap to LOCAL and back, ROOM and KORUPT on at 48000 Hz: digest equals the oracle's, 288000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-7-48000.f32, no control cable at 48000 Hz: digest equals the oracle's, 288000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-8-48000.f32, other control cables at 48000 Hz: digest equals the oracle's, 288000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-9-48000.f32, the default patch, the microphone moving at 48000 Hz: digest equals the oracle's, 288000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-10-48000.f32, DISSOLVE's places, the mode, KORUPT and ROOM switched at 48000 Hz: digest equals the oracle's, 288000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-11-48000.f32, tuner static, retunes and PANIC at 48000 Hz: digest equals the oracle's, 288000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-0-96000.f32, LOOP at 96000 Hz: digest equals the oracle's, 576000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-1-96000.f32, LOOP, ROOM on at 96000 Hz: digest equals the oracle's, 576000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-2-96000.f32, LOOP, KORUPT on at 96000 Hz: digest equals the oracle's, 576000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-3-96000.f32, LOOP, ROOM and KORUPT on at 96000 Hz: digest equals the oracle's, 576000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-4-96000.f32, LOOP, DRY at 96000 Hz: digest equals the oracle's, 576000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-5-96000.f32, a swap to LOCAL and back at 96000 Hz: digest equals the oracle's, 576000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-6-96000.f32, a swap to LOCAL and back, ROOM and KORUPT on at 96000 Hz: digest equals the oracle's, 576000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-7-96000.f32, no control cable at 96000 Hz: digest equals the oracle's, 576000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-8-96000.f32, other control cables at 96000 Hz: digest equals the oracle's, 576000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-9-96000.f32, the default patch, the microphone moving at 96000 Hz: digest equals the oracle's, 576000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-10-96000.f32, DISSOLVE's places, the mode, KORUPT and ROOM switched at 96000 Hz: digest equals the oracle's, 576000 frames
+ok    docs/p2/evidence/renders/a51-rt01/rt01-11-96000.f32, tuner static, retunes and PANIC at 96000 Hz: digest equals the oracle's, 576000 frames
+ok    docs/p2/evidence/renders/a51-rt01/dissolve-1-44100.f32: rendered twice, the same, digest 5fffcbb61a3c9994, 176400 frames
+ok    docs/p2/evidence/renders/a51-rt01/dissolve-2-44100.f32: rendered twice, the same, digest 200e5c212609b981, 176400 frames
+ok    docs/p2/evidence/renders/a51-rt01/dissolve-3-44100.f32: rendered twice, the same, digest 6c0e76fad15ee6bf, 176400 frames
+ok    docs/p2/evidence/renders/a51-rt01/dissolve-4-44100.f32: rendered twice, the same, digest 5303525f95d1cd33, 176400 frames
+ok    docs/p2/evidence/renders/a51-rt01/dp-1-44100.f32: rendered twice, the same, digest 4b73d0cedd8bef89, 176400 frames
+ok    docs/p2/evidence/renders/a51-rt01/dp-2-44100.f32: rendered twice, the same, digest 8bfe7ebc70adc51c, 176400 frames
+ok    docs/p2/evidence/renders/a51-rt01/dp-3-44100.f32: rendered twice, the same, digest cd591fb0927faaad, 176400 frames
+ok    docs/p2/evidence/renders/a51-rt01/dp-4-44100.f32: rendered twice, the same, digest bfbf9fa8affc2aaa, 176400 frames
+ok    docs/p2/evidence/renders/a51-rt01/dp-5-44100.f32: rendered twice, the same, digest 5de997d6426e9f02, 176400 frames
+ok    docs/p2/evidence/renders/a51-rt01/dp-6-44100.f32: rendered twice, the same, digest 83ab9c6592db8477, 176400 frames
+ok    docs/p2/evidence/renders/a51-rt01/dp-7-44100.f32: rendered twice, the same, digest 082b26b7cf5c0a30, 176400 frames
+ok    docs/p2/evidence/renders/a51-rt01/dp-8-44100.f32: rendered twice, the same, digest 100be0206094d139, 176400 frames
+ok    docs/p2/evidence/renders/a51-rt01/dp-9-44100.f32: rendered twice, the same, digest ee07353897f75f5f, 176400 frames
+ok    docs/p2/evidence/renders/a51-rt01/dp-10-44100.f32: rendered twice, the same, digest dbad37d6ccdc78b0, 176400 frames
+ok    docs/p2/evidence/renders/a51-rt01/dp-11-44100.f32: rendered twice, the same, digest 76a1bdcbc8d026e5, 176400 frames
+ok    docs/p2/evidence/renders/a51-rt01/dp-12-44100.f32: rendered twice, the same, digest aa59972b19720061, 176400 frames
+ok    docs/p2/evidence/renders/a51-rt01/dp-13-44100.f32: rendered twice, the same, digest 8ff2ec847fa8b11d, 176400 frames
+ok    docs/p2/evidence/renders/a51-rt01/dp-14-44100.f32: rendered twice, the same, digest 5f913c98cffd6f66, 176400 frames
+ok    docs/p2/evidence/renders/a51-rt01/dissolve-1-48000.f32: rendered twice, the same, digest 110b6a1039349ea1, 192000 frames
+ok    docs/p2/evidence/renders/a51-rt01/dissolve-2-48000.f32: rendered twice, the same, digest 93b4f87ee328008e, 192000 frames
+ok    docs/p2/evidence/renders/a51-rt01/dissolve-3-48000.f32: rendered twice, the same, digest 163486521ac7d06d, 192000 frames
+ok    docs/p2/evidence/renders/a51-rt01/dissolve-4-48000.f32: rendered twice, the same, digest 75a67b9d67e4683e, 192000 frames
+ok    docs/p2/evidence/renders/a51-rt01/dp-1-48000.f32: rendered twice, the same, digest 8f2d66a828a2c121, 192000 frames
+ok    docs/p2/evidence/renders/a51-rt01/dp-2-48000.f32: rendered twice, the same, digest 3d88142f9abf17d4, 192000 frames
+ok    docs/p2/evidence/renders/a51-rt01/dp-3-48000.f32: rendered twice, the same, digest be1c9cd9c92c16b5, 192000 frames
+ok    docs/p2/evidence/renders/a51-rt01/dp-4-48000.f32: rendered twice, the same, digest d705b0a703ea17b6, 192000 frames
+ok    docs/p2/evidence/renders/a51-rt01/dp-5-48000.f32: rendered twice, the same, digest ec54f2a665ccfd10, 192000 frames
+ok    docs/p2/evidence/renders/a51-rt01/dp-6-48000.f32: rendered twice, the same, digest e05f23a4d0a9ad40, 192000 frames
+ok    docs/p2/evidence/renders/a51-rt01/dp-7-48000.f32: rendered twice, the same, digest 8b14169f320df567, 192000 frames
+ok    docs/p2/evidence/renders/a51-rt01/dp-8-48000.f32: rendered twice, the same, digest 671ca3bf6b588906, 192000 frames
+ok    docs/p2/evidence/renders/a51-rt01/dp-9-48000.f32: rendered twice, the same, digest 8179cf911b0eb01a, 192000 frames
+ok    docs/p2/evidence/renders/a51-rt01/dp-10-48000.f32: rendered twice, the same, digest ccb04fca0d017074, 192000 frames
+ok    docs/p2/evidence/renders/a51-rt01/dp-11-48000.f32: rendered twice, the same, digest e97b5f4adc4da987, 192000 frames
+ok    docs/p2/evidence/renders/a51-rt01/dp-12-48000.f32: rendered twice, the same, digest 1b0595ddd6a35dfd, 192000 frames
+ok    docs/p2/evidence/renders/a51-rt01/dp-13-48000.f32: rendered twice, the same, digest a32b1477a00bcb17, 192000 frames
+ok    docs/p2/evidence/renders/a51-rt01/dp-14-48000.f32: rendered twice, the same, digest 4f23d0fa0a31cca8, 192000 frames
+ok    docs/p2/evidence/renders/a51-rt01/dissolve-1-96000.f32: rendered twice, the same, digest f740e13408d5a483, 384000 frames
+ok    docs/p2/evidence/renders/a51-rt01/dissolve-2-96000.f32: rendered twice, the same, digest cab93d4d638ffb61, 384000 frames
+ok    docs/p2/evidence/renders/a51-rt01/dissolve-3-96000.f32: rendered twice, the same, digest 55b68588880691df, 384000 frames
+ok    docs/p2/evidence/renders/a51-rt01/dissolve-4-96000.f32: rendered twice, the same, digest 00c29fd9ce13fa79, 384000 frames
+ok    docs/p2/evidence/renders/a51-rt01/dp-1-96000.f32: rendered twice, the same, digest 536531aea60c5ba5, 384000 frames
+ok    docs/p2/evidence/renders/a51-rt01/dp-2-96000.f32: rendered twice, the same, digest b3e7062d43eb2b0e, 384000 frames
+ok    docs/p2/evidence/renders/a51-rt01/dp-3-96000.f32: rendered twice, the same, digest b19a177a6ccf08e1, 384000 frames
+ok    docs/p2/evidence/renders/a51-rt01/dp-4-96000.f32: rendered twice, the same, digest 5bf3969c98beac8d, 384000 frames
+ok    docs/p2/evidence/renders/a51-rt01/dp-5-96000.f32: rendered twice, the same, digest 49404abac9371a96, 384000 frames
+ok    docs/p2/evidence/renders/a51-rt01/dp-6-96000.f32: rendered twice, the same, digest 7892819b892ea8ef, 384000 frames
+ok    docs/p2/evidence/renders/a51-rt01/dp-7-96000.f32: rendered twice, the same, digest f0b4811ceb8dd42c, 384000 frames
+ok    docs/p2/evidence/renders/a51-rt01/dp-8-96000.f32: rendered twice, the same, digest 007a0ca039053db5, 384000 frames
+ok    docs/p2/evidence/renders/a51-rt01/dp-9-96000.f32: rendered twice, the same, digest f4128c536ef8c9ee, 384000 frames
+ok    docs/p2/evidence/renders/a51-rt01/dp-10-96000.f32: rendered twice, the same, digest ec598b9a10d23a7a, 384000 frames
+ok    docs/p2/evidence/renders/a51-rt01/dp-11-96000.f32: rendered twice, the same, digest 3046b19707742840, 384000 frames
+ok    docs/p2/evidence/renders/a51-rt01/dp-12-96000.f32: rendered twice, the same, digest 1bb2e517cd08cde9, 384000 frames
+ok    docs/p2/evidence/renders/a51-rt01/dp-13-96000.f32: rendered twice, the same, digest 8b677608ee51eef3, 384000 frames
+ok    docs/p2/evidence/renders/a51-rt01/dp-14-96000.f32: rendered twice, the same, digest b85f28c81336e60c, 384000 frames
+
+sha256:
+e24cf3e49adb7d8a498a5f714beb01344c5c831ad52cefca6f76451191832f9c  dissolve-1-44100.f32
+71a7a2aee980271be0aba79a8663b9623631b3ae21684c940ba36f86e908330a  dissolve-1-48000.f32
+6a21020717bfa76caf71b625862dedccd953e8493197526c52240f23abafae84  dissolve-1-96000.f32
+c5cbaaa644b1d4575f1be0f4176f3ad32da9cde1c420a0ceb62462c4a4e7cfbe  dissolve-2-44100.f32
+756547e325594a1237f37b04f25495cc5efac7718cd8b2b9a2e2145842659ba3  dissolve-2-48000.f32
+52e194bb3e81b4310b44d0b80e15cc46de6aeaa15b0cf8bbf599056febe03ff7  dissolve-2-96000.f32
+d6839e87b4bdafba3699a2337ea3bdd12aee7596730113544a1257fc8e76a604  dissolve-3-44100.f32
+681cb7f34f77ee618abf8333b798da2e2c4c73acf63992ccb608e845e6dfd8c0  dissolve-3-48000.f32
+cfc9ebd50d75544f23db1cf94c6e1704b1e94692a0855ce5de5c46954b1c1c4a  dissolve-3-96000.f32
+8aab28b07597130d5b40e819954a17ba127ff2b06b815e681563f50535332599  dissolve-4-44100.f32
+f767d9aeae24d3487c91958f386792b976af0560226bb84b904efacc43c38f31  dissolve-4-48000.f32
+f2a2b1f3d19501df7b3da6adea397d95d62922de1a8108f53585c717ac9f01a2  dissolve-4-96000.f32
+887395d7cb98b08a58da678d3092071d676e70fae0148e76e70435706560bb0b  dp-1-44100.f32
+fe18e6946996b9216576ab4452467ec570546dc8dbcbd50e47de2a0d0f7151a3  dp-1-48000.f32
+d79554ea75380dc750a984c15025fd840230a6fce890702ebe6d605c335013ca  dp-1-96000.f32
+c196697cc255656c292803ff7f2b7cf5f5855813ae4daed710bf3d533ab1cf1e  dp-10-44100.f32
+aca6eddd234add751c1de5c0433eecd6de81608891bde94dc1b6c78ae59e9f93  dp-10-48000.f32
+060ce51c7d8eb15d9070b69bd687bb38ba06673ed9456a7bff0795baeda2f8dc  dp-10-96000.f32
+e5334a078427e75b23aa7ee4837efc8f2494383cfa809db735a460af7ac63447  dp-11-44100.f32
+8ffd3177943765d87b2046a53edb0af7a803cb80bff8a2ed19f09bf8406aa874  dp-11-48000.f32
+f8e1efdfb4a9976247edc0fafe1957c3c3fcefb3e9a8c33a525ac495098b7047  dp-11-96000.f32
+6e70eb33508c8642f1ca45cb04f00b72229adf6cecd905cb876f7f3ed7c6c57d  dp-12-44100.f32
+1933149e004a3926a7b9a423c2de4c9c52b56dfc6b88e24299fb12517ae13806  dp-12-48000.f32
+3fb444b319deaf61f16a5e4190c8f03f5d0322c2d3575d9f4c51ae8469e260af  dp-12-96000.f32
+422f0a15d99223201614e2a5c3334ac3c21dd0b802f1717c8c2af31663bcbff3  dp-13-44100.f32
+80dcb03dabeb676ad47283924d55e4fa5edd8d801326baeb4973e27ad0128211  dp-13-48000.f32
+dce1f9c334a9eab9ad78803210338d147688d7d70fb949cb5c00da98c724985b  dp-13-96000.f32
+d40454130dbf01fe39833d10e24305b1a3a9e76461bc68902b827fa97bc14312  dp-14-44100.f32
+22d74d7a38828b776693cff67ce4751ba15130ae01d1fb10f6ecd04a29d8666b  dp-14-48000.f32
+a9132627fe4dc1ee89819e35d46ca7b929940bc06d45013d034bae5762d688dd  dp-14-96000.f32
+9fd65fbe514ef154d8ad5f7738959ca42a3903a2fce391addc77c39921963bdd  dp-2-44100.f32
+6e388e6454ec3f86f90679f47020f48cdb1a1055a923e91a66524d7238b9e4ea  dp-2-48000.f32
+2b0ba4cfa914df81a67da0cc96a4dcb6f9505c676afd8ebef5e16db0fc2f0809  dp-2-96000.f32
+42d82cabaee1b815655cdc5d3d7690b65ec0df2f5df7c8459785b9fa179e86ae  dp-3-44100.f32
+04248a3f619a81d33c48c4aea95e5bda783f2e1fca33d53e4b79ae883d24b567  dp-3-48000.f32
+6f77af1488dfa8f16e4fa05ca18cf73382e478de2b6951a47d2b0507e7c4eab3  dp-3-96000.f32
+2ef4abf9768cd0f7ab311bad0759344ea495f33122a285ddd040f3ca27f7212c  dp-4-44100.f32
+6b9353b50096d9ff35879aef7b4809f454819d51baf713c56f2854ccea4b0caa  dp-4-48000.f32
+cee8fcad2979370ced7d54a5375ee2b78c296d9f1ab2318894fdba60554b2640  dp-4-96000.f32
+0f6abec10a46a46a78432256f2e12832e109fdfa571dfcfb06b212f119a3cd8e  dp-5-44100.f32
+7d019b87cfe7f6c788908b4e19c571e1d807ec3b71c9a24ed844dfac71083468  dp-5-48000.f32
+3f1f0e76020293ee28176db300040e0997e16173f273b995d9bc795374db9d64  dp-5-96000.f32
+022a7a4074594e26a4dbab59a2468072480d7cdc998f43a5db854813832e70e3  dp-6-44100.f32
+b02dec9fdb3e615ff771155dfde96cfd3b1d79949638812a3f560fe5a82d4f1f  dp-6-48000.f32
+52fa5f10f87be3383882e11ec78ed85b68943699064c647cad2018d4b2434379  dp-6-96000.f32
+008892db84f37ea139c69202e6d7ad4e71500f1cbf7b1ff52536bcabed05f8d8  dp-7-44100.f32
+a4a944bb05e10a3710e3aa874ed6a7bc202977d88d1e662e5f27d023d10cd303  dp-7-48000.f32
+d1133bab0d94e615789ddcac818634181395a05b38e3e011071c426e0b158f99  dp-7-96000.f32
+119cc0345fd742cc557d875a88fbfdac709551ce5964515bc6ab9775677e0620  dp-8-44100.f32
+56ea1ba731d6cb6c44ae0bca0419b567f003168a228ed02537590f138a9dadcc  dp-8-48000.f32
+efaef9595d61d2fda1fad7360ee67a79b8d2235cf7e6c3c44aa9a16373b2dd00  dp-8-96000.f32
+110ae13747d42136c54b8e6f82acf32d8a55d8c4dd95faeae0f0ef75f83cbad4  dp-9-44100.f32
+0506bff044b62efe49e1289eda47d8da471fe256fbd9c4629da12a2f6929fb69  dp-9-48000.f32
+d6fbb35dfa1cef7fe2f8235f1d4e7d1601f2ce1a1d933f01e2305e5f59392b3b  dp-9-96000.f32
+aeeaea30ce9df0a151a55ce323158e50e24dc7a385febdeb66936138da67b64f  rt01-0-44100.f32
+15e5da35479370ca55453bed662360a367cd8c3c48bec894f4f20151e470ac6e  rt01-0-48000.f32
+952bc675988b87add2aaef22d0f82d1e0510e9b650b73b868b9886d765f0b645  rt01-0-96000.f32
+91580528d5a898d975a12d96955b49069a2fe5e15267df54aec046bc1000749e  rt01-1-44100.f32
+8d06b908ee1bd4b84a22d430776efd1c45f723dcd7cd440e83b5653b4f415ea2  rt01-1-48000.f32
+63087a5b4213b527c03394535eb6213f775b945df3e4d7c3156fed9dd5be21cb  rt01-1-96000.f32
+40cc88f78f95c459ee04b774c9da98852d77c38734fb3de7daa81f6fd3296bc8  rt01-10-44100.f32
+3635edf30957791abae19a0c908446f5ecdc911b481aadd89c11212a6ba3efd4  rt01-10-48000.f32
+b1dbdf9465b39ed0d305729e40324d5e8bc80bd14ac29b4ba84c61044ba6b2db  rt01-10-96000.f32
+97c1491174fdf3b1a86adc072d0b630033c26892d5516c72fffd457a93e890ed  rt01-11-44100.f32
+99a6dc2c65745abe6b23902ee85d017bd209f9c0940e29a17e84459479623103  rt01-11-48000.f32
+b47208ca344122a6b4492e134f628e587bf5cfce705a49a590be9e250d972d3d  rt01-11-96000.f32
+8689d03dacc0892a0d98d5ca03ebbb680fabf71e799a96a54c6754a444fdec61  rt01-2-44100.f32
+5be99cad0edd2ce2ae8e94ae822690b9201d4ab909b447af695fac08c87f0f83  rt01-2-48000.f32
+edc2c24f1fa1bed7a0f9acf83531c121eb79221a66a6fa046496a47e7e22817e  rt01-2-96000.f32
+7fb598cb4df06a68878562cb0f6b637d5b670e3e66cc41be6d0715583813e0bb  rt01-3-44100.f32
+ab580f0c00dc8a2ec5b0d6e08950ff9abcba9f965fe959dbbfdbdb8140dff071  rt01-3-48000.f32
+7644d8a714f3cff6ae5c019b7affdc6c25a2ce168e1de09bbd0ef5545e425213  rt01-3-96000.f32
+bd5ee6f121a547dc3a5e3b08ab253a104bb65ee60ce8e46ab89b04629cf375ae  rt01-4-44100.f32
+96b3bb7a96a7c47b0bf38ea49c7bbf8967aff3c72c8a0f443c153916abd74d05  rt01-4-48000.f32
+6449f7466167c1cff5e23e733143c5a363cd3d9f4bf06d6a22747e13fde4639d  rt01-4-96000.f32
+94f6b7415b80e5388657deee043286a558a33ba79fe2d5c8cf4863013af845f4  rt01-5-44100.f32
+432bc1acf238f94a926b0cbf305b1f2b209f5accfa8c8d2e2aaf2dbe093d6fba  rt01-5-48000.f32
+37d8c99fbd48e387aa6161a25c67ffc34327eb1469df3bd6441b2f866036ba61  rt01-5-96000.f32
+cfe2d560c3b30a349f689085234ff60c799b09a347f427e97a53ea58fb560914  rt01-6-44100.f32
+f831d94ba46420b3b9001fb5cf06e81ee180641974d3be3c663d08a1a953b028  rt01-6-48000.f32
+1a925c728a69c6e0e8ee08739d94ee01329dc404e49727cb1f9b6909f4726167  rt01-6-96000.f32
+eaf8c5f8e0af0a6e2b64e93434172db1e671efcb1995d1e90979baa1dc86f855  rt01-7-44100.f32
+0e9e85504483a8ade7081f2268abab88c75d2821d2e9ad22b111903b5e64beb5  rt01-7-48000.f32
+d29c2ee3100b243b91fd1471c40f37c2207a1c6a57a7603fb46b9a7c4293ab3b  rt01-7-96000.f32
+96aa4eec881dbbde8e13fb72741d3a42e454a76c2976bcb3a2652414a17a66a6  rt01-8-44100.f32
+87c15331277c44810b1b97eebdcbb69cba261c95c38bda9fe17097d6fc4ba898  rt01-8-48000.f32
+752517cbc805f7d1c64558cde4aa401ebfd27efa880cf778111a7432fce3d192  rt01-8-96000.f32
+22d584f3e028925dfdb9791ab79ccff09fa0d31f668612dedf8fe9e60d1e333c  rt01-9-44100.f32
+69775069f3ee86bd243053bcf7d9cce205aea73de791e60a227f5abefa118217  rt01-9-48000.f32
+9608b7c3ec0962536ff1dfa49776d626c2b53546ab2154689ac8e3b4dc41a659  rt01-9-96000.f32

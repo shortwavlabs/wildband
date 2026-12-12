@@ -1,0 +1,140 @@
+A63: Shift, Escape and DEPTH through the windows (docs/p2/ROUTING.md, section 16.16)
+=====================================================================================
+Every run below under the storage guard, on this machine, in Release builds in build/. A63's window checks send AppKit
+events (tools/NativeInput.mm): mouse, flags-changed (Shift) and key events made as the window server makes them, with the
+modifier flags in each event. Nothing sets JUCE's modifier state directly. In section 1 the DepthCheck runs dispatched
+them with [NSApp sendEvent:]; from section 2 on they are posted to the application's queue ([NSApp postEvent:]), as
+the hardware's arrive, so that a key monitor sees them. The window checks need the screen unlocked and the check's
+window in front: each has a control step and says "not established" (or exits 99) when its events do not land.
+
+1. Before the corrections (2026-12-10, from 05:30 UTC; the sources of p2-routing-6, b7c5002, with the new checks)
+------------------------------------------------------------------------------------------------------------------
+1a. The gestures' tests (wildband_patch_edit_tests) with PG-14 added, src/PatchEdit.h unchanged: 41 checks, 6 failed.
+  FAIL  PG-14 from an output's socket onto a taken audio input, Shift let go just before the release: summed, as with Shift held (G3)
+  FAIL  PG-14 from a taken audio input's socket, Shift pressed during the drag (step 1), up to LOCAL OUT: a second source summed into it, the first kept
+  FAIL  PG-14 from a taken audio input's socket, Shift pressed during the drag (step 2), up to LOCAL OUT: a second source summed into it, the first kept
+  FAIL  PG-14 the same from the cable's plug at the input: a new cable into that input from LOCAL OUT, the carried one stays where it was
+  FAIL  PG-14 a control cable's plug at its output, Shift pressed during the drag, onto SHAPE: a new cable from RADIO LEVEL; the first stays, at its -40 %
+  FAIL  PG-14 Shift pressed while an input's cable is carried, dropped on another input: refused as Shift from the press is (two inputs); nothing moves
+  After the correction (src/PatchEdit.h): 41 checks, 0 failed. PG-04's clause on a cable moved with Shift and PG-08's loop
+  case were rewritten with it (ROUTING.md section 16.16, 1).
+
+1b. DepthCheck (wildband_depth_check), section 4d by AppKit events, the standalone's window in front and taking keys
+  (its control: "a drag by AppKit events makes LOCAL > MIXER IN 2 (G1); the window is where keys go"). The whole run:
+  75 checks, 2 failed, both Shift:
+  FAIL  Shift held from before the press and let go just before the button, from RESONATOR OUT onto MIXER IN 3: summed beside LOCAL, as with Shift held
+  FAIL  from MIXER IN 3's own socket (taken), Shift pressed after 3 moves (its cable already picked up), up to LOOP OUT: a third source summed, the two kept
+  Passed in the same run, among others: Escape with Shift held during a Shift-drag (no cable made); Escape during a plug's
+  move and during a new cable; Shift held from the press (summed), Shift pressed mid-drag from an output (summed), a fifth
+  cable refused (fan-in), an audio output onto STRIKE refused; G7: HITS > STRIKE selected with its strip shown at once,
+  -50 % by a drag on the slider, +30 % on LEVEL > SHAPE, each kept, the move by the plug keeps -50 %, Escape keeps it, the
+  engine's patch has -50 %; and section 4b's Escape, the key now as AppKit delivers it (no direct call fallback).
+  Probe (not a check; removed): during that Escape with Shift held, the field's keyPressed was called twice, first with
+  Shift (code 27, mods 1: not taken), then without it (code 27, mods 0: taken), through AppKit's command path.
+  CORRECTED (2b): this run dispatched its events with [NSApp sendEvent:]. Posted to the queue, as the hardware's arrive,
+  the build before the key monitor does not cancel Escape with Shift held. Where the second, unmodified delivery came
+  from is not established; "through AppKit's command path" was my reading, and is withdrawn.
+
+1c. The editor hosted by JUCE's hosting code (wildband_plugin_check editor=1, the built VST3 and AU), a drag from LOCAL
+  OUT onto MIXER IN 4, with and without Escape, the patch read from the plug-in's state (explicitPatch). Five runs:
+  - run 1: the check's window did not take keys (a console process, not brought to the front). Not established.
+  - run 2, the window in front and taking keys, keys going to "a view inside it": for VST3 and for AU, the control drag
+    changed the patch, the Escape drag left it as it was, and the control again changed it. Escape cancelled in both.
+  - runs 3 to 5: the screen was locked (CGSSessionScreenIsLocked true, found afterwards); no drag landed. Not established.
+    In run 5 the first responder, after the drags that did not land, was the host's own view for VST3 and the plug-in's
+    view (JUCEView, accepting first responder, under JUCEAUView) for AU.
+  The check was then rewritten (section 2) to judge Escape only between two control drags that pass.
+
+2. After the corrections (2026-12-10, 15:49 to 16:41 UTC; sources b7c5002 plus the working tree of this commit)
+------------------------------------------------------------------------------------------------------------------
+"Before the watch" is a copy, kept in the session's scratch until these runs were recorded, of DepthCheck and of the
+VST3 and AU built with the Shift correction and without the key monitor (src/KeyWatch.*). "Final" is the build of this
+commit's sources. The owner auditioned in the standalone (the owner, 2026-12-10: "tested in the standalone build").
+
+2a. Three DepthCheck runs discarded: the machine in use (15:49 to 15:58 UTC). The owner had just unlocked the screen and
+  sent the agent a message during the third run. The check's posted events and the owner's own input reached the same
+  process, and the same binaries gave results that do not agree:
+  - before the watch: 77 checks, 6 failed: three of A61's pull-out checks ("the input's socket", "the plug at its
+    input" and "the plug at its output", each "dragged into empty space: pulls out one cable there") and 2b's three;
+  - final: 77 checks, 3 failed: 2b's three;
+  - final, with a temporary log in the key monitor (removed): 77 checks, 4 failed: the same three pull-out checks and
+    "G7: its plug at RADIO HITS dragged onto RADIO LEVEL"; the Escape checks passed, and the monitor took Escape.
+  Not evidence for or against either build. A window check needs the machine left alone. From about 16:00 UTC the agent
+  held the screen (computer-use, full-screen control the owner approved), and nothing else used the input.
+
+2b. DepthCheck, nothing else using the input.
+  Before the watch (16:18 UTC): 77 checks, 3 failed:
+  FAIL  Escape with Shift held, during a Shift-drag from LOCAL OUT's socket, released on MIXER IN 4: no cable made
+  FAIL  Escape during the same drag with the keyboard taken by a button after the press: the drag is cancelled, no cable made, and the button never sees the key (1 Escape reached it)
+  FAIL  Escape with no gesture, the keyboard on that button: the key reaches the button, the field takes nothing (2)
+  The third is not a third fault: its count includes the Escape that reached the button in the second; the key did
+  reach the button. Every other check passed, the Shift checks and Escape with no modifier where the field holds the
+  keyboard among them.
+  Final, with the temporary log (16:21 UTC): 77 checks, 0 failed; the monitor took Escape six times, each during a
+  gesture (4b's, 4d's four, and G7's Escape before the release), and never outside one.
+  Final, the log removed and everything rebuilt (16:26 UTC): 77 checks, 0 failed.
+
+2c. The editor hosted by JUCE's hosting code (wildband_plugin_check editor=1 expect=980x1126), nothing else using the input.
+  Before the watch (16:23 UTC): 28 checks, 2 failed:
+  FAIL  VST3 hosted editor: the same, with the host's own view taking the keyboard during the drag: Escape still cancels, no cable made
+  FAIL  AudioUnit hosted editor: the same, with the host's own view taking the keyboard during the drag: Escape still cancels, no cable made
+  Final (16:24 UTC; and again at 16:28 UTC on the bytes rebuilt after the log was removed): 28 checks, 0 failed. For
+  VST3 and for AU: the control drags; Escape during a drag, where the plug-in's view holds the keyboard and where the
+  host's own view does; Shift held from before the press and let go just before the button (summed, both kept); Shift
+  pressed after 3 moves from a taken input's socket (a third source summed); G7: HITS > STRIKE made and selected, its
+  DEPTH strip clicked at its middle (0 %) and its left end (-100 %); LEVEL > SHAPE at its right end (+100 %), each
+  keeping its own; the plug at HITS moved onto LEVEL, keeping -100 %; carried into empty space with Escape before the
+  release, the cable stays at -100 %; the state saved and restored with -100 % and +100 %; the state put back.
+
+2d. The standalones by the system's own mouse (computer-use, 16:00 to 16:18 UTC), each started with --mute (nothing
+  heard, the owner's settings not written): p2-routing-6 as auditioned (auditions/p2-routing-6, 85d1637), then the
+  final sources.
+  - In both: NEW; G1, LOCAL OUT onto MIXER IN 2, made; G3's first drag, RESONATOR OUT onto MIXER IN 2, replaced LOCAL.
+  - G3's Shift-drag, in both: LOCAL replaced the resonator. A temporary log in the final sources' field (removed) showed
+    no Shift in any mouse event of it (press, 21 drag events, release), nor in a second try with the modifier given on
+    each action (press, 3 drag events, release). The tool's modifier did not reach the application: not evidence about
+    either build, and not taken as a reproduction.
+  - Escape during a drag: not run. The tool refuses a key while the mouse button is down.
+  - G7 (DEPTH): not run. The screen locked at 16:41 UTC.
+  So no key of a real keyboard, Shift or Escape, has been pressed in these builds except by the owner.
+
+2e. The other window and script checks, final build: EditorCheck (tools/run_editor_check.sh build) 31 checks, 0 failed;
+  SettingsCheck (tests/fixtures/pre-rings-state/standalone.settings) 126, 0 failed; PANIC (tools/run_panic_check.sh
+  build) 217, 0 failed; RECEIVE (tools/run_plugin_lifecycle_check.sh --built build) 41 and 52, 0 failed; the tuner
+  (tools/run_tuner_check.sh build) 28, 0 failed. 16:29 to 16:41 UTC.
+
+2f. The eight accepted interactions in the final build, and how each was driven (2b, 2c, 2e; all passed):
+  - By AppKit events posted to the queue (DepthCheck 4d; the hosted editor): from an output's socket (G1); fan-out
+    without Shift (G4); a cable moved by its plug at the output, keeping its depth (G7's move, standalone and hosted);
+    refusals that leave the patch as it was (a fifth cable into an audio input, an audio output onto STRIKE).
+  - Through JUCE's peer, the modifiers set directly as before A63 (DepthCheck 4b and 4c, EditorCheck): from a free
+    input's socket (G2); a second cable from an occupied output (G4); a move by the plug at the output (G6); a plug at
+    the input dropped on an output, refused (G12); every cable of WILDBAND pulled out by its plug at either end and by
+    its input's socket, an output's socket making a new cable, at three window sizes (G8, G10); overlapping plugs (G11);
+    in the plug-ins' editor, a cable moved by its input end from channel 2 to channel 4 and then pulled out (G5, G8).
+  - Only in the gestures' tests (PG-01 to PG-14, 41 checks, 0 failed): a double-click removing a cable (G9).
+
+3. After the owner's answers (2026-12-10)
+
+The owner, on the three questions: "tested in the standalone build"; "shift did nothing". Then: on Escape, "i guess
+i don't understand what `escape` does"; on DEPTH, "there was nothing on screen; the depth value was not displayed on
+the cable and the slider to change it was not visible"; on Shift over a moved cable, "start a new cable".
+
+3a. The system's own mouse (computer-use, full-screen control the owner approved), 17:12 to 17:18 UTC, nothing else
+  using the input, both standalones run with --mute. The owner's settings file was not written (still 2026-12-09
+  23:19 afterwards); it was read: its patch at the end of the audition has no control cable.
+  - p2-routing-6, from NEW, G1 to G7 in order (no Shift; G3's second drag replaces, as the owner's did): each cable as
+    the checklist expects; G5 and G6 moved and back. After G7's release on STRIKE: the strip "DEPTH RADIO HITS >
+    STRIKE" with its slider at 100 %, in the row above the field; the box "+100 %" on the cable.
+  - The final sources' build, from NEW, G7: the same; the slider dragged to -49 %: the box on the cable read -49 %.
+  - p2-routing-6, from NEW, G7, then a click a little to the right of the new cable: it landed on LOCAL > RESONATOR
+    IN, which was selected (drawn white). The strip gave way to the hint "Audio cables have no depth. Select a round
+    (control) cable."; the control cable, at +100 % and no longer selected, carried no box. Then a click on the control
+    cable's lower part, and one on its upper middle: each selected it, and the strip and the box were back.
+  This is the state the owner describes, reached as designed: the box is drawn on the selected control cable and on
+  any not at +100 %, and the strip only while a control cable is selected (PG-07: a click on another cable selects
+  it; on empty space, nothing is selected). Whether this is how the owner reached it is not established.
+  - The checklist's G7 says "set its DEPTH" and nowhere says where DEPTH is, or that it shows only while the cable is
+    selected. G12 says "Start any drag and press Escape before releasing"; it does not say that Escape does nothing
+    once the button is released.
+  - Not run by this mouse: Shift and Escape (2d).

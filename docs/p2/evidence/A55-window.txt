@@ -1,0 +1,530 @@
+A55: the owner's hands-off window after Stage 2 (ROUTING.md §16.8)
+=====================================================================
+
+The window was given by the owner on 2026-12-08. `sh tools/run_window_checks.sh build <scratch>/window-shots`, from a
+clean tree. EditorCheck, DepthCheck and SettingsCheck as built in the build folder at the revision named; p2-routing-3's
+sealed standalone (auditions/p2-routing-3, read only) under the test profile a54-older, quit from its own menu
+(WILDBAND > Quit WILDBAND) by the agent, through the accessibility menu, after it opened. Screenshots kept in scratch only. (2026-12-08: preserved in docs/p2/evidence/renders/a57-preserved/a55-window-shots/
+before the scratch was deleted; see A57-preserved.txt.)
+
+1. First run, 12868f8 (06:17:05Z to 06:18:57Z; the runner exits 1)
+-------------------------------------------------------------------
+  Passed: RT-41's standalone round trip (an explicit patch saved and reopened exactly, 7 cables); RT-30's standalone
+  MIC (saved while on, off when the settings open; CLEAR, NEW and "WILDBAND" leave MIC and RECEIVE as they were); and
+  RT-41 with p2-routing-3's standalone: it re-saved the test profile, explicitPatch was kept, and this build restored
+  the explicit patch exactly (the older form it wrote: "").
+  Failed: EditorCheck 8 of 31, DepthCheck 16 of 33, SettingsCheck 4 of 118. Each traced to the code before anything was
+  changed; causes and dispositions in ROUTING.md §16.8 (A55). In short: DepthCheck aims with `cableAt`, which returns a
+  cable's index since 353ac46; EditorCheck reads the processor's patch through `patch()`, the older form since 495262d;
+  ROOM's switch is read from `instrument.spaceOn`, which follows only an older form since 353ac46; and two SettingsCheck
+  lines still expect RT-10 as it was before A52. The editor's own screenshot of the RADIO HITS > SHAPE line shows the
+  edit made (DEPTH -45 %), and the engine played the mixer's cables (channel 3's meter 0.1331).
+
+  The output, whole (the checkout's path written <checkout>):
+  revision 12868f8, tree clean: 0 entries; started 06:17:05Z
+  == EditorCheck
+  UI-07 nothing in the editor calls the radio: tune and resume only in the processor's timer and its cancellation
+    pass  3 calls, in cancelLocked, timerCallback; none in the editor
+  the plug-ins' editor (docs/p1/PLUGIN-UI.md), build 12868f8434e08c1731a11ef6bbf3d1c587d24c7b
+  UI-01 the interface
+    pass  the editor is 980 x 1098 (980 x 1098, the standalone's, with LOOP's editor and the mixer: LE-D1, P2)
+    pass  122 controls: 0 missing, 0 outside, 0 overlapping 
+    pass  rendered: 3365 distinct colours in the editor's own rendering (a blank one has one or two)
+  UI-02 by mouse
+    pass  a knob (TONE) moves its host parameter, 0.600 to 0.840, as one gesture (1/1; attempt 1)
+    pass  the dial strip's fourth station, then >, then < twice, move TUNE (0.5833, 0.7500, 0.4167)
+    pass  ENGINE / DRY / REFERENCE set the engine's mode (1, 2, 0)
+    pass  MODEL is its host parameter; the two choices are the processor's (selected as the menus do)
+    FAIL  ROOM on by mouse (the host told there is something to save), DECAY's knob moves its host parameter 0.450 to 0.690 as one gesture, CLEAR asks ROOM once and leaves it on, ROOM off again (0, 1/1, 0; attempt 1)
+    pass  KV-1 (docs/p1/KORUPT.md, section 10) KORUPT's version switch reads VINTAGE ("VINTAGE")
+    pass  KR-12 KORUPT on by mouse (the host told), VINTAGE on, RATE's knob moves its host parameter 0.350 to 0.590, SUB /4 chosen; PANIC turns VINTAGE off, as the panel shows, and leaves KORUPT on; KORUPT off again (1111)
+    pass  LI-07 LOOP's status says EMPTY; CAPTURE, PLAY, MARK, NEXT and CLEAR by mouse each press once (5); SPEED's knob moves its host parameter 0.750 to 0.990; in MIDI LEARN, CAPTURE is armed, not pressed, then CC 31 is mapped to it and shown ("CAPTURE cc31")
+    pass  LE-07 LOOP's waveform by mouse: a double-click adds a marker, a click selects a splice, a drag moves a marker, an alt-click removes it
+    pass  MIDI LEARN, then a touch on PITCH, then CC 30 from the host: mapped, shown ("PITCH  cc 30"), LEARN off again
+    FAIL  a cable dragged from RADIO HITS to SHAPE is the processor's patch; its DEPTH, dragged, is too (100 %)
+    pass  RECEIVE by mouse; then PANIC by mouse is the processor's PANIC (the radio hushed, RECEIVE off, shown)
+    pass  RECEIVE's LEARN arms its MIDI mapping
+    pass  PANIC by mouse holds LOCAL and enables its button; LOCAL by mouse restarts it on the next block, and the button greys out (held 1, asked 1)
+  UI-08 routing by mouse
+    pass  the mixer's LEVEL and PAN by mouse move their host parameters, each as one gesture: mixer.level_2 0.75 to 0.91 (1/1) mixer.pan_3 0.50 to 0.66 (1/1)
+    pass  MUTE 2 by mouse: on, then off, its host parameter and its button together
+    FAIL  audio cables by mouse, from module outputs straight into the mixer: KORUPT SUB into channel 2, LOCAL and, with shift, DISSOLVE summed into channel 3; the processor's patch ()
+    pass  the engine hears them: channel 3's meter 0.1331 (LOCAL and DISSOLVE)
+    FAIL  a cable moved by mouse from channel 2 to channel 4, then dropped in space: pulled out, the others kept ()
+    FAIL  saved and opened in a second instance: its engine's patch, its patch bay, its mixer's parameters and MUTE buttons as this one's
+    FAIL  PANIC (CC 120) while a cable lifted from channel 3 is dragged to channel 2: sound before (0.1232); the drag completes as patched, the patch and the mixer otherwise unchanged; exact silence after it (loudest 0)
+    FAIL  left as found: the patch, the mixer and LOCAL playing
+  UI-03 the host's side
+    pass  DRIFT set by the host: its knob follows (0.900)
+    pass  a restored state shows its patch and choices, and nothing is written back (0 notifications)
+  UI-04 closed and opened again
+    pass  five times closed and opened again: no crash, each shows the same knobs, patch and choices
+  UI-05 two instances
+    FAIL  the second instance's knob, cable, DRY and RECEIVE act on it alone; the first's MIDI map is its own
+  UI-06 no connection without RECEIVE
+    pass  RECEIVE off, the host playing: three station clicks, < >, and TUNE dragged open 0 connections at the server (0 attempts)
+    pass  control: RECEIVE on connects (1 opened), and the station plays
+  31 checks, 8 failed
+  == DepthCheck
+  window content 980 x 1098, patch bay 12 898 956 188
+  control: a button and a knob respond to the harness's mouse
+  1. selecting each control cable with the mouse
+    FAIL  PITCH: no point of this cable can be hit
+    FAIL  SHAPE: no point of this cable can be hit
+    FAIL  TONE: no point of this cable can be hit
+    FAIL  STRIKE: no point of this cable can be hit
+    FAIL  DRIFT: no point of this cable can be hit
+    FAIL  FEEDBACK: no point of this cable can be hit
+  2. the box on the cable (the badge)
+    ....  badge centre is over: patch bay; badge size 46 x 16
+    ....  after clicking the badge: selected ANOTHER cable (IN)
+    ....  clicking the badge: changes nothing
+    ....  dragging the badge sideways: changes nothing
+    ....  dragging the badge up: changes nothing
+    ....  double-clicking the badge: changes a depth
+    pass  pressing a selected cable's badge keeps that cable selected (0 of 6 selected another:)
+  3. the DEPTH strip
+    ....  strip: route label 12 864 250 26, slider 266 864 422 26, of which track 340 px for 200 steps, value box 364 2 58 22
+    ....  distance from the badge to the slider: 381 px; from the click on the cable: 437 px
+    ....  route text width 180 px in a 250 px label
+    ....  hit test at 448, 877: hint label
+    ....  hit test at 615, 877: hint label
+    ....  hit test at 281, 877: hint label
+    FAIL  drag the thumb from +100 to +50: graph 100 %, published to the audio thread 100 % (aimed at 50)
+    FAIL  drag on to 0: graph 100 %, published to the audio thread 100 % (aimed at 0)
+    FAIL  drag on to -75: graph 100 %, published to the audio thread 100 % (aimed at -75)
+    FAIL  all depths now: IN=100 PITCH=100 SHAPE=100 TONE=100 STRIKE=100 DRIFT=100 FEEDBACK=100 IN=100 IN=100 IN=100 IN=100 FILTER=100 DELAY=100 REVERB=100 IN 1=100 IN=100 IN=100 IN=100 ENGINE=100 REF=100 WET=100 
+    pass  every other cable still at +100 %
+    FAIL  a click on the track jumps there: graph 100 %, published to the audio thread 100 % (aimed at 30)
+    FAIL  a double-click on the slider returns to 0: graph 100 %, published to the audio thread 100 % (aimed at 0)
+    ....  value box hit test: hint label
+    FAIL  one click on the value box opens it for typing
+    FAIL  typing -40: graph 100 %, published to the audio thread 100 % (aimed at -40)
+  4. deselecting and switching
+    pass  a click on empty space deselects and hides the strip
+    FAIL  another cable shows its own value (100 %)
+    FAIL  back to the first: its value is kept (100 %)
+    pass  clicking an occupied input socket selects its cable
+    ....  selecting the audio cable: strip visible, hint "Removed: radio.audio_out -> korupt.audio_in"
+  5. at other window sizes
+    ....  860 x 1058: track 220 px, value box 58 px, route label 250 px
+    pass     the DEPTH track is at least 200 px (one per step)
+    pass     the longest route name fits its label
+    pass     drag end to end reaches -100 %
+    ....  980 x 1098: track 340 px, value box 58 px, route label 250 px
+    pass     the DEPTH track is at least 200 px (one per step)
+    pass     the longest route name fits its label
+    pass     drag end to end reaches -100 %
+    ....  1600 x 1000: track 960 px, value box 58 px, route label 250 px
+    pass     the DEPTH track is at least 200 px (one per step)
+    pass     the longest route name fits its label
+    pass     drag end to end reaches -100 %
+  6. the selectors (docs/p1/RINGS-R8.md), with the mouse
+    pass  FEEDBACK: damps the strings, and back
+    pass  DRIFT: a movement, and back
+    pass  the model: the third, and back to the first
+  7. LOOP's waveform editor (docs/p1/LOOP-EDITOR.md, LE-07), the instrument's callbacks run here (no audio device)
+    pass  LE-07 LOOP's waveform by mouse: a double-click adds a marker, a click selects a splice, a drag moves a marker, an alt-click removes it
+  33 checks, 16 failed
+  == SettingsCheck
+    pass  as saved (LAB voice 4, Rings sympathetic): model 1, DISSOLVE 0, selector 1
+    pass  as saved (LAB voice 4, Rings sympathetic): TUNE 0.0909
+    pass  as saved (LAB voice 4, Rings sympathetic): PITCH 0.1818
+    pass  as saved (LAB voice 4, Rings sympathetic): SHAPE 0.2727
+    pass  as saved (LAB voice 4, Rings sympathetic): TONE 0.3636
+    pass  as saved (LAB voice 4, Rings sympathetic): COUPLE 0.4545
+    pass  as saved (LAB voice 4, Rings sympathetic): DRIFT 0.5455
+    pass  as saved (LAB voice 4, Rings sympathetic): FEEDBACK 0.6364
+    pass  as saved (LAB voice 4, Rings sympathetic): MIX 0.7273
+    pass  as saved (LAB voice 4, Rings sympathetic): STATIC 0.9091
+    pass  as saved (LAB voice 4, Rings sympathetic): CC 21, 22, 23 on FEEDBACK, DRIFT, SHAPE
+    pass  as saved (LAB voice 4, Rings sympathetic): CC 30 is NEXT, note 40 is preset 3
+    FAIL  as saved (LAB voice 4, Rings sympathetic): 22 cables
+    pass  as saved (LAB voice 4, Rings sympathetic): depths (PITCH, SHAPE, TONE, STRIKE, DRIFT, FEEDBACK) 75 50 25 -50 0 -100
+    pass  as saved (LAB voice 4, Rings sympathetic): station 1
+    pass  as saved (LAB voice 4, Rings sympathetic): station 2
+    pass  as saved (LAB voice 4, Rings sympathetic): station 3
+    pass  as saved (LAB voice 4, Rings sympathetic): station 4
+    pass  as saved (LAB voice 4, Rings sympathetic): station 5
+    pass  as saved (LAB voice 4, Rings sympathetic): station 6
+    pass  LAB voice 0, the original resonator: model 0, DISSOLVE 0, selector 0
+    pass  LAB voice 2, Dissolve into it: model 0, DISSOLVE 2, selector 0
+    pass  LAB voice 5: model 2, DISSOLVE 0, selector 2
+    pass  MC-10 the standalone's settings: malformed, out-of-range and CC 120 values map nothing; CC 0 and note 0 still map when saved: c0=8 n0=12 c23=5 c31=11 (expected c0=8 n0=12 c23=5 c31=11)
+    pass  RT-24j the standalone's settings: a cable from REVERB OUT into MASTER IN and, apart, its normal disconnected, opened again the same, the plan included (2 of 2; radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|1.0000;space.reverb_out|master.audio_in|1.0000 / radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|1.0000)
+    pass  RT-10 the 14 demo patches (cables, mixer, IN VOICE) saved and opened again in the standalone: the plan, the patch, the mixer and IN VOICE as the panels show, and the file saved again unchanged (14 of 14)
+    pass  RT-15 the 14 demo patches, opened from the saved settings, play in the standalone (the test input in the radio's place, LOOP captured with the panel's CAPTURE and playing): sound, and the mixer's meters read where the patch sends sound to an unmuted channel and nothing elsewhere (14 of 14; DP-1: peak 0.123180, meters 0.000000 0.247951 0.000000 0.000000 DP-2: peak 0.135042, meters 0.000000 0.272187 0.000000 0.000000 DP-3: peak 0.569733, meters 0.000000 1.350000 0.000000 0.000000 DP-4: peak 0.288130, meters 0.000000 0.340613 0.136753 0.000000 DP-5: peak 0.182597, meters 0.000000 0.279531 0.000000 0.000000 DP-6: peak 0.121688, meters 0.000000 0.184042 0.000000 0.000000 DP-7: peak 0.652902, meters 0.000000 1.666922 0.000000 0.000000 DP-8: peak 0.716514, meters 0.276688 1.350000 0.201851 0.436959 DP-9: peak 0.184736, meters 0.000000 0.374920 0.000000 0.000000 DP-10: peak 0.201082, meters 0.403083 0.000000 0.000000 0.000000 DP-11: peak 0.273331, meters 0.000000 0.251368 0.279531 0.000000 DP-12: peak 0.068242, meters 0.000000 0.136753 0.000000 0.000000 DP-13: peak 0.245073, meters 0.271375 0.247951 0.000000 0.000000 DP-14: peak 0.127178, meters 0.000000 0.256110 0.000000 0.000000)
+    pass  RT-10 a settings file in p1-loop's form (26 keys fewer: LOOP's and KORUPT's IN VOICE and the mixer's): the mixer at its defaults, LOOP and KORUPT in the voice, TONE 0.8 and the patch as saved (IN VOICE 1, TONE 0.8000, LEVEL 2 0.750, MUTE 1 0.0, the patch as saved (not the default patch))
+    FAIL  RT-10 saved again: the same file, plus both IN VOICE on and the mixer's twelve at their defaults, unmapped
+    pass  RT-10 and it plays 3 s, the test input in the radio's place: every sample finite, peak 0.1925
+    pass  R7's settings are there: <checkout>/tests/fixtures/r7-settings/standalone.settings
+    pass  nothing saved, a new instrument: model 0, DISSOLVE 4, FEEDBACK 0, DRIFT 0
+    pass  nothing saved, a new instrument: the selectors show it (DISSOLVE's place: withdrawn with its selector, A53)
+    pass  nothing saved, a new instrument: RM-16 ROOM off, its nine at their defaults, as its panel shows (0 wrong)
+    pass  nothing saved, a new instrument: KR-07 KORUPT off, its five at their defaults, every choice the first, the original off, as its panel shows (0 wrong)
+    pass  nothing saved, a new instrument: LI-06 LOOP's five at their defaults, as its panel shows, and LOOP EMPTY (0 wrong)
+    pass  nothing saved, a new instrument: RT-11 the mixer's twelve at their defaults and IN VOICE on, as the panels show (0 wrong)
+    pass  nothing saved, a new instrument: it plays the engine's own samples, STRIKE's response Organic, the centre and DISSOLVE's loop as played (0 differ in 4 s; Held would in 191938)
+    pass  saved before Rings: model 1, DISSOLVE 0, FEEDBACK 0, DRIFT 0
+    pass  saved before Rings: the selectors show it (DISSOLVE's place: withdrawn with its selector, A53)
+    pass  saved before Rings: RM-16 ROOM off, its nine at their defaults, as its panel shows (0 wrong)
+    pass  saved before Rings: KR-07 KORUPT off, its five at their defaults, every choice the first, the original off, as its panel shows (0 wrong)
+    pass  saved before Rings: LI-06 LOOP's five at their defaults, as its panel shows, and LOOP EMPTY (0 wrong)
+    pass  saved before Rings: RT-11 the mixer's twelve at their defaults and IN VOICE on, as the panels show (0 wrong)
+    pass  saved before Rings: it plays the engine's own samples, STRIKE's response Organic, the centre and DISSOLVE's loop as played (0 differ in 4 s; Held would in 191941)
+    pass  saved by R7 (its LAB choices were comparisons and are left behind): model 2, DISSOLVE 3, FEEDBACK 0, DRIFT 0
+    pass  saved by R7 (its LAB choices were comparisons and are left behind): the selectors show it (DISSOLVE's place: withdrawn with its selector, A53)
+    pass  saved by R7 (its LAB choices were comparisons and are left behind): RM-16 ROOM off, its nine at their defaults, as its panel shows (0 wrong)
+    pass  saved by R7 (its LAB choices were comparisons and are left behind): KR-07 KORUPT off, its five at their defaults, every choice the first, the original off, as its panel shows (0 wrong)
+    pass  saved by R7 (its LAB choices were comparisons and are left behind): LI-06 LOOP's five at their defaults, as its panel shows, and LOOP EMPTY (0 wrong)
+    pass  saved by R7 (its LAB choices were comparisons and are left behind): RT-11 the mixer's twelve at their defaults and IN VOICE on, as the panels show (0 wrong)
+    pass  saved by R7 (its LAB choices were comparisons and are left behind): it plays the engine's own samples, STRIKE's response Organic, the centre and DISSOLVE's loop as played (0 differ in 4 s; Held would in 166096)
+    pass  saved by R8: model 0, DISSOLVE 2, FEEDBACK 1, DRIFT 1
+    pass  saved by R8: the selectors show it (DISSOLVE's place: withdrawn with its selector, A53)
+    pass  saved by R8: RM-16 ROOM off, its nine at their defaults, as its panel shows (0 wrong)
+    pass  saved by R8: KR-07 KORUPT off, its five at their defaults, every choice the first, the original off, as its panel shows (0 wrong)
+    pass  saved by R8: LI-06 LOOP's five at their defaults, as its panel shows, and LOOP EMPTY (0 wrong)
+    pass  saved by R8: RT-11 the mixer's twelve at their defaults and IN VOICE on, as the panels show (0 wrong)
+    pass  saved by R8: it plays the engine's own samples, STRIKE's response Organic, the centre and DISSOLVE's loop as played (0 differ in 4 s; Held would in 169432)
+    pass  saved by R8, DISSOLVE off: model 1, DISSOLVE 0, FEEDBACK 0, DRIFT 0
+    pass  saved by R8, DISSOLVE off: the selectors show it (DISSOLVE's place: withdrawn with its selector, A53)
+    pass  saved by R8, DISSOLVE off: RM-16 ROOM off, its nine at their defaults, as its panel shows (0 wrong)
+    pass  saved by R8, DISSOLVE off: KR-07 KORUPT off, its five at their defaults, every choice the first, the original off, as its panel shows (0 wrong)
+    pass  saved by R8, DISSOLVE off: LI-06 LOOP's five at their defaults, as its panel shows, and LOOP EMPTY (0 wrong)
+    pass  saved by R8, DISSOLVE off: RT-11 the mixer's twelve at their defaults and IN VOICE on, as the panels show (0 wrong)
+    pass  saved by R8, DISSOLVE off: it plays the engine's own samples, STRIKE's response Organic, the centre and DISSOLVE's loop as played (0 differ in 4 s; Held would in 191941)
+    pass  nonsense: model 0, DISSOLVE 0, FEEDBACK 0, DRIFT 0
+    pass  nonsense: the selectors show it (DISSOLVE's place: withdrawn with its selector, A53)
+    pass  nonsense: RM-16 ROOM off, its nine at their defaults, as its panel shows (0 wrong)
+    pass  nonsense: KR-07 KORUPT off, its five at their defaults, every choice the first, the original off, as its panel shows (0 wrong)
+    pass  nonsense: LI-06 LOOP's five at their defaults, as its panel shows, and LOOP EMPTY (0 wrong)
+    pass  nonsense: RT-11 the mixer's twelve at their defaults and IN VOICE on, as the panels show (0 wrong)
+    pass  nonsense: it plays the engine's own samples, STRIKE's response Organic, the centre and DISSOLVE's loop as played (0 differ in 4 s; Held would in 191919)
+    pass  operating a selector marks the settings for saving
+    pass  RM-17 the audio settings call the microphone's input MIC: "MIC input", "Used only while MIC is on. It is analysed, never played or recorded."
+    FAIL  RM-16 ROOM's switch and knobs act on the instrument and mark the settings for saving
+    pass  KV-1 (docs/p1/KORUPT.md, section 10) KORUPT's version switch reads VINTAGE ("VINTAGE")
+    pass  LI-06 a LOOP knob acts on the instrument and marks the settings for saving
+    pass  LP-13 the panel's CAPTURE, twice: 25600 frames captured, PLAYING, as its status shows ("PLAYING  splice 1 of 1")
+    pass  RT-11 the mixer's LEVEL and MUTE act on the instrument and mark the settings for saving
+    pass  KR-07 KORUPT's switch, knobs and choices act on the instrument and mark the settings for saving; VINTAGE acts
+    pass  KR-07, KR-09 the settings name KORUPT, its knobs and their controllers by ID, and its choices; KR-08 nothing names the original (VINTAGE)
+    pass  LI-06, LI-08 the settings name LOOP's knobs, their controllers and its actions' controllers and notes by ID
+    pass  RT-11 the settings name the mixer's twelve and their controllers by ID, and LOOP's IN VOICE
+    pass  LP-13 the settings file (7882 bytes) holds none of the captured frames, and nothing of LOOP's state
+    pass  the two selectors act on the instrument (DISSOLVE's place withdrawn, A53)
+    pass  and are there again when it opens
+    FAIL  RM-16 and ROOM on, TIME at 0.9 and CC 44 on SIZE are there again, as its panel shows
+    pass  KR-07, KR-09 and KORUPT on, RATE at 0.9, OSC x4, VIBRATO and CC 45 on SQUARE are there again, as its panel shows; KR-08 VINTAGE (the original) is off
+    pass  LI-06, LI-08 and LOOP's SPEED, CC 46 on SCAN, CC 47 on CAPTURE and note 73 on PLAY are there again; the loop is not (EMPTY)
+    pass  RT-11 and the mixer's LEVEL 2 at 0.4, MUTE 3 on and CC 48 on PAN 4 are there again, as the panels show
+    pass  KR-07, LI-06, LI-08, RT-11 nonsense settings (korupt 2, level -3, rate nan, choices 8, 01, x, -1, CC 120 on RATE and on CAPTURE, "07", a note on a LOOP knob, a name that is no ID): KORUPT off, inside 0..1, every choice the first, nothing mapped (0 wrong)
+    pass  RT-41 the standalone: an explicit patch made in the field (NEW, then LOCAL into IN 3) saved and opened again exactly, from explicitPatch (7 cables)
+    pass  RT-30 the standalone's MIC: saved while on, it is off when the settings open (never saved), RECEIVE off; CLEAR, NEW and "WILDBAND", with MIC off and with it on, leave it as it was (0 moved)
+  SRT, RECEIVE in the standalone (docs/p1/STANDALONE-RECEIVE.md)
+    pass  the listener is open on 127.0.0.1:60122
+    pass  SRT-01 start-up, nothing saved but the stations: RECEIVE off, 0 connections in 1.5 s with audio running
+    pass  SRT-01 positive control: RECEIVE on, a connection within 1 s (/1)
+    pass  SRT-01 start-up, saved before Rings: RECEIVE off, 0 connections in 1.5 s with audio running
+    pass  SRT-01 positive control: RECEIVE on, a connection within 1 s (/1)
+    pass  SRT-01 start-up, saved by R7: RECEIVE off, 0 connections in 1.5 s with audio running
+    pass  SRT-01 positive control: RECEIVE on, a connection within 1 s (/1)
+    pass  SRT-01 start-up, a "receive" key saved as 1: RECEIVE off, 0 connections in 1.5 s with audio running
+    pass  SRT-01 positive control: RECEIVE on, a connection within 1 s (/1)
+    pass  SRT-03 the selection follows each gesture: NEXT -> 2, PREVIOUS -> 1, the dial, station 4 -> 4, NEXT by MIDI -> 5, preset 3 by MIDI -> 3, TUNE moved to station 6 and rested -> 6, a new address for station 6 -> 6
+    pass  SRT-03 with RECEIVE off: 0 connections over those seven gestures ()
+    pass  SRT-04 RECEIVE on: a connection within 1 s, to /9 (the selected station's address is /9)
+    pass  SRT-05 RECEIVE off: the receiver idle within 0.1 s; 0 connections over the next 1.5 s
+    pass  SRT-04 while on, a station picked on the dial is tuned to: /2
+    pass  SRT-02 a saved mapping (CC 30) is restored, RECEIVE off, 0 connections
+    pass  SRT-02 read strictly: CC 120 and "07" map nothing (MT-7 to MT-9)
+    pass  SRT-06 the PANIC button while receiving: RECEIVE off, the receiver idle within 0.1 s; then NEXT, a dial pick and TUNE moved: 0 connections
+    pass  SRT-06 the PANIC button: then RECEIVE on connects, to the station selected since (/3)
+    pass  SRT-06 CC 120 while receiving: RECEIVE off, the receiver idle within 0.1 s; then NEXT, a dial pick and TUNE moved: 0 connections
+    pass  SRT-06 CC 120: then RECEIVE on connects, to the station selected since (/3)
+    pass  SRT-07 LEARN then CC 30: mapped; the teaching message toggles nothing (0 connections)
+    pass  SRT-07 CC 30 rising through 64: RECEIVE on, and a connection
+    pass  SRT-07 pressed again: RECEIVE off, idle; then notes, CC 7 and CC 31 (mapped to NEXT, which moved the selection to 2): 0 connections
+    pass  SRT-08 LOCAL into IN, ROOM on, RECEIVE off: the output at -20.8 dB RMS; 0 connections
+  118 checks, 4 failed
+  == RT-41: p2-routing-3's standalone and this build's settings (profile a54-older)
+    pass  RT-41 the test profile written, with explicitPatch: open it in p2-routing-3's standalone with --profile=a54-older, then --a54-read
+  1 checks, 0 failed
+     p2-routing-3's standalone opens now. Let it play a few seconds, then quit it from its menu (WILDBAND > Quit).
+    pass  RT-41 p2-routing-3's standalone re-saved the test profile (the file changed since --a54-write)
+    pass  RT-41 reopened here after p2-routing-3's standalone re-saved it: explicitPatch kept, and the explicit patch restored exactly (the older form it wrote: "")
+  2 checks, 0 failed
+  window checks: exit 1
+  runner exit 1; stopped 06:18:57Z
+
+2. Second run, afab9ee (the corrections of §16.8; 06:24:43Z to 06:26:35Z; the runner exits 1)
+----------------------------------------------------------------------------------------------
+  EditorCheck 1 of 31 fails (UI-05, two instances); DepthCheck 33/0; SettingsCheck 118/0; RT-41 with p2-routing-3's
+  standalone passes again (quit from its menu by the agent). The failures, and EditorCheck's UI-05 line, as printed:
+  revision afab9ee, tree clean: 0 entries; started 06:24:43Z
+  == EditorCheck
+    FAIL  the second instance's knob, cable, DRY and RECEIVE act on it alone; the first's MIDI map is its own
+  31 checks, 1 failed
+  == DepthCheck
+  33 checks, 0 failed
+  == SettingsCheck
+  118 checks, 0 failed
+  == RT-41: p2-routing-3's standalone and this build's settings (profile a54-older)
+  1 checks, 0 failed
+  2 checks, 0 failed
+  window checks: exit 1
+  runner exit 1; stopped 06:26:35Z
+
+3. EditorCheck alone, d6906e9 (a note added that prints UI-05's parts; 06:27:06Z to 06:27:50Z)
+----------------------------------------------------------------------------------------------
+  Every part holds but one. The second instance: SHAPE 0.640, LOCAL AUDIO the only cable into the resonator's IN, DRY,
+  RECEIVE on; the first: SHAPE unmoved, mode ENGINE, RECEIVE off, the second's CC 30 unmapped. The first instance's
+  cable into the resonator's IN is port 5, KORUPT's MIXED, not RADIO AUDIO (0) as the line expects: read as played,
+  the first instance's voice chain is its migration (RADIO > LOOP > KORUPT > the resonator, the IN VOICE normals made
+  cables, A51), where the older form had RADIO AUDIO into IN with the normals hidden. Disposition: ROUTING.md §16.8,
+  added after the second run. The note, as printed:
+  revision d6906e9, tree clean: 0 entries; started 06:27:06Z
+    ....  UI-05 parts: second SHAPE 0.640, its cables into the resonator's IN "radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|1.0000;radio.audio_out|loop.audio_in|1.0000;radio.audio_out|korupt.audio_in|1.0000;loop.audio_out|korupt.audio_in|1.0000;korupt.mixed_out|dissolve.audio_in|1.0000;dissolve.audio_out|rings.audio_in|1.0000;korupt.mixed_out|reference.audio_in|1.0000;rings.audio_out|dissolve_b.audio_in|1.0000;dissolve_b.audio_out|voice_wet.engine_in|1.0000;reference.audio_out|voice_wet.reference_in|1.0000;mixer.mix_out|master.audio_in|1.0000;voice_wet.audio_out|space.filter_in|1.0000;space.filter_out|space.delay_in|1.0000;space.delay_out|space.reverb_in|1.0000;space.reverb_out|resonator.wet_in|1.0000;resonator.audio_out|mixer.in_1|1.0000;local.audio_out|resonator.audio_in|1.0000", DRY 1, RECEIVE 1; first SHAPE moved 0, first cable into IN 5 (RADIO AUDIO 0, LOCAL 1), mode 0, RECEIVE 0, second's CC 30 -1
+  31 checks, 1 failed
+
+4. Final run, 7935820 (06:28:56Z to 06:30:47Z; the runner exits 0)
+-------------------------------------------------------------------
+  EditorCheck 31/0, DepthCheck 33/0, SettingsCheck 118/0 (RT-41's standalone round trip and RT-30's standalone MIC
+  among them), and RT-41 with p2-routing-3's sealed standalone 3/0, quit from its own menu by the agent. The test
+  profiles (a54-older, rp12-check) are removed by the checks. The output, whole:
+  revision 7935820, tree clean: 0 entries; started 06:28:56Z
+  == EditorCheck
+  UI-07 nothing in the editor calls the radio: tune and resume only in the processor's timer and its cancellation
+    pass  3 calls, in cancelLocked, timerCallback; none in the editor
+  the plug-ins' editor (docs/p1/PLUGIN-UI.md), build d6906e91ea65d80f47e769a751a47bde7f0085c5-dirty
+  UI-01 the interface
+    pass  the editor is 980 x 1098 (980 x 1098, the standalone's, with LOOP's editor and the mixer: LE-D1, P2)
+    pass  122 controls: 0 missing, 0 outside, 0 overlapping 
+    pass  rendered: 3375 distinct colours in the editor's own rendering (a blank one has one or two)
+  UI-02 by mouse
+    pass  a knob (TONE) moves its host parameter, 0.600 to 0.840, as one gesture (1/1; attempt 1)
+    pass  the dial strip's fourth station, then >, then < twice, move TUNE (0.5833, 0.7500, 0.4167)
+    pass  ENGINE / DRY / REFERENCE set the engine's mode (1, 2, 0)
+    pass  MODEL is its host parameter; the two choices are the processor's (selected as the menus do)
+    pass  ROOM on by mouse (the host told there is something to save), DECAY's knob moves its host parameter 0.450 to 0.690 as one gesture, CLEAR asks ROOM once and leaves it on, ROOM off again (1, 1/1, 1; attempt 1)
+    pass  KV-1 (docs/p1/KORUPT.md, section 10) KORUPT's version switch reads VINTAGE ("VINTAGE")
+    pass  KR-12 KORUPT on by mouse (the host told), VINTAGE on, RATE's knob moves its host parameter 0.350 to 0.590, SUB /4 chosen; PANIC turns VINTAGE off, as the panel shows, and leaves KORUPT on; KORUPT off again (1111)
+    pass  LI-07 LOOP's status says EMPTY; CAPTURE, PLAY, MARK, NEXT and CLEAR by mouse each press once (5); SPEED's knob moves its host parameter 0.750 to 0.990; in MIDI LEARN, CAPTURE is armed, not pressed, then CC 31 is mapped to it and shown ("CAPTURE cc31")
+    pass  LE-07 LOOP's waveform by mouse: a double-click adds a marker, a click selects a splice, a drag moves a marker, an alt-click removes it
+    pass  MIDI LEARN, then a touch on PITCH, then CC 30 from the host: mapped, shown ("PITCH  cc 30"), LEARN off again
+    pass  a cable dragged from RADIO HITS to SHAPE is the processor's patch; its DEPTH, dragged, is too (-45 %)
+    pass  RECEIVE by mouse; then PANIC by mouse is the processor's PANIC (the radio hushed, RECEIVE off, shown)
+    pass  RECEIVE's LEARN arms its MIDI mapping
+    pass  PANIC by mouse holds LOCAL and enables its button; LOCAL by mouse restarts it on the next block, and the button greys out (held 1, asked 1)
+  UI-08 routing by mouse
+    pass  the mixer's LEVEL and PAN by mouse move their host parameters, each as one gesture: mixer.level_2 0.75 to 0.91 (1/1) mixer.pan_3 0.50 to 0.66 (1/1)
+    pass  MUTE 2 by mouse: on, then off, its host parameter and its button together
+    pass  audio cables by mouse, from module outputs straight into the mixer: KORUPT SUB into channel 2, LOCAL and, with shift, DISSOLVE summed into channel 3; the processor's patch (radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|1.0000;radio.audio_out|loop.audio_in|1.0000;radio.audio_out|korupt.audio_in|1.0000;loop.audio_out|korupt.audio_in|1.0000;korupt.mixed_out|dissolve.audio_in|1.0000;dissolve.audio_out|rings.audio_in|1.0000;korupt.mixed_out|reference.audio_in|1.0000;rings.audio_out|dissolve_b.audio_in|1.0000;dissolve_b.audio_out|voice_wet.engine_in|1.0000;reference.audio_out|voice_wet.reference_in|1.0000;korupt.mixed_out|resonator.audio_in|1.0000;voice_wet.audio_out|space.filter_in|1.0000;space.filter_out|space.delay_in|1.0000;space.delay_out|space.reverb_in|1.0000;space.reverb_out|resonator.wet_in|1.0000;resonator.audio_out|mixer.in_1|1.0000;mixer.mix_out|master.audio_in|1.0000;korupt.subharmonic_out|mixer.in_2|1.0000;local.audio_out|mixer.in_3|1.0000;dissolve.audio_out|mixer.in_3|1.0000)
+    pass  the engine hears them: channel 3's meter 0.1331 (LOCAL and DISSOLVE)
+    pass  a cable moved by mouse from channel 2 to channel 4, then dropped in space: pulled out, the others kept (radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|1.0000;radio.audio_out|loop.audio_in|1.0000;radio.audio_out|korupt.audio_in|1.0000;loop.audio_out|korupt.audio_in|1.0000;korupt.mixed_out|dissolve.audio_in|1.0000;dissolve.audio_out|rings.audio_in|1.0000;korupt.mixed_out|reference.audio_in|1.0000;rings.audio_out|dissolve_b.audio_in|1.0000;dissolve_b.audio_out|voice_wet.engine_in|1.0000;reference.audio_out|voice_wet.reference_in|1.0000;korupt.mixed_out|resonator.audio_in|1.0000;voice_wet.audio_out|space.filter_in|1.0000;space.filter_out|space.delay_in|1.0000;space.delay_out|space.reverb_in|1.0000;space.reverb_out|resonator.wet_in|1.0000;resonator.audio_out|mixer.in_1|1.0000;mixer.mix_out|master.audio_in|1.0000;dissolve.audio_out|mixer.in_3|1.0000;local.audio_out|mixer.in_3|1.0000)
+    pass  saved and opened in a second instance: its engine's patch, its patch bay, its mixer's parameters and MUTE buttons as this one's
+    pass  PANIC (CC 120) while a cable lifted from channel 3 is dragged to channel 2: sound before (0.1232); the drag completes as patched, the patch and the mixer otherwise unchanged; exact silence after it (loudest 0)
+    pass  left as found: the patch, the mixer and LOCAL playing
+  UI-03 the host's side
+    pass  DRIFT set by the host: its knob follows (0.900)
+    pass  a restored state shows its patch and choices, and nothing is written back (0 notifications)
+  UI-04 closed and opened again
+    pass  five times closed and opened again: no crash, each shows the same knobs, patch and choices
+  UI-05 two instances
+    pass  the second instance's knob, cable, DRY and RECEIVE act on it alone; the first's MIDI map is its own
+  UI-06 no connection without RECEIVE
+    pass  RECEIVE off, the host playing: three station clicks, < >, and TUNE dragged open 0 connections at the server (0 attempts)
+    pass  control: RECEIVE on connects (1 opened), and the station plays
+  31 checks, 0 failed
+  == DepthCheck
+  window content 980 x 1098, patch bay 12 898 956 188
+  control: a button and a knob respond to the harness's mouse
+  1. selecting each control cable with the mouse
+    pass  click the cable into PITCH: selected, strip visible: "DEPTH  MIC HITS > PITCH" at 100 %
+    pass  click the cable into SHAPE: selected, strip visible: "DEPTH  MIC BRIGHT > SHAPE" at 100 %
+    pass  click the cable into TONE: selected, strip visible: "DEPTH  RADIO LEVEL > TONE" at 100 %
+    pass  click the cable into STRIKE: selected, strip visible: "DEPTH  RADIO HITS > STRIKE" at 100 %
+    pass  click the cable into DRIFT: selected, strip visible: "DEPTH  RADIO LEVEL > DRIFT" at 100 %
+    pass  click the cable into FEEDBACK: selected, strip visible: "DEPTH  MIC LEVEL > FEEDBACK" at 100 %
+  2. the box on the cable (the badge)
+    ....  badge centre is over: patch bay; badge size 46 x 16
+    ....  after clicking the badge: selected the same cable
+    ....  clicking the badge: changes nothing
+    ....  dragging the badge sideways: changes nothing
+    ....  dragging the badge up: changes nothing
+    ....  double-clicking the badge: changes a depth
+    pass  pressing a selected cable's badge keeps that cable selected (0 of 6 selected another:)
+  3. the DEPTH strip
+    ....  strip: route label 12 864 250 26, slider 266 864 422 26, of which track 340 px for 200 steps, value box 364 2 58 22
+    ....  distance from the badge to the slider: 381 px; from the click on the cable: 384 px
+    ....  route text width 155 px in a 250 px label
+    ....  hit test at 448, 877: DEPTH slider
+    ....  hit test at 615, 877: DEPTH slider
+    ....  hit test at 281, 877: DEPTH slider
+    pass  drag the thumb from +100 to +50: graph 50 %, published to the audio thread 50 % (aimed at 50)
+    pass  drag on to 0: graph 0 %, published to the audio thread 0 % (aimed at 0)
+    pass  drag on to -75: graph -75 %, published to the audio thread -75 % (aimed at -75)
+    pass  all depths now: IN=100 PITCH=100 SHAPE=100 TONE=-75 STRIKE=100 DRIFT=100 FEEDBACK=100 IN=100 IN=100 IN=100 IN=100 FILTER=100 DELAY=100 REVERB=100 IN 1=100 IN=100 IN=100 IN=100 ENGINE=100 REF=100 WET=100 
+    pass  every other cable still at +100 %
+    pass  a click on the track jumps there: graph 30 %, published to the audio thread 30 % (aimed at 30)
+    pass  a double-click on the slider returns to 0: graph 0 %, published to the audio thread 0 % (aimed at 0)
+    ....  value box hit test: DEPTH value box
+    pass  one click on the value box opens it for typing
+    pass  typing -40: graph -40 %, published to the audio thread -40 % (aimed at -40)
+  4. deselecting and switching
+    pass  a click on empty space deselects and hides the strip
+    pass  another cable shows its own value (100 %)
+    pass  back to the first: its value is kept (-40 %)
+    pass  clicking an occupied input socket selects its cable
+    ....  selecting the audio cable: strip hidden, hint "Audio cables have no depth. Select a round (control) cable."
+  5. at other window sizes
+    ....  860 x 1058: track 220 px, value box 58 px, route label 250 px
+    pass     the DEPTH track is at least 200 px (one per step)
+    pass     the longest route name fits its label
+    pass     drag end to end reaches -100 %
+    ....  980 x 1098: track 340 px, value box 58 px, route label 250 px
+    pass     the DEPTH track is at least 200 px (one per step)
+    pass     the longest route name fits its label
+    pass     drag end to end reaches -100 %
+    ....  1600 x 1000: track 960 px, value box 58 px, route label 250 px
+    pass     the DEPTH track is at least 200 px (one per step)
+    pass     the longest route name fits its label
+    pass     drag end to end reaches -100 %
+  6. the selectors (docs/p1/RINGS-R8.md), with the mouse
+    pass  FEEDBACK: damps the strings, and back
+    pass  DRIFT: a movement, and back
+    pass  the model: the third, and back to the first
+  7. LOOP's waveform editor (docs/p1/LOOP-EDITOR.md, LE-07), the instrument's callbacks run here (no audio device)
+    pass  LE-07 LOOP's waveform by mouse: a double-click adds a marker, a click selects a splice, a drag moves a marker, an alt-click removes it
+  33 checks, 0 failed
+  == SettingsCheck
+    pass  as saved (LAB voice 4, Rings sympathetic): model 1, DISSOLVE 0, selector 1
+    pass  as saved (LAB voice 4, Rings sympathetic): TUNE 0.0909
+    pass  as saved (LAB voice 4, Rings sympathetic): PITCH 0.1818
+    pass  as saved (LAB voice 4, Rings sympathetic): SHAPE 0.2727
+    pass  as saved (LAB voice 4, Rings sympathetic): TONE 0.3636
+    pass  as saved (LAB voice 4, Rings sympathetic): COUPLE 0.4545
+    pass  as saved (LAB voice 4, Rings sympathetic): DRIFT 0.5455
+    pass  as saved (LAB voice 4, Rings sympathetic): FEEDBACK 0.6364
+    pass  as saved (LAB voice 4, Rings sympathetic): MIX 0.7273
+    pass  as saved (LAB voice 4, Rings sympathetic): STATIC 0.9091
+    pass  as saved (LAB voice 4, Rings sympathetic): CC 21, 22, 23 on FEEDBACK, DRIFT, SHAPE
+    pass  as saved (LAB voice 4, Rings sympathetic): CC 30 is NEXT, note 40 is preset 3
+    pass  as saved (LAB voice 4, Rings sympathetic): the older form's 7 cables, the field showing their migration (22 cables)
+    pass  as saved (LAB voice 4, Rings sympathetic): depths (PITCH, SHAPE, TONE, STRIKE, DRIFT, FEEDBACK) 75 50 25 -50 0 -100
+    pass  as saved (LAB voice 4, Rings sympathetic): station 1
+    pass  as saved (LAB voice 4, Rings sympathetic): station 2
+    pass  as saved (LAB voice 4, Rings sympathetic): station 3
+    pass  as saved (LAB voice 4, Rings sympathetic): station 4
+    pass  as saved (LAB voice 4, Rings sympathetic): station 5
+    pass  as saved (LAB voice 4, Rings sympathetic): station 6
+    pass  LAB voice 0, the original resonator: model 0, DISSOLVE 0, selector 0
+    pass  LAB voice 2, Dissolve into it: model 0, DISSOLVE 2, selector 0
+    pass  LAB voice 5: model 2, DISSOLVE 0, selector 2
+    pass  MC-10 the standalone's settings: malformed, out-of-range and CC 120 values map nothing; CC 0 and note 0 still map when saved: c0=8 n0=12 c23=5 c31=11 (expected c0=8 n0=12 c23=5 c31=11)
+    pass  RT-24j the standalone's settings: a cable from REVERB OUT into MASTER IN and, apart, its normal disconnected, opened again the same, the plan included (2 of 2; radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|1.0000;space.reverb_out|master.audio_in|1.0000 / radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|1.0000)
+    pass  RT-10 the 14 demo patches (cables, mixer, IN VOICE) saved and opened again in the standalone: the plan, the patch, the mixer and IN VOICE as the panels show, and the file saved again unchanged (14 of 14)
+    pass  RT-15 the 14 demo patches, opened from the saved settings, play in the standalone (the test input in the radio's place, LOOP captured with the panel's CAPTURE and playing): sound, and the mixer's meters read where the patch sends sound to an unmuted channel and nothing elsewhere (14 of 14; DP-1: peak 0.123180, meters 0.000000 0.247951 0.000000 0.000000 DP-2: peak 0.135042, meters 0.000000 0.272187 0.000000 0.000000 DP-3: peak 0.569733, meters 0.000000 1.350000 0.000000 0.000000 DP-4: peak 0.288130, meters 0.000000 0.340613 0.136753 0.000000 DP-5: peak 0.182597, meters 0.000000 0.279531 0.000000 0.000000 DP-6: peak 0.121688, meters 0.000000 0.184042 0.000000 0.000000 DP-7: peak 0.652902, meters 0.000000 1.666922 0.000000 0.000000 DP-8: peak 0.716514, meters 0.276688 1.350000 0.201851 0.436959 DP-9: peak 0.184736, meters 0.000000 0.374920 0.000000 0.000000 DP-10: peak 0.201082, meters 0.403083 0.000000 0.000000 0.000000 DP-11: peak 0.273331, meters 0.000000 0.251368 0.279531 0.000000 DP-12: peak 0.068242, meters 0.000000 0.136753 0.000000 0.000000 DP-13: peak 0.245073, meters 0.271375 0.247951 0.000000 0.000000 DP-14: peak 0.127178, meters 0.000000 0.256110 0.000000 0.000000)
+    pass  RT-10 a settings file in p1-loop's form (27 keys fewer: LOOP's and KORUPT's IN VOICE, the mixer's and explicitPatch): the mixer at its defaults, LOOP and KORUPT in the voice, TONE 0.8 and the patch as saved (IN VOICE 1, TONE 0.8000, LEVEL 2 0.750, MUTE 1 0.0, the patch as saved (not the default patch))
+    pass  RT-10 saved again: the same file, plus both IN VOICE on, the mixer's twelve at their defaults, unmapped, and explicitPatch (written always, A52)
+    pass  RT-10 and it plays 3 s, the test input in the radio's place: every sample finite, peak 0.1925
+    pass  R7's settings are there: <checkout>/tests/fixtures/r7-settings/standalone.settings
+    pass  nothing saved, a new instrument: model 0, DISSOLVE 4, FEEDBACK 0, DRIFT 0
+    pass  nothing saved, a new instrument: the selectors show it (DISSOLVE's place: withdrawn with its selector, A53)
+    pass  nothing saved, a new instrument: RM-16 ROOM off, its nine at their defaults, as its panel shows (0 wrong)
+    pass  nothing saved, a new instrument: KR-07 KORUPT off, its five at their defaults, every choice the first, the original off, as its panel shows (0 wrong)
+    pass  nothing saved, a new instrument: LI-06 LOOP's five at their defaults, as its panel shows, and LOOP EMPTY (0 wrong)
+    pass  nothing saved, a new instrument: RT-11 the mixer's twelve at their defaults and IN VOICE on, as the panels show (0 wrong)
+    pass  nothing saved, a new instrument: it plays the engine's own samples, STRIKE's response Organic, the centre and DISSOLVE's loop as played (0 differ in 4 s; Held would in 191938)
+    pass  saved before Rings: model 1, DISSOLVE 0, FEEDBACK 0, DRIFT 0
+    pass  saved before Rings: the selectors show it (DISSOLVE's place: withdrawn with its selector, A53)
+    pass  saved before Rings: RM-16 ROOM off, its nine at their defaults, as its panel shows (0 wrong)
+    pass  saved before Rings: KR-07 KORUPT off, its five at their defaults, every choice the first, the original off, as its panel shows (0 wrong)
+    pass  saved before Rings: LI-06 LOOP's five at their defaults, as its panel shows, and LOOP EMPTY (0 wrong)
+    pass  saved before Rings: RT-11 the mixer's twelve at their defaults and IN VOICE on, as the panels show (0 wrong)
+    pass  saved before Rings: it plays the engine's own samples, STRIKE's response Organic, the centre and DISSOLVE's loop as played (0 differ in 4 s; Held would in 191941)
+    pass  saved by R7 (its LAB choices were comparisons and are left behind): model 2, DISSOLVE 3, FEEDBACK 0, DRIFT 0
+    pass  saved by R7 (its LAB choices were comparisons and are left behind): the selectors show it (DISSOLVE's place: withdrawn with its selector, A53)
+    pass  saved by R7 (its LAB choices were comparisons and are left behind): RM-16 ROOM off, its nine at their defaults, as its panel shows (0 wrong)
+    pass  saved by R7 (its LAB choices were comparisons and are left behind): KR-07 KORUPT off, its five at their defaults, every choice the first, the original off, as its panel shows (0 wrong)
+    pass  saved by R7 (its LAB choices were comparisons and are left behind): LI-06 LOOP's five at their defaults, as its panel shows, and LOOP EMPTY (0 wrong)
+    pass  saved by R7 (its LAB choices were comparisons and are left behind): RT-11 the mixer's twelve at their defaults and IN VOICE on, as the panels show (0 wrong)
+    pass  saved by R7 (its LAB choices were comparisons and are left behind): it plays the engine's own samples, STRIKE's response Organic, the centre and DISSOLVE's loop as played (0 differ in 4 s; Held would in 166096)
+    pass  saved by R8: model 0, DISSOLVE 2, FEEDBACK 1, DRIFT 1
+    pass  saved by R8: the selectors show it (DISSOLVE's place: withdrawn with its selector, A53)
+    pass  saved by R8: RM-16 ROOM off, its nine at their defaults, as its panel shows (0 wrong)
+    pass  saved by R8: KR-07 KORUPT off, its five at their defaults, every choice the first, the original off, as its panel shows (0 wrong)
+    pass  saved by R8: LI-06 LOOP's five at their defaults, as its panel shows, and LOOP EMPTY (0 wrong)
+    pass  saved by R8: RT-11 the mixer's twelve at their defaults and IN VOICE on, as the panels show (0 wrong)
+    pass  saved by R8: it plays the engine's own samples, STRIKE's response Organic, the centre and DISSOLVE's loop as played (0 differ in 4 s; Held would in 169432)
+    pass  saved by R8, DISSOLVE off: model 1, DISSOLVE 0, FEEDBACK 0, DRIFT 0
+    pass  saved by R8, DISSOLVE off: the selectors show it (DISSOLVE's place: withdrawn with its selector, A53)
+    pass  saved by R8, DISSOLVE off: RM-16 ROOM off, its nine at their defaults, as its panel shows (0 wrong)
+    pass  saved by R8, DISSOLVE off: KR-07 KORUPT off, its five at their defaults, every choice the first, the original off, as its panel shows (0 wrong)
+    pass  saved by R8, DISSOLVE off: LI-06 LOOP's five at their defaults, as its panel shows, and LOOP EMPTY (0 wrong)
+    pass  saved by R8, DISSOLVE off: RT-11 the mixer's twelve at their defaults and IN VOICE on, as the panels show (0 wrong)
+    pass  saved by R8, DISSOLVE off: it plays the engine's own samples, STRIKE's response Organic, the centre and DISSOLVE's loop as played (0 differ in 4 s; Held would in 191941)
+    pass  nonsense: model 0, DISSOLVE 0, FEEDBACK 0, DRIFT 0
+    pass  nonsense: the selectors show it (DISSOLVE's place: withdrawn with its selector, A53)
+    pass  nonsense: RM-16 ROOM off, its nine at their defaults, as its panel shows (0 wrong)
+    pass  nonsense: KR-07 KORUPT off, its five at their defaults, every choice the first, the original off, as its panel shows (0 wrong)
+    pass  nonsense: LI-06 LOOP's five at their defaults, as its panel shows, and LOOP EMPTY (0 wrong)
+    pass  nonsense: RT-11 the mixer's twelve at their defaults and IN VOICE on, as the panels show (0 wrong)
+    pass  nonsense: it plays the engine's own samples, STRIKE's response Organic, the centre and DISSOLVE's loop as played (0 differ in 4 s; Held would in 191919)
+    pass  operating a selector marks the settings for saving
+    pass  RM-17 the audio settings call the microphone's input MIC: "MIC input", "Used only while MIC is on. It is analysed, never played or recorded."
+    pass  RM-16 ROOM's switch and knobs act on the instrument and mark the settings for saving
+    pass  KV-1 (docs/p1/KORUPT.md, section 10) KORUPT's version switch reads VINTAGE ("VINTAGE")
+    pass  LI-06 a LOOP knob acts on the instrument and marks the settings for saving
+    pass  LP-13 the panel's CAPTURE, twice: 25600 frames captured, PLAYING, as its status shows ("PLAYING  splice 1 of 1")
+    pass  RT-11 the mixer's LEVEL and MUTE act on the instrument and mark the settings for saving
+    pass  KR-07 KORUPT's switch, knobs and choices act on the instrument and mark the settings for saving; VINTAGE acts
+    pass  KR-07, KR-09 the settings name KORUPT, its knobs and their controllers by ID, and its choices; KR-08 nothing names the original (VINTAGE)
+    pass  LI-06, LI-08 the settings name LOOP's knobs, their controllers and its actions' controllers and notes by ID
+    pass  RT-11 the settings name the mixer's twelve and their controllers by ID, and LOOP's IN VOICE
+    pass  LP-13 the settings file (7882 bytes) holds none of the captured frames, and nothing of LOOP's state
+    pass  the two selectors act on the instrument (DISSOLVE's place withdrawn, A53)
+    pass  and are there again when it opens
+    pass  RM-16 and ROOM on, TIME at 0.9 and CC 44 on SIZE are there again, as its panel shows
+    pass  KR-07, KR-09 and KORUPT on, RATE at 0.9, OSC x4, VIBRATO and CC 45 on SQUARE are there again, as its panel shows; KR-08 VINTAGE (the original) is off
+    pass  LI-06, LI-08 and LOOP's SPEED, CC 46 on SCAN, CC 47 on CAPTURE and note 73 on PLAY are there again; the loop is not (EMPTY)
+    pass  RT-11 and the mixer's LEVEL 2 at 0.4, MUTE 3 on and CC 48 on PAN 4 are there again, as the panels show
+    pass  KR-07, LI-06, LI-08, RT-11 nonsense settings (korupt 2, level -3, rate nan, choices 8, 01, x, -1, CC 120 on RATE and on CAPTURE, "07", a note on a LOOP knob, a name that is no ID): KORUPT off, inside 0..1, every choice the first, nothing mapped (0 wrong)
+    pass  RT-41 the standalone: an explicit patch made in the field (NEW, then LOCAL into IN 3) saved and opened again exactly, from explicitPatch (7 cables)
+    pass  RT-30 the standalone's MIC: saved while on, it is off when the settings open (never saved), RECEIVE off; CLEAR, NEW and "WILDBAND", with MIC off and with it on, leave it as it was (0 moved)
+  SRT, RECEIVE in the standalone (docs/p1/STANDALONE-RECEIVE.md)
+    pass  the listener is open on 127.0.0.1:60509
+    pass  SRT-01 start-up, nothing saved but the stations: RECEIVE off, 0 connections in 1.5 s with audio running
+    pass  SRT-01 positive control: RECEIVE on, a connection within 1 s (/1)
+    pass  SRT-01 start-up, saved before Rings: RECEIVE off, 0 connections in 1.5 s with audio running
+    pass  SRT-01 positive control: RECEIVE on, a connection within 1 s (/1)
+    pass  SRT-01 start-up, saved by R7: RECEIVE off, 0 connections in 1.5 s with audio running
+    pass  SRT-01 positive control: RECEIVE on, a connection within 1 s (/1)
+    pass  SRT-01 start-up, a "receive" key saved as 1: RECEIVE off, 0 connections in 1.5 s with audio running
+    pass  SRT-01 positive control: RECEIVE on, a connection within 1 s (/1)
+    pass  SRT-03 the selection follows each gesture: NEXT -> 2, PREVIOUS -> 1, the dial, station 4 -> 4, NEXT by MIDI -> 5, preset 3 by MIDI -> 3, TUNE moved to station 6 and rested -> 6, a new address for station 6 -> 6
+    pass  SRT-03 with RECEIVE off: 0 connections over those seven gestures ()
+    pass  SRT-04 RECEIVE on: a connection within 1 s, to /9 (the selected station's address is /9)
+    pass  SRT-05 RECEIVE off: the receiver idle within 0.1 s; 0 connections over the next 1.5 s
+    pass  SRT-04 while on, a station picked on the dial is tuned to: /2
+    pass  SRT-02 a saved mapping (CC 30) is restored, RECEIVE off, 0 connections
+    pass  SRT-02 read strictly: CC 120 and "07" map nothing (MT-7 to MT-9)
+    pass  SRT-06 the PANIC button while receiving: RECEIVE off, the receiver idle within 0.1 s; then NEXT, a dial pick and TUNE moved: 0 connections
+    pass  SRT-06 the PANIC button: then RECEIVE on connects, to the station selected since (/3)
+    pass  SRT-06 CC 120 while receiving: RECEIVE off, the receiver idle within 0.1 s; then NEXT, a dial pick and TUNE moved: 0 connections
+    pass  SRT-06 CC 120: then RECEIVE on connects, to the station selected since (/3)
+    pass  SRT-07 LEARN then CC 30: mapped; the teaching message toggles nothing (0 connections)
+    pass  SRT-07 CC 30 rising through 64: RECEIVE on, and a connection
+    pass  SRT-07 pressed again: RECEIVE off, idle; then notes, CC 7 and CC 31 (mapped to NEXT, which moved the selection to 2): 0 connections
+    pass  SRT-08 LOCAL into IN, ROOM on, RECEIVE off: the output at -20.8 dB RMS; 0 connections
+  118 checks, 0 failed
+  == RT-41: p2-routing-3's standalone and this build's settings (profile a54-older)
+    pass  RT-41 the test profile written, with explicitPatch: open it in p2-routing-3's standalone with --profile=a54-older, then --a54-read
+  1 checks, 0 failed
+     p2-routing-3's standalone opens now. Let it play a few seconds, then quit it from its menu (WILDBAND > Quit).
+    pass  RT-41 p2-routing-3's standalone re-saved the test profile (the file changed since --a54-write)
+    pass  RT-41 reopened here after p2-routing-3's standalone re-saved it: explicitPatch kept, and the explicit patch restored exactly (the older form it wrote: "")
+  2 checks, 0 failed
+  window checks: exit 0
+  runner exit 0; stopped 06:30:47Z
+

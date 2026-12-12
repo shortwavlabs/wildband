@@ -1,0 +1,282 @@
+A54: RT-41's historical states and Q11's investigation, in the built VST3s (ROUTING.md §16.7, registered in c67d777)
+===================================================================================================================
+
+This build: src as at 9538d7d (the later commits change tools/PluginCheck.cpp only). WILDBAND_Plugin_VST3 and
+wildband_plugin_check built at 9538d7d; the plug-in check rebuilt at each of 039ab66, bdcf844, 62d8ae0, 63619a5 (§5) and 2ea2d4c (§5.1). Every
+render: 48 kHz, blocks of 512, the test input in the radio's place (WILDBAND_TEST_INPUT, set before any bundle loads).
+Sealed builds: auditions/<name>/build/WILDBAND_Plugin_artefacts/Release/VST3/WILDBAND.vst3, loaded read only.
+Recorded, not judged: §16.7 adds no pass criterion; the a54= mode's results are notes.
+
+1. p1-loop's own state (RT-10's hosted check, oldStatePlays)
+------------------------------------------------------------
+  wildband_plugin_check vst3=<this build> older=<p1-loop>, at 9538d7d, tree clean; exit 0, 7 checks, 0 failed.
+  A state p1-loop wrote (TONE 0.8, MODEL 1, KORUPT on, LOOP's SPEED 0.7), opened here, plays as p1-loop plays it:
+  0 of 288768 samples differ, peak 0.3171. Control (MIXER LEVEL 1 at 0.74): 288720 differ. Exact: no D7 needed.
+    pass  RT-10 VST3 control: the newer build writes it all back (DP-8's cables, DELAY's normal disconnected; LEVEL 2 0.6, PAN 3 0.3, MUTE 1 on; LOOP and KORUPT IN VOICE off; TONE 0.8, MODEL 1, KORUPT on, a LOOP knob 0.7)
+    pass  RT-10 VST3 the older build drops DP-8's cables and the disconnected normal, and keeps the default patch's (radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|1.0000)
+    pass  RT-10 VST3 and keeps TONE 0.8, MODEL 1, KORUPT on and the LOOP knob
+    pass  RT-10 VST3 it drops the mixer and LOOP's and KORUPT's IN VOICE: none of them in the state it writes
+    pass  RT-10 VST3 it plays 3 s at 48 kHz, the test input in the radio's place: every sample finite, it sounds, peak 0.3171
+    pass  RT-10 VST3 rolled forward: the newer build finds the mixer's defaults, LOOP and KORUPT in the voice, the default patch (every normal connected), and KORUPT on
+    pass  RT-10 VST3 a state p1-loop wrote (TONE 0.8, MODEL 1, KORUPT on, LOOP's SPEED 0.7), opened by the newer build, plays as p1-loop plays it: 3 s at 48 kHz, the test input in the radio's place, 0 of 288768 samples differ (largest 0.000000), peak 0.3171; control, MIXER LEVEL 1 at 0.74: 288720 differ
+  7 checks, 0 failed
+
+2. The A42-era state and the A45 state (a54= with older=p2-routing-3; the run of section 3)
+------------------------------------------------------------------------------------------
+  A42-era state (normalsCompat's): p2-routing-3 re-saves it with both `off|` entries, KORUPT on and its IN VOICE off,
+  and no explicitPatch, so this build reads it by migration (not by RT-42's precedence). Both builds render the
+  bytes p2-routing-3 wrote:
+  - control, "WILDBAND" (p2-routing-3's own default state): 0 of 288768 samples differ, peak 0.195347 in both;
+  - the A42-era state: 0 of 288768 samples differ, peak 0.124855 in both. Exact: no D7 needed.
+  A45 state (LOCAL into IN 2, REVERB OUT into MASTER IN, no explicitPatch): rendered here, peak 0.267538, every
+  sample finite; this build reads it as the explicit patch printed in section 4. Not compared: no sealed build has
+  MASTER IN and A51 has no sample of it.
+  The renders stay local (docs/p2/evidence/renders/a54-a42/, ignored).
+
+3. Q11 (§16.5, as §16.7 runs it): started 05:28:16Z, two-hour cap
+-----------------------------------------------------------------
+  First run at 039ab66 (05:28:16Z to 05:28:21Z), without the tail diagnostic. It showed the tails of (d) below, and
+  the diagnostic was added (bdcf844, not registered, a record) and its last peak printed in full (62d8ae0). The run
+  recorded in section 4 is at 62d8ae0, tree clean, 05:31:14Z to 05:31:50Z: every item of §16.7 done, nothing left
+  undone within the cap. VST3 only, as registered; the AUs were not run.
+
+  The capability table. Each build was handed this build's own state for Clear (every attribute this build writes:
+  60), with a MIDI mapping to a target no build has added after this build's restore, and wrote back:
+
+  | Build        | Written back | `patch` written back      | `off|` | explicitPatch | unknown target | CC 60 to loop.capture |
+  |--------------|--------------|---------------------------|--------|---------------|----------------|-----------------------|
+  | p1r-ui       | 18           | kept, empty               | dropped| dropped       | dropped        | dropped (no midiTargets) |
+  | p1-room      | 28           | kept, empty               | dropped| dropped       | dropped        | dropped (no midiTargets) |
+  | p1-room-2    | 28           | kept, empty               | dropped| dropped       | dropped        | dropped (no midiTargets) |
+  | p1-korupt    | 39           | kept, empty               | dropped| dropped       | dropped        | dropped (no midiTargets) |
+  | p1-korupt-2  | 39           | kept, empty               | dropped| dropped       | dropped        | dropped (no midiTargets) |
+  | p1-loop      | 45           | kept, empty               | dropped| dropped       | dropped        | kept                  |
+  | p2-routing   | 58           | kept, empty               | dropped| dropped       | dropped        | kept                  |
+  | p2-routing-2 | 58           | kept, empty               | dropped| dropped       | dropped        | kept                  |
+  | p2-routing-3 | 59           | kept, the eight `off|`    | kept   | dropped       | dropped        | kept                  |
+
+  Every attribute each build writes back is one this build writes and reads (each build's dropped list is the
+  rest of the 60; section 4).
+
+  The renders (3 s; (d) 4 s). Each condition beside a control: the build's own default state with and without the
+  stimulus.
+  - Plain, (a) LOOP's CAPTURE on CC 60 at 0.25 s and 1.25 s (the builds with LOOP), (b) KORUPT on (the builds with
+    KORUPT), (c) a note every 0.5 s (all): in every build where they apply, the silent form plays exact zeros, and
+    so does this build reopening that build's re-save. Every control shows its stimulus live (168912 samples differ
+    for (a), 288720 for (b) and (c)); the plain control plays at peak 0.195347 in every build.
+  - (d) tails, registered: "WILDBAND" for 2 s, the silent form set at 2 s, counted from the set:
+    - p2-routing-3: a 10.3 ms fade (992 samples not zero, the last at 2.0103 s), then exact zeros; the same here
+      from its re-save.
+    - the eight builds before A42: not silent. Every sample of the 2 s after the set is not zero; peak 0.129749
+      there, 0.126414 here from their re-saves.
+  - (d) diagnostic (added after the first run, not registered): the message thread run between blocks as a host
+    runs it, and 8 s after the set. The eight builds before A42 give the same figures, there and here: the output
+    decays, its last second's peak 2.91e-07 there and 2.94e-07 here (about -131 dBFS), and it is not exactly zero
+    at the render's end (10.005 s). p2-routing-3: as in (d). So the tails are the builds' own, not the harness's.
+    The eight give identical figures because their voice renders identically (the controls' peaks are all 0.195347).
+
+  What this build reads back from each re-save (the reconstructed chain, owner's second category):
+  - from the six P1 builds: 14 cables, the voice's chain from LOOP OUT through KORUPT, the DISSOLVEs, RINGS, VOICE
+    WET, ROOM and the resonator to MASTER IN; no cable from a source;
+  - from p2-routing and p2-routing-2: 13, the same without LOOP OUT into KORUPT;
+  - from p2-routing-3: 5 (RINGS into DISSOLVE B, DISSOLVE B and REFERENCE into VOICE WET, VOICE WET into the
+    resonator's wet, MIX OUT into MASTER IN); nothing reaches the mixer.
+  These are cables nobody made. They render silence from a fresh start because no source reaches them; what is
+  already sounding in the chain when one of the first eight is set plays out as its tail.
+
+  The owner's three outcomes, as measured:
+  - an empty patch: this build's own Clear state, reopened here with explicitPatch (RT-29, RT-41's new-to-new);
+  - a reconstructed patch with unintended cables: every older build's re-save read back here (above);
+  - a patch that rendered silence under the conditions measured: the silent form in the eight builds before A42.
+    It is silent from a fresh start under plain, (a), (b) and (c), each stimulus shown live; it is not silent after
+    sound, whose tails decay over seconds (from "WILDBAND", above, and in the five with KORUPT from KORUPT on after
+    LOOP's CAPTURE, §5 and §5.1). In
+    p2-routing-3 it is silent under all five conditions.
+
+  The deciding question. For (d) in the eight builds before A42: could any datum those builds read silence it,
+  without touching a sealed build, using a setting the current format also reads, or misreading a legitimate
+  historical state?
+  - Every attribute they keep is one the current format reads (the table): LEVEL, the mixer, FEEDBACK, ROOM's and
+    the knobs. Using one would change what the current format restores (obligation A). Excluded.
+  - What is left is the older form itself, `patch`, read here only below explicitPatch's precedence (RT-42).
+    - The six P1 builds (their port lists read with `git show <sealed commit>:src/Patch.h`): one audio input, the
+      resonator's IN; sources RADIO and LOCAL (audio) and RADIO's and ROOM's CV outputs; the resonator's six CV
+      inputs, and from p1-korupt on SPACE's nine. No cable reaches the voice's chain after the resonator as audio,
+      so none can cut its tails. A CV cable modulates a setting from a live source (RADIO's or ROOM's levels); it
+      cuts nothing, and this build would read it back as a cable modulating SPACE. No datum.
+    - p2-routing and p2-routing-2: a cable into a normalled input breaks that normal, and ROOM's AUDIO OUT (MIC's
+      audio, room.audio_out, in both builds' port lists) is silent in the plug-ins and, in the standalone, while MIC
+      is off. Cables from it into the normalled inputs would cut the chain in these two builds. Considered and not
+      pursued:
+      - it is silent only while MIC stays off. In the standalone, MIC turned on would send the microphone through
+        those cables toward the master, a feedback risk;
+      - this build, reading such a re-save, would reconstruct them as explicit cables carrying the microphone, more
+        unintended cables;
+      - it covers two superseded development builds of nine, and changes the older form written for every explicit
+        patch.
+  - Answer: no reliable datum. The limitation stands and is documented (EXPLICIT-PATCHING.md §9.3): exact silence is
+    claimed for the builds and conditions measured, and not for tails after sound in the eight builds before A42.
+
+4. The plug-in check's output, whole (62d8ae0)
+----------------------------------------------
+  revision 62d8ae0, tree clean: 0 entries; started 05:31:14Z
+  === p1r-ui
+    note  Q11 table: writes back 18 attributes: couple dissolvePlace drift driftMode feedback feedbackMode level mix model patch pitch receiveCc receiveNote shape static tone tune version
+    note  Q11 table: drops 42 of the 60 given: explicitPatch korupt korupt.level korupt.mode korupt.oscProgram korupt.oscRoot korupt.oscillator korupt.rate korupt.square korupt.subProgram korupt.subSource korupt.subharmonic korupt.voice loop.density loop.level loop.scan loop.size loop.speed loop.voice midiTargets mixer.level_1 mixer.level_2 mixer.level_3 mixer.level_4 mixer.mute_1 mixer.mute_2 mixer.mute_3 mixer.mute_4 mixer.pan_1 mixer.pan_2 mixer.pan_3 mixer.pan_4 space space.age space.cutoff space.decay space.delay space.repeats space.resonance space.reverb space.size space.time
+    note  Q11 table: patch kept (""); `off|` entries dropped; explicitPatch dropped; the unknown MIDI target dropped; loop.capture on CC 60 dropped (midiTargets | midiMap: " | ")
+    note  Q11 plain: control, its own default state plays peak 0.195347, 288720 samples not zero, the last at 3.0080 s; the silent form there (re-saved patch="", korupt=-): peak 0.000000, 0 samples not zero; reopened here from that re-save: peak 0.000000, 0 samples not zero
+    note  Q11 (a) LOOP's CAPTURE on CC 60 at 0.25 s and 1.25 s: not run, the build has no LOOP
+    note  Q11 (b) KORUPT on: not run, the build has no KORUPT
+    note  Q11 (c) a note every 0.5 s: control, its own default state the stimulus is live (288720 samples differ); the silent form there (re-saved patch="", korupt=-): peak 0.000000, 0 samples not zero; reopened here from that re-save: peak 0.000000, 0 samples not zero
+    note  Q11 (d) tails, "WILDBAND" for 2 s then the silent form set at 2 s, counted from the set: there peak 0.129749, 192000 samples not zero, the last at 4.0000 s; here, the older build's re-save set: peak 0.126414, 192000 samples not zero, the last at 4.0000 s
+    note  Q11 (d) diagnostic, the message thread run, 8 s after the set: there peak 0.129749, 768512 samples not zero, the last at 10.0053 s, the last second's peak 2.91e-07; here peak 0.126414, 768512 samples not zero, the last at 10.0053 s, the last second's peak 2.94e-07; here it then plays explicitPatch="loop.audio_out|korupt.audio_in|1;korupt.mixed_out|dissolve.audio_in|1;dissolve.audio_out|rings.audio_in|1;korupt.mixed_out|reference.audio_in|1;rings.audio_out|dissolve_b.audio_in|1;dissolve_b.audio_out|voice_wet.engine_in|1;reference.audio_out|voice_wet.reference_in|1;korupt.mixed_out|resonator.audio_in|1;voice_wet.audio_out|space.filter_in|1;space.filter_out|space.delay_in|1;space.delay_out|space.reverb_in|1;space.reverb_out|resonator.wet_in|1;resonator.audio_out|mixer.in_1|1;mixer.mix_out|master.audio_in|1;dissolveA=0;dissolveB=0;reference=1;wetA=1;wetB=1;voiceLevel=1;filter=0;delay=0;reverb=0;beside=79e6b98ab8f3907a"
+  0 checks, 0 failed
+  exit 0
+  === p1-room
+    note  Q11 table: writes back 28 attributes: couple dissolvePlace drift driftMode feedback feedbackMode level mix model patch pitch receiveCc receiveNote shape space space.age space.cutoff space.decay space.delay space.repeats space.resonance space.reverb space.size space.time static tone tune version
+    note  Q11 table: drops 32 of the 60 given: explicitPatch korupt korupt.level korupt.mode korupt.oscProgram korupt.oscRoot korupt.oscillator korupt.rate korupt.square korupt.subProgram korupt.subSource korupt.subharmonic korupt.voice loop.density loop.level loop.scan loop.size loop.speed loop.voice midiTargets mixer.level_1 mixer.level_2 mixer.level_3 mixer.level_4 mixer.mute_1 mixer.mute_2 mixer.mute_3 mixer.mute_4 mixer.pan_1 mixer.pan_2 mixer.pan_3 mixer.pan_4
+    note  Q11 table: patch kept (""); `off|` entries dropped; explicitPatch dropped; the unknown MIDI target dropped; loop.capture on CC 60 dropped (midiTargets | midiMap: " | ")
+    note  Q11 plain: control, its own default state plays peak 0.195347, 288720 samples not zero, the last at 3.0080 s; the silent form there (re-saved patch="", korupt=-): peak 0.000000, 0 samples not zero; reopened here from that re-save: peak 0.000000, 0 samples not zero
+    note  Q11 (a) LOOP's CAPTURE on CC 60 at 0.25 s and 1.25 s: not run, the build has no LOOP
+    note  Q11 (b) KORUPT on: not run, the build has no KORUPT
+    note  Q11 (c) a note every 0.5 s: control, its own default state the stimulus is live (288720 samples differ); the silent form there (re-saved patch="", korupt=-): peak 0.000000, 0 samples not zero; reopened here from that re-save: peak 0.000000, 0 samples not zero
+    note  Q11 (d) tails, "WILDBAND" for 2 s then the silent form set at 2 s, counted from the set: there peak 0.129749, 192000 samples not zero, the last at 4.0000 s; here, the older build's re-save set: peak 0.126414, 192000 samples not zero, the last at 4.0000 s
+    note  Q11 (d) diagnostic, the message thread run, 8 s after the set: there peak 0.129749, 768512 samples not zero, the last at 10.0053 s, the last second's peak 2.91e-07; here peak 0.126414, 768512 samples not zero, the last at 10.0053 s, the last second's peak 2.94e-07; here it then plays explicitPatch="loop.audio_out|korupt.audio_in|1;korupt.mixed_out|dissolve.audio_in|1;dissolve.audio_out|rings.audio_in|1;korupt.mixed_out|reference.audio_in|1;rings.audio_out|dissolve_b.audio_in|1;dissolve_b.audio_out|voice_wet.engine_in|1;reference.audio_out|voice_wet.reference_in|1;korupt.mixed_out|resonator.audio_in|1;voice_wet.audio_out|space.filter_in|1;space.filter_out|space.delay_in|1;space.delay_out|space.reverb_in|1;space.reverb_out|resonator.wet_in|1;resonator.audio_out|mixer.in_1|1;mixer.mix_out|master.audio_in|1;dissolveA=0;dissolveB=0;reference=1;wetA=1;wetB=1;voiceLevel=1;filter=0;delay=0;reverb=0;beside=79e6b98ab8f3907a"
+  0 checks, 0 failed
+  exit 0
+  === p1-room-2
+    note  Q11 table: writes back 28 attributes: couple dissolvePlace drift driftMode feedback feedbackMode level mix model patch pitch receiveCc receiveNote shape space space.age space.cutoff space.decay space.delay space.repeats space.resonance space.reverb space.size space.time static tone tune version
+    note  Q11 table: drops 32 of the 60 given: explicitPatch korupt korupt.level korupt.mode korupt.oscProgram korupt.oscRoot korupt.oscillator korupt.rate korupt.square korupt.subProgram korupt.subSource korupt.subharmonic korupt.voice loop.density loop.level loop.scan loop.size loop.speed loop.voice midiTargets mixer.level_1 mixer.level_2 mixer.level_3 mixer.level_4 mixer.mute_1 mixer.mute_2 mixer.mute_3 mixer.mute_4 mixer.pan_1 mixer.pan_2 mixer.pan_3 mixer.pan_4
+    note  Q11 table: patch kept (""); `off|` entries dropped; explicitPatch dropped; the unknown MIDI target dropped; loop.capture on CC 60 dropped (midiTargets | midiMap: " | ")
+    note  Q11 plain: control, its own default state plays peak 0.195347, 288720 samples not zero, the last at 3.0080 s; the silent form there (re-saved patch="", korupt=-): peak 0.000000, 0 samples not zero; reopened here from that re-save: peak 0.000000, 0 samples not zero
+    note  Q11 (a) LOOP's CAPTURE on CC 60 at 0.25 s and 1.25 s: not run, the build has no LOOP
+    note  Q11 (b) KORUPT on: not run, the build has no KORUPT
+    note  Q11 (c) a note every 0.5 s: control, its own default state the stimulus is live (288720 samples differ); the silent form there (re-saved patch="", korupt=-): peak 0.000000, 0 samples not zero; reopened here from that re-save: peak 0.000000, 0 samples not zero
+    note  Q11 (d) tails, "WILDBAND" for 2 s then the silent form set at 2 s, counted from the set: there peak 0.129749, 192000 samples not zero, the last at 4.0000 s; here, the older build's re-save set: peak 0.126414, 192000 samples not zero, the last at 4.0000 s
+    note  Q11 (d) diagnostic, the message thread run, 8 s after the set: there peak 0.129749, 768512 samples not zero, the last at 10.0053 s, the last second's peak 2.91e-07; here peak 0.126414, 768512 samples not zero, the last at 10.0053 s, the last second's peak 2.94e-07; here it then plays explicitPatch="loop.audio_out|korupt.audio_in|1;korupt.mixed_out|dissolve.audio_in|1;dissolve.audio_out|rings.audio_in|1;korupt.mixed_out|reference.audio_in|1;rings.audio_out|dissolve_b.audio_in|1;dissolve_b.audio_out|voice_wet.engine_in|1;reference.audio_out|voice_wet.reference_in|1;korupt.mixed_out|resonator.audio_in|1;voice_wet.audio_out|space.filter_in|1;space.filter_out|space.delay_in|1;space.delay_out|space.reverb_in|1;space.reverb_out|resonator.wet_in|1;resonator.audio_out|mixer.in_1|1;mixer.mix_out|master.audio_in|1;dissolveA=0;dissolveB=0;reference=1;wetA=1;wetB=1;voiceLevel=1;filter=0;delay=0;reverb=0;beside=79e6b98ab8f3907a"
+  0 checks, 0 failed
+  exit 0
+  === p1-korupt
+    note  Q11 table: writes back 39 attributes: couple dissolvePlace drift driftMode feedback feedbackMode korupt korupt.level korupt.mode korupt.oscProgram korupt.oscRoot korupt.oscillator korupt.rate korupt.square korupt.subProgram korupt.subSource korupt.subharmonic level mix model patch pitch receiveCc receiveNote shape space space.age space.cutoff space.decay space.delay space.repeats space.resonance space.reverb space.size space.time static tone tune version
+    note  Q11 table: drops 21 of the 60 given: explicitPatch korupt.voice loop.density loop.level loop.scan loop.size loop.speed loop.voice midiTargets mixer.level_1 mixer.level_2 mixer.level_3 mixer.level_4 mixer.mute_1 mixer.mute_2 mixer.mute_3 mixer.mute_4 mixer.pan_1 mixer.pan_2 mixer.pan_3 mixer.pan_4
+    note  Q11 table: patch kept (""); `off|` entries dropped; explicitPatch dropped; the unknown MIDI target dropped; loop.capture on CC 60 dropped (midiTargets | midiMap: " | ")
+    note  Q11 plain: control, its own default state plays peak 0.195347, 288720 samples not zero, the last at 3.0080 s; the silent form there (re-saved patch="", korupt=0): peak 0.000000, 0 samples not zero; reopened here from that re-save: peak 0.000000, 0 samples not zero
+    note  Q11 (a) LOOP's CAPTURE on CC 60 at 0.25 s and 1.25 s: not run, the build has no LOOP
+    note  Q11 (b) KORUPT on: control, its own default state the stimulus is live (288720 samples differ); the silent form there (re-saved patch="", korupt=1): peak 0.000000, 0 samples not zero; reopened here from that re-save: peak 0.000000, 0 samples not zero
+    note  Q11 (c) a note every 0.5 s: control, its own default state the stimulus is live (288720 samples differ); the silent form there (re-saved patch="", korupt=0): peak 0.000000, 0 samples not zero; reopened here from that re-save: peak 0.000000, 0 samples not zero
+    note  Q11 (d) tails, "WILDBAND" for 2 s then the silent form set at 2 s, counted from the set: there peak 0.129749, 192000 samples not zero, the last at 4.0000 s; here, the older build's re-save set: peak 0.126414, 192000 samples not zero, the last at 4.0000 s
+    note  Q11 (d) diagnostic, the message thread run, 8 s after the set: there peak 0.129749, 768512 samples not zero, the last at 10.0053 s, the last second's peak 2.91e-07; here peak 0.126414, 768512 samples not zero, the last at 10.0053 s, the last second's peak 2.94e-07; here it then plays explicitPatch="loop.audio_out|korupt.audio_in|1;korupt.mixed_out|dissolve.audio_in|1;dissolve.audio_out|rings.audio_in|1;korupt.mixed_out|reference.audio_in|1;rings.audio_out|dissolve_b.audio_in|1;dissolve_b.audio_out|voice_wet.engine_in|1;reference.audio_out|voice_wet.reference_in|1;korupt.mixed_out|resonator.audio_in|1;voice_wet.audio_out|space.filter_in|1;space.filter_out|space.delay_in|1;space.delay_out|space.reverb_in|1;space.reverb_out|resonator.wet_in|1;resonator.audio_out|mixer.in_1|1;mixer.mix_out|master.audio_in|1;dissolveA=0;dissolveB=0;reference=1;wetA=1;wetB=1;voiceLevel=1;filter=0;delay=0;reverb=0;beside=79e6b98ab8f3907a"
+  0 checks, 0 failed
+  exit 0
+  === p1-korupt-2
+    note  Q11 table: writes back 39 attributes: couple dissolvePlace drift driftMode feedback feedbackMode korupt korupt.level korupt.mode korupt.oscProgram korupt.oscRoot korupt.oscillator korupt.rate korupt.square korupt.subProgram korupt.subSource korupt.subharmonic level mix model patch pitch receiveCc receiveNote shape space space.age space.cutoff space.decay space.delay space.repeats space.resonance space.reverb space.size space.time static tone tune version
+    note  Q11 table: drops 21 of the 60 given: explicitPatch korupt.voice loop.density loop.level loop.scan loop.size loop.speed loop.voice midiTargets mixer.level_1 mixer.level_2 mixer.level_3 mixer.level_4 mixer.mute_1 mixer.mute_2 mixer.mute_3 mixer.mute_4 mixer.pan_1 mixer.pan_2 mixer.pan_3 mixer.pan_4
+    note  Q11 table: patch kept (""); `off|` entries dropped; explicitPatch dropped; the unknown MIDI target dropped; loop.capture on CC 60 dropped (midiTargets | midiMap: " | ")
+    note  Q11 plain: control, its own default state plays peak 0.195347, 288720 samples not zero, the last at 3.0080 s; the silent form there (re-saved patch="", korupt=0): peak 0.000000, 0 samples not zero; reopened here from that re-save: peak 0.000000, 0 samples not zero
+    note  Q11 (a) LOOP's CAPTURE on CC 60 at 0.25 s and 1.25 s: not run, the build has no LOOP
+    note  Q11 (b) KORUPT on: control, its own default state the stimulus is live (288720 samples differ); the silent form there (re-saved patch="", korupt=1): peak 0.000000, 0 samples not zero; reopened here from that re-save: peak 0.000000, 0 samples not zero
+    note  Q11 (c) a note every 0.5 s: control, its own default state the stimulus is live (288720 samples differ); the silent form there (re-saved patch="", korupt=0): peak 0.000000, 0 samples not zero; reopened here from that re-save: peak 0.000000, 0 samples not zero
+    note  Q11 (d) tails, "WILDBAND" for 2 s then the silent form set at 2 s, counted from the set: there peak 0.129749, 192000 samples not zero, the last at 4.0000 s; here, the older build's re-save set: peak 0.126414, 192000 samples not zero, the last at 4.0000 s
+    note  Q11 (d) diagnostic, the message thread run, 8 s after the set: there peak 0.129749, 768512 samples not zero, the last at 10.0053 s, the last second's peak 2.91e-07; here peak 0.126414, 768512 samples not zero, the last at 10.0053 s, the last second's peak 2.94e-07; here it then plays explicitPatch="loop.audio_out|korupt.audio_in|1;korupt.mixed_out|dissolve.audio_in|1;dissolve.audio_out|rings.audio_in|1;korupt.mixed_out|reference.audio_in|1;rings.audio_out|dissolve_b.audio_in|1;dissolve_b.audio_out|voice_wet.engine_in|1;reference.audio_out|voice_wet.reference_in|1;korupt.mixed_out|resonator.audio_in|1;voice_wet.audio_out|space.filter_in|1;space.filter_out|space.delay_in|1;space.delay_out|space.reverb_in|1;space.reverb_out|resonator.wet_in|1;resonator.audio_out|mixer.in_1|1;mixer.mix_out|master.audio_in|1;dissolveA=0;dissolveB=0;reference=1;wetA=1;wetB=1;voiceLevel=1;filter=0;delay=0;reverb=0;beside=79e6b98ab8f3907a"
+  0 checks, 0 failed
+  exit 0
+  === p1-loop
+    note  Q11 table: writes back 45 attributes: couple dissolvePlace drift driftMode feedback feedbackMode korupt korupt.level korupt.mode korupt.oscProgram korupt.oscRoot korupt.oscillator korupt.rate korupt.square korupt.subProgram korupt.subSource korupt.subharmonic level loop.density loop.level loop.scan loop.size loop.speed midiTargets mix model patch pitch receiveCc receiveNote shape space space.age space.cutoff space.decay space.delay space.repeats space.resonance space.reverb space.size space.time static tone tune version
+    note  Q11 table: drops 15 of the 60 given: explicitPatch korupt.voice loop.voice mixer.level_1 mixer.level_2 mixer.level_3 mixer.level_4 mixer.mute_1 mixer.mute_2 mixer.mute_3 mixer.mute_4 mixer.pan_1 mixer.pan_2 mixer.pan_3 mixer.pan_4
+    note  Q11 table: patch kept (""); `off|` entries dropped; explicitPatch dropped; the unknown MIDI target dropped; loop.capture on CC 60 kept (midiTargets | midiMap: "c60=loop.capture | ")
+    note  Q11 plain: control, its own default state plays peak 0.195347, 288720 samples not zero, the last at 3.0080 s; the silent form there (re-saved patch="", korupt=0): peak 0.000000, 0 samples not zero; reopened here from that re-save: peak 0.000000, 0 samples not zero
+    note  Q11 (a) LOOP's CAPTURE on CC 60 at 0.25 s and 1.25 s: control, its own default state the stimulus is live (168912 samples differ); the silent form there (re-saved patch="", korupt=0): peak 0.000000, 0 samples not zero; reopened here from that re-save: peak 0.000000, 0 samples not zero
+    note  Q11 (b) KORUPT on: control, its own default state the stimulus is live (288720 samples differ); the silent form there (re-saved patch="", korupt=1): peak 0.000000, 0 samples not zero; reopened here from that re-save: peak 0.000000, 0 samples not zero
+    note  Q11 (c) a note every 0.5 s: control, its own default state the stimulus is live (288720 samples differ); the silent form there (re-saved patch="", korupt=0): peak 0.000000, 0 samples not zero; reopened here from that re-save: peak 0.000000, 0 samples not zero
+    note  Q11 (d) tails, "WILDBAND" for 2 s then the silent form set at 2 s, counted from the set: there peak 0.129749, 192000 samples not zero, the last at 4.0000 s; here, the older build's re-save set: peak 0.126414, 192000 samples not zero, the last at 4.0000 s
+    note  Q11 (d) diagnostic, the message thread run, 8 s after the set: there peak 0.129749, 768512 samples not zero, the last at 10.0053 s, the last second's peak 2.91e-07; here peak 0.126414, 768512 samples not zero, the last at 10.0053 s, the last second's peak 2.94e-07; here it then plays explicitPatch="loop.audio_out|korupt.audio_in|1;korupt.mixed_out|dissolve.audio_in|1;dissolve.audio_out|rings.audio_in|1;korupt.mixed_out|reference.audio_in|1;rings.audio_out|dissolve_b.audio_in|1;dissolve_b.audio_out|voice_wet.engine_in|1;reference.audio_out|voice_wet.reference_in|1;korupt.mixed_out|resonator.audio_in|1;voice_wet.audio_out|space.filter_in|1;space.filter_out|space.delay_in|1;space.delay_out|space.reverb_in|1;space.reverb_out|resonator.wet_in|1;resonator.audio_out|mixer.in_1|1;mixer.mix_out|master.audio_in|1;dissolveA=0;dissolveB=0;reference=1;wetA=1;wetB=1;voiceLevel=1;filter=0;delay=0;reverb=0;beside=79e6b98ab8f3907a"
+  0 checks, 0 failed
+  exit 0
+  === p2-routing
+    note  Q11 table: writes back 58 attributes: couple dissolvePlace drift driftMode feedback feedbackMode korupt korupt.level korupt.mode korupt.oscProgram korupt.oscRoot korupt.oscillator korupt.rate korupt.square korupt.subProgram korupt.subSource korupt.subharmonic level loop.density loop.level loop.scan loop.size loop.speed loop.voice midiTargets mix mixer.level_1 mixer.level_2 mixer.level_3 mixer.level_4 mixer.mute_1 mixer.mute_2 mixer.mute_3 mixer.mute_4 mixer.pan_1 mixer.pan_2 mixer.pan_3 mixer.pan_4 model patch pitch receiveCc receiveNote shape space space.age space.cutoff space.decay space.delay space.repeats space.resonance space.reverb space.size space.time static tone tune version
+    note  Q11 table: drops 2 of the 60 given: explicitPatch korupt.voice
+    note  Q11 table: patch kept (""); `off|` entries dropped; explicitPatch dropped; the unknown MIDI target dropped; loop.capture on CC 60 kept (midiTargets | midiMap: "c60=loop.capture | ")
+    note  Q11 plain: control, its own default state plays peak 0.195347, 288720 samples not zero, the last at 3.0080 s; the silent form there (re-saved patch="", korupt=0): peak 0.000000, 0 samples not zero; reopened here from that re-save: peak 0.000000, 0 samples not zero
+    note  Q11 (a) LOOP's CAPTURE on CC 60 at 0.25 s and 1.25 s: control, its own default state the stimulus is live (168912 samples differ); the silent form there (re-saved patch="", korupt=0): peak 0.000000, 0 samples not zero; reopened here from that re-save: peak 0.000000, 0 samples not zero
+    note  Q11 (b) KORUPT on: control, its own default state the stimulus is live (288720 samples differ); the silent form there (re-saved patch="", korupt=1): peak 0.000000, 0 samples not zero; reopened here from that re-save: peak 0.000000, 0 samples not zero
+    note  Q11 (c) a note every 0.5 s: control, its own default state the stimulus is live (288720 samples differ); the silent form there (re-saved patch="", korupt=0): peak 0.000000, 0 samples not zero; reopened here from that re-save: peak 0.000000, 0 samples not zero
+    note  Q11 (d) tails, "WILDBAND" for 2 s then the silent form set at 2 s, counted from the set: there peak 0.129749, 192000 samples not zero, the last at 4.0000 s; here, the older build's re-save set: peak 0.126414, 192000 samples not zero, the last at 4.0000 s
+    note  Q11 (d) diagnostic, the message thread run, 8 s after the set: there peak 0.129749, 768512 samples not zero, the last at 10.0053 s, the last second's peak 2.91e-07; here peak 0.126414, 768512 samples not zero, the last at 10.0053 s, the last second's peak 2.94e-07; here it then plays explicitPatch="korupt.mixed_out|dissolve.audio_in|1;dissolve.audio_out|rings.audio_in|1;korupt.mixed_out|reference.audio_in|1;rings.audio_out|dissolve_b.audio_in|1;dissolve_b.audio_out|voice_wet.engine_in|1;reference.audio_out|voice_wet.reference_in|1;korupt.mixed_out|resonator.audio_in|1;voice_wet.audio_out|space.filter_in|1;space.filter_out|space.delay_in|1;space.delay_out|space.reverb_in|1;space.reverb_out|resonator.wet_in|1;resonator.audio_out|mixer.in_1|1;mixer.mix_out|master.audio_in|1;dissolveA=0;dissolveB=0;reference=1;wetA=1;wetB=1;voiceLevel=1;filter=0;delay=0;reverb=0;beside=79e6ba8ab8f3922d"
+  0 checks, 0 failed
+  exit 0
+  === p2-routing-2
+    note  Q11 table: writes back 58 attributes: couple dissolvePlace drift driftMode feedback feedbackMode korupt korupt.level korupt.mode korupt.oscProgram korupt.oscRoot korupt.oscillator korupt.rate korupt.square korupt.subProgram korupt.subSource korupt.subharmonic level loop.density loop.level loop.scan loop.size loop.speed loop.voice midiTargets mix mixer.level_1 mixer.level_2 mixer.level_3 mixer.level_4 mixer.mute_1 mixer.mute_2 mixer.mute_3 mixer.mute_4 mixer.pan_1 mixer.pan_2 mixer.pan_3 mixer.pan_4 model patch pitch receiveCc receiveNote shape space space.age space.cutoff space.decay space.delay space.repeats space.resonance space.reverb space.size space.time static tone tune version
+    note  Q11 table: drops 2 of the 60 given: explicitPatch korupt.voice
+    note  Q11 table: patch kept (""); `off|` entries dropped; explicitPatch dropped; the unknown MIDI target dropped; loop.capture on CC 60 kept (midiTargets | midiMap: "c60=loop.capture | ")
+    note  Q11 plain: control, its own default state plays peak 0.195347, 288720 samples not zero, the last at 3.0080 s; the silent form there (re-saved patch="", korupt=0): peak 0.000000, 0 samples not zero; reopened here from that re-save: peak 0.000000, 0 samples not zero
+    note  Q11 (a) LOOP's CAPTURE on CC 60 at 0.25 s and 1.25 s: control, its own default state the stimulus is live (168912 samples differ); the silent form there (re-saved patch="", korupt=0): peak 0.000000, 0 samples not zero; reopened here from that re-save: peak 0.000000, 0 samples not zero
+    note  Q11 (b) KORUPT on: control, its own default state the stimulus is live (288720 samples differ); the silent form there (re-saved patch="", korupt=1): peak 0.000000, 0 samples not zero; reopened here from that re-save: peak 0.000000, 0 samples not zero
+    note  Q11 (c) a note every 0.5 s: control, its own default state the stimulus is live (288720 samples differ); the silent form there (re-saved patch="", korupt=0): peak 0.000000, 0 samples not zero; reopened here from that re-save: peak 0.000000, 0 samples not zero
+    note  Q11 (d) tails, "WILDBAND" for 2 s then the silent form set at 2 s, counted from the set: there peak 0.129749, 192000 samples not zero, the last at 4.0000 s; here, the older build's re-save set: peak 0.126414, 192000 samples not zero, the last at 4.0000 s
+    note  Q11 (d) diagnostic, the message thread run, 8 s after the set: there peak 0.129749, 768512 samples not zero, the last at 10.0053 s, the last second's peak 2.91e-07; here peak 0.126414, 768512 samples not zero, the last at 10.0053 s, the last second's peak 2.94e-07; here it then plays explicitPatch="korupt.mixed_out|dissolve.audio_in|1;dissolve.audio_out|rings.audio_in|1;korupt.mixed_out|reference.audio_in|1;rings.audio_out|dissolve_b.audio_in|1;dissolve_b.audio_out|voice_wet.engine_in|1;reference.audio_out|voice_wet.reference_in|1;korupt.mixed_out|resonator.audio_in|1;voice_wet.audio_out|space.filter_in|1;space.filter_out|space.delay_in|1;space.delay_out|space.reverb_in|1;space.reverb_out|resonator.wet_in|1;resonator.audio_out|mixer.in_1|1;mixer.mix_out|master.audio_in|1;dissolveA=0;dissolveB=0;reference=1;wetA=1;wetB=1;voiceLevel=1;filter=0;delay=0;reverb=0;beside=79e6ba8ab8f3922d"
+  0 checks, 0 failed
+  exit 0
+  === p2-routing-3
+    note  A54 the A42-era state as p2-routing-3 re-saves it: patch="radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|1.0000;local.audio_out|mixer.in_2|1.0000;off|space.delay_in;off|mixer.in_1", korupt=1, korupt.voice=0; explicitPatch absent
+    note  A54 wildband, 3 s at 48 kHz: p2-routing-3 peak 0.195347, 288720 samples not zero, the last at 3.0080 s; here peak 0.195347, 288720 samples not zero, the last at 3.0080 s; 0 of 288768 samples differ
+    note  A54 a42-state, 3 s at 48 kHz: p2-routing-3 peak 0.124855, 288720 samples not zero, the last at 3.0080 s; here peak 0.124855, 288720 samples not zero, the last at 3.0080 s; 0 of 288768 samples differ
+    note  A54 the A45 state (patch="radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|1.0000;local.audio_out|mixer.in_2|1.0000;space.reverb_out|master.audio_in|1.0000"), here, 3 s at 48 kHz: peak 0.267538, 288720 samples not zero, the last at 3.0080 s; it reads as explicitPatch="radio.activity_out|resonator.excite_cv_in|1;radio.level_out|resonator.damp_cv_in|1;radio.level_out|resonator.drift_cv_in|1;room.level_out|resonator.feedback_cv_in|1;room.activity_out|resonator.pitch_cv_in|1;room.brightness_out|resonator.shape_cv_in|1;local.audio_out|mixer.in_2|1;space.reverb_out|master.audio_in|1;radio.audio_out|loop.audio_in|1;radio.audio_out|korupt.audio_in|1;loop.audio_out|korupt.audio_in|1;korupt.mixed_out|dissolve.audio_in|1;dissolve.audio_out|rings.audio_in|1;korupt.mixed_out|reference.audio_in|1;rings.audio_out|dissolve_b.audio_in|1;dissolve_b.audio_out|voice_wet.engine_in|1;reference.audio_out|voice_wet.reference_in|1;korupt.mixed_out|resonator.audio_in|1;voice_wet.audio_out|space.filter_in|1;space.filter_out|space.delay_in|1;space.delay_out|space.reverb_in|1;voice_wet.audio_out|resonator.wet_in|1;resonator.audio_out|mixer.in_1|1;dissolveA=1;dissolveB=1;reference=1;wetA=0.5;wetB=0.5;voiceLevel=1.58000004;filter=1;delay=1;reverb=1;beside=987883b0771d3fd0"
+    note  Q11 table: writes back 59 attributes: couple dissolvePlace drift driftMode feedback feedbackMode korupt korupt.level korupt.mode korupt.oscProgram korupt.oscRoot korupt.oscillator korupt.rate korupt.square korupt.subProgram korupt.subSource korupt.subharmonic korupt.voice level loop.density loop.level loop.scan loop.size loop.speed loop.voice midiTargets mix mixer.level_1 mixer.level_2 mixer.level_3 mixer.level_4 mixer.mute_1 mixer.mute_2 mixer.mute_3 mixer.mute_4 mixer.pan_1 mixer.pan_2 mixer.pan_3 mixer.pan_4 model patch pitch receiveCc receiveNote shape space space.age space.cutoff space.decay space.delay space.repeats space.resonance space.reverb space.size space.time static tone tune version
+    note  Q11 table: drops 1 of the 60 given: explicitPatch
+    note  Q11 table: patch kept ("off|loop.audio_in;off|korupt.audio_in;off|dissolve.audio_in;off|rings.audio_in;off|space.filter_in;off|space.delay_in;off|space.reverb_in;off|mixer.in_1"); `off|` entries kept; explicitPatch dropped; the unknown MIDI target dropped; loop.capture on CC 60 kept (midiTargets | midiMap: "c60=loop.capture | ")
+    note  Q11 plain: control, its own default state plays peak 0.195347, 288720 samples not zero, the last at 3.0080 s; the silent form there (re-saved patch="off|loop.audio_in;off|korupt.audio_in;off|dissolve.audio_in;off|rings.audio_in;off|space.filter_in;off|space.delay_in;off|space.reverb_in;off|mixer.in_1", korupt=0): peak 0.000000, 0 samples not zero; reopened here from that re-save: peak 0.000000, 0 samples not zero
+    note  Q11 (a) LOOP's CAPTURE on CC 60 at 0.25 s and 1.25 s: control, its own default state the stimulus is live (168912 samples differ); the silent form there (re-saved patch="off|loop.audio_in;off|korupt.audio_in;off|dissolve.audio_in;off|rings.audio_in;off|space.filter_in;off|space.delay_in;off|space.reverb_in;off|mixer.in_1", korupt=0): peak 0.000000, 0 samples not zero; reopened here from that re-save: peak 0.000000, 0 samples not zero
+    note  Q11 (b) KORUPT on: control, its own default state the stimulus is live (288720 samples differ); the silent form there (re-saved patch="off|loop.audio_in;off|korupt.audio_in;off|dissolve.audio_in;off|rings.audio_in;off|space.filter_in;off|space.delay_in;off|space.reverb_in;off|mixer.in_1", korupt=1): peak 0.000000, 0 samples not zero; reopened here from that re-save: peak 0.000000, 0 samples not zero
+    note  Q11 (c) a note every 0.5 s: control, its own default state the stimulus is live (288720 samples differ); the silent form there (re-saved patch="off|loop.audio_in;off|korupt.audio_in;off|dissolve.audio_in;off|rings.audio_in;off|space.filter_in;off|space.delay_in;off|space.reverb_in;off|mixer.in_1", korupt=0): peak 0.000000, 0 samples not zero; reopened here from that re-save: peak 0.000000, 0 samples not zero
+    note  Q11 (d) tails, "WILDBAND" for 2 s then the silent form set at 2 s, counted from the set: there peak 0.119283, 992 samples not zero, the last at 2.0103 s; here, the older build's re-save set: peak 0.119283, 992 samples not zero, the last at 2.0103 s
+    note  Q11 (d) diagnostic, the message thread run, 8 s after the set: there peak 0.119283, 992 samples not zero, the last at 2.0103 s, the last second's peak 0; here peak 0.119283, 992 samples not zero, the last at 2.0103 s, the last second's peak 0; here it then plays explicitPatch="rings.audio_out|dissolve_b.audio_in|1;dissolve_b.audio_out|voice_wet.engine_in|1;reference.audio_out|voice_wet.reference_in|1;voice_wet.audio_out|resonator.wet_in|1;mixer.mix_out|master.audio_in|1;dissolveA=0;dissolveB=0;reference=1;wetA=1;wetB=1;voiceLevel=1;filter=0;delay=0;reverb=0;beside=72320f8ab4dbad6a"
+  0 checks, 0 failed
+  exit 0
+  stopped 05:31:50Z
+
+5. Q11 (d), one more diagnostic (63619a5; added after section 4's run, not registered)
+-------------------------------------------------------------------------------------
+  Why: every (d) tail above starts from "WILDBAND". The owner asked for active LOOP playback and KORUPT's signals as
+  well. Here the older build's own state with KORUPT on and CC 60 mapped to LOOP's CAPTURE, CAPTURE pressed at 0.25 s
+  and 1.25 s where the build has LOOP (so LOOP plays from 1.25 s), the silent form set at 2 s, 10 s rendered with the
+  message thread run between blocks; and the same here, from that build's re-save. Run for the six builds with
+  KORUPT, from a clean tree at 63619a5, 06:02:59Z to 06:03:56Z, all nine builds exit 0; the renders were written to
+  scratch and not kept. Every other line of the output is identical to section 4's.
+
+  Peaks after the set, over 2-3 s, 5-6 s and 9-10 s; there | here:
+  - p1-korupt, p1-korupt-2 (KORUPT on; no LOOP):          0.238, 0.0029,  3.11e-06 | 0.237, 0.00304, 3.28e-06
+  - p1-loop, p2-routing, p2-routing-2 (and LOOP playing): 0.269, 0.00406, 4.8e-06  | 0.275, 0.00408, 4.92e-06
+  - p2-routing-3: a 10.3 ms fade (992 samples not zero, the last at 2.0103 s), then exact zeros; the same here.
+  In the five builds before A42, every sample from the set to the render's end (10.005 s) is not zero, and the output
+  falls by 95 to 98 dB between the first second and the eighth. A LOOP or KORUPT signal that went on playing would
+  hold its level; none did above 4.92e-06 (about -106 dBFS) at 9-10 s. What sounds after the set is a decaying tail,
+  as from "WILDBAND". Not shown: what plays after 10 s, or which processor's tail it is.
+
+  The lines, as printed:
+    p1-korupt and p1-korupt-2:
+    note  Q11 (d) diagnostic, KORUPT on before the set: there peak 0.237531, 768512 samples not zero, the last at 10.0053 s, peaks over 2-3 s 0.238, 5-6 s 0.0029, 9-10 s 3.11e-06; here peak 0.237263, 768512 samples not zero, the last at 10.0053 s, peaks 0.237, 0.00304, 3.28e-06
+    p1-loop (p2-routing and p2-routing-2 print 0.269158 for the first peak, otherwise the same):
+    note  Q11 (d) diagnostic, KORUPT on and LOOP playing before the set: there peak 0.269159, 768512 samples not zero, the last at 10.0053 s, peaks over 2-3 s 0.269, 5-6 s 0.00406, 9-10 s 4.8e-06; here peak 0.275333, 768512 samples not zero, the last at 10.0053 s, peaks 0.275, 0.00408, 4.92e-06
+    p2-routing-3:
+    note  Q11 (d) diagnostic, KORUPT on and LOOP playing before the set: there peak 0.239046, 992 samples not zero, the last at 2.0103 s, peaks over 2-3 s 0.239, 5-6 s 0, 9-10 s 0; here peak 0.239046, 992 samples not zero, the last at 2.0103 s, peaks 0.239, 0, 0
+
+5.1 Correction and a further run (2ea2d4c, 06:10:06Z to 06:11:26Z, clean tree, all nine builds exit 0; every other line
+    of the output identical to section 5's run). Section 5's set carried korupt=0 (the silent form as the table and
+    "plain" build it), so the set itself turned KORUPT off; its sentence "A LOOP or KORUPT signal that went on playing
+    would hold its level; none did" therefore showed nothing about KORUPT going on. Section 5 stands as run. Here the
+    silent form is set with korupt=1, there, and here from the older build's re-save of that form ((b)'s).
+    Peaks after the set, over 2-3 s, 5-6 s and 9-10 s; there | here:
+    - p1-korupt, p1-korupt-2:            0.269, 0.00182, 1.86e-06 | 0.274, 0.00314, 3.45e-06
+    - p1-loop, p2-routing, p2-routing-2: 0.311, 0.00384, 5.04e-06 | 0.299, 0.00418, 5.06e-06
+    - p2-routing-3: a 10.3 ms fade (992 samples not zero, the last at 2.0103 s), then exact zeros; the same here.
+    With KORUPT left on by the set, the output still decays, to 5.06e-06 (about -106 dBFS) or below at 9-10 s, and is
+    not exactly zero at the render's end. So KORUPT on in the silent form sustains nothing these renders show; that
+    agrees with (b)'s exact zeros from a fresh start.
+    Scope, for sections 5 and 5.1: five builds (those with KORUPT; three of them with LOOP), not the eight. LOOP's
+    CAPTURE was pressed as in (a), whose control shows it live from a fresh start; that LOOP was still playing at the
+    set is inferred (the first second's peak, 0.269 to 0.311 with LOOP against 0.238 to 0.269 without), not shown by
+    its own control. Whether the older builds' restore empties LOOP is not shown separately.
+    The lines, as printed (p1-korupt-2 as p1-korupt; p2-routing and p2-routing-2 as p1-loop):
+    note  Q11 (d) diagnostic, the same with the silent form set with korupt=1: there peak 0.269391, 768512 samples not zero, the last at 10.0053 s, peaks over 2-3 s 0.269, 5-6 s 0.00182, 9-10 s 1.86e-06; here peak 0.274478, 768512 samples not zero, the last at 10.0053 s, peaks 0.274, 0.00314, 3.45e-06
+    note  Q11 (d) diagnostic, the same with the silent form set with korupt=1: there peak 0.311079, 768512 samples not zero, the last at 10.0053 s, peaks over 2-3 s 0.311, 5-6 s 0.00384, 9-10 s 5.04e-06; here peak 0.299253, 768512 samples not zero, the last at 10.0053 s, peaks 0.299, 0.00418, 5.06e-06
+    note  Q11 (d) diagnostic, the same with the silent form set with korupt=1: there peak 0.239046, 992 samples not zero, the last at 2.0103 s, peaks over 2-3 s 0.239, 5-6 s 0, 9-10 s 0; here peak 0.239046, 992 samples not zero, the last at 2.0103 s, peaks 0.239, 0, 0

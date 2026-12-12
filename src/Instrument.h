@@ -50,15 +50,21 @@ public:
         for (int i = 0; i < kNumLoopParams; ++i) loopKnobs[(size_t) i] = loopParamDefaults[i];
         for (auto& a : loopActions) a = 0;
         for (int i = 0; i < kNumMixerParams; ++i) mixer[(size_t) i] = mixerParamDefaults[i];
+        for (int i = 0; i < kNumDriftParams; ++i) driftKnobs[(size_t) i] = driftParamDefaults[i];
         for (auto& c : ccMap) c = -1;      // no controller is mapped until MIDI LEARN maps one: no guessed defaults
         for (auto& n : noteMap) n = -1;
-        plans.publish (RoutingPlan::fromGraph (Graph::defaultPatch()));
+        cables.publish ({ Legacy { legacyDefault() } });
     }
 
     // ---- shared state
     std::array<std::atomic<float>, kNumParams> params;
     std::atomic<int> mode { 0 };
-    PlanMailbox plans;                                      // written by the patch bay (message thread), read by the callback
+    // The shell's patch (Migrate.h, HeldPatch), written by the message thread and read by the callback: an explicit patch
+    // (Clear, New), or until the patch field (Stage 2, step 2c) an older one, the patch bay's cables and its old normals'
+    // gestures with DISSOLVE's place, ROOM's switch and the two IN VOICE switches below. The engine plays the explicit
+    // patch either means, derived in the callback on a change
+    Mailbox<HeldPatch> cables;
+    std::atomic<int> dropped { 0 };                         // cables that derivation could not keep (Migrate.h): reported, never silent
     std::atomic<int> model { 0 };                           // the resonator's model, Controls::model
     std::atomic<int> dissolve { Controls::kPlayedDissolve }, decay { 0 }, drift { 0 };      // selectable in every shell: see Controls
     std::atomic<bool> roomEnabled { false }, panic { false }, clear { false }, stallOnce { false };   // roomEnabled: the microphone (MIC). stallOnce: --measure positive control only
@@ -73,30 +79,62 @@ public:
     std::array<std::atomic<int>, kNumKoruptChoices> koruptChoices;
     std::atomic<int> koruptOn { 0 };
     std::atomic<bool> koruptOriginal { false };
-    // LOOP (docs/p1/LOOP.md): the five are knobs; its five actions count presses (they only ever count up: the engine
+    // LOOP (docs/p1/LOOP.md): the five are knobs; its six actions count presses (they only ever count up: the engine
     // takes a change as a press). Nothing of LOOP is saved but the five: a restore sets loopEmpty, and the callback empties it
     std::array<std::atomic<float>, kNumLoopParams> loopKnobs;
     std::array<std::atomic<int>, kNumLoopActions> loopActions;
     std::atomic<bool> loopEmpty { false };
+    std::atomic<int> loopOverdub { 0 };      // LOOP's OVERDUB switch (LD12): a saved setting, not a host parameter, not an action
     // LOOP's IN VOICE (docs/p2/ROUTING.md, section 3): saved configuration, on in a new or migrated instrument (Controls::loopVoice)
     std::atomic<int> loopVoice { 1 };
     // KORUPT's IN VOICE (docs/p2/ROUTING.md, section 12, S1): saved configuration, on in a new or migrated instrument (Controls::koruptVoice)
     std::atomic<int> koruptVoice { 1 };
     // The mixer (section 5): each channel's LEVEL and PAN, knobs, and MUTE (0 or 1), saved; PANIC leaves them (IR5)
     std::array<std::atomic<float>, kNumMixerParams> mixer;
+    // DRIFT A and B (C3.2, C3.8): their eight knobs, in their own ranges (MIX -1 .. +1); each generator's seed, saved. A restore
+    // sets driftRestart, and the callback restarts both from their seeds (D6). Nothing else restarts them: not PANIC, not NEW
+    std::array<std::atomic<float>, kNumDriftParams> driftKnobs;
+    std::array<std::atomic<float>, 2> driftSeed { drift::kSeedA, drift::kSeedB };
+    std::atomic<bool> driftRestart { false };
+    /** After a callback (A72, D20): a seed RESEED changed becomes the saved seed, so both shells save it (no save is asked
+        for: the standalone saves on quit and with any other change, a host whenever it takes the state). A restore wins: none
+        is written while its restart waits, nor over a seed it has already written (the exchange compares with the seed the
+        engine had before the callback). Left: a restore writing exactly the seed RESEED left, between this check and the
+        exchange, is replaced by RESEED's next. Audio thread */
+    static void keepReseeds (std::array<std::atomic<float>, 2>& saved, const std::array<float, 2>& before, const std::array<float, 2>& now, const std::atomic<bool>& restartWaiting) noexcept
+    {
+        for (size_t g = 0; g < 2; ++g)
+            if (std::bit_cast<uint32_t> (now[g]) != std::bit_cast<uint32_t> (before[g]) && ! restartWaiting.load())
+            {
+                float expected = before[g];
+                saved[g].compare_exchange_strong (expected, now[g]);
+            }
+    }
     // Station navigation can be mapped too. Targets from kNumParams up to kSpaceTarget are actions, not knobs: PREVIOUS,
     // NEXT, then one per station slot. A controller fires an action when it rises through half way; a mapped note fires
     // it on note-on (and then no longer sets PITCH). The UI thread performs the action (navSteps / presetRequest).
     // From kSpaceTarget, ROOM's nine knobs, then KORUPT's five, then LOOP's five: a controller moves them as it moves the ten.
-    // Then LOOP's five actions (CAPTURE, PLAY, MARK, NEXT, CLEAR), which the audio thread carries out (loopActions).
+    // Then LOOP's six actions (CAPTURE, PLAY, MARK, NEXT, CLEAR LOOP, CLEAR MARKERS), which the audio thread carries out (loopActions).
     // Then the mixer's twelve (MixerParam): a controller moves LEVEL and PAN as a knob, and MUTE is on from 64.
+    // Then DRIFT's eight (DriftParam; A69): a controller sweeps each over its range (MIX -1 .. +1, the others 0 .. 1).
+    // Then A72's six (step 6; OD-12, OD-15, OD-20, OD-23): MODEL, which a controller picks in thirds; ROOM's CLEAR, an action
+    // as the panel's press; LOOP's OVERDUB, on from 64; then the patch's three settings, DISSOLVE A's and B's WET (0 .. 1) and
+    // VOICE WET's LEVEL (0 .. 4), which the shell writes into the patch on the message thread (patchMoves)
     enum Action : int { kActionPrev = kNumParams, kActionNext, kActionPreset, kSpaceTarget = kActionPreset + kNumStations, kKoruptTarget = kSpaceTarget + kNumSpaceParams,
                         kLoopTarget = kKoruptTarget + kNumKoruptParams, kLoopActionTarget = kLoopTarget + kNumLoopParams, kMixerTarget = kLoopActionTarget + kNumLoopActions,
-                        kNumTargets = kMixerTarget + kNumMixerParams };
+                        kDriftTarget = kMixerTarget + kNumMixerParams, kModelTarget = kDriftTarget + kNumDriftParams, kSpaceClearTarget, kOverdubTarget, kPatchTarget,
+                        kNumTargets = kPatchTarget + 3 };
     static_assert (kNumTargets <= 127, "a target is kept in an int8_t (ccMap, noteMap)");
-    static constexpr bool isAction (int target) noexcept { return (target >= kActionPrev && target < kSpaceTarget) || (target >= kLoopActionTarget && target < kMixerTarget); }
+    /** A72's six by name, saved so (MT-1): MODEL by its parameter ID, the others by their control's ID. Never renamed */
+    static constexpr const char* kAddedTargetIds[kNumTargets - kModelTarget] = { "model", "space.clear", "loop.overdub", "dissolve.wet", "dissolve_b.wet", "voice_wet.level" };
+    static constexpr bool isAction (int target) noexcept { return (target >= kActionPrev && target < kSpaceTarget) || (target >= kLoopActionTarget && target < kMixerTarget) || target == kSpaceClearTarget; }
+    /** A controller's last value for DISSOLVE A's WET, B's and VOICE WET's LEVEL, in their units, until the shell writes it into
+        the patch (-1: none). MIDI thread -> message thread */
+    std::array<std::atomic<float>, 3> patchMoves { -1.0f, -1.0f, -1.0f };
     std::array<std::atomic<int8_t>, 128> noteMap;           // note number -> Action, -1 = unmapped
     std::atomic<int> navSteps { 0 }, presetRequest { -1 };
+    /** What RADIO's NEXT and PREV inputs have asked for since the last call, in stations (A74; C6.2). Message thread */
+    int takeRadioSteps() noexcept { return engine.radioSteps[1].exchange (0) - engine.radioSteps[0].exchange (0); }
     std::array<std::atomic<int8_t>, 128> ccMap;             // controller number -> Param or Action, -1 = unmapped
     std::atomic<int> learnTarget { -1 }, midiEvents { 0 };
     std::atomic<bool> mapDirty { false };
@@ -112,10 +150,18 @@ public:
     enum LocalState : int { kLocalPlaying, kLocalHeld, kLocalRestart };
     std::atomic<int> localState { kLocalPlaying };
     std::atomic<bool> roomHeld { false }, panicPending { false };      // panicPending: the standalone's (its window turns MIC off)
+    std::atomic<bool> strikePanic { false };     // PR-4: PANIC's request (requestPanic only), taken by the callback
+    std::atomic<bool> strikeHeld { false };      // PR-4: the callback's: set by PANIC, cleared by a source's restart
+    std::atomic<int> receiveGrants { 0 };        // ReceiverControl::grants: the shells publish it on every change, before PANIC
+    bool localWasOn = true, roomWasOn = true;    // the audio thread's, for those restarts
+    int playsSeen = 0, grantsSeen = 0;
     /** Any thread, the audio and MIDI threads included: atomics only. KORUPT's original version off and the holds first,
         the engine's flag last, so that no block can excite an engine just reset (the callback takes the flag before it
         reads the holds and KORUPT's version: KR-05). */
-    void requestPanic() noexcept { koruptOriginal = false; localState = kLocalHeld; roomHeld = true; panic = true; }
+    void requestPanic() noexcept { koruptOriginal = false; localState = kLocalHeld; roomHeld = true; strikePanic = true; panic = true; }
+    /** PR-4 (A67's review, 5): STRIKE held again, and nothing else. A shell's timer calls it when it applies a PANIC that revokes
+        RECEIVE: a grant published after that PANIC's request and revoked by it may have released the hold meanwhile */
+    void holdStrike() noexcept { strikePanic = true; }
     /** LOCAL's gesture: while PANIC holds LOCAL, it restarts from its initial state on the next block. */
     bool restartLocal() noexcept { int held = kLocalHeld; return localState.compare_exchange_strong (held, kLocalRestart); }
     bool localHeld() const noexcept { return localState.load() != kLocalPlaying; }
@@ -162,7 +208,9 @@ public:
         juce::ScopedNoDenormals noDenormals;
         if (clear.exchange (false)) engine.reset();      // a host's reset: every sound this instance holds, nothing else
         if (panic.exchange (false)) engine.panic();      // also silences tuner static for the rest of the current retune
-        if (loopEmpty.exchange (false)) engine.clearLoop();      // a restore: LOOP empties (LI-06); before the counts below are read (LP-04)
+        if (loopEmpty.exchange (false)) { engine.clearLoop(); engine.clearHold(); }      // a restore: LOOP empties (LI-06), before the counts below are read (LP-04); the S&H's value is 0 (C4.3)
+        if (driftRestart.exchange (false)) engine.restartDrift (driftSeed[0].load(), driftSeed[1].load());      // a restore: DRIFT from its seeds (C3.8)
+        const std::array<float, 2> seedsBefore { engine.driftSeed (0), engine.driftSeed (1) };
         if (localState.load() == kLocalRestart)          // LOCAL's gesture: from its initial state, as a new instance plays it
         {
             local.prepare (sampleRate.load());
@@ -170,33 +218,63 @@ public:
             localState.compare_exchange_strong (restart, kLocalPlaying);     // unless a PANIC came meanwhile
         }
         const bool localOn = localState.load() == kLocalPlaying, roomOn = ! roomHeld.load();
+        // PR-4 (D21): PANIC holds STRIKE's plucks until the user restarts a source: LOCAL or MIC (ROOM's helper), seen as its rise
+        // (PANIC only makes them fall); RECEIVE, its grants (the shells' 30 Hz step publishes them; not the radio's state, which
+        // passes through Connecting as a revocation ends); or PLAY, the gesture (button or MIDI) that restarts LOOP (IR8, PR-2):
+        // the engine's count of PLAY presses that started LOOP, so PLAY on an empty LOOP restarts nothing (A67's review, 4).
+        // PANIC's request is taken before the counts are read, so every gesture published before it is in the baseline: PANIC
+        // outranks it, as it outranks every toggle in its block. One made after it but before this callback is absorbed too
+        // (held longer: the user restarts again). Only this callback writes strikeHeld
+        const bool panicked = strikePanic.exchange (false);
+        const int plays = engine.loopStarts.load(), grants = receiveGrants.load();
+        if (panicked) strikeHeld = true;
+        else if ((localOn && ! localWasOn) || (roomOn && ! roomWasOn) || grants != grantsSeen || plays != playsSeen) strikeHeld = false;
+        localWasOn = localOn; roomWasOn = roomOn; grantsSeen = grants; playsSeen = plays;
 
         Controls c;
         for (int i = 0; i < kNumParams; ++i) c.p[i] = params[(size_t) i].load (std::memory_order_relaxed);
         c.mode = (Mode) mode.load (std::memory_order_relaxed);
-        c.detune = dial (c.p[kTune], kNumStations).offCentre;
+        const auto tuned = dial (c.p[kTune], kNumStations);
+        c.detune = tuned.offCentre;
+        c.tuneWithin = tuned.within;
         c.gap = radio.tuneGap.load (std::memory_order_relaxed);   // written by radio.read in the previous block
         c.request = radio.request();
         c.strikeResponse = Controls::kPlayedStrikeResponse;
         c.model = model.load (std::memory_order_relaxed);
-        c.dissolve = dissolve.load (std::memory_order_relaxed);
         c.stereo = Controls::kPlayedStereo;
         c.strum = Controls::kPlayedStrum;
         c.decay = decay.load (std::memory_order_relaxed);
         c.drift = drift.load (std::memory_order_relaxed);
-        c.space = spaceOn.load (std::memory_order_relaxed);
         for (int i = 0; i < kNumSpaceParams; ++i) c.sp[(size_t) i] = space[(size_t) i].load (std::memory_order_relaxed);
         c.spaceClear = spaceClear.load (std::memory_order_relaxed);
         c.korupt = koruptOn.load (std::memory_order_relaxed);
-        c.loopVoice = loopVoice.load (std::memory_order_relaxed) == 0 ? 0 : 1;
-        c.koruptVoice = koruptVoice.load (std::memory_order_relaxed) == 0 ? 0 : 1;
         for (int i = 0; i < kNumMixerParams; ++i) c.mx[(size_t) i] = mixer[(size_t) i].load (std::memory_order_relaxed);
+        for (int i = 0; i < kNumDriftParams; ++i) c.dp[(size_t) i] = driftKnobs[(size_t) i].load (std::memory_order_relaxed);
         for (int i = 0; i < kNumKoruptParams; ++i) c.kp[(size_t) i] = korupt[(size_t) i].load (std::memory_order_relaxed);
         for (int i = 0; i < kNumKoruptChoices; ++i) c.kc[(size_t) i] = koruptChoices[(size_t) i].load (std::memory_order_relaxed);
         c.koruptOriginal = koruptOriginal.load();      // after the PANIC flag above (requestPanic)
+        c.strikeHeld = strikeHeld.load();
         for (int i = 0; i < kNumLoopParams; ++i) c.lp[(size_t) i] = loopKnobs[(size_t) i].load (std::memory_order_relaxed);
         for (int a = 0; a < kNumLoopActions; ++a) c.la[(size_t) a] = loopActions[(size_t) a].load();      // after the PANIC and restore flags above
-        c.plan = plans.read();                              // whole plan or the previous whole plan, never a mixture
+        c.loopOverdub = loopOverdub.load (std::memory_order_relaxed);
+        HeldPatch now = cables.read();                      // whole or the previous whole, never a mixture
+        if (! now.isExplicit)                               // an older form's four settings are the atomics (an explicit patch has its own)
+        {
+            now.legacy.dissolve = dissolve.load (std::memory_order_relaxed);
+            now.legacy.space = spaceOn.load (std::memory_order_relaxed);
+            now.legacy.koruptVoice = koruptVoice.load (std::memory_order_relaxed) == 0 ? 0 : 1;
+            now.legacy.loopVoice = loopVoice.load (std::memory_order_relaxed) == 0 ? 0 : 1;
+        }
+        if (! derived || ! (now == heard))                  // migrate and fromGraph allocate nothing
+        {
+            heard = now;
+            derived = true;
+            patch = playedOf (now);
+            plan = RoutingPlan::fromGraph (patch.graph);
+            dropped = patch.dropped;
+        }
+        applySettings (patch, c);
+        c.plan = plan;
         const auto nowMs = (int64_t) juce::Time::getMillisecondCounter();
 
         for (int at = 0; at < n; at += kScratch)
@@ -211,6 +289,7 @@ public:
             engine.process (radioL, radioR, localBuf, l, r, m, c);
         }
         for (int ch = 2; ch < numOut; ++ch) if (out[ch] != nullptr) juce::FloatVectorOperations::clear (out[ch], n);
+        keepReseeds (driftSeed, seedsBefore, { engine.driftSeed (0), engine.driftSeed (1) }, driftRestart);
         roomLevel = c.room.level; roomActivity = c.room.activity; roomBrightness = c.room.brightness;
 
         if (stallOnce.exchange (false))   // --measure positive control: overrun this callback by three periods, on purpose
@@ -277,8 +356,16 @@ public:
             else if (target >= kSpaceTarget && target < kKoruptTarget) space[(size_t) (target - kSpaceTarget)] = (float) value / 127.0f;
             else if (target >= kKoruptTarget && target < kLoopTarget) korupt[(size_t) (target - kKoruptTarget)] = (float) value / 127.0f;
             else if (target >= kLoopTarget && target < kLoopActionTarget) loopKnobs[(size_t) (target - kLoopTarget)] = (float) value / 127.0f;
-            else if (target >= kMixerTarget && target < kNumTargets)
+            else if (target >= kMixerTarget && target < kDriftTarget)
                 mixer[(size_t) (target - kMixerTarget)] = target - kMixerTarget >= kMixMute1 ? (value >= 64 ? 1.0f : 0.0f) : (float) value / 127.0f;
+            else if (target >= kDriftTarget && target < kModelTarget)
+            {
+                const int i = target - kDriftTarget;
+                driftKnobs[(size_t) i] = driftParamMin (i) + (1.0f - driftParamMin (i)) * (float) value / 127.0f;
+            }
+            else if (target == kModelTarget) model = value * kNumModels / 128;          // thirds: 0-42, 43-85, 86-127
+            else if (target == kOverdubTarget) loopOverdub = value >= 64 ? 1 : 0;
+            else if (target >= kPatchTarget && target < kNumTargets) patchMoves[(size_t) (target - kPatchTarget)] = (target == kPatchTarget + 2 ? 4.0f : 1.0f) * (float) value / 127.0f;
             else if (target >= 0 && target < kNumParams) params[(size_t) target] = (float) value / 127.0f;
             lastCc[cc] = (uint8_t) value;
             midiEvents.fetch_add (1);
@@ -312,6 +399,7 @@ private:
         else if (action == kActionNext) navSteps.fetch_add (1);
         else if (action >= kActionPreset && action < kSpaceTarget) presetRequest = action - kActionPreset;
         else if (action >= kLoopActionTarget && action < kMixerTarget) loopActions[(size_t) (action - kLoopActionTarget)].fetch_add (1);
+        else if (action == kSpaceClearTarget) spaceClear.fetch_add (1);          // as the panel's CLEAR
     }
     std::array<uint8_t, 128> lastCc {};      // MIDI thread only
     static constexpr int kScratch = 2048;
@@ -321,6 +409,10 @@ private:
     float radioL[kScratch], radioR[kScratch], localBuf[kScratch], spare[kScratch];
     uint64_t lastHostNs = 0;
     int lastN = 0;
+    HeldPatch heard;                                        // the callback's: the patch last derived, and what it means
+    bool derived = false;
+    PatchState patch;
+    RoutingPlan plan;
 };
 
 } // namespace wildband

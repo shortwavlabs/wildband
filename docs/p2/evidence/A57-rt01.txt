@@ -1,0 +1,218 @@
+A57: RT-01's six rounding-level rows, re-baselined (R3, partial). docs/p2/ROUTING.md section 16.10, "RT-01: six rows
+re-baselined"; DISPOSITIONS.md G5. The owner's approval (A57, item 7): the six demonstrated rounding-level rows only; the
+original oracle, its historical digests and A51's samples preserved; rows 5, 6 and 10 open for musical acceptance.
+Registered order: last, after LOOP's start was settled, and only if D7, run again at that revision, still finds the row
+rounding-level.
+
+Revision: 7cb0b8f (src/ as at the LOOP's-start fix; production unchanged since). Binary: wildband_routing_tests built at
+7cb0b8f, Release (-O3), Apple clang 21.0.0, sha256 3e467f7e5efa3c4537258bf525b0e377fa4350e12fcb7cc2117ad1f8c88d7aeb,
+copied to scratch before it ran. Private paths are written <scratch>.
+
+1. A51's samples, unchanged before they were used as the reference
+-------------------------------------------------------------------
+  shasum -a 256 -c, the 90 sha256 lines of A51-oracle-renders.txt, in docs/p2/evidence/renders/a51-rt01: 90 OK.
+  python3 -I tools/d7_measures.py verify <scratch>/a51-digests.txt tests/RoutingOracleDigests.inc docs/p2/evidence/A51-oracle-renders.txt
+    (a51-digests.txt: wildband_routing_tests --digests docs/p2/evidence/renders/a51-rt01)
+    90 files, 90 recorded digests, 0 mismatches
+
+2. The renders at 7cb0b8f
+-------------------------
+  nice <scratch>/bin --dump-oracle docs/p2/evidence/renders/a57-rt01      13.2 s; exit 1, as expected:
+  27 FAIL (digest differs from the oracle's): rows 0, 1, 2, 3, 4, 5, 6, 8 and 10 at 3 rates each.
+  63 ok: rows 7, 9 and 11 equal to the oracle's digests (9), and the 54 other renders rendered twice, the same.
+  Kept locally, ignored by .gitignore (/docs/p2/evidence/renders/), 207 MB; their sha256 are in section 6.
+
+3. D7 at 7cb0b8f, A51's samples the reference
+---------------------------------------------
+  python3 -I tools/d7_measures.py compare docs/p2/evidence/renders/a51-rt01 docs/p2/evidence/renders/a57-rt01
+  summary: 21 change in sound, 45 exact, 24 rounding-level (90 compared)
+  RT-01's 36 renders:
+    rt01-0-44100.f32         rounding-level: from 4.3502 s, 27.5 % differ; diff peak -114.1 dBFS, RMS -133.6 dBFS (-107.5 dB re signal -26.1 dBFS); gain +0.000 dB, residual -107.5 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 12699 Hz at -100.0 dB
+    rt01-0-48000.f32         rounding-level: from 4.3418 s, 27.6 % differ; diff peak -110.3 dBFS, RMS -131.3 dBFS (-105.1 dB re signal -26.2 dBFS); gain -0.000 dB, residual -105.1 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 125 Hz at -96.0 dB
+    rt01-0-96000.f32         rounding-level: from 4.3297 s, 27.8 % differ; diff peak -107.4 dBFS, RMS -128.3 dBFS (-102.0 dB re signal -26.3 dBFS); gain +0.000 dB, residual -102.0 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 250 Hz at -96.8 dB
+    rt01-1-44100.f32         rounding-level: from 0.0046 s, 68.0 % differ; diff peak -148.2 dBFS, RMS -167.9 dBFS (-130.1 dB re signal -37.8 dBFS); gain +0.000 dB, residual -130.1 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 99 Hz at -113.4 dB
+    rt01-1-48000.f32         rounding-level: from 0.0020 s, 65.6 % differ; diff peak -155.0 dBFS, RMS -174.3 dBFS (-135.9 dB re signal -38.3 dBFS); gain +0.000 dB, residual -135.9 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -114.2 dB
+    rt01-1-96000.f32         rounding-level: from 0.0036 s, 44.1 % differ; diff peak -156.5 dBFS, RMS -185.6 dBFS (-147.2 dB re signal -38.4 dBFS); gain +0.000 dB, residual -147.2 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -114.4 dB
+    rt01-2-44100.f32         rounding-level: from 3.2242 s, 40.8 % differ; diff peak -120.6 dBFS, RMS -139.0 dBFS (-123.6 dB re signal -15.4 dBFS); gain -0.000 dB, residual -123.6 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -109.5 dB
+    rt01-2-48000.f32         rounding-level: from 3.2349 s, 43.1 % differ; diff peak -120.0 dBFS, RMS -139.2 dBFS (-123.9 dB re signal -15.4 dBFS); gain +0.000 dB, residual -123.9 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -105.4 dB
+    rt01-2-96000.f32         rounding-level: from 3.2217 s, 44.0 % differ; diff peak -114.5 dBFS, RMS -133.7 dBFS (-118.1 dB re signal -15.6 dBFS); gain -0.000 dB, residual -118.1 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -109.7 dB
+    rt01-3-44100.f32         rounding-level: from 0.0023 s, 23.4 % differ; diff peak -136.5 dBFS, RMS -160.3 dBFS (-148.7 dB re signal -11.6 dBFS); gain -0.000 dB, residual -148.7 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -111.7 dB
+    rt01-3-48000.f32         rounding-level: from 0.1479 s, 21.8 % differ; diff peak -137.7 dBFS, RMS -159.1 dBFS (-147.5 dB re signal -11.6 dBFS); gain +0.000 dB, residual -147.5 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -103.4 dB
+    rt01-3-96000.f32         rounding-level: from 0.0022 s, 22.3 % differ; diff peak -138.5 dBFS, RMS -161.5 dBFS (-149.8 dB re signal -11.7 dBFS); gain +0.000 dB, residual -149.8 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -114.3 dB
+    rt01-4-44100.f32         rounding-level: from 2.0922 s, 5.9 % differ; diff peak -156.5 dBFS, RMS -189.5 dBFS (-160.2 dB re signal -29.3 dBFS); gain +0.000 dB, residual -160.2 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -124.2 dB
+    rt01-4-48000.f32         rounding-level: from 2.0861 s, 6.4 % differ; diff peak -156.5 dBFS, RMS -191.7 dBFS (-161.6 dB re signal -30.1 dBFS); gain -0.000 dB, residual -161.6 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -125.0 dB
+    rt01-4-96000.f32         rounding-level: from 2.0768 s, 7.0 % differ; diff peak -156.5 dBFS, RMS -191.6 dBFS (-161.5 dB re signal -30.1 dBFS); gain +0.000 dB, residual -161.5 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -127.7 dB
+    rt01-5-44100.f32         change in sound: from 1.9980 s, 66.7 % differ; diff peak -13.7 dBFS, RMS -43.5 dBFS (-19.5 dB re signal -24.1 dBFS); gain -0.233 dB, residual -19.7 dB; lag 0; 109 windows over -60 dB (1.99..4.61 s); worst third-octave 397 Hz at -13.6 dB
+    rt01-5-48000.f32         change in sound: from 2.0005 s, 66.7 % differ; diff peak -10.4 dBFS, RMS -40.0 dBFS (-15.8 dB re signal -24.2 dBFS); gain -0.093 dB, residual -15.9 dB; lag 0; 143 windows over -60 dB (2.00..4.95 s); worst third-octave 500 Hz at -7.5 dB
+    rt01-5-96000.f32         change in sound: from 2.0011 s, 66.6 % differ; diff peak -14.1 dBFS, RMS -42.6 dBFS (-17.7 dB re signal -24.8 dBFS); gain -0.335 dB, residual -18.2 dB; lag 0; 105 windows over -60 dB (2.00..4.61 s); worst third-octave 315 Hz at -13.1 dB
+    rt01-6-44100.f32         change in sound: from 0.1376 s, 67.7 % differ; diff peak -0.2 dBFS, RMS -12.9 dBFS (-0.2 dB re signal -12.7 dBFS); gain -5.641 dB, residual -1.4 dB; lag 0; 400 windows over -60 dB (2.00..5.99 s); worst third-octave 79 Hz at 2.5 dB
+    rt01-6-48000.f32         change in sound: from 0.0720 s, 67.6 % differ; diff peak -3.1 dBFS, RMS -15.1 dBFS (-2.4 dB re signal -12.7 dBFS); gain -2.936 dB, residual -3.1 dB; lag 0; 400 windows over -60 dB (2.00..5.99 s); worst third-octave 125 Hz at -0.7 dB
+    rt01-6-96000.f32         change in sound: from 0.0022 s, 67.6 % differ; diff peak -0.0 dBFS, RMS -11.2 dBFS (1.5 dB re signal -12.7 dBFS); gain -10.525 dB, residual -0.4 dB; lag 0; 400 windows over -60 dB (2.00..5.99 s); worst third-octave 79 Hz at 1.9 dB
+    rt01-7-44100.f32         exact (264600 frames)
+    rt01-7-48000.f32         exact (288000 frames)
+    rt01-7-96000.f32         exact (576000 frames)
+    rt01-8-44100.f32         rounding-level: from 0.0710 s, 52.1 % differ; diff peak -147.0 dBFS, RMS -174.4 dBFS (-144.5 dB re signal -29.9 dBFS); gain +0.000 dB, residual -144.5 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 16000 Hz at -118.6 dB
+    rt01-8-48000.f32         rounding-level: from 0.0602 s, 55.6 % differ; diff peak -150.5 dBFS, RMS -177.0 dBFS (-144.4 dB re signal -32.5 dBFS); gain +0.000 dB, residual -144.4 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -119.5 dB
+    rt01-8-96000.f32         rounding-level: from 0.0071 s, 54.3 % differ; diff peak -148.6 dBFS, RMS -173.9 dBFS (-142.0 dB re signal -32.0 dBFS); gain -0.000 dB, residual -142.0 dB; lag 0; 0 windows over -60 dB (-); worst third-octave 20159 Hz at -117.1 dB
+    rt01-9-44100.f32         exact (264600 frames)
+    rt01-9-48000.f32         exact (288000 frames)
+    rt01-9-96000.f32         exact (576000 frames)
+    rt01-10-44100.f32        change in sound: from 0.0024 s, 83.9 % differ; diff peak -3.5 dBFS, RMS -33.3 dBFS (-24.9 dB re signal -8.4 dBFS); gain -0.033 dB, residual -24.9 dB; lag 0; 368 windows over -60 dB (0.59..5.77 s); worst third-octave 6350 Hz at -20.9 dB
+    rt01-10-48000.f32        change in sound: from 0.0048 s, 86.4 % differ; diff peak 2.5 dBFS, RMS -28.8 dBFS (-20.3 dB re signal -8.6 dBFS); gain -0.045 dB, residual -20.3 dB; lag 0; 405 windows over -60 dB (0.59..5.84 s); worst third-octave 500 Hz at -15.0 dB
+    rt01-10-96000.f32        change in sound: from 0.0022 s, 83.3 % differ; diff peak 1.2 dBFS, RMS -28.7 dBFS (-20.0 dB re signal -8.6 dBFS); gain -0.042 dB, residual -20.1 dB; lag 0; 331 windows over -60 dB (0.60..5.78 s); worst third-octave 630 Hz at -14.9 dB
+    rt01-11-44100.f32        exact (264600 frames)
+    rt01-11-48000.f32        exact (288000 frames)
+    rt01-11-96000.f32        exact (576000 frames)
+  Rows 0 to 4 and 8: rounding-level at all three rates, as at A56 (G5). They re-baseline.
+  Rows 7, 9 and 11: exact; they stay on the oracle. Rows 5, 6 and 10: change in sound; they stay on the oracle, red,
+  open for musical acceptance (row 10 also for the historical investigation: A57-historical/).
+
+4. The table
+------------
+  tests/RoutingOracleA57.inc: kOracleA57[rate][row], the 18 digests of rows 0, 1, 2, 3, 4 and 8 as --dump-oracle computes
+  them (wildband_routing_tests --digests docs/p2/evidence/renders/a57-rt01):
+    rt01-0-44100.f32 ee424d6cc8dc73b7 264600
+    rt01-0-48000.f32 8641860fb9076048 288000
+    rt01-0-96000.f32 6b514dd421c3e39b 576000
+    rt01-1-44100.f32 2f1ec3d155c11369 264600
+    rt01-1-48000.f32 4fdac52ad494b9bd 288000
+    rt01-1-96000.f32 9481d298bb2e2d4e 576000
+    rt01-2-44100.f32 358b36b1f05f5760 264600
+    rt01-2-48000.f32 8c04b7c2ceb3bd39 288000
+    rt01-2-96000.f32 63c6e1319cd5b165 576000
+    rt01-3-44100.f32 936298f2f378b07b 264600
+    rt01-3-48000.f32 3be4930b45d15888 288000
+    rt01-3-96000.f32 24e8ffb4bbc868b8 576000
+    rt01-4-44100.f32 98727a67ed103948 264600
+    rt01-4-48000.f32 9e1326eb7e6d2d85 288000
+    rt01-4-96000.f32 68c26b5505d5a0f3 576000
+    rt01-8-44100.f32 abd663448fe45465 264600
+    rt01-8-48000.f32 71babffd62f28852 288000
+    rt01-8-96000.f32 68b47fe4b7e37205 576000
+  tests/RoutingOracleDigests.inc is unchanged, byte for byte (git diff: empty). For the six rows the suite still reports
+  the oracle (0 of 3 rates, as before) and checks the new table; every other row is checked against the oracle as before.
+  RT-01's control (renders differ without LOOP's presses, the swap, the switches or the static) compares each render at
+  48 kHz with the digest in force for its row: the new table's for the six, the oracle's for the others. (Corrected:
+  9281b0f's message and this file first said "row 1"; the index is the rate, 48 kHz, not RT-01's row 1.)
+
+5. The routing suite, with the re-baseline
+------------------------------------------
+  The working tree's wildband_routing_tests (7cb0b8f plus this commit's two test files), default mode, under nice:
+  RT-01 the oracle (ROUTING.md section 11, A5): 12 configurations at 44.1, 48 and 96 kHz
+    report  RT-01 LOOP: against the oracle (kept), every sample as before the routing at 0 of 3 rates
+    pass  RT-01 LOOP: every sample as at its re-baseline (A57, R3: rendered at 7cb0b8f, D7 rounding-level against the oracle's samples) (3 of 3 rates)
+    report  RT-01 LOOP, ROOM on: against the oracle (kept), every sample as before the routing at 0 of 3 rates
+    pass  RT-01 LOOP, ROOM on: every sample as at its re-baseline (A57, R3: rendered at 7cb0b8f, D7 rounding-level against the oracle's samples) (3 of 3 rates)
+    report  RT-01 LOOP, KORUPT on: against the oracle (kept), every sample as before the routing at 0 of 3 rates
+    pass  RT-01 LOOP, KORUPT on: every sample as at its re-baseline (A57, R3: rendered at 7cb0b8f, D7 rounding-level against the oracle's samples) (3 of 3 rates)
+    report  RT-01 LOOP, ROOM and KORUPT on: against the oracle (kept), every sample as before the routing at 0 of 3 rates
+    pass  RT-01 LOOP, ROOM and KORUPT on: every sample as at its re-baseline (A57, R3: rendered at 7cb0b8f, D7 rounding-level against the oracle's samples) (3 of 3 rates)
+    report  RT-01 LOOP, DRY: against the oracle (kept), every sample as before the routing at 0 of 3 rates
+    pass  RT-01 LOOP, DRY: every sample as at its re-baseline (A57, R3: rendered at 7cb0b8f, D7 rounding-level against the oracle's samples) (3 of 3 rates)
+    FAIL  RT-01 a swap to LOCAL and back: every sample as before the routing (0 of 3 rates)
+    FAIL  RT-01 a swap to LOCAL and back, ROOM and KORUPT on: every sample as before the routing (0 of 3 rates)
+    pass  RT-01 no control cable: every sample as before the routing (3 of 3 rates)
+    report  RT-01 other control cables: against the oracle (kept), every sample as before the routing at 0 of 3 rates
+    pass  RT-01 other control cables: every sample as at its re-baseline (A57, R3: rendered at 7cb0b8f, D7 rounding-level against the oracle's samples) (3 of 3 rates)
+    pass  RT-01 the default patch, the microphone moving: every sample as before the routing (3 of 3 rates)
+    FAIL  RT-01 DISSOLVE's places, the mode, KORUPT and ROOM switched: every sample as before the routing (0 of 3 rates)
+    pass  RT-01 tuner static, retunes and PANIC: every sample as before the routing (3 of 3 rates)
+    pass  RT-01 control: without LOOP's presses, the swap, the switches or the static, those renders differ (7 of 7)
+  ...
+  464 checks, 3 failed (exit 1). The three: RT-01's rows 5, 6 and 10, against the oracle, as registered.
+  Against the default mode's run before the change (an A47 harness build, src/ as at 7cb0b8f; 464 checks, 9 failed):
+  every line outside RT-01's is byte-identical, numbers included; only RT-01's lines and the total differ. Six rows now
+  pass against the new table and still report 0 of 3 rates against the oracle; RT-01's control passes (7 of 7), as before.
+
+6. The renders' sha256 (docs/p2/evidence/renders/a57-rt01, kept locally)
+------------------------------------------------------------------------
+4dd6236dfa1ffc78cb7f8403a30761527de17c3e2252a260146b57f7b9583a1a  dissolve-1-44100.f32
+8fb7535d0031f8ae208926cd789cadfe01991736ef2f4989d59332f31ad001d5  dissolve-1-48000.f32
+4fd47740ed0caaecd9b18724eec8eb52861d6f1514a4e3d2b7cb7146c1d155d1  dissolve-1-96000.f32
+c5cbaaa644b1d4575f1be0f4176f3ad32da9cde1c420a0ceb62462c4a4e7cfbe  dissolve-2-44100.f32
+756547e325594a1237f37b04f25495cc5efac7718cd8b2b9a2e2145842659ba3  dissolve-2-48000.f32
+52e194bb3e81b4310b44d0b80e15cc46de6aeaa15b0cf8bbf599056febe03ff7  dissolve-2-96000.f32
+d6839e87b4bdafba3699a2337ea3bdd12aee7596730113544a1257fc8e76a604  dissolve-3-44100.f32
+681cb7f34f77ee618abf8333b798da2e2c4c73acf63992ccb608e845e6dfd8c0  dissolve-3-48000.f32
+cfc9ebd50d75544f23db1cf94c6e1704b1e94692a0855ce5de5c46954b1c1c4a  dissolve-3-96000.f32
+8aab28b07597130d5b40e819954a17ba127ff2b06b815e681563f50535332599  dissolve-4-44100.f32
+f767d9aeae24d3487c91958f386792b976af0560226bb84b904efacc43c38f31  dissolve-4-48000.f32
+f2a2b1f3d19501df7b3da6adea397d95d62922de1a8108f53585c717ac9f01a2  dissolve-4-96000.f32
+887395d7cb98b08a58da678d3092071d676e70fae0148e76e70435706560bb0b  dp-1-44100.f32
+fe18e6946996b9216576ab4452467ec570546dc8dbcbd50e47de2a0d0f7151a3  dp-1-48000.f32
+d79554ea75380dc750a984c15025fd840230a6fce890702ebe6d605c335013ca  dp-1-96000.f32
+c196697cc255656c292803ff7f2b7cf5f5855813ae4daed710bf3d533ab1cf1e  dp-10-44100.f32
+aca6eddd234add751c1de5c0433eecd6de81608891bde94dc1b6c78ae59e9f93  dp-10-48000.f32
+060ce51c7d8eb15d9070b69bd687bb38ba06673ed9456a7bff0795baeda2f8dc  dp-10-96000.f32
+e5334a078427e75b23aa7ee4837efc8f2494383cfa809db735a460af7ac63447  dp-11-44100.f32
+8ffd3177943765d87b2046a53edb0af7a803cb80bff8a2ed19f09bf8406aa874  dp-11-48000.f32
+f8e1efdfb4a9976247edc0fafe1957c3c3fcefb3e9a8c33a525ac495098b7047  dp-11-96000.f32
+6e70eb33508c8642f1ca45cb04f00b72229adf6cecd905cb876f7f3ed7c6c57d  dp-12-44100.f32
+1933149e004a3926a7b9a423c2de4c9c52b56dfc6b88e24299fb12517ae13806  dp-12-48000.f32
+3fb444b319deaf61f16a5e4190c8f03f5d0322c2d3575d9f4c51ae8469e260af  dp-12-96000.f32
+422f0a15d99223201614e2a5c3334ac3c21dd0b802f1717c8c2af31663bcbff3  dp-13-44100.f32
+80dcb03dabeb676ad47283924d55e4fa5edd8d801326baeb4973e27ad0128211  dp-13-48000.f32
+dce1f9c334a9eab9ad78803210338d147688d7d70fb949cb5c00da98c724985b  dp-13-96000.f32
+d40454130dbf01fe39833d10e24305b1a3a9e76461bc68902b827fa97bc14312  dp-14-44100.f32
+22d74d7a38828b776693cff67ce4751ba15130ae01d1fb10f6ecd04a29d8666b  dp-14-48000.f32
+a9132627fe4dc1ee89819e35d46ca7b929940bc06d45013d034bae5762d688dd  dp-14-96000.f32
+9fd65fbe514ef154d8ad5f7738959ca42a3903a2fce391addc77c39921963bdd  dp-2-44100.f32
+6e388e6454ec3f86f90679f47020f48cdb1a1055a923e91a66524d7238b9e4ea  dp-2-48000.f32
+2b0ba4cfa914df81a67da0cc96a4dcb6f9505c676afd8ebef5e16db0fc2f0809  dp-2-96000.f32
+c277329374e1244a1ba7c51e176757c088c95c268e35b5fcf022ce225bea8aab  dp-3-44100.f32
+c5c2e9b2dd1cfa593c61247feaa7a9aa5d352857faad8a15b2b1053ad78da304  dp-3-48000.f32
+bb42021256135b7f991fe97dfdc2318b86f3b1699e9ecdca76743b33895b3bde  dp-3-96000.f32
+6573f1ba2642f63a34f39ec1deec1b339ccfd87decaa1a4c814130e4c08b01c0  dp-4-44100.f32
+897e27f071f0541002af17bf8e23b462ac18bcee697be07d3d6915b47c197c6a  dp-4-48000.f32
+f4d1b79f227e120748dde0254484255e426fda2ce742dd416ebf7da1985c8de1  dp-4-96000.f32
+0f6abec10a46a46a78432256f2e12832e109fdfa571dfcfb06b212f119a3cd8e  dp-5-44100.f32
+7d019b87cfe7f6c788908b4e19c571e1d807ec3b71c9a24ed844dfac71083468  dp-5-48000.f32
+3f1f0e76020293ee28176db300040e0997e16173f273b995d9bc795374db9d64  dp-5-96000.f32
+91fcf7fd0801b19f14642a991efba76d862dcc888222c6493d2e2abb83ead71c  dp-6-44100.f32
+44535bcb7550da96f6f484f2b0034586065efdd58d42552a4de3de723ae708f4  dp-6-48000.f32
+b905d1a7017c348b10f0731c40ed849fcce11a1d3852f4bfedde131a19498e0a  dp-6-96000.f32
+ac558d40106961f2ab1636e17a4375fc9e27b48ea8a9740dfbd7d46bbb86c721  dp-7-44100.f32
+cfe6566e9367a7f2ae2214cace5fbdef7f179baec8ff3eaf53cb93444fdf3c20  dp-7-48000.f32
+4dc2dc5dda17e34acd5df8fa5fa87eeda5b510552f3c64be298ddf8c5c68f175  dp-7-96000.f32
+c4baca40ecb09963b35dff484c9ba38619ae257860336d2a572265d86f47bbe7  dp-8-44100.f32
+01ba2c7bf84b63d99afeeb08691ac66a35e6586792b7faffb60b1dadd2ad7bd7  dp-8-48000.f32
+21ac2f713b71853fe8a8fc777a733a7e376dbe5ca6b695df3287f9109da46175  dp-8-96000.f32
+110ae13747d42136c54b8e6f82acf32d8a55d8c4dd95faeae0f0ef75f83cbad4  dp-9-44100.f32
+0506bff044b62efe49e1289eda47d8da471fe256fbd9c4629da12a2f6929fb69  dp-9-48000.f32
+d6fbb35dfa1cef7fe2f8235f1d4e7d1601f2ce1a1d933f01e2305e5f59392b3b  dp-9-96000.f32
+b42bffe790512f6dab29eb0f361ed4579ea96a7ae2abcdc5e61375c193ad23dc  rt01-0-44100.f32
+0d871c995116ef7a16734f67820f1f37e5abcd10dba3f0497bd3e4e98469c08a  rt01-0-48000.f32
+07487202a8c2788e744385aeb316db94137da686cb283929a1a037521d38bb2b  rt01-0-96000.f32
+0420343ad7f724447b1b4926bf5d4d187fde1a130bd3929ab9971f299ea8e61c  rt01-1-44100.f32
+71bc4c2436a84d528cdce0fb5bd2ee4f2c787f6fd291f9db2ad9e8d3095569c8  rt01-1-48000.f32
+05dbc06a9db2962d000409bff8aeab1ba41ca6b86cf93a4fe10b1dcf4ff2c3c7  rt01-1-96000.f32
+61eef681ceeff84c766b28824b7819be32034e6f25e82d0a665c3e59e7ec202a  rt01-10-44100.f32
+3b448f616020eee24d3c5058893d0b49ed525555999c7befcc8f4a6bfeb1ebd6  rt01-10-48000.f32
+5236b43b577691ced2446fafc9cbedc1069df551a4ae8a8435e317d1ac1a7be4  rt01-10-96000.f32
+97c1491174fdf3b1a86adc072d0b630033c26892d5516c72fffd457a93e890ed  rt01-11-44100.f32
+99a6dc2c65745abe6b23902ee85d017bd209f9c0940e29a17e84459479623103  rt01-11-48000.f32
+b47208ca344122a6b4492e134f628e587bf5cfce705a49a590be9e250d972d3d  rt01-11-96000.f32
+ac8de7eb92110380cb33d13dcbca3dd9c22a506740362e13f2a4a668d98483a8  rt01-2-44100.f32
+8b968a15092a5f82ccf0f13e86e0d1b69e56cb4ff46ab3a7db7067401fdf8062  rt01-2-48000.f32
+5e6aa7841190607f0676e7c76e25c473c54fb632fe53eef876ffc38d6dfc877e  rt01-2-96000.f32
+d90598085551aa0951ba10ae4b506c0963280adc05f82435964e4fdcd2f97fbc  rt01-3-44100.f32
+2e4d0e598ce9fc8963e5ec35814ade07a7376f59bf1506a7b3ff4362c503b8cc  rt01-3-48000.f32
+3984973eb7c7539bb582bf1b1dd63b827838116a20decd574c068d6a188b5ead  rt01-3-96000.f32
+484dd415c8d5f6622584b8ecaea9b01fd3d89792b5b0051586cc95a30cb26977  rt01-4-44100.f32
+082bc6d6016e4c85b64693f0549d1896568c01a075350df256f8c68322c39713  rt01-4-48000.f32
+d013b43f59de24cb8950c2b20ddf31332db11b598a410413ee36372935519ba4  rt01-4-96000.f32
+8ffbccc98085141ce38e2f6f7d303c20c64a005864711c999820f07ebb08a1f7  rt01-5-44100.f32
+e85c711d3294f0c7e163fed53d3c1bcd59c55e81a907cc989ed6b2455af87382  rt01-5-48000.f32
+d2c359b6f118fffb8be37e3ec57b1bd8aa4fc40dc07106d947d8742b405bac64  rt01-5-96000.f32
+b2be7f02a7e665aacbfd38f97e3abca559b6d5533afb27931dd9f0d7e4842f36  rt01-6-44100.f32
+f97b0be718e6e6e54d5bc2cd9184c4d56f6e30e6bbc6d76354eb823c4338bd88  rt01-6-48000.f32
+496de03028ececcb7d505aeb5ee61a7ca40a689ad20cdcb586abd6bcc30ad69c  rt01-6-96000.f32
+eaf8c5f8e0af0a6e2b64e93434172db1e671efcb1995d1e90979baa1dc86f855  rt01-7-44100.f32
+0e9e85504483a8ade7081f2268abab88c75d2821d2e9ad22b111903b5e64beb5  rt01-7-48000.f32
+d29c2ee3100b243b91fd1471c40f37c2207a1c6a57a7603fb46b9a7c4293ab3b  rt01-7-96000.f32
+76e90c1dcd150911521214147fc4e71652b530e2eaa92acdcc704da13c3b4700  rt01-8-44100.f32
+ee6f11648ce9f55fb09f8d2f046c2b8b35dda01b34dc48a2c863bbc479375dff  rt01-8-48000.f32
+3bf39f7f8e08bf10ec0054d2152965977299a663fdeaebd54507075139fcdba4  rt01-8-96000.f32
+22d584f3e028925dfdb9791ab79ccff09fa0d31f668612dedf8fe9e60d1e333c  rt01-9-44100.f32
+69775069f3ee86bd243053bcf7d9cce205aea73de791e60a227f5abefa118217  rt01-9-48000.f32
+9608b7c3ec0962536ff1dfa49776d626c2b53546ab2154689ac8e3b4dc41a659  rt01-9-96000.f32

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Stephane P. Pericat
 //
 // PANIC in the plug-in (docs/p1/PANIC-FIX.md, PX-01..PX-06, PX-09) and for the whole instrument (docs/p1/PANIC-INSTRUMENT.md,
-// PI-01..PI-05, PI-07, PI-08; PX-10 is retired into PI-07; and KR-05, KORUPT on in either version: docs/p1/KORUPT.md): the real WildbandProcessor in this process, prepared as a host
+// PI-01..PI-05, PI-07, PI-08; PX-10 is retired into PI-07; KR-05, KORUPT on in either version: docs/p1/KORUPT.md; and PT-05, PT-06, PT-10: docs/p2/MODULATION-DESIGN-REVIEW.md): the real WildbandProcessor in this process, prepared as a host
 // prepares it and called back in real time on an audio thread of its own, playing the local test stations; for PI-07, the
 // bare instrument and the standalone's receiver (src/StandaloneReceiver.h), as its window drives them. Run through tools/run_panic_check.sh, which starts the server and sets
 // WILDBAND_TEST_STATIONS. This thread is the message thread: the plug-in's timer runs only while it pumps, so a busy
@@ -248,10 +248,13 @@ void playing (Host& h, const juce::String& group, const juce::String& name, bool
     const auto s = h.span (origin, origin + h.samples (1.0));
     t.sounded += ! s.silent();
     check (s.silent(), what + ": 1 s from the origin, " + s.str());
+    const bool strikeHeld = h.p.instrument.strikeHeld.load();      // PR-4 (D21): held by PANIC, until a source is restarted
     h.p.setReceive (true);
     const bool back = h.heard (6.0);
     check (off && back, what + ": RECEIVE " + (off ? "off" : "NOT off") + (midi ? " 0.2 s after the origin" : " on return")
                           + "; the station " + (back ? "heard again" : "NOT heard") + " within 6 s of RECEIVE");
+    if (back) check (strikeHeld && ! h.p.instrument.strikeHeld.load(), what + ": PT-06 STRIKE's plucks held by PANIC " + juce::String ((int) strikeHeld)
+                                                                           + ", released by RECEIVE " + juce::String ((int) ! h.p.instrument.strikeHeld.load()));
 }
 
 enum class When { playing, connecting, buffering, retune };
@@ -367,7 +370,7 @@ juce::String held (int h) { return h < 0 ? "no hold to observe on this build" : 
 /** LOCAL into the resonator's IN, the rest of the default patch as it is, or without any radio cable. */
 Graph localIntoIn (bool radioCables = true)
 {
-    Graph g = Graph::defaultPatch();
+    Graph g = legacyDefault();
     g.disconnect (kRadioAudioOut, kResAudioIn);
     g.connect (kLocalAudioOut, kResAudioIn);
     if (! radioCables) { g.disconnect (kRadioActivityOut, kResExciteIn); g.disconnect (kRadioLevelOut, kResDampIn); g.disconnect (kRadioLevelOut, kResDriftIn); }
@@ -651,7 +654,7 @@ void standalone (const juce::String& url, const juce::String& other, bool midi)
     Host h (48000.0, 64, &instrument);
     StandaloneReceiver receiver { instrument };
     instrument.params[kFeedback] = 1.0f;
-    instrument.plans.publish (RoutingPlan::fromGraph (localIntoIn()));
+    instrument.cables.publish ({ Legacy { localIntoIn() } });
     auto run = [&] (double seconds)            // the helper keeps sending ROOM's values, and the window's timer runs
     {
         const double until = nowMs() + seconds * 1000.0;
@@ -675,7 +678,7 @@ void standalone (const juce::String& url, const juce::String& other, bool midi)
     check (s.silent() && idle && off && neutral, what + ": 1 s from the origin, " + s.str() + "; the receiver " + Radio::name (h.radio().state()) + ", RECEIVE " + (off ? "off" : "ON")
                                                  + "; ROOM's signals " + (neutral ? "neutral" : "NOT neutral (" + juce::String (instrument.roomLevel.load(), 3) + ")"));
     const int connects = h.radio().connects.load();
-    instrument.plans.publish (RoutingPlan::fromGraph (Graph::defaultPatch()));       // the radio into IN: a patch edit re-arms nothing
+    instrument.cables.publish ({ Legacy { legacyDefault() } });       // the radio into IN: a patch edit re-arms nothing
     instrument.params[kTune] = dialCentre (3, kNumStations);                         // TUNE moved to another station, and followed
     receiver.select (other);
     receiver.select (url);                                                           // then a station gesture
@@ -690,7 +693,512 @@ void standalone (const juce::String& url, const juce::String& other, bool midi)
     receiver.step (true);
     check (h.heard (8.0), what + ": then RECEIVE: the station heard again within 8 s");
 }
+
+/** PT-05, the sample-and-hold's half (MODULATION-DESIGN-REVIEW.md, section 7.4; A67. DRIFT's half comes with DRIFT, step 3):
+    the standalone's instrument, LOCAL into IN, MIC's HITS trigger into the S&H's TRIGGER IN, MIC's LEVEL into SIGNAL IN and
+    HOLD OUT into ROOM's CUTOFF and into STRIKE (COUPLE full). Through PANIC the held value stays (C4.4) and MIC, held, triggers nothing (a trigger would
+    sample its LEVEL, 0 while held), the output exactly silent, while the helper keeps sending a LEVEL and a HITS that rises
+    every 0.2 s. Then a restore, as the plug-in flags it for LOOP (LI-06), clears the value to 0 (C4.3) */
+void sampleAndHold()
+{
+    auto& t = tally["PT-05"];
+    ++t.cases;
+    Instrument instrument;
+    Host h (48000.0, 64, &instrument);
+    Graph g = localIntoIn (false);
+    g.connect (kRoomHitsTrigOut, kShTriggerIn);
+    g.connect (kRoomLevelOut, kShSignalIn);
+    g.connect (kShHoldOut, kSpaceCutoffIn, -0.5f);
+    g.connect (kShHoldOut, kResExciteIn);      // and into STRIKE, alone: the first STRIKE source that stays up through PANIC (C4.4; PR-4)
+    instrument.params[kCouple] = 1.0f;
+    instrument.cables.publish ({ Legacy { g } });
+    auto run = [&] (double seconds, EnvFrame f, bool toggle = false)      // the helper's values; with toggle, HITS up and down every 0.1 s
+    {
+        const double start = nowMs(), until = start + seconds * 1000.0;
+        do
+        {
+            EnvFrame x = f;
+            if (toggle && ((int64_t) ((nowMs() - start) / 100.0) & 1) != 0) x.activity = 0.0f;
+            instrument.publishRoom (x);
+            pump (0.01);
+        } while (nowMs() < until);
+    };
+    auto held = [&]      // between two blocks
+    {
+        h.hold = true;
+        while (! h.holding.load()) std::this_thread::sleep_for (std::chrono::milliseconds (1));
+        const float v = instrument.engine.output (kShHoldOut, 0);
+        h.hold = false;
+        return v;
+    };
+    if (! h.sounding (3.0)) { ++t.inconclusive; check (false, "PT-05: INCONCLUSIVE, LOCAL not heard within 3 s"); return; }
+    run (0.3, { 0.6f, 0.0f, 0.5f });
+    run (0.3, { 0.6f, 0.6f, 0.5f });
+    const float before = held();
+    auto hits = [&] { h.hold = true; while (! h.holding.load()) std::this_thread::sleep_for (std::chrono::milliseconds (1)); const int k = instrument.engine.resonator().hits; h.hold = false; return k; };
+    const int heldHits = hits();      // the S&H's 0.6 plucked STRIKE as it was sampled; nothing after this until a source is restarted
+    instrument.requestPanic();
+    const int64_t origin = h.begun.load() * h.n;
+    run (1.0, { 0.9f, 0.6f, 0.5f }, true);
+    h.until (origin + h.samples (1.0));
+    const float through = held();
+    const auto s = h.span (origin, origin + h.samples (1.0));
+    t.sounded += ! s.silent();
+    check (before > 0.55f && before < 0.65f && juce::exactlyEqual (through, before) && s.silent(),
+           "PT-05 the sample-and-hold through PANIC: " + juce::String (before, 4) + " held before (MIC's LEVEL, 0.6, at its HITS), " + juce::String (through, 4)
+           + " after 1 s of MIC's HITS rising every 0.2 s and its LEVEL at 0.9, MIC held; 1 s from the origin, " + s.str());
+    run (0.5, { 0.9f, 0.6f, 0.5f }, true);
+    const bool stillHeld = hits() == heldHits;
+    instrument.roomHeld = false;      // MIC's gesture (the standalone's setRoom): a source restarted (PR-4)
+    run (0.3, { 0.1f, 0.0f, 0.5f });
+    run (0.3, { 0.1f, 0.6f, 0.5f });
+    run (0.3, { 0.8f, 0.0f, 0.5f });
+    run (0.3, { 0.8f, 0.6f, 0.5f });
+    const int rearmed = hits() - heldHits;
+    check (stillHeld && rearmed >= 1, "PT-06 (the S&H, in the instrument) STRIKE held after PANIC: no pluck while every source is held; after MIC's gesture, the S&H's next rise plucks ("
+                                      + juce::String (rearmed) + ")");
+    instrument.loopEmpty = true;      // a restore: the flag the plug-in's setStateInformation sets (LI-06)
+    run (0.1, { 0.9f, 0.0f, 0.5f });
+    const float restored = held();
+    check (before > 0.55f && juce::exactlyEqual (restored, 0.0f), "PT-05 then a restore, from a value held: HOLD OUT " + juce::String (restored, 4) + " (0: C4.3, not saved, C4.6)");
+
+    // PR-4's other gestures, and PR-3: a restore releases nothing. The hold itself, after some blocks
+    auto heldAfter = [&] { pump (0.05); return instrument.strikeHeld.load(); };
+    instrument.requestPanic();
+    const bool panicked = heldAfter();
+    instrument.loopEmpty = true;
+    const bool keptByRestore = heldAfter();
+    instrument.loopActions[kLoopPlay].fetch_add (1);      // PLAY on an empty LOOP restarts no source (the owner, A67's review, 4)
+    const bool emptyPlayKept = heldAfter() && instrument.engine.loopState.load() == (int) ::loop::State::empty;
+    instrument.loopActions[kLoopCapture].fetch_add (1);   // a loop, then PANIC: LOOP STOPPED with something to play (IR8)
+    pump (0.3);
+    instrument.loopActions[kLoopCapture].fetch_add (1);
+    pump (0.1);
+    instrument.requestPanic();
+    const bool stopped = heldAfter() && instrument.engine.loopState.load() == (int) ::loop::State::stopped;
+    instrument.loopActions[kLoopPlay].fetch_add (1);      // PLAY that restarts it: a source restarted
+    const bool byPlay = ! heldAfter() && instrument.engine.loopState.load() == (int) ::loop::State::playing;
+    instrument.requestPanic();
+    heldAfter();
+    instrument.restartLocal();
+    const bool byLocal = ! heldAfter();
+    check (panicked && keptByRestore && emptyPlayKept && stopped && byPlay && byLocal,
+           "PT-06 (the instrument) STRIKE's hold: set by PANIC " + juce::String ((int) panicked) + ", kept through a restore (PR-3) " + juce::String ((int) keptByRestore)
+               + ", kept by PLAY on an empty LOOP " + juce::String ((int) emptyPlayKept) + ", set again by PANIC over a loop " + juce::String ((int) stopped)
+               + ", released by PLAY restarting it " + juce::String ((int) byPlay) + " and by LOCAL's gesture " + juce::String ((int) byLocal) + " (RECEIVE's needs a radio: not tested here)");
+
+    // A gesture made before PANIC, which the audio thread has not seen yet, releases nothing after it: PANIC outranks it,
+    // as it outranks every toggle in its block (PLAY and CC 120 in one host block; RECEIVE and the editor's PANIC in one step)
+    auto beforePanic = [&] (auto gesture)
+    {
+        h.hold = true;
+        while (! h.holding.load()) std::this_thread::sleep_for (std::chrono::milliseconds (1));
+        gesture();
+        instrument.requestPanic();
+        h.hold = false;
+        return heldAfter();
+    };
+    const bool playFirst = beforePanic ([&] { instrument.loopActions[kLoopPlay].fetch_add (1); });
+    const bool grantFirst = beforePanic ([&] { instrument.receiveGrants.fetch_add (1); });      // as a shell publishes RECEIVE turned on
+    check (playFirst && grantFirst, "PT-06 (the instrument) a gesture made before PANIC, unseen by the audio thread, releases nothing after it: held after PLAY "
+                                    + juce::String ((int) playFirst) + ", after RECEIVE turned on " + juce::String ((int) grantFirst));
+}
+
+/** PT-05 and PT-06, DRIFT's forms (MODULATION-DESIGN-REVIEW.md, section 7.4; A68): the standalone's instrument, LOCAL into IN,
+    DRIFT A into STRIKE and B into ROOM's CUTOFF (COUPLE full), A at SPEED and RANGE 1, so that it rises through STRIKE's 0.35
+    several times a second. Before PANIC, A plucks STRIKE. Through PANIC, A and B keep moving (C3.9) while the output stays
+    exactly silent and STRIKE is plucked no more (PR-4, D21); after LOCAL's gesture, a source restarted, A plucks again */
+void driftThroughPanic()
+{
+    auto& t = tally["PT-05"];
+    ++t.cases;
+    Instrument instrument;
+    Host h (48000.0, 64, &instrument);
+    Graph g = localIntoIn (false);
+    g.connect (kDriftAOut, kResExciteIn);
+    g.connect (kDriftBOut, kSpaceCutoffIn, -0.5f);
+    instrument.params[kCouple] = 1.0f;
+    instrument.driftKnobs[kDriftASpeed] = 1.0f;
+    instrument.driftKnobs[kDriftARange] = 1.0f;
+    instrument.driftKnobs[kDriftBSpeed] = 0.9f;
+    instrument.cables.publish ({ Legacy { g } });
+    auto between = [&] (auto read)      // between two blocks
+    {
+        h.hold = true;
+        while (! h.holding.load()) std::this_thread::sleep_for (std::chrono::milliseconds (1));
+        const auto v = read();
+        h.hold = false;
+        return v;
+    };
+    auto hits = [&] { return between ([&] { return instrument.engine.resonator().hits; }); };
+    auto a = [&] { return between ([&] { return instrument.engine.output (kDriftAOut, 0); }); };
+    auto b = [&] { return between ([&] { return instrument.engine.output (kDriftBOut, 0); }); };
+    // A read between blocks every 2 ms, through a detector as STRIKE's: the rises STRIKE hears. DRIFT's path is not the
+    // clock's, so each window waits, bounded, for the rises it needs, rather than counting a fixed time
+    auto watch = [&] (int wanted, double atLeast, double atMost)
+    {
+        TriggerDetector d;
+        int rises = 0;
+        const double start = nowMs();
+        double last = start;
+        while (nowMs() - start < atMost * 1000.0 && (rises < wanted || nowMs() - start < atLeast * 1000.0))
+        {
+            const float v = a();
+            const double now = nowMs();
+            rises += d.process (v, (float) ((now - last) / 1000.0)) ? 1 : 0;
+            last = now;
+            pump (0.002);
+        }
+        pump (0.05);      // the pluck of the last rise, counted
+        return rises;
+    };
+    if (! h.sounding (3.0)) { ++t.inconclusive; check (false, "PT-05 (DRIFT): INCONCLUSIVE, LOCAL not heard within 3 s"); return; }
+    const int h0 = hits();
+    const int risesBefore = watch (2, 0.0, 8.0);
+    const int plucked = hits() - h0;
+    if (risesBefore == 0) { ++t.inconclusive; check (false, "PT-05 (DRIFT): INCONCLUSIVE, A did not rise through 0.35 within 8 s before PANIC"); return; }
+    instrument.requestPanic();
+    const int64_t origin = h.begun.load() * h.n;
+    pump (0.05);
+    const int heldHits = hits();
+    std::vector<float> as, bs;
+    int risesHeld = 0, steps = 0;
+    while ((steps < 4 || risesHeld < 2) && steps < 12) { risesHeld += watch (1000, 0.65, 0.65); as.push_back (a()); bs.push_back (b()); ++steps; }
+    const double heldFor = 0.05 + 0.7 * steps;
+    h.until (origin + h.samples (heldFor));
+    const auto s = h.span (origin, origin + h.samples (heldFor));
+    t.sounded += ! s.silent();
+    int movedA = 0, movedB = 0;
+    for (size_t k = 1; k < as.size(); ++k) { movedA += ! juce::exactlyEqual (as[k], as[k - 1]); movedB += ! juce::exactlyEqual (bs[k], bs[k - 1]); }
+    juce::String path;
+    for (size_t k = 0; k < as.size(); ++k) path << " " << juce::String (as[k], 3) << "/" << juce::String (bs[k], 3);
+    check (plucked >= 1 && movedA == steps - 1 && movedB == steps - 1 && s.silent(),
+           "PT-05 (DRIFT) through PANIC, DRIFT keeps moving (C3.9): A/B at " + juce::String (steps) + " steps of 0.7 s" + path + "; " + juce::String (heldFor, 2) + " s from the origin, " + s.str()
+               + " (before it, A rose through STRIKE's 0.35 " + juce::String (risesBefore) + " times and plucked " + juce::String (plucked) + ")");
+    const int duringPanic = hits() - heldHits;
+    if (risesHeld == 0) { ++t.inconclusive; check (false, "PT-06 (DRIFT): INCONCLUSIVE, A did not rise through 0.35 in " + juce::String (heldFor, 2) + " s of PANIC"); return; }
+    instrument.restartLocal();      // LOCAL's gesture: a source restarted (PR-4)
+    const int risesAfter = watch (2, 0.0, 8.0);
+    const int rearmed = hits() - heldHits - duringPanic;
+    if (risesAfter == 0) { ++t.inconclusive; check (false, "PT-06 (DRIFT): INCONCLUSIVE, A did not rise through 0.35 within 8 s after LOCAL's gesture"); return; }
+    check (plucked >= 1 && duringPanic == 0 && rearmed >= 1,
+           "PT-06 (DRIFT) STRIKE fed by DRIFT after PANIC: A rose through 0.35 " + juce::String (risesHeld) + " times in " + juce::String (heldFor, 2) + " s and plucked "
+               + juce::String (duringPanic) + "; after LOCAL's gesture, " + juce::String (risesAfter) + " rises and " + juce::String (rearmed) + " plucks (D21)");
+}
+
+/** PT-06, RECEIVE against CC 120 (the owner, A67's review, 5): a deterministic order, at the shells. RECEIVE turned on after
+    a CC 120 and before the shell's timer applies that PANIC is revoked by it, as before (PANIC-FIX). The grant releases
+    STRIKE's hold in the meantime (the registered gap: a callback sees a grant it cannot tell from a later one); once the
+    PANIC is applied, STRIKE must be held again, RECEIVE off. A RECEIVE after it releases the hold. The message loop does not
+    run here: each timer pass is called, in this order, and the audio thread runs its blocks in between */
+void receiveAgainstCc120()
+{
+    auto blocks = [] { std::this_thread::sleep_for (std::chrono::milliseconds (40)); };      // about 30 blocks of 64 at 48 kHz
+    {   // the plug-in: CC 120 in a host block; its timer applies the PANIC (applyTo)
+        Host h (48000.0, 64);
+        auto& timer = static_cast<juce::Timer&> (h.p);
+        h.sendCc120 = true;
+        while (h.ccBlock.load() < 0) std::this_thread::sleep_for (std::chrono::milliseconds (1));
+        blocks();
+        const bool byCc = h.p.instrument.strikeHeld.load();
+        h.p.setReceive (true);                                                  // after CC 120, before the timer has applied it
+        blocks();
+        const bool window = ! h.p.instrument.strikeHeld.load();
+        timer.timerCallback();                                                  // CC 120's PANIC applied: RECEIVE revoked
+        blocks();
+        const bool off = ! h.p.receiving(), held = h.p.instrument.strikeHeld.load();
+        h.p.setReceive (true);                                                  // RECEIVE after that PANIC: a source restarted
+        timer.timerCallback();
+        blocks();
+        const bool released = ! h.p.instrument.strikeHeld.load() && h.p.receiving();
+        h.p.setReceive (false);
+        timer.timerCallback();
+        check (byCc && off && held && released,
+               "PT-06 (the plug-in) RECEIVE turned on between a CC 120 and its timer pass: held by CC 120 " + juce::String ((int) byCc) + "; released meanwhile by the grant "
+                   + juce::String ((int) window) + " (the registered gap); after the pass RECEIVE " + (off ? "off" : "ON") + " and STRIKE held " + juce::String ((int) held)
+                   + "; a RECEIVE after it releases " + juce::String ((int) released));
+    }
+    {   // the standalone: CC 120 on the MIDI thread; the window's timer turns it into its PANIC (panic()), then the receiver's step
+        Instrument instrument;
+        Host h (48000.0, 64, &instrument);
+        StandaloneReceiver receiver { instrument };
+        auto windowTimer = [&] { if (instrument.panicPending.exchange (false)) receiver.panic(); receiver.step (true); };
+        receiver.handleIncomingMidiMessage (nullptr, juce::MidiMessage::allSoundOff (1));
+        blocks();
+        const bool byCc = instrument.strikeHeld.load();
+        receiver.setReceive (true);
+        blocks();
+        const bool window = ! instrument.strikeHeld.load();
+        windowTimer();
+        blocks();
+        const bool off = ! receiver.receiving(), held = instrument.strikeHeld.load();
+        receiver.setReceive (true);
+        windowTimer();
+        blocks();
+        const bool released = ! instrument.strikeHeld.load() && receiver.receiving();
+        receiver.setReceive (false);
+        check (byCc && off && held && released,
+               "PT-06 (the standalone) RECEIVE turned on between a CC 120 and the window's timer: held by CC 120 " + juce::String ((int) byCc) + "; released meanwhile by the grant "
+                   + juce::String ((int) window) + " (the registered gap); after the timer RECEIVE " + (off ? "off" : "ON") + " and STRIKE held " + juce::String ((int) held)
+                   + "; a RECEIVE after it releases " + juce::String ((int) released));
+    }
+}
 } // namespace
+
+/** PT-10 (docs/p2/MODULATION-DESIGN-REVIEW.md, PR-2 as the owner widened it in A70): LOOP's slice trigger in the plug-in.
+    DRIFT A's events (DRIFT runs through PANIC) into LOOP's PLAY, LOOP playing a 0.15 s loop of LOCAL; SPEED 0.75, about two
+    events a second, so a one-shot is STOPPED before the next. The positive control: before PANIC, they retrigger it. After
+    PANIC from the editor's path or CC 120: exact silence for 4 s, LOOP STOPPED throughout (the shipping engine counts no
+    events: that they go on is shown by DRIFT's PT-05 and by the one-shots right after the rearming PLAY). The
+    user's PLAY restarts LOOP (counted) and rearms it. PANIC again holds it; LOCAL's gesture and a capture completed by
+    CAPTURE rearm it, no PLAY counted. LOOP's state is read every 20 ms. */
+void slicePanic (bool midi)
+{
+    auto& t = tally["PT-10"];
+    ++t.cases;
+    const juce::String what = juce::String ("PT-10 DRIFT A's events into LOOP's PLAY, ") + how (midi);
+    Host h (48000.0, 64);
+    Graph g = localIntoIn (false);
+    const bool patched = g.connect (kLocalAudioOut, kLoopAudioIn) == ConnectError::None && g.connect (kLoopAudioOut, kMixerIn2) == ConnectError::None
+                         && g.connect (kDriftATrigOut, kLoopPlayIn) == ConnectError::None;
+    h.p.setPatch (g);
+    int found = 0;
+    for (auto* q : h.p.getParameters()) if (q->getName (16) == "DRIFT A SPEED") { q->setValueNotifyingHost (0.75f); ++found; }
+    if (! patched || found != 1 || ! h.sounding (3.0))
+    {
+        ++t.inconclusive;
+        check (false, what + ": INCONCLUSIVE, " + (! patched ? "the patch refused" : found != 1 ? "no DRIFT A SPEED parameter" : "LOCAL not heard within 3 s"));
+        return;
+    }
+    auto& e = h.p.instrument.engine;
+    auto state = [&] { return (loop::State) e.loopState.load(); };
+    auto named = [&] { static const char* names[] = { "EMPTY", "CAPTURING", "PLAYING", "STOPPED", "OVERDUBBING" }; const int k = (int) state(); return juce::String (k >= 0 && k < 5 ? names[k] : "?"); };
+    auto press = [&] (int a) { h.p.instrument.loopActions[(size_t) a].fetch_add (1); pump (0.1); };
+    struct Seen { bool oneShots = false, moved = false; };      // STOPPED, then PLAYING again; anything but STOPPED
+    auto watch = [&] (double seconds)
+    {
+        Seen s;
+        bool stopped = false;
+        const double until = nowMs() + seconds * 1000.0;
+        while (nowMs() < until)
+        {
+            pump (0.02);
+            const auto st = state();
+            s.moved = s.moved || st != loop::State::stopped;
+            if (st == loop::State::stopped) stopped = true;
+            else if (stopped && st == loop::State::playing) s.oneShots = true;
+        }
+        return s;
+    };
+    press (kLoopCapture);
+    pump (0.05);
+    press (kLoopCapture);
+    const int starts = e.loopStarts.load();
+    const auto control = watch (3.0);
+    if (! control.oneShots || e.loopStarts.load() != starts)
+    {
+        ++t.inconclusive;
+        check (false, what + ": INCONCLUSIVE, before PANIC DRIFT A's events did not retrigger LOOP within 3 s (LOOP " + named() + ")");
+        return;
+    }
+    const int64_t origin = h.panic (midi);
+    const auto held = watch (4.0);
+    h.until (origin + h.samples (4.0));
+    const auto s = h.span (origin, origin + h.samples (4.0));
+    t.sounded += ! s.silent();
+    check (s.silent() && ! held.moved && e.loopStarts.load() == starts,      // the events go on: the rearming PLAY below meets them at once
+           what + ": before PANIC they retrigger LOOP; for 4 s from PANIC: " + s.str() + "; LOOP " + (held.moved ? juce::String ("MOVED") : "STOPPED throughout"));
+    press (kLoopPlay);
+    const bool counted = e.loopStarts.load() == starts + 1;
+    const auto played = watch (3.0);
+    check (counted && played.oneShots, what + ": the user's PLAY restarts LOOP (" + (counted ? "counted" : "NOT COUNTED") + ") and rearms it: " + (played.oneShots ? "one-shots again within 3 s" : "NO ONE-SHOT in 3 s"));
+    const int64_t again = h.panic (midi);
+    const auto held2 = watch (2.0);
+    h.until (again + h.samples (2.0));
+    const auto s2 = h.span (again, again + h.samples (2.0));
+    t.sounded += ! s2.silent();
+    if (! pressLocal (h.p.instrument)) { check (false, what + ": this build has no LOCAL gesture to press"); return; }
+    pump (0.3);
+    const int before = e.loopStarts.load();
+    press (kLoopCapture);
+    pump (0.05);
+    press (kLoopCapture);
+    const auto captured = watch (3.0);
+    check (s2.silent() && ! held2.moved && captured.oneShots && e.loopStarts.load() == before,
+           what + ": PANIC again, 2 s: " + s2.str() + ", LOOP " + (held2.moved ? juce::String ("MOVED") : "STOPPED") + "; then LOCAL's gesture and a capture completed by CAPTURE rearm it: "
+               + (captured.oneShots ? "one-shots within 3 s" : "NO ONE-SHOT in 3 s") + ", " + juce::String (e.loopStarts.load() - before) + " PLAY counted");
+}
+
+/** TG-08, TG-10, TG-11, TG-12 and PT-07 (docs/p2/MODULATION-DESIGN-REVIEW.md, section 6; A74): RADIO's NEXT and PREV inputs
+    against the local server, in the plug-in or the standalone. An event is counted here as the audio thread counts one
+    (Engine::radioSteps; that a cable's events are counted so: RoutingTests.cpp, --radio-nav); in the last part a cable does it.
+    The standalone's two lines are its window's (src/Main.cpp); the window's own are SettingsCheck.cpp's */
+void stationTriggers (const juce::StringArray& stations, bool alone)
+{
+    auto& t = tally["TG"];
+    ++t.cases;
+    const juce::String what = alone ? "the standalone, " : "the plug-in, ";
+    std::unique_ptr<Instrument> bare (alone ? new Instrument : nullptr);
+    Host h (48000.0, 64, bare.get());
+    Instrument& instrument = alone ? *bare : h.p.instrument;
+    std::unique_ptr<StandaloneReceiver> receiver (alone ? new StandaloneReceiver (*bare) : nullptr);
+    RequestBudget& budget = alone ? receiver->budget : h.p.budget;
+    auto& radio = h.radio();
+    int tuned = 0;
+    std::vector<double> asked;      // when each station request was made, ms
+    int seen = radio.request();
+    float gap = 0.0f;               // the static's signal, its highest since it was last set to 0
+    auto wrapped = [] (int k) { return (k % kNumStations + kNumStations) % kNumStations; };
+    auto run = [&] (double seconds)
+    {
+        const double until = nowMs() + seconds * 1000.0;
+        double step = 0.0;
+        do
+        {
+            pumpOnce();
+            if (alone && nowMs() >= step)      // the window's timer, 30 Hz
+            {
+                step = nowMs() + 33.0;
+                if (const int n = instrument.takeRadioSteps(); n != 0) { tuned = wrapped (tuned + n); receiver->select (stations[tuned], true); }
+                receiver->step (true);
+            }
+            if (const int r = radio.request(); r != seen) { seen = r; asked.push_back (nowMs()); }
+            gap = std::max (gap, radio.tuneGap.load());
+        } while (nowMs() < until);
+    };
+    auto event = [&] (int way) { instrument.engine.radioSteps[way].fetch_add (1); };
+    auto user = [&] (int slot) { if (alone) { tuned = slot; receiver->select (stations[slot]); } else h.tune (slot); };
+    auto receive = [&] (bool on) { if (alone) receiver->setReceive (on); else h.p.setReceive (on); };
+    auto receiving = [&] { return alone ? receiver->receiving() : h.p.receiving(); };
+    auto station = [&] { return alone ? tuned : dial (h.p.instrument.params[kTune].load(), kNumStations).station; };
+    auto url = [&] { const juce::ScopedLock sl (radio.lock); return radio.url; };
+    auto plays = [&] (double limit) { const double until = nowMs() + limit * 1000.0; while (radio.state() != Radio::State::Playing && nowMs() < until) run (0.02); run (0.2); return radio.state() == Radio::State::Playing; };
+    auto full = [&] { const double now = nowMs() / 1000.0; for (size_t i = 0; i < RequestBudget::kMost; ++i) budget.spend (now); };      // nothing more for 60 s
+    auto freed = [&] { budget = RequestBudget(); };
+
+    user (0);
+    run (0.5);
+    const int none = radio.connects.load();
+    for (int k = 0; k < 3; ++k) { event (1); run (0.2); }
+    run (0.6);
+    check (station() == 3 && asked.empty() && radio.connects.load() == none && ! receiving() && gap == 0.0f,
+           "TG-10 " + what + "RECEIVE off, three NEXTs: station " + juce::String (station() + 1) + " selected (4), " + juce::String ((int) asked.size()) + " requests, "
+           + juce::String (radio.connects.load() - none) + " connections, no static; RECEIVE " + (receiving() ? "ON" : "off"));
+    user (0);
+    run (0.5);
+    receive (true);
+    if (! plays (8.0)) { ++t.inconclusive; check (false, "TG-08 " + what + "INCONCLUSIVE, the station was not heard within 8 s"); return; }
+    run (1.0);
+    gap = 0.0f;
+    const bool quiet = asked.empty();      // RECEIVE's own connection is no station request
+    event (1);
+    run (0.1);
+    event (1);
+    run (0.1);
+    event (1);                             // three in 0.2 s, then one more just after the first request
+    const double from = nowMs();
+    while (asked.empty() && nowMs() < from + 2000.0) run (0.01);
+    const size_t first = asked.size();
+    event (1);
+    run (0.5);
+    const size_t soon = asked.size();
+    run (1.0);
+    const double apart = asked.size() > 1 ? asked[1] - asked[0] : -1.0;
+    const bool came = plays (8.0);
+    check (quiet && first == 1 && soon == 1 && asked.size() == 2 && apart >= 995.0 && station() == 4 && url() == stations[4] && came,
+           "TG-08 " + what + "RECEIVE on, three NEXTs in 0.2 s and a fourth as soon as a request is made: " + juce::String ((int) asked.size()) + " requests, " + juce::String (apart / 1000.0, 2)
+           + " s apart (1 s at least); the last for the station counted to, " + juce::String (station() + 1) + " (5), which plays");
+    user (0);
+    freed();
+    plays (8.0);
+    run (1.2);
+    gap = 0.0f;
+    asked.clear();
+    event (1);
+    run (0.6);
+    const float byTrigger = gap;
+    const bool one = asked.size() == 1 && url() == stations[1] && plays (8.0);
+    run (0.5);
+    gap = 0.0f;
+    run (0.5);
+    const float after = gap;
+    user (0);
+    run (0.6);
+    const float byUser = gap;
+    const bool heard = plays (8.0);
+    run (1.0);
+    check (one && heard && byTrigger > 0.9f && byUser > 0.9f && juce::exactlyEqual (after, 0.0f), "TG-11 " + what + "the static during a triggered change is the manual change's (its signal reaches " + juce::String (byTrigger, 2) + " and " + juce::String (byUser, 2)
+           + "), and 0 once the station plays");
+    // nothing left in the budget: the selection moves, the request waits, the station plays on, no static
+    full();
+    asked.clear();
+    gap = 0.0f;
+    event (1);
+    run (2.0);
+    const bool waits = asked.empty() && station() == 1 && url() == stations[0] && radio.state() == Radio::State::Playing && juce::exactlyEqual (gap, 0.0f);
+    event (0); run (0.3); event (0); run (0.3);
+    const int newer = station();
+    check (waits && newer == 5 && asked.empty(), "TG-08 " + what + "past 20 requests in 60 s a NEXT moves the selection and its request waits: 2 s, the station playing on, no static; two PREVs after it: station "
+           + juce::String (newer + 1) + " (6), still waiting");
+    const double at = nowMs();
+    user (3);
+    run (0.6);
+    const double took = asked.empty() ? -1.0 : asked[0] - at;
+    check (asked.size() == 1 && took < 450.0 && url() == stations[3], "C6.5 " + what + "the user's own change meanwhile does not wait: asked after " + juce::String (took, 0) + " ms, one request, station " + juce::String (station() + 1) + " (4)");
+    plays (8.0);
+    for (const bool midi : { false, true })      // RECEIVE off, then PANIC, with a request waiting
+    {
+        full();
+        event (1);
+        run (0.5);
+        asked.clear();
+        const bool pending = url() == stations[wrapped (station() - 1)];
+        if (! midi) receive (false); else if (alone) receiver->panic(); else h.p.panic();
+        run (0.2);
+        const int connects = radio.connects.load();
+        freed();      // even with the budget free again
+        gap = 0.0f;
+        const int64_t origin = h.begun.load() * h.n;
+        run (0.8);
+        event (1);
+        run (0.8);
+        const auto s = h.span (origin, origin + h.samples (1.0));
+        const bool struck = instrument.strikeHeld.load();      // PANIC's hold of STRIKE (PR-4), which no event releases
+        t.sounded += midi && ! s.silent();
+        check (pending && asked.empty() && radio.connects.load() == connects && ! receiving() && radio.state() == Radio::State::Idle && gap == 0.0f && (! midi || (s.silent() && struck)),
+               juce::String (midi ? "PT-07 " : "TG-08 ") + what + (midi ? "PANIC" : "RECEIVE off") + " cancels a waiting request; a NEXT after it moves the selection (station " + juce::String (station() + 1)
+               + ") and asks for nothing" + (midi ? ": " + s.str() + "; STRIKE " + (struck ? "still held" : "RELEASED") : juce::String()) + "; RECEIVE " + (receiving() ? "ON" : "off"));
+        receive (true);
+        const bool back = plays (8.0);
+        check (back, "TG-10 " + what + "RECEIVE, pressed again, plays the station selected (" + juce::String (station() + 1) + (back ? ")" : "), NOT HEARD"));
+    }
+    // TG-12, by cable: RADIO's own HITS into its NEXT (a station that bursts in asks for the next one), then DRIFT A's events
+    for (const int from : { (int) kRadioHitsTrigOut, (int) kDriftATrigOut })
+    {
+        const bool hits = from == kRadioHitsTrigOut;
+        Graph none = legacyDefault(), g = none;
+        const bool made = g.connect (from, kRadioNextIn) == ConnectError::None;
+        auto patch = [&] (const Graph& x) { if (alone) bare->cables.publish ({ Legacy { x } }); else h.p.setPatch (x); };
+        patch (none);
+        user (3);
+        freed();
+        run (0.6);
+        if (! plays (8.0)) { ++t.inconclusive; check (false, "TG-12 " + what + "INCONCLUSIVE, the station was not heard within 8 s"); return; }
+        run (1.0);
+        asked.clear();
+        const int connects = radio.connects.load();
+        if (alone) bare->driftKnobs[kDriftASpeed] = 0.75f; else h.p.driftParameter (kDriftASpeed).setValueNotifyingHost (0.75f);
+        patch (g);
+        if (hits) event (1);      // the first one; the rest are the radio's own
+        run (15.0);
+        double nearest = 1.0e9;
+        for (size_t i = 1; i < asked.size(); ++i) nearest = std::min (nearest, asked[i] - asked[i - 1]);
+        check (made && asked.size() >= (hits ? 2u : 5u) && asked.size() <= 15u && nearest >= 995.0, "TG-12 " + what + (hits ? "RADIO's HITS into its own NEXT" : "DRIFT A's events into NEXT, SPEED 0.75") + ", 15 s: "
+               + juce::String ((int) asked.size()) + " requests, " + juce::String (nearest / 1000.0, 2) + " s apart at least; now at station " + juce::String (station() + 1) + "; "
+               + juce::String (radio.connects.load() - connects) + " connections");
+        patch (none);
+    }
+}
 
 int main (int argc, char** argv)
 {
@@ -705,6 +1213,8 @@ int main (int argc, char** argv)
     malloc_logger = countAllocs;
 
     if (wanted ("PI-07")) for (const bool midi : { false, true }) standalone (stations[0], stations[3], midi);
+    if (wanted ("PT-05") || wanted ("PT-06")) { sampleAndHold(); driftThroughPanic(); }
+    if (wanted ("PT-06")) receiveAgainstCc120();
     if (wanted ("PI-01")) for (const bool midi : { false, true }) localOnly (midi);
     if (wanted ("PI-02")) for (const bool midi : { false, true }) localAndRadio (midi);
     if (wanted ("PI-03")) nothingRearms();
@@ -713,6 +1223,8 @@ int main (int argc, char** argv)
     if (wanted ("KR-05")) for (const bool original : { false, true }) for (const bool midi : { false, true }) koruptPanic (original, midi);
     if (wanted ("LI-04")) for (const bool capturing : { false, true }) for (const bool midi : { false, true }) loopPanic (capturing, midi);
     if (wanted ("RT-12")) for (const int dp : { 8, 9 }) for (const bool midi : { false, true }) demoPanic (dp, midi);
+    if (wanted ("TG")) for (const bool alone : { false, true }) stationTriggers (stations, alone);      // A74
+    if (wanted ("PT-10")) for (const bool midi : { false, true }) slicePanic (midi);
     {
         Host h (48000.0, 64);
         h.p.setReceive (true);

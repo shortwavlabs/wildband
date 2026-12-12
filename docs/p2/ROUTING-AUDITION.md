@@ -1,28 +1,26 @@
-# WILDBAND — P2 routing, the third development candidate: what to listen for, installation and rollback
+# WILDBAND — P2, every connection a cable: the seventh routing candidate (audition, installation and rollback)
 
-**For the candidate in `auditions/p2-routing-3`.** It holds its commit in `COMMIT` and its files in `SHA256SUMS`. The earlier two, `auditions/p2-routing` (`e9fa44c`) and `auditions/p2-routing-2` (`4c68d34`), are kept as they were, for comparison and rollback.
-- **What it is:** audio patching between the modules ([ROUTING.md](ROUTING.md): the design, the rules, the tests, the amendments; this candidate's changes are its section 12). RADIO, LOCAL, LOOP, KORUPT, DISSOLVE, the VOICE, the RESONATOR, ROOM's FILTER, DELAY and REVERB, and a four-channel **MIXER** (LEVEL, PAN, MUTE and a meter per channel) each have audio sockets in the patch bay. Standalone, AU and VST3.
-- **What changed since `p2-routing-2`, at your audition of `4c68d34` (A42, ROUTING.md section 12):**
-  - **KORUPT's switch is a bypass.** On, KORUPT processes what its input brings. Off, MIXED is its input at unity, in stereo, untouched (VINTAGE and the −18 dB trim do not touch it); SQUARE, OSC and SUB are silent, and LOCK, TRACKING and GLITCH are 0. A cable never turns it on. Switching is click-free; PANIC as before.
-  - **KORUPT's place in the voice has its own IN VOICE** (on by default, as LOOP's). Off, KORUPT is heard only through its patch outputs, and the voice is as without it.
-  - **The voice and the resonator are named apart:** VOICE (`resonator.*`, its OUT is the voice) and RESONATOR (`rings.*`: IN, ODD, EVEN, OUT). Names only: every port ID, and so every saved project, is kept.
-  - **Normals can be disconnected, explicitly and persistently.** Double-click an input to disconnect or reconnect its normal. An active normal is a thin dashed line from its source where that is a socket (VOICE OUT into IN 1, FILTER into DELAY, DELAY into REVERB), a dot on its input otherwise; a disconnected one is crossed. Drag the dashed line's input end to move it: the normal is disconnected, and dropped on another input a cable from its source is made there. Disconnected normals are saved with the patch. Nothing is made exclusive: a cable from VOICE OUT into IN 2 with channel 1's normal connected plays the voice on both channels, deliberately.
-  - **The patch field names each module's place in the voice:** LOOP's and KORUPT's IN VOICE (and KORUPT on or bypassed), ROOM on or off, DISSOLVE's place.
-  - **Unchanged:** LOOP's IN VOICE and jack, the mixer at unity on all four inputs, MIX OUT (the mixer's sum, before the master's LEVEL and the ceiling), KORUPT's −18 dB on its patch outputs (provisional, A39), the output protection and PANIC.
-- **A project saved with `p2-routing-2` with KORUPT off and a KORUPT output cabled** now hears the bypass there: MIXED unprocessed, SQUARE, OSC and SUB silent. Switch KORUPT on to hear its processing again. KORUPT on, in the voice, plays as before.
-- **Disconnecting a normal into the voice silences what follows it.** For example, KORUPT IN's normal disconnected while KORUPT is in the voice: KORUPT hears nothing, so the resonator is excited by nothing (RT-20(d)). Reconnect it, cable something into KORUPT IN, or take KORUPT out of the voice.
-- **Nothing changes until you patch.** A new instrument opens with the default patch, every normal connected, LOOP and KORUPT in the voice (KORUPT bypassed), the mixer at unity, playing sample for sample as `p1-loop` does (RT-01, exact).
-- **What it is not:** musical acceptance. See "Not qualified" below.
-- **Latency:** as before for every patch (RD9).
+**The seventh candidate, `auditions/p2-routing-7`.** Its commit is in `COMMIT` and its files are in `SHA256SUMS`.
 
-**Not qualified, on record:**
-- **RT-08's third held-out set** (A38) runs once, from this candidate's own test program, after sealing; its results are in the branch's ROUTING.md, not in this copy.
-- **RT-07:** its development lines compared with the second candidate's; the result and whether its qualification carries over are in the branch's ROUTING.md.
-- **UI-08 and UI-09** (the patch bay, the normals and KORUPT's IN VOICE by mouse, in the editor check) need your hands-off window; not run on this candidate before you have given it.
-- **MIC as an audio source:** not in this candidate (its own draft PR). `room.audio_out` is silent here.
-- **RT-17** (RP-21's harness through a patch) is not run in this candidate (A40).
+**This audition is about patching only:** making cables, fan-out, moving a cable by either end, pulling cables out, overlapping plugs, and this time Shift, Escape and DEPTH, which failed in `p2-routing-6`. **Your manual acceptance of the patching interaction is a mandatory gate before the remaining P2 features** (your words, 2026-12-09).
 
-Commands run from inside `auditions/p2-routing-3`, with **Logic and Live closed** until section 4.
+It is an audition build, **not qualification**:
+- RT-01's row 10 is unresolved, and red;
+- RP-05 at 88.2 kHz is unresolved, and red;
+- LI-01's comparisons with PANIC, and from PANIC on, are open: not measured, and red;
+- RT-13 is not run;
+- no held-out fixture is entered or run (A47).
+
+The build installs nothing; installing is your step (section 3). The earlier candidates are kept as they were. `p2-routing-6` (`85d1637`) is the "before" for comparison.
+
+**What changed since `p2-routing-6`** ([ROUTING.md](ROUTING.md) §16.16):
+- **Shift counts whenever it is down during a drag:** held before you press, pressed while the cable is moving, or let go a moment before the button. Before, it was read only as the drag began and at the release, so a hand that pressed it late or let it go early got a replacement (your G3).
+- **Shift on a cable's plug starts a new cable** from that plug's socket, and the cable stays where it is (your decision, 2026-12-10).
+- **Escape cancels while the mouse button is held,** also with Shift down and wherever WILDBAND's keyboard is. After the release there is nothing to cancel: Escape does nothing, and every other key goes where it went before.
+- **DEPTH is unchanged.** G7 and G15 now say where it is and how to reach it.
+- **No sound is changed.** Only the patch field's code changed: LOOP, VOICE, KORUPT, the mixer and the engine are as you auditioned them in `p2-routing-5` and `p2-routing-6`.
+
+Run the commands from inside `auditions/p2-routing-7`, with **Logic and Live closed** until section 4.
 
 ## 1. Before
 
@@ -31,10 +29,10 @@ shasum -a 256 -c --quiet SHA256SUMS && echo "candidate intact"
 ```
 
 ```bash
-tools/installed_identity.sh ../p1r-ui/build
+tools/installed_identity.sh ../p2-routing-6/build
 ```
 
-Expected: the installed AU and VST3 are `46a5101`, each marked MATCHES. That is the rollback target. If you installed a P2 candidate since, give its folder instead (`../p2-routing-2/build`); that one is then your rollback target.
+The build marked MATCHES is your rollback target. If nothing matches, give the folder of the build you last installed instead.
 
 ## 2. The standalone needs no installation
 
@@ -42,9 +40,9 @@ Expected: the installed AU and VST3 are `46a5101`, each marked MATCHES. That is 
 open build/WILDBAND_artefacts/Release/WILDBAND.app
 ```
 
-If the window says NO AUDIO DEVICE, choose the interface under **AUDIO…**, Output. The radio waits for **RECEIVE**, as before. LOCAL plays without it.
+If the window says NO AUDIO DEVICE, choose the interface under **AUDIO…**, Output. The radio waits for **RECEIVE**; LOCAL plays without it.
 
-## 3. Installing the plug-ins (the owner's step)
+## 3. Installing the plug-ins (your step)
 
 Move `~/Library/Audio/Plug-Ins/Components/WILDBAND.component` and `~/Library/Audio/Plug-Ins/VST3/WILDBAND.vst3` to the Trash, then:
 
@@ -60,8 +58,6 @@ ditto build/WILDBAND_Plugin_artefacts/Release/VST3/WILDBAND.vst3 ~/Library/Audio
 tools/installed_identity.sh
 ```
 
-**Checks on the installed plug-ins** (each ends without FAIL):
-
 ```bash
 auval -strict -v aumu Wldb SwLb
 ```
@@ -74,69 +70,137 @@ tools/run_plugin_lifecycle_check.sh build
 tools/run_panic_check.sh --hosted $HOME/Library/Audio/Plug-Ins/VST3/WILDBAND.vst3 $HOME/Library/Audio/Plug-Ins/Components/WILDBAND.component build
 ```
 
-## 4. Listening, in the standalone and in Logic (AU) and Live (VST3)
+Each command should end without FAIL.
 
-**Setup:** as before (48 kHz, 64 samples). The window is 980 × 1098: the MIXER is the new section after ROOM. **Turn the output down before patching:** a channel added to the mix adds its level to the voice's, and LEVEL 1 is +5 dB.
+## 4. The checklist: in the standalone, then in Logic (AU) and Live (VST3)
 
-**The demo patches** are patched by hand, from the default patch, in the patch bay (drag from an output to an input; a cable into an input replaces what it heard by default), with KORUPT's switch and IN VOICE as the row says. The RESONATOR's sockets are `rings.*`, the VOICE's `resonator.*`. **Mute channel 1** (the voice) unless the row says otherwise, to hear the patch alone.
+**Setup:** 48 kHz, 64 samples. **Turn the output down before patching.** Press **NEW**: LOCAL → RESONATOR IN and VOICE IN; RESONATOR OUT → VOICE WET ENGINE; VOICE WET OUT → VOICE's WET; VOICE OUT → MIXER IN 1; MIX OUT → MASTER IN. The rows build on each other: go in order, in each host from NEW.
 
-| # | Do | Expected | Standalone | Logic | Live |
+**The gestures:**
+- **A plug** is the solid part of a cable just outside its socket, at either end.
+- **Make a cable:** drag from an output's socket to an input, or from an input's socket to an output.
+- **From an output that already has cables:** a drag from its socket adds another cable. Shift is not needed.
+- **Onto an input that already has a cable:** the new cable replaces it. With Shift, an audio input keeps both and sums them (up to four). Shift counts if it is down at any moment of the drag; press it while the pointer moves, not while it stands still.
+- **Shift on a plug:** that cable stays where it is, and a new cable starts from the plug's socket.
+- **Move or pull out, by either end:** drag the cable's plug at that end. Onto another socket to move it, into empty space to pull it out. No click first. An input's socket does the same for its cable.
+- **Where plugs overlap** (several cables from one output): the plug nearest the pointer is taken; where they lie on top of each other, the selected cable's, else the one on top. Click a cable to select it.
+- **DEPTH** (round, control cables only): while a control cable is selected, the row just above the patch field, left of CLEAR, NEW and WILDBAND, shows **DEPTH**, the cable's route (for example `RADIO HITS > STRIKE`), a slider from −100 % to +100 % and its value. Drag the slider, or type in the value box; double-click the slider for 0 %. The cable carries a small box with its amount: on the selected cable, and on any cable not at +100 %. The box shows the amount and is not a control; a click on it selects its cable. A click on another cable or on empty space hides the strip: click the round cable itself to bring it back. An audio cable has no depth: selecting one says so in that row.
+- **Double-click** a cable or a plug removes it, so do not double-click a cable to reach its DEPTH.
+- **Escape** cancels a drag while the mouse button is still held: the cable goes back, and releasing then changes nothing.
+
+For each row: pass or not, and for anything wrong, what you did and what you saw or heard, in your words. **Say also what felt awkward, even where the row's Expect was met.**
+
+### Making cables
+
+| # | Do | Expect | Standalone | Logic | Live |
 |---|---|---|---|---|---|
-| R1 | Open the window, change nothing | The default patch and the mixer at unity: the sound as `p1-loop`. Channel 1's meter moves; 2 to 4 are empty | | | |
-| R2 | DP-1: `radio.audio_out → loop.audio_in`, `loop.audio_out → mixer.in_2`; LOOP IN VOICE off. CAPTURE, CAPTURE | The loop plays on channel 2 only, not in the voice | | | |
-| R3 | DP-2: `local.audio_out → loop.audio_in`, `loop.audio_out → space.filter_in`, `space.reverb_out → mixer.in_2`. CAPTURE, CAPTURE | LOCAL's loop through ROOM's three, on channel 2. ROOM's switch can stay off: the cable runs it | | | |
-| R4 | DP-3: `radio.audio_out → korupt.audio_in`, `korupt.mixed_out → mixer.in_2`; KORUPT **on**, its IN VOICE **off** | KORUPT on the radio, outside the voice, 18 dB below `p2-routing`'s R4 (A31): about −22 LUFS, near DP-1's | | | |
-| R5 | DP-4: `radio.audio_out → korupt.audio_in`, `korupt.mixed_out → rings.audio_in` (RESONATOR IN), `rings.audio_out` (RESONATOR OUT) `→ mixer.in_2`, `korupt.subharmonic_out → mixer.in_3`; KORUPT **on**, its IN VOICE **off** | KORUPT exciting the RESONATOR outside the voice; the sub on channel 3, both 18 dB lower than in `p2-routing`; the resonator, driven 18 dB less, sounds different (it is not linear): compare with `p2-routing`'s R5 | | | |
-| R6 | DP-5: `local.audio_out → rings.audio_in`, `rings.audio_out → space.filter_in`, `space.reverb_out → mixer.in_2` | LOCAL through RINGS and ROOM | | | |
-| R7 | DP-6: `radio.audio_out → dissolve.audio_in`, `dissolve.audio_out → space.filter_in`, `space.reverb_out → mixer.in_2` | DISSOLVE's grains of the radio, through ROOM | | | |
-| R8 | DP-7: `loop.audio_out → korupt.audio_in`, `korupt.mixed_out → space.delay_in`, `space.reverb_out → mixer.in_2`; KORUPT **on**, its IN VOICE **off**. CAPTURE, CAPTURE | The loop through KORUPT and ROOM's delay and reverb | | | |
-| R9 | DP-8, channel 1 **on**: `radio.audio_out` into `korupt.audio_in`, `dissolve.audio_in`, `space.filter_in` and `loop.audio_in`; `korupt.mixed_out → mixer.in_2`, `dissolve.audio_out → mixer.in_3`, `loop.audio_out` and `space.reverb_out` both into `mixer.in_4`; KORUPT **on**, its IN VOICE **off** | Every module at once; four meters move (4 once LOOP plays). The heaviest patch for the CPU | | | |
-| R10 | DP-9: `rings.audio_out → space.delay_in`, `space.reverb_out → loop.audio_in`, `loop.audio_out → mixer.in_2`. CAPTURE, CAPTURE, repeatedly | LOOP records the resonator through ROOM: a feedback point. It settles and holds its level, even with the sources silent: 40 silent cycles in the tests, held, by our reading of the code, by RINGS' own limiter (A30). RT-07's development set shows no build-up over 120 cycles; its held-out set runs from this candidate. Listen for build-up anyway | | | |
-| R11 | DP-10: unpatch everything back to the default; channel 1 on | The P1 instrument again | | | |
-| R12 | **Repatch while it plays:** plug, pull and move cables at each input, also twice in quick succession; disconnect and reconnect normals by double-click | Each change fades out and in over 5 ms. No click, also when the last cable leaves a mixer channel (A26's click, fixed on the development set: A29). Where a new input meets a module's own tail (RINGS, ROOM, KORUPT), the two overlap: that is the module's response, which you judged musical (A29) | | | |
-| R13 | Patch `korupt.mixed_out → dissolve.audio_in`, then try `dissolve.audio_out → korupt.audio_in` | The second cable is refused (it would close a loop), the patch unchanged. Only LOOP's input accepts a loop | | | |
-| R14 | The mixer: LEVEL, PAN, MUTE on each channel, by mouse, automation and MIDI LEARN | LEVEL 0.75 is unity, 1 is +5 dB; PAN is a balance; MUTE fades over 5 ms; the meters follow. The hosts list the twelve after LOOP's five (MIXER LEVEL 1 …); Logic in its own order | | | |
-| R15 | **PANIC** (the button, and CC 120 in the hosts) in a patch with LOOP playing | Silence at once at every output; LOOP stopped, its loop kept; the patch and the mixer unchanged. Nothing comes back without its gesture | | | |
-| R16 | Save, close, reopen a patched project (and in the standalone, quit and restart) | The cables, the disconnected normals, the mixer, KORUPT's switch and both IN VOICEs come back; LOOP's content does not (EMPTY) | | | |
-| R17 | Open a project saved with this candidate in `p2-routing-2` (or `p2-routing`), then in `p1-loop` or `46a5101` | In the P2 builds: the cables kept, the disconnected normals and KORUPT's IN VOICE dropped (every normal plays; KORUPT in the voice when on). In the P1 builds: the cables to the new sockets dropped, the default patch's kept, the P1 instrument plays; no mixer. Reopened here: every normal connected, KORUPT in the voice, the mixer at its defaults where it was dropped | | | |
-| R18 | **Hosts only:** two instances, different patches | Each plays its own patch | | | |
-| R19 | DP-11 (A32): `local.audio_out → mixer.in_2`, `local.audio_out → rings.audio_in`, `rings.audio_out → space.filter_in`, `space.reverb_out → mixer.in_3` | LOCAL's melodies dry on channel 2, their resonance through ROOM on channel 3: balance the two with LEVEL and PAN. The radio is not heard | | | |
-| R20 | DP-12 (A32): `radio.audio_out → korupt.audio_in`, `korupt.subharmonic_out → mixer.in_2`; KORUPT **on**, its IN VOICE **off** | KORUPT's sub-oscillator alone, following the radio; unmute channel 1 to put the voice over it. Listen to the low end and the edges | | | |
-| R21 | DP-13 (A32), channel 1 **on**: `local.audio_out → loop.audio_in`, `loop.audio_out → mixer.in_2`; LOOP IN VOICE off. CAPTURE, CAPTURE | The voice plays the radio on channel 1; LOOP loops LOCAL on channel 2, independent of it | | | |
-| R22 | DP-14 (A32): `radio.audio_out → space.delay_in`, `space.delay_out → loop.audio_in`, `loop.audio_out → space.delay_in` (hold shift to add a second cable to an input), `loop.audio_out → mixer.in_2`; LOOP IN VOICE off. CAPTURE, CAPTURE. Then turn ROOM's REPEATS and DECAY up | ROOM and LOOP feeding each other. At ROOM's defaults an echo that dies within a few cycles; with REPEATS and DECAY up it regenerates, and at 1 it sustains, held by ROOM's own saturation (A30) | | | |
-| R23 | **Gain:** the files in `renders/gain/`, each patch as A (KORUPT untrimmed, as in `p2-routing`), B (trimmed, as built) and C (trimmed, with DC blockers), at one loudness, and DP-1 with LOOP's knobs at 1; and `evidence/RT-16-TRIM.md` | Whether −18 dB is right, and whether C's blockers sound better than B; C's square edges reach twice their height (A31) | | | |
-| R24 | **KORUPT bypassed** (A42, S1): R4's patch with KORUPT **off**; then `korupt.square_out → mixer.in_3`; then VINTAGE on and off. Switch KORUPT on and off while it plays | Off: channel 2 is the radio itself, unprocessed, at unity and in stereo; channel 3 silent; VINTAGE changes nothing. On: KORUPT's processing, 18 dB lower (A31). No click either way | | | |
-| R25 | **KORUPT's IN VOICE** (S1): the default patch, KORUPT on; IN VOICE off, then on | Off: the voice as with KORUPT bypassed (the P1 instrument with KORUPT off). On: KORUPT in the voice, as P1 with KORUPT on | | | |
-| R26 | **Your first case** (RT-18b): `loop.audio_out → korupt.audio_in`; KORUPT off and in the voice. CAPTURE, CAPTURE | The resonator excited by LOOP's output, unprocessed: no fuzz, no level change | | | |
-| R27 | **Your second case** (RT-20a): `korupt.mixed_out → mixer.in_1`, VOICE OUT (`resonator.audio_out`) `→ mixer.in_2`; double-click IN 1 (its normal crossed), then pull KORUPT's cable from IN 1 | Channel 1 silent; the voice once, on channel 2. Double-click IN 1 again: the voice on both channels | | | |
-| R28 | **Fan-out** (RT-20c): from the default patch, VOICE OUT `→ mixer.in_2`, channel 1's normal connected | The voice on channels 1 and 2, the same, deliberately (nothing is exclusive) | | | |
-| R29 | **Moving a normal** (S3): drag the dashed line's end from IN 1 to IN 2; then drag a dashed line and drop it back on its own input | IN 1 crossed and a cable VOICE OUT → IN 2: the voice on channel 2 alone. Dropped back: connected again, as before | | | |
-| R30 | **LOOP's two paths** (S4, RT-21): `loop.audio_out → mixer.in_2`, IN VOICE on, then off. CAPTURE, CAPTURE. Then disconnect channel 1's normal and switch IN VOICE again | Channel 2 the same either way. With IN VOICE on the loop is also in the voice, deliberately (two paths, not normalized). With channel 1's normal disconnected, IN VOICE changes nothing at the master | | | |
-| R31 | **Normals saved** (S3): double-click DELAY's input (ROOM) and IN 1; save, close, reopen (and quit and restart the standalone) | Both crossed again, the sound as before saving | | | |
+| G1 | **From an output's socket.** Drag from LOCAL OUT's socket to MIXER IN 2 | A new cable, selected. LOCAL's other two cables stay. LOCAL is heard dry on channel 2 | | | |
+| G2 | **From an input's socket.** Drag from LOOP IN's socket up to LOCAL OUT | A cable LOCAL OUT → LOOP IN, as if dragged the other way | | | |
+| G3 | **Onto an input that has a cable, then beside it.** Drag from RESONATOR OUT's socket onto MIXER IN 2. Then hold Shift **before** you press, and drag from LOCAL OUT's socket onto MIXER IN 2. Then drag from RESONATOR EVEN's socket, press Shift only **once the cable is moving**, and release on MIXER IN 2 | First the resonator replaces LOCAL on channel 2. Then LOCAL is added beside it, then RESONATOR EVEN: three cables into MIXER IN 2, all heard, summed. RESONATOR OUT's cable to VOICE WET ENGINE stays | | | |
 
-**Decisions for the owner:**
-- **Section 12 as built** (R24 to R31): whether the bypass, KORUPT's IN VOICE, the names and the normals behave as you asked.
-- **KORUPT's trim** (A31, A39, R23): kept at −18 dB provisionally; keep it, another value, or none. The renders are matched by loudness; the report gives the levels.
-- **LOOP's DC blocker** (A39, R23): not built until you have listened: at its knobs at 1 its output is mostly DC, which the blocker removes without overshoot, but that is LOOP's own near-static sound at that setting (`DP-1-loop-at-1` in `renders/gain/`). None on KORUPT's outputs (A39).
-- **RT-08's held-out result**, once run from this candidate, and **RT-07's**, whether its qualification carries over (the branch's ROUTING.md).
-- **DP-14's settings:** the demo patches name no knob, so DP-14 opens at ROOM's defaults, where its feedback dies. Whether the patch should say REPEATS and DECAY.
+### Fan-out
 
-Write down the host versions, and anything surprising. For a crash, note which row and keep the report.
+| # | Do | Expect | Standalone | Logic | Live |
+|---|---|---|---|---|---|
+| G4 | Drag from LOCAL OUT's socket to MIXER IN 3, then to MIXER IN 4. No Shift, no click between them | Two more cables. Every cable LOCAL already had stays. LOCAL is heard on channels 3 and 4 | | | |
+
+### Moving a cable by either end
+
+| # | Do | Expect | Standalone | Logic | Live |
+|---|---|---|---|---|---|
+| G5 | **The input end.** Drag the plug just above MIXER IN 4 onto DISSOLVE IN. Then drag from DISSOLVE IN's socket itself back onto MIXER IN 4 | Moved, then back, with no click. Nothing else changes | | | |
+| G6 | **The output end.** Drag the plug just below VOICE OUT onto LOOP OUT: channel 1 now hears LOOP (silent without a loop). Drag the same plug, now below LOOP OUT, back onto VOICE OUT | Moved, then back, with no click. VOICE is heard on channel 1 again | | | |
+| G7 | **A control cable keeps its DEPTH.** Drag from RADIO HITS's socket to STRIKE. Without clicking anything, look at the row just above the patch field: DEPTH, `RADIO HITS > STRIKE` and a slider at 100 %. Drag the slider to about −50 %. Then drag the cable's plug at RADIO HITS onto RADIO LEVEL | The strip shows as soon as the cable is made, and the cable carries a box with its amount, following the slider. After the move the cable comes from RADIO LEVEL, at the same −50 %, and the strip names it | | | |
+
+### Pulling cables out
+
+| # | Do | Expect | Standalone | Logic | Live |
+|---|---|---|---|---|---|
+| G8 | **By either end.** Drag the plug just above MIXER IN 3 into empty space. Then drag G7's plug at RADIO LEVEL into empty space | Each is pulled out, and only it | | | |
+| G9 | **By a double-click.** Double-click MIXER IN 4's cable anywhere along it | It is removed, and only it | | | |
+| G10 | **Not from an output's socket.** Drag from LOCAL OUT's socket itself into empty space | Nothing changes: from an output's socket, a drag is a new cable | | | |
+
+### Overlapping plugs
+
+LOCAL OUT now has cables to RESONATOR IN, VOICE IN, LOOP IN and MIXER IN 2, and their plugs lie on top of each other just below it.
+
+| # | Do | Expect | Standalone | Logic | Live |
+|---|---|---|---|---|---|
+| G11 | Click LOCAL's cable to LOOP IN. Then drag from just below LOCAL OUT's socket into empty space. Then, with no click, drag from the same place onto LOOP OUT | First LOOP IN's cable, the one selected, is pulled out, and LOCAL's others stay. Then one of LOCAL's cables (the nearest the pointer, else the one on top) comes from LOOP OUT instead. Note which, and whether you could have foreseen it | | | |
+
+### Refusals
+
+| # | Do | Expect | Standalone | Logic | Live |
+|---|---|---|---|---|---|
+| G12 | Drag the plug just above VOICE IN onto any output. Drag from MIX OUT's socket to RESONATOR IN | Each is refused: the patch is unchanged, and a cable carried stays where it was | | | |
+
+### Escape: only while the button is held
+
+| # | Do | Expect | Standalone | Logic | Live |
+|---|---|---|---|---|---|
+| G13 | (1) In the standalone, first click in the stream address box (it takes the keyboard). Drag from LOCAL OUT's socket toward MIXER IN 3 and, **still holding the button**, press Escape; then release over MIXER IN 3. (2) Drag from RADIO HITS's socket to STRIKE and set its DEPTH to about −50 %. Drag its plug at RADIO HITS toward RADIO LEVEL, press Escape with the button held, then release over RADIO LEVEL. (3) Hold Shift, drag from LOCAL OUT's socket toward MIXER IN 3, press Escape with both still held, then release | (1) and (3): the cable being drawn goes at Escape, and the release makes nothing. (2): the cable is back at RADIO HITS at Escape, still at −50 %, and the release changes nothing. Once the button is up, Escape does nothing | | | |
+
+### Shift on a plug
+
+| # | Do | Expect | Standalone | Logic | Live |
+|---|---|---|---|---|---|
+| G14 | Hold Shift and drag the plug just above MIXER IN 1 onto LOCAL OUT. Then drag the plug just below VOICE OUT, press Shift once it is moving, and release on MIXER IN 3 | First VOICE's cable to MIXER IN 1 stays, and a new cable LOCAL OUT → MIXER IN 1 is added beside it: channel 1 hears both. Then VOICE's cable to MIXER IN 1 still stays, and a new cable VOICE OUT → MIXER IN 3 is made: channel 3 hears VOICE | | | |
+
+### DEPTH: two cables, both ways, kept
+
+| # | Do | Expect | Standalone | Logic | Live |
+|---|---|---|---|---|---|
+| G15 | G13 left RADIO HITS → STRIKE at about −50 %. Drag from RADIO LEVEL's socket to SHAPE: its strip shows +100 %. Double-click the slider (0 %), then drag it to about +30 %. Click the HITS cable's box, then the SHAPE cable's box. Then, in the standalone, quit WILDBAND and open it again; in Logic and Live, save the project, close it and open it again | Each click shows that cable's own DEPTH in the strip, and both cables carry their boxes (about −50 % and +30 %). After reopening, both cables are there with the same amounts | | | |
+
+**Accepting the patching interaction.** If every row passes in all three and the gestures feel right, say so: that is the gate. Write down the host versions and anything surprising. For a crash, note the row and keep the report.
+
+### Not in this audition, and still open
+
+- **VOICE blending:** not auditioned yet.
+- **RT-01's row 10:** red in the tests. You auditioned DISSOLVE before the resonator, after it, and both together, and all three worked (2026-12-09). That is not numerical qualification of row 10.
+- **RP-05 at 88.2 kHz:** red in the tests.
+- **LOOP, accumulation and feedback, and the development controls** passed at your audition of `p2-routing-5`; no sound has changed since.
+
+## Known limitations
+
+- **Open, and red in the tests:** RT-01 row 10, RP-05 at 88.2 kHz, and LI-01's 15 comparisons with PANIC and from PANIC on, which were never measured against the engine before LOOP.
+- **Not run:** RT-13, and A47's held-out qualification.
+- **RT-01 rows 5 and 6** are restated to the renders of the engine you auditioned in `p2-routing-4`, by your approval. Against the oracle they still differ, and each test run reports it.
+- **The plugs' sizes were chosen here** (from just outside the ring to 32 px along the cable; reached within 10 px). Say if they should be otherwise.
+- **At the smallest window,** a long cable runs along the input row, so its plug at the input is a short target. The input's socket carries its cable there too.
+- **Where several cables from one output lie on top of each other,** the plug drag takes the selected one, else the one on top: click the cable first.
+- **Escape during a drag** is not verified in Logic or Live. It is caught from the press to the release only while WILDBAND is the application in front.
+- **Shift and Escape on a real keyboard** have been pressed in these builds only by you: the checks post the keys' events inside WILDBAND.
+- **Shift is seen with the pointer's movement:** pressed and let go while the pointer stands still, it is not seen.
+- **In the plug-ins' editor,** a check drove sockets, plugs, the DEPTH strip and Escape through the editor's window, hosted by JUCE's own hosting code (A63); not in Logic or Live. Rows G1 to G15 in Logic and Live are the first time.
+- **DEPTH's place is the development UI's:** a strip in the hint's row above the field, shown only while a control cable is selected, away from the cable. How it is found is registered for the production UI review ([ROADMAP](../ROADMAP.md)).
+- **OVERDUB:**
+  - no limiter, normalization or feedback coefficient (LD13);
+  - a layer played to what is heard arrives late by the interface's round trip, which is not compensated (LD15, deferred);
+  - it has no MIDI target yet (LD16, registered).
+- **KORUPT's MIXED is untrimmed** (K1, provisional). Into a mixer channel it wants a LEVEL of about 0.27 to sit with the voices.
+- **The names are the development UI's.** VOICE's knob says MIX, and STATIC is among the panel's knobs. BLEND, and STATIC in RADIO, are for the production UI.
+- **The resonator rings from rest** when a plan change or LOOP's start makes it heard again. Its inputs fade in over 5 ms, but its output is not faded.
+- **Older builds:**
+  - an older build ignores OVERDUB's saved setting (read from the code, not run);
+  - a patch that only the explicit form can express is written for older builds as a silent fallback, and in the builds before A42 tails play on (EXPLICIT-PATCHING.md §9.3);
+  - re-saving in an older build loses an explicit patch: keep a copy of your project before you open it in an older build;
+  - an older standalone shares the settings file and keeps `explicitPatch`.
 
 ## Rollback, at any time
 
-Hosts closed. Move the two installed bundles to the Trash, then, **to `46a5101`** (the plug-in interface candidate), or to `p2-routing-2` by the same three commands with `../p2-routing-2/build` in place of `../p1r-ui/build`:
+Close the hosts and move the two installed bundles to the Trash. Then restore your rollback target, here `p2-routing-6` (otherwise use the folder that section 1 marked MATCHES in place of `../p2-routing-6/build`):
 
 ```bash
-ditto ../p1r-ui/build/WILDBAND_Plugin_artefacts/Release/AU/WILDBAND.component ~/Library/Audio/Plug-Ins/Components/WILDBAND.component
+ditto ../p2-routing-6/build/WILDBAND_Plugin_artefacts/Release/AU/WILDBAND.component ~/Library/Audio/Plug-Ins/Components/WILDBAND.component
 ```
 
 ```bash
-ditto ../p1r-ui/build/WILDBAND_Plugin_artefacts/Release/VST3/WILDBAND.vst3 ~/Library/Audio/Plug-Ins/VST3/WILDBAND.vst3
+ditto ../p2-routing-6/build/WILDBAND_Plugin_artefacts/Release/VST3/WILDBAND.vst3 ~/Library/Audio/Plug-Ins/VST3/WILDBAND.vst3
 ```
 
 ```bash
-tools/installed_identity.sh ../p1r-ui/build
+tools/installed_identity.sh ../p2-routing-6/build
 ```
 
-**Projects saved with this candidate open in the earlier builds** (RT-10, RT-20e): in `p2-routing-2` and `p2-routing` the disconnected normals and KORUPT's IN VOICE are dropped and every normal plays (in `p2-routing`, a KORUPT output's cable plays 18 dB louder; in both, KORUPT off and cabled runs KORUPT's processing, as they did); in the P1 builds the new cables and the mixer are dropped too, and they play the P1 instrument. Rolled forward again, every normal is connected, KORUPT is in the voice, and the mixer opens at its defaults where it was dropped.
+Projects saved with this candidate open in older builds as described under Known limitations.

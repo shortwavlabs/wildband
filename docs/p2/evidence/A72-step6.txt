@@ -1,0 +1,161 @@
+A72 step 6: STRIKE IN, ROOM's CLEAR IN, the MIDI additions, DRIFT's seeds saved and reseeded, recorded 2026-12-11
+================================================================================================================
+
+6a. STRIKE IN and CLEAR IN (OD-11; D20, OD-23)
+----------------------------------------------
+Tree: 29930c1 plus 6a (src/Patch.h, src/Engine.h, src/InstrumentUI.h, tests/RoutingTests.cpp, tools/StateCheck.cpp, the
+docs). Builds report 29930c1...-dirty.
+
+What was built: two trigger inputs appended, one cable each, from a trigger output only.
+  resonator.strike_in  STRIKE, the voice's node. A rising edge plucks the resonator once, at one strength, 0.4
+                       (Engine::kStrikeTriggerVelocity), at least 80 ms apart (STRIKE's own interval). COUPLE does not
+                       scale it: no trigger input is scaled by COUPLE (the S&H's and LOOP's are not), and since step 5
+                       a cable can move COUPLE, which would have made a COUPLE-scaled strength vary. 0.4 is what a
+                       full-scale hit into STRIKE's CV gives at COUPLE's default; it is provisional, for the owner's
+                       audition. PANIC holds it with STRIKE's cable until the user restarts a source (D21, PR-6): an
+                       edge while held is dropped, never queued.
+  space.clear_in       CLEAR, DELAY's node. A rising edge is a press of CLEAR (it empties the delay and the reverb
+                       while ROOM runs), 20 ms apart. It starts no sound: PANIC holds nothing here (PR-6).
+Trigger inputs are read once a control interval, as LOOP's are. The registry: 115 ports, 78 inputs (18 audio, 54 CV,
+6 trigger).
+
+The routing suite's new checks (--strike-clear; also in its full run). RED first, the ports and tests without the
+engine's reading of them: 6 checks, 5 failed (no plucks; CLEAR IN changed nothing). Then 6 of 6:
+  MD-26 the two declared, typed, one cable each; a CV or audio output refused, a second cable refused; saved and read
+  MD-27 three rises from the MIC's HITS, three plucks at COUPLE 0, 0.4 and 1, each at 0.4; held high, nothing more; no
+        cable, nothing
+  MD-28 four edges pushed, the second 41 ms after the first: dropped; 3 plucks
+  MD-29 RINGS OUT into MASTER: a pluck heard (peak 0.050116); after PANIC three edges pluck nothing and the output is
+        exactly silent; the restart alone plucks nothing; the next edge plucks (peak 0.050116)
+  MD-30 LOCAL into DELAY: a tail ringing without CLEAR (peak 0.093 from 60 ms on); the button and an edge pushed in the
+        same block leave identical samples, exactly zero from 60 ms on; an edge from the MIC's HITS by a cable likewise
+  MD-31 no allocation in process() or panic() with both cabled from DRIFT's triggers, edges pushed, PANIC every 500
+        blocks (0 allocations; 48 plucks)
+MD-29 was first written with the voice's OUT into MASTER, which does not carry the resonator's pluck: it passed with
+a peak of 0 throughout, which proved nothing. It now takes RINGS OUT and requires the pluck heard before PANIC.
+
+The state check: two of its checks failed on this tree and were corrected, not the code.
+  UI-11a counted nine trigger ports; there are eleven.
+  UI-11d dropped a cable at the field's centre as "space". With 78 inputs, 39 to a line, socket 19's centre falls on
+  the field's centre (x = 633, 6 px above it; the reach is 15 px), so the drop landed on LOOP's PLAY and was refused.
+  With 38 to a line the nearest socket was 16.6 px away (computed from the layout). The check now takes the first point
+  above the centre on no socket, badge, plug or cable. Then 145 of 145.
+
+Unmodulated sound: RT-01's oracle digests byte-identical to step 1's. ctest, one run (-j 4): 16 of 19 passed, the three
+known failures, their failing lines identical to step 2's run (LI-01: 65 checks, 15 failed; RP-05: 568, 1 failed;
+RT-01 row 10: 594, 1 failed). The checks outside ctest (PANIC, lifecycle, tuner, cost) run once on step 6's last tree,
+which contains this one.
+
+6b. Six MIDI targets (OD-12, OD-15, OD-20, OD-23)
+-------------------------------------------------
+Tree: 44bffbc plus 6b (src/Instrument.h, src/Plugin.cpp, src/Main.cpp, src/InstrumentUI.h, tools/StateCheck.cpp,
+tools/SettingsCheck.cpp, the docs).
+
+What was built: targets 62 to 67, appended after DRIFT's eight, saved by name (model, space.clear, loop.overdub,
+dissolve.wet, dissolve_b.wet, voice_wet.level). MODEL in thirds (value x 3 / 128); ROOM's CLEAR an action (a controller
+rising through 64, or a note); OVERDUB on from 64; the patch's three in their own units (0 to 1, 0 to 4), written into the
+patch by the shell's 30 Hz timer, the last value of a tick winning. No host parameter was added (OD-20 waits for the
+wets' production status; GC-1 to GC-4 are the ports document's rules for adding one).
+- The plug-in took MODEL from its host parameter every block. It now takes it only when the host parameter has moved,
+  as every knob already did, and its timer passes a controller's MODEL to the host parameter. Host automation of MODEL
+  still applies from the next block.
+- Two bounds read DRIFT's IDs (and wrote DRIFT's knobs) up to kNumTargets. With targets appended after DRIFT, that read
+  and wrote past DRIFT's arrays. The RED run showed it: targets 62 to 67 were named "A RANGE", "A SPEED" and so on
+  (driftParamNames, the next array). Both are bounded at kModelTarget now. No other kNumTargets or isAction use needed
+  changing (grep: the CC handler, targetName, targetNamed, restoreMidiMap's isAction, the checks).
+- PANIC (CC 120) resets no setting. A wet move made before it is still written, as a knob's is: a setting, not an
+  action. This differs from a suggestion in the plan's review to drop pending moves on PANIC, and is recorded here for the
+  owner. Nothing pending for MODEL: it is written directly.
+- LEARN: MODEL by a press on its box (the box still opens), CLEAR by its button (armed, not pressed), OVERDUB by its
+  switch (armed, left as it was), the wets by their sliders. Labels and the MODEL box's tooltip name the controller.
+
+Checks, written first and seen failing:
+  state check (plug-in), MD-32: RED 151 checks, 10 failed (MD-32's six; DQ-18 and PU-08's three, below). GREEN 151 of 151.
+    the numbering; LEARN of five, saved by name and restored; MODEL in thirds at 0, 42, 43, 85, 86, 127, 0, the host
+    parameter following, and kept by the next block; OVERDUB at 64 and 63; a note pressing CLEAR once; DISSOLVE A's WET
+    at 1 and VOICE WET's LEVEL at 2.0157 in the patch played, B's untouched; a wet move then PANIC: written.
+  settings check (standalone), MD-33: RED (HEAD's Main.cpp, the new checks) 132 checks, 3 failed, MD-33's three only.
+    GREEN 132 of 132: LEARN of four; MODEL shown in its box and marking the settings; OVERDUB marking them; CLEAR once by
+    a note; LEVEL 4 in the patch, its slider following; labels "CLEAR n74", "OVERDUB cc51", "VOICE WET LEVEL cc52"; the
+    settings naming them (ccmodel, notespace.clear, ccloop.overdub, ccvoice_wet.level); restored.
+Test corrections, not code:
+  DQ-18 required kNumTargets == 62 (A69's total). It now requires DRIFT's eight to end at 62 (kModelTarget), which is
+  what it protects: the targets before keep their numbers.
+  MD-32 first compared B's WET with PatchState's default (1.0); the restored patch holds 0.5. It compares with B's own
+  value before the moves.
+  The first GREEN settings run reported MD-33 failing because the check had not been rebuilt: Main.cpp was restored from
+  its RED copy in the same second the RED build linked, and make compares whole seconds. Touched and rebuilt: 132 of 132.
+PU-08 (every target mapped, state round trip) passes: 8533, 13864 and 13722 bytes, within the bound (20223).
+
+Unmodulated sound: RT-01's digests byte-identical to step 1's. ctest (-j 4): the three known failures, failing lines
+identical to step 2's run.
+
+6c, first part. The standalone saves DRIFT's seeds (OD-21), before any reseed input
+------------------------------------------------------------------------------------
+Tree: 1981535 plus this (src/Main.cpp, tools/SettingsCheck.cpp, tools/StateCheck.cpp, the docs).
+The standalone's settings now hold drift_a.seed and drift_b.seed, as the plug-ins' state has since A68: a value outside
+0 .. 1, not a number, or absent (older settings) reads as the default seed. On loading them the standalone asks the
+callback to restart both generators from them (C3.8), as a plug-in restore does.
+Checks, written first:
+  settings check: RED 134 checks, 2 failed (the seeds not named in the file; not there again). GREEN 134 of 134. The
+    seeds are float values with every mantissa bit in use (the float after 0.3; the float before 127/128), read back
+    bit for bit. Nonsense ("nan", "1.5") reads as the defaults (in KR-07's nonsense check).
+  state check: the same two seeds through the plug-ins' XML, bit for bit, and saved again identically. This passed
+    before any change: JUCE writes a double with 16 significant digits ("0.3000000417232513"). It now guards that.
+  The round trip at first used 0.99218752f, which a float holds as exactly 127/128: not an arbitrary value. Replaced.
+The callback's restart on loading is not checked in the settings check: its instance runs an audio device, whose
+callback may take the request first. The plug-in's restart from restored seeds is DQ-13's (C3.8).
+Build: every target. ctest runs on 6c's second part, which contains this.
+
+6c, second part. DRIFT A's and B's RESEED (D20, after OD-21)
+-------------------------------------------------------------
+Tree: baa9d00 plus this (src/Patch.h, src/Engine.h, src/Drift.h, src/Instrument.h, src/InstrumentUI.h,
+tests/RoutingTests.cpp, tools/StateCheck.cpp, the docs).
+
+What was built: drift_a.reseed_in and drift_b.reseed_in, trigger inputs, one cable, on A's and B's input nodes. A rise
+(20 ms apart) gives that generator the next seed, fract(seed + 0.61803398875), and restarts it from it in that control
+interval, as a restore does (C3.8): the output jumps to a fresh trajectory's start. PANIC holds nothing here and keeps
+the seed. 117 ports, 80 inputs (8 trigger).
+The seed: the engine's generator holds it (drift::Generator::seed). After each callback the instrument writes a seed
+RESEED changed into the saved seed (Instrument::keepReseeds): not while a restore's restart waits, and by an exchange
+against the seed from before the callback, so a restore that wrote meanwhile stands. Left: a restore that writes exactly
+the seed RESEED left, in the instant between the check and the exchange, is replaced by RESEED's next. No save is asked
+for: the standalone saves on quitting and with any other change, a host whenever it takes the state. A self-patch
+reseeding five times a second would otherwise rewrite the settings every 2 s, or tell the host its project changed five
+times a second. A crash loses the reseeds since the last save.
+
+Checks, written first and seen failing:
+  routing suite (--reseed; also in its full run): RED 5 checks, 4 failed (MD-34, the declaration, passed: the ports
+  existed, nothing read them). GREEN 5 of 5.
+    MD-34 two trigger inputs, one cable from a trigger output; a generator's own event output accepted; saved and read.
+    MD-35 an edge into A's: A is a fresh generator from 0.992185 bit for bit over 9000 intervals; the output jumps from
+          -0.4077 to -0.1064; B untouched; the engine reports the new seed.
+    MD-36 two edges 10 ms apart reseed once; a level held a second, once more; B's input reseeds B alone.
+    MD-37 A's event into A's RESEED, 60 s: 300 reseeds, each the interval after an event, none in an event's interval;
+          finite, -0.106 .. 0.385. Every restart replays the first segment: a repeating shape, whatever the seed.
+    MD-38 PANIC keeps the seed and holds no RESEED; no allocation (20000 blocks, edges pushed, PANIC every 3000).
+  MD-37 first counted events by the trigger port's output sample, which shows none; it counts them by trigCount, as
+  DQ-09 does. The reseeds were there either way (300).
+  state check, MD-39: RED (the write-back taken out): the 3 s self-patch left the saved seed at 0.374151. GREEN:
+    the exchange alone (written; not while a restart waits; not over a restore's seed); the 3 s self-patch's saved
+    seed is the engine's (0.644661069), restored bit for bit; a restore into a reseeding instance: its seeds stand and
+    A restarts from 0.25. UI-11a now counts thirteen trigger ports. 155 of 155. Field: inputs on 2 lines of 40.
+  settings check: 134 of 134.
+Unmodulated sound: RT-01's digests byte-identical to step 1's.
+Full suite on this tree (6c(1)'s deferred too): ctest 16 of 19, the same three failing lines as step 2's run (loop
+integration 65 checks, 15 failed, LI-01; rings 568, 1, RP-05; routing now 599, 1, RT-01 row 10).
+
+Step 6's checks outside ctest, once, on this tree:
+  tools/run_panic_check.sh: 304 checks, 0 failed; RT-12 4 cases, 0 not silent, 0 inconclusive.
+  tools/run_plugin_lifecycle_check.sh --built: 41 of 41 and 52 of 52 (no host parameter was added in step 6).
+  tools/run_tuner_check.sh: 28 of 28.
+  wildband_routing_tests --cost (96 kHz, 32-sample blocks, one run, this machine): models 0, 1 and 2 at 16.30, 16.26
+  and 15.74 us mean per block (4.9 % of the period), worst 45.1 us; every CV slot cabled (128 cables) 16.59 us mean.
+  Step 5's run: 16.28, 16.21, 15.64. The same within one run's spread (inferred: four trigger inputs read per interval).
+
+For the owner: no save is asked for after a reseed (an earlier plan had the standalone mark its settings changed).
+The reason is above: a self-patch would rewrite the settings every 2 s, or mark a host project changed five times a
+second. The cost: a crash loses the seeds reseeded since the last save.
+
+Correction, 2026-12-11 (A73): "Unmodulated sound" above means RT-01's twelve configurations at three rates, whose digests are unchanged;
+not universal DSP equivalence. See A72-step8.txt, Corrections.

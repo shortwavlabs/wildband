@@ -1,0 +1,143 @@
+A68, A67's review and implementation step 3: DRIFT A and B (the owner's D5, D6, D10, D21)
+==========================================================================================
+2026-12-10, 22:14-23:50 UTC, on p2/explicit-patching from 325d81b: a8c1b61 (dispositions 2, 4 and 5), then the
+working tree committed with this file. No candidate sealed, nothing installed, no audio rendered. The owner: "A67
+reviewed. Proceed with step 3 following these dispositions." The contracts: MODULATION-DESIGN-REVIEW.md, C3, C5.2 and
+7.4 (PR-4, PT-05, PT-06). The audit: DRIFT-AUDIT.md.
+
+1. Dispositions 2, 4 and 5 (a8c1b61; its message has the detail)
+----------------------------------------------------------------
+  2. RADIO's HITS trigger output hears the broadcast before the tuner's static, through followers of its own. RADIO's
+     AUDIO, LEVEL and HITS CV are unchanged and still carry the static. TG-02: red (1 trigger from 2 s of static),
+     then none, the CV still rising with the static, and without static the two followers equal bit for bit at each
+     of 750 blocks. The routing suite's FAIL set at that commit was A63's RT-01 line alone; RT-01's 12 passing forms
+     unchanged. Not re-baselined.
+  4. PLAY releases STRIKE's hold only when it restarts LOOP (Engine::loopStarts counts the presses that start LOOP
+     playing). PT-06: red (PLAY on an empty LOOP released the hold), then kept; set again by PANIC over a loop;
+     released by the PLAY that restarts it. No trigger raises the count: step 4 must keep that.
+  5. RECEIVE against CC 120, in a fixed order at both shells (PT-06): CC 120, audio blocks, RECEIVE turned on,
+     blocks, the timer's pass that applies the PANIC. Red at the plug-in (STRIKE left released after its RECEIVE was
+     revoked), then green: each shell's timer holds STRIKE again when the PANIC it applies revokes RECEIVE
+     (Instrument::holdStrike). Registered, not excluded: the hold is released from that grant to the timer's pass.
+
+2. Disposition 3: the sample-and-hold's lifecycle
+-------------------------------------------------
+  Kept through PANIC, CLEAR, NEW and "WILDBAND"; a restore sets it to 0. It already behaved so; two checks now hold it:
+    DQ-12 (RoutingTests.cpp), the engine: HOLD OUT through PANIC, a host's reset, and the plans NEW, CLEAR,
+          "WILDBAND", NEW, bit for bit as without them.
+    tools/StateCheck.cpp, the plug-in through its own commands: HOLD OUT sampled from DRIFT A (0.2483), then NEW,
+          CLEAR, "WILDBAND" and PANIC: 0.2483 after each; a restore: 0. Written against the existing behaviour, so
+          never red by itself; shown sensitive by mutation: NEW made to clear the hold, the check failed ("0.0000
+          0.0000 0.0000"), the file restored.
+
+3. Disposition 1: PG-11
+-----------------------
+  The cause, measured with a probe (removed): with DRIFT's 15 sockets the plug-in's editor at 980 px placed PG-11's
+  fixed grab point (22 px along the cable) 13.69 px from MIXER IN 1's centre, inside its 13.73 px reach, so the press
+  took the socket. The plug itself was still free further along.
+  The test: plugPoint() now searches the cable from 16 to 30 px from the socket, 1 px apart, for a point the field
+  itself reports as that cable's end and no socket (PatchBay::hit), and PG-11 requires one for both its moves; on
+  failure it prints the points and the cables. The assertion is the same, the grab no longer assumed.
+  The field: to keep each socket's reach as it was, the plug-in's editor is 1260 px wide (980) and the standalone's
+  default 1260, its minimum 1100 (860): the reach is 13.73 px in the editor, 11.9 px at the standalone's minimum (as at
+  860 before). Nothing else of the field changed: hit targets, gestures, the panel. The window checks' pins follow
+  (EditorCheck 1260 x 1126; DepthCheck the standalone's constants; PluginCheck the DEPTH slider's clicks at 1260).
+  At 980 with DRIFT's inputs the reach would have fallen to 10.6 px; that was not built.
+  PG-11 passes; UI-11d, which failed for the same density, passes too.
+
+4. Step 3, the audit (DRIFT-AUDIT.md)
+-------------------------------------
+  vcv-tapestry at 48517c8, read-only: drift_core.vult, its generated C++, the wrapper drif-dsp.h, the module and its
+  tests; nine files by SHA-256, verified again today; the owner's four commits, no co-author. Laws, defaults, limits,
+  and D10 confirmed: a new segment at each phase wrap and only there, speed_hz a second. Every change from the
+  original listed there (section 3), and the provenance in LICENSING.md.
+
+5. Step 3, three cycles
+-----------------------
+  Cycle 1, the generator (src/Drift.h; tests/DriftReference.cpp, tests/DriftTests.cpp):
+    DQ-01  the core against the original compiled beside it from TAPESTRY_DIR, all four results and every wrap, bit
+           for bit: defaults, SPEED 1 RANGE 1, every control and Signal B moving (plugged and pulled), three more
+           seeds; at the control rates of 44.1, 48, 96 and 192 kHz and at 48 kHz and 1 kHz. 36 checks.
+    DQ-02  korupt_no_rack: no Tapestry, Vult or Rack header in src/; TAPESTRY_DIR reaches only the references.
+    DQ-03  the original's five tests, re-typed. DQ-04 events at new segments only (359 in 60 s at SPEED 1, 146 in
+           600 s at SPEED 0.5, none at 0). DQ-05 C, correlated and cross-modulated. DQ-06 restart. DQ-07 not finite.
+    Red: the tests were written before src/Drift.h, but the targets did not exist until after it: their first run
+    was green (14 and 36 checks). Not seen red at run time. DQ-01's sensitivity by mutation: one constant of the
+    port changed (0.013 to 0.0131), 36 of 36 failed; restored. DQ-02 was green before and after.
+  Cycle 2, the engine (src/Patch.h, src/Engine.h; tests/RoutingTests.cpp, drifts()):
+    DQ-08  the registry: modules, nodes, the ports' types, directions, fan-in, bipolarity; cables accepted and
+           refused. DQ-09 the engine against generators at fs/16, bit for bit, 120 s at 44.1, 48 and 96 kHz (601 and
+           180 events). DQ-10 isolation. DQ-11 nine cables among A, B and C (two into one input) against a model, bit
+           for bit; B fed A whole is A one interval late (9000 intervals). DQ-12 PANIC, a host's reset and the four
+           plans: DRIFT and HOLD bit for bit as without them; the same with DRIFT modulated; restartDrift equals fresh
+           generators.
+    Red: written before the ports existed; the build failed (no such ports). After the change, 23 checks green.
+    DQ-12's modulated case was added after: with the reset's preservation removed it failed (6000 intervals
+    differ); restored, it failed again, its own setup (A at the default SPEED makes no segment in 3 s); A's SPEED set
+    to 0.9 and a count of its events required; green. After review, the mutation repeated on the final test: 6000
+    intervals differ, 1 failed; restored, 24 checks, 0 failed.
+    The change: three modules and nodes; A, B, C, A> and B>; ten inputs; 82 ports, 45 inputs; saved IDs unchanged.
+    DRIFT steps once a control interval (not when controls snap after a reset), reading DRIFT's and HOLD's values of
+    the interval before; its inputs' smoothed values and those values are kept through reset; the S&H's signal is
+    the same clamped sum (cvSum).
+    Found by the full suite, not by `--drift`'s set: CV-01 pinned HOLD OUT as the only bipolar CV output, and failed
+    with DRIFT's three (bipolar by C3.4). It now names the four; every other CV output must still be unipolar.
+  Cycle 3, the plug-in (src/Instrument.h, src/Plugin.cpp; tools/StateCheck.cpp, tools/PluginCheck.cpp):
+    DQ-13  host IDs, version hint 7, names, ranges, defaults; a new instance's knobs and seeds; knobs and seeds saved
+           and restored (seeds 0.25 and 0.625); a restore restarts the trajectory (one block equals fresh generators
+           at 3000 Hz over 16 steps, and again on a second restore); PANIC restarts nothing; an older state gives the
+           defaults (GC-3); nonsense values clamped or defaulted. PluginCheck: DRIFT's eight the 43rd to the 50th.
+    Red: written before the instrument had DRIFT's knobs; the build failed. Green after, 7 checks. The pins that
+    count parameters and ports (UI-11a, UI-12g, PluginCheck's counts) were updated for DRIFT's eight and fifteen;
+    each is a count, changed by the count added.
+  PANIC (tools/PanicCheck.cpp, the real-time instrument at 48 kHz, LOCAL into IN, DRIFT A into STRIKE, B into
+  CUTOFF, COUPLE 1, A at SPEED and RANGE 1):
+    PT-05 (DRIFT)  A and B moved at each of four steps 0.7 s apart through PANIC; 2.85 s from PANIC every sample 0.0.
+    PT-06 (DRIFT)  A rose through STRIKE's 0.35 four times in those 2.85 s and plucked none; after LOCAL's gesture it
+                   plucked again (2 rises, 1 pluck).
+    Written after the engine, green on first run. Its first form counted fixed windows of 2 s and passed with 1 rise
+    and 1 pluck in each, no margin. After review each window waits, bounded (8 s), for the rises it needs (2 before
+    PANIC, 2 during it, at least 2.8 s; 2 after LOCAL), and a window with none is INCONCLUSIVE, not FAIL. Five runs of
+    the final form: the same counts each time (2 rises and 2 plucks before; 4 rises, 0 plucks during; 2 rises,
+    1 pluck after). Shown sensitive, both forms: STRIKE's hold removed, PT-05 and PT-06's DRIFT lines failed (3
+    plucks; 136608 non-zero samples for the final form), with the S&H's two PT-06 lines; restored and rebuilt.
+
+6. Deviations, and what is not covered
+--------------------------------------
+  - DRIFT's knobs are not MIDI targets and the standalone has no control for them (no production UI in this step):
+    there they stay at their defaults and move only by cables. Saved MIDI targets are unchanged (GC-2).
+  - No reseed: the source has none. Every new instance starts from seeds A and B.
+  - Bit equality with the original is on this machine (sinf and expf from its C library); other platforms not claimed.
+  - D6: a performance modulated from outside is not claimed reproducible from its seeds.
+  - The AU's order of DRIFT's eight is JUCE's, observed in this build and frozen (section 7).
+
+7. The suite, and the checks outside it
+---------------------------------------
+  The suite (ctest -j6, every target built from this tree but for CV-01's pin and two comments): 16 of 19 passed.
+  The three that failed: LOOP's integration tests (LI-01's 15 lines), Rings' (the 88.2 kHz line) and the routing
+  tests (RT-01's line and CV-01, section 5). With CV-01's pin, the routing tests again in full: 520 checks, RT-01's
+  line alone failed. So the FAIL set is A63's 17 lines, unchanged; nothing re-baselined. PG-11 and TG-02's static
+  check pass. The state check passed (141 checks, PG-11 and DQ-13 among them); the DRIFT targets passed (14 and 36).
+  Outside ctest, on the final binaries:
+    PANIC (run_panic_check.sh, every case)         298 checks, 0 failed (PT-05 and PT-06's DRIFT forms among them)
+    Lifecycle, the built plug-ins (--built)          41 and 52, 0 failed
+    The plug-in check's full mode, the built VST3 and AU, local test server (not in a script; the AU's DRIFT order
+      observed here, "DRIFT A RANGE, DRIFT A SPEED, DRIFT B OFFSET, DRIFT A OFFSET, DRIFT A MIX, DRIFT B MIX, DRIFT B
+      RANGE, DRIFT B SPEED", failed against the empty placeholder, was frozen in kFrozenAuDrift, then passed)
+                                                     86 checks, 0 failed
+    Tuner                                            28 checks, 0 failed
+    SettingsCheck 126, DepthCheck 79, EditorCheck 32, each 0 failed (23:39:41-23:43:07 UTC, screen unlocked, full
+      screen control held, uninterrupted)
+  Which binaries: PANIC, lifecycle, the plug-in check, tuner and the window checks ran on binaries built before two
+  comment-only edits (src/Instrument.h, src/Drift.h; in 9b0ac28). Everything was rebuilt from 9b0ac28's tree after them,
+  exit 0, and those checks were not rerun on that build. The PANIC tool's PT-05 (above, five runs and the mutation)
+  ran on the final form; the routing suite's DRIFT set after the DQ-12 mutation too.
+  Not run: auval (it needs the AU installed; nothing installed). Cross-format qualification, RT-13 and A47's held-out
+  qualification stay open.
+
+8. Storage
+----------
+  Every build and check through the storage guard. The suite, PANIC, lifecycle, tuner and window checks each reported
+  +0.000 GB allocated; the builds' figures were not read. The project 3.12 GB of 10 GB (3.10 at the start of the
+  checks). The guard's session scratch, 1.5 MB (outputs, and backups of my own files taken before mutations), removed
+  at the end. No render, no seal, no binary kept.

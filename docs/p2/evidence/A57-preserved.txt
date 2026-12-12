@@ -1,0 +1,87 @@
+A57: what the session's scratch held that the records cite, preserved before the scratch was deleted
+=====================================================================================================
+The owner's word, 2026-12-08: "delete the 5gb of session scratch after preserving the harness". Before deleting, every
+file in the scratch (4009) was hashed and matched against every sha256 (64 hex) and 16-hex digest in the tracked files,
+and against the files already kept under docs/p2/evidence/renders/ and auditions/.
+
+Where: docs/p2/evidence/renders/a57-preserved/, committed to the repository at the owner's request (2026-12-08), by a
+commented exception in .gitignore; the rest of docs/p2/evidence/renders/ stays ignored. Its MANIFEST.sha256 lists the
+72 files. Each copy was checked against its original by sha256 and permission bits before anything was deleted.
+
+1. The binaries and output cited by sha256 (a rebuild would not reproduce their bytes), copied as they were:
+   3e467f7e5efa3c4537258bf525b0e377fa4350e12fcb7cc2117ad1f8c88d7aeb  binaries/a47/bin-a47-5
+      cited in: docs/p2/evidence/A57-a47-dev.txt, docs/p2/evidence/A57-rt01.txt
+   c0a420a4e6d1f8495059e1fe289dc7db5b0fe563ef219cebd78f4c63cca05947  binaries/hist/bin-hist-7acef6b-routing_tests
+      cited in: docs/p2/evidence/A57-historical/rt01-10-and-6.txt
+   46df5470d038614e9b3cf59b7173cde9f1c7b834b7457d8726b9cca974e6bc6f  binaries/hist/bin-hist-ddc9961-korupt_integration_tests
+      cited in: docs/p2/evidence/A57-historical/ki01.txt
+   8ef3785d5a47dd01eb15b43a7a2be2eb9edea0c4bfd139defe71c7ca79b2ce73  binaries/hist/bin-hist-e15f3dc-room_section_tests
+      cited in: docs/p2/evidence/A57-historical/rq01.txt
+   0815761cb23d17b5bf8519ec5c4997f9d3df0b3b7ab9993e63fabd3fb64a1938  binaries/hist/bin-hist-f3f379b-loop_integration_tests
+      cited in: docs/p2/evidence/A57-historical/li01.txt
+   44edb92dea47c3f8990580d8151d9ffa11c913dfd73360eda3bcb4c185a417db  binaries/hist/bin-korupt_integration_tests
+      cited in: docs/p2/evidence/A57-final-ctest.txt
+   92301a82cb162bbbc0cd527f9f6f24b8f61e87f25d8d49b836fd915e88b9cbab  binaries/hist/bin-loop_integration_tests
+      cited in: docs/p2/evidence/A57-final-ctest.txt
+   d7e0f4d416cc53487943daa9b2f0e2f754a7f8707f5a682cf0950827d05165bc  binaries/hist/bin-probe-91f0638-loop_integration
+      cited in: docs/p2/evidence/A57-rd12.txt
+   440b19773100dbe66bb7c8fd8616e285b10a186e0b33f1198ede81be1aebf696  binaries/hist/bin-room_section_tests
+      cited in: docs/p2/evidence/A57-final-ctest.txt
+   47f99c291a1880c2228bdac8c6834d42fe75776a72a49891da1cfbcf0b2a404d  binaries/ks/rp21-new.out
+      cited in: docs/p1/evidence/korupt-2-regression.txt
+   4b4d7c167a1231cf01dcc7af7b44549aafb27ac359444c81a42a063cc3648645  binaries/rd12/bin-before-routing_tests
+      cited in: docs/p2/evidence/A57-rd12.txt
+   bb916c8ca8fb2f6be00fd5476004c5743b8ab86c828464c1b7d8ae0c76f128c8  binaries/rd12/bin-rd12-routing_tests
+      cited in: docs/p2/evidence/A57-rd12.txt
+   15afe70738a085d748bdaa7a0104159eaa84c7680299eb4fc7b2bff0bb4074c8  binaries/rd12b/bin-routing_tests
+      cited in: docs/p2/evidence/A57-rd12.txt
+   f07f604c41d31e558eb51c996b4b1e22c41fb060bfcaf36aafdfe0f0c8f2e487  binaries/rt01/bin-rt01
+      cited in: docs/p2/evidence/A57-final-ctest.txt
+
+2. The A55 window's screenshots (A55-window.txt: "Screenshots kept in scratch only"): a55-window-shots/window-shots,
+   window-shots-2 and window-shots-4, 19 files each. The window cannot be repeated without the owner.
+
+3. named/a51-digests.txt, the input of A57-rt01.txt's verification command (d7_measures.py verify).
+
+4. The compared sample files of A57-historical (rq01.txt, ki01.txt, li01.txt, rt01-10-and-6.txt; "kept outside the
+   repository, in the session's scratch"): 529 files, 1.99 GB, 295 of them distinct (1.23 GB). Retired at the
+   owner's word (2026-12-08, "Delete the 1.23gb"): deleted, not kept anywhere. Raw float32 renders of the old and new
+   engines; the comparisons' results and every file's sha256 stay in those records, and the binaries in 1 that wrote
+   them are committed, so they can be regenerated and checked against the digests (not demonstrated). 332 other
+   copies (RD12's folders and the pre-comparison folder) were byte-identical to these and were removed first.
+
+5. Everything else in the scratch was deleted: 3148 files, 2,780,339,083 bytes. 592 of them are cited by digest, and
+   each has a byte-identical copy kept: in 1 to 3, in 4, or under docs/p2/evidence/renders/ or auditions/ (840 of the
+   3148 are identical to files kept there). The rest is cited by no digest: dumps, run outputs, intermediate renders,
+   tools' scratch and development screenshots.
+
+6. docs/p2/evidence/renders/, all but a57-preserved/: retired at the owner's word (2026-12-08, "We don't need renders
+   moving forward for the rest of this project's lifecycle. I will do manual testing."): 509 files, about 1.10 GB
+   (410 .f32 and 95 .wav renders, a56-pack.zip and the packs' 3 READMEs), deleted, not kept anywhere. The A51 to A57
+   records keep their results and every sha256; the files they name are gone, and so are the copies 5 counted under
+   renders/. From here on no renders are made: the owner tests by hand.
+
+7. The audio in auditions/ (local, ignored): retired at the owner's word (2026-12-08, "Delete the 1.28gb of audio"):
+   667 files, 1,278,308,341 bytes (583 .wav, 84 .m4a), deleted, not kept anywhere. From p1-korupt, p1-korupt-2,
+   p1-korupt-ab, p1-korupt-sub, p1-lab (voice-lab, the P0 listening set, with KORUPT's original reference renders that
+   p1/evidence/korupt-reference-renders.txt lists), p1-loop, p1r-r6, p2-routing, p2-routing-2 and p2-routing-3. None was
+   inside a plug-in or app bundle. Each folder's SHA256SUMS still passes for every file kept (the builds, their notes and
+   reports); its only failures are the deleted audio. The records citing these files keep their findings and sha256.
+
+8. Recovery of A51's reference renders (a51-rt01, deleted in 6; the reference of D7 and A57-rt01.txt), searched at the
+   owner's request on 2026-12-08: no copy found. No backup exists on this machine (no Time Machine destination, no local
+   snapshot of the data volume, Restic not installed); the repository has no releases and no Actions artifacts; Spotlight
+   finds no file of that name on the disk; the Trash could not be read from the agent's session (not checked). The only
+   pack ever made for listening, a56-pack, held 48 kHz WAVs of A56's pairs, not these float32 files. So the originals
+   are lost. What remains: each file's name, digest and size (a57-preserved/named/a51-digests.txt), which still match
+   the oracle and A51's record (d7_measures.py verify: 90 files, 0 mismatches). A set rendered again would be a new
+   artifact, recorded as such against those digests, never put in their place.
+
+9. Correction to 8 (same day). "The only pack ever made" is wrong, and "the originals are lost" says more than the
+   search showed. Two listening packs were made: a56-pack (A56-renders.txt §9) and a57-rd12-pack (A57-rd12.txt §5,
+   LI-01's renders, none of A51's). a56-pack's A sides 01 and 04 to 14 are 16-bit 48 kHz WAVs made from 8 of A51's 90
+   renders (rt01-2, rt01-5, rt01-6, rt01-10, dp-3, dp-4, dp-7, dp-8 at 48 kHz), with each WAV's sha256 in A56-renders.txt
+   §9; and a56-pack.zip was sent to the owner on 2026-12-08, so a copy may exist off this machine. Such a copy is derived
+   (16-bit) and covers 8 of 90: it is not the originals and cannot stand in for them. The Spotlight search has a control
+   (it finds a51-digests.txt and this file), so no indexed copy is on this disk; the Trash and any backup the owner holds
+   elsewhere are unknown from here. Status: the originals were not found.

@@ -1,0 +1,89 @@
+A53 (docs/p2/ROUTING.md, section 16.6): step 2c, the patch field, implemented. UI-11's tests (A53-RED.txt, ca996d5)
+unchanged: no line of tools/StateCheck.cpp changed in this commit.
+Revision: ca996d5 with this commit's changes. Built in build/ (Unix Makefiles, Release), named targets only. Run
+2026-12-08 (local clock 2026-12-07 CST), in process, no host, no network.
+
+What changed (src/):
+- Migrate.h: editPatch, the one edit path. An edit starts from the patch played (playedOf), clears what a migration
+  reported as dropped, applies the change, and holds the result explicit, even where the older form could express it
+  (RT-10, obligation C).
+- InstrumentUI.h, the field (PatchBay): holds a graph, the patch played; no normals, marks, IN THE VOICE line, or the
+  normals' double-click and drag. A cable is selected and removed by both its ends (several may share an input).
+  Removing: double-click on the cable, or drag it off its input and drop it in space. A drop adds a cable only where
+  the graph accepts it. LOOP's and KORUPT's IN VOICE switches removed from their panels.
+- Plugin.cpp: the processor's edit (setPatch of editPatch, the host told). The editor: CLEAR, NEW and "WILDBAND"
+  buttons (component IDs clear, new, wildband) load the three configurations; DISSOLVE A and DISSOLVE B toggles
+  (dissolveA, dissolveB) and ROOM's switch (its three processors together) edit the patch played; DISSOLVE's place
+  selector removed. The field is redrawn from the patch played on every load, restore and command; the switches
+  follow the patch played.
+- Main.cpp (the standalone): the same buttons, switches and edit path, through the shared field and editPatch.
+  Its settings file is read and written through the held patch.
+The processor's setSpace, setLoopVoice and setKoruptVoice stay, for loads and the tools' setups (section 16.6).
+
+The window checks (EditorCheck, SettingsCheck, DepthCheck; the owner's window), edited to build and as section 16.6
+disposes. They were built here and not run: they need the owner's hands-off window.
+- EditorCheck: the controls list loses DISSOLVE's place selector and LOOP's IN VOICE, and gains DISSOLVE A, DISSOLVE B,
+  CLEAR, NEW and WILDBAND. The selectors' line acts on FEEDBACK's and DRIFT's (the place withdrawn). "A restored state
+  shows its patch and choices": the field is compared with the patch played (UI-11 c), the processor's older-form
+  patch with the saved one, and the restored place is read from the instrument (dissolve 3) instead of the removed
+  selector. UI-04's reopened editor is compared with the patch played; its place-selector term withdrawn.
+- DepthCheck: its reset loads "WILDBAND" through the standalone's command (it set the field's graph and normals);
+  the expected depth reads the patch played (an edit holds the patch explicit). The line choosing each of DISSOLVE's
+  five places from its menu is withdrawn with the selector.
+- SettingsCheck: the RT-24j and RT-10 setups hold an older patch and publish it, as a load does (they set the field's
+  graph and normals); their comparisons read the older form held and add that the field shows the patch played. The
+  IN VOICE switches' display terms are withdrawn (their settings are still compared), as are the place selector's
+  terms. RT-11's operation of LOOP's IN VOICE and its round-1 term are withdrawn; its mixer terms stand.
+- Not replaced by a window line: the standalone's saving of a field edit (an explicit patch) across a reopen. It is
+  RT-41's standalone coverage, at the RT-41 checkpoint, with the owner's window.
+
+Results at this revision:
+- wildband_state_check: 121 checks, 0 failed (15 failed at the RED). Every UI-11 line passes; the three P1-choice
+  editor lines, restated to two selectors at the RED, pass. Its output is below.
+- The full ctest (every test target built): 5 of 16 suites fail, the same five as at 6f86a1a, with the same
+  failing lines: rings 5 of 568, room_section 8 of 86, korupt_integration 3 of 35, loop_integration 15 of 53,
+  routing 31 of 452. Compared line by line with the 6f86a1a run (the failing suites print every line): the only
+  differences are RP-10's "end of a decay costs N of noise" ratios (wall-clock measurements, all passing, 0.93 to
+  1.03 before, 0.97 to 1.02 now, limit 1.5). The state check passes, as at 6f86a1a (105 of 105 then).
+- The PANIC check (tools/run_panic_check.sh, in process, the local test server on loopback): 217 checks, 0 failed.
+- The RECEIVE authorization check (wildband_receive_check, in process, no network): 41 checks, 0 failed.
+- Built and not run: WILDBAND (the standalone), the AU and VST3 plug-ins, wildband_plugin_check, and the three window
+  checks. No new compiler warning (the two printed, Engine.h's float comparison and RoutingTests.cpp's field
+  initializers, are in files this commit does not touch). Nothing was installed or copied; no sealed build was
+  touched.
+
+Still failing, kept visible (none is meant to change at step 2c): RT-38 (2 lines), RT-24f, RQ-01, KI-01, LI-01, the
+four A31 items, the RT-08 harness, RT-01's 9 lines, and the rings, RT-02, RT-03 and RT-24b lines listed in
+A53-RED.txt.
+
+Not established here:
+- The real mouse, through a window, and the standalone's own wiring: EditorCheck, SettingsCheck and DepthCheck, in the
+  owner's hands-off window.
+- RT-41's old-to-new renders, its standalone coverage and Q11's bounded investigation: the RT-41 checkpoint.
+- Production visual design: out of scope (the owner, 2026-12-08).
+
+The state check, as printed (UI-11 and the restated selector lines; the others are unchanged and pass):
+  pass  the editor shows FEEDBACK's and DRIFT's
+  pass  its two selectors act (4/1/1)
+  pass  and tell the host that there is something to save (2 times)
+  pass  a state restored under it is shown, and nothing is written back (3/0/0)
+  pass  nor is the host told of it
+  [...]
+UI-11 the patch field, in the plug-in's editor (step 2c, A53)
+  pass  UI-11a every port of the registry has its socket on the field, reachable by the mouse (61); audio sockets drawn square, control round; no trigger port
+  pass  UI-11b Clear: between the rows, 56 pixels high, nothing drawn (0 pixels); a double-click on an input that had a normal changes nothing (unchanged); no IN VOICE switch (0) and no DISSOLVE place (0) shown (control: New's cables drawn there, 4742 pixels)
+  pass  UI-11e CLEAR, NEW and "WILDBAND" are buttons shown in the editor (component IDs clear, new, wildband)
+  pass  UI-11e NEW, from "WILDBAND" (a new instance's): the New patch held; over 1 s it sounds (peak 0.1355) with LOCAL, RECEIVE and MIC off
+  pass  UI-11e CLEAR, after NEW: an empty graph, and from 53 ms on, for 1 s, exact zeros at the master (0 samples not); the host told
+  pass  UI-11e "WILDBAND", after New: RT-32's patch, held in its older form
+  pass  UI-11e each stays editable: after each command, a cable dragged from LOCAL OUT to MIXER IN 2 is added, and nothing else changes
+  pass  UI-11d "WILDBAND": a double-click on LOOP OUT > KORUPT IN removes that cable and only it, RADIO OUT > KORUPT IN staying on the same input; the patch held explicit; the host told
+  pass  UI-11d, RT-10 C and D: "WILDBAND" once edited is saved with the silent older form, as Clear is (`patch` and the four settings), beside `explicitPatch`
+  pass  UI-11d New: RESONATOR IN's cable dragged off its input and dropped in space is removed, and only it (local.audio_out>rings.audio_in, rings.audio_out>voice_wet.engine_in, voice_wet.audio_out>resonator.wet_in, mixer.mix_out>master.audio_in, resonator.audio_out>mixer.in_1)
+  pass  UI-11d New: a double-click on MIX OUT > MASTER IN removes it and adds nothing; from 53 ms on, for 1 s, the master hears exact zeros (RT-28; peak before 0.1355, 0 samples not zero after)
+  pass  UI-11f on New, the field refuses what the graph refuses, leaving the patch as it was: a loop, a duplicate, a fifth audio cable into one input; without Shift, a taken input's cable is replaced
+  pass  UI-11g on "WILDBAND" and on New, each switch edits the patch played, changes only its own setting, holds the patch explicit and shows it: ROOM (its three processors' on/bypass together), DISSOLVE A, DISSOLVE B
+  pass  UI-11c on New, a control cable dragged from RADIO LEVEL to RESONATOR SHAPE, then its DEPTH set to -40 %: the patch played has it, at -40 % (local.audio_out>rings.audio_in, rings.audio_out>voice_wet.engine_in, voice_wet.audio_out>resonator.wet_in, local.audio_out>resonator.audio_in, resonator.audio_out>mixer.in_1, mixer.mix_out>master.audio_in, radio.level_out>resonator.shape_cv_in)
+  pass  UI-11c a state restored under the editor (DP-8's) is drawn as the engine plays it, and nothing is written back
+  pass  UI-11c after every load, edit and command above, the field's cables are exactly those of the patch the engine plays, which is the patch held
+121 checks, 0 failed

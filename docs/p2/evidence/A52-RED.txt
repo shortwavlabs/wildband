@@ -1,0 +1,400 @@
+A52, order item 2 (docs/p2/ROUTING.md, section 16.5): RT-30, PU-08 and LP-13's assertions changed to section 16.5, and
+RT-42's tests added, before any fix. Revision: bab4b75 with this commit's test changes (tests/RoutingTests.cpp,
+tests/DemoPatches.h, tools/StateCheck.cpp); no file under src/ changed. Built in build/ (Unix Makefiles, Release):
+wildband_routing_tests and wildband_state_check, named targets only. Run 2026-12-08, in process, no host, no network.
+
+What is expected to fail here, and why (the fix is order item 3, a separate commit):
+- RT-42c (routing tests): the fingerprint written in `beside` depends on the order of the older form's cables, so the
+  same cables in another order read as an edit and the older form wins. Decided in section 16.5: it becomes
+  independent of the order.
+- RT-42d, three lines (state check): the shells build the older form from the default patch when a state has no `patch`
+  attribute, so a state of this architecture without one restores the default instrument, whatever its `explicitPatch`
+  holds. Section 16.5: the explicit patch if it reads, Clear if it does not.
+
+What passes at once (a test of current behaviour, as section 16.5 allows): RT-42a, b, the rest of c, d at the engine
+and e; RT-30a and b; LP-13a to d with their controls; PU-08b and c for the three configurations.
+
+Failing lines that were there before and stay visible: RT-38 at 44.1 and 96 kHz (two lines, unchanged).
+
+Disclosed: a first run of the state check (same build, before two harness corrections) failed five lines. Three were
+the RT-42d lines below. Two were PU-08's legacy configurations, and both were faults in the new harness, not in the
+plug-in:
+- the check read the engine's patch from the patch mailbox without the four switches. Instrument fills those in from
+  its atomics when it plays an older form (src/Instrument.h, before `playedOf`), and the harness now does the same
+  (`engineHeld`);
+- "a legacy patch that migrates past 64" first had 51 cables and migrated to 62 with 5 dropped, so it did not reach
+  the registered case. It now leaves empty only the five old normals whose source is a single output (FILTER, DELAY
+  and REVERB's inputs, mixer IN 1, MASTER IN). That gives 64 cables, which migrate to 64 with 11 dropped.
+Run 1's two PU-08 lines, as printed:
+  FAIL  PU-08 a legacy patch of 64 cables, every normal disconnected, every MIDI target mapped: restored exactly (the held patch, the patch the engine plays, the map), re-saved byte for byte, the same bytes after 3 cycles and after audio with LOOP; 7513 bytes, within 11230
+  FAIL  PU-08 a legacy patch that migrates past 64, every MIDI target mapped: restored exactly (the held patch, the patch the engine plays, the map), re-saved byte for byte, the same bytes after 3 cycles and after audio with LOOP; 6937 bytes, within 11230
+  note  PU-08 a legacy patch that migrates past 64: 6937 bytes (`patch` 51 cables, `explicitPatch` 62, 5 dropped in migration); the same instance holding Clear 2638 bytes, the bound 11230
+
+==== wildband_routing_tests --a51 (Stage 2's tests alone, RT-42 among them)
+P2's routing, docs/p2/ROUTING.md
+RT-26 its end-to-end proof, due with Stage 2 (A48): an input at index 32 (A51)
+  pass  VOICE BLEND's WET is the input at index 32, the last of 33
+  pass  RT-26 LOCAL into it: accepted, in the plan, heard exactly as LOCAL's output, and at the master
+RT-28 no hidden paths: an input with no cable hears exact zeros, every source sounding; a cable pulled leaves its others, then zeros (A51)
+  pass  RT-28 every source sounding (the radio, LOCAL, MIC, LOOP playing), every processor heard by its output alone: each of its 12 uncabled audio inputs hears exact zeros, every processor running at 44.1 kHz
+  pass  RT-28 KORUPT IN hearing the radio and LOCAL: the radio pulled, from 12 ms it hears LOCAL's output exactly; LOCAL pulled, exact zeros at 44.1 kHz
+  pass  RT-28 every source sounding (the radio, LOCAL, MIC, LOOP playing), every processor heard by its output alone: each of its 12 uncabled audio inputs hears exact zeros, every processor running at 48.0 kHz
+  pass  RT-28 KORUPT IN hearing the radio and LOCAL: the radio pulled, from 12 ms it hears LOCAL's output exactly; LOCAL pulled, exact zeros at 48.0 kHz
+  pass  RT-28 every source sounding (the radio, LOCAL, MIC, LOOP playing), every processor heard by its output alone: each of its 12 uncabled audio inputs hears exact zeros, every processor running at 96.0 kHz
+  pass  RT-28 KORUPT IN hearing the radio and LOCAL: the radio pulled, from 12 ms it hears LOCAL's output exactly; LOCAL pulled, exact zeros at 96.0 kHz
+RT-29 Clear all cables: exact silence at the master and every processor's output; the sources' outputs carry their signals (A51)
+  pass  RT-29 LOOP playing into the master, then Clear: from 50 ms on, for 2 s, the master and every non-source output exact zeros, no processor running; the radio, LOCAL, MIC and LOOP still carrying their signals at 44.1 kHz
+  pass  RT-29 LOOP playing into the master, then Clear: from 50 ms on, for 2 s, the master and every non-source output exact zeros, no processor running; the radio, LOCAL, MIC and LOOP still carrying their signals at 48.0 kHz
+  pass  RT-29 LOOP playing into the master, then Clear: from 50 ms on, for 2 s, the master and every non-source output exact zeros, no processor running; the radio, LOCAL, MIC and LOOP still carrying their signals at 96.0 kHz
+RT-31 the New patch (provisional, LOCAL-based, EXPLICIT-PATCHING.md section 9.2) sounds (A51)
+  pass  RT-31 its cables are section 9.2's six, exactly (6)
+  pass  RT-31 LOCAL playing, the radio silent, MIC off: every 100 ms from 100 ms to 2 s above -60 dBFS RMS (quietest -33.1 dBFS), finite, never above the ceiling (peak 0.147)
+RT-33 independent module routing: a module's output depends only on its own inputs, controls and state; it runs only where a cable hears it (A51)
+  pass  RT-33 LOOP cabled alone: it runs; every uncabled module never does
+  pass  RT-33 LOOP on LOCAL: its output and the master the same, sample for sample, with every other module chained from the radio into a muted channel (0 samples differ)
+  pass  RT-33 KORUPT cabled alone: it runs; every uncabled module never does
+  pass  RT-33 KORUPT on LOCAL: its output and the master the same, sample for sample, with every other module chained from the radio into a muted channel (0 samples differ)
+  pass  RT-33 DISSOLVE A cabled alone: it runs; every uncabled module never does
+  pass  RT-33 DISSOLVE A on LOCAL: its output and the master the same, sample for sample, with every other module chained from the radio into a muted channel (0 samples differ)
+  pass  RT-33 DISSOLVE B cabled alone: it runs; every uncabled module never does
+  pass  RT-33 DISSOLVE B on LOCAL: its output and the master the same, sample for sample, with every other module chained from the radio into a muted channel (0 samples differ)
+  pass  RT-33 RESONATOR cabled alone: it runs; every uncabled module never does
+  pass  RT-33 RESONATOR on LOCAL: its output and the master the same, sample for sample, with every other module chained from the radio into a muted channel (0 samples differ)
+  pass  RT-33 REFERENCE cabled alone: it runs; every uncabled module never does
+  pass  RT-33 REFERENCE on LOCAL: its output and the master the same, sample for sample, with every other module chained from the radio into a muted channel (0 samples differ)
+  pass  RT-33 FILTER cabled alone: it runs; every uncabled module never does
+  pass  RT-33 FILTER on LOCAL: its output and the master the same, sample for sample, with every other module chained from the radio into a muted channel (0 samples differ)
+  pass  RT-33 DELAY cabled alone: it runs; every uncabled module never does
+  pass  RT-33 DELAY on LOCAL: its output and the master the same, sample for sample, with every other module chained from the radio into a muted channel (0 samples differ)
+  pass  RT-33 REVERB cabled alone: it runs; every uncabled module never does
+  pass  RT-33 REVERB on LOCAL: its output and the master the same, sample for sample, with every other module chained from the radio into a muted channel (0 samples differ)
+  pass  RT-33 VOICE WET cabled alone: it runs; every uncabled module never does
+  pass  RT-33 VOICE WET on LOCAL: its output and the master the same, sample for sample, with every other module chained from the radio into a muted channel (0 samples differ)
+  pass  RT-33 VOICE BLEND cabled alone: it runs; every uncabled module never does
+  pass  RT-33 VOICE BLEND on LOCAL: its output and the master the same, sample for sample, with every other module chained from the radio into a muted channel (0 samples differ)
+RT-34 multiple inputs and fan-out (RD7): up to four cables summed, a fifth refused; one output into four inputs (A51)
+  pass  RT-34 2 cables into KORUPT IN (the radio, LOCAL, MIC, LOOP's playback): it hears their sum, exactly, every sample
+  pass  RT-34 3 cables into KORUPT IN (the radio, LOCAL, MIC, LOOP's playback): it hears their sum, exactly, every sample
+  pass  RT-34 4 cables into KORUPT IN (the radio, LOCAL, MIC, LOOP's playback): it hears their sum, exactly, every sample
+  pass  RT-34 a fifth refused (FanIn)
+  pass  RT-34 the radio into KORUPT, DISSOLVE A, REFERENCE and FILTER: each hears the radio's output, sample for sample
+RT-35 bypass and switching (D3, D5): bypassed, the main output is the input in stereo, the generated outputs nothing, the DSP not running (A51)
+  pass  RT-35 KORUPT bypassed, the radio (left != right) into it: its output is its input on both sides, sample for sample, its DSP never running; SQUARE, OSC, SUB, LOCK, TRACKING and GLITCH exact zeros at 44.1 kHz (0 samples differ)
+  pass  RT-35 DISSOLVE A bypassed, the radio (left != right) into it: its output is its input on both sides, sample for sample, its DSP never running at 44.1 kHz (0 samples differ)
+  pass  RT-35 DISSOLVE B bypassed, the radio (left != right) into it: its output is its input on both sides, sample for sample, its DSP never running at 44.1 kHz (0 samples differ)
+  pass  RT-35 FILTER bypassed, the radio (left != right) into it: its output is its input on both sides, sample for sample, its DSP never running at 44.1 kHz (0 samples differ)
+  pass  RT-35 DELAY bypassed, the radio (left != right) into it: its output is its input on both sides, sample for sample, its DSP never running at 44.1 kHz (0 samples differ)
+  pass  RT-35 REVERB bypassed, the radio (left != right) into it: its output is its input on both sides, sample for sample, its DSP never running at 44.1 kHz (0 samples differ)
+  pass  RT-35 REFERENCE bypassed, the radio (left != right) into it: its output is its input on both sides, sample for sample, its DSP never running at 44.1 kHz (0 samples differ)
+  pass  RT-35 KORUPT bypassed, the radio (left != right) into it: its output is its input on both sides, sample for sample, its DSP never running; SQUARE, OSC, SUB, LOCK, TRACKING and GLITCH exact zeros at 48.0 kHz (0 samples differ)
+  pass  RT-35 DISSOLVE A bypassed, the radio (left != right) into it: its output is its input on both sides, sample for sample, its DSP never running at 48.0 kHz (0 samples differ)
+  pass  RT-35 DISSOLVE B bypassed, the radio (left != right) into it: its output is its input on both sides, sample for sample, its DSP never running at 48.0 kHz (0 samples differ)
+  pass  RT-35 FILTER bypassed, the radio (left != right) into it: its output is its input on both sides, sample for sample, its DSP never running at 48.0 kHz (0 samples differ)
+  pass  RT-35 DELAY bypassed, the radio (left != right) into it: its output is its input on both sides, sample for sample, its DSP never running at 48.0 kHz (0 samples differ)
+  pass  RT-35 REVERB bypassed, the radio (left != right) into it: its output is its input on both sides, sample for sample, its DSP never running at 48.0 kHz (0 samples differ)
+  pass  RT-35 REFERENCE bypassed, the radio (left != right) into it: its output is its input on both sides, sample for sample, its DSP never running at 48.0 kHz (0 samples differ)
+  pass  RT-35 KORUPT bypassed, the radio (left != right) into it: its output is its input on both sides, sample for sample, its DSP never running; SQUARE, OSC, SUB, LOCK, TRACKING and GLITCH exact zeros at 96.0 kHz (0 samples differ)
+  pass  RT-35 DISSOLVE A bypassed, the radio (left != right) into it: its output is its input on both sides, sample for sample, its DSP never running at 96.0 kHz (0 samples differ)
+  pass  RT-35 DISSOLVE B bypassed, the radio (left != right) into it: its output is its input on both sides, sample for sample, its DSP never running at 96.0 kHz (0 samples differ)
+  pass  RT-35 FILTER bypassed, the radio (left != right) into it: its output is its input on both sides, sample for sample, its DSP never running at 96.0 kHz (0 samples differ)
+  pass  RT-35 DELAY bypassed, the radio (left != right) into it: its output is its input on both sides, sample for sample, its DSP never running at 96.0 kHz (0 samples differ)
+  pass  RT-35 REVERB bypassed, the radio (left != right) into it: its output is its input on both sides, sample for sample, its DSP never running at 96.0 kHz (0 samples differ)
+  pass  RT-35 REFERENCE bypassed, the radio (left != right) into it: its output is its input on both sides, sample for sample, its DSP never running at 96.0 kHz (0 samples differ)
+  pass  RT-35 KORUPT switched on and off, 1 kHz at 0.5: RT-08's bounds (on: step 0.4064 against 0.4305 (0.94 x), envelope -0.30 dB; off: step 0.3252 against 0.4073 (0.80 x), envelope -3.09 dB)
+  pass  RT-35 DISSOLVE A switched on and off, 1 kHz at 0.5: RT-08's bounds (on: step 0.0326 against 0.0326 (1.00 x), envelope -2.04 dB; off: step 0.0326 against 0.0326 (1.00 x), envelope +0.00 dB)
+  pass  RT-35 DISSOLVE B switched on and off, 1 kHz at 0.5: RT-08's bounds (on: step 0.0326 against 0.0326 (1.00 x), envelope -1.80 dB; off: step 0.0326 against 0.0326 (1.00 x), envelope +0.00 dB)
+  pass  RT-35 FILTER switched on and off, 1 kHz at 0.5: RT-08's bounds (on: step 0.0327 against 0.0327 (1.00 x), envelope +0.00 dB; off: step 0.0327 against 0.0327 (1.00 x), envelope -0.00 dB)
+  pass  RT-35 DELAY switched on and off, 1 kHz at 0.5: RT-08's bounds (on: step 0.0326 against 0.0326 (1.00 x), envelope -0.21 dB; off: step 0.0339 against 0.0395 (0.86 x), envelope -1.17 dB)
+  pass  RT-35 REVERB switched on and off, 1 kHz at 0.5: RT-08's bounds (on: step 0.0326 against 0.0326 (1.00 x), envelope -0.15 dB; off: step 0.0326 against 0.0326 (1.00 x), envelope +0.00 dB)
+  pass  RT-35 REFERENCE switched on and off, 1 kHz at 0.5: RT-08's bounds (on: step 0.0326 against 0.0326 (1.00 x), envelope -2.06 dB; off: step 0.0326 against 0.0326 (1.00 x), envelope +0.00 dB)
+RT-36 feedback over the new graph: every two- and three-module loop refused, but through LOOP IN (A51)
+  pass  RT-36 over 12 modules, DISSOLVE B, REFERENCE, VOICE WET and VOICE BLEND among them: 132 two-module and 1320 three-module loops, each refused unless through LOOP IN (0 not)
+RT-36 a LOOP loop through DISSOLVE B and VOICE BLEND: block independence from 32 to 4096 samples, then RT-07's development criteria (A51)
+  pass  RT-36 the loop's playback and the master the same, sample for sample, in blocks of 32 and of 4096 (0 values differ)
+  report  RT-07 RT-36: a LOOP loop through DISSOLVE B and VOICE BLEND, the fixture at 1.6: with the path over without it, cycles 21 to 120: trend peak +0.819, RMS +0.675 dB; cycles 101 to 120 over 21 to 40, peak +0.346, RMS -0.172 dB
+  report  RT-07 RT-36: a LOOP loop through DISSOLVE B and VOICE BLEND, the fixture at 1.6: settled -25.3 dBFS RMS (cycles 21 to 120, with the path); free decay +0.002 dB a cycle (40 silent cycles above -150 dBFS); wires' peaks: rings.audio_out 0.383, dissolve_b.audio_out 0.511, resonator.audio_out 0.358, loop.audio_out 0.345
+  pass  RT-07 RT-36: a LOOP loop through DISSOLVE B and VOICE BLEND, the fixture at 1.6: no sustained accumulation (trend peak 0.82, RMS 0.67 dB; blocks peak 0.35, RMS -0.17 dB; at most +1)
+  pass  RT-07 RT-36: a LOOP loop through DISSOLVE B and VOICE BLEND, the fixture at 1.6: nothing non-finite, the loop's wires below RD12's clamp (largest 0.511)
+RT-37 DISSOLVE A and B: independent state, and the panel's macro mappings (A51)
+  pass  RT-37 A on the radio: its output the same, sample for sample, with B on LOCAL or uncabled
+  pass  RT-37 B on LOCAL: its output the same, sample for sample, with A on the radio or uncabled
+  pass  RT-37 B bypassed at 0.5 s, its state cleared: A's samples unchanged
+  pass  RT-37 A bypassed at 0.5 s, its state cleared: B's samples unchanged
+  pass  RT-37 B's drive is 1: a STRIKE cable (the radio's HITS) changes A's samples, whose drive follows the excitation, and not B's
+  pass  RT-37 B's knee follows the staging setting, A's does not
+RT-38 alignment (RD9, extended): RINGS, VOICE WET and VOICE BLEND align; their inputs and the mixer's wait the resonator's latency once (A51)
+  FAIL  RT-38 an impulse from LOCAL through the resonator into channel 2: first heard 22 samples later, from the latency (102) and before twice it at 44.1 kHz
+  pass  RT-38 an impulse from LOCAL through DISSOLVE A at half (m 0.5) into VOICE WET's ENGINE (DISSOLVE instead): first heard 102 samples later, exactly the latency (102) at 44.1 kHz
+  pass  RT-38 an impulse from LOCAL through REFERENCE alone into VOICE WET's REFERENCE, MODE at REFERENCE: first heard 102 samples later, exactly the latency (102) at 44.1 kHz
+  pass  RT-38 an impulse from LOCAL into VOICE WET's ENGINE, no resonator: first heard 102 samples later, exactly the latency (102) at 44.1 kHz
+  pass  RT-38 an impulse from LOCAL into VOICE WET, then VOICE BLEND's WET: first heard 102 samples later, exactly the latency (102) at 44.1 kHz
+  pass  RT-38 an impulse from LOCAL into VOICE BLEND's DRY: first heard 102 samples later, exactly the latency (102) at 44.1 kHz
+  pass  RT-38 an impulse from LOCAL straight into channel 2: first heard 102 samples later, exactly the latency (102) at 44.1 kHz
+  pass  RT-38 an impulse from LOCAL through the resonator into channel 2: first heard 24 samples later, from the latency (24) and before twice it at 48.0 kHz
+  pass  RT-38 an impulse from LOCAL through DISSOLVE A at half (m 0.5) into VOICE WET's ENGINE (DISSOLVE instead): first heard 24 samples later, exactly the latency (24) at 48.0 kHz
+  pass  RT-38 an impulse from LOCAL through REFERENCE alone into VOICE WET's REFERENCE, MODE at REFERENCE: first heard 24 samples later, exactly the latency (24) at 48.0 kHz
+  pass  RT-38 an impulse from LOCAL into VOICE WET's ENGINE, no resonator: first heard 24 samples later, exactly the latency (24) at 48.0 kHz
+  pass  RT-38 an impulse from LOCAL into VOICE WET, then VOICE BLEND's WET: first heard 24 samples later, exactly the latency (24) at 48.0 kHz
+  pass  RT-38 an impulse from LOCAL into VOICE BLEND's DRY: first heard 24 samples later, exactly the latency (24) at 48.0 kHz
+  pass  RT-38 an impulse from LOCAL straight into channel 2: first heard 24 samples later, exactly the latency (24) at 48.0 kHz
+  FAIL  RT-38 an impulse from LOCAL through the resonator into channel 2: first heard 51 samples later, from the latency (208) and before twice it at 96.0 kHz
+  pass  RT-38 an impulse from LOCAL through DISSOLVE A at half (m 0.5) into VOICE WET's ENGINE (DISSOLVE instead): first heard 208 samples later, exactly the latency (208) at 96.0 kHz
+  pass  RT-38 an impulse from LOCAL through REFERENCE alone into VOICE WET's REFERENCE, MODE at REFERENCE: first heard 208 samples later, exactly the latency (208) at 96.0 kHz
+  pass  RT-38 an impulse from LOCAL into VOICE WET's ENGINE, no resonator: first heard 208 samples later, exactly the latency (208) at 96.0 kHz
+  pass  RT-38 an impulse from LOCAL into VOICE WET, then VOICE BLEND's WET: first heard 208 samples later, exactly the latency (208) at 96.0 kHz
+  pass  RT-38 an impulse from LOCAL into VOICE BLEND's DRY: first heard 208 samples later, exactly the latency (208) at 96.0 kHz
+  pass  RT-38 an impulse from LOCAL straight into channel 2: first heard 208 samples later, exactly the latency (208) at 96.0 kHz
+RT-39 order independence over the new graph (RT-25): 12 orders each, consistent with every declared edge (A51)
+  pass  DP-1 loads
+  pass  DP-2 loads
+  pass  DP-3 loads
+  pass  DP-4 loads
+  pass  DP-5 loads
+  pass  DP-6 loads
+  pass  DP-7 loads
+  pass  DP-8 loads
+  pass  DP-9 loads
+  pass  DP-10 loads
+  pass  DP-11 loads
+  pass  DP-12 loads
+  pass  DP-13 loads
+  pass  DP-14 loads
+  pass  RT-39 Clear: 0 of 12 orders differ
+  pass  RT-39 New: 0 of 12 orders differ
+  pass  RT-39 WILDBAND: 0 of 12 orders differ
+  pass  RT-39 WILDBAND, KORUPT on, ROOM on: 0 of 12 orders differ
+  pass  RT-39 WILDBAND, LOOP capturing then playing: 0 of 12 orders differ
+  pass  RT-39 WILDBAND, DISSOLVE nowhere: 0 of 12 orders differ
+  pass  RT-39 WILDBAND, DISSOLVE instead: 0 of 12 orders differ
+  pass  RT-39 WILDBAND, DISSOLVE before: 0 of 12 orders differ
+  pass  RT-39 WILDBAND, DISSOLVE after: 0 of 12 orders differ
+  pass  RT-39 DP-1, migrated: 0 of 12 orders differ
+  pass  RT-39 DP-2, migrated: 0 of 12 orders differ
+  pass  RT-39 DP-3, migrated: 0 of 12 orders differ
+  pass  RT-39 DP-4, migrated: 0 of 12 orders differ
+  pass  RT-39 DP-5, migrated: 0 of 12 orders differ
+  pass  RT-39 DP-6, migrated: 0 of 12 orders differ
+  pass  RT-39 DP-7, migrated: 0 of 12 orders differ
+  pass  RT-39 DP-8, migrated: 0 of 12 orders differ
+  pass  RT-39 DP-9, migrated: 0 of 12 orders differ
+  pass  RT-39 DP-10, migrated: 0 of 12 orders differ
+  pass  RT-39 DP-11, migrated: 0 of 12 orders differ
+  pass  RT-39 DP-12, migrated: 0 of 12 orders differ
+  pass  RT-39 DP-13, migrated: 0 of 12 orders differ
+  pass  RT-39 DP-14, migrated: 0 of 12 orders differ
+  pass  RT-39 RT-33's LOOP with every other module: 0 of 12 orders differ
+  pass  RT-39 RT-33's KORUPT with every other module: 0 of 12 orders differ
+  pass  RT-39 RT-33's DISSOLVE A with every other module: 0 of 12 orders differ
+  pass  RT-39 RT-33's DISSOLVE B with every other module: 0 of 12 orders differ
+  pass  RT-39 RT-33's RESONATOR with every other module: 0 of 12 orders differ
+  pass  RT-39 RT-33's REFERENCE with every other module: 0 of 12 orders differ
+  pass  RT-39 RT-33's FILTER with every other module: 0 of 12 orders differ
+  pass  RT-39 RT-33's DELAY with every other module: 0 of 12 orders differ
+  pass  RT-39 RT-33's REVERB with every other module: 0 of 12 orders differ
+  pass  RT-39 RT-33's VOICE WET with every other module: 0 of 12 orders differ
+  pass  RT-39 RT-33's VOICE BLEND with every other module: 0 of 12 orders differ
+  pass  RT-39 RT-34's four cables into KORUPT IN: 0 of 12 orders differ
+  pass  RT-39 RT-37's two DISSOLVEs: 0 of 12 orders differ
+  pass  RT-39 RT-26's input at index 32: 0 of 12 orders differ
+  pass  RT-39 RT-36's LOOP loop through DISSOLVE B and VOICE BLEND: 0 of 12 orders differ
+RT-40 PANIC over the new graph (RT-12's criteria): exact silence at the master and every audio output from 25 ms (A51)
+  pass  DP-1 loads
+  pass  DP-2 loads
+  pass  DP-3 loads
+  pass  DP-4 loads
+  pass  DP-5 loads
+  pass  DP-6 loads
+  pass  DP-7 loads
+  pass  DP-8 loads
+  pass  DP-9 loads
+  pass  DP-10 loads
+  pass  DP-11 loads
+  pass  DP-12 loads
+  pass  DP-13 loads
+  pass  DP-14 loads
+  pass  RT-40 Clear: exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 New: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 WILDBAND: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 WILDBAND, KORUPT on, ROOM on: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 WILDBAND, LOOP capturing then playing: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 WILDBAND, DISSOLVE nowhere: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 WILDBAND, DISSOLVE instead: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 WILDBAND, DISSOLVE before: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 WILDBAND, DISSOLVE after: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 DP-1, migrated: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 DP-2, migrated: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 DP-3, migrated: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 DP-4, migrated: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 DP-5, migrated: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 DP-6, migrated: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 DP-7, migrated: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 DP-8, migrated: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 DP-9, migrated: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 DP-10, migrated: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 DP-11, migrated: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 DP-12, migrated: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 DP-13, migrated: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 DP-14, migrated: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 RT-36's LOOP loop: sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 WILDBAND, KORUPT switched off 5 ms before (mid-bypass): sound before; exact silence at the master and every audio output from 25 ms after PANIC
+  pass  RT-40 WILDBAND, the New patch's cables 2 ms before (mid-change): sound before; exact silence at the master and every audio output from 25 ms after PANIC
+RT-41 migration both ways: new to new exactly; the older form beside it the patch's own or silent; an older build's edit wins (A51)
+  pass  DP-1 loads
+  pass  DP-2 loads
+  pass  DP-3 loads
+  pass  DP-4 loads
+  pass  DP-5 loads
+  pass  DP-6 loads
+  pass  DP-7 loads
+  pass  DP-8 loads
+  pass  DP-9 loads
+  pass  DP-10 loads
+  pass  DP-11 loads
+  pass  DP-12 loads
+  pass  DP-13 loads
+  pass  DP-14 loads
+  pass  RT-41 new to new: 24 patches (Clear, New, "WILDBAND" and its switches, the demo patches migrated, one off every grid) written and read back: the same cables in the same order, depths and settings bit for bit
+  pass  RT-41 an explicit patch's older form: no cable, every input that had a normal disconnected (`off|`), DISSOLVE nowhere, ROOM, KORUPT's and LOOP's IN VOICE off
+  pass  RT-41 the silent form migrated: no cable into MASTER IN, and the master exact zeros for 2 s, the radio, LOCAL and MIC sounding, KORUPT on, LOOP pressed at 44.1 kHz
+  pass  RT-41 the silent form migrated: no cable into MASTER IN, and the master exact zeros for 2 s, the radio, LOCAL and MIC sounding, KORUPT on, LOOP pressed at 48.0 kHz
+  pass  RT-41 the silent form migrated: no cable into MASTER IN, and the master exact zeros for 2 s, the radio, LOCAL and MIC sounding, KORUPT on, LOOP pressed at 96.0 kHz
+  pass  RT-41 "WILDBAND" and the 14 demo patches, held in their older form: written as themselves, and restored in it, the patch bay's to edit (15, 15 of 15)
+  pass  RT-41 an older build that only re-saved (its `off|` entries dropped): the explicit patch restores
+  pass  RT-41 an older build's edit (a cable; DISSOLVE's place): the older form restores, as that build left it, its edit not lost
+  pass  RT-41 no new attribute, or one that does not read: the older form restores, nothing guessed
+RT-42 the two representations' precedence: unchanged keeps the explicit patch, an edit wins, order and notation are no edit (A52)
+  pass  RT-42 the largest explicit patch the graph takes: 64 cables
+  pass  RT-42a the older form unchanged: "WILDBAND", DP-8, Clear, New and 64 cables restore exactly, each held as it was
+  pass  RT-42b an edit to the older form wins, restored as edited: on "WILDBAND" a cable removed or moved, a depth, each of the four switches; on New a cable added, ROOM and both IN VOICE
+  FAIL  RT-42c the older form's cables in reverse order, as another build may write them: "WILDBAND" and DP-8 play exactly the patch saved (not: "WILDBAND" DP-8)
+  pass  RT-42c the older form's depths in another notation (-4e-1, 1), or its `off|` entry dropped: the patch saved, exactly (radio.audio_out|resonator.audio_in|1;radio.activity_out|reso...)
+  pass  RT-42d 8 malformed or unsupported `explicitPatch` texts, each beside New's older form and beside a garbage one: the same result twice, never the default instrument; unknown ports dropped and counted (2)
+  pass  RT-42e Clear restores Clear, no cable: with its older form, and with that form's `off|` entries dropped
+221 checks, 3 failed
+exit 1
+
+==== wildband_state_check
+the plugin's choices: DISSOLVE's place / FEEDBACK's mode / DRIFT's mode
+  pass  a new instance: half and half, as upstream, a position (4/0/0)
+  pass  they are not host parameters: 42 of those (the ten, MODEL, ROOM's nine, KORUPT's five, LOOP's five, the mixer's twelve)
+  pass  version 1, before Rings opens as 0/0/0, model 0 (0/0/0, 0)
+  pass  version 2, with the model opens as 0/0/0, model 2 (0/0/0, 2)
+  pass  version 3 opens as 3/1/1, model 1 (3/1/1, 1)
+  pass  nonsense opens as 0/0/0, model 0 (0/0/0, 0)
+  pass  state version 3 carries every combination (0 wrong)
+  pass  RP-15 each of the 60 combinations, with the model, is what is heard: the engine's own samples (0 differ at most)
+  pass  (control: another choice of any of the three is heard)
+  pass  the editor shows them
+  pass  its selectors act (1/1/1)
+  pass  and tell the host that there is something to save (3 times)
+  pass  a state restored under it is shown, and nothing is written back (3/0/0)
+  pass  nor is the host told of it
+the plug-in's patch and MIDI map
+  pass  PU-01 a new instance plays the default patch, with no MIDI map
+  pass  PU-03 a patch set by the editor is what the engine plays
+  pass  PU-04 and the host is told there is something to save (1)
+  pass  PU-03 the patch, its depths included, comes back with the state (radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|-0.4000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;radio.activity_out|resonator.shape_cv_in|0.2500)
+  pass  PU-04 a restore tells the host nothing (0)
+  pass  PU-08 still version 3, the patch an optional attribute
+  pass  PU-02 a state without them (9a78854's) restores the default patch and no MIDI map, whatever was there
+  pass  PU-05 MIDI learn in the plug-in: TONE on CC 21, NEXT on CC 22, the fourth station on note 60 (c21=3 c22=11 n60=15)
+  pass  PU-06 a learnt mapping tells the host there is something to save (1)
+  pass  PU-05 the MIDI map comes back with the state (c21=3 c22=11 n60=15)
+  pass  PU-07 a mapped NEXT moves TUNE to the next station, a mapped station to that one (0.2500, 0.5833)
+  pass  PU-07 and the radio is not asked: with RECEIVE off, nothing connects
+  note  PU-08 with a patch and a map, the state is 2726 bytes (A52: reported; the bound and the largest configurations are section 16.5's, below)
+saved MIDI targets by name
+  pass  MC-01 every target (ten knobs, PREVIOUS, NEXT, six stations; the actions by note too) comes back with the state (0 wrong)
+  pass  MC-03 the state names them: midiTargets="c20=tune c21=pitch c22=shape c23=tone c24=couple c25=drift c..."
+  pass  MC-03 and midiMap is format 1, word for word as 46a5101 writes it: "c20=0 c21=1 c22=2 c23=3 c24=4 c25=5 c26=6 c27=7 c28=8 c29=9 ..."
+  pass  MC-02 a format-1 state as 46a5101 writes it: each of the 18 numbers restores to the target of the same name (0 wrong)
+  pass  MC-05 midiTargets wins over midiMap; an unknown name (glue), a number and malformed words are skipped: CC 32 is NEXT and nothing else is mapped (CC 32: 11, 0 others)
+  pass  MC-06 restoring a state without a map leaves none (0 left)
+  pass  MC-07 malformed words in midiTargets are skipped, the valid ones read: c25=9 n62=10 (expected c25=9 n62=10)
+  pass  MC-07 and in midiMap (format 1): c31=7 (expected c31=7)
+  pass  MC-08 CC 120 (PANIC) is never restored as a mapping; CC 121 and note 120 are: n120=11 c121=1 (expected n120=11 c121=1)
+  pass  MC-08 and in midiMap: c121=1 (expected c121=1)
+  pass  MC-09 RECEIVE's saved controller and note "x", "y" restore no mapping: -1/-1
+  pass  MC-09 RECEIVE's saved controller and note "", "" restore no mapping: -1/-1
+  pass  MC-09 RECEIVE's saved controller and note "07", "060" restore no mapping: -1/-1
+  pass  MC-09 RECEIVE on CC 120 restores no mapping: -1/-1
+  pass  MC-09 and a valid pair restores: 64/60
+ROOM's parameters, state and MIDI targets
+  pass  RM-14 the nine after MODEL, in order: IDs space.*, version hint 3, their names and defaults (0 wrong)
+  pass  RM-16 a new instance: ROOM off, the nine at their defaults (0 1.000 0.200 0.686 0.350 0.400 0.300 0.450 0.450 0.250)
+  pass  RM-16 ROOM on and its nine come back with the state, in the host's parameters too (1 0.050 0.150 0.250 0.350 0.450 0.550 0.650 0.750 0.850)
+  pass  RM-16 still version 3: space and the nine by ID are attributes
+  pass  RM-16 a state without ROOM (46a5101's), restored into an instance with ROOM on and its knobs moved: off, the nine at their defaults (0 1.000 0.200 0.686 0.350 0.400 0.300 0.450 0.450 0.250)
+  pass  RM-16 nonsense (space 7, cutoff -3, decay 5, age nan, size inf) restores ROOM off and every control inside 0..1 (0 0.000 0.200 0.686 0.350 0.000 0.300 1.000 1.000 0.250)
+  pass  RM-15 MIDI learn on AGE: CC 40, saved by its ID, and not in format 1 (midiTargets="c40=space.age", midiMap="")
+  pass  RM-15 it comes back with the state; CC 40 at 127 moves AGE to 1, and its host parameter follows (1.000)
+  pass  RM-15 a ROOM knob by note, an unknown space.* name and another spelling are skipped: CC 41 is REVERB and nothing else (0 others)
+KORUPT's parameters, state and MIDI targets
+  pass  KR-06 the five after ROOM's nine, in order: IDs korupt.*, version hint 4, their names and upstream's defaults (0 wrong)
+  pass  KR-07 a new instance: KORUPT off, the five at their defaults, every choice the first, the original off (0 0.800 0.700 0.700 0.700 0.350 | 0 0 0 0 0)
+  pass  KR-07 KORUPT on, its five and its choices come back with the state, in the host's parameters too (1 0.150 0.300 0.450 0.600 0.750 | 7 2 5 1 1)
+  pass  KR-07 still version 3: korupt, the five and the five choices by ID are attributes
+  pass  KR-08 the original version is not saved, and a restore turns it off (it was on in the instance restored into)
+  pass  KR-07 a state without KORUPT, restored into an instance with KORUPT on and everything moved: off, at the defaults, the original off (0 0.800 0.700 0.700 0.700 0.350 | 0 0 0 0 0)
+  pass  KR-07 nonsense (korupt "1.0", level -3, square 5, nan, inf; choices 8, -1, 02, 1x, empty) restores KORUPT off, every knob inside 0..1 and every choice the first (0 0.000 1.000 0.000 1.000 0.350 | 0 0 0 0 0)
+  pass  KR-09 MIDI learn on KORUPT's RATE: CC 50, saved by its ID, and not in format 1 (midiTargets="c50=korupt.rate")
+  pass  KR-09 it comes back with the state; CC 50 at 127 moves RATE to 1, and its host parameter follows (1.000)
+  pass  KR-09 the 27 targets of before keep their names and numbers; KORUPT's five follow them as korupt.* (0 changed)
+LOOP's parameters, state and MIDI targets
+  pass  LI-05 the five after KORUPT's five, in order: IDs loop.*, version hint 5, named LOOP *, at their defaults (0 wrong)
+  pass  LI-06 a new instance: the five at their defaults ( 1.000 0.750 0.000 0.300 0.000)
+  pass  LI-06 the five come back with the state, in the host's parameters too ( 0.100 0.300 0.500 0.700 0.900)
+  pass  LI-06 still version 3: the five by ID are attributes
+  pass  LI-06 a state without LOOP, restored into an instance with the five moved: at their defaults ( 1.000 0.750 0.000 0.300 0.000)
+  pass  LI-06 nonsense (level -3, speed 5, nan, inf) restores every knob inside 0..1 ( 0.000 1.000 0.000 1.000 0.000)
+  pass  LI-06 a restore (its own state, or one that is not WILDBAND's) then a prepare at the same rate: capturing, playing and STOPPED all give EMPTY (6 of 6)
+  pass  LP-13a with 25856 frames captured, the state is byte for byte the same before LOOP captures, while it captures and while it plays (2680 bytes)
+  pass  LP-13b a run of 8 captured frames, as the reel holds them, is not found in the state, captured or playing
+  pass  LP-13d no attribute is named for a reel, a splice, a position, a frame, a capture, a marker, a playhead or audio
+  pass  LP-13 controls: the run appended raw, (b) finds it; the run as text in an attribute, (a) finds the difference and (b) does not, which is why (a) is needed; an attribute loop.reel, (d) finds it
+  pass  LP-13c the state taken while LOOP plays, restored into the instance that plays it: EMPTY, no frame held (control: it played until then)
+  pass  LP-13 control: a LOOP knob moved between the snapshots, (a) finds the difference
+  pass  LE-08 after an add and a move by the editor, the state is the one before them (2680 bytes), and a restore gives EMPTY
+  pass  LI-08 MIDI learn on the five actions (PLAY by a note) and on SIZE: saved by their IDs, not in format 1 (midiTargets="c60=loop.capture c62=loop.mark c63=loop.next c64=loop.clear c70=loop.size n72=loop.play")
+  pass  LI-08 they come back with the state
+  pass  LI-08 a mapped CAPTURE captures; CC 70 at 127 moves SIZE to 1, its host parameter follows, and KORUPT's five are untouched ( 0.800 0.700 0.700 0.700 0.350)
+  pass  LI-08 a mapped CAPTURE ends the capture, which plays; the note mapped to PLAY stops it
+  pass  LI-08 a note on a LOOP knob, an unknown loop.* name and another spelling are skipped; a note on CAPTURE is restored (0 others)
+  pass  LI-08 the 32 targets of before keep their numbers; LOOP's five knobs (32 to 36) and five actions (37 to 41, actions) follow as loop.* (0 changed)
+The mixer's parameters, state and MIDI targets; LOOP's IN VOICE
+  pass  RT-11 the twelve after LOOP's five, in order: IDs mixer.*, version hint 6, named MIXER *, MUTE a switch, at their defaults (0 wrong)
+  pass  RT-11 a new instance: the twelve at their defaults, IN VOICE on ( 0.750 0.750 0.750 0.750 0.500 0.500 0.500 0.500 0.000 0.000 0.000 0.000)
+  pass  RT-11 the twelve and IN VOICE off come back with the state, in the host's parameters too ( 0.050 0.150 0.250 0.350 0.450 0.550 0.650 0.750 1.000 0.000 1.000 0.000)
+  pass  RT-11 a state without them: their defaults, IN VOICE on ( 0.750 0.750 0.750 0.750 0.500 0.500 0.500 0.500 0.000 0.000 0.000 0.000)
+  pass  RT-11 nonsense (level -3, pan 5, nan, MUTE 0.4 and 0.6, IN VOICE 2) restores inside 0..1, MUTE snapped, IN VOICE on ( 0.000 0.750 0.000 0.750 0.500 1.000 0.500 0.500 0.000 1.000 0.000 0.000)
+  pass  RT-11 MIDI learn on a LEVEL and a MUTE: saved by their IDs (midiTargets="c80=mixer.level_2 c81=mixer.mute_3")
+  pass  RT-11 restored, CC 80 at 127 moves LEVEL 2 to 1 and its host parameter follows; CC 81 mutes from 64, unmutes below
+  pass  RT-11 the mixer's twelve are MIDI targets 42 to 53, named mixer.*, not actions (0 changed)
+RT-20e normals and KORUPT's IN VOICE in the plug-in's state (A42)
+  pass  RT-20e channel 1's and DELAY's normals disconnected and KORUPT's IN VOICE off come back with the state, the plan the engine plays included (patch="radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|1.0000;local.audio_out|mixer.in_2|1.0000;off|space.delay_in;off|mixer.in_1")
+  pass  RT-20e a state from before A42: every normal connected, KORUPT in the voice; IN VOICE "2" reads on
+RT-24j MASTER IN in the plug-in's state (A45)
+  pass  RT-24j a cable from REVERB OUT into MASTER IN and, apart, its normal disconnected come back with the plug-in's state, the plan the engine plays included (2 of 2; patch="radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|1.0000;space.reverb_out|master.audio_in|1.0000 / radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|1.0000;off|master.audio_in")
+RT-10 the demo patches in the plug-in's state
+  pass  RT-10 the 14 demo patches (cables, mixer, IN VOICE) saved and restored: the patch the engine plays, the mixer, its host parameters and the state's bytes exactly as saved (14 of 14)
+  pass  RT-15 the 14 demo patches, restored from their states, play in the plug-in (the test input in the radio's place, LOOP captured and playing): sound, and the mixer's meters read where the patch sends sound to an unmuted channel and nothing elsewhere (14 of 14; DP-1: peak 0.123180, meters 0.000000 0.247951 0.000000 0.000000 DP-2: peak 0.135042, meters 0.000000 0.272187 0.000000 0.000000 DP-3: peak 0.569733, meters 0.000000 1.350000 0.000000 0.000000 DP-4: peak 0.288130, meters 0.000000 0.340613 0.136753 0.000000 DP-5: peak 0.182597, meters 0.000000 0.279531 0.000000 0.000000 DP-6: peak 0.121688, meters 0.000000 0.184042 0.000000 0.000000 DP-7: peak 0.652902, meters 0.000000 1.666922 0.000000 0.000000 DP-8: peak 0.716514, meters 0.276688 1.350000 0.201851 0.436959 DP-9: peak 0.184736, meters 0.000000 0.374920 0.000000 0.000000 DP-10: peak 0.201082, meters 0.403083 0.000000 0.000000 0.000000 DP-11: peak 0.273331, meters 0.000000 0.251368 0.279531 0.000000 DP-12: peak 0.068242, meters 0.000000 0.136753 0.000000 0.000000 DP-13: peak 0.245073, meters 0.271375 0.247951 0.000000 0.000000 DP-14: peak 0.127178, meters 0.000000 0.256110 0.000000 0.000000)
+RT-41 the explicit patch in the plug-in's state (A51)
+  pass  RT-41 Clear saved and restored in the plug-in: the patch the engine plays exactly, the state re-saved the same; its older form the silent one (patch="off|loop.audio_in;off|korupt.audio_in;off|dissolve.audio_in;off|rings.audio_in;off|space.filter_in;off|space.delay_in;off|space.reverb_in;off|mixer.in_1;off|master.audio_in")
+  pass  RT-41 New saved and restored in the plug-in: the patch the engine plays exactly, the state re-saved the same; its older form the silent one (patch="off|loop.audio_in;off|korupt.audio_in;off|dissolve.audio_in;off|rings.audio_in;off|space.filter_in;off|space.delay_in;off|space.reverb_in;off|mixer.in_1;off|master.audio_in")
+  pass  RT-41 one off every grid saved and restored in the plug-in: the patch the engine plays exactly, the state re-saved the same; its older form the silent one (patch="off|loop.audio_in;off|korupt.audio_in;off|dissolve.audio_in;off|rings.audio_in;off|space.filter_in;off|space.delay_in;off|space.reverb_in;off|mixer.in_1;off|master.audio_in")
+  pass  RT-41 "WILDBAND" saved and restored in the plug-in: the patch the engine plays exactly, the state re-saved the same; its older form its own (patch="radio.audio_out|resonator.audio_in|1.0000;radio.activity_out|resonator.excite_cv_in|1.0000;radio.level_out|resonator.damp_cv_in|1.0000;radio.level_out|resonator.drift_cv_in|1.0000;room.level_out|resonator.feedback_cv_in|1.0000;room.activity_out|resonator.pitch_cv_in|1.0000;room.brightness_out|resonator.shape_cv_in|1.0000")
+PU-08 the largest configurations, and RT-42 the two representations' precedence, in the plug-in's state (A52)
+  note  PU-08 an explicit patch of 64 cables: 5012 bytes (`patch` 0 cables, `explicitPatch` 64, 0 dropped in migration); the same instance holding Clear 2638 bytes, the bound 11230
+  pass  PU-08 an explicit patch of 64 cables, every MIDI target mapped: restored exactly (the held patch, the patch the engine plays, the map), re-saved byte for byte, the same bytes after 3 cycles and after audio with LOOP; 5012 bytes, within 11230
+  note  PU-08 a legacy patch of 64 cables, every normal disconnected: 7513 bytes (`patch` 64 cables, `explicitPatch` 64, 6 dropped in migration); the same instance holding Clear 2638 bytes, the bound 11230
+  pass  PU-08 a legacy patch of 64 cables, every normal disconnected, every MIDI target mapped: restored exactly (the held patch, the patch the engine plays, the map), re-saved byte for byte, the same bytes after 3 cycles and after audio with LOOP; 7513 bytes, within 11230
+  note  PU-08 a legacy patch that migrates past 64: 7535 bytes (`patch` 64 cables, `explicitPatch` 64, 11 dropped in migration); the same instance holding Clear 2638 bytes, the bound 11230
+  pass  PU-08 a legacy patch that migrates past 64, every MIDI target mapped: restored exactly (the held patch, the patch the engine plays, the map), re-saved byte for byte, the same bytes after 3 cycles and after audio with LOOP; 7535 bytes, within 11230
+  FAIL  RT-42d a state with `explicitPatch` that reads and no `patch` attribute restores the explicit patch, as no older form exists to have been edited: Clear, New and "WILDBAND" play exactly as saved (not: Clear, no `patch`; New, no `patch`;)
+  FAIL  RT-42d/e `explicitPatch` not reading with no `patch` restores Clear; Clear with its `off|` entries dropped restores Clear; "WILDBAND" with `explicitPatch` garbage its older form; New with unknown ports New (not: Clear, `explicitPatch` not reading, no `patch`; New, `explicitPatch` empty, no `patch`;)
+  FAIL  RT-42d 9 such states, each restored into two instances: the same held patch and the same bytes, and never the default instrument unless the older form is "WILDBAND" (the default: Clear, no `patch`; New, no `patch`; "WILDBAND", no `patch`; Clear, `explicitPatch` not reading, no `patch`; New, `explicitPatch` empty, no `patch`;)
+RT-30 loading authorizes nothing: RECEIVE and MIC never turned on, RECEIVE off after a restore (A52)
+  pass  RT-30a with RECEIVE unauthorized and MIC off: Clear, New, "WILDBAND", the 14 demo patches, a saved and a legacy-format state leave both off, and the radio is not asked (its connections and requests unchanged)
+  pass  RT-30b with RECEIVE and MIC on: Clear, New, "WILDBAND" and the 14 demo patches leave both on; a saved and a legacy-format state turn RECEIVE off and leave MIC on; nothing turns either on
+105 checks, 3 failed
+exit 3

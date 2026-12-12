@@ -58,7 +58,7 @@
 - the host is told of an edit but not of a restore;
 - MIDI learn of a knob, ◀ ▶ and a station, round trip;
 - a mapped ◀ ▶ or station moves TUNE and does not ask the radio;
-- version 3 and the state's size.
+- version 3 and the state's size. *(2026-12-08: the size is reported and bounded structurally, and the absence of audio is checked by its property, not by a byte count: [ROUTING.md](../p2/ROUTING.md) §16.5, A52.)*
 
 **`wildband_editor_check`**, in process: the real processor and editor in a real window, driven by mouse events as the DEPTH check does. It writes screenshots.
 

@@ -1,0 +1,49 @@
+A72 step 4: LOOP's CV inputs, and the checks run on its tree, recorded 2026-12-11
+================================================================================
+Tree: e565ece plus step 4 (src/Patch.h, src/Engine.h, src/InstrumentUI.h, tests/RoutingTests.cpp, the docs). Builds
+report e565ece...-dirty.
+
+What was built (OD-1, OD-6, OD-7): five CV inputs appended, on LOOP's node, four cables each. LEVEL, SPEED, SIZE, DENSITY
+and SCAN are L0, the knob plus COUPLE x the cables' clamped sum, in the knob's units, glided as the knob. SPEED's stop
+band (0.5 +/- 0.01) is where the sum lands. While a cable is plugged into SIZE, N1's boundary has a hysteresis: the plain
+loop is left above 0.015 and entered below 0.005, SIZE held on the side LOOP is on between them. No cable (including
+once one is unplugged): the boundary is 0.01, as before. The registry: 97 ports, 60 inputs.
+
+The routing suite's new checks (--loop-cv; also in its full run), 9 of 9:
+  MD-08 the five declared and found by ID; cabled, saved and read back
+  MD-09 no cable into them: the five targets are the knobs, bit for bit, LOOP playing
+  MD-10 the law within 1e-4 at COUPLE 0.5 and 1, depths 0.6 and -0.45, the source 0.5: 20 of 20; nothing else moves
+  MD-11 full scale exact at 1 and at 0
+  MD-12 SPEED under a cable: summed to 0.5 and 0.505, stopped (ratios 0, 0); to 0.515 and 0.75, moving (0.257, 1);
+        the knob alone at 0.505 stopped too
+  MD-13 SIZE under a cable: plain, plain, grains, grains, grains, plain, plain at 0, 0.012, 0.016, 0.008, 0.012, 0.004,
+        0.008; the knob alone at 0.0098, 0.0102, 0.0098: plain, grains, plain; the same 1 s after a cable is unplugged
+  MD-14 PANIC: the five cabled from DRIFT A and B at full depth, COUPLE 1: LOOP STOPPED and 3 s of exact silence
+  MD-15 no allocation in process() or panic() with the five cabled, captures, plays and PANIC (0 allocations)
+
+A finding on the way, corrected before this commit: the first version tied SIZE's hysteresis to the input's value
+being non-zero. An unplugged cable's input glides back over 20 ms time constants and is still about 6e-23 a second
+later (and can rest on a denormal where flush-to-zero is off), so the knob alone kept the hysteresis. MD-13's unplug
+case failed on that version (grains, grains, grains) and passes on this one, which asks whether a cable is plugged in.
+
+Unmodulated sound: RT-01's oracle digests (--print-digests) byte-identical to step 1's. The state check: 145 of 145.
+The field: inputs on 2 lines of 30.
+
+ctest, one run of the whole suite (-j 4), on this tree before the SIZE correction above: 16 of 19 passed, the three
+known failures, their failing lines identical to step 2's run (LI-01: 65 checks, 15 failed; RP-05: 568 checks, 1
+failed; RT-01 row 10: 577 checks, 1 failed). After the correction, the routing suite again: 578 checks, 1 failed
+(RT-01 row 10, open). The correction touches only LOOP's SIZE input; the other suites were not rerun.
+
+Checks outside ctest, on this tree (after the correction):
+  tools/run_panic_check.sh build                     304 checks, 0 failed (exit 0)
+  tools/run_plugin_lifecycle_check.sh --built build  41 checks, 0 failed; 52 checks, 0 failed (exit 0)
+  tools/run_tuner_check.sh build                     28 checks, 0 failed (exit 0)
+
+Cost (--cost, 96 kHz, 32-sample blocks, one run, this machine): models 0, 1 and 2 at 15.85, 15.82 and 15.23 us mean
+per block (worst 42.5, 43.2, 41.8); every free CV slot cabled, 16.08 us (worst 43.9). Within the spread of steps 2
+and 3 (inferred, one run each).
+
+Not run: the window checks that drive the real mouse (step 8, with the owner's approval).
+
+Correction, 2026-12-11 (A73): "Unmodulated sound" above means RT-01's twelve configurations at three rates, whose digests are unchanged;
+not universal DSP equivalence. See A72-step8.txt, Corrections.

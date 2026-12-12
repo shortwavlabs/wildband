@@ -1,0 +1,39 @@
+A59: KORUPT's four audio outputs, measured in memory (docs/p2/ROUTING.md, section 16.12)
+=====================================================================================
+Code at dafb8b6. Command: build/wildband_routing_tests --korupt-levels (a report, not a test: no checks; nothing is written to disk).
+RADIO -> KORUPT IN, its four outputs to the mixer's four channels, MIX OUT -> MASTER. 48 kHz; the last 2 s of 3 s; left channel.
+binary sha256: 77228d29d5f6e269e4790fb0513327563b270ce535dd1fd8ef41b00071761c3a
+
+KORUPT's outputs (A59): RMS and peak in dBFS; MIXED has no trim (Q5), SQUARE, OSC and SUB carry -18.0 dB (A31)
+input                        KORUPT                                      in rms | MIX rms    peak |  SQ rms    peak | OSC rms    peak | SUB rms    peak | MIXED over the loudest voice, rms
+sine 110 Hz, -12 dBFS peak   defaults (LEVEL 0.8, SQUARE OSC SUB 0.7)     -15.1 |    -0.6     2.6 |   -18.0   -17.3 |   -18.0   -17.3 |   -18.0   -17.3 | +17.5 dB
+sine 110 Hz, -12 dBFS peak   defaults, VINTAGE                            -15.1 |    -0.5     2.7 |   -18.0   -17.3 |   -18.1   -17.3 |   -18.0   -17.3 | +17.5 dB
+sine 110 Hz, -12 dBFS peak   LEVEL 1, SQUARE OSC SUB 1                    -15.1 |     2.4     2.6 |   -18.0   -17.3 |   -18.0   -17.3 |   -18.0   -17.3 | +20.4 dB
+sine 110 Hz, -12 dBFS peak   SQUARE alone (LEVEL 0.8, SQUARE 1)           -15.1 |     1.8     2.6 |   -18.0   -17.3 |   -18.0   -17.3 |   -18.0   -17.3 | +19.8 dB
+sine 110 Hz, -12 dBFS peak   OSC alone (LEVEL 0.8, OSC 1)                 -15.1 |     1.6     2.6 |   -18.0   -17.3 |   -18.0   -17.3 |   -18.0   -17.3 | +19.6 dB
+sine 110 Hz, -12 dBFS peak   SUB alone (LEVEL 0.8, SUB 1)                 -15.1 |     1.6     2.6 |   -18.0   -17.3 |   -18.0   -17.3 |   -18.0   -17.3 | +19.6 dB
+sine 220 Hz, -6 dBFS peak    defaults (LEVEL 0.8, SQUARE OSC SUB 0.7)      -9.0 |    -0.4     2.6 |   -18.0   -17.3 |   -18.0   -17.3 |   -18.0   -17.3 | +17.6 dB
+sine 220 Hz, -6 dBFS peak    defaults, VINTAGE                             -9.0 |    -0.5     2.7 |   -18.0   -17.3 |   -18.1   -17.3 |   -18.0   -17.3 | +17.5 dB
+sine 220 Hz, -6 dBFS peak    LEVEL 1, SQUARE OSC SUB 1                     -9.0 |     2.5     2.6 |   -18.0   -17.3 |   -18.0   -17.3 |   -18.0   -17.3 | +20.5 dB
+sine 220 Hz, -6 dBFS peak    SQUARE alone (LEVEL 0.8, SQUARE 1)            -9.0 |     1.8     2.5 |   -18.0   -17.3 |   -18.0   -17.3 |   -18.0   -17.3 | +19.8 dB
+sine 220 Hz, -6 dBFS peak    OSC alone (LEVEL 0.8, OSC 1)                  -9.0 |     1.7     2.6 |   -18.0   -17.3 |   -18.0   -17.3 |   -18.0   -17.3 | +19.8 dB
+sine 220 Hz, -6 dBFS peak    SUB alone (LEVEL 0.8, SUB 1)                  -9.0 |     1.8     2.6 |   -18.0   -17.3 |   -18.0   -17.3 |   -18.0   -17.3 | +19.8 dB
+sine 440 Hz, -20 dBFS peak   defaults (LEVEL 0.8, SQUARE OSC SUB 0.7)     -23.0 |    -0.5     2.6 |   -18.1   -17.3 |   -18.1   -17.3 |   -18.0   -17.3 | +17.6 dB
+sine 440 Hz, -20 dBFS peak   defaults, VINTAGE                            -23.0 |    -0.5     2.7 |   -18.1   -17.3 |   -18.1   -17.3 |   -18.0   -17.3 | +17.5 dB
+sine 440 Hz, -20 dBFS peak   LEVEL 1, SQUARE OSC SUB 1                    -23.0 |     2.4     2.6 |   -18.1   -17.3 |   -18.1   -17.3 |   -18.0   -17.3 | +20.5 dB
+sine 440 Hz, -20 dBFS peak   SQUARE alone (LEVEL 0.8, SQUARE 1)           -23.0 |     1.6     2.6 |   -18.1   -17.3 |   -18.1   -17.3 |   -18.0   -17.3 | +19.6 dB
+sine 440 Hz, -20 dBFS peak   OSC alone (LEVEL 0.8, OSC 1)                 -23.0 |     1.6     2.3 |   -18.1   -17.3 |   -18.1   -17.3 |   -18.0   -17.3 | +19.7 dB
+sine 440 Hz, -20 dBFS peak   SUB alone (LEVEL 0.8, SUB 1)                 -23.0 |     1.8     2.3 |   -18.1   -17.3 |   -18.1   -17.3 |   -18.0   -17.3 | +19.8 dB
+sine 110 Hz, 0 dBFS peak     defaults (LEVEL 0.8, SQUARE OSC SUB 0.7)      -3.0 |    -0.6     2.6 |   -18.0   -17.3 |   -18.0   -17.3 |   -18.0   -17.3 | +17.4 dB
+sine 110 Hz, 0 dBFS peak     defaults, VINTAGE                             -3.0 |    -0.5     2.7 |   -18.0   -17.3 |   -18.1   -17.3 |   -18.0   -17.3 | +17.5 dB
+sine 110 Hz, 0 dBFS peak     LEVEL 1, SQUARE OSC SUB 1                     -3.0 |     2.4     2.6 |   -18.0   -17.3 |   -18.0   -17.3 |   -18.0   -17.3 | +20.4 dB
+sine 110 Hz, 0 dBFS peak     SQUARE alone (LEVEL 0.8, SQUARE 1)            -3.0 |     1.8     2.6 |   -18.0   -17.3 |   -18.0   -17.3 |   -18.0   -17.3 | +19.8 dB
+sine 110 Hz, 0 dBFS peak     OSC alone (LEVEL 0.8, OSC 1)                  -3.0 |     1.6     2.6 |   -18.0   -17.3 |   -18.0   -17.3 |   -18.0   -17.3 | +19.6 dB
+sine 110 Hz, 0 dBFS peak     SUB alone (LEVEL 0.8, SUB 1)                  -3.0 |     1.6     2.6 |   -18.0   -17.3 |   -18.0   -17.3 |   -18.0   -17.3 | +19.6 dB
+the tests' programme         defaults (LEVEL 0.8, SQUARE OSC SUB 0.7)     -23.0 |    -0.9     2.6 |   -18.0   -17.3 |   -18.0   -17.3 |   -18.0   -17.3 | +17.1 dB
+the tests' programme         defaults, VINTAGE                            -23.0 |    -0.9     2.7 |   -18.0   -17.3 |   -18.1   -17.3 |   -18.0   -17.3 | +17.1 dB
+the tests' programme         LEVEL 1, SQUARE OSC SUB 1                    -23.0 |     2.0     2.6 |   -18.0   -17.3 |   -18.0   -17.3 |   -18.0   -17.3 | +20.0 dB
+the tests' programme         SQUARE alone (LEVEL 0.8, SQUARE 1)           -23.0 |     0.5     2.6 |   -18.0   -17.3 |   -18.0   -17.3 |   -18.0   -17.3 | +18.5 dB
+the tests' programme         OSC alone (LEVEL 0.8, OSC 1)                 -23.0 |     1.6     2.6 |   -18.0   -17.3 |   -18.0   -17.3 |   -18.0   -17.3 | +19.6 dB
+the tests' programme         SUB alone (LEVEL 0.8, SUB 1)                 -23.0 |     1.3     2.6 |   -18.0   -17.3 |   -18.0   -17.3 |   -18.0   -17.3 | +19.3 dB
+MIXED is 17.1 to 20.5 dB above the loudest single voice output. Its largest peak here: 2.7 dBFS (a cable's limit, RD12, is 21.6 dBFS)

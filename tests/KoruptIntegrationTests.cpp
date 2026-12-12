@@ -7,6 +7,8 @@
 // sample, rendered by this test from the engine at e33e4d3 (ROOM accepted, KORUPT not yet in the engine) before
 // KORUPT's first edit to it, and committed with it. ROOM off is also held to the engine before ROOM (RoomSectionTests, RQ-01).
 #include "../src/Engine.h"
+#include "D7Dump.h"      // D7's renders for the historical comparison (A57)
+#include "Legacy.h"      // DISSOLVE's place and ROOM's switch of before, by migration (A51, section 16.2)
 
 #include <atomic>
 #include <cmath>
@@ -62,9 +64,8 @@ static std::pair<Buf, Buf> render (double fs, int config, const std::function<vo
     e.prepare (fs);
     Controls c;
     for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
-    c.model = model; c.dissolve = place; c.mode = mode;
+    c.model = model; legacy (c, place, room ? 1 : 0); c.mode = mode;
     c.strum = Controls::kPlayedStrum; c.stereo = Controls::kPlayedStereo; c.strikeResponse = Controls::kPlayedStrikeResponse;
-    c.space = room ? 1 : 0;
     std::mt19937 g (7000u + (unsigned) config);
     auto u = [&] { return (float) (g() % 1000) / 999.0f; };
     size_t nextMove = 0;
@@ -111,6 +112,54 @@ static const uint64_t kBefore[kRatesN][kConfigs] = {
          0xc5762c923ffc92efull, 0x624d3fafdf114228ull, 0xe69f44f43dfbe4adull, 0x00de5b5a4f2a5d1cull, },
 };
 
+// A58: KI-01's nineteen configurations that RD12's limit at 12 moves, re-baselined in a table of their own, kBefore kept
+// (docs/p2/ROUTING.md section 16.10; R3 approved where measured: each render byte-identical to one A57 measured rounding-level
+// against e33e4d3's, docs/p2/evidence/A58-rebaseline.txt). [rate][kRebaselinedA58's order]
+static const int kRebaselinedA58[19] = { 1, 6, 11, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 33 };
+static const uint64_t kBeforeA58[3][19] = {
+    {
+         0xa080bf2332df6549ull, 0xd1b0001c32f0d103ull, 0xe9e392de3b69feb6ull, 0x365d274d36748ea0ull, 0x7aa8b162474be99dull, 0x2b9631d81df69484ull,
+         0xf5132fe2cc1d705cull, 0x660327ef7d54355full, 0x777413a7673cb092ull, 0xf49c7f619ae29195ull, 0xe5a65cce8ae1d7bbull, 0x4c7342962be5f5ffull,
+         0x39aae6190cd08f18ull, 0xef00ec221467f3ecull, 0x9199e17b200904e4ull, 0x3fd8387f1cd1099bull, 0x81af8d8fdaf026feull, 0xf1e4dcc6d3e55ea5ull,
+         0xd5f0b2ffc436ee3aull, },
+    {
+         0xd86ba7e2cfc19106ull, 0x479030eca8e89ad3ull, 0x7d248aa11ea66e8aull, 0x26727a095e15ba4aull, 0x95b862f9ee49856full, 0xf0aad821424a92c4ull,
+         0x672e0b6bb6a548eaull, 0x4e4820c0766db39bull, 0x1fc2d06c2c59ae22ull, 0x14ea61a9bffeb5c6ull, 0x1d4acfeb0aafe9edull, 0xc813e6819fe56baeull,
+         0x44444372de07cd02ull, 0x75392ba66a170bb9ull, 0x54e9d43041b57aa3ull, 0xd59a9eff83b1fc22ull, 0xa1dd620d38b7b9ecull, 0xce41c6d7b0292cbdull,
+         0xdd5c58e7996522d1ull, },
+    {
+         0x65f15ea003e3972dull, 0x1f55da8c29ace27cull, 0xdd9af3982e116ef9ull, 0x90a17af4f57be94cull, 0x601f28b9443b7059ull, 0xad5dd0cd12f59d67ull,
+         0x3ba222d5f2fb356bull, 0x5b376b4ade5af0c9ull, 0x6db09de92e6d120bull, 0x382bb15a98f022e3ull, 0xfd5d186e15047170ull, 0xa42ae1a2122c9560ull,
+         0xc6a665f6e5a503c2ull, 0xde769c0551143b9dull, 0x1a99fabe2bd5e123ull, 0x74fe7228efe1c24bull, 0x04444b3807ea3ddaull, 0x1dc60069e3043141ull,
+         0xaa892e9db42598daull, },
+};
+/** The digest a render is judged against: its A58 re-baseline for those nineteen, kBefore's for the others */
+static uint64_t inForce (int ri, int config)
+{
+    for (int k = 0; k < 19; ++k) if (kRebaselinedA58[k] == config) return kBeforeA58[ri][k];
+    return kBefore[ri][config];
+}
+
+static std::string voiceName (int voice)      // a report's name for render()'s voice (A56)
+{
+    if (voice == kNumModels * kNumDissolves) return "DRY";
+    if (voice == kNumModels * kNumDissolves + 1) return "REFERENCE";
+    return std::string (modelNames[voice / kNumDissolves]) + ", DISSOLVE " + dissolveNames[voice % kNumDissolves];
+}
+
+static int dump (const std::string& dir, const std::string& list)      // D7's renders, for the historical engine's (A57; D7Dump.h)
+{
+    int failed = 0;
+    for (int ri = 0; ri < kRatesN; ++ri)
+        for (int config = 0; config < kConfigs; ++config)
+            if (d7::listed (list, config))
+            {
+                const auto y = render (kRates[ri], config);
+                failed += ! d7::one (dir, "ki01", list, config, (int) kRates[ri], fnv (fnv (0xcbf29ce484222325ull, y.first), y.second) == kBefore[ri][config], y.first, y.second);
+            }
+    return failed;
+}
+
 static void offIsTheEngineBefore (bool print)      // KI-01
 {
     std::printf ("KI-01 KORUPT off: the engine before KORUPT, sample for sample\n");
@@ -118,7 +167,8 @@ static void offIsTheEngineBefore (bool print)      // KI-01
     for (int ri = 0; ri < kRatesN; ++ri)
     {
         if (print) std::printf ("    {");
-        int same = 0, audible = 0;
+        int same = 0, now = 0, audible = 0;
+        std::string differ;      // reported: which renders differ (A56's matrix)
         for (int config = 0; config < kConfigs; ++config)
         {
             const auto y = render (kRates[ri], config);
@@ -128,11 +178,14 @@ static void offIsTheEngineBefore (bool print)      // KI-01
             const uint64_t d = fnv (fnv (0xcbf29ce484222325ull, y.first), y.second);
             if (print) std::printf ("%s 0x%016llxull,", config % 6 == 0 ? "\n        " : "", (unsigned long long) d);
             same += d == kBefore[ri][config];
+            now += d == inForce (ri, config);
+            if (d != kBefore[ri][config]) differ += (differ.empty() ? "" : "; ") + voiceName (config % kVoices) + (config >= kVoices ? ", ROOM on" : "");
         }
+        if (! print) std::printf ("  report  KI-01 at %d Hz: against kBefore (kept), %d of %d identical; the renders that differ: %s\n", (int) kRates[ri], same, kConfigs, differ.empty() ? "none" : differ.c_str());
         if (print) std::printf (" },\n");
         const std::string at = " at " + std::to_string ((int) kRates[ri]) + " Hz";
         check (audible == kConfigs, "KI-01" + at + ": every render is audible (above -40 dB RMS): " + std::to_string (audible) + " of " + std::to_string (kConfigs));
-        check (same == kConfigs, "KI-01" + at + ": " + std::to_string (same) + " of " + std::to_string (kConfigs) + " renders (ROOM off and on) identical to the engine before KORUPT");
+        check (now == kConfigs, "KI-01" + at + ": " + std::to_string (now) + " of " + std::to_string (kConfigs) + " renders (ROOM off and on) identical to the engine before KORUPT, or to their A58 re-baseline (nineteen)");
     }
     if (print) std::printf ("};\n");
 }
@@ -159,7 +212,7 @@ static Controls played (Mode mode)
     Controls c;
     for (int i = 0; i < kNumParams; ++i) c.p[i] = paramDefaults[i];
     c.mode = mode;
-    c.strum = Controls::kPlayedStrum; c.stereo = Controls::kPlayedStereo; c.strikeResponse = Controls::kPlayedStrikeResponse; c.dissolve = Controls::kPlayedDissolve;
+    c.strum = Controls::kPlayedStrum; c.stereo = Controls::kPlayedStereo; c.strikeResponse = Controls::kPlayedStrikeResponse; legacy (c, Controls::kPlayedDissolve);
     return c;
 }
 /** `in` as the radio (both channels; LOCAL silent) through a prepared engine, `block` samples at a time; before each
@@ -305,7 +358,7 @@ static void panicSilences()
                 const Buf in = broadcast (fs, 1.0), held ((size_t) (0.5 * fs), 0.0f);
                 Engine e; e.prepare (fs);
                 Controls c = played (Mode::Engine);
-                c.korupt = 1; c.koruptOriginal = original; c.space = 1;
+                c.korupt = 1; c.koruptOriginal = original; legacy (c, Controls::kPlayedDissolve, 1);
                 play (e, in, c, 256);
                 e.panic();
                 c.koruptOriginal = keepOriginal;
@@ -331,7 +384,7 @@ static void allocatesNothing()
         Buf l (in.size()), r (in.size()), silent (256, 0.0f);
         Engine e; e.prepare (fs);
         Controls c = played (Mode::Engine);
-        c.space = 1;
+        legacy (c, Controls::kPlayedDissolve, 1);
         allocs = 0;
         malloc_logger = countAllocs;
         for (int pass = 0; pass < 2; ++pass)
@@ -403,6 +456,7 @@ static void levelsReport()
 
 int main (int argc, char** argv)
 {
+    if (argc > 3 && std::string (argv[1]) == "--dump") return dump (argv[2], argv[3]) == 0 ? 0 : 1;
     const bool print = argc > 1 && std::string (argv[1]) == "--print-digests";
     std::printf ("KORUPT in the instrument, docs/p1/KORUPT.md section 8\n");
     offIsTheEngineBefore (print);

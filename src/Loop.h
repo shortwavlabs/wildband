@@ -4,14 +4,20 @@
 // LOOP (docs/p1/LOOP.md): a port of Tapestry's reel, splices and grains from shortwavlabs/vcv-tapestry at 48517c8
 // (src/dsp/tapestry-core.h, tapestry-buffer.h, tapestry-splice.h, tapestry-grain.h and tapestry-dsp.h), the owner's code,
 // GPL-3.0-or-later. Combined with WILDBAND's AGPL-3.0 code under GPLv3 section 13 (docs/LICENSING.md).
-// Modified: only what WILDBAND drives is ported (a capture replaces; PLAY normalled high; Mix 1; Select 0, where ORGANIZE
-// is inert; no clock, CV, overdub, sound-on-sound, auto-level, envelope, effects, deletion or reels). Bounded by
+// Modified: only what WILDBAND drives is ported (a capture replaces, or with OVERDUB on is layered over the loop; PLAY
+// normalled high; Mix 1; Select 0, where ORGANIZE is inert; no clock, CV, sound-on-sound blend, new-splice recording,
+// auto-level, envelope, effects, deletion or reels). Bounded by
 // construction (LOOP.md, S1, S2, S4): 8 s at the prepared rate, allocated in prepare(), cleared logically; 16 splices in a
 // fixed array; every wrap in O(1) with the loop's own result. Floating-point contraction is off in this file, so that as
-// written the port equals the original sample for sample (LQ-01). The corrections (C1, M1, N1 to N4) are switches, all off by
+// written the port equals the original sample for sample (LQ-01). The corrections (C1, M1, N1 to N5) are switches, all off by
 // default: off is as written; Corrections::all() is what the candidate plays.
+// Added (2026-12-09, docs/p1/LOOP.md section 11, LD12): OVERDUB, the original's overdub mode (setOverdubMode, and the
+// SameSplice path of clearAndStartRecording, startRecording and processRecording), ported as written; and N5, WILDBAND's
+// own correction of where and how a layer is written.
 // Added (2026-12-06, docs/p1/LOOP-EDITOR.md): the editor's operations (Edit, the splice list's revision, Splices' indexOf to
 // apply, LoopT's edit and busy), WILDBAND's own, under this file's licence. Bookkeeping on the splice list, not DSP.
+// Added (2026-12-11, A72 step 7, OD-17): ends(), a count of the ends the original's EOSG marks (a gene's in the grains; in the
+// plain loop, N1's, the period's or a one-shot's), WILDBAND's own. The envelope (ENV) is the engine's, on this file's output.
 #pragma once
 
 #include <algorithm>
@@ -244,6 +250,17 @@ public:
         ++revision_;
     }
 
+    /** CLEAR MARKERS (the original's deleteAllMarkers): one splice, from the first one's start to the last one's end, current */
+    void clearMarkers() noexcept
+    {
+        if (count_ < 2)
+            return;
+        s_[0].end = s_[(size_t) count_ - 1].end;
+        count_ = 1;
+        current_ = 0;
+        ++revision_;
+    }
+
     bool addAtEnd (size_t start, size_t end) noexcept
     {
         if (count_ >= kMax || start >= end)
@@ -424,10 +441,11 @@ struct Corrections
     bool cleanStart = false;     // N2: silent while capturing; playback starts afresh when it stops
     bool declick = false;        // N3: 5 ms fades around the gestures
     bool stopPlay = false;       // N4: PLAY toggles STOP
-    static Corrections all() noexcept { return { true, true, true, true, true, true }; }
+    bool layer = false;          // N5: a layer is written where the loop is heard; OVERDUB off replaces; a gesture ends it
+    static Corrections all() noexcept { return { true, true, true, true, true, true, true }; }
 };
 
-enum class State { empty, capturing, playing, stopped };
+enum class State { empty, capturing, playing, stopped, overdubbing };      // overdubbing: a layer is written while the loop plays (appended)
 
 /** LOOP. ReelT is Reel in the product (`Loop`, below); LQ-11(b)'s reference gives it a reel that interpolates without the cubic's products, so
     that everything else (positions, windows, fades, pans, random pitches) is the same code. */
@@ -449,6 +467,7 @@ public:
         if (fs == sampleRate_ && reel_.capacity() != 0)
             return;
         emptiedByRate_ = reel_.used() != 0 || recording_;
+        layering_ = layerSync_ = false;
         sampleRate_ = fs;
         rateRatio_ = 48000.0f / sampleRate_;
         fiveMs_ = (size_t) std::max (1L, std::lround (0.005 * (double) sampleRate_));
@@ -462,6 +481,7 @@ public:
         grainPhase_ = 0.0f;
         grainStart_ = lastAbsolute_ = plainPos_ = 0.0;
         playing_ = true;
+        oneShot_ = false;
         stopFade();
     }
 
@@ -471,12 +491,32 @@ public:
     void setDensity (float v) noexcept { density_ = clamp01 (v); }
     void setScan (float v) noexcept { scan_ = clamp01 (v); }
 
-    /** CAPTURE: starts a capture that replaces the loop (a logical clear), or stops the one in progress. It cuts at once. */
+    /** OVERDUB (the original's switch beside REC): how CAPTURE records into a loop that is there. It starts, stops and
+        clears nothing. */
+    void setOverdub (bool on) noexcept { overdub_ = on; }
+    bool overdub() const noexcept { return overdub_; }
+
+    /** CAPTURE: starts a capture that replaces the loop (a logical clear), or stops the one in progress. It cuts at once.
+        With OVERDUB on and a loop there (the original's clearAndStartRecording in overdub mode): nothing is cleared and a
+        layer starts in the current splice while the loop plays on, as written from the playhead (the splice's start from
+        frame 0). N5: from the frame heard in its first sample; from STOPPED the splice plays from its start. */
     void capture() noexcept
     {
+        oneShot_ = false;      // the player's (LT-09)
         if (recording_)
         {
             stopCapture();
+            return;
+        }
+        const Splice* s = splices_.currentSplice();
+        if (overdub_ && s != nullptr && s->valid() && reel_.used() != 0)
+        {
+            const size_t at = (size_t) lastAbsolute_;
+            recordPosition_ = at > 0 ? at : s->start;
+            recording_ = layering_ = true;
+            layerSync_ = corrections.layer;
+            if (corrections.layer && ! playing_)
+                restart();
             return;
         }
         reel_.clear();
@@ -492,6 +532,7 @@ public:
         toggle; from STOPPED the splice plays from its start; while playing, STOP (after N3's fade, which PLAY cancels). */
     void play() noexcept
     {
+        oneShot_ = endingShot_ = false;      // the player's: a stop, or a start that loops (LT-09)
         if (! corrections.stopPlay)
         {
             playing_ = true;
@@ -499,6 +540,8 @@ public:
                 retrigger (scan_);
             return;
         }
+        if (layering_)
+            endCapture();
         if (recording_ || reel_.used() == 0)
             return;
         if (! playing_)
@@ -506,7 +549,7 @@ public:
         else if (pendingStop_)
         {
             pendingStop_ = false;
-            if (! pendingMark_ && ! pendingNext_ && ! pendingClear_ && ! pendingEdit_)
+            if (! pendingMark_ && ! pendingNext_ && ! pendingClear_ && ! pendingEdit_ && ! pendingUnmark_)
                 fadeDir_ = 1;
         }
         else if (fadesGestures())
@@ -516,6 +559,40 @@ public:
         }
         else
             playing_ = false;
+    }
+
+    /** The slice trigger (`loop.play_in`; MODULATION-DESIGN-REVIEW.md, section 7, D14 (B), A69). The current splice from its
+        start, as PLAY's restart (SCAN's offset in the grains, N3's fade in), played to the end of the current gene, and then
+        it stops with N3's fade (the original's Play Gate with a short trigger). From STOPPED at once; while PLAYING, after
+        N3's fade out. EMPTY, CAPTURING, OVERDUBBING, or a gesture waiting for its fade: nothing, never queued; but an event
+        in a one-shot's closing fade plays the splice again at the fade's end. The gene is the
+        splice in the plain loop (N1), one grain's length otherwise; measured by the distance played, so in reverse too.
+        PLAY, NEXT, CAPTURE, CLEAR and PANIC are the player's and end a one-shot (LT-09) */
+    void trigger() noexcept
+    {
+        if (recording_ || reel_.used() == 0)      // CAPTURING, OVERDUBBING (a layer is recording_ too), EMPTY: nothing (C7.5)
+            return;
+        const bool moving = pendingMark_ || pendingNext_ || pendingUnmark_;      // a MARK, a NEXT (A72, OD-9) or CLEAR MARKERS (A74) waiting for N3's fade
+        if (! (pendingClear_ || pendingEdit_ || pendingRetrigger_) && (moving || (endingShot_ && pendingStop_)) && (! pendingStop_ || endingShot_))
+        {
+            // An event in a one-shot's closing fade is not dropped: at the fade's silent end, the splice again. So events
+            // at the gene's own rate play every gene, none falling into the fade and lost. Nor one while a MARK or NEXT
+            // waits: at the fade's end, after them, the splice they leave current (OD-9: a NEXT and a slice in one
+            // interval play the new splice). A stop the player asked for still drops it
+            pendingStop_ = endingShot_ = false;
+            pendingRetrigger_ = true;
+            return;
+        }
+        if (busy())
+            return;
+        if (playing_ && fadesGestures())
+        {
+            pendingRetrigger_ = true;
+            fadeDir_ = -1;
+            return;
+        }
+        restart();
+        oneShot_ = true;
     }
 
     /** MARK at the playhead. Under N1 with N3, after the fade. */
@@ -534,9 +611,16 @@ public:
             splices_.addMarker (frame);
     }
 
-    /** NEXT: the following splice, from its start. Under N1 with N3, after the fade. */
-    void next() noexcept
+    /** NEXT: the following splice, from its start. Under N1 with N3, after the fade. `player` false is NEXT IN's (A72,
+        OD-9): dropped while CAPTURING or OVERDUBBING, and a one-shot goes on in the new splice, its gene counted from there */
+    void next (bool player = true) noexcept
     {
+        if (! player && recording_)
+            return;
+        if (player)
+            oneShot_ = false;      // the player's (LT-09)
+        if (corrections.layer && layering_)
+            endCapture();
         if (fadesGestures() && plainMode())
         {
             pendingNext_ = true;
@@ -548,11 +632,33 @@ public:
         if (const Splice* s = splices_.currentSplice())
             setAbsolutePosition ((double) s->start);
         plainPos_ = 0.0;
+        played_ = 0.0;
+    }
+
+    /** CLEAR MARKERS (section 13, A74; the original's CLEAR SPLICES): one splice, the whole recording, every sample kept. As
+        the original, nothing while CAPTURING or OVERDUBBING. Without a marker, nothing, not even a fade. While playing the
+        plain loop, after N3's fade, as MARK; the playhead keeps its place (WILDBAND's: the original's jumps). It takes the
+        MARK and the edit waiting before it; one after it stays. It starts nothing: STOPPED stays STOPPED */
+    void clearMarkers() noexcept
+    {
+        if (recording_ || (splices_.count() < 2 && ! pendingMark_ && ! pendingEdit_))
+            return;
+        pendingMark_ = pendingEdit_ = false;
+        if (fadesGestures() && plainMode())
+        {
+            pendingUnmark_ = true;
+            fadeDir_ = -1;
+        }
+        else
+            unmark();
     }
 
     /** CLEAR, as written (the original's clearReel): a capture stops, the loop empties, the grains stop. N3: after the fade. */
     void clear() noexcept
     {
+        oneShot_ = false;
+        if (corrections.layer && layering_)
+            endCapture();
         if (fadesGestures())
         {
             pendingClear_ = true;
@@ -573,6 +679,7 @@ public:
             endCapture();
         applyPending();
         playing_ = false;
+        oneShot_ = false;
         stopFade();
     }
 
@@ -591,7 +698,7 @@ public:
         geneSize_ = std::max (minGene, geneSizeSamples (size_, static_cast<float> (end - start), minGene));
         slide_ = scan_;
         float l = 0.0f, r = 0.0f;
-        if (reel_.used() != 0 && playing_ && ! (recording_ && corrections.cleanStart))
+        if (reel_.used() != 0 && playing_ && ! (recording_ && ! layering_ && corrections.cleanStart))
         {
             const bool plain = plainMode();
             if (plain != plain_)      // N1: crossing SIZE 0.01 starts the other at the splice's start, abruptly
@@ -604,12 +711,17 @@ public:
                     setAbsolutePosition ((double) start);
                 }
             }
+            geneEnded_ = false;
+            const bool oneShot = oneShot_;      // one started in this sample (at a fade's end) counts from the next
+            const bool unmarks = pendingUnmark_;
             if (plain)
                 plainLoop (start, end, l, r);
             else
                 grains (start, end, l, r);
             if (corrections.declick)
                 fade (l, r);
+            if (oneShot && oneShot_ && playing_ && ! (unmarks && ! pendingUnmark_))      // not in the sample CLEAR MARKERS acts in: start and end are the old splice's
+                endOfGene (start, end);
         }
         if (recording_)
             record (inL, inR);
@@ -620,18 +732,24 @@ public:
     State state() const noexcept
     {
         if (recording_)
-            return State::capturing;
+            return layering_ ? State::overdubbing : State::capturing;
         if (reel_.used() == 0)
             return State::empty;
         return playing_ ? State::playing : State::stopped;
     }
 
     /** process() may return something other than silence. */
-    bool sounding() const noexcept { return reel_.used() != 0 && playing_ && ! (recording_ && corrections.cleanStart); }
+    bool sounding() const noexcept { return reel_.used() != 0 && playing_ && ! (recording_ && ! layering_ && corrections.cleanStart); }
     /** A prepare at another rate emptied the loop; cleared by the next capture. */
     bool emptiedByRate() const noexcept { return emptiedByRate_; }
 
     bool capturing() const noexcept { return recording_; }
+    /** How many ends LOOP has played (A72, step 7; OD-17): a voice's gene ending in the grains (the original's endOfGene),
+        the splice's period in the plain loop, or a plain one-shot's end. It only grows: END> is an interval in which it moved */
+    uint32_t ends() const noexcept { return ends_; }
+    /** A layer is being written (State::overdubbing), and the frame its last sample went to (for the overview). */
+    bool layering() const noexcept { return layering_; }
+    size_t layerFrame() const noexcept { return layerFrame_; }
     size_t capturedFrames() const noexcept { return reel_.used(); }
     size_t capacityFrames() const noexcept { return reel_.capacity(); }
     const Splices& splices() const noexcept { return splices_; }
@@ -700,7 +818,7 @@ public:
     }
 
     /** A gesture or an edit waits for N3's fade. */
-    bool busy() const noexcept { return pendingClear_ || pendingMark_ || pendingNext_ || pendingStop_ || pendingEdit_; }
+    bool busy() const noexcept { return pendingClear_ || pendingUnmark_ || pendingMark_ || pendingNext_ || pendingStop_ || pendingEdit_ || pendingRetrigger_; }
 
 private:
     struct Voice
@@ -712,8 +830,76 @@ private:
         bool active = false;
     };
 
+    /** A layer (the original's SameSplice recording over a loop). As written: at the record head OVERDUB on adds the input
+        to the frame, and off blends it by Mix, which the port fixes at 1, so the frame is kept; the head advances a frame a
+        sample and wraps at the splice's end. N5: the head starts at the frame heard in the layer's first sample and, in the
+        plain loop, wraps with N1's period and writes the seam's two frames, so a layer is heard where it was played;
+        OVERDUB off replaces the frame; the head never leaves the splice. */
+    void layer (float l, float r) noexcept
+    {
+        if (! std::isfinite (l) || ! std::isfinite (r))      // S3
+            l = r = 0.0f;
+        const Splice* s = splices_.currentSplice();
+        if (! corrections.layer)
+        {
+            if (recordPosition_ >= reel_.capacity())
+            {
+                stopCapture();
+                return;
+            }
+            if (overdub_)
+                put (recordPosition_, l, r);
+            ++recordPosition_;
+            if (s != nullptr && s->valid() && recordPosition_ >= s->end)
+                recordPosition_ = s->start;
+            return;
+        }
+        size_t start = 0, end = reel_.used();
+        if (s != nullptr && s->valid())
+        {
+            start = s->start;
+            end = std::min (s->end, reel_.used());
+        }
+        if (end <= start)
+            return;
+        if (layerSync_)
+        {
+            recordPosition_ = (size_t) lastAbsolute_;
+            layerSync_ = false;
+        }
+        const size_t length = end - start;
+        const size_t seam = plainMode() ? std::min (fiveMs_, length / 4) : 0;
+        const size_t period = length - seam;
+        if (recordPosition_ < start || recordPosition_ >= start + period)
+            recordPosition_ = start;
+        put (recordPosition_, l, r);
+        if (recordPosition_ - start < seam)
+            put (recordPosition_ + period, l, r);
+        if (++recordPosition_ >= start + period)
+            recordPosition_ = start;
+    }
+
+    /** OVERDUB on: the frame plus the input (the original's sum: no coefficient, no limit). Off (N5): the input. */
+    void put (size_t frame, float l, float r) noexcept
+    {
+        if (overdub_)
+        {
+            float a, b;
+            reel_.read (frame, a, b);
+            l += a;
+            r += b;
+        }
+        reel_.write (frame, l, r);
+        layerFrame_ = frame;
+    }
+
     void record (float l, float r) noexcept
     {
+        if (layering_)
+        {
+            layer (l, r);
+            return;
+        }
         if (recordPosition_ >= reel_.capacity())
         {
             stopCapture();
@@ -728,15 +914,17 @@ private:
 
     void stopCapture() noexcept
     {
+        const bool layer = layering_;
         endCapture();
-        if (corrections.cleanStart)
+        if (corrections.cleanStart && ! layer)      // a layer ends and the loop plays on
             restart();
     }
 
     void endCapture() noexcept
     {
-        splices_.extendLast (recordPosition_);
-        recording_ = false;
+        if (! layering_)
+            splices_.extendLast (recordPosition_);
+        recording_ = layering_ = layerSync_ = false;
     }
 
     void empty() noexcept
@@ -747,6 +935,7 @@ private:
             v = Voice {};
         currentVoice_ = 0;
         grainPhase_ = 0.0f;
+        oneShot_ = false;
         stopFade();
     }
 
@@ -765,6 +954,8 @@ private:
         plainPos_ = 0.0;
         plain_ = plainMode();
         playing_ = true;
+        oneShot_ = false;
+        played_ = 0.0;
         stopFade();
         if (corrections.declick)
         {
@@ -773,12 +964,45 @@ private:
         }
     }
 
+    /** A one-shot's end (D14 (B)): in the grains, a gene's (a voice's window) ended this sample; in the plain loop, the
+        splice's period has been played, counted by distance, so a stopped dead zone waits and reverse plays it too, less
+        N3's fade at the current speed, so that the fade ends at the period's end and nothing of the splice's start is heard
+        again (a splice shorter than two fades excepted: half its period, then the fade). Then it stops as PLAY's stop does:
+        after N3's fade, or at once without it (the original) */
+    void endOfGene (size_t start, size_t end) noexcept
+    {
+        bool ended = geneEnded_;
+        if (plainMode() && end > start)
+        {
+            const size_t length = end - start;
+            const double ratio = speedState_.stopped ? 0.0 : std::fabs (static_cast<double> (speedState_.ratio));
+            const double period = static_cast<double> (length - std::min (fiveMs_, length / 4));
+            played_ += ratio;
+            // N3's closing fade lasts fiveMs_ samples, so fiveMs_ x the speed of the splice: it starts that far before the
+            // period's end. At most half the period: a splice shorter than two fades still sounds, its fade then running on
+            const double lead = fadesGestures() ? std::min (static_cast<double> (fiveMs_) * ratio, 0.5 * period) : 0.0;
+            ended = played_ + lead >= period;
+        }
+        if (! ended || pendingStop_)
+            return;
+        if (plainMode())
+            ++ends_;      // A72: a plain one-shot stops before its period wraps; its end is here (a gene's was counted in grains())
+        oneShot_ = false;
+        if (fadesGestures())
+        {
+            pendingStop_ = endingShot_ = true;
+            fadeDir_ = -1;
+        }
+        else
+            playing_ = false;
+    }
+
     // N3: a raised cosine over 5 ms, by an integer count, exactly 1 at its end; the gestures it delays act at its silent end
     void stopFade() noexcept
     {
         fade_ = fiveMs_;
         fadeDir_ = 0;
-        pendingClear_ = pendingMark_ = pendingNext_ = pendingStop_ = pendingEdit_ = false;
+        pendingClear_ = pendingUnmark_ = pendingMark_ = pendingNext_ = pendingStop_ = pendingEdit_ = pendingRetrigger_ = endingShot_ = false;
     }
 
     void fade (float& l, float& r) noexcept
@@ -809,6 +1033,8 @@ private:
         }
         if (pendingEdit_)      // the editor's: it came before any gesture waiting with it
             splices_.apply (pending_);
+        if (pendingUnmark_)      // what waited before it went with it (clearMarkers()); a MARK or NEXT here came after
+            unmark();
         if (pendingMark_)
             splices_.addMarker (markFrame_);
         if (pendingNext_)
@@ -816,21 +1042,62 @@ private:
         return false;
     }
 
+    /** CLEAR MARKERS on the list, the playheads kept where they are: every position is counted from the current splice's start
+        (and SCAN's offset, which follows the splice's and the gene's lengths), so each is counted again from the recording's.
+        A one-shot plays on to the recording's end */
+    void unmark() noexcept
+    {
+        const Splice* s = splices_.currentSplice();
+        if (s == nullptr)
+            return;
+        const auto slideIn = [this] (size_t length) {
+            const float len = static_cast<float> (length), least = corrections.deviceRate ? 0.001f * sampleRate_ : kMinGene;
+            return static_cast<double> (slide_ * (len - std::min (std::max (least, geneSizeSamples (size_, len, least)), len)));
+        };
+        const size_t start = s->start, length = std::min (s->end, reel_.used()) - start;
+        const double was = slideIn (length);
+        splices_.clearMarkers();
+        const size_t whole = std::min (splices_.currentSplice()->end, reel_.used());
+        const double now = slideIn (whole);
+        const auto place = [&] (double p) { return static_cast<double> (start) + wrapRelative (was + p, static_cast<double> (length)) - now; };
+        for (auto& v : voices_)
+            v.position = place (v.position);
+        grainStart_ = place (grainStart_);
+        const double period = static_cast<double> (whole - std::min (fiveMs_, whole / 4));
+        plainPos_ = wrapRelative (static_cast<double> (start) + plainPos_, period);
+        played_ = speedState_.ratio < 0.0f ? period - plainPos_ : plainPos_;
+    }
+
     void act() noexcept
     {
-        const bool stop = pendingStop_;
+        if (layering_)      // a layer started while a gesture waited for its fade
+            endCapture();
+        const bool stop = pendingStop_, retrigger = pendingRetrigger_, shifted = pendingNext_, keepsPlace = pendingUnmark_ && ! pendingMark_ && ! pendingNext_;
         if (applyPending())
             return;
-        pendingMark_ = pendingNext_ = pendingStop_ = pendingEdit_ = false;
+        pendingUnmark_ = pendingMark_ = pendingNext_ = pendingStop_ = pendingEdit_ = pendingRetrigger_ = endingShot_ = false;
         if (stop)
         {
             playing_ = false;
             fadeDir_ = 0;
             return;
         }
+        if (retrigger)      // the slice trigger, at the fade's silent end
+        {
+            restart();
+            oneShot_ = true;
+            return;
+        }
+        if (keepsPlace)      // CLEAR MARKERS (A74): unmark() has put the playhead where it was, in the whole recording
+        {
+            fadeDir_ = 1;
+            return;
+        }
         const Splice* s = splices_.currentSplice();
         lastAbsolute_ = s != nullptr ? (double) s->start : 0.0;
         plainPos_ = 0.0;
+        if (shifted)      // a one-shot NEXT IN kept plays the new splice's gene (A72)
+            played_ = 0.0;
         fadeDir_ = 1;
     }
 
@@ -859,7 +1126,10 @@ private:
         }
         outL = l;
         outR = r;
-        plainPos_ = wrapRelative (p + static_cast<double> (speedState_.ratio), period);
+        const double next = p + static_cast<double> (speedState_.ratio);
+        if ((next >= period || next < 0.0) && ! endingShot_)      // the period played, forward or back (A72): an end, unless a one-shot's
+            ++ends_;                                               // own end was counted (endOfGene()) and its fade runs on
+        plainPos_ = wrapRelative (next, period);
     }
 
     // The grains (the original's GrainEngine), as written
@@ -959,7 +1229,11 @@ private:
             v.phase += std::fabs (speed) / gene;
             v.position = wrapRelative (v.position, len);
             if (v.phase >= 1.0f)
+            {
                 v.active = false;
+                geneEnded_ = true;      // the original's endOfGene
+                ++ends_;                // and its EOSG (A72)
+            }
         }
         triggers (gene, speed);
     }
@@ -1002,8 +1276,8 @@ private:
     ReelT reel_;
     float sampleRate_ = 48000.0f, rateRatio_ = 1.0f;
     Splices splices_;
-    bool recording_ = false;
-    size_t recordPosition_ = 0;
+    bool recording_ = false, overdub_ = false, layering_ = false, layerSync_ = false;
+    size_t recordPosition_ = 0, layerFrame_ = 0;
 
     // The knobs
     float speed_ = 0.5f, size_ = 0.0f, density_ = 0.3f, scan_ = 0.0f;
@@ -1026,7 +1300,11 @@ private:
     double plainPos_ = 0.0;
     size_t fiveMs_ = 240, fade_ = 240, markFrame_ = 0;
     int fadeDir_ = 0;
-    bool pendingClear_ = false, pendingMark_ = false, pendingNext_ = false, pendingStop_ = false, pendingEdit_ = false;
+    bool pendingClear_ = false, pendingUnmark_ = false, pendingMark_ = false, pendingNext_ = false, pendingStop_ = false, pendingEdit_ = false;
+    // The slice trigger (A69): one waiting for its fade out; a one-shot playing, and how far it has played; a gene's end
+    uint32_t ends_ = 0;      // ends() (A72)
+    bool pendingRetrigger_ = false, oneShot_ = false, geneEnded_ = false, endingShot_ = false;      // endingShot_: the pending stop is a one-shot's end
+    double played_ = 0.0;
     Edit pending_;
 };
 using Loop = LoopT<Reel>;

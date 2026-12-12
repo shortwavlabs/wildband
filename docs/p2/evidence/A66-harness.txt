@@ -1,0 +1,60 @@
+A66: the hosted editor check: explicit bundles, interrupted runs, and the controlled reproduction
+===================================================================================================
+2026-12-10, 18:36-18:44 UTC. Tools only (tools/PluginCheck.cpp, tools/NativeInput.h, tools/NativeInput.mm); no
+product source changed. The candidate hosted: auditions/p2-routing-7 (sealed from b399584), its own VST3 and AU
+bundles, by path. Its SHA256SUMS verify after the runs (exit 0).
+
+The owner (A66): "Record the evidence pointing to interference from physical mouse events during synthetic gestures.
+Do not claim that the original VST3 failures have been conclusively explained. Where feasible, perform the proposed
+controlled reproduction of event interference. Require explicit candidate bundle paths so the harness cannot silently
+use older installed plug-ins. Preserve formal Logic and Live qualification requirements." D19: "Accept the inconclusive
+classification for demonstrably interrupted test runs. Require uninterrupted reruns rather than treating inconclusive
+results as passes."
+
+1. Explicit bundles (refused otherwise, before anything is loaded)
+------------------------------------------------------------------
+  no vst3=                                   "refused: vst3= must name the VST3 bundle to check, and it must exist (none given)"  exit 2
+  vst3=/nonexistent/WILDBAND.vst3 au=installed   the same refusal, naming the path                                              exit 2
+  vst3=<the candidate's> and no au=          "refused: au= must name the AudioUnit bundle to check (au=installed for the
+                                              installed one, deliberately)"                                                     exit 2
+  Before A66, no au= meant the installed AU (A64's error). au=installed keeps the documented use (dumpstate) deliberate.
+
+2. Interrupted runs (D19)
+-------------------------
+  In editor mode the check counts the mouse and key events dispatched to its process that it did not post itself (their
+  source process is not its own: A65's trace showed the physical mouse's as source 0). A run of posted gestures crossed by
+  one is reported INTERRUPTED, and the program exits 3, INCONCLUSIVE, whatever its checks said: its passes do not count.
+
+3. The runs (each: editor=1 expect=980x1126, the candidate's VST3 and AU)
+-------------------------------------------------------------------------
+  run 1  without expect= (my omission): the 4 window-size checks failed against the default 980 x 788, as they must;
+         every gesture check passed. Not a result about the product.
+  run 2  the screen held, untouched: 28 checks, 0 failed, exit 0; no event from outside the process.
+  run 3  the same: 28 checks, 0 failed, exit 0.
+  run 4  the screen held, the pointer moved deliberately 5 times (12 s and 15 s in) by another process: strokes 5, 6 and 8
+         of the VST3 reported crossed (1, 2 and 2 events); "VST3: INTERRUPTED: 5 events ..."; 28 checks, 0 failed;
+         exit 3, INCONCLUSIVE. The count is the 5 moves made. None of the crossed strokes was one that had to make a
+         cable, so none failed: as at A65, a crossing breaks only some strokes.
+
+4. The controlled reproduction (recorded, not judged: it concerns the check's precondition, not the product)
+------------------------------------------------------------------------------------------------------------
+  A drag LOCAL OUT > MIXER IN 4, with one mouse-moved event posted by the check at its 6th of 12 drag moves; then the
+  same drag without it. In each of runs 1 to 4, in each format:
+    with the posted mouse-moved event:  the cable NOT made     (8 of 8)
+    without it:                         the cable made         (8 of 8)
+  So one mouse-moved event inside a drag ends it, in the VST3 and in the AU, every time it was tried. That is the
+  mechanism A65 read from JUCE's code (redirectMouseMove clears the mouse buttons), now observed under control.
+
+5. What this establishes, and what it does not
+----------------------------------------------
+  Established: a mouse-moved event arriving inside a posted drag cuts it, deterministically, in both formats; the check
+  now tells such a run apart and refuses to count it.
+  Not established: that A64's two VST3 failures were this. They were not traced; this cause is consistent with them and
+  is not shown. They are not conclusively explained.
+  Not covered, and still required: the owner's formal qualification in Logic and Live, auval, the hosted PANIC check.
+  A real hand cannot cause this: no mouse-moved event comes while the hand holds the button.
+
+6. Storage
+----------
+  The check program built once (+0.000 GB). Four runs, +0.000 GB each (each run's storage line read). The runs' logs are
+  in the session's scratch, removed at the end.

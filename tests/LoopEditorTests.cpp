@@ -6,6 +6,7 @@
 // (PANIC). In the engine: LE-02 (the overview), LE-03 (the snapshot), LE-05, LE-06 (real-time safety), LE-09 and LE-12
 // (instances). Without a window: LE-07's geometry and gestures (src/LoopEdit.h).
 #include "../src/Engine.h"
+#include "Legacy.h"      // DISSOLVE's place and ROOM's switch of before, by migration (A51, section 16.2)
 
 #include <atomic>
 #include <cmath>
@@ -273,7 +274,7 @@ static Controls played()
 {
     Controls c;
     for (int i = 0; i < wildband::kNumParams; ++i) c.p[i] = wildband::paramDefaults[i];
-    c.strum = Controls::kPlayedStrum; c.stereo = Controls::kPlayedStereo; c.strikeResponse = Controls::kPlayedStrikeResponse; c.dissolve = Controls::kPlayedDissolve;
+    c.strum = Controls::kPlayedStrum; c.stereo = Controls::kPlayedStereo; c.strikeResponse = Controls::kPlayedStrikeResponse; wildband::legacy (c, Controls::kPlayedDissolve);
     return c;
 }
 static void press (Controls& c, wildband::LoopAction a) { ++c.la[(size_t) a]; }
@@ -385,6 +386,12 @@ static void le03le05Engine()
     g.e.editLoop (g.edit (Edit::remove, n / 2));
     g.run (0.02);
     check (g.looper().splices().count() == 1 && viewIsTheLoop (g), "LE-03 after a remove");
+    g.e.editLoop (g.edit (Edit::add, n / 3));
+    g.run (0.05);
+    const bool two = g.looper().splices().count() == 2;
+    press (g.c, wildband::kLoopClearMarkers);
+    g.run (0.05);
+    check (two && g.looper().splices().count() == 1 && viewIsTheLoop (g), "LE-03 after CLEAR MARKERS (A74): the waveform shows one splice");
     press (g.c, wildband::kLoopClear);
     g.run (0.05);
     check (viewIsTheLoop (g) && g.e.loopView.read().state == (int) loop::State::empty, "LE-03 after CLEAR");

@@ -12,7 +12,10 @@ DEST="$1"
 [ -z "$(git status --porcelain)" ] || { echo "the working tree is not clean"; exit 1; }
 COMMIT="$(git rev-parse HEAD)"
 cmake --build build --clean-first > /dev/null      # everything anew: make compares times by the second, and an object a second too old would not be rebuilt
-cmake --build build --target wildband_settings_check wildband_depth_check wildband_editor_check > /dev/null
+cmake --build build --target WILDBAND WILDBAND_Plugin_AU WILDBAND_Plugin_VST3 wildband_room wildband_plugin_check wildband_receive_check wildband_state_check \
+    wildband_tuner_check wildband_settings_check wildband_depth_check wildband_panic_check wildband_editor_check wildband_tests wildband_rings_tests \
+    wildband_room_section_tests wildband_korupt_tests wildband_korupt_integration_tests wildband_loop_tests wildband_loop_integration_tests \
+    wildband_routing_tests wildband_drift_tests wildband_patch_edit_tests > /dev/null      # every program the folder carries, by name: two are not in all, the settings and depth checks (A70; corrected A73)
 R=Release
 for b in build/WILDBAND_artefacts/$R/WILDBAND.app build/WILDBAND_Plugin_artefacts/$R/AU/WILDBAND.component build/WILDBAND_Plugin_artefacts/$R/VST3/WILDBAND.vst3; do
     [ "$(sed -n 's/^commit //p' "$b/Contents/Resources/BUILD.txt")" = "$COMMIT" ] && grep -aqF "$COMMIT" "$b/Contents/MacOS/WILDBAND" || { echo "$b is not from $COMMIT"; exit 1; }
@@ -25,7 +28,7 @@ for d in WILDBAND_artefacts/$R/WILDBAND.app "WILDBAND_artefacts/$R/WILDBAND Room
          wildband_tuner_check_artefacts/$R/wildband_tuner_check wildband_settings_check_artefacts/$R/wildband_settings_check.app wildband_depth_check_artefacts/$R/wildband_depth_check.app \
          wildband_panic_check_artefacts/$R/wildband_panic_check wildband_editor_check_artefacts/$R/wildband_editor_check.app \
          wildband_tests wildband_rings_tests wildband_room_section_tests wildband_korupt_tests wildband_korupt_integration_tests wildband_loop_tests wildband_loop_integration_tests \
-         wildband_routing_tests; do
+         wildband_routing_tests wildband_drift_tests wildband_patch_edit_tests; do
     mkdir -p "$DEST/build/$(dirname "$d")"
     ditto "build/$d" "$DEST/build/$d"
 done
@@ -38,9 +41,11 @@ cp docs/p1/LOGIC-OWNER-CHECKLIST.md docs/p1/PANIC-HOST-TEST.md docs/p1/PLUGIN-UI
 [ -f docs/p2/ROUTING-AUDITION.md ] && cp docs/p2/ROUTING-AUDITION.md docs/p2/ROUTING.md "$DEST/"      # P2 routing's candidate, and the design it links to
 [ -f docs/p2/evidence/RT-16-GAIN.md ] && mkdir -p "$DEST/evidence" && cp docs/p2/evidence/RT-16-GAIN.md "$DEST/evidence/"      # the gain report both link to
 [ -f docs/p2/evidence/RT-16-TRIM.md ] && cp docs/p2/evidence/RT-16-TRIM.md "$DEST/evidence/"      # KORUPT's trim and the DC blockers, measured (ROUTING.md, A31)
-build/wildband_voice_lab "$DEST/renders" korupt-port > /dev/null      # the port's renders, beside the original's preserved ones (KORUPT-AUDITION.md, K15)
-build/wildband_voice_lab "$DEST/renders/loop" loop-ab > /dev/null      # LOOP as written against what the candidate plays, matched by loudness (LOOP.md, LD5)
-build/wildband_voice_lab "$DEST/renders/gain" routing-gain > /dev/null      # KORUPT's patch outputs untrimmed, trimmed, and with DC blockers, matched by loudness (ROUTING.md, A31)
+[ -f docs/p2/MODULATION-AUDITION.md ] && cp docs/p2/MODULATION-AUDITION.md docs/p2/DRIFT-AUDIT.md "$DEST/" && cp docs/p2/evidence/A69.txt docs/p2/evidence/A70.txt "$DEST/evidence/"      # P2 modulation's candidate (A70)
+[ -f docs/p2/MODULATION-AUDITION-2.md ] && cp docs/p2/MODULATION-AUDITION-2.md docs/p2/CONTROL-COVERAGE-AUDIT.md "$DEST/" && cp docs/p2/evidence/A72-step8.txt docs/p2/evidence/A73.txt "$DEST/evidence/"      # its second, A72's (A73)
+[ -f docs/p2/MODULATION-AUDITION-3.md ] && cp docs/p2/MODULATION-AUDITION-3.md docs/p2/MODULATION-DESIGN-REVIEW.md "$DEST/" && cp docs/p2/evidence/A74.txt "$DEST/evidence/"      # its third, A74's
+# No renders in a candidate (the owner, 2026-12-08: no listening packs or persistent audio renders; the owner auditions by hand).
+# The three render sets it wrote before (KORUPT's port, LOOP's A/B, the routing's gain) stay available from wildband_voice_lab.
 echo "$COMMIT" > "$DEST/COMMIT"
 (cd "$DEST" && find . -type f ! -name SHA256SUMS ! -name .DS_Store | LC_ALL=C sort | tr '\n' '\0' | xargs -0 shasum -a 256 > SHA256SUMS && shasum -a 256 -c --quiet SHA256SUMS)
 echo "candidate $COMMIT in $DEST, $(wc -l < "$DEST/SHA256SUMS" | tr -d ' ') files"

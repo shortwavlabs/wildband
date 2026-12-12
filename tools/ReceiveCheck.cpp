@@ -239,9 +239,9 @@ int main()
         for (int round = 0; round < 4; ++round)      // a tail; a tail with a model switch behind it; a host that resets from its own thread; ROOM holding (docs/p1/ROOM.md, RM-11)
         {
             if (round == 3) { for (int i : { wildband::kRepeats, wildband::kDecay, wildband::kDelay, wildband::kReverb }) r.p.instrument.space[(size_t) i] = 1.0f; r.p.instrument.spaceOn = 1; }
-            r.p.instrument.plans.publish (wildband::RoutingPlan::fromGraph (local));
+            r.p.instrument.cables.publish ({ wildband::Legacy { local } });
             play (150);
-            r.p.instrument.plans.publish (wildband::RoutingPlan::fromGraph (wildband::Graph()));      // the cable is pulled: only tails remain
+            r.p.instrument.cables.publish ({ wildband::Legacy { wildband::Graph() } });      // the cable is pulled: only tails remain
             play (30);
             const int before = r.p.instrument.engine.resonator().model;
             if (round == 1) { r.p.modelParameter().setValueNotifyingHost (1.0f); play (1); }          // as a host does; 11 ms into it, the old engine still rings

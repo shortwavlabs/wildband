@@ -1,0 +1,101 @@
+A58: the complete regression suite after RD12 at 12 and the re-baselines (the owner's R3 decisions after A57)
+==========================================================================================================
+Code at 123f6e6 (RD12 at 12, the A58 tables); run at 123f6e6. The working tree held uncommitted edits under docs/p2 only,
+made during the build and the run: git diff --quiet 123f6e6 -- . ':!docs' exit 0. The build identity (build/identity/
+BUILD.txt): commit 123f6e67736790eef2752042888af66c48f48f37-dirty (the docs edits), configuration Release, AppleClang
+21.0.0.21000401, arm64. Every target built in build/ (cmake --build build, Unix Makefiles, Release), then the three window
+checks by name, each exit 0. Warnings: the pre-existing -Wmissing-field-initializers in tests/RoutingTests.cpp (about lines
+4125 to 4194), not from this change. The binaries tested, by sha256:
+    7b00c9f622791908b7b7342b3faa387c130b84af2a70b493def4890a2b1793c5  build/wildband_tests
+    be4a5503e6f586e5b23a8228d2e3376cc86a25675933d1d05583ec0a72d9bab6  build/wildband_rings_tests
+    ac0517b65313bc645d04065d3df56c2cc4a7b35e5d11eea2225fb09d1656bf1b  build/wildband_room_section_tests
+    0c9e06224b2e5d70dfae95924335b5256844f7ba7565c73ef2a45fbf7ed876a6  build/wildband_korupt_tests
+    b3af66accca9471b7460541a44ade16cb58f4dff04c5af99e54e3f515aa79f3e  build/wildband_korupt_integration_tests
+    3c60599de31681667175cfa7e97f4179d0f31c3bd32b9203a7a7ced78abffc4f  build/wildband_korupt_reference
+    dc7e95bcf602600ce0a846b9c4fb87778c1a61e0bad6dde9d25db7e1faf81053  build/wildband_loop_tests
+    e984a91005b6e2aa1795862864e5edf30ac30c18aaf7c5a1a684f1a420a9fc59  build/wildband_loop_integration_tests
+    93c2c4233ebe2614c32d7e299b533b0d0c92212bef28c84d2f21ce991a43f108  build/wildband_loop_editor_tests
+    eb6942c86188787ccd6967bc4cbc286c23fbf68e61c28e3545e3919ccc68fdc2  build/wildband_routing_tests
+    537bf6290f80df8bf516e1de339b07017756bc57f7fb676b02048a38f4ddb411  build/wildband_loop_reference
+    d4689c9387a19b7b2066658f3220c7dfe56770216ec0cb5041fa9185548935eb  build/wildband_state_check_artefacts/Release/wildband_state_check
+    c33aba62b9693d9e8c576066aa504588e50c3d76f888f73f4203c58c54068817  build/wildband_depth_check_artefacts/Release/wildband_depth_check.app/Contents/MacOS/wildband_depth_check
+    5ff9fda79236a2d9707f3d943a89dfad66a63880c222548b7f538f8f6c16f012  build/wildband_editor_check_artefacts/Release/wildband_editor_check.app/Contents/MacOS/wildband_editor_check
+    d8a19211bc1fd5ad8b0bf91414ebceae0bbca2e0f4f54a4845dfe37076ec74ca  build/wildband_settings_check_artefacts/Release/wildband_settings_check.app/Contents/MacOS/wildband_settings_check
+Not run: wildband_talora_parity (excluded, as in A57); the window checks (EditorCheck, DepthCheck, SettingsCheck with
+UI-12, RT-41) run against the sealed candidate, recorded in ROUTING.md section 16.11.
+Command: nice ctest -E wildband_talora_parity, in build/ (2026-12-08T15:17:38-0600 to 2026-12-08T15:31:28-0600).
+
+1. ctest's own summary
+----------------------
+   1/16 Test  #1: wildband_tests ......................   Passed   12.27 sec
+   2/16 Test  #2: wildband_rings_tests ................***Failed  243.31 sec
+   3/16 Test  #3: wildband_room_section_tests .........   Passed   44.35 sec
+   4/16 Test  #4: wildband_korupt_tests ...............   Passed    2.77 sec
+   5/16 Test  #5: korupt_no_rack ......................   Passed    0.02 sec
+   6/16 Test  #6: wildband_korupt_integration_tests ...   Passed   14.19 sec
+   7/16 Test  #7: wildband_korupt_reference ...........   Passed   14.52 sec
+   8/16 Test  #8: wildband_loop_tests .................   Passed    0.52 sec
+   9/16 Test  #9: wildband_loop_integration_tests .....***Failed  151.11 sec
+  10/16 Test #10: wildband_loop_editor_tests ..........   Passed    0.40 sec
+  11/16 Test #11: wildband_routing_tests ..............***Failed  269.78 sec
+  12/16 Test #12: wildband_loop_reference .............   Passed   57.98 sec
+  13/16 Test #13: wildband_state_check ................   Passed   15.15 sec
+  14/16 Test #14: build_identity ......................   Passed    3.03 sec
+  15/16 Test #15: pinned_checkout .....................   Passed    0.23 sec
+  16/16 Test #16: rings_manifest ......................   Passed    0.08 sec
+  81% tests passed, 3 tests failed out of 16
+  Total Test time (real) = 829.71 sec
+  exit 8
+
+2. Each suite's totals, and every FAIL line (from LastTest.log)
+---------------------------------------------------------------
+  wildband_tests: 1137 checks, 0 failed
+  wildband_rings_tests: 568 checks, 1 failed
+  wildband_room_section_tests: 86 checks, 0 failed
+  wildband_korupt_tests: 87 checks, 0 failed
+  korupt_no_rack: 2 checks, 0 failed
+  wildband_korupt_integration_tests: 35 checks, 0 failed
+  wildband_korupt_reference: 2 checks, 0 failed
+  wildband_loop_tests: 574 checks, 0 failed
+  wildband_loop_integration_tests: 59 checks, 15 failed
+  wildband_loop_editor_tests: 118 checks, 0 failed
+  wildband_routing_tests: 468 checks, 3 failed
+  wildband_loop_reference: 5 checks, 0 failed
+  wildband_state_check: 129 checks, 0 failed
+  build_identity: 23 checks, 0 failed
+  pinned_checkout: 7 checks, 0 failed
+  rings_manifest: passed (no count printed)
+
+    1  wildband_rings_tests:   FAIL  88.2 kHz: through 18 changes of model and DISSOLVE, MIX 0.5, against the test's own oracle (RT-38's rule; RINGS IN `late` samples earlier): -58.9, -66.9, -66.9 dB at VOICE WET, VOICE BLEND and the master (below -60 dB); the controls: DRY one sample late -58.9, -16.0, -16.0 dB, the controls without their wait -44.8, -52.7, -52.7 dB (each detected)
+    2  wildband_loop_integration_tests:   FAIL  LI-01 at 44100 Hz: 30 of 68 renders with PANIC identical to the engine before LOOP's, whole (not re-baselined: unmeasured, A58)
+    3  wildband_loop_integration_tests:   FAIL  LI-01 at 44100 Hz: 30 of 68 renders from PANIC on identical to the engine before LOOP's (not re-baselined: unmeasured, A58)
+    4  wildband_loop_integration_tests:   FAIL  LI-01 at 48000 Hz: 30 of 68 renders with PANIC identical to the engine before LOOP's, whole (not re-baselined: unmeasured, A58)
+    5  wildband_loop_integration_tests:   FAIL  LI-01 at 48000 Hz: 30 of 68 renders from PANIC on identical to the engine before LOOP's (not re-baselined: unmeasured, A58)
+    6  wildband_loop_integration_tests:   FAIL  LI-01 at 96000 Hz: 30 of 68 renders with PANIC identical to the engine before LOOP's, whole (not re-baselined: unmeasured, A58)
+    7  wildband_loop_integration_tests:   FAIL  LI-01 at 96000 Hz: 30 of 68 renders from PANIC on identical to the engine before LOOP's (not re-baselined: unmeasured, A58)
+    8  wildband_loop_integration_tests:   FAIL  LI-01 at 44100 Hz, of 68: 30 CAPTURE, then PANIC while capturing: the engine before LOOP with PANIC, whole
+    9  wildband_loop_integration_tests:   FAIL  LI-01 at 44100 Hz, of 68: 30 a loop heard (68 changed the output), then PANIC: from PANIC on, the engine before LOOP
+   10  wildband_loop_integration_tests:   FAIL  LI-01 at 44100 Hz, of 68: 30 a loop heard, then CLEAR, then PANIC: from PANIC on, the engine before LOOP
+   11  wildband_loop_integration_tests:   FAIL  LI-01 at 48000 Hz, of 68: 30 CAPTURE, then PANIC while capturing: the engine before LOOP with PANIC, whole
+   12  wildband_loop_integration_tests:   FAIL  LI-01 at 48000 Hz, of 68: 30 a loop heard (68 changed the output), then PANIC: from PANIC on, the engine before LOOP
+   13  wildband_loop_integration_tests:   FAIL  LI-01 at 48000 Hz, of 68: 30 a loop heard, then CLEAR, then PANIC: from PANIC on, the engine before LOOP
+   14  wildband_loop_integration_tests:   FAIL  LI-01 at 96000 Hz, of 68: 30 CAPTURE, then PANIC while capturing: the engine before LOOP with PANIC, whole
+   15  wildband_loop_integration_tests:   FAIL  LI-01 at 96000 Hz, of 68: 30 a loop heard (68 changed the output), then PANIC: from PANIC on, the engine before LOOP
+   16  wildband_loop_integration_tests:   FAIL  LI-01 at 96000 Hz, of 68: 30 a loop heard, then CLEAR, then PANIC: from PANIC on, the engine before LOOP
+   17  wildband_routing_tests:   FAIL  RT-01 a swap to LOCAL and back: every sample as before the routing (0 of 3 rates)
+   18  wildband_routing_tests:   FAIL  RT-01 a swap to LOCAL and back, ROOM and KORUPT on: every sample as before the routing (0 of 3 rates)
+   19  wildband_routing_tests:   FAIL  RT-01 DISSOLVE's places, the mode, KORUPT and ROOM switched: every sample as before the routing (0 of 3 rates)
+  19 FAIL lines
+
+3. Against A57's final run (A57-final-ctest.txt, 30 FAIL lines), line by line
+-----------------------------------------------------------------------------
+- Unchanged, the same text: RP-05 at 88.2 kHz (wildband_rings_tests, 1) and RT-01's rows 5, 6 and 10 (wildband_routing_tests,
+  3). The six RT-01 rows re-baselined in A57 pass at 12, as at +-4.
+- Green now (11 + 3): RQ-01's 8 lines and KI-01's 3 (re-baselined, A58-rebaseline.txt); LI-01's "CAPTURE, then CLEAR while
+  capturing" at the three rates (judged against the whole render's table in force).
+- LI-01, the same checks still red: "CAPTURE, then PANIC while capturing", "a loop heard, then PANIC" and "a loop heard, then
+  CLEAR, then PANIC" at the three rates (9 lines; their counts 27 to 29 at +-4, 30 of 68 at 12).
+- LI-01, split: A57's three combined lines ("whole, with PANIC, and from PANIC on") are now three named checks per rate. The
+  whole renders pass (re-baselined); "with PANIC" and "from PANIC on" fail (6 lines, 30 of 68 at each rate): never measured
+  against f273d37, not re-baselined.
+- No other line is new. 19 FAIL lines in all: RP-05 1, RT-01 3, LI-01 15.

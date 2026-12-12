@@ -1,0 +1,78 @@
+A60: the window checks and the script checks before and after the fifth candidate (docs/p2/ROUTING.md, section 16.13)
+=======================================================================================================================
+2026-12-09, times -0600. No screenshots kept. The window checks need the mouse: EditorCheck and DepthCheck drive the
+plug-in's editor and the standalone's window with it.
+The window and script checks of sections 2 to 5 were run directly, not under the storage guard (A59's were under it);
+the builds, the suite, the seal and the candidate's routing tests were under it. The project's storage was measured
+afterwards (section 6).
+
+1. On the working tree committed as 2e42950 (G2), before the commit
+-------------------------------------------------------------------
+  EditorCheck (sh tools/run_editor_check.sh build), 20:06: 31 checks, 0 failed, exit 0
+  DepthCheck, 20:07: 37 checks, 0 failed, exit 0, complete, its last section included (the selectors' menus). This is
+    the hands-off run A59 left open.
+  One edit to what the two checks compile is later than these runs: the printed title of DepthCheck's section 4b
+  (tools/DepthCheck.cpp, 20:07:37). Read from the files' modification times before any branch was switched.
+
+2. At ff59ce1, with the screen locked (not results)
+---------------------------------------------------
+  20:43. Build identity ff59ce1d8ca80416d999815b943125bc33427042.
+  EditorCheck: 31 checks, 21 failed, exit 1. The 21 are its lines that use the mouse, or read what the mouse was to
+    have done (the mixer's meter, "left as found") (a knob, the dial strip, the mode
+    buttons, ROOM, KORUPT, LOOP, MIDI LEARN, the cables, RECEIVE, PANIC and LOCAL by mouse, the mixer, the second
+    instance) and its own control, "RECEIVE on connects (0 opened)". The 10 that passed use none.
+  DepthCheck: "CONTROL FAILED: events are not delivered (button 0, knob 0) - inconclusive", exit 99, by its own control.
+  SettingsCheck (tests/fixtures/pre-rings-state/standalone.settings): 126 checks, 0 failed, exit 0. It uses no mouse.
+  Observed: the screen was locked (the console session's lock flag was set). Inferred: that the lock is why no mouse
+  event was delivered. The owner unlocked the screen; section 3 is the same two programs, unchanged.
+
+3. At ff59ce1, the screen unlocked
+----------------------------------
+  The binaries of section 2, not rebuilt.
+  EditorCheck, 21:00: 31 checks, 0 failed, exit 0
+    pass  a cable dragged from RADIO HITS, which has a cable to STRIKE, to SHAPE is a second cable and the processor's patch, STRIKE's left alone (G2, A60: one plain drag, as before A59); its DEPTH, dragged, is too (-45 %)
+  DepthCheck, 21:01: 37 checks, 0 failed, exit 0, complete. Section 4b (PG-11):
+    pass  a drag from a free input to an output makes the cable, and selects it (local.audio_out, room.audio_out and mixer.in_2)
+    pass  a drag from the new cable's output to another output changes nothing until the cable is clicked (G2); clicked, that drag moves its output end there
+    pass  Escape while the cable's input end is carried: the patch is not changed during the drag, and the release in empty space removes nothing (the key through the window)
+    pass  a drag of its output end into empty space pulls the cable out (it stays the one clicked through its move): the patch is WILDBAND's again, cable for cable
+
+4. The script checks outside ctest, against the local test server (binaries of ff59ce1; ended 20:54, 20:58 and 20:59)
+-----------------------------------------------------------------------------------------------------------------------
+  Their tone clips are made in a temporary folder and removed when the script ends.
+  sh tools/run_panic_check.sh build (PANIC in the plug-in, in process): 217 checks, 0 failed, exit 0
+  sh tools/run_plugin_lifecycle_check.sh --built build (RECEIVE; the VST3 and the AU as built, loaded in process):
+    wildband_receive_check 41 checks, 0 failed; wildband_plugin_check 52 checks, 0 failed; exit 0
+  sh tools/run_tuner_check.sh build (the receiver's tuner): 28 checks, 0 failed, exit 0
+  Not run: auval (RX-21), which needs the AU installed, and nothing is installed; the hosted PANIC check (PX-07,
+  PI-06); RT-41's round trip with an older sealed standalone (it needs the owner's hand to quit it).
+
+5. The candidate: auditions/p2-routing-5
+----------------------------------------
+  Sealed 21:01 to 21:04 from ebe6484e17ce04087f085c6347e71b3ee631f30e by tools/make_candidate.sh (a clean rebuild in
+  build/, under the coordination and storage guards; CMAKE_BUILD_PARALLEL_LEVEL=8 in the environment, the script
+  unchanged). 139 files. shasum -a 256 -c --quiet SHA256SUMS inside the folder: exit 0.
+  ebe6484 differs from ff59ce1 in docs/p2/DISPOSITIONS.md and docs/p2/ROUTING-AUDITION.md only.
+  The other candidates: a listing of every other file under auditions/ (name, size, modification time; 1880 files) is
+  identical before and after the seal. p2-routing-4's SHA256SUMS: exit 0 before and after.
+    WILDBAND.app            5525183383f4cc09fc6d62dcf5e54e18802bb21e04f115958ff721f20363f572
+    WILDBAND.component      a55be8dfeeda1757f24cf96ca19232528022fc32f2dbe9f88dfa17401aca6c7b
+    WILDBAND.vst3           def20522e19fd4be56578e03fa5a18bbfe4efb602d236ee8f0ec45ad013a1b43
+    (each bundle's Contents/MacOS/WILDBAND, as in the folder's SHA256SUMS)
+
+  The window checks from inside the folder, on its own build, the screen unlocked (21:05 to 21:06):
+    sh tools/run_editor_check.sh build: 31 checks, 0 failed, exit 0 (UI-07 reads the source tree and is skipped in a
+      candidate folder, as the script says)
+    build/.../wildband_depth_check: 37 checks, 0 failed, exit 0, complete
+    build/.../wildband_settings_check tests/fixtures/pre-rings-state/standalone.settings: 126 checks, 0 failed, exit 0
+    SHA256SUMS afterwards: exit 0; 140 files with SHA256SUMS itself, none added.
+
+  Its own routing tests and state check, run from the repository's root (21:06 to 21:11): 481 checks, 1 failed (RT-01
+  row 10), and 133 checks, 0 failed. SHA256SUMS afterwards: exit 0. In A60-ctest.txt, section 5.
+
+6. Storage, measured by the storage guard's preflight
+-----------------------------------------------------
+  Before the seal: the project 2.75 GB allocated (2.72 GB apparent) of its 10 GB budget.
+  After the seal and every check above: 2.91 GB allocated (2.83 GB apparent). The seal itself: allocated +0.158 GB,
+  apparent +0.114 GB (the candidate's folder). Every other guarded command: +0.000 GB. Nothing was rendered to disk
+  and no build tree was added; build/ was reused.
