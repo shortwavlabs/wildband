@@ -250,16 +250,16 @@ inline constexpr float kKoruptOriginalTrim = 1.00693f;
     (docs/p2/ROUTING.md, A31: the owner's starting point for audition, about -18 dB). Its place in the voice is not trimmed. */
 inline constexpr float kKoruptOutTrim = 0.12589254f;      // 10^(-18 / 20)
 
-/** LOOP (docs/p1/LOOP.md): its five knobs, host parameters after KORUPT's (LI-05), saved by name; and its five actions,
+/** LOOP (docs/p1/LOOP.md): its five knobs, host parameters after KORUPT's (LI-05), saved by name; and its six actions,
     MIDI-learnable, never host parameters (automation must never capture) and never saved. Their order is fixed. */
 enum LoopParam : int { kLoopLevel, kLoopSpeed, kLoopSize, kLoopDensity, kLoopScan, kNumLoopParams };
 inline constexpr const char* loopParamIds[kNumLoopParams] = { "loop.level", "loop.speed", "loop.size", "loop.density", "loop.scan" };
 inline constexpr const char* loopParamNames[kNumLoopParams] = { "LEVEL", "SPEED", "SIZE", "DENSITY", "SCAN" };      // on LOOP's panel; hosts show "LOOP " + these
 inline constexpr float loopParamDefaults[kNumLoopParams] = { 1.0f, 0.75f, 0.0f, 0.3f, 0.0f };      // SPEED 0.75: unity forward (M2)
 inline std::array<float, kNumLoopParams> loopDefaults() noexcept { std::array<float, kNumLoopParams> a {}; for (int i = 0; i < kNumLoopParams; ++i) a[(size_t) i] = loopParamDefaults[i]; return a; }
-enum LoopAction : int { kLoopCapture, kLoopPlay, kLoopMark, kLoopNext, kLoopClear, kNumLoopActions };
-inline constexpr const char* loopActionNames[kNumLoopActions] = { "CAPTURE", "PLAY", "MARK", "NEXT", "CLEAR" };
-inline constexpr const char* loopActionIds[kNumLoopActions] = { "loop.capture", "loop.play", "loop.mark", "loop.next", "loop.clear" };      // MIDI targets, saved by name (LI-08)
+enum LoopAction : int { kLoopCapture, kLoopPlay, kLoopMark, kLoopNext, kLoopClear, kLoopClearMarkers, kNumLoopActions };      // CLEAR MARKERS (A74), appended
+inline constexpr const char* loopActionNames[kNumLoopActions] = { "CAPTURE", "PLAY", "MARK", "NEXT", "CLEAR LOOP", "CLEAR MARKERS" };
+inline constexpr const char* loopActionIds[kNumLoopActions] = { "loop.capture", "loop.play", "loop.mark", "loop.next", "loop.clear", "loop.clear_markers" };      // MIDI targets, saved by name (LI-08)
 /** The mixer (docs/p2/ROUTING.md, section 5): each channel's LEVEL, PAN and MUTE, host parameters after LOOP's (RT-11,
     version hint 6), MIDI-learnable, saved by name. MUTE is a switch, on from 0.5. Their order is fixed. */
 enum MixerParam : int { kMixLevel1, kMixLevel2, kMixLevel3, kMixLevel4, kMixPan1, kMixPan2, kMixPan3, kMixPan4, kMixMute1, kMixMute2, kMixMute3, kMixMute4, kNumMixerParams };
@@ -702,7 +702,7 @@ public:
     int sliceHeard = 0, slicePassed = 0;
     float slicePush = -1.0f;
     /** Tests only (A72): read in place of NEXT IN's and MARK IN's cables when not negative */
-    float nextPush = -1.0f, markPush = -1.0f;
+    float nextPush = -1.0f, markPush = -1.0f, unmarkPush = -1.0f;
     float strikePush = -1.0f, clearPush = -1.0f;      // A72, step 6: STRIKE IN's and CLEAR IN's signal, when >= 0
     float reseedPush[2] = { -1.0f, -1.0f };           // and DRIFT A's and B's RESEED
     /** Tests only (A72): KORUPT's five targets, and its two programs as the engine set them */
@@ -736,7 +736,7 @@ private:
     TriggerDetector radioHitsTrig, roomHitsTrig;      // HITS's trigger outputs (C5.2)
     TriggerInput shTrigger { 0.010f };                // the sample-and-hold's TRIGGER IN: 10 ms (C5.4)
     TriggerInput loopTrigger { 0.020f };              // LOOP's PLAY IN: 20 ms, two N3 fades (C7.7, D11)
-    TriggerInput loopNextTrigger { 0.020f }, loopMarkTrigger { 0.020f };      // LOOP's NEXT IN and MARK IN: 20 ms (A72)
+    TriggerInput loopNextTrigger { 0.020f }, loopMarkTrigger { 0.020f }, loopUnmarkTrigger { 0.020f };      // LOOP's NEXT IN and MARK IN (A72), CLEAR MARKERS IN (A74): 20 ms
     TriggerInput strikeTrigger { 0.080f }, spaceClearTrigger { 0.020f };      // STRIKE IN: STRIKE's own 80 ms; CLEAR IN: 20 ms (A72, step 6)
     TriggerInput reseedTrigger[2] { TriggerInput { 0.020f }, TriggerInput { 0.020f } };      // DRIFT A's and B's RESEED: 20 ms
     bool sliceHeld = false;                           // PR-2: set by PANIC, cleared only by a PLAY that restarts LOOP or a CAPTURE that completes a new loop (PR-3)
@@ -1409,7 +1409,7 @@ private:
         korupt.corrections = c.koruptOriginal ? korupt::Corrections {} : korupt::Corrections::all();
         koruptGain = c.koruptOriginal ? kKoruptOriginalTrim : 1.0f;
         // ---- LOOP (docs/p1/LOOP.md): a retune stops a capture in progress, which then plays (LD7). Each action counts once
-        // per tick, in this order: CLEAR, CAPTURE, MARK, NEXT, PLAY. Its knobs snap where they are when it starts running
+        // per tick, in this order: CLEAR LOOP, CLEAR MARKERS (A74), CAPTURE, MARK, NEXT, PLAY. Its knobs snap where they are when it starts running
         // Its five knobs' inputs (A72, OD-1): L0, the knob plus COUPLE x the input, in the knob's units; SPEED's stop band is
         // where the sum lands, as the knob's (OD-7); SIZE's boundary has its hysteresis while a cable is plugged into its input (OD-6)
         for (int i = 0; i < kNumLoopParams; ++i) loopTo[i] = clamp01 (c.lp[(size_t) i] + pt[kCouple] * cvIn (kLoopLevelCvIn + i));
@@ -1425,6 +1425,7 @@ private:
             if (retuned && loop.capturing()) loop.capture();
             if (editing) { if (! loop.edit (edit)) loopEditsRefused.fetch_add (1); loopEdits.pop(); }
             if (pressed[kLoopClear]) loop.clear();
+            if (pressed[kLoopClearMarkers]) loop.clearMarkers();      // before CAPTURE: dropped while one runs; before MARK: a MARK with it stays
             if (pressed[kLoopCapture])
             {
                 const bool replaces = ! loop.capturing() && ! (loop.overdub() && loop.capturedFrames() != 0);      // not a stop, and not a layer over the loop (LD12)
@@ -1455,15 +1456,17 @@ private:
         auto heardAt = [this] (int in) { const int s = live.source[in - kFirstInput][0]; return s >= kFirstTrigOut && s < kFirstInput ? trigNow[s - kFirstTrigOut] : 0.0f; };
         if (advance)
         {
-            float mx = heardAt (kLoopMarkIn), nx = heardAt (kLoopNextIn);
+            float mx = heardAt (kLoopMarkIn), nx = heardAt (kLoopNextIn), ux = heardAt (kLoopClearMarkersIn);      // CLEAR MARKERS IN (A74), before them, under the same rules
 #ifdef WILDBAND_ENGINE_PROBE
             if (markPush >= 0.0f) mx = markPush;
             if (nextPush >= 0.0f) nx = nextPush;
+            if (unmarkPush >= 0.0f) ux = unmarkPush;
 #endif
-            const bool mark = loopMarkTrigger.process (mx, step), shift = loopNextTrigger.process (nx, step);
-            if ((mark || shift) && ! loop.capturing())
+            const bool mark = loopMarkTrigger.process (mx, step), shift = loopNextTrigger.process (nx, step), unmark = loopUnmarkTrigger.process (ux, step);
+            if ((mark || shift || unmark) && ! loop.capturing())
             {
                 if (! loopRuns) { std::copy (loopTo, loopTo + kNumLoopParams, loopNow); setLoopKnobs(); }
+                if (unmark) loop.clearMarkers();
                 if (mark) loop.mark();
                 if (shift) loop.next (false);
                 loopRuns = loop.capturing() || loop.sounding();

@@ -503,7 +503,7 @@ private:
     bool emptied = false;
 };
 
-/** LOOP (docs/p1/LOOP.md, LI-07): its five actions, its five knobs, a status line and the waveform editor
+/** LOOP (docs/p1/LOOP.md, LI-07): its six actions, its five knobs, a status line and the waveform editor
     (docs/p1/LOOP-EDITOR.md). What an action does is the shell's (`onAction`): a press, or MIDI LEARN's arming. CAPTURE and
     PLAY are lit while the loop captures or plays. */
 struct LoopPanel final : juce::Component
@@ -525,7 +525,8 @@ struct LoopPanel final : juce::Component
             "PLAY: stops the loop, or plays it again from the start of the current splice. After PANIC, only PLAY starts it",
             "MARK: splits the splice where the loop is playing",
             "NEXT: the next splice",
-            "CLEAR: empties the loop (PANIC only stops it)" };
+            "CLEAR LOOP: deletes the recording and its markers (PANIC only stops it)",
+            "CLEAR MARKERS: removes every marker and keeps the recording, which plays on as one splice. Nothing while LOOP records" };
         for (int a = 0; a < kNumLoopActions; ++a)
         {
             auto& b = actions[(size_t) a];
@@ -536,6 +537,7 @@ struct LoopPanel final : juce::Component
             b.onClick = [this, a] { if (onAction) onAction (a); };
             addAndMakeVisible (b);
         }
+        actions[kLoopClear].setColour (juce::TextButton::textColourOffId, juce::Colour (0xffF87171));      // it deletes the recording; CLEAR MARKERS does not (A74)
         for (int i = 0; i < kNumLoopParams; ++i)
         {
             auto& k = knobs[(size_t) i];
@@ -615,12 +617,14 @@ struct LoopPanel final : juce::Component
         }
         area.removeFromLeft (12);
         auto row = area.removeFromTop (area.getHeight() / 2);
-        for (const int a : { (int) kLoopMark, (int) kLoopNext, (int) kLoopClear })
+        for (const auto& [a, w] : { std::pair<int, int> { kLoopMark, 90 }, { kLoopNext, 90 }, { kLoopClearMarkers, 160 } })
         {
-            actions[(size_t) a].setBounds (row.removeFromLeft (90).reduced (0, 3));
+            actions[(size_t) a].setBounds (row.removeFromLeft (w).reduced (0, 3));
             row.removeFromLeft (6);
         }
         overdub.setBounds (row.removeFromLeft (110).reduced (0, 3));
+        row.removeFromLeft (24);
+        actions[kLoopClear].setBounds (row.removeFromLeft (120).reduced (0, 3));      // apart from CLEAR MARKERS (A74)
         status.setBounds (area);
     }
 };
@@ -822,7 +826,7 @@ struct PatchBay final : juce::Component, juce::SettableTooltipClient
         kKoruptGlitchOut, kDissolveAudioOut, kRingsOddOut, kRingsEvenOut, kRingsAudioOut, kDissolveBAudioOut, kReferenceAudioOut, kVoiceWetAudioOut, kFilterAudioOut, kDelayAudioOut, kReverbAudioOut, kResAudioOut, kMixerMixOut, kShHoldOut, kShTrigOut,      // the sample-and-hold (A67)
         kDriftAOut, kDriftBOut, kDriftCOut, kDriftATrigOut, kDriftBTrigOut,      // DRIFT last (A68)
         kRadioTuneCvIn, kRadioStaticCvIn,      // A72
-        kResAudioIn, kResPitchIn, kResShapeIn, kResDampIn, kResExciteIn, kResDriftIn, kResFeedbackIn, kResMixCvIn, kResCoupleCvIn, kResStrikeIn, kLoopAudioIn, kLoopLevelCvIn, kLoopSpeedCvIn, kLoopSizeCvIn, kLoopDensityCvIn, kLoopScanCvIn, kLoopPlayIn, kLoopNextIn, kLoopMarkIn, kKoruptAudioIn,
+        kResAudioIn, kResPitchIn, kResShapeIn, kResDampIn, kResExciteIn, kResDriftIn, kResFeedbackIn, kResMixCvIn, kResCoupleCvIn, kResStrikeIn, kLoopAudioIn, kLoopLevelCvIn, kLoopSpeedCvIn, kLoopSizeCvIn, kLoopDensityCvIn, kLoopScanCvIn, kLoopPlayIn, kLoopNextIn, kLoopMarkIn, kLoopClearMarkersIn, kKoruptAudioIn,
         kKoruptLevelCvIn, kKoruptSquareCvIn, kKoruptOscillatorCvIn, kKoruptSubharmonicCvIn, kKoruptRateCvIn, kKoruptOscProgramCvIn, kKoruptSubProgramCvIn,      // A72
         kDissolveAudioIn, kDissolveWetCvIn,
         kRingsAudioIn, kDissolveBAudioIn, kDissolveBWetCvIn, kReferenceAudioIn, kVoiceWetEngineIn, kVoiceWetReferenceIn, kVoiceWetLevelCvIn, kFilterAudioIn, kSpaceCutoffIn, kSpaceResonanceIn, kDelayAudioIn, kSpaceTimeIn, kSpaceRepeatsIn, kSpaceAgeIn, kSpaceDelayIn,

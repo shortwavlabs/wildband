@@ -250,6 +250,17 @@ public:
         ++revision_;
     }
 
+    /** CLEAR MARKERS (the original's deleteAllMarkers): one splice, from the first one's start to the last one's end, current */
+    void clearMarkers() noexcept
+    {
+        if (count_ < 2)
+            return;
+        s_[0].end = s_[(size_t) count_ - 1].end;
+        count_ = 1;
+        current_ = 0;
+        ++revision_;
+    }
+
     bool addAtEnd (size_t start, size_t end) noexcept
     {
         if (count_ >= kMax || start >= end)
@@ -538,7 +549,7 @@ public:
         else if (pendingStop_)
         {
             pendingStop_ = false;
-            if (! pendingMark_ && ! pendingNext_ && ! pendingClear_ && ! pendingEdit_)
+            if (! pendingMark_ && ! pendingNext_ && ! pendingClear_ && ! pendingEdit_ && ! pendingUnmark_)
                 fadeDir_ = 1;
         }
         else if (fadesGestures())
@@ -561,7 +572,7 @@ public:
     {
         if (recording_ || reel_.used() == 0)      // CAPTURING, OVERDUBBING (a layer is recording_ too), EMPTY: nothing (C7.5)
             return;
-        const bool moving = pendingMark_ || pendingNext_;      // a MARK or NEXT waiting for N3's fade (A72, OD-9)
+        const bool moving = pendingMark_ || pendingNext_ || pendingUnmark_;      // a MARK, a NEXT (A72, OD-9) or CLEAR MARKERS (A74) waiting for N3's fade
         if (! (pendingClear_ || pendingEdit_ || pendingRetrigger_) && (moving || (endingShot_ && pendingStop_)) && (! pendingStop_ || endingShot_))
         {
             // An event in a one-shot's closing fade is not dropped: at the fade's silent end, the splice again. So events
@@ -624,6 +635,24 @@ public:
         played_ = 0.0;
     }
 
+    /** CLEAR MARKERS (section 13, A74; the original's CLEAR SPLICES): one splice, the whole recording, every sample kept. As
+        the original, nothing while CAPTURING or OVERDUBBING. Without a marker, nothing, not even a fade. While playing the
+        plain loop, after N3's fade, as MARK; the playhead keeps its place (WILDBAND's: the original's jumps). It takes the
+        MARK and the edit waiting before it; one after it stays. It starts nothing: STOPPED stays STOPPED */
+    void clearMarkers() noexcept
+    {
+        if (recording_ || (splices_.count() < 2 && ! pendingMark_ && ! pendingEdit_))
+            return;
+        pendingMark_ = pendingEdit_ = false;
+        if (fadesGestures() && plainMode())
+        {
+            pendingUnmark_ = true;
+            fadeDir_ = -1;
+        }
+        else
+            unmark();
+    }
+
     /** CLEAR, as written (the original's clearReel): a capture stops, the loop empties, the grains stop. N3: after the fade. */
     void clear() noexcept
     {
@@ -684,13 +713,14 @@ public:
             }
             geneEnded_ = false;
             const bool oneShot = oneShot_;      // one started in this sample (at a fade's end) counts from the next
+            const bool unmarks = pendingUnmark_;
             if (plain)
                 plainLoop (start, end, l, r);
             else
                 grains (start, end, l, r);
             if (corrections.declick)
                 fade (l, r);
-            if (oneShot && oneShot_ && playing_)
+            if (oneShot && oneShot_ && playing_ && ! (unmarks && ! pendingUnmark_))      // not in the sample CLEAR MARKERS acts in: start and end are the old splice's
                 endOfGene (start, end);
         }
         if (recording_)
@@ -788,7 +818,7 @@ public:
     }
 
     /** A gesture or an edit waits for N3's fade. */
-    bool busy() const noexcept { return pendingClear_ || pendingMark_ || pendingNext_ || pendingStop_ || pendingEdit_ || pendingRetrigger_; }
+    bool busy() const noexcept { return pendingClear_ || pendingUnmark_ || pendingMark_ || pendingNext_ || pendingStop_ || pendingEdit_ || pendingRetrigger_; }
 
 private:
     struct Voice
@@ -972,7 +1002,7 @@ private:
     {
         fade_ = fiveMs_;
         fadeDir_ = 0;
-        pendingClear_ = pendingMark_ = pendingNext_ = pendingStop_ = pendingEdit_ = pendingRetrigger_ = endingShot_ = false;
+        pendingClear_ = pendingUnmark_ = pendingMark_ = pendingNext_ = pendingStop_ = pendingEdit_ = pendingRetrigger_ = endingShot_ = false;
     }
 
     void fade (float& l, float& r) noexcept
@@ -1003,6 +1033,8 @@ private:
         }
         if (pendingEdit_)      // the editor's: it came before any gesture waiting with it
             splices_.apply (pending_);
+        if (pendingUnmark_)      // what waited before it went with it (clearMarkers()); a MARK or NEXT here came after
+            unmark();
         if (pendingMark_)
             splices_.addMarker (markFrame_);
         if (pendingNext_)
@@ -1010,14 +1042,40 @@ private:
         return false;
     }
 
+    /** CLEAR MARKERS on the list, the playheads kept where they are: every position is counted from the current splice's start
+        (and SCAN's offset, which follows the splice's and the gene's lengths), so each is counted again from the recording's.
+        A one-shot plays on to the recording's end */
+    void unmark() noexcept
+    {
+        const Splice* s = splices_.currentSplice();
+        if (s == nullptr)
+            return;
+        const auto slideIn = [this] (size_t length) {
+            const float len = static_cast<float> (length), least = corrections.deviceRate ? 0.001f * sampleRate_ : kMinGene;
+            return static_cast<double> (slide_ * (len - std::min (std::max (least, geneSizeSamples (size_, len, least)), len)));
+        };
+        const size_t start = s->start, length = std::min (s->end, reel_.used()) - start;
+        const double was = slideIn (length);
+        splices_.clearMarkers();
+        const size_t whole = std::min (splices_.currentSplice()->end, reel_.used());
+        const double now = slideIn (whole);
+        const auto place = [&] (double p) { return static_cast<double> (start) + wrapRelative (was + p, static_cast<double> (length)) - now; };
+        for (auto& v : voices_)
+            v.position = place (v.position);
+        grainStart_ = place (grainStart_);
+        const double period = static_cast<double> (whole - std::min (fiveMs_, whole / 4));
+        plainPos_ = wrapRelative (static_cast<double> (start) + plainPos_, period);
+        played_ = speedState_.ratio < 0.0f ? period - plainPos_ : plainPos_;
+    }
+
     void act() noexcept
     {
         if (layering_)      // a layer started while a gesture waited for its fade
             endCapture();
-        const bool stop = pendingStop_, retrigger = pendingRetrigger_, shifted = pendingNext_;
+        const bool stop = pendingStop_, retrigger = pendingRetrigger_, shifted = pendingNext_, keepsPlace = pendingUnmark_ && ! pendingMark_ && ! pendingNext_;
         if (applyPending())
             return;
-        pendingMark_ = pendingNext_ = pendingStop_ = pendingEdit_ = pendingRetrigger_ = endingShot_ = false;
+        pendingUnmark_ = pendingMark_ = pendingNext_ = pendingStop_ = pendingEdit_ = pendingRetrigger_ = endingShot_ = false;
         if (stop)
         {
             playing_ = false;
@@ -1028,6 +1086,11 @@ private:
         {
             restart();
             oneShot_ = true;
+            return;
+        }
+        if (keepsPlace)      // CLEAR MARKERS (A74): unmark() has put the playhead where it was, in the whole recording
+        {
+            fadeDir_ = 1;
             return;
         }
         const Splice* s = splices_.currentSplice();
@@ -1237,7 +1300,7 @@ private:
     double plainPos_ = 0.0;
     size_t fiveMs_ = 240, fade_ = 240, markFrame_ = 0;
     int fadeDir_ = 0;
-    bool pendingClear_ = false, pendingMark_ = false, pendingNext_ = false, pendingStop_ = false, pendingEdit_ = false;
+    bool pendingClear_ = false, pendingUnmark_ = false, pendingMark_ = false, pendingNext_ = false, pendingStop_ = false, pendingEdit_ = false;
     // The slice trigger (A69): one waiting for its fade out; a one-shot playing, and how far it has played; a gene's end
     uint32_t ends_ = 0;      // ends() (A72)
     bool pendingRetrigger_ = false, oneShot_ = false, geneEnded_ = false, endingShot_ = false;      // endingShot_: the pending stop is a one-shot's end

@@ -79,7 +79,7 @@ public:
     std::array<std::atomic<int>, kNumKoruptChoices> koruptChoices;
     std::atomic<int> koruptOn { 0 };
     std::atomic<bool> koruptOriginal { false };
-    // LOOP (docs/p1/LOOP.md): the five are knobs; its five actions count presses (they only ever count up: the engine
+    // LOOP (docs/p1/LOOP.md): the five are knobs; its six actions count presses (they only ever count up: the engine
     // takes a change as a press). Nothing of LOOP is saved but the five: a restore sets loopEmpty, and the callback empties it
     std::array<std::atomic<float>, kNumLoopParams> loopKnobs;
     std::array<std::atomic<int>, kNumLoopActions> loopActions;
@@ -114,7 +114,7 @@ public:
     // NEXT, then one per station slot. A controller fires an action when it rises through half way; a mapped note fires
     // it on note-on (and then no longer sets PITCH). The UI thread performs the action (navSteps / presetRequest).
     // From kSpaceTarget, ROOM's nine knobs, then KORUPT's five, then LOOP's five: a controller moves them as it moves the ten.
-    // Then LOOP's five actions (CAPTURE, PLAY, MARK, NEXT, CLEAR), which the audio thread carries out (loopActions).
+    // Then LOOP's six actions (CAPTURE, PLAY, MARK, NEXT, CLEAR LOOP, CLEAR MARKERS), which the audio thread carries out (loopActions).
     // Then the mixer's twelve (MixerParam): a controller moves LEVEL and PAN as a knob, and MUTE is on from 64.
     // Then DRIFT's eight (DriftParam; A69): a controller sweeps each over its range (MIX -1 .. +1, the others 0 .. 1).
     // Then A72's six (step 6; OD-12, OD-15, OD-20, OD-23): MODEL, which a controller picks in thirds; ROOM's CLEAR, an action

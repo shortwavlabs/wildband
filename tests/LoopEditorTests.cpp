@@ -386,6 +386,12 @@ static void le03le05Engine()
     g.e.editLoop (g.edit (Edit::remove, n / 2));
     g.run (0.02);
     check (g.looper().splices().count() == 1 && viewIsTheLoop (g), "LE-03 after a remove");
+    g.e.editLoop (g.edit (Edit::add, n / 3));
+    g.run (0.05);
+    const bool two = g.looper().splices().count() == 2;
+    press (g.c, wildband::kLoopClearMarkers);
+    g.run (0.05);
+    check (two && g.looper().splices().count() == 1 && viewIsTheLoop (g), "LE-03 after CLEAR MARKERS (A74): the waveform shows one splice");
     press (g.c, wildband::kLoopClear);
     g.run (0.05);
     check (viewIsTheLoop (g) && g.e.loopView.read().state == (int) loop::State::empty, "LE-03 after CLEAR");

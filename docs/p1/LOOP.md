@@ -581,7 +581,7 @@ The window check's three LI-12 lines were written after the panel's code and wer
 | Recording into a new splice at the reel's end | No | |
 | SPLICE, SHIFT | MARK, NEXT | By value; and as trigger inputs, MARK IN and NEXT IN, since A72 (OD-9, OD-10) |
 | ORGANIZE (a splice chosen by knob or CV) | No | Inert at 0. The editor selects a splice by click instead (LOOP-EDITOR.md). Its CV deferred by the owner (A72, OD-17): an omission decided, not a gap |
-| Marker deletion, splice-audio deletion, clear all markers | Partly | The editor removes and moves markers; no audio is deleted but by CLEAR. CLEAR SPLICES deferred by the owner (A72, OD-17) |
+| Marker deletion, splice-audio deletion, clear all markers | Partly | The editor removes and moves markers; no audio is deleted but by CLEAR. CLEAR SPLICES, deferred in A72 (OD-17), asked for in A74: CLEAR MARKERS (section 13) |
 | Vari-Speed, Gene Size, Morph, Slide | SPEED, SIZE, DENSITY, SCAN | C1 and M1 corrected |
 | CV inputs for the five | Yes, since A72 (step 4; OD-1, OD-6, OD-7) | LEVEL, SPEED, SIZE, DENSITY and SCAN, each its knob + COUPLE × its cables (L0); SPEED's stop band kept, SIZE with a hysteresis at N1's boundary ([PORTS-AND-PARAMETERS.md](../PORTS-AND-PARAMETERS.md)) |
 | PLAY gate | PLAY | N4: a toggle |
@@ -635,3 +635,32 @@ Nothing else of this list is introduced.
 - **Events at least 20 ms apart** (D11), from any trigger output (D9 (b)).
 - **PANIC holds it** until the user's PLAY restarts LOOP, or the user's CAPTURE completes a new loop (PR-2, the capture added by the owner in A70; PR-3). It counts in no PLAY, so it never releases STRIKE's hold (PR-4).
 - **Nothing patched:** LOOP plays as before. LT-07 is checked by the loop suites and LI-01, both unchanged.
+
+## 13. CLEAR MARKERS (2026-12-12, A74)
+
+**The owner:** "an option to clear markers without deleting the recording". It revises OD-17's omission of CLEAR SPLICES; Tapestry's other deferred features stay deferred. Two distinct operations:
+- **CLEAR MARKERS** removes every marker and keeps the recording.
+- **CLEAR LOOP** is the existing CLEAR (`loop.clear`, unchanged but for its button's name): it removes the recording and its markers.
+
+**The original, audited** (pinned `48517c8`, read in place: `tapestry-splice.h` 214, `tapestry-dsp.h` 329, `Tapestry.cpp`):
+- CLEAR SPLICES has a button and a gate; SHIFT + SPLICE held long does the same. Each calls `deleteAllMarkers`.
+- `deleteAllMarkers` does nothing while recording, overdub included, or without a splice. Otherwise the list becomes one splice from 0 to the last one's end, and it becomes the current one. The reel is not touched.
+- No fade. The playhead's position is counted from the current splice's start, so in any splice but the first the sound jumps by that splice's start.
+- The button also resets two controls WILDBAND's LOOP does not have (the splice count's toggle and ORGANIZE).
+
+**The contract:**
+
+| ID | Asserts |
+|---|---|
+| CM-01 | One splice, the whole recording; it is the current one. Every recorded sample and the length are kept |
+| CM-02 | PLAYING goes on, and the playhead keeps its place in the recording (WILDBAND's: not the original's jump). In the plain loop behind N3's 5 ms fades, as MARK and NEXT; in the grains at once, each grain where it was. No step above the loop's own |
+| CM-03 | STOPPED stays STOPPED, silent. It never starts playback |
+| CM-04 | Without a marker it does nothing, not even a fade: repeated presses and triggers change no sample |
+| CM-05 | EMPTY: nothing. CAPTURING and OVERDUBBING: nothing, as the original, never queued: the recording goes on, its samples the same |
+| CM-06 | PANIC: after it, the markers can be cleared, and LOOP stays STOPPED. It releases no hold (the slice trigger's included). PANIC during its fade: the markers are gone, silence at once |
+| CM-07 | Gestures act in the order pressed: a MARK before it is removed, a MARK after it stays. NEXT after it plays the whole recording from its start |
+| CM-08 | A slice event in its interval plays the whole recording from its start, once. A slice already playing plays on to the recording's end, then stops |
+| CM-09 | CLEAR LOOP empties LOOP, as before |
+| CM-10 | The control: `loop.clear_markers`, an action of LOOP's, MIDI-mappable, saved by its name. The trigger input: `loop.clear_markers_in`, one cable from any trigger output, its edges 20 ms apart at least (D11), dropped while capturing. PANIC does not hold it: it starts no sound |
+
+In one control interval the order is CLEAR LOOP, CLEAR MARKERS, CAPTURE, MARK, NEXT, PLAY, the trigger inputs after the user's.

@@ -1775,6 +1775,172 @@ static void ltNextMarkTriggers()
            "refused while OVERDUBBING or CAPTURING, and on an EMPTY LOOP");
 }
 
+// CM-01 to CM-08 (docs/p1/LOOP.md, section 13; A74): CLEAR MARKERS, LOOP's own part. A second of a 220 Hz sine in four splices
+static void cmClearMarkers()
+{
+    const double fs = 48000.0;
+    const size_t whole = 48000, quarter = 12000, fade = fadeLen (fs);
+    auto sine = [=] (size_t i, float& l, float& r) { sineIn (i, l, r, fs, 220.0, 0.25f); };
+    // Four splices, the third current; PLAYING it, a while in, or STOPPED
+    auto four = [&] (float size, float density, float scan, double ratio, bool playing)
+    {
+        auto lp = corrected (fs);
+        lp->setSpeed (speedFor (ratio)); lp->setSize (size); lp->setDensity (density); lp->setScan (scan);
+        captureWith (*lp, whole, sine);
+        lp->play();
+        run (*lp, 2 * fade);
+        for (size_t i = 1; i < 4; ++i) lp->markAt (i * quarter);
+        lp->next (false); lp->next (false);
+        if (playing) { lp->play(); run (*lp, 5000); }
+        return lp;
+    };
+    auto samples = [] (const Loop& lp) { std::vector<float> v; for (size_t i = 0; i < lp.capturedFrames(); ++i) { v.push_back (frameL (lp, i)); v.push_back (frameR (lp, i)); } return v; };
+    auto whole1 = [&] (const Loop& lp) { const auto& s = lp.splices(); return s.count() == 1 && s.current() == 0 && s.at (0)->start == 0 && s.at (0)->end == whole && lp.capturedFrames() == whole; };
+    const float own = (float) (0.25 * 2.0 * M_PI * 220.0 / fs);      // the material's largest step at speed 1
+
+    // CM-01, CM-03: STOPPED
+    {
+        auto lp = four (0.0f, 0.3f, 0.0f, 1.0, false);
+        const auto before = samples (*lp);
+        const uint32_t revision = lp->splices().revision();
+        const bool made = lp->splices().count() == 4 && lp->splices().current() == 2 && lp->state() == State::stopped;
+        lp->clearMarkers();
+        const Out o = run (*lp, whole);
+        check (made && whole1 (*lp) && samples (*lp) == before && lp->splices().revision() != revision && lp->state() == State::stopped && silentFrom (o, 0),
+               "CM-01, CM-03 STOPPED, four splices: one is left, the whole recording, current; every sample kept; still STOPPED, 1 s silent");
+    }
+    // CM-02: PLAYING the plain loop, forward and back: one dip of N3's fades, and the playhead goes on from its place
+    for (const double ratio : { 1.0, -1.0 })
+    {
+        auto lp = four (0.0f, 0.3f, 0.0f, ratio, true);
+        const auto before = samples (*lp);
+        lp->clearMarkers();
+        Out o;
+        size_t jumps = 0, wrong = 0;
+        double was = lp->playhead();
+        for (size_t i = 0; i < whole; ++i)
+        {
+            float l, r;
+            lp->process (0.0f, 0.0f, l, r);
+            o.l.push_back (l); o.r.push_back (r);
+            const double now = lp->playhead();
+            jumps += std::fabs (now - was - ratio) > 1.0e-6;
+            was = now;
+            const double p = now;
+            if (i > 2 * fade && p >= (double) fade && p < (double) (whole - fade)) wrong += l != frameL (*lp, (size_t) p);      // at speed 1, the reel's own frames
+        }
+        const size_t dip = (size_t) std::count_if (o.l.begin(), o.l.begin() + 3 * (long) fade, [] (float x) { return std::fabs (x) < 1.0e-7f; });
+        check (whole1 (*lp) && samples (*lp) == before && lp->state() == State::playing && jumps == 1 && wrong == 0 && maxStep (o.l, 0, whole) <= 1.25f * own && dip < 2 * fade,
+               "CM-02 PLAYING, the plain loop at speed " + std::to_string (ratio) + ": the playhead goes on from its place (" + std::to_string (jumps) + " jump: the recording's end; " + std::to_string (wrong)
+               + " samples not the reel's), the largest step " + std::to_string (maxStep (o.l, 0, whole) / own) + " of the material's");
+    }
+    // CM-02: PLAYING grains: at once, each grain where it was
+    for (const float density : { 0.1f, 0.5f, 0.9f })
+        for (const float scan : { 0.0f, 0.4f })
+        {
+            auto lp = four (0.3f, density, scan, 1.0, true);
+            const Out was = run (*lp, 9600);
+            double p0[Loop::kVoices], p1[Loop::kVoices];
+            float w0[Loop::kVoices], w1[Loop::kVoices];
+            lp->grainsView (p0, w0);
+            lp->clearMarkers();
+            Out o = was;
+            for (size_t i = 0; i < 2 * fade; ++i)
+            {
+                float l, r;
+                lp->process (0.0f, 0.0f, l, r);
+                o.l.push_back (l);
+                if (i == 0) lp->grainsView (p1, w1);
+            }
+            double moved = 0.0;
+            for (int v = 0; v < Loop::kVoices; ++v) if (w0[v] > 0.01f && w1[v] > 0.01f) moved = std::max (moved, std::fabs (p1[v] - p0[v]));
+            const float loops = maxStep (was.l, 0, was.l.size()), here = maxStep (o.l, was.l.size() - 1, o.l.size());
+            check (whole1 (*lp) && lp->state() == State::playing && moved <= 2.5 && here <= 1.25f * loops,
+                   "CM-02 PLAYING grains, DENSITY " + std::to_string (density) + ", SCAN " + std::to_string (scan) + ": each grain where it was (moved " + std::to_string (moved)
+                   + " frames in a sample), the largest step " + std::to_string (here / loops) + " of the loop's own");
+        }
+    // CM-04: without a marker, nothing: 40 of them change no sample
+    for (const float size : { 0.0f, 0.3f })
+    {
+        auto a = corrected (fs), b = corrected (fs);
+        for (Loop* lp : { a.get(), b.get() }) { lp->setSpeed (speedFor (1.0)); lp->setSize (size); lp->setDensity (0.5f); captureWith (*lp, whole, sine); }
+        size_t differ = 0;
+        for (int k = 0; k < 40; ++k)
+        {
+            b->clearMarkers();
+            const Out x = run (*a, 1000), y = run (*b, 1000);
+            for (size_t i = 0; i < 1000; ++i) differ += x.l[i] != y.l[i] || x.r[i] != y.r[i];
+        }
+        check (differ == 0, std::string ("CM-04 no marker, ") + (size == 0.0f ? "the plain loop" : "grains") + ": 40 of them change no sample (" + std::to_string (differ) + ")");
+    }
+    // CM-05: EMPTY, CAPTURING and OVERDUBBING: nothing, and nothing queued
+    {
+        auto e = corrected (fs);
+        e->clearMarkers();
+        const Out oe = run (*e, 1000);
+        bool same = e->state() == State::empty && silentFrom (oe, 0);
+        for (const bool layer : { false, true })
+        {
+            auto a = four (0.0f, 0.3f, 0.0f, 1.0, true), b = four (0.0f, 0.3f, 0.0f, 1.0, true);
+            for (Loop* lp : { a.get(), b.get() })
+            {
+                lp->setOverdub (layer);
+                lp->capture();
+                float l, r;
+                for (int i = 0; i < 9000; ++i)
+                {
+                    if (lp == b.get() && i % 1000 == 500) lp->clearMarkers();
+                    lp->process (0.1f, 0.05f, l, r);
+                }
+                lp->capture();
+                run (*lp, 4 * fade);
+            }
+            same = same && a->splices().count() == b->splices().count() && a->splices().count() == (layer ? 4 : 1) && a->capturedFrames() == b->capturedFrames() && samples (*a) == samples (*b);
+        }
+        check (same, "CM-05 EMPTY, CAPTURING and OVERDUBBING: nothing changes and nothing waits for the recording's end; what is recorded is the same");
+    }
+    // CM-06: PANIC
+    {
+        auto lp = four (0.0f, 0.3f, 0.0f, 1.0, true);
+        lp->panic();
+        lp->clearMarkers();
+        const Out o = run (*lp, 4800);
+        auto mid = four (0.0f, 0.3f, 0.0f, 1.0, true);
+        mid->clearMarkers();
+        run (*mid, 50);
+        mid->panic();
+        const Out q = run (*mid, 4800);
+        check (whole1 (*lp) && lp->state() == State::stopped && silentFrom (o, 0) && whole1 (*mid) && mid->state() == State::stopped && silentFrom (q, 0),
+               "CM-06 after PANIC: the markers go and LOOP stays STOPPED, silent; PANIC in its fade: the markers are gone, silence at once");
+    }
+    // CM-07: in the order pressed
+    {
+        auto before = four (0.0f, 0.3f, 0.0f, 1.0, true), after = four (0.0f, 0.3f, 0.0f, 1.0, true), next = four (0.0f, 0.3f, 0.0f, 1.0, true);
+        before->markAt (30000); before->clearMarkers(); run (*before, 4 * fade);
+        after->clearMarkers(); after->markAt (30000); run (*after, 4 * fade);
+        next->clearMarkers(); next->next(); run (*next, 2 * fade);
+        const auto& s = after->splices();
+        check (whole1 (*before) && s.count() == 2 && s.at (0)->end == 30000 && s.at (1)->end == whole && whole1 (*next) && next->playhead() < (double) (2 * fade),
+               "CM-07 a MARK before it is removed, one after it stays; NEXT after it plays the whole recording from its start (the playhead at " + std::to_string (next->playhead()) + ")");
+    }
+    // CM-08: slices. An event with it plays the whole recording once, from PLAYING and from STOPPED; a slice already playing
+    // plays on to the recording's end
+    {
+        auto soundsFor = [&] (Loop& lp) { size_t n = 0; float l, r; while (lp.state() == State::playing && n < 3 * whole) { lp.process (0.0f, 0.0f, l, r); ++n; } return n; };
+        auto playing = four (0.0f, 0.3f, 0.0f, 1.0, true), stopped = four (0.0f, 0.3f, 0.0f, 1.0, false), slice = four (0.0f, 0.3f, 0.0f, 1.0, false);
+        playing->clearMarkers(); playing->trigger();
+        const size_t a = soundsFor (*playing);
+        stopped->clearMarkers(); stopped->trigger();
+        const size_t b = soundsFor (*stopped);
+        slice->trigger(); run (*slice, 3000); slice->clearMarkers();
+        const size_t c = soundsFor (*slice), left = whole - (2 * quarter + 3000);
+        auto about = [&] (size_t n, size_t of) { return n + 3 * fade >= of && n <= of + 3 * fade; };
+        check (whole1 (*playing) && about (a, whole) && about (b, whole) && about (c, left) && whole1 (*slice),
+               "CM-08 a slice event with it: the whole recording once (" + std::to_string (a) + " samples from PLAYING, " + std::to_string (b) + " from STOPPED, of " + std::to_string (whole)
+               + "); a slice already playing: on to the recording's end (" + std::to_string (c) + ", of " + std::to_string (left) + " left)");
+    }
+}
+
 int main()
 {
     std::printf ("LOOP LQ-03: upstream's tests (vcv-tapestry 48517c8, src/tests/test_tapestry.cpp) re-typed against the port, corrections off\n");
@@ -1817,6 +1983,7 @@ int main()
     for (const char* o : kOmitted)
         std::printf ("  omitted  %s\n", o);
     std::printf ("LOOP LP and LQ-04: the corrected port (Corrections::all())\n");
+    testLP ("CM-01 to CM-08 CLEAR MARKERS (A74)", cmClearMarkers);
     testLP ("LP-01 capture is sample-accurate", lp01CaptureSampleAccurate);
     testLP ("LP-02 the cap; 0 and 1 frames", lp02Cap);
     testLP ("LP-03 replace, CLEAR and PANIC", lp03ReplaceClearPanic);

@@ -206,7 +206,8 @@ Ports:
 | Slice trigger | `loop.play_in` | action | at least 20 ms apart; held by PANIC (PR-2, PR-3) | — | — | — | — | — | **Y** | cables | LT-01–09, PT-01–04, PT-09, PT-10 | — | — |
 | MARK | `loop.mark` | action | — | Y | Y | — | Y | — | R `loop.mark_in` | map | LI-07, LI-08 | P: build with NEXT (OD-10) | — |
 | NEXT | `loop.next` | action | — | Y | Y | — | Y | — | R `loop.next_in`, **mandatory** | map | LI-07, LI-08 | **Mandatory** (owner, 2026-12-11); contract §5.1 | — |
-| CLEAR | `loop.clear` | action | — | Y | Y | — | Y | — | — | map | LI-07, LI-08, PT-09 | none | User only: it empties the loop, with no undo (OD-15) |
+| CLEAR LOOP ("CLEAR" until A74) | `loop.clear` | action | — | Y | Y | — | Y | — | — | map | LI-07, LI-08, PT-09 | none | User only: it empties the loop, with no undo (OD-15) |
+| CLEAR MARKERS (A74) | `loop.clear_markers` | action | — | Y | Y | — | Y | — | — | map | LI-07, LI-08, CM-01 to CM-10 | `loop.clear_markers_in` (trigger) | Keeps the recording, so it has an input; CLEAR LOOP stays user only |
 | OVERDUB | `loop.overdub` (`loopOverdub` in S) | switch | off | Y | Y | — | R (LD16) | — | — | P, S | LI-11, LI-12, LP-15, LQ-01, LT-05 | P: a MIDI target (LD16, registered). D: a gate (OD-15) | — |
 | Marker edits | the LOOP editor | UI | — | Y | Y | — | — | — | — | no | LE | — | X: editing, not performance |
 
@@ -459,7 +460,8 @@ Every new destination needs the following:
 | OVERDUB | — | D: a setting; starts nothing | OD-15 (MIDI target recommended; gate optional) |
 | LOOP PLAY (transport) | — | the user's (N4; D14 (B)) | none |
 | LOOP CAPTURE | — | **destructive** (replaces the loop off OVERDUB) | user only (OD-15) |
-| LOOP CLEAR | — | **destructive** (empties the loop; no undo) | user only (OD-15) |
+| LOOP CLEAR (CLEAR LOOP since A74) | — | **destructive** (empties the loop; no undo) | user only (OD-15) |
+| LOOP CLEAR MARKERS (A74) | `loop.clear_markers_in` | keeps the recording; starts nothing | built, the owner's request |
 | KORUPT, ROOM, sections, DISSOLVE A/B on | — | structure | user only (OD-14) |
 | Patch CLEAR, NEW, WILDBAND | — | **destructive** | user only |
 | RECEIVE | — | **privileged** (network authorization) | **never** a destination (owner) |
@@ -584,6 +586,8 @@ Nothing is ported in this audit.
 | Reels: save, load, 32 reels | none | **omitted** | LP-13: nothing of LOOP's audio is saved |
 
 **Amended 2026-12-11 (A72, step 7):** CV OUTPUT and EOSG are built, as `loop.env_out` (ENV) and `loop.end_trig_out` (END>). The CLK input, CLEAR SPLICES, ORGANIZE's CV and the expander are deferred by the owner (OD-17): decided omissions, not gaps ([LOOP.md](../p1/LOOP.md), §11.6).
+
+**Amended 2026-12-12 (A74):** CLEAR SPLICES is built, its button and its gate, as CLEAR MARKERS (`loop.clear_markers`) and `loop.clear_markers_in`, at the owner's request, which revises OD-17. One deliberate difference: the playhead keeps its place, where the original's jumps ([LOOP.md](../p1/LOOP.md), §13). The other three stay deferred.
 
 ### 7.3 DRIFT (the original's Drift)
 

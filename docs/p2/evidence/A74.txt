@@ -66,3 +66,27 @@ hits at COUPLE 0, 0.4 and 1.0, so with strengths up to 1.
   Unchanged and passing: the 80 ms interval (MD-28), PANIC's hold (MD-29), one strength at COUPLE 0, 0.4 and 1 (MD-27).
 For the owner: whether 0.6 is enough. 0.8 and 1.0 remain inside the same limits.
 The suite at this engine (ctest, 19 tests): 16 passed; the same 17 failing lines as at 7da63cc (LI-01 15, RP-05 1, RT-01 row 10 1).
+
+3. CLEAR MARKERS (LOOP.md, section 13; CM-01 to CM-10)
+------------------------------------------------------
+The original's deleteAllMarkers (vcv-tapestry 48517c8) was audited first; the contract and the differences are in LOOP.md.
+Tests before the code: 12 of the loop suite's checks and 4 of the engine's failed for the missing behaviour, then passed.
+The three that a stub also passed were tried against mutants: without the guard "no marker: nothing", CM-04 fails (18921
+samples differ); without the guard "not while recording", CM-05 fails, in the loop's suite and in the engine's. (CM-09 is
+the existing CLEAR.)
+  The recording: 48000 frames in four splices, the third current. After CLEAR MARKERS one splice, 0 to 48000, every
+    frame of both sides equal.
+  Plain loop, speed 1 and -1: the playhead goes on from its place, one fade of 5 ms down and one up, then the reel's own
+    samples; the largest step within 1.25 of the material's.
+  Grains, DENSITY 0.1, 0.5, 0.9, SCAN 0 and 0.4: no grain moves more than one sample's advance; the largest step within
+    1.25 of the loop's own before it.
+  40 presses without a marker: no sample changed, in the plain loop and in grains.
+  Both the control and the input: PLAYING, STOPPED, after PANIC (STOPPED, silent, slice events still held), dropped while
+    CAPTURING and OVERDUBBING and not queued.
+  One interval: CLEAR MARKERS, then MARK (at the playhead), then NEXT; one hit into CLEAR MARKERS and PLAY plays the whole
+    recording once and stops.
+MIDI: LOOP's sixth action, so the mixer's, DRIFT's and A72's targets are one number further on inside the program. No
+  saved state has these numbers (a target is saved by its name; format 1's 18 are frozen): LI-08, RT-11, DQ-18 and MD-32
+  check the names and the restore. Their pinned numbers were changed, and the counts of MD-50 (54 + 9) and UI-11a (15).
+The suite (ctest, 19 tests): 16 passed; the same 17 failing lines. 120 ports, 81 inputs of 128; the second input line of
+  the patch field has 35 of 46 places used.

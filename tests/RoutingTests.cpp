@@ -6638,6 +6638,124 @@ static void capacity()
 // sound); read after the user's actions and before the slice trigger, so a NEXT and a slice event in one interval play the
 // new splice. LOOP's own part is LoopTests.cpp's (LT-11 to LT-15). The probe's pushes stand for a cable's edge. By the
 // ports' IDs, so this compiles, and fails, before they exist
+// CM-01, CM-03, CM-05 to CM-10 in the engine (docs/p1/LOOP.md, section 13; A74): CLEAR MARKERS' control and trigger input.
+// LOOP's own part (the places, the fades, the grains) is LoopTests.cpp's
+static void clearMarkers()
+{
+    std::printf ("CM: LOOP's CLEAR MARKERS, the control and the trigger input (A74)\n");
+    const int ui = findPort ("loop.clear_markers_in"), mi = findPort ("loop.mark_in"), ni = findPort ("loop.next_in"), pi = findPort ("loop.play_in");
+    const bool declared = ui >= kFirstInput && ports[ui].type == PortType::Trigger && ports[ui].maxConnections == 1 && ports[ui].module == kModLoop;
+    bool each = declared, refused = declared;
+    for (int o = 0; declared && o < kFirstInput; ++o)
+    {
+        Graph h;
+        const auto err = h.connect (o, ui);
+        if (ports[o].type == PortType::Trigger) each = each && err == ConnectError::None && loadPatch (savePatch (h, true)) == h && RoutingPlan::fromGraph (h).valid();
+        else refused = refused && err == ConnectError::TypeMismatch;
+    }
+    check (each && refused && std::string (loopActionIds[kLoopClearMarkers]) == "loop.clear_markers" && std::string (loopActionIds[kLoopClear]) == "loop.clear",
+           "CM-10 loop.clear_markers_in is LOOP's trigger input, of one cable, from every trigger output, saved and loaded by its ID; CV and audio refused; the action is loop.clear_markers, CLEAR LOOP's ID loop.clear as before");
+    if (! declared) return;
+    using loop::State;
+    auto edge = [] (LoopRig& r, float& push) { push = 1.0f; r.step(); push = 0.0f; r.step(); };
+    auto count = [] (const LoopRig& r) { return r.e.looper().splices().count(); };
+    auto samples = [] (const LoopRig& r) { std::vector<float> v; const auto& lp = r.e.looper(); for (size_t i = 0; i < lp.capturedFrames(); ++i) { float a, b; lp.reel().read (i, a, b); v.push_back (a); v.push_back (b); } return v; };
+    auto three = [&] (LoopRig& r) { r.capture (1.0f); for (const float s : { 0.3f, 0.15f }) { r.run (s); ++r.c.la[kLoopMark]; r.run (0.05f); } return count (r) == 3; };
+
+    // ---- the control and the input, PLAYING and STOPPED: one splice, the whole recording, its samples, the state kept
+    int good = 0;
+    for (const bool input : { false, true })
+        for (const bool stopped : { false, true })
+        {
+            LoopRig r;
+            const bool made = three (r);
+            const auto was = samples (r);
+            if (stopped) { r.play(); r.run (0.05f); r.silent = true; }
+            if (input) edge (r, r.e.unmarkPush); else { ++r.c.la[kLoopClearMarkers]; r.step(); }
+            r.run (0.5f);
+            const auto* s = r.e.looper().splices().at (0);
+            const bool ok = made && count (r) == 1 && s->start == 0 && s->end == r.e.looper().capturedFrames() && samples (r) == was && was.size() > 90000
+                            && r.state() == (stopped ? State::stopped : State::playing) && (! stopped || r.silent) && r.e.loopSplices.load() == 1 && r.e.loopSplice.load() == 1;
+            good += ok;
+        }
+    check (good == 4, "CM-01, CM-03 the control and the input, PLAYING and STOPPED: one splice, every sample kept, the state as it was (STOPPED: every sample 0.0 for 0.5 s), the panel's count 1 of 1 (" + std::to_string (good) + " of 4)");
+
+    // ---- D11: edges 20 ms apart at least. A user's MARK between two edges 10 ms apart stays; an edge 30 ms on removes it
+    {
+        LoopRig r;
+        three (r);
+        edge (r, r.e.unmarkPush); r.run (0.004f);
+        const bool first = count (r) == 1 || r.e.looper().busy();
+        ++r.c.la[kLoopMark]; r.step(); r.run (0.005f);
+        edge (r, r.e.unmarkPush); r.run (0.02f);
+        const int kept = count (r);
+        edge (r, r.e.unmarkPush); r.run (0.02f);
+        check (first && kept == 2 && count (r) == 1, "CM-10 edges 10 ms apart clear once (a MARK between them stays: " + std::to_string (kept) + " splices), an edge 30 ms on clears again (" + std::to_string (count (r)) + ")");
+    }
+    // ---- CM-05: CAPTURING and OVERDUBBING drop the event and the press; EMPTY, nothing
+    {
+        LoopRig o, c, em;
+        three (o);
+        o.c.loopOverdub = 1; ++o.c.la[kLoopCapture]; o.run (0.1f);
+        edge (o, o.e.unmarkPush); o.run (0.03f); ++o.c.la[kLoopClearMarkers]; o.run (0.03f);
+        const bool layers = o.state() == State::overdubbing && count (o) == 3;
+        ++o.c.la[kLoopCapture]; o.run (0.1f);      // the layer ends: nothing was waiting
+        three (c);
+        ++c.c.la[kLoopCapture]; c.run (0.1f);
+        const size_t f0 = c.e.looper().capturedFrames();
+        edge (c, c.e.unmarkPush); ++c.c.la[kLoopClearMarkers]; c.run (0.1f);
+        em.silent = true;
+        edge (em, em.e.unmarkPush); ++em.c.la[kLoopClearMarkers]; em.run (0.2f);
+        check (layers && count (o) == 3 && o.state() == State::playing && c.state() == State::capturing && c.e.looper().capturedFrames() > f0 && em.state() == State::empty && em.silent,
+               "CM-05 OVERDUBBING and CAPTURING drop the press and the event, then and afterwards; EMPTY: nothing, silent");
+    }
+    // ---- CM-06: after PANIC both clear the markers; LOOP stays STOPPED and silent; the slice trigger and STRIKE stay held
+    {
+        bool ok = true;
+        for (const bool input : { false, true })
+        {
+            LoopRig r;
+            three (r);
+            r.e.panic();
+            r.silent = true;
+            r.step();      // PANIC's first block takes every action's count as it stands (LP-04): a press counts from the next
+            if (input) edge (r, r.e.unmarkPush); else { ++r.c.la[kLoopClearMarkers]; r.step(); }
+            r.run (0.1f);
+            const int passed = r.e.slicePassed, starts = r.starts();
+            r.push (2);
+            r.run (0.5f);
+            ok = ok && count (r) == 1 && r.state() == State::stopped && r.silent && r.e.slicePassed == passed && r.starts() == starts;
+        }
+        check (ok, "CM-06 after PANIC the control and the input clear the markers; LOOP stays STOPPED, slice events still held, no restart counted (so STRIKE's hold stays, PR-4), every sample 0.0");
+    }
+    // ---- CM-07, CM-08: the order within one interval: CLEAR MARKERS, MARK, NEXT, the slice
+    {
+        LoopRig u, m;
+        three (u); three (m);
+        ++u.c.la[kLoopClearMarkers]; ++u.c.la[kLoopMark]; ++u.c.la[kLoopNext]; u.step(); u.run (0.05f);
+        m.e.unmarkPush = m.e.markPush = m.e.nextPush = 1.0f; m.step(); m.e.unmarkPush = m.e.markPush = m.e.nextPush = 0.0f; m.run (0.05f);
+        const auto& a = u.e.looper().splices(); const auto& b = m.e.looper().splices();
+        Graph g;
+        g.connect (kRoomHitsTrigOut, ui); g.connect (kRoomHitsTrigOut, pi);
+        LoopRig s (g);
+        three (s);
+        s.c.room.activity = 0.5f; s.step(); s.c.room.activity = 0.0f;
+        s.run (0.9f);
+        const bool sounds = s.state() == State::playing && count (s) == 1;      // longer than any of the three
+        s.run (0.3f);
+        check (a.count() == 2 && a.current() == 1 && b.count() == 2 && b.current() == 1 && sounds && s.state() == State::stopped,
+               "CM-07, CM-08 in one interval, the user's and the inputs': CLEAR MARKERS, then MARK at the playhead, then NEXT (splice " + std::to_string (a.current() + 1) + " of " + std::to_string (a.count()) + "; "
+               + std::to_string (b.current() + 1) + " of " + std::to_string (b.count()) + "); one hit into CLEAR MARKERS and PLAY: the whole recording once, then STOPPED");
+    }
+    // ---- CM-09: CLEAR LOOP as before
+    {
+        LoopRig r;
+        three (r);
+        ++r.c.la[kLoopClear]; r.step(); r.run (0.05f);
+        check (r.state() == State::empty && count (r) == 0 && r.e.looper().capturedFrames() == 0, "CM-09 CLEAR LOOP empties LOOP: no recording, no splice");
+    }
+}
+
 static void loopTriggers()
 {
     std::printf ("LT-10 to LT-16, PT-11 and PT-12: LOOP's NEXT and MARK trigger inputs (A72)\n");
@@ -8433,7 +8551,7 @@ static void coverage()
         int cvUsed = 0, trigUsed = 0;      // each source cabled at least once
         for (const int o : cv) cvUsed += std::any_of (all.begin(), all.end(), [o] (const auto& a) { return std::get<0> (a) == o; });
         for (const int o : trig) trigUsed += std::any_of (all.begin(), all.end(), [o] (const auto& a) { return std::get<0> (a) == o; });
-        const bool everyOne = (int) all.size() == inputs && inputs == 54 + 8 && cvUsed == 8 && trigUsed == 6;
+        const bool everyOne = (int) all.size() == inputs && inputs == 54 + 9 && cvUsed == 8 && trigUsed == 6;
         bool finite = true, ceiling = true, envZero = true;
         float before = 0.0f, after = 0.0f;
         int startsAtPanic = 0, plucksAtPanic = 0, heardAtPanic = 0, strikesAtPanic = 0, during = -1;
@@ -8510,6 +8628,7 @@ int main (int argc, char** argv)
     if (argc > 1 && std::string (argv[1]) == "--loop-cv") { loopCv(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: MD-08 to MD-15 alone
     if (argc > 1 && std::string (argv[1]) == "--korupt-cv") { koruptCv(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: MD-01 to MD-07 alone
     if (argc > 1 && std::string (argv[1]) == "--capacity") { capacity(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: RT-45 alone
+    if (argc > 1 && std::string (argv[1]) == "--clear-markers") { clearMarkers(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A74
     if (argc > 1 && std::string (argv[1]) == "--loop-triggers") { loopTriggers(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A72: LOOP's NEXT and MARK inputs alone
     if (argc > 1 && std::string (argv[1]) == "--slice") { sliceTrigger(); std::printf ("%d checks, %d failed\n", checks, failures); return failures == 0 ? 0 : 1; }      // A69: LOOP's slice trigger alone      // A68: TG-02 and DQ-08 to DQ-12 alone
     if (argc > 2 && std::string (argv[1]) == "--rd12")      // A57, RD12's census at one limit (a number, or "none"); "renders", "feedback" or "all"
@@ -8639,6 +8758,7 @@ int main (int argc, char** argv)
     drifts();
     sliceTrigger();
     loopTriggers();
+    clearMarkers();
     capacity();
     koruptCv();
     loopCv();

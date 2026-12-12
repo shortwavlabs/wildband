@@ -145,7 +145,7 @@ int main (int argc, char** argv)
     controls.push_back ({ "KORUPT ORIGINAL", &e->korupt.original });
     for (int i = 0; i < kNumKoruptParams; ++i) { controls.push_back ({ juce::String ("KORUPT ") + koruptParamNames[i] + " knob", &e->korupt.knobs[(size_t) i] }); controls.push_back ({ juce::String ("KORUPT ") + koruptParamNames[i] + " name", &e->korupt.names[(size_t) i] }); }
     for (int i = 0; i < kNumKoruptChoices; ++i) controls.push_back ({ juce::String ("KORUPT ") + koruptChoiceTitles[i], &e->korupt.choices[(size_t) i] });
-    controls.push_back ({ "LOOP section", &e->loop });      // LI-07 (docs/p1/LOOP.md): its five actions, five knobs and status, inside its own section
+    controls.push_back ({ "LOOP section", &e->loop });      // LI-07 (docs/p1/LOOP.md): its six actions, five knobs and status, inside its own section
     for (int a = 0; a < kNumLoopActions; ++a) controls.push_back ({ juce::String ("LOOP ") + loopActionNames[a], &e->loop.actions[(size_t) a] });
     for (int i = 0; i < kNumLoopParams; ++i) { controls.push_back ({ juce::String ("LOOP ") + loopParamNames[i] + " knob", &e->loop.knobs[(size_t) i] }); controls.push_back ({ juce::String ("LOOP ") + loopParamNames[i] + " name", &e->loop.names[(size_t) i] }); }
     controls.push_back ({ "LOOP status", &e->loop.status });
@@ -275,7 +275,7 @@ int main (int argc, char** argv)
                "KR-12 KORUPT on by mouse (the host told), VINTAGE on, RATE's knob moves its host parameter " + juce::String (before, 3) + " to " + juce::String (after, 3)
                + ", SUB /4 chosen; PANIC turns VINTAGE off, as the panel shows, and leaves KORUPT on; KORUPT off again (" + juce::String ((int) on) + juce::String ((int) original) + juce::String ((int) chosen) + juce::String ((int) panicked) + ")");
     }
-    {   // LI-07 (docs/p1/LOOP.md): the five actions and a knob by mouse, through the processor; in MIDI LEARN an action is armed, not pressed; the status is shown
+    {   // LI-07 (docs/p1/LOOP.md): the six actions and a knob by mouse, through the processor; in MIDI LEARN an action is armed, not pressed; the status is shown
         auto counts = [&] { juce::String s; for (auto& a : p.instrument.loopActions) s << a.load() << " "; return s; };
         const bool empty = e->loop.status.getText().startsWith ("EMPTY");
         int pressed = 0;
@@ -303,7 +303,7 @@ int main (int argc, char** argv)
         p.loopParameter (kLoopSpeed).setValueNotifyingHost (loopParamDefaults[kLoopSpeed]);
         p.instrument.unmap (Instrument::kLoopActionTarget + kLoopCapture);
         check (empty && pressed == kNumLoopActions && std::abs (after - before) > 0.05f && armed && learnt,
-               "LI-07 LOOP's status says EMPTY; CAPTURE, PLAY, MARK, NEXT and CLEAR by mouse each press once (" + juce::String (pressed) + "); SPEED's knob moves its host parameter " + juce::String (before, 3) + " to " + juce::String (after, 3)
+               "LI-07 LOOP's status says EMPTY; CAPTURE, PLAY, MARK, NEXT, CLEAR LOOP and CLEAR MARKERS by mouse each press once (" + juce::String (pressed) + "); SPEED's knob moves its host parameter " + juce::String (before, 3) + " to " + juce::String (after, 3)
                + "; in MIDI LEARN, CAPTURE is armed, not pressed, then CC 31 is mapped to it and shown (\"" + e->loop.actions[kLoopCapture].getButtonText() + "\")");
     }
     {   // LE-07 (docs/p1/LOOP-EDITOR.md): LOOP's waveform by mouse, the processor's own callbacks between the gestures

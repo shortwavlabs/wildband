@@ -885,9 +885,9 @@ int main()
             block (p, m);
             pump (200);
             const auto x = xmlOf (p);
-            const juce::String want = "c60=loop.capture c62=loop.mark c63=loop.next c64=loop.clear c70=loop.size n72=loop.play";
+            const juce::String want = "c60=loop.capture c62=loop.mark c63=loop.next c64=loop.clear c65=loop.clear_markers c70=loop.size n72=loop.play";
             check (x->getStringAttribute ("midiTargets") == want && ! x->hasAttribute ("midiMap"),
-                   "LI-08 MIDI learn on the five actions (PLAY by a note) and on SIZE: saved by their IDs, not in format 1 (midiTargets=\"" + x->getStringAttribute ("midiTargets") + "\")");
+                   "LI-08 MIDI learn on the six actions (PLAY by a note) and on SIZE: saved by their IDs, not in format 1 (midiTargets=\"" + x->getStringAttribute ("midiTargets") + "\")");
             WildbandProcessor q;
             restoreXml (q, *x);
             bool back = q.instrument.noteMap[72].load() == Instrument::kLoopActionTarget + kLoopPlay && q.instrument.ccMap[70].load() == Instrument::kLoopTarget + kLoopSize;
@@ -924,12 +924,12 @@ int main()
             check (r.instrument.noteMap[62].load() == Instrument::kLoopActionTarget + kLoopCapture && others == 0,
                    "LI-08 a note on a LOOP knob, an unknown loop.* name and another spelling are skipped; a note on CAPTURE is restored (" + juce::String (others) + " others)");
             // every target of before keeps its name and its number; LOOP's knobs, then its actions, follow
-            int changed = Instrument::kLoopTarget != 32 || Instrument::kLoopActionTarget != 37 || Instrument::kMixerTarget != 42;      // P2: the mixer's twelve follow
+            int changed = Instrument::kLoopTarget != 32 || Instrument::kLoopActionTarget != 37 || Instrument::kMixerTarget != 43;      // P2: the mixer's twelve follow (43 since A74's CLEAR MARKERS: no saved state has a number of these, MT-1)
             for (int t = Instrument::kKoruptTarget; t < Instrument::kKoruptTarget + kNumKoruptParams; ++t) changed += WildbandProcessor::targetName (t) != koruptParamIds[t - Instrument::kKoruptTarget];
             for (int i = 0; i < kNumLoopParams; ++i) changed += WildbandProcessor::targetName (Instrument::kLoopTarget + i) != loopParamIds[i];
             for (int a = 0; a < kNumLoopActions; ++a) changed += WildbandProcessor::targetName (Instrument::kLoopActionTarget + a) != loopActionIds[a] || ! Instrument::isAction (Instrument::kLoopActionTarget + a);
             for (int i = 0; i < kNumLoopParams; ++i) changed += Instrument::isAction (Instrument::kLoopTarget + i);
-            check (changed == 0, "LI-08 the 32 targets of before keep their numbers; LOOP's five knobs (32 to 36) and five actions (37 to 41, actions) follow as loop.* (" + juce::String (changed) + " changed)");
+            check (changed == 0, "LI-08 the 32 targets of before keep their numbers; LOOP's five knobs (32 to 36) and six actions (37 to 42, actions) follow as loop.* (" + juce::String (changed) + " changed)");
         }
     }
     // ---- the mixer (docs/p2/ROUTING.md, section 5; RT-11): its twelve host parameters, its state and its MIDI targets; LOOP's IN VOICE
@@ -1010,9 +1010,9 @@ int main()
             block (q, m);
             pump (200);
             check (on && juce::exactlyEqual (q.instrument.mixer[kMixMute3].load(), 0.0f), "RT-11 restored, CC 80 at 127 moves LEVEL 2 to 1 and its host parameter follows; CC 81 mutes from 64, unmutes below");
-            int changed = Instrument::kMixerTarget + kNumMixerParams != 54;      // DRIFT's eight follow (A69)
+            int changed = Instrument::kMixerTarget + kNumMixerParams != 55;      // DRIFT's eight follow (A69); one further since A74's CLEAR MARKERS
             for (int i = 0; i < kNumMixerParams; ++i) changed += WildbandProcessor::targetName (Instrument::kMixerTarget + i) != mixerParamIds[i] || Instrument::isAction (Instrument::kMixerTarget + i);
-            check (changed == 0, "RT-11 the mixer's twelve are MIDI targets 42 to 53, named mixer.*, not actions (" + juce::String (changed) + " changed)");
+            check (changed == 0, "RT-11 the mixer's twelve are MIDI targets 43 to 54, named mixer.*, not actions (" + juce::String (changed) + " changed)");
         }
     }
     // ---- DQ-13 (C3.2, C3.8, D6; A68): DRIFT A's and B's eight knobs, host parameters after the mixer's; their seeds, saved;
@@ -1147,10 +1147,10 @@ int main()
     {
         auto xmlOf = [] (WildbandProcessor& p) { juce::MemoryBlock mb; p.getStateInformation (mb); return juce::AudioProcessor::getXmlFromBinary (mb.getData(), (int) mb.getSize()); };
         auto restoreXml = [] (WildbandProcessor& p, const juce::XmlElement& x) { juce::MemoryBlock mb; juce::AudioProcessor::copyXmlToBinary (x, mb); p.setStateInformation (mb.getData(), (int) mb.getSize()); };
-        int changed = Instrument::kDriftTarget != 54 || Instrument::kModelTarget != 62;      // A72 appends after them
+        int changed = Instrument::kDriftTarget != 55 || Instrument::kModelTarget != 63;      // A72 appends after them (one further since A74, as above)
         for (int i = 0; i < kNumDriftParams; ++i) changed += WildbandProcessor::targetName (Instrument::kDriftTarget + i) != driftParamIds[i] || Instrument::isAction (Instrument::kDriftTarget + i);
         for (int t = 0; t < Instrument::kDriftTarget; ++t) changed += WildbandProcessor::targetName (t).startsWith ("drift_");
-        check (changed == 0, "DQ-18 DRIFT's eight are MIDI targets 54 to 61, after the mixer's, named drift_a.* and drift_b.*, not actions; every target before keeps its number (" + juce::String (changed) + " changed)");
+        check (changed == 0, "DQ-18 DRIFT's eight are MIDI targets 55 to 62, after the mixer's, named drift_a.* and drift_b.*, not actions; no target before has their names (" + juce::String (changed) + " changed)");
         WildbandProcessor p;
         juce::MidiBuffer m;
         p.instrument.learnTarget = Instrument::kDriftTarget + kDriftAMix;
@@ -1205,11 +1205,11 @@ int main()
         auto xmlOf = [] (WildbandProcessor& p) { juce::MemoryBlock mb; p.getStateInformation (mb); return juce::AudioProcessor::getXmlFromBinary (mb.getData(), (int) mb.getSize()); };
         auto restoreXml = [] (WildbandProcessor& p, const juce::XmlElement& x) { juce::MemoryBlock mb; juce::AudioProcessor::copyXmlToBinary (x, mb); p.setStateInformation (mb.getData(), (int) mb.getSize()); };
         const char* const want[] = { "model", "space.clear", "loop.overdub", "dissolve.wet", "dissolve_b.wet", "voice_wet.level" };
-        int changed = Instrument::kModelTarget != 62 || Instrument::kNumTargets != 68 || Instrument::kDriftTarget != 54;
+        int changed = Instrument::kModelTarget != 63 || Instrument::kNumTargets != 69 || Instrument::kDriftTarget != 55;
         for (int i = 0; i < 6; ++i) changed += WildbandProcessor::targetName (Instrument::kModelTarget + i) != want[i] || Instrument::isAction (Instrument::kModelTarget + i) != (i == 1);
         for (int i = 0; i < kNumDriftParams; ++i) changed += WildbandProcessor::targetName (Instrument::kDriftTarget + i) != driftParamIds[i];
         for (int t = 0; t < Instrument::kNumTargets; ++t) for (int u = t + 1; u < Instrument::kNumTargets; ++u) changed += WildbandProcessor::targetName (t) == WildbandProcessor::targetName (u);
-        check (changed == 0, "MD-32 the six are MIDI targets 62 to 67, after DRIFT's (54 to 61, unchanged), named model, space.clear, loop.overdub, dissolve.wet, "
+        check (changed == 0, "MD-32 the six are MIDI targets 63 to 68, after DRIFT's (55 to 62), named model, space.clear, loop.overdub, dissolve.wet, "
                              "dissolve_b.wet and voice_wet.level; only space.clear is an action; no two targets share a name (" + juce::String (changed) + " wrong)");
         WildbandProcessor p;
         auto learnOn = [&] (WildbandProcessor& x, int target, const juce::MidiMessage& m) { x.instrument.learnTarget = target; juce::MidiBuffer b; b.addEvent (m, 0); block (x, b); };
@@ -1680,9 +1680,9 @@ int main()
             check (plugs.isEmpty() && lineEnds == 2 * ui::PatchBay::linesOf (false), "UI-11a, PG-11 the plug of a cable into the first and the last input of each of the field's "
                                                      + juce::String (ui::PatchBay::linesOf (false)) + " input line(s), 16 to 30 px from its socket: that cable's end, no socket (A72; by the field's own hit test)"
                                                      + (plugs.isEmpty() ? juce::String() : " (not:" + plugs + ")"));
-            check (reachable && triggers == 14 && shapes, "UI-11a every port of the registry has its socket on the field, reachable by the mouse (" + juce::String (kNumPorts)
-                                                     + "); audio sockets drawn square, control round; the fourteen trigger ports among them (A67, A68: DRIFT's two, A69: LOOP's PLAY, A72: its NEXT and MARK, "
-                                                       "STRIKE IN, CLEAR IN, DRIFT's two RESEEDs and LOOP's END>)");
+            check (reachable && triggers == 15 && shapes, "UI-11a every port of the registry has its socket on the field, reachable by the mouse (" + juce::String (kNumPorts)
+                                                     + "); audio sockets drawn square, control round; the fifteen trigger ports among them (A67, A68: DRIFT's two, A69: LOOP's PLAY, A72: its NEXT and MARK, "
+                                                       "STRIKE IN, CLEAR IN, DRIFT's two RESEEDs and LOOP's END>, A74: its CLEAR MARKERS)");
             // (b) between the rows, with no cable, the field is bare: no normal (dashed, dotted or crossed), no IN THE VOICE line
             int marks = 0;
             const int top = (int) f.socket (ui::PatchBay::kRow[kFirstInput - 1]).y + 18, bottom = (int) f.socket (ui::PatchBay::kRow[kFirstInput]).y - 14;      // 68 and the height less 64 with one line each (A72)
