@@ -8662,16 +8662,16 @@ static void envelope()
         const auto play = [&] (bool gated, bool stop) {
             LoopRig r;
             TestSource local;
-            bool on = true;
             local.prepare (48000.0);
-            r.wave = [&] (long) { const float x = local.next(); return on ? x : 0.0f; };
+            r.wave = [&] (long) { return local.next(); };
             PatchState ps = newPatch();
             ps.graph.connect (kLocalAudioOut, kKoruptAudioIn); ps.graph.connect (kKoruptMixedOut, kLoopAudioIn); ps.graph.connect (kLoopAudioOut, kMixerIn2);
             r.c.korupt = 1; r.c.mx[kMixMute2] = 1.0f; r.c.p[kCouple] = 0.8f;      // as the guide sets it
             if (gated) { r.c.mx[kMixLevel1] = 0.0f; ps.graph.connect (kLoopEnvOut, kMixerLevel1CvIn, 1.0f); }
             apply (ps, r.c);
             r.run (1.0f);
-            ++r.c.la[kLoopCapture]; r.run (1.0f); on = false; r.run (1.0f); ++r.c.la[kLoopCapture]; on = true;
+            const float level = r.c.kp[kKoruptLevel];
+            ++r.c.la[kLoopCapture]; r.run (1.0f); r.c.kp[kKoruptLevel] = 0.0f; r.run (1.0f); ++r.c.la[kLoopCapture]; r.c.kp[kKoruptLevel] = level;      // the silence by KORUPT's LEVEL knob: nothing in the app turns LOCAL off
             r.run (2.0f);
             if (stop) { r.play(); r.run (1.0f); }
             std::vector<float> m;

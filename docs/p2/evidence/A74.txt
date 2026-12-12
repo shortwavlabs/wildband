@@ -40,7 +40,7 @@ its output is the playback alone: LOOP's case. Written out again in the test, in
          ENV the reference's throughout. LEVEL: MD-44.
   MD-57  The CV law into MIXER LEVEL 1: the knob + COUPLE x (DEPTH x ENV, smoothed over 20 ms as every CV input is).
          VOICE's own inputs add a fixed scale after COUPLE: TONE takes half.
-  MD-58  The manual patch below: VOICE swings from -103 to -20.9 dB (100 ms windows), as loud as VOICE's own -20.7 when on;
+  MD-58  The manual patch (the guide's): VOICE swings from -118.7 to -20.9 dB (100 ms windows), as loud as VOICE's own -20.7 when on;
          LOOP STOPPED, silence. The criterion, set before measuring: 30 dB apart, the loudest within 12 dB, STOPPED silent.
 
 Why it is subtle with LOCAL: LOCAL peaks at 0.25, so ENV stays under 0.22 in practice. The original is fed +-5 V signals and
@@ -193,3 +193,20 @@ through AppKit in real windows, not a hand on a mouse. The owner's p2-modulation
   Run after that (22:29 to 22:31), the owner's copy closed: RT-41's standalone part, 3 checks, 0 failed. p2-routing-3's sealed
     standalone opened this build's settings under the test profile, was quit from its menu and saved them; this build reads back
     explicitPatch and the same patch, exactly. The patch is NEW with LOCAL into MIXER IN 3: none of A74's ports is in it.
+
+9. The third guide's patches, tried in the app before the seal (2026-12-11)
+--------------------------------------------------------------------------
+The owner authorized sealing this build as p2-modulation-3 ("Yes, seal it"). Its guide is MODULATION-AUDITION-3.md. Before it
+was written, its patches were played in the standalone, muted (--mute, a profile of its own, deleted after), with RECEIVE off
+and no connection made, by mouse events sent to the window. That found two mistakes in the instructions, none in the product:
+  - ENV's manual patch (guide 2, item 6, as added in A74) said to turn LOCAL off. Nothing in the app turns LOCAL off: its button
+    only restarts it after PANIC. The silence now comes from KORUPT's LEVEL fully down, in both guides and in MD-58, which
+    used a switch only the test had. MD-58 again: -118.7 .. -20.9 dB (it was -103 .. -20.9); the criterion is unchanged. In
+    the app: the meter of VOICE's channel rose and fell with the recording and died away with LOOP STOPPED.
+  - A MUTE gate from DRIFT A with RANGE fully right, alone, mutes nothing: at SPEED's and OFFSET's defaults A stays under
+    0.5 (-0.73 .. 0.37 over 120 s, its core run by itself). At RANGE 1, SPEED 0.7 to 0.8 and OFFSET 0.6 to 0.75: 2.8 to 7.5 mutes
+    in 10 s, 0.4 to 1.6 s each on average, 20 to 55 % of the time. The guide gives two o'clock for both knobs.
+Seen to work as the guide says: CLEAR MARKERS by its button (splice 2 of 3 to 1 of 1, the playhead going on) and by DRIFT A>
+into CLR MRK; the gate held high and low by A's OFFSET, and from the settings above, the MUTE button unlit; DRIFT A> into RADIO NEXT, the
+station moving with nothing connected; the cable into the second STRIKE accepted (not heard: the copy was muted).
+Not tried: RADIO's items with RECEIVE on, and anything by ear.

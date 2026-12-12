@@ -43,6 +43,7 @@ cp docs/p1/LOGIC-OWNER-CHECKLIST.md docs/p1/PANIC-HOST-TEST.md docs/p1/PLUGIN-UI
 [ -f docs/p2/evidence/RT-16-TRIM.md ] && cp docs/p2/evidence/RT-16-TRIM.md "$DEST/evidence/"      # KORUPT's trim and the DC blockers, measured (ROUTING.md, A31)
 [ -f docs/p2/MODULATION-AUDITION.md ] && cp docs/p2/MODULATION-AUDITION.md docs/p2/DRIFT-AUDIT.md "$DEST/" && cp docs/p2/evidence/A69.txt docs/p2/evidence/A70.txt "$DEST/evidence/"      # P2 modulation's candidate (A70)
 [ -f docs/p2/MODULATION-AUDITION-2.md ] && cp docs/p2/MODULATION-AUDITION-2.md docs/p2/CONTROL-COVERAGE-AUDIT.md "$DEST/" && cp docs/p2/evidence/A72-step8.txt docs/p2/evidence/A73.txt "$DEST/evidence/"      # its second, A72's (A73)
+[ -f docs/p2/MODULATION-AUDITION-3.md ] && cp docs/p2/MODULATION-AUDITION-3.md docs/p2/MODULATION-DESIGN-REVIEW.md "$DEST/" && cp docs/p2/evidence/A74.txt "$DEST/evidence/"      # its third, A74's
 # No renders in a candidate (the owner, 2026-12-08: no listening packs or persistent audio renders; the owner auditions by hand).
 # The three render sets it wrote before (KORUPT's port, LOOP's A/B, the routing's gain) stay available from wildband_voice_lab.
 echo "$COMMIT" > "$DEST/COMMIT"

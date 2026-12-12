@@ -909,7 +909,7 @@ The owner accepted A72 **provisionally, for audition, not qualification** (2026-
 
 Capacity is reviewed after these ports. The work stops for review before the second receiver, and no candidate is sealed without the owner's authorization.
 
-**Where it stands (2026-12-11).** All five are done, each in its own commit. None has been auditioned, and nothing is sealed. The window checks pass, RT-41's standalone part included. Measurements: [evidence/A74.txt](evidence/A74.txt).
+**Where it stands (2026-12-11).** All five are done, each in its own commit. None has been auditioned. The owner authorized sealing this build as `auditions/p2-modulation-3` ("Yes, seal it"), for audition only: nothing is installed, merged or released. Its guide is [MODULATION-AUDITION-3.md](MODULATION-AUDITION-3.md). The window checks pass, RT-41's standalone part included. Measurements: [evidence/A74.txt](evidence/A74.txt).
 
 | Checkpoint | Result |
 |---|---|
