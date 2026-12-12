@@ -194,7 +194,7 @@ Press **CAPTURE**, wait about two seconds, press **CAPTURE**: the loop plays.
 4. LOOP's loudness moves its own scan position: it reaches LOOP's input one control interval (16 samples) late, and stays stable.
 
 **Added after the audition (A74): ENV, unmistakable.** Your "I'm not sure ENV works" was fair: steps 2 to 4 move TONE by less than a tenth of its range. ENV was measured and is right ([A74](evidence/A74.txt), section 1). This patch plays on `auditions/p2-modulation-2` as it is:
-1. NEW. COUPLE at 0.8. KORUPT on.
+1. NEW. COUPLE at 0.8. KORUPT on. LOCAL playing, and LOOP empty (its CLEAR).
 2. LOCAL **AUDIO** → KORUPT **IN**; KORUPT **MIXED** → LOOP **IN**; LOOP **OUT** → MIXER **IN 2**; MUTE 2 on.
 3. **CAPTURE**. After a second or two, KORUPT's **LEVEL** knob fully down. After as long again, **CAPTURE** again. LOOP's SIZE fully left. (Corrected: this step said to turn LOCAL off, and the app has no such control.) LOOP now plays a stretch of sound, then a stretch of silence, unheard.
 4. MIXER **LEVEL 1** knob fully down: VOICE falls silent.

@@ -23,7 +23,7 @@ shasum -a 256 -c --quiet SHA256SUMS && echo "candidate intact"
 open build/WILDBAND_artefacts/Release/WILDBAND.app
 ```
 
-Quit any other WILDBAND first: only one copy runs at a time. The title bar shows the build's commit, which must match `COMMIT`. Installing the plug-ins is your step, as in guide 2, section 1.
+Quit any other WILDBAND first: only one copy runs at a time. The title bar shows the first ten characters of the build's commit; `COMMIT` must begin with them. Installing the plug-ins is your step, as in guide 2, section 1.
 
 ## 2. The patch field now
 
@@ -39,6 +39,8 @@ VOICE still has two sockets named STRIKE. The trigger is the second, the last of
 
 **NEW changes cables only.** Knobs, MUTE buttons and LOOP's recording stay as you left them, so check them between items.
 
+**After any PANIC, press LOCAL** (top right). PANIC stops LOCAL until you do, and NEW does not restart it. While its button is greyed out, LOCAL is playing.
+
 **DRIFT A> as a clock:** A SPEED sets how often it fires. With the knob at its centre, about once in 4 seconds; at about two o'clock, once or twice a second; fully right, about 6 times a second.
 
 For each item: pass or not, and for anything wrong, what you did and what you heard. Please answer the questions too.
@@ -51,13 +53,13 @@ For each item: pass or not, and for anything wrong, what you did and what you he
 1. DRIFT **A>** → VOICE's second **STRIKE**. A SPEED at two o'clock.
 2. Move COUPLE.
 
-**Expect:** a pluck at each event, clearly stronger than in `p2-modulation-2`. COUPLE does not change a trigger's strength.
+**Expect:** a pluck at each event, 3.2 to 3.5 dB stronger than in `p2-modulation-2` (measured). COUPLE does not change a trigger's strength.
 
 **Question:** is it strong enough? 0.8 and 1.0 also stay inside the resonator's limits.
 
 ### 2. CLEAR MARKERS
 
-**Start:** NEW. LOCAL **AUDIO** → LOOP **IN**; LOOP **OUT** → MIXER **IN 2**; MUTE 2 off. **CAPTURE** a few seconds. LOOP's SIZE fully left.
+**Start:** NEW. LOCAL **AUDIO** → LOOP **IN**; LOOP **OUT** → MIXER **IN 2**; MUTE 2 off. If LOOP holds a recording, press **CLEAR LOOP**. **CAPTURE** a few seconds. LOOP's SIZE fully left.
 
 **Do:**
 1. Press **MARK** a few times while it plays, then **NEXT**. LOOP's status line reads, for example, "splice 2 of 4".
@@ -104,13 +106,13 @@ A gate closes at 0.5 and opens again below 0.4, with the button's 5 ms fade. COU
 2. Press **RECEIVE** and listen for a minute.
 3. Turn A SPEED to two o'clock for about a minute.
 4. Turn the TUNE knob to another station yourself.
-5. Press **PANIC**. Wait, then press RECEIVE again.
+5. Press **PANIC**. Wait, then press RECEIVE again, and LOCAL.
 6. Move the cable to **PREV**.
 
 **Expect:**
 1. The station moves one to the right at each event, and from the last back to the first. Nothing connects.
 2. The receiver follows each change.
-3. The dial moves at every event, but the receiver connects at most once a second and at most 20 times in any minute. After 20 connections in about 20 seconds it waits about 40 seconds, then catches up with the dial.
+3. The dial moves at every event, but the receiver connects at most once a second and at most 20 times in any 60 seconds, the connections of step 2 and your own included. Once they are used up, the station you hear plays on while the dial moves ahead, for up to 40 seconds or so. Then the receiver goes to the station the dial is on.
 4. Your own change never waits.
 5. PANIC turns RECEIVE off and drops any waiting change. Events still move the dial, but nothing connects until you press RECEIVE.
 6. The station moves the other way.
@@ -123,7 +125,7 @@ A gate closes at 0.5 and opens again below 0.4, with the button's 5 ms fade. COU
 
 This replaces the patch added to guide 2, which told you to turn LOCAL off. The app has no such control.
 
-**Start:** NEW. KORUPT on.
+**Start:** NEW. KORUPT on. **LOCAL playing** (its button greyed out). **LOOP empty:** press **CLEAR LOOP**, or with OVERDUB on the capture below only adds to the old recording.
 
 **Do:**
 1. LOCAL **AUDIO** → KORUPT **IN**; KORUPT **MIXED** → LOOP **IN**; LOOP **OUT** → MIXER **IN 2**. MUTE 2 on, MUTE 1 off.
@@ -146,7 +148,7 @@ Guide 2's item 12 was not tested, as no controller was connected. If one is, do 
 ### 7. Saving, PANIC and overall
 
 1. Build a patch with some of the new inputs, save it, and reopen it: cables, DEPTHs and knobs come back.
-2. Press PANIC with DRIFT cabled into STRIKE, CLR MRK, MUTE 1 and RADIO NEXT: silence, and it stays silent.
+2. Press PANIC with DRIFT cabled into STRIKE, CLR MRK, MUTE 1 and RADIO NEXT: silence, and it stays silent. Then press LOCAL, and LOOP's PLAY.
 3. Play your own patches for a while. What is missing, confusing or tiring?
 
 ## Known limitations

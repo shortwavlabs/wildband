@@ -207,6 +207,9 @@ and no connection made, by mouse events sent to the window. That found two mista
     0.5 (-0.73 .. 0.37 over 120 s, its core run by itself). At RANGE 1, SPEED 0.7 to 0.8 and OFFSET 0.6 to 0.75: 2.8 to 7.5 mutes
     in 10 s, 0.4 to 1.6 s each on average, 20 to 55 % of the time. The guide gives two o'clock for both knobs.
 Seen to work as the guide says: CLEAR MARKERS by its button (splice 2 of 3 to 1 of 1, the playhead going on) and by DRIFT A>
-into CLR MRK; the gate held high and low by A's OFFSET, and from the settings above, the MUTE button unlit; DRIFT A> into RADIO NEXT, the
+into CLR MRK; the gate held high and low by A's OFFSET, the MUTE button unlit; with the settings above, the channel seen open and then
+muted for about a second (how often it mutes is the core's run alone, not counted in the app); DRIFT A> into RADIO NEXT, the
 station moving with nothing connected; the cable into the second STRIKE accepted (not heard: the copy was muted).
+The guide's items run in order, so item 5 starts after a PANIC and with a loop recorded. Played from that state: LOCAL stays
+held through NEW, and OVERDUB on would only add to the old loop. So the guide says to press LOCAL and CLEAR LOOP first.
 Not tried: RADIO's items with RECEIVE on, and anything by ear.
