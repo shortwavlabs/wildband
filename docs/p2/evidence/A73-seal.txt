@@ -1,0 +1,83 @@
+A73: the second modulation candidate, auditions/p2-modulation-2 (docs/p2/ROUTING.md, section 16.24)
+====================================================================================================
+2026-12-11 and 12, times UTC. The owner: "If the window checks pass and no new product regressions are identified,
+seal one candidate: auditions/p2-modulation-2" (A73), then "Fix it, then seal" (the lower input line's amount boxes,
+A73.txt section 7), then, for the upper line's: "As long as it's functional, you can just document it as UX
+limitation for now" (A73.txt section 8). Every build and check below ran under the storage guard; the seal also
+under the coordination guard (idle, --disruptive).
+
+1. The candidate
+----------------
+  d6d7984 differs from 890e4d5 (the fix) in documents only: DISPOSITIONS, A73.txt section 8, and the guide's status
+  line and limitation, so the folder's own copy names itself. From 2ccf16a (A72's code, the window checks of A73.txt
+  section 6), src/ differs in src/InstrumentUI.h alone (PatchBay::badge and socketReach), tools/ in DepthCheck.cpp.
+  Sealed 23:16:31 to 23:19:01 from d6d7984012a4c2201447cd39e05f57f91c0b6fc7 by tools/make_candidate.sh (a clean
+  rebuild in build/, then every program the folder carries built by name; CMAKE_BUILD_PARALLEL_LEVEL=8).
+  149 files, 110 MB. COMMIT reads d6d7984012a4c2201447cd39e05f57f91c0b6fc7.
+  shasum -a 256 -c --quiet SHA256SUMS inside the folder: exit 0.
+  The app's BUILD.txt: commit d6d7984012a4c2201447cd39e05f57f91c0b6fc7, Release, AppleClang 21.0.0.21000401,
+  macOS 12.0, arm64; JUCE d60b7a78030661574a615b586d9325ba7a7fa7dd.
+  codesign replaced the bundles' signatures, as at every seal; the script's codesign --verify --deep of each passed.
+    WILDBAND.app            db7ea6f126603b29366037a2077540eda516961803f9357a14d1bdcc2a3b9de5
+    WILDBAND.component      0e4a6a95e404079705c1c0c5bb24067761deae97840c8cfb18228acb948c632c
+    WILDBAND.vst3           f9a7121af63e4560c9caa28da0355008f4039ca6a40a0134570e3f77ce9d3940
+    (each bundle's Contents/MacOS/WILDBAND, as in the folder's SHA256SUMS)
+  The other candidates: a listing of every other file under auditions/ (name, size, modification time; 2461 files)
+  is identical before the seal, after it, and after every check below. p2-modulation-1's SHA256SUMS: exit 0 before
+  and after. p2-routing-3's: 138 OK, as before (its 93 failures are the renders deleted at the owner's word on
+  2026-12-08, A57-preserved.txt section 7).
+  build/ against the folder: every file under the folder's build/, checked with its digests in the checkout's
+  build/: exit 0. So build/ held the candidate's bytes for the suite's parts the folder does not carry (section 2).
+
+2. The headless checks on the candidate's own binaries (23:19:34 to 23:44:19)
+------------------------------------------------------------------------------
+  From inside the folder, its programs and scripts:
+    wildband_tests 1238, rings 568 (1 failed: RP-05 at 88.2 kHz), ROOM 86, KORUPT 87, KORUPT integration 35,
+    LOOP 619, LOOP integration 65 (15 failed: LI-01), routing 612 (1 failed: RT-01 row 10), DRIFT 16, patch edits 41,
+    the state check 155, PANIC 304, lifecycle 41 and 52 (the AU as built), the tuner 28, the plug-in check's full
+    mode 118. The 17 failing lines are, by text, those of the suite at 2ba01a3 (A73.txt section 5); none re-baselined.
+    wildband_routing_tests      57881edb54e985d9d7b207763b73f4aaf88732a6c854d53ecdabcaa2655021e1
+    wildband_state_check        1a535ee8a453f1e89947a62c30826ca630cd3f61c5030cc338c989ce72fb30fc
+    wildband_panic_check        16bd4e7cf28436541682e9abf00b0e3492d0e8b4f761af7e8ed2e36ecb24c5aa
+  The first runner ran two programs and skipped eight (macOS xargs refused its long command); those eight ran
+  23:37:56 to 23:44:19, from the same folder. SHA256SUMS before and after each runner: exit 0.
+  From build/ (the same bytes, section 1), the suite's eight tests the folder does not carry: the LOOP editor tests,
+  the KORUPT, LOOP and DRIFT references, build_identity, pinned_checkout, rings_manifest, korupt_no_rack: 8 of 8.
+
+3. The window checks on the candidate (2026-12-12, 00:49:08 to 01:02:09)
+------------------------------------------------------------------------
+  From inside the folder, its own programs, scripts, fixtures and bundles. Full screen control held throughout (the
+  owner approved it at the computer); WILDBAND granted to quit the older standalone from its menu.
+    EditorCheck (tools/run_editor_check.sh build)                    33 checks, 0 failed
+    DepthCheck                                                       107 checks, 0 failed
+    SettingsCheck (tests/fixtures/pre-rings-state)                   134 checks, 0 failed
+    The hosted editor (expect=1290x1274, the folder's VST3 and AU)    34 checks, 0 failed, the wrapped lines included
+    RT-41's standalone part (p2-routing-3's sealed standalone, quit   3 checks, 0 failed: explicitPatch kept, the
+      from its menu; the folder's settings check, profile a54-older)    explicit patch restored exactly
+  No FAIL, INCONCLUSIVE or SKIP line. SHA256SUMS before and after: exit 0.
+  DepthCheck's notes, the amount boxes by input line, A72's placement and the candidate's (A73.txt section 7):
+                                          A72's badge (0.55)           the candidate
+                                          a point    meets reach       a point   meets reach   moved
+    1130 x 1234, line 1, 313 pairs            299        313              299        313           0
+    1130 x 1234, line 2, 363 pairs              0         48                0          0          48
+    1290 x 1274, line 1, 313 pairs             76        132               76        132           0
+    1290 x 1274, line 2, 363 pairs            232        278                0          0         278
+  Line 1's are the UX limitation the owner accepted for this audition (the guide's "Known limitations").
+
+4. Not run on the candidate
+---------------------------
+  - auval, the hosted PANIC check (PX-07, PI-06) and the installed-identity check: nothing is installed.
+  - RT-41's plug-in rollback against p2-routing-3 and p2-modulation-1: run on 8b948cb's build (A73.txt section 1);
+    the state code is unchanged since, but that is not a run on these bytes.
+
+5. Storage
+----------
+  The seal: allocated +0.155 GB, apparent +0.115 GB (the folder, 110 MB). The checks after it: +0.000 GB each. The
+  project after everything: 3.39 GB allocated (3.32 GB apparent) of its 10 GB budget. build/ reused; nothing
+  rendered; no build tree added.
+
+6. What it is
+-------------
+  An audition candidate, not formal qualification. Its guide (MODULATION-AUDITION-2.md, in the folder) lists the
+  known limitations, the upper line's amount boxes among them, and the open red tests (LI-01, RP-05, RT-01 row 10;
+  RT-13, A47 and the RECEIVE/CC 120 gap stay open). p2-modulation-1 stays inconclusive, not formally accepted.
